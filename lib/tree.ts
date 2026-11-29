@@ -6,7 +6,7 @@ import type {TreeLayout, TreeNode} from './graph-layout.ts';
 import {layoutBrace, layoutFishbone, layoutHanging, layoutTimelineMap, mirror} from './map-layouts.ts';
 import {fitLayout} from './fit-width.ts';
 import {longestUnitWidth, wrapText} from './wrap.ts';
-import type {FontFamily, Roles, TagTone, WidthOf, WrapEnv, WrapMode} from './types/core.ts';
+import type {FontFamily, ItemTag, Roles, TagTone, WidthOf, WrapEnv, WrapMode} from './types/core.ts';
 import type {LaidOutTree, LaidOutTreeTag, TreeBand, TreeItem, TreeNodeText} from './types/diagrams.ts';
 import type {Band} from './types/index.ts';
 
@@ -29,15 +29,16 @@ export function treeTexts(band: TreeBand, roles: Roles): [string, number, number
   for (const n of treeItems(band.root)) {
     for (const a of splitAtoms(n.label)) out.push([a, roles.body, 700, 'sans']);
     for (const a of splitAtoms(n.sub ?? '')) out.push([a, roles.note, 400, 'sans']);
-    for (const t of treeTags(n)) for (const a of splitAtoms(t.text)) out.push([a, tagMetrics(roles).f, 700, 'sans']);
+    for (const t of normalizeTags(n.tags)) for (const a of splitAtoms(t.text)) out.push([a, tagMetrics(roles).f, 700, 'sans']);
   }
   return out;
 }
 
 /** A node's tags as written (ADR 0081 D4), each with its tone settled (a plain string is an accent tag). */
 export interface TreeTag {text: string; tone: TagTone}
-export function treeTags(n: TreeItem): TreeTag[] {
-  return (n.tags ?? []).map(t => typeof t === 'string' ? {text: t, tone: 'accent' as const} : {text: t.text, tone: t.tone ?? 'accent' as const});
+/** A list of tags as written, each with its tone settled (shared by tree items and cloud boxes; ADR 0087 D3). */
+export function normalizeTags(tags: readonly ItemTag[] | undefined): TreeTag[] {
+  return (tags ?? []).map(t => typeof t === 'string' ? {text: t, tone: 'accent' as const} : {text: t.text, tone: t.tone ?? 'accent' as const});
 }
 /** The sizes of a tree tag at the diagram's tag text size `f` (roles.tag, default 14): everything scales with s = f / 14. */
 export function tagMetrics(roles: Roles): {f: number; h: number; base: number; padX: number; gap: number; below: number} {
@@ -84,9 +85,13 @@ export function measureNode(label: string, sub: string | undefined, maxW: number
   const lab = wrapText(label, {maxWidth: inner, atomWidth: a => widthOf(a, L, 700, 'sans'), mode});
   const sb = sub ? wrapText(sub, {maxWidth: inner, atomWidth: a => widthOf(a, S, 400, 'sans'), mode}) : [];
   const tw = Math.max(...lab.map(l => textWidth(widthOf, l, L, 700)), ...sb.map(l => textWidth(widthOf, l, S, 400)));
-  const base = boxOf(lab, sb, tw, roles);
-  if (!opts.tags?.length) return base;
-  const m = tagMetrics(roles), row = opts.tags.map(t => ({...t, w: Math.ceil(textWidth(widthOf, t.text, m.f, 700)) + 2 * m.padX}));
+  return addTagRow(boxOf(lab, sb, tw, roles), opts.tags, widthOf, roles);
+}
+
+/** A measured box with a top row for its tags: the box only widens for it (no tags: the box as it was). */
+export function addTagRow(base: NodeLines, tags: readonly TreeTag[] | undefined, widthOf: WidthOf, roles: Roles): NodeLines {
+  if (!tags?.length) return base;
+  const m = tagMetrics(roles), row = tags.map(t => ({...t, w: Math.ceil(textWidth(widthOf, t.text, m.f, 700)) + 2 * m.padX}));
   const rowW = row.reduce((sum, t) => sum + t.w, 0) + m.gap * (row.length - 1), tagRowH = m.h + m.below;
   return {...base, w: Math.max(base.w, rowW + 2 * PAD_X), h: base.h + tagRowH, tagRowH, tagRow: row};
 }
@@ -101,7 +106,7 @@ export function nodeRuns(r: {x: number; y: number; w: number}, l: NodeLines, rol
 }
 
 /** The tags of a node laid in its rectangle: one centred row at the top, inside the padding. */
-function placeTags(r: {x: number; y: number; w: number}, row: (TreeTag & {w: number})[], roles: Roles): LaidOutTreeTag[] {
+export function placeTags(r: {x: number; y: number; w: number}, row: (TreeTag & {w: number})[], roles: Roles): LaidOutTreeTag[] {
   const m = tagMetrics(roles), total = row.reduce((sum, t) => sum + t.w, 0) + m.gap * (row.length - 1), y = r.y + PAD_Y;
   let x = r.x + (r.w - total) / 2;
   return row.map(t => { const out = {text: t.text, tone: t.tone, x, y, w: t.w, h: m.h, size: m.f, baseline: y + m.base}; x += t.w + m.gap; return out; });
@@ -135,7 +140,7 @@ export function layoutTreeBand(band: TreeBand, x: number, y: number, w: number, 
         lines.set(n, m);
         return {id: must(key.get(n)), size: {w: m.w, h: m.h}, ...(n.children?.length ? {children: n.children.map(build)} : {})};
       }
-      const m = measureNode(n.label, n.sub, maxW, widthOf, roles, env.wrap, floor, n.tags ? {tags: treeTags(n)} : {});
+      const m = measureNode(n.label, n.sub, maxW, widthOf, roles, env.wrap, floor, n.tags ? {tags: normalizeTags(n.tags)} : {});
       lines.set(n, m);
       return {id: must(key.get(n)), size: {w: m.w, h: m.h}, ...(n.children?.length ? {children: n.children.map(build)} : {})};
     };

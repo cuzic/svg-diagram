@@ -4,12 +4,14 @@ import type {Theme} from './types/core.ts';
 import type {LaidOutCloud} from './types/diagrams.ts';
 import {snap4, emojiSpan, arrowPath} from './emit-common.ts';
 import {renderBoxRect} from './emit-box-frame.ts';
+import {tagRowSvg} from './emit-tags.ts';
 
 export function renderCloud(b: LaidOutCloud, day: Theme, tones: ToneEnv): string {
   const out: string[] = [];
   const stroke = b.dim ? PALETTE.muted : PALETTE.text, conflict = b.dim ? PALETTE.muted : colorOf('danger', day), accent = b.dim ? PALETTE.muted : colorOf('accent', day);
   for (const e of b.edges) out.push(e.arrow === 'dd' ? arrowPath(e.points, conflict, undefined, 2.5, 'both') : arrowPath(e.points, stroke, undefined));
   for (const n of b.nodes) out.push(renderBoxRect({...n, dim: b.dim}, day, tones, 'plain'));
+  for (const n of b.nodes) out.push(...tagRowSvg(n.tags ?? [], n.tone, b.dim, day, tones)); // a tag is decoration: no data-node
   const ink = (t: LaidOutCloud['texts'][number]): string => {
     if (b.dim) return PALETTE.muted;
     if (t.tone) return t.tone === 'danger' ? conflict : accent;

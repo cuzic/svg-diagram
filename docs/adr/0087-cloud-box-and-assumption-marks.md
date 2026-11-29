@@ -208,6 +208,21 @@ JSON spec のエラーは D7。
 | U3 | D7: spec の部品、`tagsSchema` / `checkTagLengths` を spec-kit へ移して mindmap も使う、`check()`、JSON Schema（`pnpm schema`）、スキーマの大きさの測定 | `lib/spec-parts/cloud.ts`、`lib/spec-parts/mindmap.ts`、`lib/spec-kit.ts`、`schema/spec.schema.json`、`test/spec*.test.ts` |
 | U4 | 例と golden、README の cloud の節（推測の印の書き方と `legend` を手で書く例。D6 の一覧は本 ADR へリンク）、skill の参照（`skills/svg-diagram/references/toc.md`）。リリースは決める人の承認後 | `examples/cloud-inferred-marks.ts`、`examples/out/`、`README.md`、`skills/svg-diagram/references/toc.md` |
 
+## 実装との差(U1、PR #513)
+
+U1 を実装して、設計と実際のコードが違った所。
+
+1. **`checkTags` は木と共有しない**(D3 からの差)。木の検査を共有版に替えると `Spec catalog: mindmap` が +262 バイト増えて予算を超える。木の検査(英語)は `lib/dsl/tree.ts` に残し、`lib/dsl/tags.ts` の `checkTags(tags, max, maxLen, who)` は cloud 用(日本語)にした。共有しているのは `normalizeTags` と、描画の `lib/emit-tags.ts`。
+2. **`tagRowSvg` に `{snap}` 引数はまだ無い**(D3)。U1 の呼び出しは 4px にそろえる側だけ。一覧の札(`snap: false`)は U2 で足す。
+3. **箱の幅の検査は `gap < min(110, 札なしの gap)` で投げる**(D1・D5)。`colW` が「3 つの列で 220px を残す」ように決まるので、札なしの gap は 110px 未満にならず、実際には 110px を割るときだけ投げる。`wrap: 'bunsetsu'` の 1.5 倍の広がりも、cloud は `colW` で折り返し直すので起きない。
+4. **日本語のエラー文は短い**(D5)。minify 後に日本語は 1 文字 6 バイトで、`Spec catalog: cloud`・`./browser` の予算に収めるため。実際の文言:
+   - `cloud(): 箱 C の dashed は true か false だけ（yes）`
+   - `cloud(): 箱 C の札は 2 つまで。減らしてください` / `…札「あいうえお」は 4 文字まで。短くしてください`
+   - `cloud(): 箱 C の札は ['推測'] か [{text, tone?}] の形`(配列でない・文字が空・tone が不正のとき共通)
+   - `cloud(): 箱 C の札で箱が 178px になり、幅 600px に入りません。札を減らしてください`
+5. **`ItemTag`** を `lib/types/core.ts` に足した(公開の型が 1 つ増える)。
+6. **`./browser` の上限を 1,108,992 バイトに上げた**(ADR 0080 Q22 の注。2026-11-29 owner)。U1 の増分は +1,913 バイト(日本語のエラー文を含む)。
+
 ## 決める人への質問
 
 - **Q1（注入の行）**: 前提を `muted` にすると、注入の行（`→ …`）も灰色にする（D2）。「前提は推測、注入は会議で出た」のように別々に印を付けたい場合は、後で `injectionTone` を足す。v1 はこれでよいか。
