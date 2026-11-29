@@ -1,6 +1,6 @@
 {
   "name": "svg-diagram",
-  "version": "0.5.0",
+  "version": "0.10.1",
   "type": "module",
   "description": "Declarative SVG diagram DSL for documents: boxes, flows, swimlanes, sequences, tables, UI wireframes and screen-transition diagrams — with layout, overlap/contrast verification, lint and rule checks.",
   "bin": {
@@ -496,8 +496,14 @@
       "types": "./dist/lib/bands/image.d.ts",
       "default": "./dist/lib/bands/image.js"
     },
-    "./bands/comic": {"types": "./dist/lib/bands/comic.d.ts", "default": "./dist/lib/bands/comic.js"},
-    "./bands/chat": {"types": "./dist/lib/bands/chat.d.ts", "default": "./dist/lib/bands/chat.js"},
+    "./bands/comic": {
+      "types": "./dist/lib/bands/comic.d.ts",
+      "default": "./dist/lib/bands/comic.js"
+    },
+    "./bands/chat": {
+      "types": "./dist/lib/bands/chat.d.ts",
+      "default": "./dist/lib/bands/chat.js"
+    },
     "./bands/stacked": {
       "types": "./dist/lib/bands/stacked.d.ts",
       "default": "./dist/lib/bands/stacked.js"
