@@ -4,18 +4,17 @@ import {layoutCloudBand} from '../lib/cloud.ts';
 import {cloud, diagram, renderDiagram} from '../lib/dsl.ts';
 import {graphemes, splitAtoms} from '../lib/atoms.ts';
 import {ROLES} from '../lib/tokens.ts';
-import {measureNode} from '../lib/tree.ts';
+import {measureNode, PAD_X} from '../lib/tree.ts';
 import {breakOverlongAtoms} from '../lib/wrap.ts';
 import type {WrapMode} from '../lib/types/core.ts';
 
 // A word with no break in it (a URL, a long katakana run) must not widen a cloud box past its column: the boxes would overlap.
-const PAD_X = 14; // lib/tree.ts
 const COLUMN = 220; // the default maxNodeW
 const URL_LIKE = `https://example.com/${'a'.repeat(44)}`;
 const KATAKANA = 'ア'.repeat(80);
 const ASSUMPTION = `https://example.com/${'x'.repeat(300)}`;
 
-type CloudOut = {type: 'cloud'; w: number; nodes: {key: string; w: number}[]; texts: {text: string; size: number; bold?: boolean}[]};
+type CloudOut = {type: 'cloud'; w: number; nodes: {key: string; x: number; w: number}[]; texts: {text: string; size: number; bold?: boolean; x: number}[]};
 function findCloud(v: unknown): CloudOut {
   const seen: unknown[] = [v];
   while (seen.length) {
@@ -52,13 +51,13 @@ for (const wrap of ['phrase', 'bunsetsu'] as const) {
       const band = {a: 'AVAV AVAV', b: 'B', c: `AVAV ${'W'.repeat(60)}`, d: `https://${'ab'.repeat(40)}`, d2: 'ア'.repeat(70), maxNodeW, assumptions: [{on: 'bd' as const, text: ASSUMPTION, injection: `x${ASSUMPTION}`}]};
       const out = layoutCloudBand({type: 'cloud', ...band} as never, 0, 0, W, widthOf as never, ROLES, env(wrap));
       for (const n of out.nodes) assert.ok(n.w <= col, `box ${n.key}: ${n.w} > ${col}`);
-      const boxLines = out.texts.filter(t => t.bold);
-      // the pieces of a cut word are packed by their own widths: the sum over atoms may exceed the packed width by the kerning of each atom
-      for (const t of boxLines) assert.ok(splitAtoms(t.text).reduce((sum, a) => sum + widthOf(a), 0) <= col - 2 * PAD_X + 2 * splitAtoms(t.text).length, `line "${t.text}" is wider than its box`);
-      const figW = out.nodes.reduce((m, n) => Math.max(m, n.w), 0) * 3;
-      const list = out.texts.filter(t => t.size === ROLES.note && t.text.length > 4);
+      // a box line holds what the wrapper packed: pieces of a cut word each at their own width, and at most one character past the edge (kinsoku, as on main)
+      const inner = col - 2 * PAD_X;
+      for (const t of out.texts.filter(t => t.bold)) assert.ok(breakOverlongAtoms(splitAtoms(t.text), widthOf, inner).reduce((sum, a) => sum + widthOf(a), 0) <= inner + 8, `line "${t.text}" is wider than its box`);
+      const first = out.nodes.find(n => n.key === 'a')!, last = out.nodes.find(n => n.key === 'd')!, figW = last.x + last.w - first.x;
+      const list = out.texts.filter(t => !t.bold && t.text.length > 4);
       assert.ok(list.length >= 4, 'both the assumption and its injection wrap');
-      for (const t of list) assert.ok([...t.text].length * 8 <= Math.max(figW, W), `assumption line "${t.text.slice(0, 20)}" is wider than the figure`);
+      for (const t of list) assert.ok([...t.text].length * 8 <= figW - (t.x - first.x), `assumption line "${t.text.slice(0, 20)}" runs past the figure`);
     });
   }
 }
@@ -79,4 +78,38 @@ test('breakOverlongAtoms cuts only the multi-character atoms wider than the line
 
 test('graphemes keeps a joined emoji and a letter with its mark whole', () => {
   assert.deepEqual(graphemes('a👨\u200D👩\u200D👧e\u0301'), ['a', '👨\u200D👩\u200D👧', 'e\u0301']);
+});
+
+// ordinary Japanese: a line may run one character past the edge for 。、」ー and for an opening bracket pulled to the next line (the wrapper's own kinsoku), as on main
+test('a box with 。 at its line start overflows by one character like main: no throw, the boxes still do not overlap', async () => {
+  for (const wrap of ['phrase', 'bunsetsu'] as const) {
+    const t = '品質品質品質品質品質品質。です';
+    const r = await renderDiagram(diagram({theme: 'blue', wrap}).add(cloud({a: 'A', b: t, c: t, d: t, d2: t})), {name: 'x', budget: 'cacheOnly'});
+    assert.equal(r.verdict.ok, true, JSON.stringify(r.verdict.problems));
+  }
+});
+
+test('the narrowest figure that renders (columns of 120px) stays ok with one-character overflow in every box', async () => {
+  const t = '品質品質品質品質品。です';
+  for (const wrap of ['phrase', 'bunsetsu'] as const) {
+    const r = await renderDiagram(diagram({theme: 'blue', width: 620, wrap}).add(cloud({a: 'A', b: t, c: t, d: t, d2: t})), {name: 'x', budget: 'cacheOnly'});
+    assert.equal(r.verdict.ok, true, JSON.stringify(r.verdict.problems));
+  }
+});
+
+test('the overflow of one character in every box keeps the gap positive at the narrowest width', () => {
+  const w = 3 * 120 + 2 * 110; // the narrowest cloud: columns of 120px
+  const wide = (a: string): number => [...a].length * 10;
+  const t = '品質品質品質品質品。です'; // 9 characters fill a 92px line: 。 goes past the edge
+  const out = layoutCloudBand({type: 'cloud', a: 'A', b: t, c: t, d: t, d2: t} as never, 0, 0, w, wide as never, ROLES, env('phrase'));
+  const [a, b, d] = [out.nodes[0]!, out.nodes[1]!, out.nodes[3]!];
+  assert.ok(b.x >= a.x + a.w && d.x >= b.x + b.w, 'no box overlaps the next');
+  assert.ok(b.w > 120, 'the overflow is there');
+});
+
+test('an opening bracket pulled to a full next line may overflow it by one character, without throwing', () => {
+  const wide = (a: string): number => [...a].length * 10;
+  const t = '品質品質品質品質品質品「質質質質質質質質質質質質質質質質';
+  const out = layoutCloudBand({type: 'cloud', a: 'A', b: t, c: t, d: t, d2: t, maxNodeW: 150} as never, 0, 0, 940, wide as never, ROLES, env('phrase'));
+  assert.ok(out.nodes.every(n => n.w <= 150 + 10));
 });
