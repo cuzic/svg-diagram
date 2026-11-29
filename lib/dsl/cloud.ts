@@ -20,9 +20,8 @@ export function cloud(boxes: {a: CloudBox; b: CloudBox; c: CloudBox; d: CloudBox
   for (const k of ['a', 'b', 'c', 'd', 'd2'] as const) {
     const v = boxes[k];
     if (typeof v !== 'string') { // ADR 0087
-      if (v.dashed !== undefined && typeof v.dashed !== 'boolean') throw new Error(`cloud(): 箱 ${LETTER[k]} の dashed は true か false`);
+      if (v.dashed !== undefined && typeof v.dashed !== 'boolean') throw new Error(`cloud(): 箱 ${LETTER[k]} の dashed は true か false だけ（${String(v.dashed)}）`);
       if (v.tags !== undefined) checkTags(v.tags, 2, 4, `cloud(): 箱 ${LETTER[k]} の`);
-
     }
     const t = typeof boxes[k] === 'string' ? undefined : (boxes[k] as {tone?: string}).tone;
     if (t !== undefined && !['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger'].includes(t)) throw new Error(`cloud(): box ${k} has tone ${String(t)}`);

@@ -36,7 +36,6 @@ export function treeTexts(band: TreeBand, roles: Roles): [string, number, number
 
 /** A node's tags as written (ADR 0081 D4), each with its tone settled (a plain string is an accent tag). */
 export interface TreeTag {text: string; tone: TagTone}
-export function treeTags(n: TreeItem): TreeTag[] { return normalizeTags(n.tags); }
 /** A list of tags as written, each with its tone settled (shared by tree items and cloud boxes; ADR 0087 D3). */
 export function normalizeTags(tags: readonly ItemTag[] | undefined): TreeTag[] {
   return (tags ?? []).map(t => typeof t === 'string' ? {text: t, tone: 'accent' as const} : {text: t.text, tone: t.tone ?? 'accent' as const});

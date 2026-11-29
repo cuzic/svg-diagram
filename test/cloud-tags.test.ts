@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/strict-width.ts';
-import {checkDiagram, closeMeasurer, cloud, diagram, renderDiagram} from '../lib/dsl.ts';
+import {box, checkDiagram, closeMeasurer, cloud, diagram, renderDiagram} from '../lib/dsl.ts';
 import {layoutCloudBand} from '../lib/cloud.ts';
 import {checkTags} from '../lib/dsl/tags.ts';
 import {tagRowSvg, treeTagColors} from '../lib/emit-tags.ts';
@@ -53,11 +53,19 @@ test('a tag on A makes only A taller', async () => {
   assert.equal(node(c, 'b').h, node(plainBox.c, 'b').h);
 });
 
-test('dashed: false solidifies a danger box; dashed: true survives a dimmed band', async () => {
+test('dashed: false solidifies a danger box', async () => {
   const solid = await render(cloud({...base, d: {text: base.d, tone: 'danger', dashed: false}}));
   assert.equal([...solid.svg.matchAll(/stroke-dasharray="6,4"/g)].length, 0);
   const kept = await render(cloud({...base, d: {text: base.d, dashed: true}}));
   assert.equal([...kept.svg.matchAll(/stroke-dasharray="6,4"/g)].length, 1);
+});
+
+test('a dimmed cloud: dashed: true stays 6,4, dashed: false is dotted 2,5, and the tags are muted', async () => {
+  const band = cloud({...base, c: {text: base.c, dashed: true, tags: [{text: '推測', tone: 'danger'}]}, d: {text: base.d, tone: 'danger', dashed: false}});
+  const {svg} = await renderDiagram(diagram({theme: 'blue', spotlight: 'lit'}).add(box({id: 'lit', title: '強調'}), band), {name: 'dim.svg', budget: 'cacheOnly'});
+  assert.equal([...svg.matchAll(/stroke-dasharray="6,4"/g)].length, 1, 'only the dashed: true box keeps 6,4');
+  assert.ok([...svg.matchAll(/stroke-dasharray="2,5"/g)].length >= 4, 'the other four boxes (the danger one too) are dotted');
+  assert.match(svg, new RegExp(`rx="12" fill="${PALETTE.muted}"/>\\s*<text [^>]*fill="${PALETTE.bg}"[^>]*>推測</text>`));
 });
 
 test('leaving dashed and tags out gives the same output', async () => {
@@ -70,7 +78,7 @@ test('leaving dashed and tags out gives the same output', async () => {
 
 test('errors: dashed, tag count, length, empty, tone, not a list', () => {
   const tryBox = (c: unknown) => () => cloud({...base, c} as never);
-  assert.throws(tryBox({text: 'x', dashed: 'yes'}), /cloud\(\): 箱 C の dashed は true か false/);
+  assert.throws(tryBox({text: 'x', dashed: 'yes'}), /cloud\(\): 箱 C の dashed は true か false だけ（yes）/);
   assert.throws(tryBox({text: 'x', tags: ['a', 'b', 'c']}), /箱 C の札は 2 つまで/);
   assert.throws(tryBox({text: 'x', tags: ['あいうえお']}), /箱 C の札「あいうえお」は 4 文字まで/);
   assert.throws(tryBox({text: 'x', tags: [' ']}), /箱 C の札は \['推測'\] か/);
@@ -80,12 +88,18 @@ test('errors: dashed, tag count, length, empty, tone, not a list', () => {
   cloud({...base, c: {text: 'x', tags: ['あいうえ', {text: '1234', tone: 'danger'}]}}); // the limits themselves pass
 });
 
-test('error: tags that squeeze the gap below the minimum say so; the same figure without tags is drawn', () => {
+test('error: tags may not squeeze the gap below the minimum, nor a gap that was already narrow any further', () => {
   const widthOf = (t: string, size: number): number => [...t].length * size;
   const env = {wrap: 'phrase', keepWords: false, space: 'normal'} as never;
-  const band = (tags?: string[]) => cloud({...base, c: {text: base.c, ...(tags ? {tags} : {})}});
+  const band = (tags?: string[], d = base.d) => cloud({...base, d, c: {text: base.c, ...(tags ? {tags} : {})}});
+  const wide = ['ＷＷＷＷ', 'ＷＷＷＷ'];
+  // branch 1: the gap was 110px or more without tags
   assert.doesNotThrow(() => layoutCloudBand(band(), 0, 0, 600, widthOf, ROLES, env));
-  assert.throws(() => layoutCloudBand(band(['ＷＷＷＷ', 'ＷＷＷＷ']), 0, 0, 600, widthOf, ROLES, env), /箱 C の札で箱が \d+px になり、幅 600px に入らない。札を減らす/);
+  assert.throws(() => layoutCloudBand(band(wide), 0, 0, 600, widthOf, ROLES, env), /箱 C の札で箱が \d+px になり、幅 600px に入りません。札を減らしてください/);
+  // the narrowest figure (580px: columns of 120px, gaps of exactly 110px): a tag that fits inside the box changes nothing, one that does not is an error
+  // (a gap already under 110px without tags cannot happen here: colW is cut so that three columns leave 220px; the Math.min in the check only guards that)
+  assert.doesNotThrow(() => layoutCloudBand(band(['仮']), 0, 0, 580, widthOf, ROLES, env));
+  assert.throws(() => layoutCloudBand(band(wide), 0, 0, 580, widthOf, ROLES, env), /箱 C の札で箱が/);
 });
 
 // ---- the shared helpers --------------------------------------------------------------------------------------------------

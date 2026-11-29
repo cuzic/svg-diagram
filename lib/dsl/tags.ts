@@ -8,10 +8,10 @@ import type {TagTone} from '../types/core.ts';
 export function checkTags(tags: unknown, max: number, maxLen: number, who: string): void {
   const form = `${who}札は ['推測'] か [{text, tone?}] の形`;
   if (!Array.isArray(tags)) throw new Error(form);
-  if (tags.length > max) throw new Error(`${who}札は ${max} つまで`);
+  if (tags.length > max) throw new Error(`${who}札は ${max} つまで。減らしてください`);
   for (const t of tags as (string | {text?: unknown; tone?: unknown} | null)[]) {
     const text = typeof t === 'string' ? t : t && typeof t === 'object' ? t.text : undefined, tone = typeof t === 'object' ? t?.tone : undefined;
     if (typeof text !== 'string' || !text.trim() || (tone !== undefined && !['accent', 'muted', 'danger'].includes(tone as TagTone))) throw new Error(form);
-    if ([...text].length > maxLen) throw new Error(`${who}札「${text}」は ${maxLen} 文字まで`);
+    if ([...text].length > maxLen) throw new Error(`${who}札「${text}」は ${maxLen} 文字まで。短くしてください`);
   }
 }

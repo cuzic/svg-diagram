@@ -4,13 +4,13 @@ import type {Theme} from './types/core.ts';
 import type {LaidOutTree} from './types/diagrams.ts';
 import {visibleAt} from './reveal-visibility.ts';
 import {snap4, emojiSpan, lineAttrs} from './emit-common.ts';
-import {tagRowSvg, treeTagColors} from './emit-tags.ts';
+import {tagRowSvg} from './emit-tags.ts';
 import {compareEdgeOrder, edgeStrokes, isOnePath} from './tree-edge-style.ts';
 import {renderBoxRect} from './emit-box-frame.ts';
 
 import {must} from './must.ts';
 
-export {treeTagColors};
+export {treeTagColors} from './emit-tags.ts';
 
 export function renderTree(b: LaidOutTree, day: Theme, tones: ToneEnv, stage?: number): string {
   const out: string[] = [];

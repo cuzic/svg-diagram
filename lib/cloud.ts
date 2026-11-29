@@ -27,8 +27,8 @@ function numbering(band: CloudBand): {chip: Partial<Record<CloudArrow, string>>;
 export function cloudTexts(band: CloudBand, roles: Roles): [string, number, number, FontFamily][] {
   const out: [string, number, number, FontFamily][] = [];
   for (const k of KEYS) out.push([boxText(k, band[k], band.separator), roles.body, 700, 'sans']);
-  for (const k of KEYS) for (const t of boxTags(band[k])) for (const a of splitAtoms(t.text)) out.push([a, tagMetrics(roles).f, 700, 'sans']); // ADR 0087: the tags of a box
   const wrapped = out.slice(); // the texts that wrap in a fixed width
+  for (const k of KEYS) for (const t of boxTags(band[k])) for (const a of splitAtoms(t.text)) out.push([a, tagMetrics(roles).f, 700, 'sans']); // ADR 0087: the tags of a box (measured whole, not per character)
   const num = numbering(band);
   for (const t of Object.values(num.chip)) out.push([t, roles.note, 400, 'sans']);
   for (const i of num.n) out.push([`${i}.`, roles.note, 400, 'sans']);
@@ -79,10 +79,10 @@ export function layoutCloudBand(band: CloudBand, x: number, y: number, w: number
   const boxW = Math.max(...KEYS.map(k => lines[k].w)), H = Math.max(lines.b.h, lines.c.h, lines.d.h, lines.d2.h), hA = lines.a.h;
   const gap = Math.min(CLOUD_GAP_MAX, Math.floor((w - 3 * boxW) / 2)), figW = 3 * boxW + 2 * gap, rowsH = 2 * H + ROW_GAP;
   const figH = Math.max(rowsH, hA), top = (figH - rowsH) / 2; // a tall A makes the figure taller; the rows stay centred beside it
-  // a gap the tags alone squeeze below the minimum is an error; one that was narrow before (bunsetsu widening) is drawn as ever
-  if (gap < CLOUD_GAP_MIN && Math.floor((w - 3 * Math.max(...KEYS.map(k => plain[k].w))) / 2) >= CLOUD_GAP_MIN) {
+  // tags must not squeeze the gap below the minimum, nor an already narrow one (bunsetsu widening) any further; a figure without tags is drawn as ever
+  if (gap < Math.min(CLOUD_GAP_MIN, Math.floor((w - 3 * Math.max(...KEYS.map(k => plain[k].w))) / 2))) {
     const widest = KEYS.reduce((a, k) => lines[k].w > lines[a].w ? k : a);
-    throw new Error(`cloud(): 箱 ${LETTER[widest]} の札で箱が ${boxW}px になり、幅 ${Math.round(w)}px に入らない。札を減らす`);
+    throw new Error(`cloud(): 箱 ${LETTER[widest]} の札で箱が ${boxW}px になり、幅 ${Math.round(w)}px に入りません。札を減らしてください`);
   }
   const x0 = x + (w - figW) / 2, x1 = x0 + boxW + gap, x2 = x1 + boxW + gap;
   const at = {
