@@ -15,7 +15,7 @@
 // deck's short UI-label-style text: don't orphan closing punctuation at a
 // line start, don't strand opening punctuation at a line end.
 
-import {splitAtoms} from './atoms.ts';
+import {graphemes, splitAtoms} from './atoms.ts';
 import {must} from './must.ts';
 import type {WrapMode, WrapOptions} from './types/core.ts';
 
@@ -166,6 +166,15 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(atoms:
 // atomWidth: (atomText) => number, typically from measureAtoms()'s `width`.
 export function wrapAtoms(atoms: string[], {maxWidth, atomWidth, mode}: WrapOptions): string[] {
   return wrapStyledAtoms(atoms.map(text => ({text})), {maxWidth, atomWidth: a => atomWidth(a.text), mode}).map(line => line.map(a => a.text).join('').trimEnd());
+}
+
+/** `atoms` with each atom wider than `maxWidth` that has several characters (a URL, a path, a long Latin word) cut into one atom per grapheme (a joined emoji or a letter with its marks stays whole), so that wrapAtoms breaks it by character instead of placing it whole. */
+export function breakOverlongAtoms(atoms: string[], atomWidth: (atom: string) => number, maxWidth: number): string[] {
+  return atoms.flatMap(a => {
+    if ([...a].length < 2 || atomWidth(a) <= maxWidth) return [a];
+    const parts = graphemes(a);
+    return parts.length > 1 ? parts : [a];
+  });
 }
 
 // Convenience wrapper: wraps a plain string (splitting it into atoms first).

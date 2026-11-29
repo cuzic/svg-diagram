@@ -12,7 +12,8 @@ import type {Band} from './types/index.ts';
 
 import {must} from './must.ts';
 import {assignEdgeStyles, hasStyledEdge} from './tree-edge-style.ts';
-const PAD_X = 14, PAD_Y = 8, MIN_W = 88, GAP = 24, LEVEL_GAP = 44;
+export const PAD_X = 14;
+const PAD_Y = 8, MIN_W = 88, GAP = 24, LEVEL_GAP = 44;
 
 /** Every item of a tree in drawing order (a parent before its children). */
 export function treeItems(root: TreeItem): TreeItem[] {
@@ -64,6 +65,10 @@ export function katakanaWidth(text: string, widthOf: WidthOf, size: number, weig
 }
 /** The widest a keepWords floor may make a box (inner width) unless the component gives its own: a word past this breaks anyway. */
 const KEEP_WORDS_CAP = 240;
+/** The box a node's wrapped lines need: `tw` is the widest line. */
+export function boxOf(label: string[], sub: string[], tw: number, roles: Roles): NodeLines {
+  return {label, sub, w: Math.max(MIN_W, Math.ceil(tw + 2 * PAD_X)), h: 2 * PAD_Y + label.length * lineH(roles.body) + sub.length * lineH(roles.note)};
+}
 /** `mode`: the diagram's wrap mode; `floor`: whether the keepWords floor applies to this measurement (the diagram's keepWords, or the fit attempt's: see fitLayout). */
 export function measureNode(label: string, sub: string | undefined, maxW: number, widthOf: WidthOf, roles: Roles, mode: WrapMode, floor: boolean, opts: {/** The widest inner width the keepWords floor may give this node (default 240): a task of a flow keeps to its own column width. */ keepWordsCap?: number; /** false: this node is not given the floor (a round node, a cloud's fixed column). */ keepWords?: boolean; /** ADR 0081: the tags of this node (a row at the top; the box only widens for it). */ tags?: readonly TreeTag[]} = {}): NodeLines {
   const L = roles.body, S = roles.note;
@@ -79,7 +84,7 @@ export function measureNode(label: string, sub: string | undefined, maxW: number
   const lab = wrapText(label, {maxWidth: inner, atomWidth: a => widthOf(a, L, 700, 'sans'), mode});
   const sb = sub ? wrapText(sub, {maxWidth: inner, atomWidth: a => widthOf(a, S, 400, 'sans'), mode}) : [];
   const tw = Math.max(...lab.map(l => textWidth(widthOf, l, L, 700)), ...sb.map(l => textWidth(widthOf, l, S, 400)));
-  const base = {label: lab, sub: sb, w: Math.max(MIN_W, Math.ceil(tw + 2 * PAD_X)), h: 2 * PAD_Y + lab.length * lineH(L) + sb.length * lineH(S)};
+  const base = boxOf(lab, sb, tw, roles);
   if (!opts.tags?.length) return base;
   const m = tagMetrics(roles), row = opts.tags.map(t => ({...t, w: Math.ceil(textWidth(widthOf, t.text, m.f, 700)) + 2 * m.padX}));
   const rowW = row.reduce((sum, t) => sum + t.w, 0) + m.gap * (row.length - 1), tagRowH = m.h + m.below;
