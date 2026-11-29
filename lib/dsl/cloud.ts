@@ -1,5 +1,6 @@
 import type {AnchorsOf, Declares, HandleOf} from '../strict.ts';
 import type {CloudBand, CloudBox, CloudOpts} from '../types/diagrams.ts';
+import {checkTags} from './tags.ts';
 import {revealOf, scopeOpt, withAnchors, withHandle} from './shared.ts';
 
 type CloudIds<B> = B extends {id: infer I extends string} ? I : never;
@@ -15,7 +16,14 @@ export function cloud<const A extends CloudBox, const B extends CloudBox, const 
 export function cloud(boxes: {a: CloudBox; b: CloudBox; c: CloudBox; d: CloudBox; d2: CloudBox}, opts: CloudOpts = {}): CloudBand {
   for (const k of ['a', 'b', 'c', 'd', 'd2'] as const) if (boxes?.[k] == null) throw new Error(`cloud({a, b, c, d, d2}): box ${k} is missing`);
   if (opts.maxNodeW !== undefined && !(opts.maxNodeW >= 120 && Number.isFinite(opts.maxNodeW))) throw new Error(`cloud(): maxNodeW must be a number >= 120 (got ${opts.maxNodeW})`);
+  const LETTER = {a: 'A', b: 'B', c: 'C', d: 'D', d2: "D'"} as const;
   for (const k of ['a', 'b', 'c', 'd', 'd2'] as const) {
+    const v = boxes[k];
+    if (typeof v !== 'string') { // ADR 0087
+      if (v.dashed !== undefined && typeof v.dashed !== 'boolean') throw new Error(`cloud(): 箱 ${LETTER[k]} の dashed は true か false`);
+      if (v.tags !== undefined) checkTags(v.tags, 2, 4, `cloud(): 箱 ${LETTER[k]} の`);
+
+    }
     const t = typeof boxes[k] === 'string' ? undefined : (boxes[k] as {tone?: string}).tone;
     if (t !== undefined && !['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger'].includes(t)) throw new Error(`cloud(): box ${k} has tone ${String(t)}`);
   }

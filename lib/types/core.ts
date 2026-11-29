@@ -54,6 +54,8 @@ export interface FocusOpts {
 }
 /** Tone of the little tag pill on a box ('accent' default). */
 export type TagTone = 'accent' | 'muted' | 'danger';
+/** A tag as written (ADR 0081, ADR 0087): a string is an accent tag. */
+export type ItemTag = string | {text: string; tone?: TagTone};
 export type LineStyle = 'solid' | 'dashed' | 'dotted' | 'double';
 /** Thickness of an arrow, by meaning (not by px): 'strong' = a thick line, e.g. the same force on both sides. Unset = the normal line. Not with line 'double'. */
 export type ArrowWeight = 'strong';

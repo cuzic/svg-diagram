@@ -1,7 +1,7 @@
 // Types: tree, states, cause / cloud (TOC), classes and bpmn.
 import type {IconGlyph} from '../icon-store.ts';
 import type {IconName} from '../icons.ts';
-import type {Anchor, Dimmed, EmphasisTone, FocusOpts, RcaInfo, Rect, RevealOpts, ScopeOpts, TagTone, TextTone} from './core.ts';
+import type {Anchor, Dimmed, EmphasisTone, FocusOpts, ItemTag, RcaInfo, Rect, RevealOpts, ScopeOpts, TagTone, TextTone} from './core.ts';
 import type {SwimlaneStepKind} from './sequence-table-swimlane.ts';
 import type {BoxTone} from './text-bands.ts';
 import type {Band} from './index.ts';
@@ -27,7 +27,7 @@ export interface TreeItem {
   /** ADR 0081: the look of the line that joins this item to its parent. Leaving it out keeps the plain muted solid line. Not on the root, a `from` child, or in the brace / fishbone / timeline layouts. */
   edge?: {tone?: TagTone; line?: 'solid' | 'dashed' | 'dotted'};
   /** ADR 0081: coloured tags in the node's top row (up to 3, 8 characters each). A string is an accent tag. Not on a band node. */
-  tags?: readonly (string | {text: string; tone?: TagTone})[];
+  tags?: readonly ItemTag[];
 }
 /** A tag as the layout places it in a tree node (ADR 0081 D4); `size` and `baseline` are for the text. */
 export interface LaidOutTreeTag extends Rect {text: string; tone: TagTone; size: number; baseline: number}
@@ -330,7 +330,13 @@ export interface LaidOutBowtie extends Rect, Dimmed {
   anchors: Anchor[];
   labelBoxes: (Rect & {label: string})[];
 }
-export type CloudBox = string | {text: string; id?: string; tone?: BoxTone};
+export type CloudBox = string | {
+  text: string; id?: string; tone?: BoxTone;
+  /** ADR 0087: true draws the frame dashed, false solid (default: the tone's own: danger and removed are dashed). Same as box({dashed}). */
+  dashed?: boolean;
+  /** ADR 0087: tags in a row at the top of the box (at most 2, each at most 4 characters). */
+  tags?: readonly ItemTag[];
+};
 /** The arrow an assumption sits on: ab = B to A, ac = C to A, bd = D to B, cd = D' to C, dd = the conflict between D and D'. */
 export type CloudArrow = 'ab' | 'ac' | 'bd' | 'cd' | 'dd';
 export interface CloudAssumption {
@@ -541,7 +547,7 @@ export interface LaidOutCloud extends Rect, Dimmed {
   reveal?: number;
   until?: number;
   /** key: a b c d d2 */
-  nodes: (Rect & {key: string; tone: BoxTone; id?: string})[];
+  nodes: (Rect & {key: string; tone: BoxTone; id?: string; /** ADR 0087 */ dashed?: boolean; /** ADR 0087: the tags in the box's top row (not in `texts`) */ tags?: LaidOutTreeTag[]})[];
   /** Arrows of the needs (head at the last point) and, for 'dd', the double-headed conflict zigzag. */
   edges: {arrow: CloudArrow; points: {x: number; y: number}[]}[];
   /** The assumption numbers on an arrow: a white chip, text baseline at (tx, ty). */

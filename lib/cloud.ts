@@ -1,6 +1,6 @@
 import {graphemes, splitAtoms, textWidth} from './atoms.ts';
 import type {Pt} from './graph-layout.ts';
-import {boxOf, measureNode, nodeRuns, PAD_X} from './tree.ts';
+import {addTagRow, boxOf, measureNode, nodeRuns, normalizeTags, PAD_X, placeTags, tagMetrics} from './tree.ts';
 import type {FontFamily, Roles, WidthOf, WrapEnv, WrapMode} from './types/core.ts';
 import type {CloudArrow, CloudBand, CloudBox, LaidOutCloud} from './types/diagrams.ts';
 import type {BoxTone} from './types/text-bands.ts';
@@ -14,6 +14,8 @@ const ARROWS: CloudArrow[] = ['ab', 'ac', 'bd', 'cd', 'dd'];
 const CLOUD_W = 220, CLOUD_GAP_MIN = 110, CLOUD_GAP_MAX = 170, ROW_GAP = 96, LIST_GAP = 28, NUM_GAP = 8;
 
 const boxText = (k: typeof KEYS[number], v: CloudBox, sep = '：'): string => `${LETTER[k]}${sep}${typeof v === 'string' ? v : v.text}`;
+/** The tags of a box as written (ADR 0087), each with its tone settled. */
+const boxTags = (v: CloudBox) => typeof v === 'string' ? [] : normalizeTags(v.tags);
 const injectionText = (t: string): string => `→ ${t}`;
 /** The number of each assumption (in the order written) and, per arrow, the chip text that lists its numbers. */
 function numbering(band: CloudBand): {chip: Partial<Record<CloudArrow, string>>; n: number[]} {
@@ -25,6 +27,7 @@ function numbering(band: CloudBand): {chip: Partial<Record<CloudArrow, string>>;
 export function cloudTexts(band: CloudBand, roles: Roles): [string, number, number, FontFamily][] {
   const out: [string, number, number, FontFamily][] = [];
   for (const k of KEYS) out.push([boxText(k, band[k], band.separator), roles.body, 700, 'sans']);
+  for (const k of KEYS) for (const t of boxTags(band[k])) for (const a of splitAtoms(t.text)) out.push([a, tagMetrics(roles).f, 700, 'sans']); // ADR 0087: the tags of a box
   const wrapped = out.slice(); // the texts that wrap in a fixed width
   const num = numbering(band);
   for (const t of Object.values(num.chip)) out.push([t, roles.note, 400, 'sans']);
@@ -65,10 +68,22 @@ export function layoutCloudBand(band: CloudBand, x: number, y: number, w: number
     const text = boxText(k, band[k], band.separator), m = measureNode(text, undefined, colW, widthOf, roles, env.wrap, env.keepWords, {keepWords: false});
     return m.w > colW ? measureHardWidth(text, colW, widthOf, roles, env.wrap) : m;
   };
-  const lines = Object.fromEntries(KEYS.map(k => [k, measureBox(k)])) as Record<typeof KEYS[number], ReturnType<typeof measureNode>>;
+  const plain = Object.fromEntries(KEYS.map(k => [k, measureBox(k)])) as Record<typeof KEYS[number], ReturnType<typeof measureNode>>;
+  // ADR 0087 D1: a tag row at the top of a box; when any of B to D' has one, all four leave the same room for it, so their texts start on one line
+  const tagsOf = Object.fromEntries(KEYS.map(k => [k, boxTags(band[k])])) as Record<typeof KEYS[number], ReturnType<typeof boxTags>>;
+  const rowOnBD = (['b', 'c', 'd', 'd2'] as const).some(k => tagsOf[k].length);
+  const rowH = tagMetrics(roles).h + tagMetrics(roles).below, lines = Object.fromEntries(KEYS.map(k => {
+    const base = addTagRow(plain[k], tagsOf[k], widthOf, roles);
+    return [k, rowOnBD && k !== 'a' && !base.tagRowH ? {...base, h: base.h + rowH, tagRowH: rowH} : base];
+  })) as typeof plain;
   const boxW = Math.max(...KEYS.map(k => lines[k].w)), H = Math.max(lines.b.h, lines.c.h, lines.d.h, lines.d2.h), hA = lines.a.h;
   const gap = Math.min(CLOUD_GAP_MAX, Math.floor((w - 3 * boxW) / 2)), figW = 3 * boxW + 2 * gap, rowsH = 2 * H + ROW_GAP;
   const figH = Math.max(rowsH, hA), top = (figH - rowsH) / 2; // a tall A makes the figure taller; the rows stay centred beside it
+  // a gap the tags alone squeeze below the minimum is an error; one that was narrow before (bunsetsu widening) is drawn as ever
+  if (gap < CLOUD_GAP_MIN && Math.floor((w - 3 * Math.max(...KEYS.map(k => plain[k].w))) / 2) >= CLOUD_GAP_MIN) {
+    const widest = KEYS.reduce((a, k) => lines[k].w > lines[a].w ? k : a);
+    throw new Error(`cloud(): 箱 ${LETTER[widest]} の札で箱が ${boxW}px になり、幅 ${Math.round(w)}px に入らない。札を減らす`);
+  }
   const x0 = x + (w - figW) / 2, x1 = x0 + boxW + gap, x2 = x1 + boxW + gap;
   const at = {
     a: {x: x0, y: y + figH / 2 - hA / 2, w: boxW, h: hA}, b: {x: x1, y: y + top, w: boxW, h: H}, c: {x: x1, y: y + top + H + ROW_GAP, w: boxW, h: H},
@@ -78,7 +93,8 @@ export function layoutCloudBand(band: CloudBand, x: number, y: number, w: number
   const out: LaidOutCloud = {type: 'cloud', id: band.id, reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until}), x, y, w, h: figH, nodes: [], edges: [], chips: [], texts: [], anchors: [], labelBoxes: []};
   for (const k of KEYS) {
     const v = band[k], r = at[k];
-    out.nodes.push({...r, key: k, tone: (typeof v === 'string' ? undefined : v.tone) ?? defaultTone[k], ...(typeof v !== 'string' && v.id ? {id: v.id} : {})});
+    const row = lines[k].tagRow;
+    out.nodes.push({...r, key: k, tone: (typeof v === 'string' ? undefined : v.tone) ?? defaultTone[k], ...(typeof v !== 'string' && v.id ? {id: v.id} : {}), ...(typeof v !== 'string' && v.dashed !== undefined ? {dashed: v.dashed} : {}), ...(row ? {tags: placeTags(r, row, roles)} : {})});
     if (typeof v !== 'string' && v.id) out.anchors.push({id: v.id, ...r});
     out.texts.push(...nodeRuns(r, lines[k], roles));
     out.labelBoxes.push({label: boxText(k, v, band.separator), ...r});
