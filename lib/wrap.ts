@@ -168,6 +168,11 @@ export function wrapAtoms(atoms: string[], {maxWidth, atomWidth, mode}: WrapOpti
   return wrapStyledAtoms(atoms.map(text => ({text})), {maxWidth, atomWidth: a => atomWidth(a.text), mode}).map(line => line.map(a => a.text).join('').trimEnd());
 }
 
+/** `atoms` with each atom wider than `maxWidth` that has several characters (a URL, a path, a long Latin word) cut into one atom per character, so that wrapAtoms breaks it by character instead of placing it whole. */
+export function breakOverlongAtoms(atoms: string[], atomWidth: (atom: string) => number, maxWidth: number): string[] {
+  return atoms.flatMap(a => [...a].length > 1 && atomWidth(a) > maxWidth ? [...a] : [a]);
+}
+
 // Convenience wrapper: wraps a plain string (splitting it into atoms first).
 export function wrapText(text: string, opts: WrapOptions): string[] {
   return wrapAtoms(splitAtoms(text), opts);

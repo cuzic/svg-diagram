@@ -5,7 +5,7 @@ import {layoutBalanced, layoutTree} from './graph-layout.ts';
 import type {TreeLayout, TreeNode} from './graph-layout.ts';
 import {layoutBrace, layoutFishbone, layoutHanging, layoutTimelineMap, mirror} from './map-layouts.ts';
 import {fitLayout} from './fit-width.ts';
-import {longestUnitWidth, wrapText} from './wrap.ts';
+import {breakOverlongAtoms, longestUnitWidth, wrapAtoms} from './wrap.ts';
 import type {FontFamily, Roles, TagTone, WidthOf, WrapEnv, WrapMode} from './types/core.ts';
 import type {LaidOutTree, LaidOutTreeTag, TreeBand, TreeItem, TreeNodeText} from './types/diagrams.ts';
 import type {Band} from './types/index.ts';
@@ -65,20 +65,26 @@ export function katakanaWidth(text: string, widthOf: WidthOf, size: number, weig
 /** The widest a keepWords floor may make a box (inner width) unless the component gives its own: a word past this breaks anyway. */
 const KEEP_WORDS_CAP = 240;
 /** `mode`: the diagram's wrap mode; `floor`: whether the keepWords floor applies to this measurement (the diagram's keepWords, or the fit attempt's: see fitLayout). */
-export function measureNode(label: string, sub: string | undefined, maxW: number, widthOf: WidthOf, roles: Roles, mode: WrapMode, floor: boolean, opts: {/** The widest inner width the keepWords floor may give this node (default 240): a task of a flow keeps to its own column width. */ keepWordsCap?: number; /** false: this node is not given the floor (a round node, a cloud's fixed column). */ keepWords?: boolean; /** ADR 0081: the tags of this node (a row at the top; the box only widens for it). */ tags?: readonly TreeTag[]} = {}): NodeLines {
+export function measureNode(label: string, sub: string | undefined, maxW: number, widthOf: WidthOf, roles: Roles, mode: WrapMode, floor: boolean, opts: {/** The widest inner width the keepWords floor may give this node (default 240): a task of a flow keeps to its own column width. */ keepWordsCap?: number; /** false: this node is not given the floor (a round node, a cloud's fixed column). */ keepWords?: boolean; /** true: the box never gets wider than maxW (a cloud's fixed column): no widening for the longest unit, and a word that does not fit breaks per character. */ hardWidth?: boolean; /** ADR 0081: the tags of this node (a row at the top; the box only widens for it). */ tags?: readonly TreeTag[]} = {}): NodeLines {
   const L = roles.body, S = roles.note;
   let inner = maxW - 2 * PAD_X;
   if (floor && opts.keepWords !== false) { // keepWords (ADR 0029 D3): not narrower than the longest katakana word
     const word = Math.max(katakanaWidth(label, widthOf, L, 700), sub ? katakanaWidth(sub, widthOf, S, 400) : 0);
     inner = Math.max(inner, Math.min(Math.ceil(word), opts.keepWordsCap ?? KEEP_WORDS_CAP));
   }
-  if (mode === 'bunsetsu') { // a box wide enough for its longest unit (up to 1.5 x maxNodeW; a longer unit breaks per character)
+  if (mode === 'bunsetsu' && !opts.hardWidth) { // a box wide enough for its longest unit (up to 1.5 x maxNodeW; a longer unit breaks per character)
     const unit = Math.max(longestUnitWidth(splitAtoms(label), a => widthOf(a, L, 700, 'sans'), mode), sub ? longestUnitWidth(splitAtoms(sub), a => widthOf(a, S, 400, 'sans'), mode) : 0);
     inner = Math.max(inner, Math.min(Math.ceil(unit), Math.floor(1.5 * maxW) - 2 * PAD_X));
   }
-  const lab = wrapText(label, {maxWidth: inner, atomWidth: a => widthOf(a, L, 700, 'sans'), mode});
-  const sb = sub ? wrapText(sub, {maxWidth: inner, atomWidth: a => widthOf(a, S, 400, 'sans'), mode}) : [];
-  const tw = Math.max(...lab.map(l => textWidth(widthOf, l, L, 700)), ...sb.map(l => textWidth(widthOf, l, S, 400)));
+  const wrapIn = (text: string, size: number, weight: 400 | 700): string[] => {
+    const atomWidth = (a: string): number => widthOf(a, size, weight, 'sans');
+    return wrapAtoms(opts.hardWidth ? breakOverlongAtoms(splitAtoms(text), atomWidth, inner) : splitAtoms(text), {maxWidth: inner, atomWidth, mode});
+  };
+  const lab = wrapIn(label, L, 700);
+  const sb = sub ? wrapIn(sub, S, 400) : [];
+  // a hard-wrapped line may hold a piece of a word that was never measured as such: its width is the sum of its characters
+  const lineW = (l: string, size: number, weight: 400 | 700): number => opts.hardWidth ? [...l].reduce((sum, c) => sum + widthOf(c, size, weight, 'sans'), 0) : textWidth(widthOf, l, size, weight);
+  const tw = Math.max(...lab.map(l => lineW(l, L, 700)), ...sb.map(l => lineW(l, S, 400)));
   const base = {label: lab, sub: sb, w: Math.max(MIN_W, Math.ceil(tw + 2 * PAD_X)), h: 2 * PAD_Y + lab.length * lineH(L) + sb.length * lineH(S)};
   if (!opts.tags?.length) return base;
   const m = tagMetrics(roles), row = opts.tags.map(t => ({...t, w: Math.ceil(textWidth(widthOf, t.text, m.f, 700)) + 2 * m.padX}));
