@@ -5,14 +5,15 @@ import {layoutBalanced, layoutTree} from './graph-layout.ts';
 import type {TreeLayout, TreeNode} from './graph-layout.ts';
 import {layoutBrace, layoutFishbone, layoutHanging, layoutTimelineMap, mirror} from './map-layouts.ts';
 import {fitLayout} from './fit-width.ts';
-import {breakOverlongAtoms, longestUnitWidth, wrapAtoms, wrapStyledAtoms} from './wrap.ts';
+import {longestUnitWidth, wrapText} from './wrap.ts';
 import type {FontFamily, Roles, TagTone, WidthOf, WrapEnv, WrapMode} from './types/core.ts';
 import type {LaidOutTree, LaidOutTreeTag, TreeBand, TreeItem, TreeNodeText} from './types/diagrams.ts';
 import type {Band} from './types/index.ts';
 
 import {must} from './must.ts';
 import {assignEdgeStyles, hasStyledEdge} from './tree-edge-style.ts';
-export const PAD_X = 14, PAD_Y = 8, MIN_W = 88, GAP = 24, LEVEL_GAP = 44;
+export const PAD_X = 14;
+const PAD_Y = 8, MIN_W = 88, GAP = 24, LEVEL_GAP = 44;
 
 /** Every item of a tree in drawing order (a parent before its children). */
 export function treeItems(root: TreeItem): TreeItem[] {
@@ -64,31 +65,26 @@ export function katakanaWidth(text: string, widthOf: WidthOf, size: number, weig
 }
 /** The widest a keepWords floor may make a box (inner width) unless the component gives its own: a word past this breaks anyway. */
 const KEEP_WORDS_CAP = 240;
+/** The box a node's wrapped lines need: `tw` is the widest line. */
+export function boxOf(label: string[], sub: string[], tw: number, roles: Roles): NodeLines {
+  return {label, sub, w: Math.max(MIN_W, Math.ceil(tw + 2 * PAD_X)), h: 2 * PAD_Y + label.length * lineH(roles.body) + sub.length * lineH(roles.note)};
+}
 /** `mode`: the diagram's wrap mode; `floor`: whether the keepWords floor applies to this measurement (the diagram's keepWords, or the fit attempt's: see fitLayout). */
-export function measureNode(label: string, sub: string | undefined, maxW: number, widthOf: WidthOf, roles: Roles, mode: WrapMode, floor: boolean, opts: {/** The widest inner width the keepWords floor may give this node (default 240): a task of a flow keeps to its own column width. */ keepWordsCap?: number; /** false: this node is not given the floor (a round node, a cloud's fixed column). */ keepWords?: boolean; /** true: the text wraps within maxW (a cloud's fixed column): no keepWords floor, no widening for the longest unit, and a word that does not fit breaks per character (a tag row may still widen the box; a line may overflow by the one character the wrapper lets past the edge for kinsoku and opening brackets, as everywhere). */ hardWidth?: boolean; /** ADR 0081: the tags of this node (a row at the top; the box only widens for it). */ tags?: readonly TreeTag[]} = {}): NodeLines {
+export function measureNode(label: string, sub: string | undefined, maxW: number, widthOf: WidthOf, roles: Roles, mode: WrapMode, floor: boolean, opts: {/** The widest inner width the keepWords floor may give this node (default 240): a task of a flow keeps to its own column width. */ keepWordsCap?: number; /** false: this node is not given the floor (a round node, a cloud's fixed column). */ keepWords?: boolean; /** ADR 0081: the tags of this node (a row at the top; the box only widens for it). */ tags?: readonly TreeTag[]} = {}): NodeLines {
   const L = roles.body, S = roles.note;
   let inner = maxW - 2 * PAD_X;
-  if (floor && opts.keepWords !== false && !opts.hardWidth) { // keepWords (ADR 0029 D3): not narrower than the longest katakana word
+  if (floor && opts.keepWords !== false) { // keepWords (ADR 0029 D3): not narrower than the longest katakana word
     const word = Math.max(katakanaWidth(label, widthOf, L, 700), sub ? katakanaWidth(sub, widthOf, S, 400) : 0);
     inner = Math.max(inner, Math.min(Math.ceil(word), opts.keepWordsCap ?? KEEP_WORDS_CAP));
   }
-  if (mode === 'bunsetsu' && !opts.hardWidth) { // a box wide enough for its longest unit (up to 1.5 x maxNodeW; a longer unit breaks per character)
+  if (mode === 'bunsetsu') { // a box wide enough for its longest unit (up to 1.5 x maxNodeW; a longer unit breaks per character)
     const unit = Math.max(longestUnitWidth(splitAtoms(label), a => widthOf(a, L, 700, 'sans'), mode), sub ? longestUnitWidth(splitAtoms(sub), a => widthOf(a, S, 400, 'sans'), mode) : 0);
     inner = Math.max(inner, Math.min(Math.ceil(unit), Math.floor(1.5 * maxW) - 2 * PAD_X));
   }
-  const wrapIn = (text: string, size: number, weight: 400 | 700): {lines: string[]; width: number} => {
-    const atomWidth = (a: string): number => widthOf(a, size, weight, 'sans');
-    if (!opts.hardWidth) { const lines = wrapAtoms(splitAtoms(text), {maxWidth: inner, atomWidth, mode}); return {lines, width: Math.max(...lines.map(l => textWidth(widthOf, l, size, weight)))}; }
-    // hard width: the width of a line is what the wrapper packed (a piece of a word was never measured as such, a whole word keeps its shaped width)
-    const whole = splitAtoms(text), cut = breakOverlongAtoms(whole, atomWidth, inner);
-    for (const a of whole) for (const piece of breakOverlongAtoms([a], atomWidth, inner)) if (piece !== a && atomWidth(piece) > inner) throw new Error(`svg-diagram: a piece of a cut word is ${atomWidth(piece)}px, past the ${inner}px line`);
-    const atoms = cut.map(t => ({text: t}));
-    const lines = wrapStyledAtoms(atoms, {maxWidth: inner, atomWidth: a => atomWidth(a.text), mode});
-    return {lines: lines.map(l => l.map(a => a.text).join('').trimEnd()), width: Math.max(...lines.map(l => l.reduce((sum, a) => sum + atomWidth(a.text), 0)))};
-  };
-  const labW = wrapIn(label, L, 700), sbW = sub ? wrapIn(sub, S, 400) : {lines: [] as string[], width: -Infinity};
-  const lab = labW.lines, sb = sbW.lines, tw = Math.max(labW.width, sbW.width);
-  const base = {label: lab, sub: sb, w: Math.max(MIN_W, Math.ceil(tw + 2 * PAD_X)), h: 2 * PAD_Y + lab.length * lineH(L) + sb.length * lineH(S)};
+  const lab = wrapText(label, {maxWidth: inner, atomWidth: a => widthOf(a, L, 700, 'sans'), mode});
+  const sb = sub ? wrapText(sub, {maxWidth: inner, atomWidth: a => widthOf(a, S, 400, 'sans'), mode}) : [];
+  const tw = Math.max(...lab.map(l => textWidth(widthOf, l, L, 700)), ...sb.map(l => textWidth(widthOf, l, S, 400)));
+  const base = boxOf(lab, sb, tw, roles);
   if (!opts.tags?.length) return base;
   const m = tagMetrics(roles), row = opts.tags.map(t => ({...t, w: Math.ceil(textWidth(widthOf, t.text, m.f, 700)) + 2 * m.padX}));
   const rowW = row.reduce((sum, t) => sum + t.w, 0) + m.gap * (row.length - 1), tagRowH = m.h + m.below;

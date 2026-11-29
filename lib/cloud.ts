@@ -1,10 +1,10 @@
 import {graphemes, splitAtoms, textWidth} from './atoms.ts';
 import type {Pt} from './graph-layout.ts';
-import {measureNode, nodeRuns} from './tree.ts';
-import type {FontFamily, Roles, WidthOf, WrapEnv} from './types/core.ts';
+import {boxOf, measureNode, nodeRuns, PAD_X} from './tree.ts';
+import type {FontFamily, Roles, WidthOf, WrapEnv, WrapMode} from './types/core.ts';
 import type {CloudArrow, CloudBand, CloudBox, LaidOutCloud} from './types/diagrams.ts';
 import type {BoxTone} from './types/text-bands.ts';
-import {breakOverlongAtoms, wrapAtoms} from './wrap.ts';
+import {breakOverlongAtoms, wrapAtoms, wrapStyledAtoms} from './wrap.ts';
 
 // ---- evaporating cloud ------------------------------------------------------------------------------------------------------
 
@@ -36,6 +36,15 @@ export function cloudTexts(band: CloudBand, roles: Roles): [string, number, numb
   return out;
 }
 
+/** A box text wrapped to the column `maxW` itself: no widening for the longest unit, a word that does not fit breaks per grapheme. A line may still run one character past the edge (kinsoku, an opening bracket pulled down), as everywhere. The width of a line is what the wrapper packed (a piece of a cut word was never measured as such, a whole word keeps its shaped width). */
+export function measureHardWidth(text: string, maxW: number, widthOf: WidthOf, roles: Roles, mode: WrapMode): ReturnType<typeof measureNode> {
+  const inner = maxW - 2 * PAD_X, atomWidth = (a: string): number => widthOf(a, roles.body, 700, 'sans');
+  const atoms = breakOverlongAtoms(splitAtoms(text), atomWidth, inner);
+  for (const a of atoms) if (atomWidth(a) > inner && graphemes(a).length === 1) throw new Error(`svg-diagram: a piece of a word is ${atomWidth(a)}px, past the ${inner}px line`);
+  const lines = wrapStyledAtoms(atoms.map(t => ({text: t})), {maxWidth: inner, atomWidth: a => atomWidth(a.text), mode});
+  return boxOf(lines.map(l => l.map(a => a.text).join('').trimEnd()), [], Math.max(...lines.map(l => l.reduce((sum, a) => sum + atomWidth(a.text), 0))), roles);
+}
+
 export function layoutCloudBand(band: CloudBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv): LaidOutCloud {
   const S = roles.note, maxW = band.maxNodeW ?? CLOUD_W;
   const ids = new Set<string>();
@@ -54,7 +63,7 @@ export function layoutCloudBand(band: CloudBand, x: number, y: number, w: number
   // a box is never wider than its column: a word that does not fit it (a URL, a long katakana run) breaks per character
   const measureBox = (k: typeof KEYS[number]): ReturnType<typeof measureNode> => {
     const text = boxText(k, band[k], band.separator), m = measureNode(text, undefined, colW, widthOf, roles, env.wrap, env.keepWords, {keepWords: false});
-    return m.w > colW ? measureNode(text, undefined, colW, widthOf, roles, env.wrap, env.keepWords, {keepWords: false, hardWidth: true}) : m;
+    return m.w > colW ? measureHardWidth(text, colW, widthOf, roles, env.wrap) : m;
   };
   const lines = Object.fromEntries(KEYS.map(k => [k, measureBox(k)])) as Record<typeof KEYS[number], ReturnType<typeof measureNode>>;
   const boxW = Math.max(...KEYS.map(k => lines[k].w)), H = Math.max(lines.b.h, lines.c.h, lines.d.h, lines.d2.h), hA = lines.a.h;

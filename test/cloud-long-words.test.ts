@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {layoutCloudBand} from '../lib/cloud.ts';
+import {layoutCloudBand, measureHardWidth} from '../lib/cloud.ts';
 import {cloud, diagram, renderDiagram} from '../lib/dsl.ts';
 import {graphemes, splitAtoms} from '../lib/atoms.ts';
 import {ROLES} from '../lib/tokens.ts';
-import {measureNode, PAD_X} from '../lib/tree.ts';
+import {PAD_X} from '../lib/tree.ts';
 import {breakOverlongAtoms} from '../lib/wrap.ts';
 import type {WrapMode} from '../lib/types/core.ts';
 
@@ -62,8 +62,8 @@ for (const wrap of ['phrase', 'bunsetsu'] as const) {
   }
 }
 
-test('measureNode with hardWidth: the width is what the wrapper packed (kerned words keep their shaped width), never past maxW', () => {
-  const n = measureNode(`AVAV AVAV AVAV ${'W'.repeat(40)}`, undefined, 150, widthOf, ROLES, 'bunsetsu', true, {hardWidth: true});
+test('measureHardWidth: the width is what the wrapper packed (kerned words keep their shaped width), never past maxW', () => {
+  const n = measureHardWidth(`AVAV AVAV AVAV ${'W'.repeat(40)}`, 150, widthOf, ROLES, 'bunsetsu');
   assert.ok(n.w <= 150, `w = ${n.w}`);
 });
 
@@ -107,9 +107,13 @@ test('the overflow of one character in every box keeps the gap positive at the n
   assert.ok(b.w > 120, 'the overflow is there');
 });
 
-test('an opening bracket pulled to a full next line may overflow it by one character, without throwing', () => {
+test('an opening bracket pulled to a full next line may overflow it by one character, without throwing', async () => {
   const wide = (a: string): number => [...a].length * 10;
   const t = '品質品質品質品質品質品「質質質質質質質質質質質質質質質質';
   const out = layoutCloudBand({type: 'cloud', a: 'A', b: t, c: t, d: t, d2: t, maxNodeW: 150} as never, 0, 0, 940, wide as never, ROLES, env('phrase'));
   assert.ok(out.nodes.every(n => n.w <= 150 + 10));
+  const [a, b, d] = [out.nodes[0]!, out.nodes[1]!, out.nodes[3]!];
+  assert.ok(b.x >= a.x + a.w && d.x >= b.x + b.w, 'no box overlaps the next');
+  const r = await renderDiagram(diagram({theme: 'blue'}).add(cloud({a: 'A', b: t, c: t, d: t, d2: t}, {maxNodeW: 150})), {name: 'x', budget: 'cacheOnly'});
+  assert.equal(r.verdict.ok, true, JSON.stringify(r.verdict.problems));
 });
