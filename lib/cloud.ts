@@ -18,10 +18,10 @@ const boxText = (k: typeof KEYS[number], v: CloudBox, sep = '：'): string => `$
 const boxTags = (v: CloudBox) => typeof v === 'string' ? [] : normalizeTags(v.tags);
 const injectionText = (t: string): string => `→ ${t}`;
 /** The number of each assumption (in the order written) and, per arrow, the chip text that lists its numbers. */
-function numbering(band: CloudBand): {chip: Partial<Record<CloudArrow, string>>; n: number[]} {
-  const by: Partial<Record<CloudArrow, number[]>> = {};
-  (band.assumptions ?? []).forEach((a, i) => (by[a.on] ??= []).push(i + 1));
-  return {chip: Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.join(',')])), n: (band.assumptions ?? []).map((_, i) => i + 1)};
+function numbering(band: CloudBand): {chip: Partial<Record<CloudArrow, string>>; n: number[]; muted: Partial<Record<CloudArrow, number[]>>} {
+  const by: Partial<Record<CloudArrow, number[]>> = {}, muted: Partial<Record<CloudArrow, number[]>> = {};
+  (band.assumptions ?? []).forEach((a, i) => { (by[a.on] ??= []).push(i + 1); if (a.tone === 'muted') (muted[a.on] ??= []).push(i + 1); });
+  return {chip: Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.join(',')])), n: (band.assumptions ?? []).map((_, i) => i + 1), muted};
 }
 
 export function cloudTexts(band: CloudBand, roles: Roles): [string, number, number, FontFamily][] {
@@ -32,6 +32,7 @@ export function cloudTexts(band: CloudBand, roles: Roles): [string, number, numb
   const num = numbering(band);
   for (const t of Object.values(num.chip)) out.push([t, roles.note, 400, 'sans']);
   for (const i of num.n) out.push([`${i}.`, roles.note, 400, 'sans']);
+  for (const a of band.assumptions ?? []) for (const t of normalizeTags(a.tags)) for (const s of splitAtoms(t.text)) out.push([s, tagMetrics(roles).f, 700, 'sans']); // ADR 0087: the tags of an assumption
   for (const a of band.assumptions ?? []) for (const t of [a.text, ...(a.injection ? [injectionText(a.injection)] : [])]) { out.push([t, roles.note, 400, 'sans']); wrapped.push([t, roles.note, 400, 'sans']); }
   if (band.conflictLabel) out.push([band.conflictLabel, roles.note, 400, 'sans']);
   // a word wider than its column breaks per grapheme: those are measured too (box and assumption texts only, not chips or numbers)
@@ -116,9 +117,9 @@ export function layoutCloudBand(band: CloudBand, x: number, y: number, w: number
     ab: {x: midX, y: (cyB + cyA - off) / 2}, ac: {x: midX, y: (cyC + cyA + off) / 2},
     bd: {x: (x1 + boxW + x2) / 2, y: cyB}, cd: {x: (x1 + boxW + x2) / 2, y: cyC}, dd: {x: 0, y: y0 + ROW_GAP / 2},
   };
-  const chip = (arrow: CloudArrow, text: string, cxm: number, cym: number, conflict = false): void => {
+  const chip = (arrow: CloudArrow, text: string, cxm: number, cym: number, conflict = false, muted?: number[]): void => {
     const cw = Math.ceil(textWidth(widthOf, text, S, 400)) + 12;
-    out.chips.push({text, x: cxm - cw / 2, y: cym - chipH / 2, w: cw, h: chipH, tx: cxm, ty: cym - chipH / 2 + S + 2, size: S, arrow, ...(conflict ? {conflict: true} : {})});
+    out.chips.push({text, x: cxm - cw / 2, y: cym - chipH / 2, w: cw, h: chipH, tx: cxm, ty: cym - chipH / 2 + S + 2, size: S, arrow, ...(conflict ? {conflict: true} : {}), ...(muted ? {muted} : {})});
   };
   const widthOfChip = (text: string): number => Math.ceil(textWidth(widthOf, text, S, 400)) + 12;
   for (const arrow of ARROWS) {
@@ -128,8 +129,8 @@ export function layoutCloudBand(band: CloudBand, x: number, y: number, w: number
     if (arrow === 'dd') {
       const cw = widthOfChip(text), right = cx + 22 + cw / 2, left = right + cw / 2 > x + w;
       // a conflict label also sits on the left: the two chips stack (the label above, the numbers below)
-      chip(arrow, text, left ? cx - 22 - cw / 2 : right, chipAt.dd.y + (left && band.conflictLabel ? chipH / 2 + 2 : 0));
-    } else chip(arrow, text, chipAt[arrow].x, chipAt[arrow].y);
+      chip(arrow, text, left ? cx - 22 - cw / 2 : right, chipAt.dd.y + (left && band.conflictLabel ? chipH / 2 + 2 : 0), false, num.muted[arrow]);
+    } else chip(arrow, text, chipAt[arrow].x, chipAt[arrow].y, false, num.muted[arrow]);
   }
   // the word on the conflict: a chip left of the zigzag, so verify keeps it clear of the boxes, the arrows and the other chips
   if (band.conflictLabel) { const cw = widthOfChip(band.conflictLabel); chip('dd', band.conflictLabel, cx - 22 - cw / 2, chipAt.dd.y - (num.chip.dd && cx + 22 + widthOfChip(num.chip.dd) > x + w ? chipH / 2 + 2 : 0), true); }
@@ -137,15 +138,23 @@ export function layoutCloudBand(band: CloudBand, x: number, y: number, w: number
   // the list: each assumption by its number, its injection under it
   const list = band.assumptions ?? [];
   if (list.length) {
-    const numW = Math.ceil(Math.max(...num.n.map(i => textWidth(widthOf, `${i}.`, S, 400)))) + NUM_GAP, inner = figW - numW, lh = Math.round(S * 1.4);
+    // ADR 0087: a column of tags between the number and the text, when any assumption has tags; the texts then start at one x
+    const m = tagMetrics(roles), rows = list.map(a => normalizeTags(a.tags).map(t => ({...t, w: Math.ceil(textWidth(widthOf, t.text, m.f, 700)) + 2 * m.padX})));
+    const numW = Math.ceil(Math.max(...num.n.map(i => textWidth(widthOf, `${i}.`, S, 400)))) + NUM_GAP, tagW = Math.max(...rows.map(r => r.length ? r.reduce((s, t) => s + t.w + m.gap, NUM_GAP - m.gap) : 0)), inner = figW - numW - tagW, lh = Math.round(S * 1.4);
+    if (inner < 120) throw new Error('cloud(): 前提の札で本文の幅が足りません');
+    const up = m.base - S, down = m.h - m.base - (lh - S);
     const wrap = (t: string): string[] => { const atomWidth = (a: string): number => widthOf(a, S, 400, 'sans'); return wrapAtoms(breakOverlongAtoms(splitAtoms(t), atomWidth, inner), {maxWidth: inner, atomWidth, mode: env.wrap}); };
     let ty = y + figH + LIST_GAP;
     for (const [i, a] of list.entries()) {
-      out.texts.push({text: `${i + 1}.`, x: x0, y: ty + S, size: S, bold: false, muted: false, anchor: 'start'});
-      for (const [text, tone] of [[a.text, undefined], ...(a.injection ? [[injectionText(a.injection), 'accent' as const]] as const : [])] as const) {
-        for (const line of wrap(text)) { out.texts.push({text: line, x: x0 + numW, y: ty + S, size: S, bold: false, muted: false, anchor: 'start', ...(tone ? {tone} : {})}); ty += lh; }
+      const tone = a.tone === 'muted' ? 'muted' as const : undefined, top = ty;
+      out.texts.push({text: `${i + 1}.`, x: x0, y: ty + S, size: S, bold: false, muted: false, anchor: 'start', ...(tone ? {tone} : {})});
+      let tx = x0 + numW;
+      if (rows[i]?.length) (out.listTags ??= []).push({tone: tone ?? 'plain', tags: rows[i].map(t => { const o = {text: t.text, tone: t.tone, x: tx, y: ty + S - m.base, w: t.w, h: m.h, size: m.f, baseline: ty + S}; tx += t.w + m.gap; return o; })});
+      for (const [text, tn] of [[a.text, tone], ...(a.injection ? [[injectionText(a.injection), tone ?? 'accent' as const]] as const : [])] as const) {
+        for (const line of wrap(text)) { out.texts.push({text: line, x: x0 + numW + tagW, y: ty + S, size: S, bold: false, muted: false, anchor: 'start', ...(tn ? {tone: tn} : {})}); ty += lh; }
       }
-      ty += 6;
+      if (rows[i]?.length) ty = Math.max(ty, top + lh + down);
+      ty += rows[i + 1]?.length ? Math.max(6, up + 2) : 6;
     }
     out.h = ty - 6 - y;
   }

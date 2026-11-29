@@ -18,13 +18,13 @@ export function treeTagColors(nodeTone: EmphasisTone, tagTone: TagTone, dim: boo
 
 /**
  * The pills of one tag row (ADR 0081 D4, ADR 0087 D3), a rect and a text each, on the 4px grid (the origin snapped once, then each tag's offset and width whole).
- * ADR 0087 U2 adds the unsnapped row of the assumption list.
+ * `snap: false` (the assumption list, ADR 0087) rounds instead, so a tag stays on its text line.
  * A tag is decoration: no data-node.
  */
-export function tagRowSvg(tags: readonly LaidOutTreeTag[], itemTone: EmphasisTone, dim: boolean | undefined, day: Theme, tones: ToneEnv): string[] {
-  const first = tags[0], rowX = first ? snap4(first.x) : 0; // snap the row origin once, then keep each tag's offset and width whole: the gap stays the laid-out gap and the text stays centred on its rect
+export function tagRowSvg(tags: readonly LaidOutTreeTag[], itemTone: EmphasisTone, dim: boolean | undefined, day: Theme, tones: ToneEnv, snap = true): string[] {
+  const first = tags[0], sn = snap ? snap4 : Math.round, rowX = first ? sn(first.x) : 0; // snap the row origin once, then keep each tag's offset and width whole: the gap stays the laid-out gap and the text stays centred on its rect
   return tags.map(t => {
-    const c = treeTagColors(itemTone, t.tone, dim, day, tones), g = {x: rowX + Math.round(t.x - (first as typeof t).x), y: snap4(t.y), w: Math.round(t.w), h: t.h};
+    const c = treeTagColors(itemTone, t.tone, dim, day, tones), g = {x: rowX + Math.round(t.x - (first as typeof t).x), y: sn(t.y), w: Math.round(t.w), h: t.h};
     return pillSvg({...g, fill: c.fill, cx: g.x + g.w / 2, baseline: t.baseline, rawY: t.y, text: c.text, size: t.size, labelHtml: emojiSpan(t.text)});
   });
 }

@@ -26,6 +26,10 @@ export function cloud(boxes: {a: CloudBox; b: CloudBox; c: CloudBox; d: CloudBox
     const t = typeof boxes[k] === 'string' ? undefined : (boxes[k] as {tone?: string}).tone;
     if (t !== undefined && !['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger'].includes(t)) throw new Error(`cloud(): box ${k} has tone ${String(t)}`);
   }
+  for (const [i, a] of (opts.assumptions ?? []).entries()) { // ADR 0087
+    if (a.tone !== undefined && a.tone !== 'plain' && a.tone !== 'muted') throw new Error(`cloud(): 前提 ${i + 1} の tone は plain か muted`);
+    if (a.tags !== undefined) checkTags(a.tags, 2, 4, `cloud(): 前提 ${i + 1} の`);
+  }
   const band: CloudBand = {type: 'cloud', a: boxes.a, b: boxes.b, c: boxes.c, d: boxes.d, d2: boxes.d2, ...(opts.assumptions === undefined ? {} : {assumptions: opts.assumptions.map(a => ({...a}))}), ...(opts.separator === undefined ? {} : {separator: opts.separator}), ...(opts.conflictLabel === undefined ? {} : {conflictLabel: opts.conflictLabel}), ...(opts.maxNodeW === undefined ? {} : {maxNodeW: opts.maxNodeW}), ...(opts.id === undefined ? {} : {id: opts.id}), ...scopeOpt(opts, 'cloud()'), ...revealOf(opts)};
   return withAnchors(withHandle(band, opts.id), (['a', 'b', 'c', 'd', 'd2'] as const).map(k => { const v = boxes[k]; return typeof v === 'string' ? undefined : v.id; }));
 }
