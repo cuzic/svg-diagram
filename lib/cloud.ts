@@ -1,4 +1,4 @@
-import {splitAtoms, textWidth} from './atoms.ts';
+import {graphemes, splitAtoms, textWidth} from './atoms.ts';
 import type {Pt} from './graph-layout.ts';
 import {measureNode, nodeRuns} from './tree.ts';
 import type {FontFamily, Roles, WidthOf, WrapEnv} from './types/core.ts';
@@ -25,13 +25,14 @@ function numbering(band: CloudBand): {chip: Partial<Record<CloudArrow, string>>;
 export function cloudTexts(band: CloudBand, roles: Roles): [string, number, number, FontFamily][] {
   const out: [string, number, number, FontFamily][] = [];
   for (const k of KEYS) out.push([boxText(k, band[k], band.separator), roles.body, 700, 'sans']);
+  const wrapped = out.slice(); // the texts that wrap in a fixed width
   const num = numbering(band);
   for (const t of Object.values(num.chip)) out.push([t, roles.note, 400, 'sans']);
   for (const i of num.n) out.push([`${i}.`, roles.note, 400, 'sans']);
-  for (const a of band.assumptions ?? []) out.push([a.text, roles.note, 400, 'sans'], ...(a.injection ? [[injectionText(a.injection), roles.note, 400, 'sans'] as [string, number, number, FontFamily]] : []));
+  for (const a of band.assumptions ?? []) for (const t of [a.text, ...(a.injection ? [injectionText(a.injection)] : [])]) { out.push([t, roles.note, 400, 'sans']); wrapped.push([t, roles.note, 400, 'sans']); }
   if (band.conflictLabel) out.push([band.conflictLabel, roles.note, 400, 'sans']);
-  // a word wider than its column breaks per character: those characters are measured too
-  for (const [t, size, weight, font] of [...out]) for (const atom of splitAtoms(t)) if ([...atom].length > 1) for (const c of new Set(atom)) out.push([c, size, weight, font]);
+  // a word wider than its column breaks per grapheme: those are measured too (box and assumption texts only, not chips or numbers)
+  for (const [t, size, weight, font] of wrapped) for (const atom of splitAtoms(t)) { const parts = graphemes(atom); if (parts.length > 1) for (const g of new Set(parts)) out.push([g, size, weight, font]); }
   return out;
 }
 
