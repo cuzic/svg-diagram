@@ -7,9 +7,10 @@ import type {Theme, EmphasisTone, Rect} from './types/core.ts';
 // emit.ts snaps shapes (not text) to a 4px grid; the same here, so a box sits where its SVG twin does
 const snap4 = (n: number): number => Math.round(n / 4) * 4;
 
-export function shape(r: Rect, o: {tone?: EmphasisTone; dashed?: boolean; dim?: boolean}, day: Theme, tones: ToneEnv, fallbackTone: EmphasisTone): string {
+export function shape(r: Rect, o: {tone?: EmphasisTone; dashed?: boolean; dim?: boolean; stroke?: string}, day: Theme, tones: ToneEnv, fallbackTone: EmphasisTone): string {
   const st = resolveBoxStyle(tones, o.tone ?? fallbackTone, day, o.dashed);
   let {fill, stroke} = st;
+  if (o.stroke !== undefined) stroke = o.stroke;
   let line = st.dashed ? 'dashed' : 'solid';
   if (o.dim) { fill = PALETTE.bg; stroke = PALETTE.muted; line = 'dotted'; }
   // The SVG strokes 2.5px centred on the edge: the outer edge is 1.25px out, the outer radius 8 + 1.25. A CSS border is rounded to

@@ -2,6 +2,7 @@
 
 import {PALETTE, FONT_STACKS, STRONG_HEAD, STRONG_HEAD_REF_X, recolor, MIN_FONT_SIZE, customColors, mapOf, toneEnv, toneColors} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
+import {strokeEnvDefOf} from './band-def.ts';
 import type {LaidOutConnect} from './types/containers.ts';
 import type {Roles, Theme} from './types/core.ts';
 import type {LaidOutDiagram, LaidOutBand} from './types/index.ts';
@@ -30,7 +31,8 @@ export interface SvgServices {
 
 export function emitSvgWith(services: SvgServices, laidOutDiagram: LaidOutDiagram, opts: {reveal?: number; noRecolor?: boolean} = {}): string {
   const {renderBand, renderConnect, diagramTitle, diagramDesc, spotlightDim} = services;
-  const tones = toneEnv(laidOutDiagram.tones);
+  // a band kind's own colours (group({stroke})) join through its definition, so a bundle without that band pays nothing
+  const tones = strokeEnvDefOf(laidOutDiagram.bands)?.strokeEnv?.(laidOutDiagram.tones, laidOutDiagram.bands) ?? toneEnv(laidOutDiagram.tones);
   const {width, canvasHeight, day, laidOut, connects, roles} = laidOutDiagram;
   const bandDefs = laidOut.map(services.defsNeeded);
   const usesMono = bandDefs.some(d => d.mono);

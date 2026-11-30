@@ -7,5 +7,5 @@ import {groupFrameXml} from './shapes.ts';
 export const groupPptx: BandXml<LaidOutOf<'group'>> = (band, ctx) => {
   const id = ctx.next();
   register(ctx, band.id, id, band);
-  return groupFrameXml(id, namedAs('frame', '', band.id), band, band.tone, band.dashed, ctx.ld.day, ctx.tones);
+  return groupFrameXml(id, namedAs('frame', '', band.id), band, band.tone, band.dashed, ctx.ld.day, ctx.tones, band.stroke);
 };

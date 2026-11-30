@@ -36,8 +36,9 @@ export function boxXml(id: number, name: string, b: TextBox, day: LaidOutDiagram
 }
 
 /** The frame of a `group` band: an empty rounded rectangle the boxes inside sit on. */
-export function groupFrameXml(id: number, name: string, r: Rect, tone: LaidOutBox['tone'], dashed: boolean | undefined, day: LaidOutDiagram['day'], tones: ToneEnv): string {
+export function groupFrameXml(id: number, name: string, r: Rect, tone: LaidOutBox['tone'], dashed: boolean | undefined, day: LaidOutDiagram['day'], tones: ToneEnv, stroke?: string): string {
   const style = resolveBoxStyle(tones, tone, day, dashed);
+  if (stroke !== undefined) style.stroke = stroke;
   return sp(id, name, `${xfrm(r)}<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${roundRectAdj(r)}"/></a:avLst></a:prstGeom>${frameFill(style)}`, '<a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="ja-JP"/></a:p>');
 }
 

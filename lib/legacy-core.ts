@@ -32,7 +32,10 @@ import {statusText, withStatus} from './status.ts';
 import {termFindings} from './term-rules.ts';
 import {colorOf, paintOf, PALETTE, rolesAt, runColorOf, toneEnv, toneStyle, wcagRatio} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
+import {collectGroupStrokes, toneEnvWithStrokes} from './group-strokes.ts';
+import type {CollectedStroke} from './group-strokes.ts';
 import type {DiagramData, EmphasisTone} from './types/core.ts';
+import type {GroupBand} from './types/containers.ts';
 import type {Band, LaidOutBand, LaidOutDiagram} from './types/index.ts';
 import type {BoxBand, CaptionBand} from './types/text-bands.ts';
 import type {Finding} from './types/verdicts.ts';
@@ -154,7 +157,7 @@ function colourOnlyEmphasis(d: LaidOutDiagram, out: Finding[]): void {
   if (words.length) out.push({...fromSources([...parts].map(b => sourceOf(b))), rule: 'a11y-color-only-emphasis', severity: 'warn', message: `色だけで強調した語: ${words.slice(0, 6).join('')}${words.length > 6 ? ` ほか ${words.length - 6} 件` : ''}。em.b() も併用する`});
 }
 
-function nonTextContrast(d: LaidOutDiagram, tones: ToneEnv, out: Finding[]): void {
+function nonTextContrast(d: LaidOutDiagram, tones: ToneEnv, strokes: CollectedStroke[], out: Finding[]): void {
   const paint = paintOf(tones, d.appearance);
   const contrastRatio = (a: string, b: string) => wcagRatio(paint(a), paint(b));
   const used = new Map<EmphasisTone, BoxBand[]>();
@@ -185,6 +188,19 @@ function nonTextContrast(d: LaidOutDiagram, tones: ToneEnv, out: Finding[]): voi
     }
   }
   if (firstArrow) out.push({...fromSources(arrowRefs), rule: 'a11y-nontext-contrast', severity: 'warn', message: `矢印の色 ${firstArrow.col} のコントラスト比が ${ratioText(firstArrow.r)}:1`});
+  // group({stroke}): the frame against its fill and the page, in this side's paint (a dimmed group is drawn muted, so it is not judged)
+  const frames = new Map<string, {r: number; refs: SourceRef[]}>();
+  for (const s of strokes) {
+    if (dimmed.has(s.band)) continue;
+    const fill = resolveBoxStyle(tones, (s.band as GroupBand).tone, d.day).fill;
+    const r = Math.min(contrastRatio(s.light, fill), contrastRatio(s.light, PALETTE.bg));
+    if (r >= 3) continue;
+    const prev = frames.get(s.light);
+    if (prev) { const ref = sourceOf(s.band); if (ref) prev.refs.push(ref); continue; }
+    const ref = sourceOf(s.band);
+    frames.set(s.light, {r, refs: ref ? [ref] : []});
+  }
+  for (const [light, {r, refs}] of frames) out.push({...fromSources(refs), rule: 'a11y-nontext-contrast', severity: 'warn', message: `group の枠線 ${light} が、背景に対して ${ratioText(r)}:1（3:1 以上が目安）。枠の色だけで意味を伝えない（見出しの文言を併用する）`});
 }
 
 const HEADLINE_BUDGET_PX = 600;
@@ -236,12 +252,13 @@ const legacyDiagramFindings: CoreFindings = (diagram, _stage, definitionOf) => {
     ...diagram.laidOut.map(laid => [laid, definitionOf(laid)?.verify?.layoutTones?.(laid as never) ?? []] as const),
   ];
   const marks = new Map(bands.flatMap(data => { const m = defOf(data)?.verify?.toneMarks?.(data); return m ? [[data, m] as const] : []; }));
-  const tones = toneEnv(diagram.tones);
+  const strokes = collectGroupStrokes(diagram.bands);
+  const tones = toneEnvWithStrokes(toneEnv(diagram.tones), strokes);
   const colorFindings = (side: LaidOutDiagram) => {
     const out: Finding[] = [];
     textContrast(side, tones, out);
     colourOnlyEmphasis(side, out);
-    nonTextContrast(side, tones, out);
+    nonTextContrast(side, tones, strokes, out);
     return [...out, ...grayToneFindings(side, tones, samples, marks)];
   };
   const colors = diagram.appearance === 'auto'

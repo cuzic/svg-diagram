@@ -1,5 +1,5 @@
 import {holdsChildren, located} from '../located.ts';
-import {group} from '../dsl/text-bands.ts';
+import {groupBand} from '../dsl/group.ts';
 import {row} from '../dsl/row.ts';
 import {spacer} from '../dsl/spacer.ts';
 import {connect} from '../dsl/connect.ts';
@@ -48,7 +48,7 @@ function asGroup<C extends BandInput, Id extends string>(part: VersusPart<C, Id>
   if (part.direction !== undefined && part.direction !== 'column' && part.direction !== 'row') throw new Error(`versus(): direction must be 'column' or 'row' (got ${String(part.direction)})`);
   const kids = part.children as Band | Band[];
   const children = part.direction === 'row' && Array.isArray(kids) && kids.length > 1 ? row(kids as never, {cols: 12}) as Band : kids;
-  return group(children, {title: part.title, tone: part.tone, id: part.id, reveal: part.reveal});
+  return groupBand(children, {title: part.title, tone: part.tone, id: part.id, reveal: part.reveal});
 }
 
 function versus<LC extends BandInput, RC extends BandInput, const LI extends string = never, const RI extends string = never>(

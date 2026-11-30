@@ -3,7 +3,7 @@ import type {ToneEnv} from './tokens.ts';
 import type {EmphasisTone, Rect, Roles, Theme} from './types/core.ts';
 import {emojiSpan, escapeAttr, resolveBoxStyle, snap4} from './emit-common.ts';
 
-export type BoxLike = Rect & {tone?: EmphasisTone; dashed?: boolean; dim?: boolean; /** ADR 0034: written as `data-node` on the frame */ dataNode?: string};
+export type BoxLike = Rect & {tone?: EmphasisTone; dashed?: boolean; dim?: boolean; /** group({stroke}): the frame's outline colour, over the tone's */ stroke?: string; /** ADR 0034: written as `data-node` on the frame */ dataNode?: string};
 
 export function frameGeometry(rect: Rect): Rect {
   // Snap the right edge too, so adjacent frames with the same extent end at the same point.
@@ -13,6 +13,7 @@ export function frameGeometry(rect: Rect): Rect {
 
 export function renderBoxRect(band: BoxLike, day: Theme, tones: ToneEnv, defaultTone: EmphasisTone): string {
   const style = resolveBoxStyle(tones, band.tone ?? defaultTone, day, band.dashed);
+  if (band.stroke !== undefined) style.stroke = band.stroke; // before the dimming: a dimmed frame is muted, whatever was written
   if (band.dim) { style.fill = PALETTE.bg; style.stroke = PALETTE.muted; }
   const dash = style.dashed ? ' stroke-dasharray="6,4"' : band.dim ? ' stroke-dasharray="2,5" stroke-linecap="round"' : '';
   const {x: rx, y: ry, w: rw, h: rh} = frameGeometry(band);
