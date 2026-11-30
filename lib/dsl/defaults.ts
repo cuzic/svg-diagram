@@ -28,7 +28,7 @@ export function connectBand(from: string, to: string, opts: ConnectOpts, trackGi
   // arrow: 'end' (default) | 'both' | 'start' | 'none'  (legacy `marker: false` = 'none')
   // line:  'solid' (default) | 'dashed' | 'dotted' | 'double'  (legacy `dashed: true` = 'dashed')
   // weight: 'strong' = a thick line with its own arrowhead (not with 'double')
-  // labelAt: 0..1 along a straight/loop-under connector where the label/chip sits (default 0.5)
+  // labelAt: 0..1 along a straight/loop-under connector where the label/chip sits (default 0.5; on an elbow, the share of the path length)
   // chip:  true puts the label in a bordered pill sitting ON the line (protocol / rate tags)
   const arrow = opts.arrow ?? (opts.marker === false ? 'none' : 'end');
   const line = opts.line ?? (opts.dashed ? 'dashed' : 'solid');

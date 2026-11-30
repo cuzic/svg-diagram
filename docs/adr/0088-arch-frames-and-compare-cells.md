@@ -1,6 +1,6 @@
 # ADR 0088: 構成図の枠の見出し（アイコン・枠の色）、高さの違う箱をつなぐ線とそのラベル、比較表の説明だけのセル・推奨の列・行数、同じに見える凡例
 
-- 状態: 承認（Accepted。2026-11-30。Opus レビュー round 1 の M1〜M9・m1〜m8 を反映済み（持ち主の方針: 設計のレビューは 1 回、仮承認して試しの実装へ）。Q1〜Q11 は持ち主がすべて推奨どおりに決定。Q12 は持ち主の答えで、実装は herdr-cocla で立てる muse code のセッションが行う。U1 → U9 の順で実装する。U1（#519）・U2（#520）・U3（#521）は実装済み。U4 は実装中（本ブランチ。PR #523 でレビュー指摘対応中））
+- 状態: 承認（Accepted。2026-11-30。Opus レビュー round 1 の M1〜M9・m1〜m8 を反映済み（持ち主の方針: 設計のレビューは 1 回、仮承認して試しの実装へ）。Q1〜Q11 は持ち主がすべて推奨どおりに決定。Q12 は持ち主の答えで、実装は herdr-cocla で立てる muse code のセッションが行う。U1 → U9 の順で実装する。U1（#519）・U2（#520）・U3（#521）・U4（#523）・U6（#522）・U7（#524）は実装済み。U5 は実装中（本ブランチ。PR は依頼側が開く））
 - 日付: 2026-11-30
 - 基点: `origin/main`（2a1a63d8。PR #516 まで）
 - 関連: ADR 0014（`group({valign})`、行が枠を伸ばすときの中身の位置）、ADR 0069（D1 ラベルの要る間隔 `labelRoom`、D2 `connect({via})`、D4 spec の `board`）、ADR 0080（tree shaking、Q22 `./browser` の予算）、ADR 0027 / 0054（PPTX。箱のアイコンはまだ描かない）、ADR 0071（JSON Schema）、ADR 0085（デッキの図の小さな文字の警告）、ADR 0087（直近の `./browser` の上限の引き上げ）
@@ -438,3 +438,16 @@ U4（D2 の自動 elbow。C2 の行 1・2 と M3・R1・R2）を実装して、�
 6. **置き場所の整理**：`routePoints` / `pathSegments` / `placeElbowLabel` / `sideOf` と共有判定（`isOwnConnectEnd` / `connectSegmentHits` / `across` / `endCells`）は `lib/connect-geometry.ts` に集めた。`Comic` と `Prepared table spec` の bundle が `layout-connect.js` / `verify-connect-geometry.js` の混入を禁じているため（手直しが届くので、重い側に置くと混ざる。初版は `core.ts` から直接、今は connect 定義の hook 経由）。`routePoints` の elbow 分岐は `elbowPoints` に割って手直しは細い方だけ束ねる。`inventory` の線の品目は作り直す（初版は配置時のままだったが、レビュー m4 で `refreshConnectorItems` を足した。`connectorInventory` は `widthOf` を要さないので線の品目だけ差し替え、箱の品目は位置を保つ）。
 7. **予算**：`./browser` は 1,119,916（上限 1,119,936。U4 初版の測定 1,119,397・上限 1,119,424 から +519。m3 の文言と m4 の inventory 作り直しのぶん）。U4 初版は手直し段を `core.ts` から無条件に呼んでいたため、connect のない部品の予算も約 190 件が 4〜6.5KB ずつ上がった。レビュー M1 で段を hook 経由に移し、connect のない部品は戻った（`Core` は esbuild 42,560→38,272、Vite 57,344→51,136。`Comic` も同程度）。connect を含む部品は main 比で約 +3.6 KB（esbuild）/ +4.8 KB（Vite）増える（`Connect` は 114,884→118,468、`board` は 165,807→169,452。Vite の `Connect` は 146,615→151,420。steps・versus・swimlane・Composer Versus・branch/bracket/callout・Row loop-back も同程度）。初版に書いた +576〜768 は U4 初版の膨らんだ測定との差で、main 比ではなかった。見込み（+0.6〜1 KB）を外したのは、手直しの段自体が約 2.1 KB あるのを見落としたため（`connect-retouch` 2,138 B、共有幾何の正味 +925 B、`core.ts` の hook 263 B、`written` 132 B、inventory 作り直し 125 B。`./browser` は main の 1,117,951 から 1,121,530 へ +3,579 B）。`scripts/check-package-bundles.ts` は U4 が触った値をすべて実測切り上げ（各行に実測を記録。U4 以前からの余裕（bpmn・swimlane など）は残す）。U6（#522）を含む main を merge した後に測り直し、`./browser` は 1,121,530（上限 1,121,536。main の上限 1,118,016 から +3,520）。部品の予算も、超えたもの（`Selective PPTX Legend`・`Selected Edge PPTX deck`・`Prepared table spec with description`・`./render`・`Selected table spec`）を合流後の実測の切り上げにした。U7（#524）を含む main を merge した後にもう一度測り、`./browser` は 1,122,731（上限 1,122,752）。超えた部品（spec 一覧の `compare`・`harvey`、`./render`）も実測の切り上げにした。
 8. **golden は変わらない**。全例の SVG を作り直して main と比べ、バイト一致（手元のフォントでずれる `examples/icons.ts` のみ、main と同じずれ）。PPTX の golden も main と同じ結果。切り替えた線の PPTX（折れ線コネクタ）は従来の仕組みで出ることを確認した（誤りだった図だけが変わる）。
+
+## 実装との差（U5）
+
+U5（D3 のラベルずらし。C4 と C2 ラベルつき、書いた `labelAt` の折れ線対応、R5）を実装して、設計と実際のコードが違った所。
+
+1. **R5: `t` の 9 刻みで足りる**。依頼の形の作り話の図 10 通り（C4 の行で、すき間 32〜80px、ラベル `X` / `UDP` / `HTTPS` / `UDP payload checksum` / `HTTPS flow rate`）で、9 刻み・0.05 刻み・0.025 刻みの成否がすべて一致した。ずらせない例はずらせないまま（刻みを細かくしても通らない。ラベルがすき間より広く、空きがないのが理由）。刻みは設計のまま変えない。
+2. **置き場所**：ずらしは U4 と同じ手直しの段で、経路の決定の後に置く（`retouchConnects` の中で `shiftLabel` を呼ぶ。`core.ts` と帯の定義には触らないので、connect のない bundle に増分は入らない）。書いた `labelAt` の折れ線対応は配置（`resolveConnect`）でやる：`written.labelAt` のある 4 点折れ線だけ経路長の割合で置き、ほかは今どおり。切り替え・選び直しで置き直すとき（`relabelled`）も書いた `labelAt` を尊重する（U4 では無視して最初の区間に置いていた）。
+3. **共有の切り出し**：直線の `t` の置き方（縦線の横置きつき）を `straightLabelPoint` に、経路長の割合の歩きを `pathPointAt` に、書いた `labelAt` の置き方を `elbowLabelAt` に切り出して `lib/connect-geometry.ts` に置いた。配置の直線分岐は `straightLabelPoint` を呼ぶだけに直した（振る舞いは同じ。golden で確かめる）。縦の区間に落ちた書いた `labelAt` は横に置く（直線の縦線と同じ置き方）。
+4. **対象の絞り**：設計の「書いた `labelAt`・loop・折れ線の chip を除く」に加え、bracket / callout もずらさない（callout のラベルは線の上にない泡なので `t` で動かせない。bracket も保守的に外す）。fan・plumb・via は誤りのときだけずらす（形は変えないので害はない）。上下の直線も縦の置き方のまま `t` でずらす。
+5. **`hidesArrow` の注意**：横の直線の素のラベルは線の上にあるので線を覆わない（`cover.share` は 0）。`hidesArrow` の検査が効くのは chip・斜めの線・折れ線の置き方で、候補の判定には一律に入れてある。
+6. **U1 の文言の対応**：誤りが直った 3 つの U1 テスト（`labelAt` 案内・`id:side@t`・via の widen 案内）は書いた `labelAt` 版に直した（案内文自体は同じ）。C2 ラベルつきの U4 テストは「切り替えて通り」に直した。
+7. **予算**：`./browser` は 1,124,917（上限 1,124,928。U5 前の上限 1,122,752 から +2,165。約 +2.2 KB で、見込みの +0.4〜0.8 KB を外した。ずらしの探し・書いた `labelAt` の配置・共有関数のぶん）。部品ごとの予算はこの作業では測り直さない（持ち主の指示で `check-package-bundles` を省く。CI が見る）。
+8. **golden は変わらないはず**：ずらしは誤りの図だけ、書いた `labelAt` の折れ線対応は書いた図だけが変わる。`examples/` に数値の `labelAt` を書いた connect はなく、例はみな `check --strict` が通るので、変わる例はないはず。golden の実行は省いたので（持ち主の指示）、CI が確かめる。

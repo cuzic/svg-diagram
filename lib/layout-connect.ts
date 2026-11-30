@@ -2,7 +2,7 @@
 // bracket() / callout() annotations. Pure functions of the anchors laid out so far.
 
 import type {LayoutCtx} from './layout-ctx.ts';
-import {connectLabelWidth, labelRects, parseRef, pathSegments, placeElbowLabel, routePoints} from './connect-geometry.ts';
+import {connectLabelWidth, elbowLabelAt, labelRects, parseRef, pathSegments, placeElbowLabel, routePoints, straightLabelPoint} from './connect-geometry.ts';
 export {connectLabelWidth, labelRects, parseRef} from './connect-geometry.ts';
 import {textWidth} from './atoms.ts';
 import {resolveAnchor, unknownHint} from './scope-table.ts';
@@ -198,8 +198,16 @@ export function resolveConnect(band: ConnectBand, anchors: Map<string, Rect>, ar
     const labelWidth = connectLabelWidth(band.label, roles, widthOf);
     const dy = band.chip ? 5 : -6; // a chip sits ON the line; a plain label sits above it
     if (band.route === 'elbow' && points.length === 4) {
-      const placed = placeElbowLabel(band.chip, points, labelWidth, {from: fromVia ?? fromRect, to: toVia ?? toRect});
-      labelX = placed.labelX; labelY = placed.labelY;
+      if (band.written?.labelAt && band.labelAt !== undefined) {
+        const at = elbowLabelAt(points, band.labelAt, !!band.chip, labelWidth, roles);
+        labelX = at.labelX; labelY = at.labelY;
+      } else {
+        const placed = placeElbowLabel(band.chip, points, labelWidth, {from: fromVia ?? fromRect, to: toVia ?? toRect});
+        labelX = placed.labelX; labelY = placed.labelY;
+      }
+    } else if (band.route === 'straight') {
+      const at = straightLabelPoint(from, to, band.labelAt ?? 0.5, !!band.chip, labelWidth, roles);
+      labelX = at.labelX; labelY = at.labelY;
     } else {
       const t = band.labelAt ?? 0.5;
       labelX = Math.round(from.x + (to.x - from.x) * t);
@@ -209,11 +217,6 @@ export function resolveConnect(band: ConnectBand, anchors: Map<string, Rect>, ar
         const outer = fromRef.side === 'top' ? undefined : must(points[1]).x;
         if (outer === undefined) { labelX = Math.round((from.x + to.x) / 2); labelY = Math.round(must(points[1]).y + dy); }
         else { labelX = Math.round(band.chip ? outer : outer + (fromRef.side === 'left' ? -1 : 1) * (labelWidth / 2 + 8)); labelY = Math.round((from.y + to.y) / 2 + (band.chip ? 5 : (roles.connectLabel ?? CONNECT_LABEL_SIZE) / 2 - 2)); }
-      }
-      // a plain label centred on a vertical line would be struck through by it: it sits beside the line instead (a chip is meant to sit on it)
-      if (!band.chip && band.route === 'straight' && Math.round(from.x) === Math.round(to.x)) {
-        labelX = Math.round(from.x + labelWidth / 2 + 8);
-        labelY = Math.round(from.y + (to.y - from.y) * t + (roles.connectLabel ?? CONNECT_LABEL_SIZE) / 2 - 2);
       }
     }
     ({labelBox, chipBox} = labelRects(labelWidth, roles, !!band.chip, labelX, labelY));

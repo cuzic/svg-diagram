@@ -253,7 +253,7 @@ export interface ConnectOpts extends RevealOpts {
   weight?: ArrowWeight;
   /** Label in a bordered pill sitting ON the line. */
   chip?: boolean;
-  /** 0..1 along a straight/loop-under connector where the label sits. */
+  /** 0..1 along a straight/loop-under connector where the label sits (on an elbow, the share of the path length; ADR 0088 U5). */
   labelAt?: number;
   tone?: TextTone;
   label?: string;
