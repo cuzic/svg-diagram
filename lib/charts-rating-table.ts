@@ -5,7 +5,7 @@ import {must} from './must.ts';
 import {Canvas, fail} from './charts-base.ts';
 import type {ChartGeom, LaidOutChartPart} from './charts-base.ts';
 
-/** A rated cell (the note is drawn only in a ruled table), or null for a cell that is not rated (drawn as a dash). */
+/** A rated cell (the note is drawn only in a ruled table), or null for a cell that is not rated (drawn as a dash). A null rating (compare() only) is a note with no mark: no rating, no dashed line, the note across the whole cell. */
 export type RatedCell<T> = {rating: T; note?: string} | null;
 export interface RatingTable<T> {
   rows: string[];
@@ -47,7 +47,11 @@ export function layoutRatingTable<T>(t: RatingTable<T>, look: RatingLook<T>, g: 
   const heads = t.cols.map(k => (t.ruled ? tryFit(k, colW - 16, colW - 16, true) : null) ?? fit(k, colW - 8, colW - 4, boldHead(k), `the column name "${k}"`));
   const names = t.rows.map(r => fit(r, rowW - 16, rowW - 16, true, `the row name "${r}"`));
   const corner = t.corner ? fit(t.corner, rowW - 16, rowW - 16, false, 'the corner text') : [];
-  const notes = t.cells.map(r => r.map(cell => t.ruled && cell?.note ? fit(cell.note, noteW, noteW, false, `the note "${cell.note}"`) : []));
+  const notes = t.cells.map(r => r.map(cell => {
+    if (!t.ruled || !cell?.note) return [];
+    const w = cell.rating === null ? colW - 16 : noteW;
+    return fit(cell.note, w, w, false, `the note "${cell.note}"`);
+  }));
   const headH = Math.max(corner.length, ...heads.map(l => l.length)) * lh + 12;
   const rowH = t.rows.map((_r, i) => Math.max(look.ratingH, Math.max(must(names[i]).length, ...must(notes[i]).map(l => l.length)) * lh + (t.ruled ? 16 : 10)));
   const bodyT = g.y + headH, bodyB = bodyT + rowH.reduce((a, b) => a + b, 0), footH = look.foot?.h ?? 0;
@@ -75,6 +79,7 @@ export function layoutRatingTable<T>(t: RatingTable<T>, look: RatingLook<T>, g: 
       if (cell === null) { c.text('—', cx, c.mid(cy), 'middle', 'muted', {of: key}); return; }
       if (!t.ruled) { look.draw(c, cx, cy, cell.rating, key); return; }
       const x = left + j * colW, note = must(must(notes[i])[j]);
+      if (cell.rating === null) { c.lines(note, x + 8, centred(cy, note.length), 'start', 'text', {of: key}); return; }
       look.draw(c, x + ratingW / 2, cy, cell.rating, key);
       c.line(x + ratingW, y + 6, x + ratingW, y + rh - 6, {stroke: 'muted', dash: '4,3', sw: 1, of: key});
       c.lines(note, x + ratingW + 8, centred(cy, note.length), 'start', 'text', {of: key});

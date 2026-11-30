@@ -8,6 +8,9 @@ import {compareBand} from '../lib/charts-dsl.ts';
 import {layoutRatingTable} from '../lib/charts-rating-table.ts';
 import type {ChartGeom} from '../lib/charts-base.ts';
 import type {LaidOutChart} from '../lib/charts.ts';
+import {renderDiagram} from '../lib/dsl.ts';
+import type {Diagram} from '../lib/types/index.ts';
+import {specToDiagram, validateSpec} from '../lib/spec.ts';
 
 test.after(() => closeMeasurer());
 
@@ -55,12 +58,45 @@ test('compare(): the description lists every rating and its reason; marks may be
   assert.equal(compareBand(['a'], ['X'], [[['○', '良い']]], {alt: '説明'}).alt, '説明');
 });
 
+test("compare(): ['-', note] is a note with no mark: no glyph, no dashed line, the note across the whole cell (ADR 0088 U3)", async () => {
+  const {chart, problems} = await chartOf(compare(['Where it runs', 'Latency'], ['Option X', 'Option Y'], [
+    [['-', 'managed service'], ['-', 'self-hosted']],
+    [['◎', 'low'], ['△', 'high']],
+  ]));
+  assert.deepEqual(problems, []);
+  assert.equal(dashes(chart).length, 2, 'only the rated cells have a dashed line');
+  const managed = textOf(chart, 'managed service'), low = textOf(chart, 'low');
+  assert.ok(managed.x < low.x, 'the note-only note starts left of a rated note in its column');
+  const only = await chartOf(compare(['Where it runs'], ['Option X'], [[['-', 'managed service']]]));
+  assert.deepEqual(only.problems, []);
+  assert.ok(!only.chart.items.some(i => i.k === 'text' && ['◎', '○', '△', '×'].includes(i.s)), 'no mark glyph');
+  assert.equal(dashes(only.chart).length, 0, 'no dashed line');
+});
+
+test('compare(): a note-only cell wraps at the full cell width (ADR 0088 U3)', () => {
+  const note = 'ab cd ef gh ij kl mn op qr st uv wx yz 0123456789 AB'; // 52 chars: 2 lines rated, 1 line full-width
+  const rated = layoutCompare(resolveCompare(['r'], ['X'], [[['○', note]]]), geom);
+  const plain = layoutCompare(resolveCompare(['r'], ['X'], [[['-', note]]]), geom);
+  const linesOf = (part: typeof rated) => part.items.filter(i => i.k === 'text' && i.anchor === 'start' && i.s !== 'r').length;
+  assert.ok(linesOf(plain) < linesOf(rated), 'full width fits more per line');
+  assert.equal(rated.items.filter(i => i.k === 'path' && i.dash).length, 1);
+  assert.equal(plain.items.filter(i => i.k === 'path' && i.dash).length, 0);
+});
+
+test("compare(): a note-only cell has no mark in the description or the measured texts (ADR 0088 U3)", () => {
+  const s = resolveCompare(['Where it runs'], ['Option X', 'Option Y'], [[['-', 'managed service'], null]]);
+  assert.equal(compareAlt(s), '比較表: Where it runs: Option X managed service、Option Y 未評価');
+  assert.ok(!compareTexts(s).some(([t]) => ['◎', '○', '△', '×'].includes(t)));
+  assert.ok(compareTexts(s).some(([t]) => t === 'managed service'));
+});
+
 test('compare(): ragged tables, bad marks and tables that cannot fit are refused with a reason', async () => {
   assert.throws(() => compare(['a', 'b'], ['x'], [[['○', 'n']]]), /needs 2 rows/);
   assert.throws(() => compare(['a'], ['x', 'y'], [[['○', 'n']]]), /needs 2 cells/);
   assert.throws(() => compare(['a'], ['x'], [[['?' as never, 'n']]]), /compare\(\).*has mark "\?"/);
   assert.throws(() => compare(['a'], ['x'], [[['' as never, 'n']]]), /has no mark/);
   assert.throws(() => compare(['a'], ['x'], [[['○', '']]]), /note/);
+  assert.throws(() => compare(['a'], ['x'], [[['-', '']]]), /説明が空。未評価なら null/);
   assert.throws(() => compare(['a'], ['x'], [['○' as never]]), /\[mark, note\]/);
   assert.throws(() => compare(['a', 'a'], ['x'], [[null], [null]]), /unique/);
   await assert.rejects(chartOf(compare(['a'], ['1', '2', '3', '4', '5', '6'], [[null, null, null, null, null, null]], {width: 300})), /do not fit/);
@@ -153,4 +189,27 @@ test('compare(): a long single-word column head still draws in a 6-column table,
 test('compare(): more than 12 columns advises only splitting, as a transpose would exceed 12 rows (round 2 m2)', () => {
   const cols = Array.from({length: 13}, (_, i) => `c${i}`);
   assert.throws(() => resolveCompare(['a', 'b', 'c'], cols, [0, 1, 2].map(() => cols.map(() => null))), (e: Error) => /split into two figures/.test(e.message) && !/transpose/.test(e.message));
+});
+
+test("compare(): a spec {mark: '-', note} draws the same SVG as ['-', note] (ADR 0088 U3)", async () => {
+  const part = {type: 'compare', rows: ['Where it runs', 'Latency'], cols: ['Option X', 'Option Y'], cells: [[{mark: '-', note: 'managed service'}, {mark: '-', note: 'self-hosted'}], [{mark: '◎', note: 'low'}, {mark: '△', note: 'high'}]]};
+  const spec = {version: 1, title: 't', parts: [part]};
+  assert.deepEqual(validateSpec(spec), []);
+  const svgOf = async (d: Diagram) => (await renderDiagram(d, {name: 'x.svg', budget: 'cacheOnly'})).svg;
+  const dsl = diagram({theme: 'blue', title: 't'}).add(compare(['Where it runs', 'Latency'], ['Option X', 'Option Y'], [[['-', 'managed service'], ['-', 'self-hosted']], [['◎', 'low'], ['△', 'high']]]));
+  assert.equal(await svgOf(specToDiagram(spec)), await svgOf(dsl));
+});
+
+test("compare(): a spec {mark: '-'} without a note is still unrated, and an empty note is an error (ADR 0088 U3)", async () => {
+  const cells = [[{mark: '-', note: 'managed service'}, {mark: '-'}]];
+  assert.deepEqual(validateSpec({version: 1, title: 't', parts: [{type: 'compare', rows: ['r'], cols: ['X', 'Y'], cells}]}), []);
+  const svgOf = async (d: Diagram) => (await renderDiagram(d, {name: 'x.svg', budget: 'cacheOnly'})).svg;
+  const spec = {version: 1, title: 't', parts: [{type: 'compare', rows: ['r'], cols: ['X', 'Y'], cells}]};
+  const dsl = diagram({theme: 'blue', title: 't'}).add(compare(['r'], ['X', 'Y'], [[['-', 'managed service'], null]]));
+  assert.equal(await svgOf(specToDiagram(spec)), await svgOf(dsl));
+  const bad = validateSpec({version: 1, title: 't', parts: [{type: 'compare', rows: ['r'], cols: ['X'], cells: [[{mark: '-', note: ''}]]}]});
+  assert.equal(bad.length, 1);
+  assert.equal(bad[0]!.path, 'parts[0].cells[0][0].note');
+  const unrated = validateSpec({version: 1, title: 't', parts: [{type: 'compare', rows: ['r'], cols: ['X'], cells: [[{mark: '◎'}]]}]});
+  assert.deepEqual(unrated.map(i => `${i.path}: ${i.message}`), ['parts[0].cells[0][0].note: is required: every rating says why']);
 });
