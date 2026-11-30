@@ -26,6 +26,7 @@ export const groupDefinition: BandDef<GroupBand, LaidOutGroup> = {
     if (s !== undefined && (typeof s !== 'object' || s === null || Array.isArray(s))) throw new Error(`${selective ? 'renderBands({frameStyles})' : 'diagram({frameStyles})'} must be an object like {'s': {stroke: '#00a4a6'}}`);
     for (const b of walkDefinedBands(bands)) if (b.type === 'group' && (b as GroupBand).frameStyle !== undefined) resolveGroupFrameStyle(b as GroupBand, s, selective);
   },
+  connectFrame: laid => laid.frame !== false ? {x: laid.x, y: laid.y, w: laid.w, h: laid.h} : null,
   mapLoopBackChildren(data, expand) { data.children = expand(data.children); },
   inventory: groupItems,
   title: data => data.title ? [1, data.title] : undefined,

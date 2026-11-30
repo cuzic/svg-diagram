@@ -12741,7 +12741,7 @@
             "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
           },
           "minItems": 1,
-          "maxItems": 12
+          "maxItems": 20
         },
         "cols": {
           "type": "array",
@@ -12794,7 +12794,7 @@
             "description": "One per column, in the order of cols."
           },
           "minItems": 1,
-          "maxItems": 12
+          "maxItems": 20
         },
         "corner": {
           "type": "string",

@@ -7,7 +7,8 @@ import type {prepareConnectorGaps} from './layout-connect-gaps.ts';
 import type {areasPrelayout} from './layout-areas-gaps.ts';
 import type {loopBackConnectors} from './loop-back-connectors.ts';
 import type {LoopBackSource} from './loop-back-source.ts';
-import type {connectorInventory} from './inventory-lines.ts';
+import type {connectorInventory, refreshConnectorItems} from './inventory-lines.ts';
+import type {retouchConnects} from './connect-retouch.ts';
 import type {InventoryContext} from './inventory-core.ts';
 import type {BandDescription} from './diagram-description.ts';
 import type {LegendNotationBand} from './legend-notation.ts';
@@ -151,6 +152,8 @@ interface BandHooks<D, L extends object> {
   strokeEnv?(tones: ToneOverrides | undefined, bands: readonly Band[]): ToneEnv;
   /** @internal Fill this band kind's named options before layout (group({frameStyle})): core calls it through the definition, so a bundle without this band leaves the resolver out. `selective` names renderBands({frameStyles}) in messages instead of diagram({frameStyles}). */
   resolveFrameStyles?(bands: readonly Band[], styles: unknown, selective: boolean): void;
+  /** @internal This placed band as a connect-routing frame (a framed group): the retouch pass (ADR 0088 D2) routes elbow legs through frame gaps. Nothing else implements it. */
+  connectFrame?(laid: L): Rect | null;
   /** An inferred SVG title, with headlines before group headings and figure labels. */
   title?(data: D): readonly [priority: 0 | 1 | 2, text: string | undefined] | undefined;
   describe?(data: D, stage?: number): BandDescription | undefined;
@@ -199,6 +202,8 @@ interface InternalLayout<D> {
   connectorDefs?: typeof connectorSvgDefs;
   connectorGaps?: typeof prepareConnectorGaps;
   connectorInventory?: typeof connectorInventory;
+  refreshConnectorItems?: typeof refreshConnectorItems;
+  retouchConnects?: typeof retouchConnects;
   loopBackConnectors?: typeof loopBackConnectors;
   mapLoopBackChildren?(data: D, expand: (children: Band[]) => Band[]): void;
   layout(...args: Parameters<BandLayoutHandler<D>>): void;

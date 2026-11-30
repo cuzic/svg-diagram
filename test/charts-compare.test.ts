@@ -213,9 +213,45 @@ test('compare(): a long single-word column head still draws in a 6-column table,
   }
 });
 
-test('compare(): more than 12 columns advises only splitting, as a transpose would exceed 12 rows (round 2 m2)', () => {
-  const cols = Array.from({length: 13}, (_, i) => `c${i}`);
+test('compare(): more than 20 columns advises only splitting, as a transpose would exceed 20 rows (ADR 0088 U8)', () => {
+  const cols = Array.from({length: 21}, (_, i) => `c${i}`);
   assert.throws(() => resolveCompare(['a', 'b', 'c'], cols, [0, 1, 2].map(() => cols.map(() => null))), (e: Error) => /split into two figures/.test(e.message) && !/transpose/.test(e.message));
+});
+
+test('compare(): 20 rows pass and 21 rows fail with the new message (ADR 0088 U8)', () => {
+  const rows20 = Array.from({length: 20}, (_, i) => `r${i}`);
+  assert.equal(resolveCompare(rows20, ['X', 'Y'], rows20.map(() => [['○', 'fine'] as const, null])).rows.length, 20);
+  const rows21 = Array.from({length: 21}, (_, i) => `r${i}`);
+  assert.throws(() => resolveCompare(rows21, ['X', 'Y'], rows21.map(() => [['○', 'fine'] as const, null])), /21 rows is over the limit of 20/);
+});
+
+test('compare(): 13 columns advise a transpose now that rows go to 20 (ADR 0088 U8)', () => {
+  const cols = Array.from({length: 13}, (_, i) => `c${i}`);
+  assert.throws(() => resolveCompare(['a', 'b', 'c'], cols, [0, 1, 2].map(() => cols.map(() => null))), /transpose/);
+});
+
+test('compare(): a spec allows 20 rows and refuses 21 rows and 21 cell rows (ADR 0088 U8)', () => {
+  const rows20 = Array.from({length: 20}, (_, i) => `r${i}`);
+  const cells20 = rows20.map(() => [{mark: '○', note: 'fine'}, {mark: '△', note: 'costly'}]);
+  assert.deepEqual(validateSpec({version: 1, title: 't', parts: [{type: 'compare', rows: rows20, cols: ['X', 'Y'], cells: cells20}]}), []);
+  const rows21 = Array.from({length: 21}, (_, i) => `r${i}`);
+  const cells21 = rows21.map(() => [{mark: '○', note: 'fine'}, {mark: '△', note: 'costly'}]);
+  assert.deepEqual(validateSpec({version: 1, title: 't', parts: [{type: 'compare', rows: rows21, cols: ['X', 'Y'], cells: cells21}]}).map(i => `${i.path}: ${i.message}`),
+    ['parts[0].rows: has 21 items; the limit is 20', 'parts[0].cells: has 21 items; the limit is 20']);
+});
+
+test('compare(): 20 rows lay out taller with no strict findings, and the highlight badge still draws (ADR 0088 U8)', async () => {
+  const rows = (n: number) => Array.from({length: n}, (_, i) => `r${i}`);
+  const cells = (n: number) => rows(n).map(() => [['○', 'fine'] as const, ['△', 'costly'] as const]);
+  const short = await chartOf(compare(rows(10), ['X', 'Y'], cells(10)));
+  const tall = await chartOf(compare(rows(20), ['X', 'Y'], cells(20)));
+  assert.deepEqual([short.problems, tall.problems], [[], []]);
+  assert.ok(tall.chart.h > short.chart.h, 'twice the rows draws taller');
+  const {verdict} = await checkDiagram(diagram({theme: 'blue', title: 't'}).add(compare(rows(20), ['X', 'Y'], cells(20))));
+  assert.deepEqual(verdict.findings, []);
+  const hl = await chartOf(compare(rows(20), ['X', 'Y'], cells(20), {highlight: ['Y']}));
+  assert.deepEqual(hl.problems, []);
+  assert.equal(textOf(hl.chart, '推奨').fill, 'bg');
 });
 
 test("compare(): a spec {mark: '-', note} draws the same SVG as ['-', note] (ADR 0088 U3)", async () => {

@@ -1,6 +1,6 @@
 # ADR 0088: 構成図の枠の見出し（アイコン・枠の色）、高さの違う箱をつなぐ線とそのラベル、比較表の説明だけのセル・推奨の列・行数、同じに見える凡例
 
-- 状態: 承認（Accepted。2026-11-30。Opus レビュー round 1 の M1〜M9・m1〜m8 を反映済み（持ち主の方針: 設計のレビューは 1 回、仮承認して試しの実装へ）。Q1〜Q11 は持ち主がすべて推奨どおりに決定。Q12 は持ち主の答えで、実装は herdr-cocla で立てる muse code のセッションが行う。U1 → U9 の順で実装する。U2 は実装済み（本ブランチ。PR は依頼側が開く））
+- 状態: 承認（Accepted。2026-11-30。Opus レビュー round 1 の M1〜M9・m1〜m8 を反映済み（持ち主の方針: 設計のレビューは 1 回、仮承認して試しの実装へ）。Q1〜Q11 は持ち主がすべて推奨どおりに決定。Q12 は持ち主の答えで、実装は herdr-cocla で立てる muse code のセッションが行う。U1 → U9 の順で実装する。U1（#519）・U2（#520）・U3（#521）は実装済み。U4 は実装中（本ブランチ。PR #523 でレビュー指摘対応中））
 - 日付: 2026-11-30
 - 基点: `origin/main`（2a1a63d8。PR #516 まで）
 - 関連: ADR 0014（`group({valign})`、行が枠を伸ばすときの中身の位置）、ADR 0069（D1 ラベルの要る間隔 `labelRoom`、D2 `connect({via})`、D4 spec の `board`）、ADR 0080（tree shaking、Q22 `./browser` の予算）、ADR 0027 / 0054（PPTX。箱のアイコンはまだ描かない）、ADR 0071（JSON Schema）、ADR 0085（デッキの図の小さな文字の警告）、ADR 0087（直近の `./browser` の上限の引き上げ）
@@ -212,14 +212,14 @@ compare(['Where it runs', 'Latency'], ['Option X', 'Option Y'], [
 | U1 | 誤りの案内だけを直す（D2・D3 の案内、m1 の `title: true`） | 変わらない | +0.2 KB |
 | U2 | C1: `group({icon, stroke})`、色の登録、`a11y-nontext-contrast` の拡張、PPTX の枠の色（D1） | 変わらない | +1〜1.5 KB |
 | U3 | A1: `['-', 説明]` と spec（D4） | 変わらない | +0.3 KB |
-| U4 | C2: 線の手直しの段と、見出しを避ける自動の折れ線（D2） | 変わらない | +0.6〜1 KB |
+| U4 | C2: 線の手直しの段と、見出しを避ける自動の折れ線（D2） | 変わらない | +3.6 KB（実測。見込みは +0.6〜1 KB） |
 | U5 | C4: 誤りになるラベルだけをずらす、書いた `labelAt` を折れ線にも（D3） | 変わらない（D3 のとおりなら） | +0.4〜0.8 KB |
 | U6 | B1: `legend-swatch-identical`（D7） | 変わらない | +0.5 KB |
 | U7 | A2: `highlight` と札（D5） | 変わらない（harvey も） | +0.5 KB |
 | U8 | A3: 上限 20（D6） | 変わらない | ≈0 |
 | U9 | C1 の続き: `frameStyle` / `frameStyles`、設定ファイル、README の AWS の例（D1） | 変わらない | +0.2〜0.4 KB |
 
-合計の見込みは 3.7〜5.4 KB（Q11 の 4〜6 KB の範囲）。
+合計の見込みは 3.7〜5.4 KB（Q11 の 4〜6 KB の範囲。U4 を実測の +3.6 KB に置き換えると 6.7〜8.0 KB）。
 
 ### 受け入れ条件（M9）
 
@@ -426,6 +426,28 @@ U7（A2 の推奨列）を実装して、設計と実際のコードが違った
 7. **a11y のテストは捨てた**（round 1 の nits）。`a11y-color-only-emphasis` の規則は text band（`box`・`banner`・`caption`）の `em` 強調（色だけ）の語だけ見るので（round 2 の n2 で言い方を修正。当初は影つきの文と書いていた）、比較表のテストは落ちようがなく、書いても意味がない。
 8. **札の文字が収まるテストは未計測の字形で見る**（round 2 の M1）。`lib/font-box.ts` の fallback（`ascent` 0.88em・`descent` 0.24em。CJK の字とラテンのディセンダを覆う）で文字箱を作り、札の中に収まることを見る。フォント実測の `ascent`（HarfBuzz の win 上端。DejaVu も Noto も 14px で 16px）は行箱の最大で、まともな高さの札には入らないので使わない。
 
+## 実装との差（U4）
+
+U4（D2 の自動 elbow。C2 の行 1・2 と M3・R1・R2）を実装して、設計と実際のコードが違った所。
+
+1. **R1: 手直しの段は `core.ts` の `prepareBands` の中**（`layoutFitted` の直後、reveal・所見・検査・描画より前）。`legacy-core` には配置と検査の間に切れ目がない（`prepareBands` が両方済ませて返す）ので、候補どおりには置けない。`core.ts` に置くと選択描画（`renderBands`）にも効く。`collectRectsWith` は呼べる（`placedDefinition` が手元にある）。共有の判定は `connectSegmentHits`（自分の端 + `rectOverlap` の 0.5px）に切り出し、`checkConnects` と手直しが両方呼ぶ。時間は測れないほど小さい（`examples/` 206 件の `--strict` が 3.43 秒と 3.44 秒で誤差、C2 1 件あたり 1.6ms と 1.7ms で誤差）。（レビュー M1：初版は `core.ts` から手直しを無条件に呼んでいたが、`connect` 定義の `internal` hook（`retouchConnects`）経由に変えた。connect の帯がない図は段も矩形集めも走らないが、`core.ts` の hook 分岐（約 263 B）は `svg-diagram/core` の bundle ならどれも払う（手直しと共有幾何の増分は入らない）。`connectFrame` の有無での絞り込みはしない：外作の帯が見出し印の矩形を出す余地を残すため）
+2. **R2: 足した**。書いた `bend: 'auto'` は `examples/` に 0 件、実行されるテストでは通過中の 1 件（via 付きで対象外）のみで、変わる図は 0 件だった。仕組みは手直しの中での選び直し（同じ 5 候補・同じ順、見出し入りの検査矩形で判定。解像時のアンカーではなく検査矩形を見るのは、通るかどうかの判定と一致させるため）。`fan` / `plumb` / `via` は対象外（扇の形・枠沿いの検査が壊れるため）。`autoRoute` の印は付けない（auto はどの曲がりもありなので説明が要らない）。swimlane() の内作フロー（`bend` の既定が `'auto'`）も対象になる（n1。誤りだった図だけが変わるので害はない）。R2 の候補順は合成の直呼びテストで押さえる（実図では layout の auto 選択と順が同じなうえ R2-clear なら layout-clear なので、順の変異は等価になる）。
+3. **すき間候補の読み方**：「箱の外側の辺」は向かい合う側の辺（右→左なら始点の箱の右辺。逆だと `bend` が [0, 1] に入らない）。候補は 1 本（始点側の枠があればそこ、なければ終点側の枠）。区間 16px 未満と `bend` が (0, 1) に入らないときは足さない。枠は `connectFrame` hook（`groupDefinition` だけが実装）で集める（`.type` 分岐を増やさないため）。
+4. **セルがない端は対象外**（U1 の持ち越しと同じ判断）。群の id・図式の部品の端は `endCells` が `undefined` で、U1 の案内も出ない形なので、切り替えもしない。`written.route` の印は `trackGiven` で絞る（`connect()` / `branch()` と `connectDefaults` の合流だけ。`loopBack` / swimlane の内作には付かない）。
+5. **U1 の文言の対応**：書いた折れ線（`bend` 固定、`fan` 除く）が見出しを横切ると `bend: 'auto'` の案内に変えた（U1 差分 8b の見直し）。`fan` と書いた auto が見出しに残るときは `loop-under` のまま。切り替えた線のラベルの誤り文には「（見出しを避けるため自動で折れ線にした）」を添える（`checkConnects` の 2 つのラベル文のみ。`labelCoverFindings` は別規則なので付けない）。（レビュー m3：D2 は「案内は U1 で直したもの」と言うが、切り替え対象だったのにどの候補も通らなかった直線には、試し済みで無駄と分かった elbow+auto ではなく `loop-under` を直接案内する（書いた `bend: 'auto'` に書き換えても R2 が同じ 5 候補を同じ矩形で試すだけなので通らない）。書いた route・under/fan/plumb/via の線は U1 の文言のまま（段が試していないので案内は新しい）。`via` は案内に入れない：`via: {to}` は線の端を枠に付け替えるもので、中程の見出しは避けられないため。注記と英文の間には空白を入れる（n2））
+6. **置き場所の整理**：`routePoints` / `pathSegments` / `placeElbowLabel` / `sideOf` と共有判定（`isOwnConnectEnd` / `connectSegmentHits` / `across` / `endCells`）は `lib/connect-geometry.ts` に集めた。`Comic` と `Prepared table spec` の bundle が `layout-connect.js` / `verify-connect-geometry.js` の混入を禁じているため（手直しが届くので、重い側に置くと混ざる。初版は `core.ts` から直接、今は connect 定義の hook 経由）。`routePoints` の elbow 分岐は `elbowPoints` に割って手直しは細い方だけ束ねる。`inventory` の線の品目は作り直す（初版は配置時のままだったが、レビュー m4 で `refreshConnectorItems` を足した。`connectorInventory` は `widthOf` を要さないので線の品目だけ差し替え、箱の品目は位置を保つ）。
+7. **予算**：`./browser` は 1,119,916（上限 1,119,936。U4 初版の測定 1,119,397・上限 1,119,424 から +519。m3 の文言と m4 の inventory 作り直しのぶん）。U4 初版は手直し段を `core.ts` から無条件に呼んでいたため、connect のない部品の予算も約 190 件が 4〜6.5KB ずつ上がった。レビュー M1 で段を hook 経由に移し、connect のない部品は戻った（`Core` は esbuild 42,560→38,272、Vite 57,344→51,136。`Comic` も同程度）。connect を含む部品は main 比で約 +3.6 KB（esbuild）/ +4.8 KB（Vite）増える（`Connect` は 114,884→118,468、`board` は 165,807→169,452。Vite の `Connect` は 146,615→151,420。steps・versus・swimlane・Composer Versus・branch/bracket/callout・Row loop-back も同程度）。初版に書いた +576〜768 は U4 初版の膨らんだ測定との差で、main 比ではなかった。見込み（+0.6〜1 KB）を外したのは、手直しの段自体が約 2.1 KB あるのを見落としたため（`connect-retouch` 2,138 B、共有幾何の正味 +925 B、`core.ts` の hook 263 B、`written` 132 B、inventory 作り直し 125 B。`./browser` は main の 1,117,951 から 1,121,530 へ +3,579 B）。`scripts/check-package-bundles.ts` は U4 が触った値をすべて実測切り上げ（各行に実測を記録。U4 以前からの余裕（bpmn・swimlane など）は残す）。U6（#522）を含む main を merge した後に測り直し、`./browser` は 1,121,530（上限 1,121,536。main の上限 1,118,016 から +3,520）。部品の予算も、超えたもの（`Selective PPTX Legend`・`Selected Edge PPTX deck`・`Prepared table spec with description`・`./render`・`Selected table spec`）を合流後の実測の切り上げにした。U7（#524）を含む main を merge した後にもう一度測り、`./browser` は 1,122,731（上限 1,122,752）。超えた部品（spec 一覧の `compare`・`harvey`、`./render`）も実測の切り上げにした。
+8. **golden は変わらない**。全例の SVG を作り直して main と比べ、バイト一致（手元のフォントでずれる `examples/icons.ts` のみ、main と同じずれ）。PPTX の golden も main と同じ結果。切り替えた線の PPTX（折れ線コネクタ）は従来の仕組みで出ることを確認した（誤りだった図だけが変わる）。
+
+## 実装との差（U8）
+
+U8（A3 の行上限 20）を実装して、設計と実際のコードが違った所・決めた所。
+
+1. **転置の助言のしきいも 20 にした**。列が 7〜20・行が 6 以下なら転置を勧め、21 列超だけ分割のみ言う（転置先が行上限を超えるため）。D6 の 3 か所のほか、`lib/charts-compare.ts:28` の `cols.length <= 12` も行上限の意味なので 20 にした。
+2. **README と skills は変えない**。どちらも比較表の行上限を書いていない（`12` の言及はレーダー軸・脚注など無関係な所だけ）ので、足す所がない。
+3. **予算は不変**（Q11）。`12` → `20` は束ねると同じバイト数で、`./browser` は 1,119,149、`Vite: Spec catalog: harvey` は 99,196、`Vite: Spec catalog: compare` は 99,827 のまま。上げた上限はない。
+4. **20 行の配置は健全**。10 行で h=370、20 行で h=710 と線形に伸び、`--strict` で findings なし。`highlight` の札も 20 行で描かれる。自動の分割と `maxRows` は作らない（D6 どおり）。
+
 ## 実装との差（U9）
 
 U9（D1 の続きの `frameStyle` / `frameStyles`）を実装して、設計と実際のコードが違った所・決めた所。
@@ -440,3 +462,5 @@ U9（D1 の続きの `frameStyle` / `frameStyles`）を実装して、設計と�
 8. **予算**（Q11。64 バイト切り上げ、実測をコメントに記録。round 1 の指摘後に測り直し）。`./browser` は実測 1,121,833 → 上限 1,121,856（`origin/main` の上限 1,119,168 に対し +2,665。`main` は U4・U8 済み・この枝は U7 までの取り込みなので、U4・U8 分を含まない値。内訳の実測: 解決路を抜くと 1,119,612 になるので、検証つきリゾルバ + hook + core の 1 巡りが約 +2.2KB、残り約 +0.4KB が group DSL・rewrite・配置の差分）。部品ごとは、U4 の取り込みで古くなったこの枝の値を `main` の値に戻した上で、測って超えた 12 行だけ上げた（`main` 未満には下げない。いずれも実測の 64 バイト切り上げ）: affinity（esbuild 121,536 / Vite 153,728）、Selective HTML group（91,840 / 115,456）、Selective PPTX Group（150,848 / 178,816）、Composer Affinity（106,944 / 136,256）、Group（88,640 / 111,744）、Group row（99,328 / 126,400）、Areas（103,936 / 132,224）の group 系が +2.3〜2.8KB、Composer Hero・Icon row が +0.3KB（core の 1 巡り分）、`./render`・`./markdown`・`./remark`（Vite の node 描画）が +0.2〜6.2KB。ほかの部品は `main` の余白に収まったので `main` の値のままにした。
 9. **golden は変わらない**。`examples/out/` に触らず、`node check-diagram.ts --strict examples/*.ts` が通り、`frameStyle` を書かない図の SVG が main とバイト一致することを確かめた。PPTX・spec の形は変えない（`board` に `frameStyle` は足さない。D1 の「JSON spec: 範囲外」どおり）。
 10. **公開の型が 2 つ増える**: `FrameStyle`、`FrameStyles`（`test/fixtures/public-exports.json` に 3 入口ぶん足した）。`GroupBand.tone` は `frameStyle` の未解決のために省略可能になった（解決後は必ず入る。配置は `?? 'muted'` で読む。README の構成図の節にも型の注意を 1 行足した）。README に D1 の AWS 風の例を載せた（作り話の文言だけ）。
+
+**U4・U8 を含む main を merge した後の予算**（Q11）: `./browser` は 1,125,494（上限 1,125,504。main の 1,122,731 から +2,763）。`core.ts` の名前つき枠の探索（約 120〜250 B）が spec 一覧・選択描画など core を使う部品すべてに乗るので、超えた 171 件を実測の切り上げにした。`./render` は esbuild 952,835 / Vite 902,599（`lib/frame-styles.ts` 約 2.1 KB と group・config の検査）。

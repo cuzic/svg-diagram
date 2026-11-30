@@ -307,6 +307,8 @@ export interface ConnectBand {
   plumb?: boolean;
   /** See ConnectOpts.via. A connect with it is always resolved after every band is placed (the frames are read off the laid-out groups). */
   via?: ConnectVia;
+  /** What the author wrote (or diagram({connectDefaults}) set): route and labelAt survive cloning (unlike GIVEN), so later passes can tell written from defaulted. Set by connectBand() for connect()/branch() (+defaults) only. */
+  written?: {route?: true; labelAt?: true};
 }
 /** branch() target: connect() options plus the target ref. */
 export interface BranchTarget extends ConnectOpts {to: string}
@@ -338,6 +340,8 @@ export interface LaidOutConnect extends Omit<ConnectBand, 'from' | 'to'> {
   /** The original 'id:side@t' strings (for error messages). */
   fromLabel: string;
   toLabel: string;
+  /** The retouch pass (ADR 0088 D2) replaced this straight line with an elbow to route it around a group title. */
+  autoRoute?: 'elbow';
   /** The polyline the connector follows (>= 2 points). */
   points: Point[];
   /** Thin rects covering the path's ink, for overlap checks. */
