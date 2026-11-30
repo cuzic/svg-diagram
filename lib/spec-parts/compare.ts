@@ -9,12 +9,12 @@ export function defineComparePart<Result>(builder: (rows: never, cols: never, ce
     description: 'A comparison table (比較表): options (columns) rated on criteria (rows), each cell a mark (◎ best, ○ good, △ fair, × poor) and the reason for it, set side by side so the marks read down a column and every rating says why. A cell that is not rated has the mark - alone (a dash). A cell with a reason but no rating has the mark - with a note (the reason spans the cell). Use it to compare plans, products or vendors with reasons; for marks alone use matrix, for filled circles harvey.',
     schema: object({
       type: {const: 'compare'},
-      rows: list(text('A criterion.', 30), 12, 1),
+      rows: list(text('A criterion.', 30), 20, 1),
       cols: {...list(text('An option.', 20), 6, 1), description: 'The options, at most 6. With more, put the options as rows and the criteria as columns (when there are at most 6 of them), or split into two figures.'},
       cells: list({type: 'array', items: object({
         mark: {...oneOf('◎', '○', '△', '×', '-'), description: "◎ best, ○ good, △ fair, × poor; '-' with a note is a reason without a rating (the note spans the cell), '-' alone is not rated (a dash)."},
         note: text('Why: the reason for the mark, in a phrase.', 40),
-      }, ['mark']), minItems: 1, maxItems: 6, description: 'One per column, in the order of cols.'}, 12, 1),
+      }, ['mark']), minItems: 1, maxItems: 6, description: 'One per column, in the order of cols.'}, 20, 1),
       corner: text('The top-left heading (what the rows are, such as 比較軸).', 20),
       highlight: list(text('A column name.', 20), 3),
       highlightLabel: text('The badge under a recommended column head (6 characters or fewer). Needs highlight.', 6),
