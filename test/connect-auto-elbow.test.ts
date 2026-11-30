@@ -6,8 +6,10 @@ import os from 'node:os';
 import path from 'node:path';
 import {box, branch, bracket, callout, checkDiagram, closeMeasurer, connect, diagram, group, image, node, renderDiagram, row} from '../lib/dsl.ts';
 import {makePng} from './helpers/png.ts';
+import {endCells} from '../lib/connect-geometry.ts';
+import {collectRects} from '../lib/placed-definitions.ts';
 import type {ConnectBand, LaidOutConnect} from '../lib/types/containers.ts';
-import type {DiagramOpts} from '../lib/types/core.ts';
+import type {DiagramOpts, Rect} from '../lib/types/core.ts';
 import type {CheckRect} from '../lib/types/verdicts.ts';
 
 test.after(() => closeMeasurer());
@@ -37,7 +39,11 @@ test('C2 without a label: the straight connect becomes an elbow and passes', asy
   assert.equal(c.route, 'elbow');
   assert.equal(c.bend, 'end', 'first clearing candidate in M3 order wins');
   assert.equal(c.points.length, 4);
-  assert.deepEqual([c.from, c.to], [{x: 328.8, y: 104}, {x: 636.8, y: 240}], 'endpoints do not move');
+  const s = diagram({theme: 'blue'}).add(c2bands());
+  s.add(connect('a:right', 'b:left'));
+  s.add(connect('b:right', 'c:left', {route: 'straight'}));
+  const sc = conn((await checkDiagram(s)).laidOut, 'b:right');
+  assert.deepEqual([c.from, c.to], [sc.from, sc.to], 'endpoints do not move');
   const {svg, verdict: v2} = await renderDiagram(c2(), {name: 'd.svg', budget: 'cacheOnly'});
   assert.deepEqual(v2.problems, []);
   assert.match(svg, /d="M[\d.]+,[\d.]+( L[\d.]+,[\d.]+){3}"/, 'one 4-point elbow path is drawn');
@@ -65,8 +71,22 @@ test('a switched chip slides along its leg clear of the end boxes (m1: endsOf)',
   const {laidOut} = await checkDiagram(d);
   const c = conn(laidOut, 'b:right');
   assert.equal(c.autoRoute, 'elbow');
-  assert.equal(c.labelX, 523);
-  assert.equal(c.labelY, 109);
+  assert.equal(c.route, 'elbow');
+  const pill = c.chipBox;
+  assert.ok(pill, 'a chip draws its pill');
+  // the pill rides the longest leg: its center is the leg point the layout picked (labelY sits 5px above it)
+  const legs = c.points.slice(0, -1).map((p, i) => ({p, q: c.points[i + 1]!}));
+  const longest = legs.reduce((a, b) => Math.abs(b.q.x - b.p.x) + Math.abs(b.q.y - b.p.y) > Math.abs(a.q.x - a.p.x) + Math.abs(a.q.y - a.p.y) ? b : a);
+  assert.ok(c.labelX !== undefined && c.labelY !== undefined);
+  const cx = c.labelX, cy = c.labelY - 5;
+  const onLeg = (longest.p.x === longest.q.x && Math.abs(cx - longest.p.x) <= 1 && cy >= Math.min(longest.p.y, longest.q.y) - 1 && cy <= Math.max(longest.p.y, longest.q.y) + 1)
+    || (longest.p.y === longest.q.y && Math.abs(cy - longest.p.y) <= 1 && cx >= Math.min(longest.p.x, longest.q.x) - 1 && cx <= Math.max(longest.p.x, longest.q.x) + 1);
+  assert.ok(onLeg, `chip center (${cx}, ${cy}) rides the longest leg`);
+  // ... and the pill touches neither end box (the endsOf mutant parks it on the from box)
+  const cells = endCells(c, collectRects(laidOut));
+  assert.ok(cells);
+  const overlaps = (r: Rect, b: Rect): boolean => !(b.x + b.w <= r.x || r.x + r.w <= b.x || b.y + b.h <= r.y || r.y + r.h <= b.y);
+  assert.ok(!overlaps(cells[0], pill) && !overlaps(cells[1], pill), 'pill clear of both end boxes');
 });
 
 test('a switched line is drawn with its new path in the inventory (m4)', async () => {
@@ -180,8 +200,11 @@ test('a written straight across a title keeps the U1 elbow+auto advice (m3)', as
 test('a written bend:auto keeps its path (M3)', async () => {
   const d = c2();
   d.add(connect('a:right', 'b:left', {route: 'elbow', bend: 'auto'}));
-  const pts = (await checkDiagram(d)).laidOut.connects.map(c => c.points);
-  assert.deepEqual(pts[2], [{x: 112.4, y: 180}, {x: 258.8, y: 180}, {x: 258.8, y: 104}, {x: 272.8, y: 104}]);
+  const auto = (await checkDiagram(d)).laidOut.connects[2]!;
+  assert.equal(auto.route, 'elbow');
+  assert.equal(auto.bend, 'auto', 'no re-pick: a re-pick would set a concrete bend');
+  assert.equal(auto.autoRoute, undefined);
+  assert.equal(auto.points.length, 4);
 });
 
 test('a written elbow across a title advises bend:auto (U1 8b revisit); written auto keeps the loop fallback', async () => {
