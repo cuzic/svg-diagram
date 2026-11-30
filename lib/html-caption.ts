@@ -8,4 +8,4 @@ function caption(b: LaidOutCaption, day: Theme, tones: ToneEnv, fb: FontBox): st
   return textRuns(b.wrappedRuns, {originX: b.x, originY: b.y, w: b.w, align: b.align ?? 'center', day, tones, fb, dim: b.dim});
 }
 
-export const captionHtml: HtmlBandAdapter<'caption'> = {type: 'caption', accepts: b => !b.tagBox && !b.titleIcon, render: caption};
+export const captionHtml: HtmlBandAdapter<'caption'> = {type: 'caption', accepts: b => !b.tagBox, render: caption};

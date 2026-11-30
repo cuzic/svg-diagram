@@ -306,6 +306,7 @@ test('HTML: an icon title falls back to the SVG overlay, so the icon is drawn', 
   };
   assert.match(await htmlOf(true), /data-icon="monitor"/);
   assert.doesNotMatch(await htmlOf(false), /data-icon="monitor"/);
+  assert.match(await htmlOf(true), /<div class="sd-t"[^>]*>Outside<\/div>/, 'the title itself stays native HTML text');
 });
 
 test('dark PPTX and dark HTML draw the dark side of a {light, dark} stroke', async () => {
@@ -320,4 +321,21 @@ test('dark PPTX and dark HTML draw the dark side of a {light, dark} stroke', asy
   const html = emitHtml(laidOut, {fontBox: fontBoxOf(laidOut.measure)});
   assert.match(html, /#9bc53d/);
   assert.doesNotMatch(html, /#7aa116/);
+});
+
+test('selective HTML: a {light, dark} group stroke recolours on a dark figure', async () => {
+  const {renderBandsHtml} = await import('../lib/html-selective.ts');
+  const {groupHtml} = await import('../lib/html-group.ts');
+  const {captionHtml} = await import('../lib/html-caption.ts');
+  const {boxHtml} = await import('../lib/html-box-band.ts');
+  const {fontBoxOf} = await import('../lib/font-box.ts');
+  const measure = ({text, size}: {text: string; size: number}) => ({w: [...text].length * size * 0.6, h: size});
+  const input = [selectedGroup([selectedBox({title: 'Cache'})], {title: 'Outside', stroke: {light: '#7aa116', dark: '#9bc53d'}})];
+  const dark = await renderBandsHtml(input, {measure, fontBox: fontBoxOf(), appearance: 'dark', adapters: {group: groupHtml, caption: captionHtml, box: boxHtml}});
+  assert.match(dark.html, /#9bc53d/);
+  assert.doesNotMatch(dark.html, /#7aa116/);
+  assert.deepEqual(dark.fallbacks, []);
+  const light = await renderBandsHtml(input, {measure, fontBox: fontBoxOf(), adapters: {group: groupHtml, caption: captionHtml, box: boxHtml}});
+  assert.match(light.html, /#7aa116/);
+  assert.doesNotMatch(light.html, /#9bc53d/);
 });

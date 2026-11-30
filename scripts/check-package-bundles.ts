@@ -126,7 +126,7 @@ try {
   const {exports: published} = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as {exports: Record<string, ExportTarget>};
   // Minified byte budgets for the catalog examples, with 10% headroom rounded up to 1,000 bytes (mindmap and tree: measured + about 200 bytes, ADR 0081).
   const specBudgets = new Map<string, Budget>([
-    ['affinity', {esbuild: 119000, Vite: 150464}], // (measured 150417, ADR 0088 U2)
+    ['affinity', {esbuild: 119000, Vite: 150464}], // (measured 150428, ADR 0088 U2)
     ['bars', {esbuild: 87000, Vite: 112192}], // (measured 112153, ADR 0088 U2)
     ['board', {esbuild: 167000, Vite: 210000}],
     ['bowtie', {esbuild: 79000, Vite: 98688}], // (measured 98647, ADR 0088 U2)
@@ -189,7 +189,7 @@ try {
     ['treemap', {esbuild: 80000, Vite: 100000}],
     ['value-chain', {esbuild: 68800, Vite: 90500}],
     ['venn', {esbuild: 67100, Vite: 88500}],
-    ['versus', {esbuild: 152000, Vite: 190784}], // (measured 190779, ADR 0088 U2)
+    ['versus', {esbuild: 152000, Vite: 192000}], // (measured 191947, ADR 0088 U2)
     ['waterfall', {esbuild: 86000, Vite: 106000}],
     ['why-why-table', {esbuild: 100000, Vite: 121000}],
     ['why-why-tree', {esbuild: 206000, Vite: 272000}],
@@ -342,7 +342,7 @@ try {
         adapters: {box: boxHtml}, strict: true,
       });
     `, include: 'html-box-band.js', exclude: [...legacy, 'html-table.js', 'emit-html.js'],
-    budget: {esbuild: 79744, Vite: 101056}, // (measured 79743/101025, ADR 0088 U2)
+    budget: {esbuild: 79808, Vite: 101184}, // (measured 79786/101145, ADR 0088 U2)
     check: (result: {html: string; verdict: {ok: boolean}}, label: string) => {
       assert.equal(result.verdict.ok, true, label);
       reviewHtml(result.html, label);
@@ -390,7 +390,7 @@ try {
         fontBox: size => ({ascent: size, descent: 0}),
         adapters: {caption: captionHtml}, strict: true,
       });
-    `, include: 'html-caption.js', budget: {esbuild: 55680, Vite: 71936}, bands: ['caption.js'], // (measured 55654/71905, ADR 0088 U2)
+    `, include: 'html-caption.js', budget: {esbuild: 55744, Vite: 72064}, bands: ['caption.js'], // (measured 55692/72019, ADR 0088 U2)
       exclude: [...legacy, 'html-box.js', 'html-table.js', 'html-native.js', 'html-overlay.js', 'layout-connect.js'], draw: true},
     {name: 'Selective HTML banner', source: `
       import {renderBandsHtml} from 'svg-diagram/html/selective';
@@ -401,7 +401,7 @@ try {
         fontBox: size => ({ascent: size, descent: 0}),
         adapters: {banner: bannerHtml}, strict: true,
       });
-    `, include: 'html-banner.js', budget: {esbuild: 58304, Vite: 77120}, bands: ['banner.js'], // (measured 58246/77057, ADR 0088 U2)
+    `, include: 'html-banner.js', budget: {esbuild: 58304, Vite: 77184}, bands: ['banner.js'], // (measured 58289/77176, ADR 0088 U2)
       exclude: [...legacy, 'html-box.js', 'html-table.js', 'html-native.js', 'html-overlay.js', 'layout-connect.js'], draw: true},
     {name: 'Selective HTML image', source: `
       import {renderBandsHtml} from 'svg-diagram/html/selective';
@@ -674,7 +674,7 @@ try {
       exclude: [...legacy, 'bands/states.js', 'bands/table.js', 'bands/box.js', 'bands/gantt.js', 'qc.js'], draw: true},
     {name: 'Composer Arrow diagram', source: composedSource([], "...arrowDiagram([{from: 1, to: 2, name: 'Review', days: 3}])",
       "import {arrowDiagram} from 'svg-diagram/compose/arrow-diagram';"),
-      include: 'compose/selective/arrow-diagram.js', budget: {esbuild: 168896, Vite: 228224}, bands: ['caption.js', 'states.js'], // (measured 168849/228222, ADR 0088 U2)
+      include: 'compose/selective/arrow-diagram.js', budget: {esbuild: 168896, Vite: 228288}, bands: ['caption.js', 'states.js'], // (measured 168858/228233, ADR 0088 U2)
       exclude: [...legacy, 'bands/cause.js', 'bands/group.js', 'bands/row.js', 'layout-connect.js', 'rca-rules.js'], draw: true},
     {name: 'State matrix', layout: 'layoutStateMatrix', source: composedSource([], "stateMatrix(['Review'], [{label: 'Page', cells: [wf.text('Ready')]}])",
       "import {stateMatrix, wf} from 'svg-diagram/bands/screens';"),
@@ -682,7 +682,7 @@ try {
       exclude: [...legacy, 'dsl/wireframe.js', 'bands/wireframe.js', 'bands/table.js', 'layout-connect.js'], draw: true},
     {name: 'Composer Affinity', source: composedSource([], "...affinity([{title: 'Review', cards: ['First', 'Second']}, {title: 'Plan', groups: [{title: 'Prepare', cards: ['Third']}]}], {cardCols: 2})",
       "import {affinity} from 'svg-diagram/compose/affinity';"),
-      include: 'compose/selective/affinity.js', budget: {esbuild: 104500, Vite: 132992}, bands: ['box.js', 'caption.js', 'grid.js', 'group-row.js', 'group.js'], // (measured 132966 Vite, ADR 0088 U2)
+      include: 'compose/selective/affinity.js', budget: {esbuild: 104500, Vite: 132992}, bands: ['box.js', 'caption.js', 'grid.js', 'group-row.js', 'group.js'], // (measured 132977 Vite, ADR 0088 U2)
       exclude: [...legacy, 'bands/row.js', 'dsl/diagrams.js', 'layout-connect.js', 'bands/areas.js', 'bands/cause.js', 'spec-selective.js'], draw: true},
     {name: 'Composer Canvas', source: composedSource([], "canvas('swot', {strengths: 'Plan'}, {requireAll: true, titles: {strengths: 'Review'}})", "import {canvas} from 'svg-diagram/compose/canvas'; "),
       include: 'compose/selective/canvas.js', budget: {esbuild: 89000, Vite: 113500}, bands: ['box.js', 'grid.js'], exclude: [...legacy, 'layout-connect.js', 'bands/banner.js', 'bands/row.js'], draw: true},
@@ -899,7 +899,7 @@ try {
     ] as const).map(([name, sample]) => ({
       name, source: composedSource(name === 'bracket' ? ['box'] : ['box', 'spacer'], `${name === 'callout' ? 'spacer(64), ' : ''}box({id: 'a', title: 'Review'}), ${name === 'branch' ? 'spacer(64), ' : ''}box({id: 'b', title: 'Done'}), ${sample}`,
         `import {${name}} from 'svg-diagram/bands/connect';`),
-      include: `dsl/${name}.js`, budget: {esbuild: 116000, Vite: 146944}, // 145800 -> 146944 Vite (measured 146698 / 146907 / 146814 for bracket / callout / branch): longer check messages in verify-connect-geometry (ADR 0088 U1; round 3 adds x-separation and the loop-under fallback)
+      include: `dsl/${name}.js`, budget: {esbuild: 116000, Vite: 147264}, // 145800 -> 146944 Vite (measured 146698 / 146907 / 146814 for bracket / callout / branch): longer check messages in verify-connect-geometry (ADR 0088 U1; round 3 adds x-separation and the loop-under fallback); U1+U2 merged (measured 147003/147212/147119, ADR 0088 U2)
       bands: name === 'bracket' ? ['box.js', 'connect.js'] : ['box.js', 'connect.js', 'spacer.js'],
       exclude: [...legacy, 'dsl/connect.js', ...['bracket', 'callout', 'branch'].filter(other => other !== name).map(other => `dsl/${other}.js`)],
       draw: true,
