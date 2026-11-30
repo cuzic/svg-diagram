@@ -1,4 +1,5 @@
-import {ceil4, connectRoom, sideOf} from './connect-rules.ts';
+import {ceil4, connectRoom} from './connect-rules.ts';
+import {across, connectSegmentHits, endCells, isOwnConnectEnd} from './connect-geometry.ts';
 import {sourceOf} from './source-ref.ts';
 import {issueAt, labelOf, rectOverlap} from './verify-base.ts';
 import type {LaidOutConnect} from './types/containers.ts';
@@ -12,27 +13,25 @@ import type {CheckRect, Issue} from './types/verdicts.ts';
 // anything ELSE.
 function checkConnects(d: LaidOutDiagram, rects: CheckRect[]): Issue[] {
   const issues: Issue[] = [];
+  const autoNote = (c: LaidOutConnect): string => c.autoRoute === 'elbow' ? ' （見出しを避けるため自動で折れ線にした）' : '';
   for (const c of d.connects) {
     const who = connectName(c);
     const loc = sourceOf(c);
-    const within = (r: CheckRect, a?: Rect) => !!a && Math.min(r.x + r.w, a.x + a.w) - Math.max(r.x, a.x) > 0.5 && Math.min(r.y + r.h, a.y + a.h) - Math.max(r.y, a.y) > 0.5;
-    // an end that is a row / a column of a row (row({id})) owns the boxes in it (a box spanning several columns belongs to each of them)
-    const isOwnEndpoint = (r: CheckRect) => (r.id !== null && (r.id === c.fromId || r.id === c.toId)) || !!r.holds?.some(h => h === c.fromId || h === c.toId) || within(r, c.fromArea) || within(r, c.toArea) || within(r, c.fromVia) || within(r, c.toVia); // the boxes in a frame an end stops on (connect({via})) too
     for (const r of rects) {
-      if (isOwnEndpoint(r)) {
+      if (isOwnConnectEnd(c, r)) {
         // The path starts on its own boxes, but the label/chip must not sit on top of their text:
         // a chip wider than the gap between two boxes lands on both bodies.
         const own = c.labelBox && rectOverlap(c.labelBox, r);
-        if (own) issues.push(issueAt(`${who} label "${c.label}" overlaps its own end "${r.label}" by ${Math.round(own.dx)}x${Math.round(own.dy)}px (${labelHint(c, rects)})`, loc, r.loc));
+        if (own) issues.push(issueAt(`${who} label "${c.label}" overlaps its own end "${r.label}" by ${Math.round(own.dx)}x${Math.round(own.dy)}px (${labelHint(c, rects)})${autoNote(c)}`, loc, r.loc));
         continue;
       }
       for (const seg of c.pathSegments) {
-        const pathHit = rectOverlap(seg, r);
+        const pathHit = connectSegmentHits(c, seg, r);
         if (pathHit) issues.push(issueAt(`${who} path overlaps "${r.label}" by ${Math.round(pathHit.dx)}x${Math.round(pathHit.dy)}px${pathHint(c, r, rects)}`, loc, r.loc));
       }
       if (c.labelBox) {
         const labelHit = rectOverlap(c.labelBox, r);
-        if (labelHit) issues.push(issueAt(`${who} label "${c.label}" overlaps "${r.label}" by ${Math.round(labelHit.dx)}x${Math.round(labelHit.dy)}px`, loc, r.loc));
+        if (labelHit) issues.push(issueAt(`${who} label "${c.label}" overlaps "${r.label}" by ${Math.round(labelHit.dx)}x${Math.round(labelHit.dy)}px${autoNote(c)}`, loc, r.loc));
       }
     }
     // a swimlane's way back and the other flows keep their chips off each other's lines (the layout slides the way back's chip along its line); what is left is reported, from both sides
@@ -47,23 +46,6 @@ function checkConnects(d: LaidOutDiagram, rects: CheckRect[]): Issue[] {
 
 /** "widen the gap between the boxes", with the room the label needs on a straight connect (labelRoom(), ADR 0069 D1). */
 const widenHint = (c: LaidOutConnect): string => { const need = connectRoom(c); return need !== undefined && Number.isFinite(need) ? `widen the gap between the boxes to ${ceil4(need)}px or more` : 'widen the gap between the boxes'; };
-
-/**
- * The ends face left/right with the target cell apart on the facing side (ADR 0088 D2 condition 3):
- * `right → left` with the to cell right of the from cell, or the mirror. The elbow's middle leg
- * fits between the cells only then; a backward line, or cells at the same x, keep the loop guidance.
- */
-function across(c: LaidOutConnect, from: Rect, to: Rect): boolean {
-  const f = sideOf(c.fromLabel), t = sideOf(c.toLabel);
-  return (f === 'right' && t === 'left' && to.x >= from.x + from.w) || (f === 'left' && t === 'right' && to.x + to.w <= from.x);
-}
-
-/** The two end cells of a connect (id lookup, else the row/column/areas end): undefined when an end has none. */
-function endCells(c: LaidOutConnect, rects: CheckRect[]): readonly [Rect, Rect] | undefined {
-  const from = rects.find(r => r.id === c.fromId) ?? c.fromArea;
-  const to = rects.find(r => r.id === c.toId) ?? c.toArea;
-  return from && to ? [from, to] : undefined;
-}
 
 /**
  * The gap between the two end cells of a left/right connect (ADR 0088 m1): what widening the row gap grows.
@@ -96,7 +78,14 @@ function labelHint(c: LaidOutConnect, rects: CheckRect[]): string {
 /** What to do about a line through something: a straight left/right connect across a group title goes round it as an elbow (ADR 0088 U1; U4 draws that automatically), anything else keeps the loop guidance. */
 function pathHint(c: LaidOutConnect, r: CheckRect, rects: CheckRect[]): string {
   const cells = endCells(c, rects);
-  if (r.title === true && c.route === 'straight' && !c.annot && cells && across(c, ...cells)) return ` (the line crosses a group title: route: 'elbow' with bend: 'auto' routes it around the title; if it still crosses a title, route: 'loop-under')`;
+  if (r.title === true && c.route === 'straight' && !c.annot && cells && across(c, ...cells)) {
+    // an eligible line that did not switch already tried every elbow bend (the retouch pass runs before verify),
+    // so elbow + auto is proven futile: point at the remaining way round. A written route, or a line the pass
+    // never touches (under / fan / plumb / via), keeps the U1 text: the suggestion is still fresh for it.
+    if (!c.written?.route && c.under === undefined && !c.fan && !c.plumb && !c.via) return ` (the line crosses a group title: no elbow bend clears it, so route: 'loop-under' runs it under the boxes)`;
+    return ` (the line crosses a group title: route: 'elbow' with bend: 'auto' routes it around the title; if it still crosses a title, route: 'loop-under')`;
+  }
+  if (r.title === true && c.route === 'elbow' && c.bend !== 'auto' && !c.annot && !c.fan && cells && across(c, ...cells)) return ` (the line crosses a group title: bend: 'auto' routes it around the title; if it still crosses a title, route: 'loop-under')`;
   if (c.route === 'loop-under' || c.route === 'loop-side') return '';
   return ` (a line back to an earlier box, or past a box in a row of steps / chevrons: route: 'loop-under' runs it under the boxes; between two anchors on the same left / right side of a column, route: 'loop-side' runs it outside)`;
 }

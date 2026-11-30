@@ -35,7 +35,8 @@ export function connectBand(from: string, to: string, opts: ConnectOpts, trackGi
   // weight: 'strong' = a thick line (a name for the meaning, not a px); 'double' already reads as a thick line, so the two cannot be combined
   if (opts.weight && line === 'double') throw new Error(`connect(${from} -> ${to}): weight '${opts.weight}' cannot go with line 'double' (both mean a thick line)`);
   const via = opts.via === undefined ? undefined : checkVia(from, to, opts.via, opts.route ?? 'straight');
-  const band: ConnectBand = {type: 'connect', from, to, route: opts.route ?? 'straight', dip: opts.dip ?? 32, bend: opts.bend ?? 0.5, bendOffset: opts.bendOffset, arrow, line, ...(opts.weight ? {weight: opts.weight} : {}), chip: !!opts.chip, labelAt: opts.labelAt ?? 0.5, tone: opts.tone, label: opts.label, ...revealOf(opts), ...(via ? {via} : {})};
+  const band: ConnectBand = {type: 'connect', from, to, route: opts.route ?? 'straight', dip: opts.dip ?? 32, bend: opts.bend ?? 0.5, bendOffset: opts.bendOffset, arrow, line, ...(opts.weight ? {weight: opts.weight} : {}), chip: !!opts.chip, labelAt: opts.labelAt ?? 0.5, tone: opts.tone, label: opts.label, ...revealOf(opts), ...(via ? {via} : {}),
+    ...(trackGiven && (opts.route !== undefined || opts.labelAt !== undefined) ? {written: {...(opts.route !== undefined ? {route: true as const} : {}), ...(opts.labelAt !== undefined ? {labelAt: true as const} : {})}} : {})};
   return trackGiven ? Object.defineProperty(band, GIVEN, {value: opts, configurable: true}) : band;
 }
 

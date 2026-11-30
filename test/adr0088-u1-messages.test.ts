@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {box, bracket, checkDiagram, closeMeasurer, connect, diagram, group, node, row} from '../lib/dsl.ts';
-import {sideOf} from '../lib/connect-rules.ts';
+import {sideOf} from '../lib/connect-geometry.ts';
 import type {LaidOutConnect} from '../lib/types/containers.ts';
 import type {CheckRect} from '../lib/types/verdicts.ts';
 import {collectRects} from '../lib/placed-definitions.ts';
@@ -26,8 +26,10 @@ const arch = () => diagram({theme: 'blue'}).add(
   connect('b:right', 'c:left', {label: 'UDP'}),
 );
 
-test('a straight line across group titles guides to elbow + bend auto, with a loop-under fallback', async () => {
-  const {verdict} = await checkDiagram(arch());
+test("a written straight line across group titles still guides to elbow + bend auto, with a loop-under fallback (unwritten ones switch: ADR 0088 U4)", async () => {
+  const d = arch();
+  d.add(connect('b:right', 'c:left', {label: 'UDP', route: 'straight'}));
+  const {verdict} = await checkDiagram(d);
   const hits = verdict.problems.filter(p => p.includes('path overlaps') && p.includes('group title'));
   assert.ok(hits.length > 0, `a line crosses a title:\n${verdict.problems.join('\n')}`);
   for (const h of hits) {
@@ -49,10 +51,10 @@ test('cells at the same x keep the loop guidance (no room for the elbow leg betw
   assert.ok(!hit.includes('routes it around the title'), hit);
 });
 
-test('a line into nested groups guides to elbow + bend auto, with a loop-under fallback', async () => {
+test('a written straight line into nested groups still guides to elbow + bend auto, with a loop-under fallback', async () => {
   const d = diagram({theme: 'blue'}).add(
     row([box({id: 'a'}), group([group([box({id: 'c'})], {title: 'Inner title'})], {title: 'Outer title'})], {gap: 48}),
-    connect('a:right@0.1', 'c:left'),
+    connect('a:right@0.1', 'c:left', {route: 'straight'}),
   );
   const {verdict} = await checkDiagram(d);
   const hit = verdict.problems.find(p => p.includes('path overlaps') && p.includes('group title'));
@@ -74,7 +76,7 @@ test('a vertical line across a group title keeps the loop guidance (an elbow can
   assert.ok(!hit.includes('routes it around the title'), hit);
 });
 
-test('a written elbow across group titles keeps the loop guidance', async () => {
+test('a written elbow across group titles advises bend:auto (U1 8b revisit: ADR 0088 U4)', async () => {
   const d = diagram({theme: 'blue'}).add(
     row([
       group([node({id: 'a', icon: 'monitor', label: 'A', sub: 'outside'})], {title: 'Outside'}),
@@ -89,8 +91,8 @@ test('a written elbow across group titles keeps the loop guidance', async () => 
   const hits = verdict.problems.filter(p => p.includes('path overlaps') && p.includes('group title'));
   assert.ok(hits.length > 0, `an elbow crosses a title:\n${verdict.problems.join('\n')}`);
   for (const h of hits) {
+    assert.ok(h.includes("bend: 'auto' routes it around the title"), h);
     assert.ok(h.includes("route: 'loop-under'"), h);
-    assert.ok(!h.includes('routes it around the title'), h);
   }
 });
 

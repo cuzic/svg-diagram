@@ -100,7 +100,6 @@
     "./dist/lib/fit-width.js",
     "./dist/lib/font-metrics.js",
     "./dist/lib/icons.js",
-    "./dist/lib/layout-connect.js",
     "./dist/lib/markdown-it.js",
     "./dist/lib/parts.js",
     "./dist/lib/pptx/zip.js",

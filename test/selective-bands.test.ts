@@ -1828,6 +1828,24 @@ test('selected state diagrams preserve long words when the layout enables keepWo
   }
 });
 
+test('selective entry: a title-crossing connect switches, a written straight keeps the U1 text (ADR 0088 U4)', async () => {
+  const bands = () => [
+    groupRow([
+      box({id: 'b', title: 'Packer'}),
+      group([group([group([box({id: 'c', title: 'Worker'})], {title: 'Cluster'})], {title: 'Private subnet'})], {title: 'VPC'}),
+    ]),
+  ];
+  const switched = await renderBands([...bands(), connect('b:right@0.1', 'c:left')], {measure, width: 'fit'});
+  const c = switched.laidOut.connects[0]!;
+  assert.equal(c.autoRoute, 'elbow', JSON.stringify(switched.verdict.problems));
+  assert.equal(c.route, 'elbow');
+  assert.equal(c.bend, 'start');
+  const stayed = await renderBands([...bands(), connect('b:right@0.1', 'c:left', {route: 'straight'})], {measure, width: 'fit'});
+  assert.equal(stayed.laidOut.connects[0]!.route, 'straight');
+  assert.equal(stayed.laidOut.connects[0]!.autoRoute, undefined);
+  assert.ok(stayed.verdict.problems.some(p => /group title/.test(p) && /bend: 'auto'/.test(p)), stayed.verdict.problems.join(' / '));
+});
+
 test('selected cause trees retry without the word-width floor if it cannot fit', async () => {
   const word = 'シャドウトラフィックコンフィギュレーション';
   const causes = Array.from({length: 8}, (_, index) => ({id: `cause-${index}`, label: `${word}${'ス'.repeat(index)}の${index}`}));
