@@ -14,26 +14,33 @@ import type {LaidOutLegend, LaidOutLegendItem} from './types/containers.ts';
 import type {Theme} from './types/core.ts';
 import type {Finding} from './types/verdicts.ts';
 
-/** What the eye compares: the same fields renderLegend draws a box swatch with. Undefined for line samples. */
-function swatchKey(it: LaidOutLegendItem, tones: ToneEnv, day: Theme, paint: (hex: string) => string): string | undefined {
+/** What the eye compares: the same fields renderLegend draws a box swatch with, plus the tone it comes from. Undefined for line samples. */
+function swatchCell(it: LaidOutLegendItem, tones: ToneEnv, day: Theme, paint: (hex: string) => string): {key: string; tone: string} | undefined {
   if (it.ftaEvent || it.ftaGate) return undefined;
   if (it.swatch || it.mark) {
-    const style = resolveBoxStyle(tones, it.swatch?.tone ?? 'plain', day, it.swatch?.dashed);
-    if (it.swatch?.hex) return ['hex', paint(style.fill).toLowerCase(), paint(style.stroke).toLowerCase(), 2, style.dashed, false].join('|');
-    return ['rect', paint(style.fill).toLowerCase(), paint(style.stroke).toLowerCase(), it.mark ? 3.5 : 2.5, style.dashed, !!it.swatch?.double].join('|');
+    const tone = it.swatch?.tone ?? 'plain';
+    const style = resolveBoxStyle(tones, tone, day, it.swatch?.dashed);
+    const key = it.swatch?.hex
+      ? ['hex', paint(style.fill).toLowerCase(), paint(style.stroke).toLowerCase(), 2, style.dashed, false]
+      : ['rect', paint(style.fill).toLowerCase(), paint(style.stroke).toLowerCase(), it.mark ? 3.5 : 2.5, style.dashed, !!it.swatch?.double];
+    return {key: key.join('|'), tone};
   }
   if (it.edge || it.line) return undefined;
-  const style = resolveBoxStyle(tones, it.tone ?? 'plain', day, it.dashed);
-  return ['rect', paint(style.fill).toLowerCase(), paint(style.stroke).toLowerCase(), 2.5, style.dashed, false].join('|');
+  const tone = it.tone ?? 'plain';
+  const style = resolveBoxStyle(tones, tone, day, it.dashed);
+  return {key: ['rect', paint(style.fill).toLowerCase(), paint(style.stroke).toLowerCase(), 2.5, style.dashed, false].join('|'), tone};
 }
 
 function collisions(laid: LaidOutLegend, tones: ToneEnv, day: Theme, paint: (hex: string) => string): Finding[] {
   const out: Finding[] = [];
-  const keys = laid.items.map(it => swatchKey(it, tones, day, paint));
+  const cells = laid.items.map(it => swatchCell(it, tones, day, paint));
   for (let i = 0; i < laid.items.length; i++) for (let j = i + 1; j < laid.items.length; j++) {
-    const a = must(laid.items[i]), b = must(laid.items[j]);
-    if (a.label === b.label || keys[i] === undefined || keys[i] !== keys[j]) continue;
-    out.push({...at(laid), rule: 'legend-swatch-identical', severity: 'warn', message: `凡例の『${a.label}』と『${b.label}』の見本が同じに見える。片方のトーンを替えるか、diagram({tones}) で色を替える`});
+    const a = must(laid.items[i]), b = must(laid.items[j]), ca = cells[i], cb = cells[j];
+    if (a.label === b.label || !ca || !cb || ca.key !== cb.key) continue;
+    const fix = ca.tone === cb.tone
+      ? '別の role かトーンにするか、見分けが要らないなら accept する'
+      : '片方のトーンを替えるか、diagram({tones}) で色を替える';
+    out.push({...at(laid), rule: 'legend-swatch-identical', severity: 'warn', message: `凡例の『${a.label}』と『${b.label}』の見本が同じに見える。${fix}`});
   }
   return out;
 }
