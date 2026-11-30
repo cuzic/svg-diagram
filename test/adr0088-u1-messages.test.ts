@@ -26,14 +26,39 @@ const arch = () => diagram({theme: 'blue'}).add(
   connect('b:right', 'c:left', {label: 'UDP'}),
 );
 
-test('a straight line across group titles guides to elbow + bend auto, not loop-under', async () => {
+test('a straight line across group titles guides to elbow + bend auto, with a loop-under fallback', async () => {
   const {verdict} = await checkDiagram(arch());
   const hits = verdict.problems.filter(p => p.includes('path overlaps') && p.includes('group title'));
   assert.ok(hits.length > 0, `a line crosses a title:\n${verdict.problems.join('\n')}`);
   for (const h of hits) {
     assert.ok(h.includes("route: 'elbow'") && h.includes("bend: 'auto'"), h);
-    assert.ok(!h.includes('loop-under'), h);
+    assert.ok(h.includes("route: 'loop-under'"), h);
   }
+});
+
+test('cells at the same x keep the loop guidance (no room for the elbow leg between them)', async () => {
+  const d = diagram({theme: 'blue'}).add(
+    row([group([box({id: 'a'})], {title: 'Upper group title'})]),
+    row([group([box({id: 'c'})], {title: 'Lower group title'})]),
+    connect('a:right', 'c:left'),
+  );
+  const {verdict} = await checkDiagram(d);
+  const hit = verdict.problems.find(p => p.includes('path overlaps') && p.includes('group title'));
+  assert.ok(hit, verdict.problems.join('\n'));
+  assert.ok(hit.includes("route: 'loop-under'"), hit);
+  assert.ok(!hit.includes('routes it around the title'), hit);
+});
+
+test('a line into nested groups guides to elbow + bend auto, with a loop-under fallback', async () => {
+  const d = diagram({theme: 'blue'}).add(
+    row([box({id: 'a'}), group([group([box({id: 'c'})], {title: 'Inner title'})], {title: 'Outer title'})], {gap: 48}),
+    connect('a:right@0.1', 'c:left'),
+  );
+  const {verdict} = await checkDiagram(d);
+  const hit = verdict.problems.find(p => p.includes('path overlaps') && p.includes('group title'));
+  assert.ok(hit, verdict.problems.join('\n'));
+  assert.ok(hit.includes("route: 'elbow'") && hit.includes("bend: 'auto'"), hit);
+  assert.ok(hit.includes("route: 'loop-under'"), hit);
 });
 
 test('a vertical line across a group title keeps the loop guidance (an elbow cannot avoid it)', async () => {
@@ -201,14 +226,17 @@ test('endGap measures the horizontal cell gap, and only for left/right ends with
   assert.equal(endGap(conn({}), apart), 50);
   assert.equal(endGap(conn({fromId: 'b', toId: 'a', fromLabel: 'b:left', toLabel: 'a:right'}), apart), 50);
   assert.equal(endGap(conn({fromLabel: 'a:bottom', toLabel: 'b:top'}), apart), undefined);
-  assert.equal(endGap(conn({}), [cell('a', 0, 100), cell('b', 50, 100)]), -1);
+  assert.equal(endGap(conn({}), [cell('a', 0, 100), cell('b', 50, 100)]), undefined, 'overlap is not facing');
   assert.equal(endGap(conn({toVia: {x: 0, y: 0, w: 1, h: 1}}), apart), undefined);
   assert.equal(endGap(conn({fromId: 'zz'}), apart), undefined);
   assert.equal(endGap(conn({fromId: 'b', toId: 'a'}), apart), undefined, 'backward right->left');
   assert.equal(endGap(conn({fromLabel: 'a:left', toLabel: 'b:right'}), apart), undefined, 'backward left->right');
   const aligned = [cell('a', 100, 100), cell('b', 100, 100)];
-  assert.equal(endGap(conn({}), aligned), -1, 'same x counts as facing');
-  assert.equal(endGap(conn({fromLabel: 'a:left', toLabel: 'b:right'}), aligned), -1, 'same x counts as facing, mirrored');
+  assert.equal(endGap(conn({}), aligned), undefined, 'same x is not facing');
+  assert.equal(endGap(conn({fromLabel: 'a:left', toLabel: 'b:right'}), aligned), undefined, 'same x is not facing, mirrored');
+  const touching = [cell('a', 0, 100), cell('b', 100, 100)];
+  assert.equal(endGap(conn({}), touching), 0);
+  assert.equal(endGap(conn({fromId: 'b', toId: 'a', fromLabel: 'b:left', toLabel: 'a:right'}), touching), 0);
 });
 
 test('group title rects carry the title mark', async () => {
