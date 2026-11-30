@@ -128,7 +128,7 @@ try {
   const specBudgets = new Map<string, Budget>([
     ['affinity', {esbuild: 119232, Vite: 150912}],  // (measured 150428, ADR 0088 U2); (measured 119192/150867, ADR 0088 U4)
     ['bars', {esbuild: 86400, Vite: 112512}],  // (measured 112153, ADR 0088 U2); (measured 86388/112506, ADR 0088 U4)
-    ['board', {esbuild: 169472, Vite: 214848}], // (measured 169452/214828, ADR 0088 U4)
+    ['board', {esbuild: 169984, Vite: 215552}], // (measured 169452/214828, ADR 0088 U4)
     ['bowtie', {esbuild: 77824, Vite: 99008}],  // (measured 98647, ADR 0088 U2); (measured 77780/99002, ADR 0088 U4)
     ['boxplot', {esbuild: 81216, Vite: 108416}], // (measured 81159/108383, ADR 0088 U4)
     ['bpmn', {esbuild: 170000, Vite: 222000}], // 128000/170000 -> 170000/222000 (measured 154194/202085): the alias part draws through the swimlane auto engine (ADR 0086)
@@ -178,7 +178,7 @@ try {
     ['sequence', {esbuild: 72960, Vite: 93504}], // (measured 72906/93489, ADR 0088 U4)
     ['stacked-bars', {esbuild: 78208, Vite: 103936}], // (measured 78197/103908, ADR 0088 U4)
     ['state-diagram', {esbuild: 168064, Vite: 226944}], // (measured 168005/226895, ADR 0088 U4)
-    ['steps', {esbuild: 143296, Vite: 182080}], // (measured 143284/182072, ADR 0088 U4)
+    ['steps', {esbuild: 143872, Vite: 182784}], // (measured 143284/182072, ADR 0088 U4)
     ['strategy-canvas', {esbuild: 82112, Vite: 108160}], // (measured 82049/108147, ADR 0088 U4)
     ['swimlane', {esbuild: 224000, Vite: 291000}], // 152000/192000 -> 224000/291000 (measured 203463/265202): the auto engine moves into the swimlane part (ADR 0086)
     ['table', {esbuild: 77952, Vite: 98688}], // (measured 77912/98652, ADR 0088 U4)
@@ -189,7 +189,7 @@ try {
     ['treemap', {esbuild: 73664, Vite: 99392}], // (measured 73626/99378, ADR 0088 U4)
     ['value-chain', {esbuild: 64960, Vite: 85696}], // (measured 64921/85656, ADR 0088 U4)
     ['venn', {esbuild: 64512, Vite: 85440}], // (measured 64505/85385, ADR 0088 U4)
-    ['versus', {esbuild: 155328, Vite: 196864}],  // (measured 191947, ADR 0088 U2); (measured 155284/196832, ADR 0088 U4)
+    ['versus', {esbuild: 155648, Vite: 197120}],  // (measured 191947, ADR 0088 U2); (measured 155284/196832, ADR 0088 U4)
     ['waterfall', {esbuild: 78976, Vite: 104704}], // (measured 78964/104699, ADR 0088 U4)
     ['why-why-table', {esbuild: 96064, Vite: 117440}], // (measured 96021/117417, ADR 0088 U4)
     ['why-why-tree', {esbuild: 206000, Vite: 272000}],
@@ -691,7 +691,7 @@ try {
     {name: 'Composer Icon row', source: composedSource([], "iconRow([{icon: 'check', label: 'Review'}])", "import {iconRow} from 'svg-diagram/compose/icon-row'; import {icon} from 'svg-diagram/bands/box'; icon.has('check'); icon.use({version: 1, icons: {check: {d: 'M2 2h20v20H2z', vb: [0, 0, 24], from: 'file:check.svg', license: 'local'}}});"),
       include: 'compose/selective/icon-row.js', budget: {esbuild: 91648, Vite: 118784}, bands: ['box.js', 'row.js'], exclude: [...legacy, 'layout-connect.js', 'bands/grid.js', 'bands/banner.js'], draw: true}, // (measured 91607/118759, ADR 0088 U4)
     {name: 'Composer Versus', source: composedSource([], "...versus({children: box({title: 'Review'})}, {children: box({title: 'Next'})})", "import {versus} from 'svg-diagram/compose/versus'; import {box} from 'svg-diagram/bands/box';"),
-      include: 'compose/selective/versus.js', budget: {esbuild: 141184, Vite: 179264}, bands: ['box.js', 'caption.js', 'connect.js', 'group-row.js', 'group.js', 'row.js', 'spacer.js'], exclude: [...legacy, 'bands/banner.js', 'bands/grid.js', 'gantt.js'], draw: true}, // (measured 141121/179219, ADR 0088 U4)
+      include: 'compose/selective/versus.js', budget: {esbuild: 141824, Vite: 179712}, bands: ['box.js', 'caption.js', 'connect.js', 'group-row.js', 'group.js', 'row.js', 'spacer.js'], exclude: [...legacy, 'bands/banner.js', 'bands/grid.js', 'gantt.js'], draw: true}, // (measured 141121/179219, ADR 0088 U4)
     {name: 'Selected pyramid spec', source: `
       import {renderSpec} from 'svg-diagram/spec/selective';
       import {pyramidPart} from 'svg-diagram/spec/parts/pyramid';
@@ -891,7 +891,7 @@ try {
     {name: 'Grid', source: composedSource(['box', 'grid'], "grid([box({title: 'Review'}), box({title: 'Next'})], {cols: 2})"),
       include: 'bands/grid.js', budget: {esbuild: 83328, Vite: 106368}, bands: ['box.js', 'grid.js'], exclude: [...legacy, 'dsl/containers.js', 'dsl/row.js', 'dsl/areas.js', 'dsl/group.js', 'dsl/container-children.js', 'emit-boxes.js', 'emit-row.js', 'emit-connect.js', 'verify-connect-geometry.js', 'layout-cause-fit.js', 'layout-caption-lines.js', 'layout-decoration.js', 'status.js', 'layout-connect-gaps.js', 'layout-areas-gaps.js', 'layout-row.js', 'layout-connect.js', 'gantt.js'], draw: true}, // (measured 105964 Vite, ADR 0088 U2); (measured 83265/106319, ADR 0088 U4)
     {name: 'Connect', source: composedSource(['box', 'connect'], "connect('a:bottom', 'b:top'), connect('b:bottom', 'c:top'), connect('d:bottom', 'e:top'), box({id: 'a', title: 'Review'}), ...['b', 'c', 'd', 'e', 'f'].map(id => box({id, title: id}))"),
-      include: 'layout-connect-gaps.js', budget: {esbuild: 118528, Vite: 151424}, bands: ['box.js', 'connect.js'], exclude: [...legacy, 'dsl/bracket.js', 'dsl/callout.js', 'dsl/branch.js', 'loop-back.js', 'loop-back-options.js', 'loop-back-source.js', 'layout-areas-gaps.js', 'layout-row.js', 'layout-grid.js', 'gantt.js'], draw: true}, // (measured 118468/151420, ADR 0088 U4)
+      include: 'layout-connect-gaps.js', budget: {esbuild: 118784, Vite: 152064}, bands: ['box.js', 'connect.js'], exclude: [...legacy, 'dsl/bracket.js', 'dsl/callout.js', 'dsl/branch.js', 'loop-back.js', 'loop-back-options.js', 'loop-back-source.js', 'layout-areas-gaps.js', 'layout-row.js', 'layout-grid.js', 'gantt.js'], draw: true}, // (measured 118468/151420, ADR 0088 U4)
     ...([
       ['bracket', "bracket('a:left', 'b:right', {label: '範囲'})"],
       ['callout', "callout('a', {text: '注意', side: 'above'})"],
@@ -899,7 +899,7 @@ try {
     ] as const).map(([name, sample]) => ({
       name, source: composedSource(name === 'bracket' ? ['box'] : ['box', 'spacer'], `${name === 'callout' ? 'spacer(64), ' : ''}box({id: 'a', title: 'Review'}), ${name === 'branch' ? 'spacer(64), ' : ''}box({id: 'b', title: 'Done'}), ${sample}`,
         `import {${name}} from 'svg-diagram/bands/connect';`),
-      include: `dsl/${name}.js`, budget: {esbuild: 119232, Vite: 152064}, // 145800 -> 146944 Vite (measured 146698 / 146907 / 146814 for bracket / callout / branch): longer check messages in verify-connect-geometry (ADR 0088 U1; round 3 adds x-separation and the loop-under fallback); U1+U2 merged (measured 147003/147212/147119, ADR 0088 U2); (measured esbuild 118807/119220/119148, Vite 151808/152017/151924, ADR 0088 U4)
+      include: `dsl/${name}.js`, budget: {esbuild: 119808, Vite: 152576}, // 145800 -> 146944 Vite (measured 146698 / 146907 / 146814 for bracket / callout / branch): longer check messages in verify-connect-geometry (ADR 0088 U1; round 3 adds x-separation and the loop-under fallback); U1+U2 merged (measured 147003/147212/147119, ADR 0088 U2); (measured esbuild 118807/119220/119148, Vite 151808/152017/151924, ADR 0088 U4)
       bands: name === 'bracket' ? ['box.js', 'connect.js'] : ['box.js', 'connect.js', 'spacer.js'],
       exclude: [...legacy, 'dsl/connect.js', ...['bracket', 'callout', 'branch'].filter(other => other !== name).map(other => `dsl/${other}.js`)],
       draw: true,
@@ -1059,7 +1059,7 @@ try {
     {name: './render', source: `
       import {renderSource} from 'svg-diagram/render';
       export const draw = () => renderSource(${JSON.stringify(diagramFile)});
-    `, budget: {esbuild: 949000, Vite: 892736}, // Vite 892000 -> 892160 (measured 892142, ADR 0088 U4 + U6 merged); Vite 892160 -> 892736 (measured 892708, ADR 0088 U4 + U7 merged)
+    `, budget: {esbuild: 949000, Vite: 892928}, // Vite 892000 -> 892160 (measured 892142, ADR 0088 U4 + U6 merged); Vite 892160 -> 892736 (measured 892708, ADR 0088 U4 + U7 merged)
     check: (result: {ok: boolean; svg: string; problems: string[]}, label: string) => {
       assert.deepEqual(result.problems, [], label);
       assert.equal(result.ok, true, label);
@@ -1084,7 +1084,7 @@ try {
       export const draw = () => expandMarkdown(${markdown}, {
         file: ${JSON.stringify(pageFile)}, root: ${JSON.stringify(consumer)}, mode: 'inline',
       });
-    `, budget: {esbuild: 956000, Vite: 899000},
+    `, budget: {esbuild: 956000, Vite: 899584},
     check: (result: {markdown: string; problems: string[]}, label: string) => {
       assert.deepEqual(result.problems, [], label);
       reviewSvg(result.markdown, label);

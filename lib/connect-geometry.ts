@@ -78,16 +78,19 @@ export function routePoints(band: Pick<ConnectBand, 'route' | 'bend' | 'bendOffs
 // box — a loop-under/elbow path's bbox would cover empty space that other
 // boxes legitimately occupy.
 /** Where an elbow's label sits, shared by resolveConnect and the retouch pass (ADR 0088 D2): the middle of the first leg — the middle (horizontal) leg for a vertical-first elbow — or, for a chip, the first spot on the longest leg where the pill touches neither endpoint box. */
-export function placeElbowLabel(chip: boolean, points: readonly Point[], labelWidth: number, ends: {from: Rect; to: Rect}): {labelX: number; labelY: number} {
+export function placeElbowLabel(chip: boolean, points: readonly Point[], labelWidth: number, ends: {from: Rect; to: Rect}, labelAt = 0.5): {labelX: number; labelY: number} {
   // vertical-first: label rides the middle (horizontal) leg; horizontal-
   // first: it rides the first leg, so a fan of branches from one box
   // gets labels at distinct x positions.
   const a = must(points[0]), b = must(points[1]), c2 = must(points[2]);
+  // an L (3 points) keeps the labelAt spot on the from-to diagonal when that lies on the line (within 6px of a leg), else rides the legs like an elbow (ADR 0089 D4-6)
+  const dx = a.x + (c2.x - a.x) * labelAt, dy0 = a.y + (c2.y - a.y) * labelAt;
+  if (points.length === 3 && Math.min(Math.abs(dx - b.x), Math.abs(dy0 - b.y)) <= 6) return {labelX: Math.round(dx), labelY: Math.round(dy0 + (chip ? 5 : -6))};
   const [p, q] = a.x === b.x ? [b, c2] : [a, b];
   const dy = chip ? 5 : -6; // a chip sits ON the line; a plain label sits above it
   let labelX = Math.round((p.x + q.x) / 2), labelY = Math.round(p.y + dy);
   // A chip sits on the longest leg, at the first spot along it where the pill touches neither endpoint box.
-  if (chip && points.length === 4) {
+  if (chip && points.length >= 3) {
     const cw2 = labelWidth + 16;
     const legs: {p0: Point; p1: Point; len: number}[] = [];
     for (let i = 0; i < points.length - 1; i++) {

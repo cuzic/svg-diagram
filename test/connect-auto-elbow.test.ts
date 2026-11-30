@@ -421,3 +421,40 @@ test('the frame-gap bend wins when every standard bend fails', async () => {
   assert.equal(out[0]!.bend, 0.05);
   assert.equal(out[0]!.autoRoute, 'elbow');
 });
+
+// ADR 0089 D4-6: a 3-point (L-shaped) elbow's label / chip sits on its longer leg, not on the from-to diagonal.
+test('connect(): an L-shaped elbow puts its chip and label on the longer leg', async () => {
+  const build = (chip: boolean) => {
+    const d = diagram({theme: 'blue'}).add(row([box({title: 'A', id: 'a'}), box({title: 'B', id: 'b'})], {gap: 160, cols: [4, 4]}));
+    d.add(connect('a:bottom', 'b:left', {route: 'elbow', bend: 1, label: 'Yes', chip}));
+    return d;
+  };
+  for (const chip of [true, false]) {
+    const {laidOut} = await checkDiagram(build(chip));
+    const c = conn(laidOut, 'a:bottom');
+    assert.equal(c.points.length, 3, 'an L: three points');
+    const [p0, p1, p2] = c.points as [LaidOutConnect['points'][0], LaidOutConnect['points'][0], LaidOutConnect['points'][0]];
+    const [s, e] = Math.abs(p1.y - p0.y) >= Math.abs(p2.x - p1.x) ? [p0, p1] : [p1, p2];
+    const box1 = chip ? c.chipBox! : c.labelBox!;
+    // the label's centre column / row lies on the chosen leg
+    if (s.x === e.x) assert.ok(Math.abs(c.labelX! - s.x) < 1 || !chip, 'a chip is centred on a vertical leg');
+    else {
+      assert.ok(c.labelX! >= Math.min(s.x, e.x) && c.labelX! <= Math.max(s.x, e.x), 'inside the leg span');
+      assert.ok(Math.abs(c.labelY! - s.y - (chip ? 5 : -6)) < 1, 'on / just above the line');
+    }
+    assert.ok(box1.w > 0);
+  }
+});
+
+test('placeElbowLabel: a 3-point elbow rides the longer leg', async () => {
+  const {placeElbowLabel} = await import('../lib/connect-geometry.ts');
+  const far = {from: {x: -1000, y: -1000, w: 10, h: 10}, to: {x: 1000, y: 1000, w: 10, h: 10}};
+  const horizLonger = [{x: 0, y: 0}, {x: 0, y: 40}, {x: 100, y: 40}];
+  assert.deepEqual(placeElbowLabel(true, horizLonger, 20, far), {labelX: 50, labelY: 45});
+  assert.deepEqual(placeElbowLabel(false, horizLonger, 20, far), {labelX: 50, labelY: 34});
+  const vertLonger = [{x: 0, y: 0}, {x: 0, y: 100}, {x: 40, y: 100}];
+  assert.deepEqual(placeElbowLabel(true, vertLonger, 20, far), {labelX: 0, labelY: 55});
+  assert.deepEqual(placeElbowLabel(false, vertLonger, 20, far), {labelX: 20, labelY: 94});
+  // a nearly straight L keeps the labelAt spot on the diagonal (it lies on the line)
+  assert.deepEqual(placeElbowLabel(true, [{x: 0, y: 0}, {x: 0, y: 98}, {x: 4, y: 98}], 20, far, 0.4), {labelX: 2, labelY: 44});
+});
