@@ -154,7 +154,7 @@ try {
     ['fmea', {esbuild: 100000, Vite: 122000}],
     ['funnel', {esbuild: 68300, Vite: 89700}],
     ['gantt', {esbuild: 69000, Vite: 94600}],
-    ['harvey', {esbuild: 80000, Vite: 98560}], // (measured 98277, ADR 0088 U2); 98304 -> 98560 (measured 98501, ADR 0088 U3: note-only cells in the shared rating table)
+    ['harvey', {esbuild: 80000, Vite: 99200}], // (measured 98277, ADR 0088 U2); 98304 -> 98560 (measured 98501, ADR 0088 U3: note-only cells in the shared rating table); 98560 -> 99200 (measured 99188, ADR 0088 U7: highlight badge in the shared rating table)
     ['heatmap', {esbuild: 80000, Vite: 99000}],
     ['histogram', {esbuild: 90000, Vite: 116160}], // (measured 116134, ADR 0088 U2)
     ['is-is-not', {esbuild: 100000, Vite: 121000}],
