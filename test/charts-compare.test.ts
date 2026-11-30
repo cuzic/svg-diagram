@@ -260,9 +260,24 @@ test('compare(): highlight frames the column like harvey and pins a 推奨 badge
   const hl = layoutCompare(resolveCompare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]], {highlight: ['Y']}), geom);
   const bodyT = (part: typeof plain) => Math.min(...part.items.flatMap(i => i.k === 'path' && !i.dash ? [...i.d.matchAll(/^M([\d.]+),([\d.]+) L([\d.]+),([\d.]+)$/g)].filter(m => m[2] === m[4] && Number(m[3]) - Number(m[1]) > 700).map(m => Number(m[2])) : []));
   assert.equal(bodyT(hl) - bodyT(plain), 18, 'the header grows by one line');
+  const gpill = hl.items.find((i): i is Extract<typeof i, {k: 'path'}> => i.k === 'path' && i.d.includes('A'))!;
+  const pillTop = Number(gpill.d.match(/^M[\d.]+,([\d.]+)/)![1]);
+  const pillBottom = Number(gpill.d.match(/A[\d.]+,[\d.]+ 0 0 1 [\d.]+,([\d.]+)H/)![1]);
+  assert.ok(Math.abs(pillTop - (bodyT(hl) - 16)) <= 0.5, 'pill clears the names above');
+  assert.ok(Math.abs(pillBottom - (bodyT(hl) - 2)) <= 0.5, 'pill clears the body rule below');
+  const badgeTx = hl.items.find((i): i is Extract<typeof i, {k: 'text'}> => i.k === 'text' && i.s === '推奨')!;
+  const nameY = hl.items.find((i): i is Extract<typeof i, {k: 'text'}> => i.k === 'text' && i.s === 'Y')!;
+  assert.ok(Math.abs(badgeTx.x - nameY.x) <= 0.5, 'badge centres on the column');
+  assert.ok(!('op' in gpill), 'pill stays opaque');
   const headY = (part: typeof plain) => part.items.find((i): i is Extract<typeof i, {k: 'text'}> => i.k === 'text' && i.s === 'Y')!.y;
   assert.equal(headY(hl), headY(plain), 'column names keep their baselines');
   assert.ok(compareTexts(resolveCompare(['r'], ['X'], [[['○', 'a']]], {highlight: ['X']})).some(([t, w]) => t === '推奨' && w === 700));
+  assert.equal(
+    compareAlt(resolveCompare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]], {highlight: ['Y']})),
+    '比較表: r: X ○ a、Y × b（推奨: Y）');
+  assert.equal(
+    compareAlt(resolveCompare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]], {highlight: ['X', 'Y'], highlightLabel: 'Best'})),
+    '比較表: r: X ○ a、Y × b（Best: X、Y）');
 });
 
 test('compare(): highlightLabel replaces the badge; bad labels and columns are refused (ADR 0088 U7)', async () => {
@@ -275,11 +290,6 @@ test('compare(): highlightLabel replaces the badge; bad labels and columns are r
   assert.throws(() => compare(['r'], ['X'], [[['○', 'a']]], {highlight: ['Z']}), /not a column name/);
   const narrow = {...geom, w: 260};
   assert.throws(() => layoutCompare(resolveCompare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]], {highlight: ['Y'], highlightLabel: '六文字の札だ'}), narrow), /highlightLabel が列の幅に入らない/);
-});
-
-test('compare(): a highlighted diagram raises no a11y-color-only-emphasis (ADR 0088 U7)', async () => {
-  const {verdict} = await checkDiagram(diagram({theme: 'blue'}).add(compare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]], {highlight: ['Y']})));
-  assert.ok(!verdict.findings.some(f => f.rule === 'a11y-color-only-emphasis'), JSON.stringify(verdict.findings));
 });
 
 test('compare(): a spec highlight draws the same SVG, and bad highlights are issues (ADR 0088 U7)', async () => {

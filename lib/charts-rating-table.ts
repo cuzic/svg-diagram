@@ -75,7 +75,7 @@ export function layoutRatingTable<T>(t: RatingTable<T>, look: RatingLook<T>, g: 
       if (!highlight.includes(k)) return;
       const w = c.tw(badge, true) + 16;
       if (w > colW - 16) fail(who, 'highlightLabel が列の幅に入らない。短くする');
-      const h = lh, x = left + (j + 0.5) * colW - w / 2, y = g.y + headH0, r = h / 2;
+      const h = lh - 4, x = left + (j + 0.5) * colW - w / 2, y = g.y + headH0 + 2, r = h / 2;
       c.path(`M${r1(x + r)},${r1(y)}H${r1(x + w - r)}A${r1(r)},${r1(r)} 0 0 1 ${r1(x + w)},${r1(y + r)}A${r1(r)},${r1(r)} 0 0 1 ${r1(x + w - r)},${r1(y + h)}H${r1(x + r)}A${r1(r)},${r1(r)} 0 0 1 ${r1(x)},${r1(y + h - r)}A${r1(r)},${r1(r)} 0 0 1 ${r1(x + r)},${r1(y)}Z`, {fill: 'accent'});
       c.text(badge, left + (j + 0.5) * colW, c.mid(y + h / 2), 'middle', 'bg', {bold: true});
     });

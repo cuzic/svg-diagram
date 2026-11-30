@@ -69,7 +69,8 @@ function markIn(m: MatrixMark | null, where: string): CellMark {
 }
 
 export function compareAlt(s: CompareSpec): string {
-  return `比較表: ${s.rows.map((r, i) => `${r}: ${s.cols.map((k, j) => { const c = must(s.cells[i])[j]; return `${k} ${c ? (c.mark === null ? c.note : `${CELL_MARKS[c.mark].glyph} ${c.note}`) : '未評価'}`; }).join('、')}`).join(' / ')}`;
+  const base = `比較表: ${s.rows.map((r, i) => `${r}: ${s.cols.map((k, j) => { const c = must(s.cells[i])[j]; return `${k} ${c ? (c.mark === null ? c.note : `${CELL_MARKS[c.mark].glyph} ${c.note}`) : '未評価'}`; }).join('、')}`).join(' / ')}`;
+  return s.badge === undefined ? base : `${base}（${s.badge}: ${s.highlight.join('、')}）`;
 }
 export function compareTexts(s: CompareSpec): [string, number][] {
   const out: [string, number][] = [['—', 400]];
