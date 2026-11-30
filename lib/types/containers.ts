@@ -1,13 +1,21 @@
 // Types: group / legend / spacer / raw, row / grid / connect.
+import type {IconGlyph} from '../icon-store.ts';
+import type {IconName} from '../icons.ts';
 import type {Align, Arrow, DiagramStatus, ArrowWeight, Bend, Dimmed, EmphasisTone, LineStyle, PlainColorKey, Point, Rect, RevealOpts, Route, TextTone, Theme} from './core.ts';
 import type {CauseRole} from './diagrams.ts';
 import type {Band} from './index.ts';
 import type {BoxBand, BoxTone, LaidOutBox, RichSpans, RichText} from './text-bands.ts';
 
+/** A group frame's outline colour: one #rrggbb, or a light/dark pair (ADR 0088 D1). */
+export type GroupStroke = string | {light: string; dark: string};
 export interface GroupOpts extends RevealOpts {
   title?: RichText;
   titleTone?: TextTone;
   titleAlign?: Align;
+  /** An SVG pictogram left of the title's first line (title-sized square, 6px gap). Needs `title`. */
+  icon?: IconName;
+  /** The frame's outline colour (fill, width, dash and title ink stay the tone's). Registered in the diagram's colours, so the lint accepts it. */
+  stroke?: GroupStroke;
   /** Default 'muted'. */
   tone?: BoxTone;
   /** Default true for tone 'plain'. */
@@ -39,6 +47,13 @@ export interface GroupBand {
   spans?: RichSpans;
   titleTone?: TextTone;
   titleAlign?: Align;
+  icon?: IconName;
+  /** Internal: the installed path of `icon`, resolved by group(). */
+  iconGlyph?: IconGlyph;
+  /** The frame's outline colour as drawn in the light scheme (lower-case #rrggbb). */
+  stroke?: string;
+  /** What `stroke` becomes under appearance 'dark' (unset: it stays as is). */
+  strokeDark?: string;
   tone: BoxTone;
   dashed?: boolean;
   pad?: number;
@@ -281,7 +296,7 @@ export interface ConnectBand {
 /** branch() target: connect() options plus the target ref. */
 export interface BranchTarget extends ConnectOpts {to: string}
 /** The frame of a group; its children are laid out as separate bands after it. */
-export interface LaidOutGroup extends Rect, Dimmed {type: 'group'; tone: BoxTone; dashed?: boolean; frame?: false; stamp?: string; stampW?: number; stampLines?: string[]; stampH?: number; stampOver?: {width: number; avail: number; lines: number}; id?: string; reveal?: number; /** How many of the bands after it are its title and contents (ADR 0054 D5: the PowerPoint export groups them with the frame). */ span?: number; /** Its title's plain text, when it has one (the group's name in the PowerPoint export). */ title?: string}
+export interface LaidOutGroup extends Rect, Dimmed {type: 'group'; tone: BoxTone; dashed?: boolean; frame?: false; /** group({stroke}): the frame's outline colour (the light #rrggbb; the dark side repaints it). */ stroke?: string; stamp?: string; stampW?: number; stampLines?: string[]; stampH?: number; stampOver?: {width: number; avail: number; lines: number}; id?: string; reveal?: number; /** How many of the bands after it are its title and contents (ADR 0054 D5: the PowerPoint export groups them with the frame). */ span?: number; /** Its title's plain text, when it has one (the group's name in the PowerPoint export). */ title?: string}
 export interface LaidOutLegendItem extends LegendItem {textW: number; w: number; x: number; y: number; /** a `role` item's box, resolved by layout */ swatch?: {tone: EmphasisTone; double?: boolean; hex?: boolean; dashed?: boolean}}
 export interface LaidOutLegend extends Rect {type: 'legend'; items: LaidOutLegendItem[]}
 export interface RowArrow {x1: number; y1: number; x2: number; y2: number}

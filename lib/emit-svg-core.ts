@@ -1,7 +1,8 @@
 // Assembles the SVG document using renderers provided by the caller.
 
-import {PALETTE, FONT_STACKS, STRONG_HEAD, STRONG_HEAD_REF_X, recolor, MIN_FONT_SIZE, customColors, mapOf, toneEnv, toneColors} from './tokens.ts';
+import {PALETTE, FONT_STACKS, STRONG_HEAD, STRONG_HEAD_REF_X, recolor, MIN_FONT_SIZE, customColors, mapOf, toneColors} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
+import {toneEnvWithGroups} from './group-strokes.ts';
 import type {LaidOutConnect} from './types/containers.ts';
 import type {Roles, Theme} from './types/core.ts';
 import type {LaidOutDiagram, LaidOutBand} from './types/index.ts';
@@ -30,7 +31,7 @@ export interface SvgServices {
 
 export function emitSvgWith(services: SvgServices, laidOutDiagram: LaidOutDiagram, opts: {reveal?: number; noRecolor?: boolean} = {}): string {
   const {renderBand, renderConnect, diagramTitle, diagramDesc, spotlightDim} = services;
-  const tones = toneEnv(laidOutDiagram.tones);
+  const tones = toneEnvWithGroups(laidOutDiagram.tones, laidOutDiagram.bands);
   const {width, canvasHeight, day, laidOut, connects, roles} = laidOutDiagram;
   const bandDefs = laidOut.map(services.defsNeeded);
   const usesMono = bandDefs.some(d => d.mono);

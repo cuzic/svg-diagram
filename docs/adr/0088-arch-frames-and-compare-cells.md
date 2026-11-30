@@ -1,6 +1,6 @@
 # ADR 0088: 構成図の枠の見出し（アイコン・枠の色）、高さの違う箱をつなぐ線とそのラベル、比較表の説明だけのセル・推奨の列・行数、同じに見える凡例
 
-- 状態: 承認（Accepted。2026-11-30。Opus レビュー round 1 の M1〜M9・m1〜m8 を反映済み（持ち主の方針: 設計のレビューは 1 回、仮承認して試しの実装へ）。Q1〜Q11 は持ち主がすべて推奨どおりに決定。Q12 は持ち主の答えで、実装は herdr-cocla で立てる muse code のセッションが行う。U1 → U9 の順で実装する）
+- 状態: 承認（Accepted。2026-11-30。Opus レビュー round 1 の M1〜M9・m1〜m8 を反映済み（持ち主の方針: 設計のレビューは 1 回、仮承認して試しの実装へ）。Q1〜Q11 は持ち主がすべて推奨どおりに決定。Q12 は持ち主の答えで、実装は herdr-cocla で立てる muse code のセッションが行う。U1 → U9 の順で実装する。U2 は実装済み（本ブランチ。PR は依頼側が開く））
 - 日付: 2026-11-30
 - 基点: `origin/main`（2a1a63d8。PR #516 まで）
 - 関連: ADR 0014（`group({valign})`、行が枠を伸ばすときの中身の位置）、ADR 0069（D1 ラベルの要る間隔 `labelRoom`、D2 `connect({via})`、D4 spec の `board`）、ADR 0080（tree shaking、Q22 `./browser` の予算）、ADR 0027 / 0054（PPTX。箱のアイコンはまだ描かない）、ADR 0071（JSON Schema）、ADR 0085（デッキの図の小さな文字の警告）、ADR 0087（直近の `./browser` の上限の引き上げ）
@@ -356,3 +356,16 @@ compare(['Where it runs', 'Latency'], ['Option X', 'Option Y'], [
 - **見出しのアイコンを枠の左上の角に、線にまたがって置く（C1、Q3 の b）**: 角の重なりの検査と置き方の新しい規則が要り、費用が倍以上になる。見た目の差は小さい。
 - **「new」の色を変える（B1、Q10 の b）**: `new` を使う今の図の見た目が予告なく変わる。警告（D7）と `diagram({tones})` で足りる。
 - **2 つの表への自動の分割（A3）**: 1 つの帯から 2 つの表を出す置き方と、見出しの繰り返しの規則が要る。行の上限を上げれば依頼の 13 行は入る。
+
+## 実装との差（U2）
+
+U2（D1 の `icon` / `stroke`。`frameStyle` は U9）を実装して、設計と実際のコードが違った所。
+
+1. **R3: アイコンの置き方は「置いた見出しへの後付け」**(caption の帯の持ち物でも、group の emit でもない)。`CaptionBand`（共有の型・配置・描き方）は変えず、`layoutGroup` が見出しを狭い幅で置き、`center` / `right` ではアイコン + 文字のかたまりになるよう `x` / `w` を動かし、絵の位置を `LaidOutCaption.titleIcon` に載せる。`renderCaption` はそれを描くだけ。選んだ理由: 共有の caption に手を入れないので今の図の出力に触れず（golden は全例バイト一致）、折り返し・字下げ・寄せ・`inkBox` が `layout-group.ts` の 1 か所に収まる。PPTX・HTML の caption 受け口は `x` / `w` を読むので、見出しの字下げは両方に自動で出る（受け口の変更なし）。HTML の見出しアイコンは描かない（箱のアイコンも HTML では描かないので、README の注記は要らないと判断）。
+2. **R4（U2 のぶん）: 2 つの `group` 定義は作りで一致**。`lib/bands/group.ts` の `group()` は `lib/dsl/group.ts` の `group()` を呼ぶだけなので、`icon` / `stroke` の解決（`resolveIcon` / `checkStroke`）は両経路で同じものが走る。`frameStyle` の解決の一致は U9 の R4 のまま。
+3. **`toneEnv()` は変えない**。新しい `toneEnvWithGroups(tones, bands)`（`lib/group-strokes.ts`）を、SVG・PPTX・HTML の emit の入口と `legacyDiagramFindings`（`check` の経路）で呼ぶ。`tones` オブジェクトを鍵にする `ENVS` の使い回しには載せない（帯が違えば結果が違うので、古い結果の混入を避ける）。`stroke` がなければ `toneEnv(tones)` 自身を返すので、書かない図の出力は変わらない。
+4. **group の `stroke` の収集は帯の定義の hook で**（ADR 0080 D2b）。`verify.frameStroke` を `groupDefinition` に足し、`collectGroupStrokes` が `walkDefinedBands` + hook で集める。`.type === 'group'` は `lib/bands/` の外に増やさない（ラチェットは据え置き）。
+5. **誤りの出す場所**: 形の誤りと組み込み色 + `dark` は `group()` の DSL 時（`diagram({tones})` が `checkTones` を DSL 時に呼ぶのと同じ）。同じ光の色に違う暗い色（group どうし・`tones` と）は、図全体が要るので `toneEnvWithGroups` で投げる（`check` でも描画でも投げる）。文は `tones` / `checkTones` と同じ形。
+6. **`./browser` の上限を 1,112,064 → 1,114,752 バイトに上げた**（Q11。実測 1,114,703 を 64 バイト単位に切り上げ）。基点（#518 入り）の 1,111,448 からの増分は +3,255 で、ADR の見込み（+1〜1.5KB）より大きい。新しい `lib/group-strokes.ts` のみが bundle に増え（ほかの依存は増えないことを metafile で確認）、残りは各所の分岐と誤り文のぶん。**`scripts/check-package-bundles.ts` の上限も 40 件ほど上げた**（描画を束ねるものは `group-strokes` のぶん +700〜1,100、group を束ねる `affinity` / `versus` / `Composer Affinity` は `icon-registry` のぶん +3,400。いずれも実測 + 元の余白を 100 単位に切り上げ。各行に旧値・実測を記録）。
+7. **公開の型が 2 つ増える**: `GroupStroke`（`stroke` の値の形）、`CaptionTitleIcon`（置いた見出しのアイコン）。`test/fixtures/public-exports.json` に 3 入口ぶん足した。`LaidOutGroup.stroke` も足した。spec・設定の形は変えないので `schema/` は据え置き。
+8. **golden は変わらない**（共通の約束どおり）。全例の SVG を作り直して clean な main と比べ、バイト一致（手元のフォントでずれる `examples/icons.ts` も、作り直しのバイト列が main と一致）。PPTX の golden も main と同じ結果（`icons` のずれ + 未登録 2 例は main からあるもの）。ただし `lib/pptx*.ts` を変えたので、PR 本文に書く（`pptx-golden.yml` の実行はレビュー側。差は出ない見込み）。

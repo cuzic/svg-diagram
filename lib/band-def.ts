@@ -131,6 +131,8 @@ interface BandHooks<D, L extends object> {
     toneMarks?(data: D): {readonly dashed?: boolean};
     /** @internal Placed samples for the diagram-wide grayscale comparison. */
     layoutTones?(laid: L): readonly string[];
+    /** @internal A frame colour written on the band itself (group({stroke})): collected into the diagram's tone env. */
+    frameStroke?(data: D): {readonly light: string; readonly dark?: string} | undefined;
     /** @internal A participant in the diagram-wide legend completeness check. */
     legendNotation?(data: D): LegendNotationBand;
     /** @internal Children whose visible labels already explain their notation. */

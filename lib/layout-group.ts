@@ -1,10 +1,11 @@
 import {markPlacedSource} from './layout-ctx.ts';
 import {sourceOf} from './source-ref.ts';
 import type {LayoutCtx} from './layout-ctx.ts';
-import {groupTitleBand, fitStamp, snapGrid, STAMP_GAP} from './layout-util.ts';
+import {groupTitleBand, fitStamp, snapGrid, STAMP_GAP, TITLE_ICON_GAP} from './layout-util.ts';
 import {lineWidth} from './layout-text.ts';
+import {must} from './must.ts';
 import type {GroupBand, LaidOutGroup} from './types/containers.ts';
-import type {CaptionBand} from './types/text-bands.ts';
+import type {CaptionBand, CaptionTitleIcon} from './types/text-bands.ts';
 
 /** A group stretched taller than its content by a row (ADR 0014 D2): the room to hand to the content, and where it goes. */
 export interface GroupFill { slack: number; valign: 'center' | 'stretch' }
@@ -32,15 +33,30 @@ export function layoutGroupAt(band: GroupBand, ctx: LayoutCtx, padX: number, cw:
   const {d, roles, widthOf} = ctx;
   const gp = band.pad ?? 16;
   const top0 = ctx.y, startY = snapGrid(top0); // the frame sits on the grid; the cursor moves on from where it was (no drift)
-  const frame: LaidOutGroup = {type: 'group', x: padX, y: startY, w: cw, h: 0, tone: band.tone, dashed: band.dashed, frame: band.frame, id: band.id, reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until})};
+  const frame: LaidOutGroup = {type: 'group', x: padX, y: startY, w: cw, h: 0, tone: band.tone, dashed: band.dashed, frame: band.frame, ...(band.stroke === undefined ? {} : {stroke: band.stroke}), id: band.id, reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until})};
   const at = ctx.laidOut.length;
   ctx.laidOut.push(frame); // pushed first so the frame is drawn under its children
   ctx.y += gp;
+  const iconSize = band.icon === undefined ? 0 : roles.title; // a title-sized square left of the first line
+  const iconGap = band.icon === undefined ? 0 : TITLE_ICON_GAP;
   if (band.title) {
-    const t = ctx.placeBoxLike({...groupTitleBand(band), reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until})} as CaptionBand, padX + gp, ctx.y, cw - 2 * gp, false);
+    const t = ctx.placeBoxLike({...groupTitleBand(band), reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until})} as CaptionBand, padX + gp + iconSize + iconGap, ctx.y, cw - 2 * gp - iconSize - iconGap, false);
     const inkW = Math.max(0, ...t.wrappedRuns.flatMap(r => r.lines.map((_, i) => lineWidth(widthOf, r, i))));
+    if (band.icon !== undefined && inkW > 0 && t.align !== 'left') {
+      // the icon + text block is centred / right-aligned as one (the wrap stays the narrowed width)
+      const blockW = iconSize + iconGap + inkW;
+      const blockX = t.align === 'center' ? padX + gp + (cw - 2 * gp - blockW) / 2 : padX + gp + cw - 2 * gp - blockW;
+      t.x = blockX + iconSize + iconGap; t.w = inkW;
+    }
     const inkX = t.align === 'center' ? t.x + (t.w - inkW) / 2 : t.align === 'right' ? t.x + t.w - inkW : t.x;
     t.inkBox = {x: inkX, y: t.y, w: inkW, h: t.h};
+    if (band.icon !== undefined) {
+      const run = must(t.wrappedRuns[0]);
+      const ix = inkX - iconGap - iconSize, iy = t.y + run.size * 0.7 - iconSize / 2; // level with the first line's middle
+      const titleIcon: CaptionTitleIcon = {name: band.icon, glyph: must(band.iconGlyph), x: ix, y: iy, size: iconSize};
+      Object.assign(t, {titleIcon});
+      t.inkBox = {x: ix, y: Math.min(t.y, iy), w: inkX + inkW - ix, h: Math.max(t.y + t.h, iy + iconSize) - Math.min(t.y, iy)};
+    }
     frame.title = t.text;
     ctx.laidOut.push(t);
     ctx.y += t.h + d.gap / 2;

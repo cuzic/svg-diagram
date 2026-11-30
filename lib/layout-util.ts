@@ -41,6 +41,8 @@ export function stepBadgeGeom(roles: Roles): {r: number; offset: number; indent:
 export const stepIndent = (roles: Roles): number => stepBadgeGeom(roles).indent;
 
 // box({icon}): an SVG icon drawn ICON_SIZE px square at the box's top-left; every text run is pushed right to clear it.
+// group({icon}): a title-sized square left of the title's first line, TITLE_ICON_GAP from the text.
+export const TITLE_ICON_GAP = 6;
 export const ICON_SIZE = 32;
 export const ICON_INDENT = ICON_SIZE + 12;
 export const ICON_H = ICON_SIZE; // the icon is at least this tall, so a one-line box still holds it
