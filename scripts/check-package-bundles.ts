@@ -258,7 +258,7 @@ try {
       'reveal-handlers.js', 'band-ids.js', 'comic/render.js', 'emit-html.js', 'emit-figures.js',
       'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js',
       ...(!browserMeasure ? ['web-measure.js'] : [])],
-    budget: browserMeasure ? {esbuild: 91392, Vite: 110528} : {esbuild: 90208, Vite: 109120}, // (measured 110095/108718, ADR 0088 U2); (measurer 91371/110465, base 90159/109088, ADR 0088 U4)
+    budget: browserMeasure ? {esbuild: 91392, Vite: 110528} : {esbuild: 90176, Vite: 109120}, // (measured 110095/108718, ADR 0088 U2); (measurer 91371/110465, base 90159/109088, ADR 0088 U4)
   }));
   const chatDrawCases = [false, true].map(browserMeasure => ({
     name: browserMeasure ? 'Chat + browser measurer' : 'Chat',
@@ -274,7 +274,7 @@ try {
       'reveal-handlers.js', 'band-ids.js', 'comic/render.js', 'chat/render.js', 'bands/comic.js', 'comic/layout.js', 'comic/emit.js', 'emit-html.js', 'emit-figures.js',
       'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js',
       ...(!browserMeasure ? ['web-measure.js'] : [])],
-    budget: browserMeasure ? {esbuild: 81408, Vite: 100928} : {esbuild: 80256, Vite: 99584}, // (measurer 81392/100893, base 80180/99525, ADR 0088 U4)
+    budget: browserMeasure ? {esbuild: 81408, Vite: 100928} : {esbuild: 80192, Vite: 99584}, // (measurer 81392/100893, base 80180/99525, ADR 0088 U4)
   }));
   // New budgets are measured minified sizes with about 10% headroom per bundler.
   const browserDrawCases = [

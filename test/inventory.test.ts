@@ -8,7 +8,7 @@ import {runLineOrigin} from '../lib/emit-common.ts';
 import {band} from '../lib/band-def.ts';
 import {boxDefinition} from '../lib/bands/box.ts';
 import {renderLegacyDiagramWithCore} from '../lib/legacy-core.ts';
-import {connectorInventory} from '../lib/inventory-lines.ts';
+import {connectorInventory, refreshConnectorItems} from '../lib/inventory-lines.ts';
 import {BOX_PAD_X, BOX_PAD_Y, STEP_INDENT} from '../lib/layout-util.ts';
 import {CONNECT_LABEL_SIZE, SLIDE_CANVAS} from '../lib/tokens.ts';
 import type {Arrow, DiagramData, InventoryItem, LaidOutDiagram, Point, Rect} from '../lib/types/index.ts';
@@ -341,6 +341,22 @@ test('the arrowhead follows a short leg around its bend and repeated links have 
   assert.deepEqual(items.filter(item => item.kind === 'arrowhead'), [
     {kind: 'arrowhead', owner: owners[0], rect: {x: -4, y: -4, w: 14, h: 14}},
   ]);
+});
+
+test('refreshConnectorItems drops the stale connector items and appends a fresh tail, leaving band items in place (ADR 0088 U4)', async () => {
+  const d = await layout(linkedBoxes());
+  const c = d.connects[0]!;
+  const bands = d.inventory.items.filter(item => item.owner !== 'a>b');
+  assert.ok(bands.length > 0 && bands.length < d.inventory.items.length);
+  const stalePoints = [{x: -100, y: -100}, {x: -50, y: -50}];
+  const staleLabel = {x: -90, y: -90, w: 10, h: 10};
+  const stale = connectorInventory([{...c, points: stalePoints, labelBox: staleLabel, chipBox: undefined}]);
+  assert.ok(stale.length > 0);
+  const out = refreshConnectorItems([...bands, ...stale], [c]);
+  assert.deepEqual(out.slice(0, bands.length), bands);
+  assert.equal(out.find(item => item.kind === 'connector' && (item.points[0]?.x ?? 0) < 0), undefined);
+  assert.equal(out.filter(item => item.owner === 'a>b').length, connectorInventory([c]).length);
+  assert.deepEqual(out.slice(bands.length), connectorInventory([c]));
 });
 
 test('unframed boxes still contribute hidden and dimmed text', async () => {
