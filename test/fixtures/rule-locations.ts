@@ -4,7 +4,7 @@ import {
   faultTree, flowchart, funnel, isIsNot, isIsNotTests, legend, quadrant, raci, row, stat,
   stateMatrix, swimlane, table, wf, whyWhyTree, wireframe,
 } from '../../lib/dsl-pure.ts';
-import {decisionLadder, forest, image} from '../../lib/dsl.ts';
+import {decisionLadder, forest, image, node} from '../../lib/dsl.ts';
 import {canvasFindings} from '../../lib/canvas-findings.ts';
 import {wrapFallbackFindings} from '../../lib/document-findings.ts';
 import {analysisFindings} from '../../lib/finding-rules.ts';
@@ -36,6 +36,8 @@ export function ruleLocationFixtures(): Case[] {
   const add = (rules: RuleId[], parts: BandInput[], opts?: Omit<DiagramOpts, 'fill'>) => {
     cases.push({rules, input: figure(parts, opts)});
   };
+
+  add(['text-narrow-wrap'], [row([node({icon: 'vm', label: '入口', sub: '確認の手順を順に示す補足の文章'}), node({icon: 'vm', label: '本体', sub: '確認の手順'})], {cols: [1, 15]})], {width: 320});
 
   // An undeclared cycle is rejected by layout. Exercise the authored TOC check directly.
   const cycle = tree('crt', [N('a'), N('b'), N('c', 'ude'), N('orphan')],

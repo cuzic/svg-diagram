@@ -32,6 +32,7 @@ import type {Config} from './lib/types/project.ts';
 import path from 'path';
 import fs from 'fs';
 import {ALLOWED_COLORS, DARK_COLORS, EMOJI_RE, MIN_FONT_SIZE, MIN_TEXT_ABSOLUTE} from './lib/tokens.ts';
+import {stripFixedIcons} from './lib/icon-svg.ts';
 import {stripAutoBlock, isAuto, autoSides, DARK_NOTE} from './lib/appearance-auto.ts';
 
 import {must} from './lib/must.ts';
@@ -158,7 +159,7 @@ for (const f of files) {
   }
 
   const usedColors = new Set<string>();
-  for (const m of stripAutoBlock(src).matchAll(/(?:fill|stroke)\s*[:=]\s*"?#([0-9a-fA-F]{6})/g)) usedColors.add('#' + must(m[1]).toLowerCase());
+  for (const m of stripFixedIcons(stripAutoBlock(src)).matchAll(/(?:fill|stroke)\s*[:=]\s*"?#([0-9a-fA-F]{6})/g)) usedColors.add('#' + must(m[1]).toLowerCase());
   // a diagram that says it is dark (data-appearance) may also use the dark tokens and its own dark set (data-palette); a light one may not
   const dark = /<svg[^>]*\sdata-appearance="dark"/.test(src);
   // data-tone-colors: the colours diagram({tones}) / the config's tones put in (light or dark), allowed in either appearance
@@ -172,7 +173,7 @@ for (const f of files) {
   // with a dark colour in it (nor the other way round). A colour already reported on the light side is not reported twice.
   if (isAuto(src)) {
     const darkColors = new Set<string>();
-    for (const m of autoSides(src).dark.matchAll(/(?:fill|stroke)\s*[:=]\s*"?#([0-9a-fA-F]{6})/g)) darkColors.add('#' + must(m[1]).toLowerCase());
+    for (const m of stripFixedIcons(autoSides(src).dark).matchAll(/(?:fill|stroke)\s*[:=]\s*"?#([0-9a-fA-F]{6})/g)) darkColors.add('#' + must(m[1]).toLowerCase());
     const darkCustom = new Set([...(/<svg[^>]*\sdata-palette="([^"]*)"/.exec(src)?.[1] ?? '').split(' '), ...(/<svg[^>]*\sdata-tone-colors="([^"]*)"/.exec(src)?.[1] ?? '').split(' ')]);
     const offDark = [...darkColors].filter(c => !DARK_COLORS.has(c) && !darkCustom.has(c) && !offToken.includes(c));
     if (offDark.length) advisoryFindings.push({file: f, check: 'off-token-color', detail: `uses color(s) outside the token set on the dark side (${DARK_NOTE}): ${offDark.join(', ')}`});

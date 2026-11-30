@@ -461,6 +461,11 @@
           "minLength": 1,
           "description": "stat() の値が箱の幅に収まらないので、自動で小さい文字にした(隣の stat と大きさがそろわない。箱を広げるか、値を短くするとそろう)（許容する理由を書く）"
         },
+        "text-narrow-wrap": {
+          "type": "string",
+          "minLength": 1,
+          "description": "箱の文字が、3 行以上・1 行平均 4 字未満に折れている(狭い列で 1〜2 字ずつ折れ、縦書きのように読める。列・箱の幅を広げるか、文言を短くする)（許容する理由を書く）"
+        },
         "slide-canvas-overflow": {
           "type": "string",
           "minLength": 1,

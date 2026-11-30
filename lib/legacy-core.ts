@@ -20,6 +20,7 @@ import {definitionFor, UNDEFINED_BANDS} from './full-definitions.ts';
 import {withTitleLine} from './layout-caption-lines.ts';
 import {legendFindings} from './legend-notation.ts';
 import {midWordFindings} from './mid-word-findings.ts';
+import {narrowWrapFindings} from './narrow-wrap-findings.ts';
 import {must} from './must.ts';
 import {rowSlotStages} from './reveal-row.ts';
 import {qualify, scopeOf} from './scope-name.ts';
@@ -258,14 +259,14 @@ const legacyDiagramFindings: CoreFindings = (diagram, _stage, definitionOf) => {
   const length: Finding[] = [];
   headlineLength(diagram, length);
   return [...colors, ...legendFindings(notation, worded, diagram.legendLabels, dimmedBands(diagram)),
-    ...termFindings(diagram.bands, diagram.terms), ...documentFindings(diagram), ...evidence, ...midWordFindings(diagram), ...length,
+    ...termFindings(diagram.bands, diagram.terms), ...documentFindings(diagram), ...evidence, ...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...length,
     ...(diagram.status && diagram.accept?.['draft-status'] ? [draftStatusFinding(diagram.status)] : [])];
 };
 
 function legacyDiagramAcceptHint(rule: string): string | undefined {
   if (rule === 'gray-tone-collision' || rule === 'legend-missing' || rule === 'legend-incomplete' || rule === 'concentric-label-crossing'
     || rule === 'stat-no-source' || rule === 'term-variant' || rule === 'term-avoid'
-    || rule === 'cjk-line-long' || rule === 'text-mid-word-break'
+    || rule === 'cjk-line-long' || rule === 'text-mid-word-break' || rule === 'text-narrow-wrap'
     || /^(?:a11y-|toc-|fta-|isisnot-|whywhy-|bowtie-|layout-|edge-)/.test(rule)) return findingAcceptanceHint(rule);
   return documentAcceptHint(rule);
 }

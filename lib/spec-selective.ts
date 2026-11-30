@@ -1,4 +1,5 @@
 import {midWordFindings} from './mid-word-findings.ts';
+import {narrowWrapFindings} from './narrow-wrap-findings.ts';
 import {findingAcceptanceHint} from './finding-rules.ts';
 import {termFindings} from './term-rules.ts';
 import {cloneData} from './clone-data.ts';
@@ -135,8 +136,8 @@ function prepareSpec(input: unknown, options: PrepareOptions) {
 /** Document findings (mid-word breaks, terms, page-level checks) for `renderSpec`: spread into its options to opt in, `renderSpec(spec, {parts, measure, ...specFindings()})`. */
 export function specFindings(terms?: SpecProject['terms']): Pick<RenderOptions, 'diagramFindings' | 'diagramAcceptHint'> {
   return {
-    diagramFindings: (diagram, stage) => [...midWordFindings(diagram), ...termFindings(diagram.bands, terms), ...documentFindings(diagram, stage)],
-    diagramAcceptHint: rule => rule === 'term-variant' || rule === 'term-avoid' || rule === 'text-mid-word-break' ? findingAcceptanceHint(rule) : documentAcceptHint(rule),
+    diagramFindings: (diagram, stage) => [...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...termFindings(diagram.bands, terms), ...documentFindings(diagram, stage)],
+    diagramAcceptHint: rule => rule === 'term-variant' || rule === 'term-avoid' || rule === 'text-mid-word-break' || rule === 'text-narrow-wrap' ? findingAcceptanceHint(rule) : documentAcceptHint(rule),
   };
 }
 
