@@ -4153,44 +4153,444 @@
           "const": "cloud"
         },
         "a": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120,
-          "description": "The common objective.",
-          "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
-          "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The common objective.",
+              "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+              "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "description": "The common objective.",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "tone": {
+                  "type": "string",
+                  "enum": [
+                    "plain",
+                    "accent",
+                    "new",
+                    "changed",
+                    "removed",
+                    "muted",
+                    "danger"
+                  ]
+                },
+                "dashed": {
+                  "type": "boolean",
+                  "description": "true: a dashed frame, false: a solid one (default: the tone's own)."
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 8,
+                        "description": "A tag (4 characters at most).",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 8,
+                            "description": "A tag (4 characters at most).",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          },
+                          "tone": {
+                            "type": "string",
+                            "enum": [
+                              "accent",
+                              "muted",
+                              "danger"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "minItems": 0,
+                  "maxItems": 2
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "additionalProperties": false,
+              "description": "A box with its own look: mark an inferred one with tone: muted, dashed: true and a tag."
+            }
+          ]
         },
         "b": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120,
-          "description": "The need that D serves.",
-          "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
-          "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The need that D serves.",
+              "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+              "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "description": "The need that D serves.",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "tone": {
+                  "type": "string",
+                  "enum": [
+                    "plain",
+                    "accent",
+                    "new",
+                    "changed",
+                    "removed",
+                    "muted",
+                    "danger"
+                  ]
+                },
+                "dashed": {
+                  "type": "boolean",
+                  "description": "true: a dashed frame, false: a solid one (default: the tone's own)."
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 8,
+                        "description": "A tag (4 characters at most).",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 8,
+                            "description": "A tag (4 characters at most).",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          },
+                          "tone": {
+                            "type": "string",
+                            "enum": [
+                              "accent",
+                              "muted",
+                              "danger"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "minItems": 0,
+                  "maxItems": 2
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "additionalProperties": false,
+              "description": "A box with its own look: mark an inferred one with tone: muted, dashed: true and a tag."
+            }
+          ]
         },
         "c": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120,
-          "description": "The need that D2 serves.",
-          "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
-          "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The need that D2 serves.",
+              "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+              "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "description": "The need that D2 serves.",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "tone": {
+                  "type": "string",
+                  "enum": [
+                    "plain",
+                    "accent",
+                    "new",
+                    "changed",
+                    "removed",
+                    "muted",
+                    "danger"
+                  ]
+                },
+                "dashed": {
+                  "type": "boolean",
+                  "description": "true: a dashed frame, false: a solid one (default: the tone's own)."
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 8,
+                        "description": "A tag (4 characters at most).",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 8,
+                            "description": "A tag (4 characters at most).",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          },
+                          "tone": {
+                            "type": "string",
+                            "enum": [
+                              "accent",
+                              "muted",
+                              "danger"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "minItems": 0,
+                  "maxItems": 2
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "additionalProperties": false,
+              "description": "A box with its own look: mark an inferred one with tone: muted, dashed: true and a tag."
+            }
+          ]
         },
         "d": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120,
-          "description": "One side of the conflict.",
-          "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
-          "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "One side of the conflict.",
+              "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+              "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "description": "One side of the conflict.",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "tone": {
+                  "type": "string",
+                  "enum": [
+                    "plain",
+                    "accent",
+                    "new",
+                    "changed",
+                    "removed",
+                    "muted",
+                    "danger"
+                  ]
+                },
+                "dashed": {
+                  "type": "boolean",
+                  "description": "true: a dashed frame, false: a solid one (default: the tone's own)."
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 8,
+                        "description": "A tag (4 characters at most).",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 8,
+                            "description": "A tag (4 characters at most).",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          },
+                          "tone": {
+                            "type": "string",
+                            "enum": [
+                              "accent",
+                              "muted",
+                              "danger"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "minItems": 0,
+                  "maxItems": 2
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "additionalProperties": false,
+              "description": "A box with its own look: mark an inferred one with tone: muted, dashed: true and a tag."
+            }
+          ]
         },
         "d2": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120,
-          "description": "The other side of the conflict.",
-          "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
-          "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The other side of the conflict.",
+              "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+              "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "description": "The other side of the conflict.",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "tone": {
+                  "type": "string",
+                  "enum": [
+                    "plain",
+                    "accent",
+                    "new",
+                    "changed",
+                    "removed",
+                    "muted",
+                    "danger"
+                  ]
+                },
+                "dashed": {
+                  "type": "boolean",
+                  "description": "true: a dashed frame, false: a solid one (default: the tone's own)."
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 8,
+                        "description": "A tag (4 characters at most).",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 8,
+                            "description": "A tag (4 characters at most).",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          },
+                          "tone": {
+                            "type": "string",
+                            "enum": [
+                              "accent",
+                              "muted",
+                              "danger"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "minItems": 0,
+                  "maxItems": 2
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "additionalProperties": false,
+              "description": "A box with its own look: mark an inferred one with tone: muted, dashed: true and a tag."
+            }
+          ]
         },
         "assumptions": {
           "type": "array",
@@ -4223,6 +4623,56 @@
                 "description": "A change that makes the assumption false.",
                 "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
                 "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "muted"
+                ],
+                "description": "muted: the number, text and injection in grey (an inferred assumption)."
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8,
+                      "description": "A tag (4 characters at most).",
+                      "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                      "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 8,
+                          "description": "A tag (4 characters at most).",
+                          "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                          "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                        },
+                        "tone": {
+                          "type": "string",
+                          "enum": [
+                            "accent",
+                            "muted",
+                            "danger"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "text"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "minItems": 0,
+                "maxItems": 2
               }
             },
             "required": [

@@ -1,6 +1,6 @@
 # ADR 0087: `cloud` の箱と前提の見た目（`tone`・札・破線の枠）
 
-- 状態: **仮承認**（Opus レビュー round 1 の M1・M2・m1〜m11 を反映。Blocker なし。U1・U2 を実装済み。Q1・Q2・Q3・Q4 は決める人が答えた（下）。U3・U4 は未実装）
+- 状態: **仮承認**（Opus レビュー round 1 の M1・M2・m1〜m11 を反映。Blocker なし。U1・U2・U3 を実装済み。Q1・Q2・Q3・Q4 は決める人が答えた（下）。U4 は未実装）
 - 日付: 2026-11-29
 - 基点: `origin/main`（d82b038f。ADR 0086 U2 まで）
 - 関連: ADR 0081（木の `tags` と `edge`。札の型・寸法・色の表・`pillSvg` の使い方をここから借りる）、ADR 0080（帯の定義、tree shaking、D2b の `.type ===` ラチェット）、ADR 0045（`svg-diagram/browser`）、ADR 0069（`partCatalog`）、ADR 0071（JSON Schema）、ADR 0027 / 0054（PPTX）
@@ -231,6 +231,14 @@ U1 を実装して、設計と実際のコードが違った所。
 4. **`LaidOutCloud.chips[].muted`**(D2 の `mutedNumbers`)。灰色にする番号の配列。全部が灰色なら文字全体を `PALETTE.muted`、一部なら `tspan`、`dim` のときは見ない。
 5. **予算**: `Spec catalog: cloud`(esbuild)の予算を esbuild 72,100 → 74,500、Vite 93,300 → 96,400 に上げた(2026-11-30 owner。U2 の実測は 73,189 / 94,659。U3 の分を含む。U3 では上げない)。
 6. **`tagRowOf(tags, widthOf, roles)`** を `lib/tree.ts` に足した。使うのは前提の札の列だけで、`addTagRow` は自分の計算を持ったまま(mindmap の bundle の予算のため)。
+
+## 実装との差(U3)
+
+1. **`tagsSchema` / `checkTagLengths` は spec-kit へ移さない**(D3・D7 からの差)。共有版を spec-kit に置いて mindmap から呼ぶと、`Spec catalog: mindmap`(esbuild)が予算を 123 バイト超えた(100,013 > 99,890)。mindmap の部品は元のまま、cloud の札のスキーマと 4 文字の検査は `lib/spec-parts/cloud.ts` に持つ。U1 の差 1(`checkTags` を木と共有しない)と同じ理由。
+2. **箱の `id` は spec に出さない**(D7 のとおり)。`{text, id}` は `additionalProperties: false` で `parts[0].b.id` のエラーになる。
+3. **`check()` が返すのは札の 4 文字超えだけ**。空白だけの札・札の数・`tone`・`dashed` の型はスキーマが位置付きで返す(例: `parts[0].b.tags[0].text`、`parts[0].assumptions[0].tone`)ので `check()` では繰り返さない。D5 の「収まらない」エラーは描くときに投げる(今の描く失敗と同じ経路)。
+4. **スキーマの大きさ**: `schema/spec.schema.json` は 552,223 → 570,216 バイト(+17,993。整形済み)。箱 5 つ分の `oneOf` と前提の `tone`・`tags` による。
+5. **予算**(U2 で上げた分に収まった。U3 では上げていない): `Spec catalog: cloud` esbuild 74,318(予算 74,500)、Vite 96,046(予算 96,400)。`./browser` esbuild 1,094,149(予算 1,112,064)。
 
 ## 決める人への質問
 
