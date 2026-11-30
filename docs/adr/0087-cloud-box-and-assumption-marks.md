@@ -1,6 +1,6 @@
 # ADR 0087: `cloud` の箱と前提の見た目（`tone`・札・破線の枠）
 
-- 状態: **仮承認**（Opus レビュー round 1 の M1・M2・m1〜m11 を反映。Blocker なし。U1・U2・U3 を実装済み。Q1・Q2・Q3・Q4 は決める人が答えた（下）。U4 は未実装）
+- 状態: **実装済み**（U1 #513、U2 #514、U3 #515、U4 本 PR。Opus レビュー round 1 の M1・M2・m1〜m11 を反映済み。Q1・Q2・Q3・Q4 は決める人が答えた（下）。リリースは決める人の承認待ち）
 - 日付: 2026-11-29
 - 基点: `origin/main`（d82b038f。ADR 0086 U2 まで）
 - 関連: ADR 0081（木の `tags` と `edge`。札の型・寸法・色の表・`pillSvg` の使い方をここから借りる）、ADR 0080（帯の定義、tree shaking、D2b の `.type ===` ラチェット）、ADR 0045（`svg-diagram/browser`）、ADR 0069（`partCatalog`）、ADR 0071（JSON Schema）、ADR 0027 / 0054（PPTX）
