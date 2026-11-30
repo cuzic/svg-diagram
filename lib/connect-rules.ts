@@ -90,7 +90,8 @@ export function labelRoom(label: string, chip: boolean, axis: LabelAxis, labelAt
   return roomFor(along, covers, labelAt, margin);
 }
 
-const sideOf = (ref: string): string => (ref.split(':')[1] ?? 'center').split('@')[0] ?? 'center';
+/** The side a connect ref names (`'p:right@0.5'` → `'right'`; missing or bare → `'center'`). */
+export const sideOf = (ref: string): string => (ref.split(':')[1] ?? 'center').split('@')[0] ?? 'center';
 
 /**
  * labelRoom() of a laid-out straight connect, read off its label rectangle and its ends: undefined for another route, no label, or ends that

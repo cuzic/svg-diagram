@@ -30,7 +30,8 @@ export interface Verdict {
 /** A checkable rect in verify.ts (id null when the band has none). */
 /** `holds`: ids of anchors drawn inside this rect (an image's marks): a connector that starts on one may cross the rect. `backdrop`: a picture with parts over it, not an obstacle or an overlap partner. */
 /** `life`: when it is on screen, if not always (a bar that another `replaces` shares its place with it). */
-export interface CheckRect extends Rect {id: string | null; label: string; loc?: SourceRef; life?: {reveal?: number; until?: number}; holds?: string[]; backdrop?: boolean}
+/** `title`: a group title's ink (ADR 0088): a line across it guides to an elbow, not a loop. */
+export interface CheckRect extends Rect {id: string | null; label: string; loc?: SourceRef; life?: {reveal?: number; until?: number}; holds?: string[]; backdrop?: boolean; title?: true}
 export interface FitReport {
   scale: number;
   effectiveFont: number;

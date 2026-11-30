@@ -1030,7 +1030,7 @@ test('caption, badge and row rectangles describe only ink, the pill and child bo
   assert.ok(badge?.type === 'status' && standalone && heading?.inkBox && placedRow);
   assert.deepEqual(statusRects(badge), [{id: null, label: 'status badge', ...badge.pill}]);
   assert.deepEqual(captionRects(standalone), []);
-  assert.deepEqual(captionRects(heading), [{id: null, label: 'group title "見出し"', ...heading.inkBox}]);
+  assert.deepEqual(captionRects(heading), [{id: null, label: 'group title "見出し"', ...heading.inkBox, title: true}]);
   assert.deepEqual(childRects(placedRow).map(rect => [rect.id, rect.label, rect.loc?.specPath]), [
     ['child', '内容', 'parts[3].children[0]'],
   ]);
