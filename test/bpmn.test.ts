@@ -342,7 +342,7 @@ test('bpmn(): a flow from a node to itself keeps its label off the node; chips u
   assert.equal(sl.labels[0]!.size, slide.laidOut.roles.note);
 });
 
-test('bpmn(): a node tone is checked like a lane tone; node ids come with the figure (reveal); a node id cannot be spotlighted', async () => {
+test('bpmn(): a node tone is checked like a lane tone; node ids come with the figure (reveal); a node id can be spotlighted (ADR 0089 D7)', async () => {
   assert.throws(() => bpmn([{id: 'a', label: 'A'}], [{id: 'x', lane: 'a', label: 'x', tone: 'foo' as never}], []), /tone/);
   // a node may be filled (ADR 0051: 'solid' / 'solid-danger' draw white text); a lane may not
   assert.doesNotThrow(() => bpmn([{id: 'a', label: 'A'}], [{id: 'x', lane: 'a', label: 'x', tone: 'solid'}], []));
@@ -350,7 +350,9 @@ test('bpmn(): a node tone is checked like a lane tone; node ids come with the fi
   const b = bpmn([{id: 'a', label: 'A'}], [{id: 'x', lane: 'a', label: 'x'}], [], {reveal: 2});
   const {laidOut} = await checkDiagram(diagram({theme: 'blue'}).add(b, box({id: 'ext', title: '外部', reveal: 2}), connect('x', 'ext', {route: 'elbow'})));
   assert.equal(laidOut.connects[0]!.reveal, 2);
-  await assert.rejects(() => checkDiagram(diagram({theme: 'blue', spotlight: 'x'}).add(bpmn([{id: 'a', label: 'A'}], [{id: 'x', lane: 'a', label: 'x'}], []))), /node inside a figure/);
+  // a node id reaches its figure now (ADR 0089 D7: autoDefinition's spotlight.targets): the figure with it is lit, one without stays dimmed
+  const lit = await checkDiagram(diagram({theme: 'blue', spotlight: 'x'}).add(bpmn([{id: 'a', label: 'A'}], [{id: 'x', lane: 'a', label: 'x'}], [])));
+  assert.equal((lit.laidOut.laidOut.find(l => l.type === 'bpmn') as LaidOutBpmn).dim, false);
 });
 
 test('bpmn(): a connector that ends on the whole figure (its id) is not stopped by its nodes', async () => {

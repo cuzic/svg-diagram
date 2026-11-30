@@ -24,6 +24,7 @@ import {swimlaneAutoProblems} from '../verify-swimlane-auto.ts';
 import {edgeBendFindings} from '../verify-edge-bends.ts';
 import {nameBpmnNodes} from '../emit-node-ids.ts';
 import {anchorRects} from '../verify-rects.ts';
+import {anchoredSpotlightTarget} from '../emit-spotlight.ts';
 import {at} from '../finding-rules.ts';
 import {appendPlacedBand} from '../layout-placed.ts';
 import type {LayoutCtx} from '../layout-ctx.ts';
@@ -52,6 +53,11 @@ const autoDefinition = {
   emit: (laid, {theme, tones}) => renderSwimlaneAuto(laid, theme, tones),
   locations: {drawsFrame: (laid, item) => item !== undefined && must(laid.nodes[item]).kind === 'task'},
   nameNodes: nameBpmnNodes,
+  // a node is reachable by its id (ADR 0089 D7): its shape is the target; a figure with the id is lit when one of its nodes is, as one with the id itself is
+  spotlight: {
+    targets: (laid, id) => anchoredSpotlightTarget(laid, id),
+    dim: (laid, focus) => { laid.dim = !(focus.contains(laid) || laid.nodes.some(n => focus.contains(n))); },
+  },
   verify: {
     diagramFindings: edgeBendFindings,
     rects: laid => anchorRects(laid),
@@ -96,7 +102,10 @@ const definition = {
     for (const lane of data.lanes) atoms(lane.label, roles.title, 700);
     for (const phase of data.phases ?? []) atoms(phase.label, roles.note, 700);
     for (const boundary of data.boundaries ?? []) if (boundary.label) atoms(boundary.label, roles.note, 700);
-    for (const step of data.steps) boxDefinition.measure?.(step, env);
+    for (const step of data.steps) {
+      if (step.kind !== undefined && step.kind !== 'task') { if (step.title) atoms(step.title as string, roles.body, 400); continue; } // an event / gateway's title, as swimlaneAutoTexts measures it (ADR 0089)
+      boxDefinition.measure?.(step, env);
+    }
     for (const u of data.underFlows ?? []) if (u.label) atoms(u.label, roles.connectLabel ?? CONNECT_LABEL_SIZE, 400); // a connect band measures its own label; these are laid out inside the swimlane
   },
   revealElements(data, start, end) {

@@ -585,6 +585,8 @@ export interface LaidOutBpmn extends Rect, Dimmed {
   /** From the band's `focused`: the arrows that touch one of these items are lit (accent), the others muted. */
   focused?: string[];
   type: 'bpmn';
+  /** ADR 0089: one event / gateway placed in the cell of a swimlane with explicit columns (the problems then say "swimlane:" and name the columns, not the figure). */
+  cell?: true;
   /** With `fit: 'shrink'`: the tasks whose label broke into lines of 2.5 characters or fewer on average (the shrink-narrow-text rule reads it). */
   narrow?: string[];
   id?: string;

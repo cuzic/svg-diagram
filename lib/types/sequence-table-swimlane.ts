@@ -146,11 +146,13 @@ export interface SwimlaneLane {
 }
 /** What a step of a `cols: 'auto'` figure is: 'task' (default) | 'start' / 'end' event | 'xor' exclusive, 'and' parallel, 'or' inclusive gateway. */
 export type SwimlaneStepKind = 'task' | 'start' | 'end' | 'xor' | 'and' | 'or';
+/** Where the title of an event (below / above / left / right of the circle) or a gateway (a corner of the diamond) sits. */
+type SwimlaneMarkLabel = 'below' | 'above' | 'left' | 'right' | 'above-right' | 'above-left' | 'below-right' | 'below-left';
 /** A step: any box() field, plus the lane it sits in. Columns are time; `row` stacks overlapping work of one lane. */
 export interface SwimlaneStep extends BoxOpts {
   lane: string;
   row?: number;
-  /** 'task' (default) draws the step as a box. With `cols: 'auto'` a step can also be a start / end event or a gateway; any other kind needs `cols: 'auto'`. */
+  /** 'task' (default) draws the step as a box. A start / end event or a gateway (any other kind) is drawn as a circle / diamond in its cell, on explicit columns too (ADR 0089); it takes `id` / `lane` / `kind` / `title` / `col` / `row` / `tone` / `reveal` / `until` only. */
   kind?: SwimlaneStepKind;
 }
 export interface SwimlaneFlow {
@@ -191,6 +193,10 @@ export interface SwimlaneOpts extends RevealOpts, ScopeOpts, FocusOpts {
 /** A step after swimlane() placed it in a column. */
 export interface SwimlaneStepBand extends BoxBand {
   lane: string;
+  /** ADR 0089: an event / gateway step on explicit columns (drawn as a circle / diamond in its cell, not as a box). */
+  kind?: SwimlaneStepKind;
+  /** ADR 0089: where an event / gateway's title goes, decided by swimlane() from the flows (default: an event's below, a gateway's above-right). */
+  markLabel?: SwimlaneMarkLabel;
   row?: number;
   col: number;
   span: number;

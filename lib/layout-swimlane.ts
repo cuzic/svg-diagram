@@ -1,14 +1,23 @@
 import {connectLabelWidth} from './connect-geometry.ts';
 import {splitAtoms, textWidth} from './atoms.ts';
-import type {LayoutCtx} from './layout-ctx.ts';
+import type {LayoutCtx, Placed} from './layout-ctx.ts';
+import {EVENT, GATE, isGate, lineH, nodePart} from './layout-swimlane-auto.ts';
 import {setScope} from './layout-placed.ts';
 import {boundaryChipH, LINE_HEIGHT_EM, snapGrid, SWIMLANE_COMFY_COL} from './layout-util.ts';
 import {must} from './must.ts';
+import {sourceOf, withSource} from './source-ref.ts';
 import {qualify, scopeOf} from './scope-name.ts';
 import {narrowField} from './tree.ts';
 import type {LaidOutBox} from './types/text-bands.ts';
-import type {LaidOutLane, LaidOutPhase, LaidOutSwimlane, SwimlaneTimedBand} from './types/sequence-table-swimlane.ts';
+import type {LaidOutLane, LaidOutPhase, LaidOutSwimlane, SwimlaneStepBand, SwimlaneTimedBand} from './types/sequence-table-swimlane.ts';
+import type {LaidOutBpmn} from './types/diagrams.ts';
+import type {EmphasisTone} from './types/core.ts';
 import {wrapAtoms} from './wrap.ts';
+
+/** ADR 0089: an event / gateway step on explicit columns, measured (its row is placed later): the shape sits on the row's centre line, the title around it. */
+type MarkLabel = NonNullable<SwimlaneStepBand['markLabel']>;
+interface MarkSlot {mark: true; st: SwimlaneStepBand; id: string; x: number; y: number; w: number; h: number; size: number; at: MarkLabel; lines: string[]; lane: string; row?: number}
+const isMarkStep = (st: SwimlaneStepBand): boolean => st.kind !== undefined && st.kind !== 'task';
 
 /**
  * The ways back under a row's boxes are resolved after the layout (ctx.deferred), with the depth the row's lowest box gives them: `dip` is how far below the
@@ -84,8 +93,16 @@ export function layoutSwimlane(band: SwimlaneTimedBand, ctx: LayoutCtx, padX: nu
     return {x, w, lines};
   });
   // steps first at y=0 (heights depend on wrapping), then lanes get the tallest step
-  const stepsPlaced = band.steps.map(st => {
+  const B = roles.body, lh = lineH(B);
+  const stepsPlaced = band.steps.map((st): Placed<SwimlaneStepBand> | MarkSlot => {
     const x = bodyX + padX2 + (st.col - 1) * (colW + colGap);
+    if (isMarkStep(st)) {
+      const gate = isGate(must(st.kind)), size = gate ? GATE : EVENT, at = st.markLabel ?? (gate ? 'above-right' : 'below'), side = at === 'left' || at === 'right';
+      const lines = st.title ? wrapLines(st.title as string, B, 400, gate ? Math.max(colW / 2 - 8, 56) : side ? colW / 2 - size / 2 - 6 : colW) : [];
+      // the title hangs above / below the shape in a block of its own, on both sides alike, so the shape stays on the row's centre line (and a flow to a box in its row is straight)
+      const h = side ? Math.max(size, lines.length * lh) : size + 2 * (lines.length ? 4 + lines.length * lh : 0);
+      return {mark: true, st, id: must(st.id), x, y: 0, w: colW, h, size, at, lines, lane: st.lane, ...(st.row === undefined ? {} : {row: st.row})};
+    }
     const w = st.span * colW + (st.span - 1) * colGap;
     const step = ctx.placeBoxLike({...st, padX: st.padX ?? 12, padY: st.padY ?? 10}, x, 0, w, true, scopeOf(band));
     const stepScope = scopeOf(band);
@@ -120,7 +137,7 @@ export function layoutSwimlane(band: SwimlaneTimedBand, ctx: LayoutCtx, padX: nu
     const at = must(laneIndex.get(b.after)), next = must(lanes[at + 1]);
     return {y: next.y, ...(b.label ? {label: b.label} : {})};
   });
-  const frame: LaidOutSwimlane = {type: 'swimlane', x: padX, y: startY, w: cw, h: y - startY, labelW, bodyX, phaseH, phases, lanes, ...(boundaries.length ? {boundaries} : {}), ...(band.fit === 'shrink' ? narrowField(stepsPlaced.flatMap(s => s.wrappedRuns.map(r => r.lines))) : {}), id: band.id, reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until})};
+  const frame: LaidOutSwimlane = {type: 'swimlane', x: padX, y: startY, w: cw, h: y - startY, labelW, bodyX, phaseH, phases, lanes, ...(boundaries.length ? {boundaries} : {}), ...(band.fit === 'shrink' ? narrowField(stepsPlaced.flatMap(s => 'mark' in s ? [] : s.wrappedRuns.map(r => r.lines))) : {}), id: band.id, reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until})};
   const frameScope = scopeOf(band);
   setScope(frame, frameScope);
   ctx.laidOut.push(frame); // before its steps so the lanes draw underneath
@@ -132,13 +149,39 @@ export function layoutSwimlane(band: SwimlaneTimedBand, ctx: LayoutCtx, padX: nu
   for (const st of stepsPlaced) {
     const ln = must(lanes[laneIndex.get(st.lane) ?? -1], `a lane "${st.lane}" in the swimlane (a step's lane is not one of the lanes)`); // an unknown lane id throws here, as before
     const rowTop = ln.blockTop + must(must(ln.rowTops)[st.row ?? 0]);
-    st.y = snapGrid(rowTop + (ln.maxStep - st.h) / 2);
     rowBottoms.set(`${st.lane}|${st.row ?? 0}`, rowTop + ln.maxStep); // where the ways back under this row start
+    if ('mark' in st) { placeMark(st, rowTop, ln.maxStep); continue; }
+    st.y = snapGrid(rowTop + (ln.maxStep - st.h) / 2);
     if (st.id) ctx.anchors.set(qualify(scopeOf(band), st.id), {x: st.x, y: st.y, w: st.w, h: st.h}); // placeBoxLike already claimed (and checked) the id; this moves it to the lane row
     if (st.tagBox) st.tagBox.y = st.y - st.tagBox.h / 2;
     ctx.laidOut.push(st);
   }
-  placeUnderFlows(band, ctx, stepsPlaced, rowBottoms);
+  /** The shape as a one-node bpmn figure over its cell (the auto figure's own drawing, checks, parts and PowerPoint shapes take it from here); the cell is the row's height, so a title that does not fit is reported. */
+  function placeMark(m: MarkSlot, rowTop: number, rowH: number): void {
+    const cx = m.x + m.w / 2, cy = snapGrid(rowTop + rowH / 2), r = {x: cx - m.size / 2, y: cy - m.size / 2, w: m.size, h: m.size};
+    const top = Math.min(rowTop, cy - m.h / 2), bottom = Math.max(rowTop + rowH, cy + m.h / 2); // the cell: the row, and the shape's block when snapping the centre to the grid moved it out by a pixel or two
+    const part = nodePart(m.id, must(m.st.kind), m.st.title || m.id);
+    const placed: LaidOutBpmn = {type: 'bpmn', cell: true, x: m.x, y: top, w: m.w, h: bottom - top, lanes: [], nodes: [{...r, kind: must(m.st.kind), tone: (m.st.tone ?? 'plain') as EmphasisTone, part}], icons: [], edges: [], texts: [], labels: [], anchors: [{id: m.id, ...r}], labelBoxes: [{label: m.st.title || m.id, ...r}], ...(m.st.reveal === undefined ? {} : {reveal: m.st.reveal}), ...(m.st.until === undefined ? {} : {until: m.st.until})};
+    const widths = m.lines.map(l => Math.ceil(textWidth(widthOf, l, B, 400))), bw = Math.max(0, ...widths), n = m.lines.length, at = m.at;
+    const textTop = at.startsWith('above') ? r.y - 4 - n * lh : at.startsWith('below') ? r.y + r.h + 4 : cy - (n * lh) / 2;
+    // anchored at the shape's centre (below / above), at its side (left / right), or at a vertex's 8px (a gateway: the vertex line itself stays clear); pushed back into the cell when too wide
+    let tx = cx, anchor: 'start' | 'middle' | 'end' = 'middle';
+    if (at === 'right') { tx = cx + m.size / 2 + 6; anchor = 'start'; }
+    else if (at === 'left') { tx = cx - m.size / 2 - 6; anchor = 'end'; }
+    else if (at.endsWith('right')) { tx = Math.max(m.x, Math.min(cx + 8, m.x + m.w - bw)); anchor = 'start'; }
+    else if (at.endsWith('left')) { tx = Math.min(m.x + m.w, Math.max(cx - 8, m.x + bw)); anchor = 'end'; }
+    m.lines.forEach((text, i) => {
+      const ty = textTop + i * lh + B, tw = must(widths[i]);
+      placed.texts.push({text, x: tx, y: ty, size: B, bold: false, muted: false, anchor, part});
+      placed.labelBoxes.push({label: text, x: anchor === 'start' ? tx : anchor === 'end' ? tx - tw : tx - tw / 2, y: ty - B, w: tw, h: B + 4});
+    });
+    setScope(placed, scopeOf(band));
+    withSource(placed, sourceOf(m.st)); // the step's own place in the source
+    ctx.register(m.id, r, 'a swimlane step takes an id that another anchor already has', scopeOf(band));
+    ctx.laidOut.push(placed);
+    Object.assign(m, r); // the ways back under the row meet the shape, not the cell
+  }
+  placeUnderFlows(band, ctx, stepsPlaced as LaidOutBox[], rowBottoms); // a mark now holds its shape's rect
   frame.span = stepsPlaced.length;
   ctx.y = top0 + (y - startY) + d.gap;
 }
