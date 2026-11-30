@@ -1,0 +1,1 @@
+export declare const decisionLadderPart: import("../../spec-kit.ts").PartDef<import("../../band-def.ts").WithBandDef<import("../../dsl-pure.ts").StatesBand & import("../../strict.ts").Declares<string> & import("../../strict.ts").Handle & import("../../strict.ts").AnchorsOf<"otherwise" | `a${number}` | `q${number}`>, import("../../dsl-pure.ts").LaidOutStates>>;
