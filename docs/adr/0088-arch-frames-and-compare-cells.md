@@ -356,3 +356,17 @@ compare(['Where it runs', 'Latency'], ['Option X', 'Option Y'], [
 - **見出しのアイコンを枠の左上の角に、線にまたがって置く（C1、Q3 の b）**: 角の重なりの検査と置き方の新しい規則が要り、費用が倍以上になる。見た目の差は小さい。
 - **「new」の色を変える（B1、Q10 の b）**: `new` を使う今の図の見た目が予告なく変わる。警告（D7）と `diagram({tones})` で足りる。
 - **2 つの表への自動の分割（A3）**: 1 つの帯から 2 つの表を出す置き方と、見出しの繰り返しの規則が要る。行の上限を上げれば依頼の 13 行は入る。
+
+## 実装との差（U1）
+
+U1（誤りの案内だけ）を実装して、設計と実際のコードが違った所・決めた所。
+
+1. **実際の文言**（設計どおりの案内。英語の検査文の流儀に合わせた）。
+   - 見出しを横切る直線: `connect(b:right -> c:left) path overlaps "group title "Private subnet"" by 107x21px (the line crosses a group title: route: 'elbow' with bend: 'auto' routes it around the title)`
+   - すき間の足りているラベル: `connect(p:right -> q:left) label "HTTPS" overlaps its own end "Q" by 14x16px (the gap between the boxes already leaves 80px: move the label along the line with labelAt, or shorten the label)`（80px = 行のすき間 64px + 群の余白 16px）
+2. **見出しの案内は直線の `connect()` だけ**（`route: 'straight'` かつ `annot` なし）。折れ線がすでに見出しを横切るときと `bracket()` / `callout()` の線は今の文言のまま（折れ線への `bend` の案内は U4・U5 の自動化の後で見直す）。上下の直線も同じ案内にする（折れ線にすれば避けられるため）。
+3. **「足りている」の判定（`endGap`、`lib/verify-connect-geometry.ts`）**: 端のセルの矩形は検査の矩形から id で探し、なければ `fromArea` / `toArea`（行・列・`areas()` の端）を使う。`via` で枠に止めた端、群の id・図式の部品の端（セルが矩形にない）、向かい合わない端は判定せず今の文言のまま。セルどうしが重なるときは -1（「足りていない」扱い）。
+4. **`lib/spec-result.ts` は直さない**。新しい文言はどちらも寸法つきで、寸法つきの今の文言（`to Npx or more`）と同じく spec 用の言い換えを通らずにそのまま出る（`board` の箱にアイコンがないため、C4 の形は spec からは起きない）。
+5. **README・スキーマは直さない**。案内の文言は README に引用がなく、部品・spec・設定の形も変わらない。
+6. **golden は変わらない**。配置と描画には触らず、見出しを横切る図の SVG バイト列が main と同一であることを `renderDiagram` の比較で確かめた。
+7. **予算**: `./browser` は 1,110,458 → 1,111,369 バイト（+911。U1 の見込み +0.2KB より多いが、案内文の文字列による）。上限を測った大きさの 64 バイト切り上げ 1,111,424 にした（Q11）。

@@ -23,12 +23,12 @@ function checkConnects(d: LaidOutDiagram, rects: CheckRect[]): Issue[] {
         // The path starts on its own boxes, but the label/chip must not sit on top of their text:
         // a chip wider than the gap between two boxes lands on both bodies.
         const own = c.labelBox && rectOverlap(c.labelBox, r);
-        if (own) issues.push(issueAt(`${who} label "${c.label}" overlaps its own end "${r.label}" by ${Math.round(own.dx)}x${Math.round(own.dy)}px (${widenHint(c)}, shorten the label, or label a longer leg with route: 'elbow')`, loc, r.loc));
+        if (own) issues.push(issueAt(`${who} label "${c.label}" overlaps its own end "${r.label}" by ${Math.round(own.dx)}x${Math.round(own.dy)}px (${labelHint(c, rects)})`, loc, r.loc));
         continue;
       }
       for (const seg of c.pathSegments) {
         const pathHit = rectOverlap(seg, r);
-        if (pathHit) issues.push(issueAt(`${who} path overlaps "${r.label}" by ${Math.round(pathHit.dx)}x${Math.round(pathHit.dy)}px${c.route === 'loop-under' || c.route === 'loop-side' ? '' : " (a line back to an earlier box, or past a box in a row of steps / chevrons: route: 'loop-under' runs it under the boxes; between two anchors on the same left / right side of a column, route: 'loop-side' runs it outside)"}`, loc, r.loc));
+        if (pathHit) issues.push(issueAt(`${who} path overlaps "${r.label}" by ${Math.round(pathHit.dx)}x${Math.round(pathHit.dy)}px${pathHint(c, r)}`, loc, r.loc));
       }
       if (c.labelBox) {
         const labelHit = rectOverlap(c.labelBox, r);
@@ -47,6 +47,49 @@ function checkConnects(d: LaidOutDiagram, rects: CheckRect[]): Issue[] {
 
 /** "widen the gap between the boxes", with the room the label needs on a straight connect (labelRoom(), ADR 0069 D1). */
 const widenHint = (c: LaidOutConnect): string => { const need = connectRoom(c); return need !== undefined && Number.isFinite(need) ? `widen the gap between the boxes to ${ceil4(need)}px or more` : 'widen the gap between the boxes'; };
+
+const sideOfRef = (ref: string): string => (ref.split(':')[1] ?? 'center').split('@')[0] ?? 'center';
+
+/**
+ * The gap between the two end cells of a connect (ADR 0088 m1): what widening the row / stack gap grows.
+ * Undefined when an end has no cell among the check rects (a group id, a figure anchor), faces another way,
+ * or stops on a frame (via: the line spans to the frame, not between the cells). -1 when the cells overlap.
+ */
+function endGap(c: LaidOutConnect, rects: CheckRect[]): number | undefined {
+  if (c.fromVia ?? c.toVia) return undefined;
+  const from = rects.find(r => r.id === c.fromId) ?? c.fromArea;
+  const to = rects.find(r => r.id === c.toId) ?? c.toArea;
+  if (!from || !to) return undefined;
+  const f = sideOfRef(c.fromLabel), t = sideOfRef(c.toLabel);
+  if ((f === 'right' && t === 'left') || (f === 'left' && t === 'right')) {
+    if (from.x + from.w <= to.x) return to.x - (from.x + from.w);
+    if (from.x >= to.x + to.w) return from.x - (to.x + to.w);
+    return -1;
+  }
+  if ((f === 'bottom' && t === 'top') || (f === 'top' && t === 'bottom')) {
+    if (from.y + from.h <= to.y) return to.y - (from.y + from.h);
+    if (from.y >= to.y + to.h) return from.y - (to.y + to.h);
+    return -1;
+  }
+  return undefined;
+}
+
+/** What to do about a label on its own end: when the gap between the end cells already leaves the room the label needs (ADR 0088 U1), widening changes nothing — the label sits off the cells' middle (a node joins at its icon), so it moves along the line instead. */
+function labelHint(c: LaidOutConnect, rects: CheckRect[]): string {
+  const need = connectRoom(c);
+  if (need !== undefined && Number.isFinite(need)) {
+    const gap = endGap(c, rects);
+    if (gap !== undefined && gap >= need) return `the gap between the boxes already leaves ${Math.round(gap)}px: move the label along the line with labelAt, or shorten the label`;
+  }
+  return `${widenHint(c)}, shorten the label, or label a longer leg with route: 'elbow'`;
+}
+
+/** What to do about a line through something: a straight connect across a group title goes round it as an elbow (ADR 0088 U1; U4 draws that automatically), anything else keeps the loop guidance. */
+function pathHint(c: LaidOutConnect, r: CheckRect): string {
+  if (r.title === true && c.route === 'straight' && !c.annot) return ` (the line crosses a group title: route: 'elbow' with bend: 'auto' routes it around the title)`;
+  if (c.route === 'loop-under' || c.route === 'loop-side') return '';
+  return ` (a line back to an earlier box, or past a box in a row of steps / chevrons: route: 'loop-under' runs it under the boxes; between two anchors on the same left / right side of a column, route: 'loop-side' runs it outside)`;
+}
 
 const connectName = (c: LaidOutConnect): string =>
   c.annot?.kind === 'callout' ? `callout(${c.toLabel})` : c.annot?.kind === 'bracket' ? `bracket(${c.fromLabel}, ${c.toLabel})` : `connect(${c.fromLabel} -> ${c.toLabel})`;

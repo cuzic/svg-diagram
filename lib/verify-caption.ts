@@ -7,7 +7,7 @@ import type {CheckRect, Finding} from './types/verdicts.ts';
 
 /** A caption without an ink box has no background and its width is already wrap-constrained. */
 export const captionRects = (band: LaidOutCaption): CheckRect[] =>
-  band.inkBox ? [{id: null, label: `group title "${band.text}"`, ...band.inkBox}] : [];
+  band.inkBox ? [{id: null, label: `group title "${band.text}"`, ...band.inkBox, title: true}] : [];
 
 // the width of a line in full-width characters (CJK, kana, hangul, fullwidth forms and pictographs count 1, everything else
 // - Latin, digits, halfwidth katakana - 0.5)

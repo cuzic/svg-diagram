@@ -1,0 +1,85 @@
+// ADR 0088 U1: the check messages that U4/U5 automate away — a straight line across a group
+// title guides to route 'elbow' + bend 'auto' (not loop-under); a label whose gap already
+// leaves room guides to labelAt (not widening). Wording is invented for this ADR.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {box, checkDiagram, closeMeasurer, connect, diagram, group, node, row} from '../lib/dsl.ts';
+import {collectRects} from '../lib/placed-definitions.ts';
+
+test.after(() => closeMeasurer());
+
+// The C2 repro from the ADR (icons: the local 'monitor'): b is a bare node, c sits in three
+// nested groups, so the straight b -> c line crosses the "Private subnet" and "Cluster" titles.
+const arch = () => diagram({theme: 'blue'}).add(
+  row([
+    group([node({id: 'a', icon: 'monitor', label: 'A', sub: 'outside'})], {title: 'Outside'}),
+    group([row([
+      node({id: 'b', icon: 'monitor', label: 'B', sub: 'managed'}),
+      group([group([group([node({id: 'c', icon: 'monitor', label: 'C'})], {title: 'Cluster'})], {title: 'Private subnet', dashed: true})], {title: 'VPC'}),
+    ], {cols: [3, 8], gap: 56})], {title: 'Cloud'}),
+  ], {cols: [3, 12], gap: 64}),
+  connect('a:right', 'b:left', {label: 'UDP'}),
+  connect('b:right', 'c:left', {label: 'UDP'}),
+);
+
+test('a straight line across group titles guides to elbow + bend auto, not loop-under', async () => {
+  const {verdict} = await checkDiagram(arch());
+  const hits = verdict.problems.filter(p => p.includes('path overlaps') && p.includes('group title'));
+  assert.ok(hits.length > 0, `a line crosses a title:\n${verdict.problems.join('\n')}`);
+  for (const h of hits) {
+    assert.ok(h.includes("route: 'elbow'") && h.includes("bend: 'auto'"), h);
+    assert.ok(!h.includes('loop-under'), h);
+  }
+});
+
+test('a vertical line across a group title guides to elbow too', async () => {
+  const d = diagram({theme: 'blue'}).add(
+    group([row([box({id: 'a', title: 'A'})])], {title: '上のグループ'}),
+    group([row([box({id: 'c', title: 'C'})])], {title: '下のグループ', titleAlign: 'center'}),
+    connect('a:bottom@0.5', 'c:top@0.5'),
+  );
+  const {verdict} = await checkDiagram(d);
+  const hit = verdict.problems.find(p => p.includes('path overlaps') && p.includes('group title'));
+  assert.ok(hit, verdict.problems.join('\n'));
+  assert.ok(hit.includes("route: 'elbow'") && hit.includes("bend: 'auto'"), hit);
+  assert.ok(!hit.includes('loop-under'), hit);
+});
+
+// The C4 repro from the ADR: the label sits at the line's midpoint, which falls on q's cell
+// (a node joins at its icon, but the check sees the whole cell), though the gap already
+// leaves more than the room the message names.
+const labelRow = (gap: number, label: string) => diagram({theme: 'blue'}).add(
+  row([
+    node({id: 'p', icon: 'monitor', label: 'P'}),
+    group([node({id: 'q', icon: 'monitor', label: 'Q'})], {title: 'Group'}),
+    node({id: 'r', icon: 'monitor', label: 'R'}),
+    node({id: 's', icon: 'monitor', label: 'S'}),
+  ], {cols: [2, 4, 3, 3], gap}),
+  connect('p:right', 'q:left', {label}),
+);
+
+test('a label whose gap already leaves room guides to labelAt, not widening', async () => {
+  const {verdict} = await checkDiagram(labelRow(64, 'HTTPS'));
+  const hit = verdict.problems.find(p => p.includes('overlaps its own end'));
+  assert.ok(hit, verdict.problems.join('\n'));
+  assert.ok(hit.includes('labelAt'), hit);
+  assert.ok(!hit.includes('widen') && !hit.includes('広げる'), hit);
+});
+
+test('a label with a genuinely short gap still guides to widening', async () => {
+  const d = diagram({theme: 'blue'}).add(
+    row([box({id: 'a', title: '左'}), box({id: 'b', title: '右'})], {justify: 'start', gap: 8}),
+    connect('a:right', 'b:left', {label: '長めのラベルです', chip: true}),
+  );
+  const {verdict} = await checkDiagram(d);
+  const hit = verdict.problems.find(p => p.includes('overlaps its own end'));
+  assert.ok(hit, verdict.problems.join('\n'));
+  assert.ok(hit.includes('widen the gap'), hit);
+});
+
+test('group title rects carry the title mark', async () => {
+  const {laidOut} = await checkDiagram(diagram({theme: 'blue'}).add(group([box({title: 'B'})], {title: 'G'})));
+  const titles = collectRects(laidOut).filter(r => r.label.includes('group title'));
+  assert.ok(titles.length > 0);
+  assert.ok(titles.every(r => r.title === true));
+});
