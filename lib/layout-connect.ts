@@ -2,7 +2,7 @@
 // bracket() / callout() annotations. Pure functions of the anchors laid out so far.
 
 import type {LayoutCtx} from './layout-ctx.ts';
-import {connectLabelWidth, labelRects, parseRef} from './connect-geometry.ts';
+import {connectLabelWidth, labelRects, parseRef, pathSegments, placeElbowLabel, routePoints} from './connect-geometry.ts';
 export {connectLabelWidth, labelRects, parseRef} from './connect-geometry.ts';
 import {textWidth} from './atoms.ts';
 import {resolveAnchor, unknownHint} from './scope-table.ts';
@@ -32,22 +32,6 @@ function anchorPoint(rect: Rect, side: string, at = 0.5): Point {
   }
 }
 
-// positions along a leg to try for a chip, nearest the middle first
-const CHIP_TS = Array.from({length: 41}, (_, i) => 0.1 + i * 0.02).sort((a, b) => Math.abs(a - 0.5) - Math.abs(b - 0.5));
-const CONNECT_STROKE_PAD = 3; // half-thickness allowance so a perfectly horizontal/vertical path segment still has a non-zero-area bbox to check
-
-function segRect(x0: number, y0: number, x1: number, y1: number): Rect {
-  const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
-  const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
-  return {x: xa - CONNECT_STROKE_PAD, y: ya - CONNECT_STROKE_PAD, w: (xb - xa) + 2 * CONNECT_STROKE_PAD, h: (yb - ya) + 2 * CONNECT_STROKE_PAD};
-}
-
-// Polyline the connector follows. 'straight' is a single segment; 'loop-under'
-// is down/across/up; 'elbow' is orthogonal — vertical-horizontal-vertical when
-// leaving a top/bottom side, horizontal-vertical-horizontal when leaving a
-// left/right side (`bend`, 0..1, is where the middle leg sits between the two
-// endpoints). Collinear/duplicate points are dropped so a degenerate elbow
-// (aligned endpoints) is just a straight line.
 /** How far (px) a levelled end stays from the top and bottom of its box: clear of the rounded corners (rx 8). */
 const LEVEL_CLEAR = 12;
 
@@ -71,39 +55,6 @@ function levelSides(band: ConnectBand, fromSide: string, toSide: string, fromRec
   if (within(to.y, fromRect)) { from.y = to.y; return; }
   const lo = Math.max(fromRect.y, toRect.y) + LEVEL_CLEAR, hi = Math.min(fromRect.y + fromRect.h, toRect.y + toRect.h) - LEVEL_CLEAR;
   if (hi >= lo) from.y = to.y = (lo + hi) / 2;
-}
-
-function routePoints(band: ConnectBand, from: Point, to: Point, fromSide: string): Point[] {
-  let pts: Point[];
-  if (band.route === 'loop-side') {
-    // out past the shared side, along it, and back in: the way round a column (or row) of boxes that a straight line would cut through
-    if (fromSide === 'top') { const y = Math.min(from.y, to.y) - band.dip; pts = [from, {x: from.x, y}, {x: to.x, y}, to]; }
-    else { const x = fromSide === 'left' ? Math.min(from.x, to.x) - band.dip : Math.max(from.x, to.x) + band.dip; pts = [from, {x, y: from.y}, {x, y: to.y}, to]; }
-  } else if (band.route === 'loop-under') {
-    const midY = Math.max(from.y, to.y) + band.dip;
-    pts = [from, {x: from.x, y: midY}, {x: to.x, y: midY}, to];
-  } else if (band.route === 'elbow') {
-    const vertical = fromSide === 'top' || fromSide === 'bottom' || (fromSide === 'center' && Math.abs(to.y - from.y) > Math.abs(to.x - from.x));
-    if (vertical) {
-      const midY = band.bend === 'end' ? to.y - Math.sign(to.y - from.y) * (band.bendOffset ?? 14) : band.bend === 'start' ? from.y + Math.sign(to.y - from.y) * (band.bendOffset ?? 14) : from.y + (to.y - from.y) * (band.bend as number); // 'auto' only reaches here from resolveConnect, which replaces the result
-      pts = [from, {x: from.x, y: midY}, {x: to.x, y: midY}, to];
-    } else {
-      const midX = band.bend === 'end' ? to.x - Math.sign(to.x - from.x) * (band.bendOffset ?? 14) : band.bend === 'start' ? from.x + Math.sign(to.x - from.x) * (band.bendOffset ?? 14) : from.x + (to.x - from.x) * (band.bend as number);
-      pts = [from, {x: midX, y: from.y}, {x: midX, y: to.y}, to];
-    }
-  } else {
-    pts = [from, to];
-  }
-  return pts.filter((p, i) => i === 0 || p.x !== must(pts[i - 1]).x || p.y !== must(pts[i - 1]).y);
-}
-
-// The path's ink as a list of thin segment rects rather than one bounding
-// box — a loop-under/elbow path's bbox would cover empty space that other
-// boxes legitimately occupy.
-function pathSegments(points: Point[]): Rect[] {
-  const segs: Rect[] = [];
-  for (let i = 0; i < points.length - 1; i++) segs.push(segRect(must(points[i]).x, must(points[i]).y, must(points[i + 1]).x, must(points[i + 1]).y));
-  return segs;
 }
 
 const ANNOT_LEG = 16, ANNOT_GAP = 4, CALLOUT_LEN = 28;
@@ -247,35 +198,8 @@ export function resolveConnect(band: ConnectBand, anchors: Map<string, Rect>, ar
     const labelWidth = connectLabelWidth(band.label, roles, widthOf);
     const dy = band.chip ? 5 : -6; // a chip sits ON the line; a plain label sits above it
     if (band.route === 'elbow' && points.length === 4) {
-      // vertical-first: label rides the middle (horizontal) leg; horizontal-
-      // first: it rides the first leg, so a fan of branches from one box
-      // gets labels at distinct x positions.
-      const a = must(points[0]), b = must(points[1]), c2 = must(points[2]);
-      const [p, q] = a.x === b.x ? [b, c2] : [a, b];
-      labelX = Math.round((p.x + q.x) / 2);
-      labelY = Math.round(p.y + dy);
-      // A chip sits on the longest leg, at the first spot along it where the pill touches neither endpoint box.
-      if (band.chip && points.length === 4) {
-        const cw2 = labelWidth + 16;
-        const legs: {p0: Point; p1: Point; len: number}[] = [];
-        for (let i = 0; i < points.length - 1; i++) {
-          const p0 = must(points[i]), p1 = must(points[i + 1]);
-          legs.push({p0, p1, len: Math.abs(p1.x - p0.x) + Math.abs(p1.y - p0.y)});
-        }
-        legs.sort((x, y) => y.len - x.len);
-        const hit = (r: Rect, bx: Rect) => !(bx.x + bx.w <= r.x || r.x + r.w <= bx.x || bx.y + bx.h <= r.y || r.y + r.h <= bx.y);
-        let pick: {mx: number; my: number} | null = null;
-        for (const l of legs) {
-          if (l.len < 24) continue;
-          for (const t of CHIP_TS) {
-            const mx = l.p0.x + (l.p1.x - l.p0.x) * t, my = l.p0.y + (l.p1.y - l.p0.y) * t;
-            const bx = {x: mx - cw2 / 2, y: my - 12, w: cw2, h: 24};
-            if (!hit(fromVia ?? fromRect, bx) && !hit(toVia ?? toRect, bx)) { pick = {mx, my}; break; }
-          }
-          if (pick) break;
-        }
-        if (pick) { labelX = Math.round(pick.mx); labelY = Math.round(pick.my + dy); }
-      }
+      const placed = placeElbowLabel(band.chip, points, labelWidth, {from: fromVia ?? fromRect, to: toVia ?? toRect});
+      labelX = placed.labelX; labelY = placed.labelY;
     } else {
       const t = band.labelAt ?? 0.5;
       labelX = Math.round(from.x + (to.x - from.x) * t);

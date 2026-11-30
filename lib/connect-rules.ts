@@ -1,5 +1,5 @@
 // How much of an arrow its own label hides (pure: the route and the label's rectangle the layout left on the connect).
-import {connectLabelWidth, labelRects} from './connect-geometry.ts';
+import {connectLabelWidth, labelRects, sideOf} from './connect-geometry.ts';
 import type {LaidOutConnect} from './types/containers.ts';
 import type {Rect, Roles, WidthOf} from './types/core.ts';
 
@@ -89,9 +89,6 @@ export function labelRoom(label: string, chip: boolean, axis: LabelAxis, labelAt
   const {along, covers} = extent(labelBox, chip, axis);
   return roomFor(along, covers, labelAt, margin);
 }
-
-/** The side a connect ref names (`'p:right@0.5'` → `'right'`; missing or bare → `'center'`). */
-export const sideOf = (ref: string): string => (ref.split(':')[1] ?? 'center').split('@')[0] ?? 'center';
 
 /**
  * labelRoom() of a laid-out straight connect, read off its label rectangle and its ends: undefined for another route, no label, or ends that

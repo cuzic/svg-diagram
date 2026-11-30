@@ -20,6 +20,7 @@ import {atBand} from './source-ref.ts';
 import type {spotlighter} from './spotlight-core.ts';
 import {definitionKey} from './figure-definitions.ts';
 import {collectRectsWith} from './verify-rects.ts';
+import {retouchConnects} from './connect-retouch.ts';
 import {verifyWithServices} from './verify-core.ts';
 import type {BandDef, VerifyCtx} from './band-def.ts';
 import type {CaptionBand, LaidOutCaption} from './types/text-bands.ts';
@@ -312,6 +313,8 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
   const {roles} = placed;
   placed.fontScale = fontScale;
   placed.canvasHeight = Math.max(1, placed.canvasHeight);
+  // the retouch pass (ADR 0088 D2): once, on the final geometry, before reveal/findings/verify/emit see the connects
+  placed.connects = retouchConnects(placed.connects, placed.laidOut, collectRectsWith(placed, placedDefinition), roles, placedDefinition);
   const revealConnector = connection?.internal ? connection.revealConnector : undefined;
   if (revealConnector) placed.connects = placed.connects.map(connector => atBand(connector, () => {
     if (!authored) return revealConnector(connector, ids);

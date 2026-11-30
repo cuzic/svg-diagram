@@ -1,6 +1,6 @@
 # ADR 0088: 構成図の枠の見出し（アイコン・枠の色）、高さの違う箱をつなぐ線とそのラベル、比較表の説明だけのセル・推奨の列・行数、同じに見える凡例
 
-- 状態: 承認（Accepted。2026-11-30。Opus レビュー round 1 の M1〜M9・m1〜m8 を反映済み（持ち主の方針: 設計のレビューは 1 回、仮承認して試しの実装へ）。Q1〜Q11 は持ち主がすべて推奨どおりに決定。Q12 は持ち主の答えで、実装は herdr-cocla で立てる muse code のセッションが行う。U1 → U9 の順で実装する。U2 は実装済み（本ブランチ。PR は依頼側が開く））
+- 状態: 承認（Accepted。2026-11-30。Opus レビュー round 1 の M1〜M9・m1〜m8 を反映済み（持ち主の方針: 設計のレビューは 1 回、仮承認して試しの実装へ）。Q1〜Q11 は持ち主がすべて推奨どおりに決定。Q12 は持ち主の答えで、実装は herdr-cocla で立てる muse code のセッションが行う。U1 → U9 の順で実装する。U1（#519）・U2（#520）は実装済み。U4 は実装中（本ブランチ。PR は依頼側が開く））
 - 日付: 2026-11-30
 - 基点: `origin/main`（2a1a63d8。PR #516 まで）
 - 関連: ADR 0014（`group({valign})`、行が枠を伸ばすときの中身の位置）、ADR 0069（D1 ラベルの要る間隔 `labelRoom`、D2 `connect({via})`、D4 spec の `board`）、ADR 0080（tree shaking、Q22 `./browser` の予算）、ADR 0027 / 0054（PPTX。箱のアイコンはまだ描かない）、ADR 0071（JSON Schema）、ADR 0085（デッキの図の小さな文字の警告）、ADR 0087（直近の `./browser` の上限の引き上げ）
@@ -386,3 +386,16 @@ U2（D1 の `icon` / `stroke`。`frameStyle` は U9）を実装して、設計�
 8. **golden は変わらない**（共通の約束どおり）。全例の SVG を作り直して clean な main と比べ、バイト一致（手元のフォントでずれる `examples/icons.ts` も、作り直しのバイト列が main と一致）。PPTX の golden も main と同じ結果（`icons` のずれ + 未登録 2 例は main からあるもの）。ただし `lib/pptx*.ts` を変えたので、PR 本文に書く（`pptx-golden.yml` の実行はレビュー側。差は出ない見込み）。
 9. **枠のコントラストは自分の塗りとも比べる**(m3)。箱のトーンと同じく `min(枠と塗り、枠と紙)` で見る（ADR の「背景に対して」より厳しい）。入れ子の枠が外の枠の塗りに載るときは見ない（親をたどる仕組みが要るため。将来の課題として残す）。3.0〜3.5 の境界の例（`#8a8a8a` は紙に 3.45、accent の塗りに 2.80）をテストに入れた。
 10. **細かい差**(n2・n3)。`inkBox` の高さの合併は消した（絵は題名の大きさで 1.4em の行に必ず収まるので、合併しても変わらない）。`legacyDiagramFindings` の帯歩きは 1 回にした（集めた `strokes` を `toneEnvWithStrokes` に渡す）。
+
+## 実装との差（U4）
+
+U4（D2 の自動 elbow。C2 の行 1・2 と M3・R1・R2）を実装して、設計と実際のコードが違った所。
+
+1. **R1: 手直しの段は `core.ts` の `prepareBands` の中**（`layoutFitted` の直後、reveal・所見・検査・描画より前）。`legacy-core` には配置と検査の間に切れ目がない（`prepareBands` が両方済ませて返す）ので、候補どおりには置けない。`core.ts` に置くと選択描画（`renderBands`）にも効く。`collectRectsWith` は呼べる（`placedDefinition` が手元にある）。共有の判定は `connectSegmentHits`（自分の端 + `rectOverlap` の 0.5px）に切り出し、`checkConnects` と手直しが両方呼ぶ。時間は測れないほど小さい（`examples/` 206 件の `--strict` が 3.43 秒と 3.44 秒で誤差、C2 1 件あたり 1.6ms と 1.7ms で誤差）。
+2. **R2: 足した**。書いた `bend: 'auto'` は `examples/` に 0 件、実行されるテストでは通過中の 1 件（via 付きで対象外）のみで、変わる図は 0 件だった。仕組みは手直しの中での選び直し（同じ 5 候補・同じ順、見出し入りの検査矩形で判定。解像時のアンカーではなく検査矩形を見るのは、通るかどうかの判定と一致させるため）。`fan` / `plumb` / `via` は対象外（扇の形・枠沿いの検査が壊れるため）。`autoRoute` の印は付けない（auto はどの曲がりもありなので説明が要らない）。
+3. **すき間候補の読み方**：「箱の外側の辺」は向かい合う側の辺（右→左なら始点の箱の右辺。逆だと `bend` が [0, 1] に入らない）。候補は 1 本（始点側の枠があればそこ、なければ終点側の枠）。区間 16px 未満と `bend` が (0, 1) に入らないときは足さない。枠は `connectFrame` hook（`groupDefinition` だけが実装）で集める（`.type` 分岐を増やさないため）。
+4. **セルがない端は対象外**（U1 の持ち越しと同じ判断）。群の id・図式の部品の端は `endCells` が `undefined` で、U1 の案内も出ない形なので、切り替えもしない。`written.route` の印は `trackGiven` で絞る（`connect()` / `branch()` と `connectDefaults` の合流だけ。`loopBack` / swimlane の内作には付かない）。
+5. **U1 の文言の対応**：書いた折れ線（`bend` 固定、`fan` 除く）が見出しを横切ると `bend: 'auto'` の案内に変えた（U1 差分 8b の見直し）。`fan` と書いた auto が見出しに残るときは `loop-under` のまま。切り替えた線のラベルの誤り文には「（見出しを避けるため自動で折れ線にした）」を添える（`checkConnects` の 2 つのラベル文のみ。`labelCoverFindings` は別規則なので付けない）。
+6. **置き場所の整理**：`routePoints` / `pathSegments` / `placeElbowLabel` / `sideOf` と共有判定（`isOwnConnectEnd` / `connectSegmentHits` / `across` / `endCells`）は `lib/connect-geometry.ts` に集めた。`Comic` と `Prepared table spec` の bundle が `layout-connect.js` / `verify-connect-geometry.js` の混入を禁じているため（手直しが `core.ts` から届くので、重い側に置くと混ざる）。`routePoints` の elbow 分岐は `elbowPoints` に割って手直しは細い方だけ束ねる。`inventory` の線の幾何は手直し前（配置時）のまま（作り直すと `widthOf` の受け渡しが要るため。誤りだった図だけが違う）。
+7. **予算**：`./browser` は 1,118,786（基点 1,115,725 から +3,061。手直し段の正味。上限 1,118,848）。見込み（+0.6〜1KB）より大きいのは、段本体・すき間候補・R2 の選び直し・ラベルの置き直し・`written` の印のぶん。`scripts/check-package-bundles.ts` は超えた値をすべて実測切り上げ（約 190 件。各行に実測を記録）。
+8. **golden は変わらない**。全例の SVG を作り直して main と比べ、バイト一致（手元のフォントでずれる `examples/icons.ts` のみ、main と同じずれ）。PPTX の golden も main と同じ結果。切り替えた線の PPTX（折れ線コネクタ）は従来の仕組みで出ることを確認した（誤りだった図だけが変わる）。
