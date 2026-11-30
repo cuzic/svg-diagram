@@ -68,6 +68,9 @@ test('every error of the marks says where it is', () => {
   assert.deepEqual(at({...plain, d2: {text: 'x', tags: ['ok', {text: '12345', tone: 'muted'}]}}), ['parts[0].d2.tags[1]']);
   assert.deepEqual(at({...plain, assumptions: [{on: 'ab', text: 'x'}, {on: 'bd', text: 'y', tags: ['abcde']}]}), ['parts[0].assumptions[1].tags[0]']);
   assert.deepEqual(issues({...plain, b: {text: 'x', tags: ['😀😀😀😀']}}), []);
+  // past 8 UTF-16 units the schema answers first, at the tag
+  assert.deepEqual(at({...plain, b: {text: 'x', tags: ['abcdefghi']}}), ['parts[0].b.tags[0]']);
+  assert.deepEqual(at({...plain, b: {text: 'x', tags: ['😀😀😀😀😀']}}), ['parts[0].b.tags[0]']);
   // a blank tag, spaces too, is the schema's
   assert.deepEqual(at({...plain, a: {text: 'x', tags: ['  ']}}), ['parts[0].a.tags[0]']);
   assert.deepEqual(at({...plain, assumptions: [{on: 'ab', text: 'x', tags: [{text: ' '}]}]}), ['parts[0].assumptions[0].tags[0].text']);

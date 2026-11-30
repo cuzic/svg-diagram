@@ -8,10 +8,10 @@ const box = (description: string): JsonSchema => ({oneOf: [text(description), ob
   tags: tags(),
 }, ['text'], 'A box with its own look: mark an inferred one with tone: muted, dashed: true and a tag.')]});
 /** At most 2 tags, each a string or {text, tone?}. maxLength is in UTF-16 units (8); the 4 code points are checked by check(). */
-const TAG: JsonSchema = {type: 'string', minLength: 1, maxLength: 8, description: 'A tag (4 characters at most).'};
+const TAG: JsonSchema = {type: 'string', minLength: 1, maxLength: 8, description: '4 characters at most (maxLength counts UTF-16 units).'};
 const tags = (): JsonSchema => list({oneOf: [TAG, object({text: TAG, tone: oneOf('accent', 'muted', 'danger')}, ['text'])]}, 2);
 /** The tags over 4 code points, with the place in the spec. */
-const checkTags = (tags: unknown, path: string, issues: SpecIssue[]): void => {
+const checkTagLengths = (tags: unknown, path: string, issues: SpecIssue[]): void => {
   if (Array.isArray(tags)) tags.forEach((t: unknown, i) => {
     const s = typeof t === 'string' ? t : (t as Json | null)?.['text'], n = typeof s === 'string' ? [...s].length : 0;
     if (n > 4) issues.push({path: `${path}[${i}]`, message: `札「${s}」は ${n} 文字です(4 文字まで)。短くするか、本文に書いてください`});
@@ -41,8 +41,8 @@ export function defineCloudPart<Result>(builder: (boxes: never, opts: never) => 
     }, ['type', 'a', 'b', 'c', 'd', 'd2']),
     example: {type: 'cloud', a: '製品を成功させる', b: '品質を確保する', c: '市場機会を逃さない', d: '検証に時間をかける', d2: '早くリリースする', assumptions: [{on: 'bd', text: '品質確保には長い検証が必須だ', injection: '自動テストで検証を短くする'}]},
     check(part, at, issues) {
-      for (const k of ['a', 'b', 'c', 'd', 'd2']) { const v = part[k]; if (v && typeof v === 'object') checkTags((v as Json)['tags'], `${at}.${k}.tags`, issues); }
-      (Array.isArray(part['assumptions']) ? part['assumptions'] as Json[] : []).forEach((a, i) => checkTags(a?.['tags'], `${at}.assumptions[${i}].tags`, issues));
+      for (const k of ['a', 'b', 'c', 'd', 'd2']) { const v = part[k]; if (v && typeof v === 'object') checkTagLengths((v as Json)['tags'], `${at}.${k}.tags`, issues); }
+      (Array.isArray(part['assumptions']) ? part['assumptions'] as Json[] : []).forEach((a, i) => checkTagLengths(a?.['tags'], `${at}.assumptions[${i}].tags`, issues));
     },
     build(part) {
       const {a, b, c, d, d2, ...opts} = withoutType(part);

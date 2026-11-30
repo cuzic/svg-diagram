@@ -234,9 +234,9 @@ U1 を実装して、設計と実際のコードが違った所。
 
 ## 実装との差(U3)
 
-1. **`tagsSchema` / `checkTagLengths` は spec-kit へ移さない**(D3・D7 からの差)。共有版を spec-kit に置いて mindmap から呼ぶと、`Spec catalog: mindmap`(esbuild)が予算を 123 バイト超えた(100,013 > 99,890)。mindmap の部品は元のまま、cloud の札のスキーマと 4 文字の検査は `lib/spec-parts/cloud.ts` に持つ。U1 の差 1(`checkTags` を木と共有しない)と同じ理由。
+1. **`tagsSchema` / `checkTagLengths` は spec-kit へ移さない**(D3・D7 からの差)。共有版を spec-kit に置いて mindmap から呼ぶと、`Spec catalog: mindmap`(esbuild)が予算を 123 バイト超えた(100,013 > 99,890)。mindmap の部品は元のまま、cloud の札のスキーマと 4 文字の検査(名前は D3 の `checkTagLengths`)は `lib/spec-parts/cloud.ts` に持つ。U1 の差 1(`checkTags` を木と共有しない)と同じ理由。
 2. **箱の `id` は spec に出さない**(D7 のとおり)。`{text, id}` は `additionalProperties: false` で `parts[0].b.id` のエラーになる。
-3. **`check()` が返すのは札の 4 文字超えだけ**。空白だけの札・札の数・`tone`・`dashed` の型はスキーマが位置付きで返す(例: `parts[0].b.tags[0].text`、`parts[0].assumptions[0].tone`)ので `check()` では繰り返さない。D5 の「収まらない」エラーは描くときに投げる(今の描く失敗と同じ経路)。
+3. **`check()` が返すのは札の 4 文字超えだけ**。空白だけの札・札の数・`tone`・`dashed` の型はスキーマが位置付きで返す(例: `parts[0].b.tags[0].text`、`parts[0].assumptions[0].tone`)ので `check()` では繰り返さない。D5 の「収まらない」エラーは描くときに投げる(今の描く失敗と同じ経路)。札の長さの検査は 2 段: スキーマの `maxLength: 8`(UTF-16 の単位。超えると `parts[0].b.tags[0]` でスキーマが答える)と、`check()` の 4 コードポイント(4 文字のかな・絵文字は 8 単位以内で通り、5 文字のかなは `check()` が答える)。
 4. **スキーマの大きさ**: `schema/spec.schema.json` は 552,223 → 570,216 バイト(+17,993。整形済み)。箱 5 つ分の `oneOf` と前提の `tone`・`tags` による。
 5. **予算**(U2 で上げた分に収まった。U3 では上げていない): `Spec catalog: cloud` esbuild 74,318(予算 74,500)、Vite 96,046(予算 96,400)。`./browser` esbuild 1,094,149(予算 1,112,064)。
 
