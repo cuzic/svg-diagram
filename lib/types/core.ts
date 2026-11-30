@@ -4,6 +4,7 @@ import type {DEFAULT_LEGEND_LABELS, RULE_DOCS} from '../rules.ts';
 import type {ConnectInput, DeclaredIds, RefIn, ValidateBands} from '../strict.ts';
 import type {ToneOverrides} from '../tokens.ts';
 import type {Band} from './index.ts';
+import type {FrameStyles} from './containers.ts';
 import type {BoxTone} from './text-bands.ts';
 import type {WireframeDefaults} from './wireframe.ts';
 import type {RewriteFn} from '../dsl/rewrite.ts';
@@ -127,6 +128,8 @@ export interface DiagramOpts {
   legendLabels?: Partial<Record<NotationKey, string>>;
   /** Replace colours of tones for this diagram: `{accent: {fill: '#e6d3bd', dark: {fill: '#4a3a28'}}}`. Per tone: fill / stroke / text / ink (#rrggbb), and `dark` for the same under appearance 'dark'. Checked like the built-in colours (text-contrast, gray-tone-collision). The project's `tones` apply under it. */
   tones?: ToneOverrides;
+  /** Named group frames for this diagram: `{'private-subnet': {icon: 'aws-private-subnet', stroke: '#00a4a6'}}`. A group names one with frameStyle. The project's `frameStyles` apply under it, per name. */
+  frameStyles?: FrameStyles;
   /** Where a long label may break: 'phrase' (default) keeps a katakana run and a kanji run whole ('アプリ' is never ア/プ/リ); 'char' lets any CJK character end a line; 'bunsetsu-soft' is 'bunsetsu', and a figure that does not fit that way is laid out as 'phrase' instead of failing (check says so: wrap-fell-back); 'bunsetsu' also keeps a hiragana with the character before it (breaks only after a hiragana that a non-hiragana follows, or after 、。) and widens tree-like boxes to their longest unit. */
   wrap?: 'phrase' | 'char' | 'bunsetsu' | 'bunsetsu-soft';
   /** Never break a katakana word across lines: a box is at least as wide as its longest katakana word (up to the node width the component starts with, at most 240px). Default off: nothing changes for a figure that does not write it. A figure that does not fit with the floor is tried without it (the break is then reported by text-mid-word-break). Also settable for every diagram in `.svg-diagram.json` ("keepWords": true). */
@@ -221,6 +224,7 @@ export interface DiagramData {
   legend?: 'auto' | false;
   legendLabels?: Partial<Record<NotationKey, string>>;
   tones?: ToneOverrides;
+  frameStyles?: FrameStyles;
   /** Where a long label may break: 'phrase' (default) keeps a katakana run and a kanji run whole ('アプリ' is never ア/プ/リ); 'char' lets any CJK character end a line; 'bunsetsu-soft' is 'bunsetsu', and a figure that does not fit that way is laid out as 'phrase' instead of failing (check says so: wrap-fell-back); 'bunsetsu' also keeps a hiragana with the character before it (breaks only after a hiragana that a non-hiragana follows, or after 、。) and widens tree-like boxes to their longest unit. */
   wrap?: 'phrase' | 'char' | 'bunsetsu' | 'bunsetsu-soft';
   /** Never break a katakana word across lines: a box is at least as wide as its longest katakana word (up to the node width the component starts with, at most 240px). Default off: nothing changes for a figure that does not write it. A figure that does not fit with the floor is tried without it (the break is then reported by text-mid-word-break). Also settable for every diagram in `.svg-diagram.json` ("keepWords": true). */

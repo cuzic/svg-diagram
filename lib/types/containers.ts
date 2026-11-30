@@ -8,6 +8,16 @@ import type {BoxBand, BoxTone, CaptionTitleIcon, LaidOutBox, RichSpans, RichText
 
 /** A group frame's outline colour: one #rrggbb, or a light/dark pair (ADR 0088 D1). */
 export type GroupStroke = string | {light: string; dark: string};
+/** A named group frame (ADR 0088 D1): the icon, outline colour, tone, dash and title ink a style gives. */
+export interface FrameStyle {
+  icon?: IconName;
+  stroke?: GroupStroke;
+  tone?: BoxTone;
+  dashed?: boolean;
+  titleTone?: TextTone;
+}
+/** Named group frames, by name: diagram({frameStyles}) or .svg-diagram.json "frameStyles". */
+export type FrameStyles = Record<string, FrameStyle>;
 export interface GroupOpts extends RevealOpts {
   title?: RichText;
   titleTone?: TextTone;
@@ -16,6 +26,8 @@ export interface GroupOpts extends RevealOpts {
   icon?: IconName;
   /** The frame's outline colour (fill, width, dash and title ink stay the tone's). Registered in the diagram's colours, so the lint accepts it. */
   stroke?: GroupStroke;
+  /** A named frame from diagram({frameStyles}) or .svg-diagram.json "frameStyles": its icon/stroke/tone/dashed/titleTone, with values written here winning. */
+  frameStyle?: string;
   /** Default 'muted'. */
   tone?: BoxTone;
   /** Default true for tone 'plain'. */
@@ -54,7 +66,10 @@ export interface GroupBand {
   stroke?: string;
   /** What `stroke` becomes under appearance 'dark' (unset: it stays as is). */
   strokeDark?: string;
-  tone: BoxTone;
+  /** The frameStyle name while unresolved (deleted once resolved, before layout). */
+  frameStyle?: string;
+  /** The frame tone. Left unset when frameStyle is written and no tone is (resolved before layout). */
+  tone?: BoxTone;
   dashed?: boolean;
   pad?: number;
   frame?: false;
