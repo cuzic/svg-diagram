@@ -899,7 +899,7 @@ try {
     ] as const).map(([name, sample]) => ({
       name, source: composedSource(name === 'bracket' ? ['box'] : ['box', 'spacer'], `${name === 'callout' ? 'spacer(64), ' : ''}box({id: 'a', title: 'Review'}), ${name === 'branch' ? 'spacer(64), ' : ''}box({id: 'b', title: 'Done'}), ${sample}`,
         `import {${name}} from 'svg-diagram/bands/connect';`),
-      include: `dsl/${name}.js`, budget: {esbuild: 116000, Vite: 146752}, // 145800 -> 146752 Vite (measured 146481 / 146690 / 146597 for bracket / callout / branch): longer check messages in verify-connect-geometry (ADR 0088 U1)
+      include: `dsl/${name}.js`, budget: {esbuild: 116000, Vite: 146880}, // 145800 -> 146880 Vite (measured 146660 / 146869 / 146776 for bracket / callout / branch): longer check messages in verify-connect-geometry (ADR 0088 U1; round 2 adds the facing-position check)
       bands: name === 'bracket' ? ['box.js', 'connect.js'] : ['box.js', 'connect.js', 'spacer.js'],
       exclude: [...legacy, 'dsl/connect.js', ...['bracket', 'callout', 'branch'].filter(other => other !== name).map(other => `dsl/${other}.js`)],
       draw: true,

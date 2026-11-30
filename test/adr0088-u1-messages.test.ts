@@ -83,6 +83,42 @@ test('a bracket across a group title keeps the loop guidance', async () => {
   assert.ok(!hit.includes('routes it around the title'), hit);
 });
 
+test('a backward line across a group title keeps the loop guidance', async () => {
+  const d = diagram({theme: 'blue'}).add(
+    row([group([row([box({id: 'c'})])], {title: 'Left group title'}), box({id: 'b'}), box({id: 'a'})], {gap: 48}),
+    connect('a:right@0.1', 'c:left@0.9'),
+  );
+  const {verdict} = await checkDiagram(d);
+  const hit = verdict.problems.find(p => p.includes('path overlaps') && p.includes('group title'));
+  assert.ok(hit, verdict.problems.join('\n'));
+  assert.ok(hit.includes("route: 'loop-under'"), hit);
+  assert.ok(!hit.includes('routes it around the title'), hit);
+});
+
+test('a backward line across a group title keeps the loop guidance, mirrored', async () => {
+  const d = diagram({theme: 'blue'}).add(
+    row([box({id: 'a'}), box({id: 'b'}), group([row([box({id: 'c'})])], {title: 'Right group title', titleAlign: 'right'})], {gap: 48}),
+    connect('a:left@0.1', 'c:right@0.9'),
+  );
+  const {verdict} = await checkDiagram(d);
+  const hit = verdict.problems.find(p => p.includes('path overlaps') && p.includes('group title'));
+  assert.ok(hit, verdict.problems.join('\n'));
+  assert.ok(hit.includes("route: 'loop-under'"), hit);
+  assert.ok(!hit.includes('routes it around the title'), hit);
+});
+
+test('a line from a group id across a group title keeps the loop guidance (no end cell to face with)', async () => {
+  const d = diagram({theme: 'blue'}).add(
+    row([group([box({id: 'c', title: 'C'})], {id: 'g', title: 'Left group title'}), box({id: 'b', title: 'B'}), box({id: 'a', title: 'A'})], {gap: 48}),
+    connect('a:right@0.25', 'g:left@0.25'),
+  );
+  const {verdict} = await checkDiagram(d);
+  const hit = verdict.problems.find(p => p.includes('path overlaps') && p.includes('group title'));
+  assert.ok(hit, verdict.problems.join('\n'));
+  assert.ok(hit.includes("route: 'loop-under'"), hit);
+  assert.ok(!hit.includes('routes it around the title'), hit);
+});
+
 // The C4 repro from the ADR: the label sits at the line's midpoint, which falls on q's cell
 // (a node joins at its icon, but the check sees the whole cell), though the gap already
 // leaves more than the room the message names.
@@ -168,6 +204,11 @@ test('endGap measures the horizontal cell gap, and only for left/right ends with
   assert.equal(endGap(conn({}), [cell('a', 0, 100), cell('b', 50, 100)]), -1);
   assert.equal(endGap(conn({toVia: {x: 0, y: 0, w: 1, h: 1}}), apart), undefined);
   assert.equal(endGap(conn({fromId: 'zz'}), apart), undefined);
+  assert.equal(endGap(conn({fromId: 'b', toId: 'a'}), apart), undefined, 'backward right->left');
+  assert.equal(endGap(conn({fromLabel: 'a:left', toLabel: 'b:right'}), apart), undefined, 'backward left->right');
+  const aligned = [cell('a', 100, 100), cell('b', 100, 100)];
+  assert.equal(endGap(conn({}), aligned), -1, 'same x counts as facing');
+  assert.equal(endGap(conn({fromLabel: 'a:left', toLabel: 'b:right'}), aligned), -1, 'same x counts as facing, mirrored');
 });
 
 test('group title rects carry the title mark', async () => {

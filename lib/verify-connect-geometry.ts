@@ -28,7 +28,7 @@ function checkConnects(d: LaidOutDiagram, rects: CheckRect[]): Issue[] {
       }
       for (const seg of c.pathSegments) {
         const pathHit = rectOverlap(seg, r);
-        if (pathHit) issues.push(issueAt(`${who} path overlaps "${r.label}" by ${Math.round(pathHit.dx)}x${Math.round(pathHit.dy)}px${pathHint(c, r)}`, loc, r.loc));
+        if (pathHit) issues.push(issueAt(`${who} path overlaps "${r.label}" by ${Math.round(pathHit.dx)}x${Math.round(pathHit.dy)}px${pathHint(c, r, rects)}`, loc, r.loc));
       }
       if (c.labelBox) {
         const labelHit = rectOverlap(c.labelBox, r);
@@ -48,10 +48,21 @@ function checkConnects(d: LaidOutDiagram, rects: CheckRect[]): Issue[] {
 /** "widen the gap between the boxes", with the room the label needs on a straight connect (labelRoom(), ADR 0069 D1). */
 const widenHint = (c: LaidOutConnect): string => { const need = connectRoom(c); return need !== undefined && Number.isFinite(need) ? `widen the gap between the boxes to ${ceil4(need)}px or more` : 'widen the gap between the boxes'; };
 
-/** The ends face left/right (ADR 0088 M2): the only case the title advice and the label shift apply to. */
-function across(c: LaidOutConnect): boolean {
+/**
+ * The ends face left/right with the target on the facing side (ADR 0088 D2 condition 3):
+ * `right → left` with the to cell right of the from cell, or the mirror. A backward line
+ * keeps the loop guidance: an elbow would cross the title the same way.
+ */
+function across(c: LaidOutConnect, from: Rect, to: Rect): boolean {
   const f = sideOf(c.fromLabel), t = sideOf(c.toLabel);
-  return (f === 'right' && t === 'left') || (f === 'left' && t === 'right');
+  return (f === 'right' && t === 'left' && to.x >= from.x) || (f === 'left' && t === 'right' && to.x <= from.x);
+}
+
+/** The two end cells of a connect (id lookup, else the row/column/areas end): undefined when an end has none. */
+function endCells(c: LaidOutConnect, rects: CheckRect[]): readonly [Rect, Rect] | undefined {
+  const from = rects.find(r => r.id === c.fromId) ?? c.fromArea;
+  const to = rects.find(r => r.id === c.toId) ?? c.toArea;
+  return from && to ? [from, to] : undefined;
 }
 
 /**
@@ -63,9 +74,9 @@ function across(c: LaidOutConnect): boolean {
  */
 export function endGap(c: LaidOutConnect, rects: CheckRect[]): number | undefined {
   if (c.fromVia ?? c.toVia) return undefined;
-  const from = rects.find(r => r.id === c.fromId) ?? c.fromArea;
-  const to = rects.find(r => r.id === c.toId) ?? c.toArea;
-  if (!from || !to || !across(c)) return undefined;
+  const cells = endCells(c, rects);
+  if (!cells || !across(c, ...cells)) return undefined;
+  const [from, to] = cells;
   if (from.x + from.w <= to.x) return to.x - (from.x + from.w);
   if (from.x >= to.x + to.w) return from.x - (to.x + to.w);
   return -1;
@@ -82,8 +93,9 @@ function labelHint(c: LaidOutConnect, rects: CheckRect[]): string {
 }
 
 /** What to do about a line through something: a straight left/right connect across a group title goes round it as an elbow (ADR 0088 U1; U4 draws that automatically), anything else keeps the loop guidance. */
-function pathHint(c: LaidOutConnect, r: CheckRect): string {
-  if (r.title === true && c.route === 'straight' && !c.annot && across(c)) return ` (the line crosses a group title: route: 'elbow' with bend: 'auto' routes it around the title)`;
+function pathHint(c: LaidOutConnect, r: CheckRect, rects: CheckRect[]): string {
+  const cells = endCells(c, rects);
+  if (r.title === true && c.route === 'straight' && !c.annot && cells && across(c, ...cells)) return ` (the line crosses a group title: route: 'elbow' with bend: 'auto' routes it around the title)`;
   if (c.route === 'loop-under' || c.route === 'loop-side') return '';
   return ` (a line back to an earlier box, or past a box in a row of steps / chevrons: route: 'loop-under' runs it under the boxes; between two anchors on the same left / right side of a column, route: 'loop-side' runs it outside)`;
 }
