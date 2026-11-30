@@ -439,6 +439,15 @@ U4（D2 の自動 elbow。C2 の行 1・2 と M3・R1・R2）を実装して、�
 7. **予算**：`./browser` は 1,119,916（上限 1,119,936。U4 初版の測定 1,119,397・上限 1,119,424 から +519。m3 の文言と m4 の inventory 作り直しのぶん）。U4 初版は手直し段を `core.ts` から無条件に呼んでいたため、connect のない部品の予算も約 190 件が 4〜6.5KB ずつ上がった。レビュー M1 で段を hook 経由に移し、connect のない部品は戻った（`Core` は esbuild 42,560→38,272、Vite 57,344→51,136。`Comic` も同程度）。connect を含む部品は main 比で約 +3.6 KB（esbuild）/ +4.8 KB（Vite）増える（`Connect` は 114,884→118,468、`board` は 165,807→169,452。Vite の `Connect` は 146,615→151,420。steps・versus・swimlane・Composer Versus・branch/bracket/callout・Row loop-back も同程度）。初版に書いた +576〜768 は U4 初版の膨らんだ測定との差で、main 比ではなかった。見込み（+0.6〜1 KB）を外したのは、手直しの段自体が約 2.1 KB あるのを見落としたため（`connect-retouch` 2,138 B、共有幾何の正味 +925 B、`core.ts` の hook 263 B、`written` 132 B、inventory 作り直し 125 B。`./browser` は main の 1,117,951 から 1,121,530 へ +3,579 B）。`scripts/check-package-bundles.ts` は U4 が触った値をすべて実測切り上げ（各行に実測を記録。U4 以前からの余裕（bpmn・swimlane など）は残す）。U6（#522）を含む main を merge した後に測り直し、`./browser` は 1,121,530（上限 1,121,536。main の上限 1,118,016 から +3,520）。部品の予算も、超えたもの（`Selective PPTX Legend`・`Selected Edge PPTX deck`・`Prepared table spec with description`・`./render`・`Selected table spec`）を合流後の実測の切り上げにした。U7（#524）を含む main を merge した後にもう一度測り、`./browser` は 1,122,731（上限 1,122,752）。超えた部品（spec 一覧の `compare`・`harvey`、`./render`）も実測の切り上げにした。
 8. **golden は変わらない**。全例の SVG を作り直して main と比べ、バイト一致（手元のフォントでずれる `examples/icons.ts` のみ、main と同じずれ）。PPTX の golden も main と同じ結果。切り替えた線の PPTX（折れ線コネクタ）は従来の仕組みで出ることを確認した（誤りだった図だけが変わる）。
 
+## 実装との差（U8）
+
+U8（A3 の行上限 20）を実装して、設計と実際のコードが違った所・決めた所。
+
+1. **転置の助言のしきいも 20 にした**。列が 7〜20・行が 6 以下なら転置を勧め、21 列超だけ分割のみ言う（転置先が行上限を超えるため）。D6 の 3 か所のほか、`lib/charts-compare.ts:28` の `cols.length <= 12` も行上限の意味なので 20 にした。
+2. **README と skills は変えない**。どちらも比較表の行上限を書いていない（`12` の言及はレーダー軸・脚注など無関係な所だけ）ので、足す所がない。
+3. **予算は不変**（Q11）。`12` → `20` は束ねると同じバイト数で、`./browser` は 1,119,149、`Vite: Spec catalog: harvey` は 99,196、`Vite: Spec catalog: compare` は 99,827 のまま。上げた上限はない。
+4. **20 行の配置は健全**。10 行で h=370、20 行で h=710 と線形に伸び、`--strict` で findings なし。`highlight` の札も 20 行で描かれる。自動の分割と `maxRows` は作らない（D6 どおり）。
+
 ## 実装との差（U5）
 
 U5（D3 のラベルずらし。C4 と C2 ラベルつき、書いた `labelAt` の折れ線対応、R5）を実装して、設計と実際のコードが違った所。
