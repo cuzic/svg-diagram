@@ -143,7 +143,7 @@ try {
     ['class-diagram', {esbuild: 147000, Vite: 203000}],
     ['cloud', {esbuild: 79040, Vite: 102912}],  // 72100 -> 74500 esbuild, 93300 -> 96400 Vite (measured 73189 / 94659 for U2; room for U3) (2026-11-30 owner: ADR 0087 U2/U3 cloud の前提の tone・札); (measured 74487/96342, ADR 0088 U2); (measured 79034/102880, ADR 0088 U4)
     ['combo', {esbuild: 87000, Vite: 112704}], // (measured 112650 Vite, ADR 0088 U4)
-    ['compare', {esbuild: 79000, Vite: 103552}], // (measured 103522 Vite, ADR 0088 U4)
+    ['compare', {esbuild: 79000, Vite: 104448}], // (measured 103522 Vite, ADR 0088 U4); Vite 103552 -> 104448 (measured 104437, ADR 0088 U4 + U3 merged)
     ['concentric', {esbuild: 87616, Vite: 116800}], // (measured 87565/116795, ADR 0088 U4)
     ['control-chart', {esbuild: 107264, Vite: 137088}], // (measured 107220/137046, ADR 0088 U4)
     ['cycle', {esbuild: 76736, Vite: 101952}],  // (measured 95374, ADR 0088 U2); (measured 76710/101912, ADR 0088 U4)
@@ -154,7 +154,7 @@ try {
     ['fmea', {esbuild: 100800, Vite: 124480}], // (measured 100744/124441, ADR 0088 U4)
     ['funnel', {esbuild: 68736, Vite: 91136}], // (measured 68692/91111, ADR 0088 U4)
     ['gantt', {esbuild: 72704, Vite: 95744}], // (measured 72694/95695, ADR 0088 U4)
-    ['harvey', {esbuild: 80000, Vite: 104832}],  // (measured 98277, ADR 0088 U2); (measured 104815 Vite, ADR 0088 U4)
+    ['harvey', {esbuild: 80000, Vite: 105088}],  // (measured 98277, ADR 0088 U2); (measured 104815 Vite, ADR 0088 U4); Vite 104832 -> 105088 (measured 105039, ADR 0088 U4 + U3 merged)
     ['heatmap', {esbuild: 80000, Vite: 104256}], // (measured 104206 Vite, ADR 0088 U4)
     ['histogram', {esbuild: 93824, Vite: 122688}],  // (measured 116134, ADR 0088 U2); (measured 93790/122675, ADR 0088 U4)
     ['is-is-not', {esbuild: 100672, Vite: 123648}], // (measured 100622/123608, ADR 0088 U4)
