@@ -5,6 +5,7 @@ import {checkDiagram, closeMeasurer, compare, diagram} from '../lib/dsl.ts';
 import {compareAlt, compareTexts, layoutCompare, resolveCompare} from '../lib/charts-compare.ts';
 import {comparePart} from '../lib/spec-parts/selective/compare.ts';
 import {compareBand} from '../lib/charts-dsl.ts';
+import {layoutHarvey, resolveHarvey} from '../lib/charts-harvey.ts';
 import {layoutRatingTable} from '../lib/charts-rating-table.ts';
 import type {ChartGeom} from '../lib/charts-base.ts';
 import type {LaidOutChart} from '../lib/charts.ts';
@@ -238,4 +239,85 @@ test("compare(): a spec {mark: '-'} without a note is still unrated, and an empt
   assert.equal(bad[0]!.path, 'parts[0].cells[0][0].note');
   const unrated = validateSpec({version: 1, title: 't', parts: [{type: 'compare', rows: ['r'], cols: ['X'], cells: [[{mark: '◎'}]]}]});
   assert.deepEqual(unrated.map(i => `${i.path}: ${i.message}`), ['parts[0].cells[0][0].note: is required: every rating says why']);
+});
+
+test('compare(): highlight frames the column like harvey and pins a 推奨 badge under its head (ADR 0088 U7)', async () => {
+  const {chart, problems} = await chartOf(compare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]], {highlight: ['Y']}));
+  assert.deepEqual(problems, []);
+  const box = chart.items.find((i): i is Extract<typeof i, {k: 'rect'}> => i.k === 'rect' && i.op === 0.08)!;
+  assert.deepEqual([box.fill, box.stroke, box.sw], ['accent', 'accent', 2]);
+  const badge = textOf(chart, '推奨');
+  assert.equal(badge.fill, 'bg');
+  assert.ok(badge.bold);
+  assert.ok(badge.y > textOf(chart, 'Y').y, 'the badge is under the column name');
+  assert.ok(badge.y < textOf(chart, 'r').y, 'the badge is above the body');
+  const pill = chart.items.find((i): i is Extract<typeof i, {k: 'path'}> => i.k === 'path' && i.d.includes('A'));
+  assert.equal(pill?.fill, 'accent');
+  const hp = layoutHarvey(resolveHarvey(['r'], ['X', 'Y'], [[1, 2]], {highlight: ['Y']}), geom);
+  const hbox = hp.items.find((i): i is Extract<typeof i, {k: 'rect'}> => i.k === 'rect' && i.op === 0.08)!;
+  assert.deepEqual([hbox.fill, hbox.stroke, hbox.sw, hbox.op], [box.fill, box.stroke, box.sw, box.op]);
+  const plain = layoutCompare(resolveCompare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]]), geom);
+  const hl = layoutCompare(resolveCompare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]], {highlight: ['Y']}), geom);
+  const bodyT = (part: typeof plain) => Math.min(...part.items.flatMap(i => i.k === 'path' && !i.dash ? [...i.d.matchAll(/^M([\d.]+),([\d.]+) L([\d.]+),([\d.]+)$/g)].filter(m => m[2] === m[4] && Number(m[3]) - Number(m[1]) > 700).map(m => Number(m[2])) : []));
+  assert.equal(bodyT(hl) - bodyT(plain), 22, 'the header grows by one line plus the badge gaps');
+  const gpill = hl.items.find((i): i is Extract<typeof i, {k: 'path'}> => i.k === 'path' && i.d.includes('A'))!;
+  const pillTop = Number(gpill.d.match(/^M[\d.]+,([\d.]+)/)![1]);
+  const pillBottom = Number(gpill.d.match(/A[\d.]+,[\d.]+ 0 0 1 [\d.]+,([\d.]+)H/)![1]);
+  assert.ok(Math.abs(pillTop - (bodyT(hl) - 20)) <= 0.5, 'pill clears the names above');
+  assert.ok(Math.abs(pillBottom - (bodyT(hl) - 2)) <= 0.5, 'pill clears the body rule below');
+  const badgeTx = hl.items.find((i): i is Extract<typeof i, {k: 'text'}> => i.k === 'text' && i.s === '推奨')!;
+  const nameY = hl.items.find((i): i is Extract<typeof i, {k: 'text'}> => i.k === 'text' && i.s === 'Y')!;
+  assert.ok(Math.abs(badgeTx.x - nameY.x) <= 0.5, 'badge centres on the column');
+  assert.ok(!('op' in gpill), 'pill stays opaque');
+  // the label's text box stays inside the pill: the unmeasured model of lib/font-box.ts (0.88/0.24em covers
+  // CJK ink and Latin descenders; the hExtents/win ascent is a line-box maximum no pill holds)
+  const ascent = Math.round(geom.size * 0.88), descent = Math.round(geom.size * 0.24);
+  const boxInPill = (part: typeof hl, label: string) => {
+    const tx = part.items.find((i): i is Extract<typeof i, {k: 'text'}> => i.k === 'text' && i.s === label)!;
+    const pl = part.items.find((i): i is Extract<typeof i, {k: 'path'}> => i.k === 'path' && i.d.includes('A'))!;
+    const top = Number(pl.d.match(/^M[\d.]+,([\d.]+)/)![1]);
+    const bottom = Number(pl.d.match(/A[\d.]+,[\d.]+ 0 0 1 [\d.]+,([\d.]+)H/)![1]);
+    assert.ok(tx.y - ascent >= top - 0.5, `${label}: text box top stays in the pill`);
+    assert.ok(tx.y + descent <= bottom + 0.5, `${label}: text box bottom stays in the pill`);
+  };
+  boxInPill(hl, '推奨');
+  boxInPill(layoutCompare(resolveCompare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]], {highlight: ['Y'], highlightLabel: 'Typing'}), geom), 'Typing');
+  const headY = (part: typeof plain) => part.items.find((i): i is Extract<typeof i, {k: 'text'}> => i.k === 'text' && i.s === 'Y')!.y;
+  assert.equal(headY(hl), headY(plain), 'column names keep their baselines');
+  assert.ok(compareTexts(resolveCompare(['r'], ['X'], [[['○', 'a']]], {highlight: ['X']})).some(([t, w]) => t === '推奨' && w === 700));
+  assert.equal(
+    compareAlt(resolveCompare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]], {highlight: ['Y']})),
+    '比較表: r: X ○ a、Y × b（推奨: Y）');
+  assert.equal(
+    compareAlt(resolveCompare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]], {highlight: ['X', 'Y'], highlightLabel: 'Best'})),
+    '比較表: r: X ○ a、Y × b（Best: X、Y）');
+  assert.equal(
+    compareAlt(resolveCompare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]], {highlight: ['Y', 'X', 'Y']})),
+    '比較表: r: X ○ a、Y × b（推奨: X、Y）');
+});
+
+test('compare(): highlightLabel replaces the badge; bad labels and columns are refused (ADR 0088 U7)', async () => {
+  const {chart, problems} = await chartOf(compare(['r'], ['X'], [[['○', 'a']]], {highlight: ['X'], highlightLabel: 'Best'}));
+  assert.deepEqual(problems, []);
+  assert.ok(textOf(chart, 'Best'));
+  assert.throws(() => compare(['r'], ['X'], [[['○', 'a']]], {highlight: ['X'], highlightLabel: 'ABCDEFG'}), /6 or fewer/);
+  assert.throws(() => compare(['r'], ['X'], [[['○', 'a']]], {highlight: ['X'], highlightLabel: ''}), /non-empty string/);
+  assert.throws(() => compare(['r'], ['X'], [[['○', 'a']]], {highlightLabel: 'Best'}), /needs highlight/);
+  assert.throws(() => compare(['r'], ['X'], [[['○', 'a']]], {highlight: ['Z']}), /not a column name/);
+  const narrow = {...geom, w: 260};
+  assert.throws(() => layoutCompare(resolveCompare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]], {highlight: ['Y'], highlightLabel: '六文字の札だ'}), narrow), /highlightLabel が列の幅に入らない/);
+});
+
+test('compare(): a spec highlight draws the same SVG, and bad highlights are issues (ADR 0088 U7)', async () => {
+  const part = {type: 'compare', rows: ['r'], cols: ['X', 'Y'], cells: [[{mark: '○', note: 'a'}, {mark: '×', note: 'b'}]], highlight: ['Y'], highlightLabel: 'Best'};
+  assert.deepEqual(validateSpec({version: 1, title: 't', parts: [part]}), []);
+  const svgOf = async (d: Diagram) => (await renderDiagram(d, {name: 'x.svg', budget: 'cacheOnly'})).svg;
+  const dsl = diagram({theme: 'blue', title: 't'}).add(compare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]], {highlight: ['Y'], highlightLabel: 'Best'}));
+  assert.equal(await svgOf(specToDiagram({version: 1, title: 't', parts: [part]})), await svgOf(dsl));
+  const unknown = validateSpec({version: 1, title: 't', parts: [{...part, highlight: ['Z']}]});
+  assert.deepEqual(unknown.map(i => `${i.path}: ${i.message}`), ['parts[0].highlight[0]: "Z" is not a column (known: X, Y)']);
+  const nolight = {type: 'compare', rows: ['r'], cols: ['X', 'Y'], cells: [[{mark: '○', note: 'a'}, {mark: '×', note: 'b'}]], highlightLabel: 'Best'};
+  assert.deepEqual(validateSpec({version: 1, title: 't', parts: [nolight]}).map(i => `${i.path}: ${i.message}`), ['parts[0].highlightLabel: needs highlight (name a recommended column)']);
+  assert.ok(validateSpec({version: 1, title: 't', parts: [{...part, highlightLabel: 'ABCDEFG'}]}).length > 0);
+  assert.ok(validateSpec({version: 1, title: 't', parts: [{...part, highlight: ['X', 'Y', 'X', 'Y']}]}).length > 0);
 });

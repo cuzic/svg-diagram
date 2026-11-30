@@ -1,4 +1,4 @@
-import {list, object, oneOf, text, withoutType} from '../spec-kit.ts';
+import {items, list, object, oneOf, text, withoutType} from '../spec-kit.ts';
 import type {Json} from '../spec-kit.ts';
 import type {PartDef} from '../spec-kit.ts';
 import {lengthIs, uniqueTexts} from './r5-common.ts';
@@ -16,6 +16,8 @@ export function defineComparePart<Result>(builder: (rows: never, cols: never, ce
         note: text('Why: the reason for the mark, in a phrase.', 40),
       }, ['mark']), minItems: 1, maxItems: 6, description: 'One per column, in the order of cols.'}, 12, 1),
       corner: text('The top-left heading (what the rows are, such as 比較軸).', 20),
+      highlight: list(text('A column name.', 20), 3),
+      highlightLabel: text('The badge under a recommended column head (6 characters or fewer). Needs highlight.', 6),
     }, ['type', 'rows', 'cols', 'cells']),
     example: {type: 'compare', corner: '比較軸', rows: ['コスト', '拡張性', '導入の早さ'], cols: ['クラウド', '自社運用'], cells: [[{mark: '○', note: '初期費用がない'}, {mark: '×', note: '機器の購入が要る'}], [{mark: '◎', note: '負荷に合わせて増やせる'}, {mark: '△', note: '増設に数週間'}], [{mark: '○', note: '契約後すぐ'}, {mark: '-'}]]},
     check(part, at, issues) {
@@ -29,6 +31,8 @@ export function defineComparePart<Result>(builder: (rows: never, cols: never, ce
           if (c['mark'] !== '-' && !c['note']) issues.push({path: `${at}.cells[${i}][${j}].note`, message: 'is required: every rating says why'});
         });
       });
+      items(part, 'highlight').forEach((h, i) => { if (!cols.includes(h)) issues.push({path: `${at}.highlight[${i}]`, message: `${JSON.stringify(h)} is not a column (known: ${cols.join(', ')})`}); });
+      if (part['highlightLabel'] !== undefined && items(part, 'highlight').length === 0) issues.push({path: `${at}.highlightLabel`, message: 'needs highlight (name a recommended column)'});
     },
     build(part) {
       const {rows, cols, cells, ...opts} = withoutType(part);
