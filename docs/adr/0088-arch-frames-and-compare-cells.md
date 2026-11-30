@@ -363,10 +363,11 @@ U1（誤りの案内だけ）を実装して、設計と実際のコードが違
 
 1. **実際の文言**（設計どおりの案内。英語の検査文の流儀に合わせた）。
    - 見出しを横切る直線: `connect(b:right -> c:left) path overlaps "group title "Private subnet"" by 107x21px (the line crosses a group title: route: 'elbow' with bend: 'auto' routes it around the title)`
-   - すき間の足りているラベル: `connect(p:right -> q:left) label "HTTPS" overlaps its own end "Q" by 14x16px (the gap between the boxes already leaves 80px: move the label along the line with labelAt, or shorten the label)`（80px = 行のすき間 64px + 群の余白 16px）
-2. **見出しの案内は直線の `connect()` だけ**（`route: 'straight'` かつ `annot` なし）。折れ線がすでに見出しを横切るときと `bracket()` / `callout()` の線は今の文言のまま（折れ線への `bend` の案内は U4・U5 の自動化の後で見直す）。上下の直線も同じ案内にする（折れ線にすれば避けられるため）。
-3. **「足りている」の判定（`endGap`、`lib/verify-connect-geometry.ts`）**: 端のセルの矩形は検査の矩形から id で探し、なければ `fromArea` / `toArea`（行・列・`areas()` の端）を使う。`via` で枠に止めた端、群の id・図式の部品の端（セルが矩形にない）、向かい合わない端は判定せず今の文言のまま。セルどうしが重なるときは -1（「足りていない」扱い）。
+   - 箱がすでに離れているラベル: `connect(p:right -> q:left) label "HTTPS" overlaps its own end "Q" by 14x16px (the boxes are already 80px apart: move the label along the line with labelAt, or shorten the label)`（80px = 行のすき間 64px + 群の余白 16px。利用者が書いたすき間と紛らわしいので「the gap ... leaves」から言い換えた）
+2. **見出しの案内は左右に向かい合う直線の `connect()` だけ**（`route: 'straight'` かつ `annot` なし、かつ端が `right` → `left` / `left` → `right`。D2 の条件。当初は上下の直線にも出していたが、上下の端の折れ線は端の x に垂直に入るため見出しを避けられず、誤った案内だった）。上下の直線、すでに見出しを横切る折れ線、`bracket()` / `callout()` の線は今の文言のまま。
+3. **「足りている」の判定（`endGap`、`lib/verify-connect-geometry.ts`）**: 左右の端だけ。端のセルの矩形は検査の矩形から id で探し、なければ `fromArea` / `toArea`（行・列・`areas()` の端）を使う。`via` で枠に止めた端、群の id・図式の部品の端（セルが矩形にない）、上下・向かい合わない端は判定せず今の文言のまま。セルどうしが重なるときは -1（「足りていない」扱い）。上下の端を外したのは、縦の線ではすき間が足りた時点でラベルが端に届かず（要る長さがつねにラベルの届きの 2 倍を超える）、判定が届かない枝になるため。`endGap` は単体テストのため export した（バンドルへの増加なし）。
 4. **`lib/spec-result.ts` は直さない**。新しい文言はどちらも寸法つきで、寸法つきの今の文言（`to Npx or more`）と同じく spec 用の言い換えを通らずにそのまま出る（`board` の箱にアイコンがないため、C4 の形は spec からは起きない）。
 5. **README・スキーマは直さない**。案内の文言は README に引用がなく、部品・spec・設定の形も変わらない。
 6. **golden は変わらない**。配置と描画には触らず、見出しを横切る図の SVG バイト列が main と同一であることを `renderDiagram` の比較で確かめた。
-7. **予算**: `./browser` は 1,110,458 → 1,111,369 バイト（+911。U1 の見込み +0.2KB より多いが、案内文の文字列による）。上限を測った大きさの 64 バイト切り上げ 1,111,424 にした（Q11）。
+7. **予算**: `./browser` は 1,111,448（合流元の main、PR #518 まで。実測）→ 1,112,202 バイト（+754。案内文の文字列による。レビュー前の +911 から、向き判定の共通化と縦の枝の削除で 157 縮めた）。上限を測った大きさの 64 バイト切り上げ 1,112,256 にした（Q11）。`bracket` / `callout` / `branch` の Vite 予算も 145,800 → 146,752 に上げた（実測 146,481 / 146,690 / 146,597 の最大に合わせた切り上げ。esbuild 側は 116,000 のまま足りる）。`Connect`・`Row loop-back`・spec カタログの予算は足りている。
+8. **残した案内の穴（U4・U5 で埋める）**: (a) ラベルつきの C2 再現に U1 の案内どおり `route: 'elbow', bend: 'auto'` を書くと、次は案内のない `label "UDP" overlaps "group title "VPC""` で止まる（ラベルのずらしは U5）。(b) 書いた折れ線が見出しを横切るときは今も `loop-under` の案内が出る（`bend: 'auto'` の案内は U4 の自動化と合わせて見直す）。どちらも U1 では直さず、文言の追加で予算を増やさないことを優先した。

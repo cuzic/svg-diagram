@@ -1,10 +1,14 @@
-// ADR 0088 U1: the check messages that U4/U5 automate away — a straight line across a group
-// title guides to route 'elbow' + bend 'auto' (not loop-under); a label whose gap already
-// leaves room guides to labelAt (not widening). Wording is invented for this ADR.
+// ADR 0088 U1: the check messages that U4/U5 automate away — a straight left/right line across
+// a group title guides to route 'elbow' + bend 'auto' (not loop-under); a label whose boxes are
+// already further apart than the room guides to labelAt (not widening). Wording is invented.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {box, checkDiagram, closeMeasurer, connect, diagram, group, node, row} from '../lib/dsl.ts';
+import {box, bracket, checkDiagram, closeMeasurer, connect, diagram, group, node, row} from '../lib/dsl.ts';
+import {sideOf} from '../lib/connect-rules.ts';
+import type {LaidOutConnect} from '../lib/types/containers.ts';
+import type {CheckRect} from '../lib/types/verdicts.ts';
 import {collectRects} from '../lib/placed-definitions.ts';
+import {endGap} from '../lib/verify-connect-geometry.ts';
 
 test.after(() => closeMeasurer());
 
@@ -32,7 +36,7 @@ test('a straight line across group titles guides to elbow + bend auto, not loop-
   }
 });
 
-test('a vertical line across a group title guides to elbow too', async () => {
+test('a vertical line across a group title keeps the loop guidance (an elbow cannot avoid it)', async () => {
   const d = diagram({theme: 'blue'}).add(
     group([row([box({id: 'a', title: 'A'})])], {title: '上のグループ'}),
     group([row([box({id: 'c', title: 'C'})])], {title: '下のグループ', titleAlign: 'center'}),
@@ -41,8 +45,42 @@ test('a vertical line across a group title guides to elbow too', async () => {
   const {verdict} = await checkDiagram(d);
   const hit = verdict.problems.find(p => p.includes('path overlaps') && p.includes('group title'));
   assert.ok(hit, verdict.problems.join('\n'));
-  assert.ok(hit.includes("route: 'elbow'") && hit.includes("bend: 'auto'"), hit);
-  assert.ok(!hit.includes('loop-under'), hit);
+  assert.ok(hit.includes("route: 'loop-under'"), hit);
+  assert.ok(!hit.includes('routes it around the title'), hit);
+});
+
+test('a written elbow across group titles keeps the loop guidance', async () => {
+  const d = diagram({theme: 'blue'}).add(
+    row([
+      group([node({id: 'a', icon: 'monitor', label: 'A', sub: 'outside'})], {title: 'Outside'}),
+      group([row([
+        node({id: 'b', icon: 'monitor', label: 'B', sub: 'managed'}),
+        group([group([group([node({id: 'c', icon: 'monitor', label: 'C'})], {title: 'Cluster'})], {title: 'Private subnet', dashed: true})], {title: 'VPC'}),
+      ], {cols: [3, 8], gap: 56})], {title: 'Cloud'}),
+    ], {cols: [3, 12], gap: 64}),
+    connect('b:right', 'c:left', {route: 'elbow'}),
+  );
+  const {verdict} = await checkDiagram(d);
+  const hits = verdict.problems.filter(p => p.includes('path overlaps') && p.includes('group title'));
+  assert.ok(hits.length > 0, `an elbow crosses a title:\n${verdict.problems.join('\n')}`);
+  for (const h of hits) {
+    assert.ok(h.includes("route: 'loop-under'"), h);
+    assert.ok(!h.includes('routes it around the title'), h);
+  }
+});
+
+test('a bracket across a group title keeps the loop guidance', async () => {
+  // Left/right refs (the span this draws is the same line): only the annot check keeps the old wording.
+  const d = diagram({theme: 'blue', gap: 0}).add(
+    row([box({id: 'a', title: 'A'}), box({id: 'b', title: 'B'})]),
+    group([box({title: 'X'})], {title: 'A group title long enough to reach across'}),
+    bracket('a:left', 'b:right', {side: 'below'}),
+  );
+  const {verdict} = await checkDiagram(d);
+  const hit = verdict.problems.find(p => p.includes('path overlaps') && p.includes('group title'));
+  assert.ok(hit, verdict.problems.join('\n'));
+  assert.ok(hit.includes("route: 'loop-under'"), hit);
+  assert.ok(!hit.includes('routes it around the title'), hit);
 });
 
 // The C4 repro from the ADR: the label sits at the line's midpoint, which falls on q's cell
@@ -75,6 +113,61 @@ test('a label with a genuinely short gap still guides to widening', async () => 
   const hit = verdict.problems.find(p => p.includes('overlaps its own end'));
   assert.ok(hit, verdict.problems.join('\n'));
   assert.ok(hit.includes('widen the gap'), hit);
+});
+
+test('placed ends (id:side@t) read their sides for the label advice', async () => {
+  const d = diagram({theme: 'blue'}).add(
+    row([
+      node({id: 'p', icon: 'monitor', label: 'P'}),
+      group([node({id: 'q', icon: 'monitor', label: 'Q'})], {title: 'Group'}),
+      node({id: 'r', icon: 'monitor', label: 'R'}),
+      node({id: 's', icon: 'monitor', label: 'S'}),
+    ], {cols: [2, 4, 3, 3], gap: 64}),
+    connect('p:right@0.5', 'q:left@0.5', {label: 'HTTPS'}),
+  );
+  const {verdict} = await checkDiagram(d);
+  const hit = verdict.problems.find(p => p.includes('overlaps its own end'));
+  assert.ok(hit, verdict.problems.join('\n'));
+  assert.ok(hit.includes('labelAt'), hit);
+  assert.ok(!hit.includes('widen'), hit);
+});
+
+test('an end stopped on a frame (via) keeps the widen advice, however far the cells are', async () => {
+  const d = diagram({theme: 'blue'}).add(
+    row([node({id: 'p', icon: 'monitor', label: 'P'}), group([node({id: 'q', icon: 'monitor', label: 'Q'})], {title: 'Group'})], {gap: 120}),
+    connect('p:right', 'q:left', {label: '0123456789', via: {to: 'group'}}),
+  );
+  const {verdict} = await checkDiagram(d);
+  const hit = verdict.problems.find(p => p.includes('overlaps its own end'));
+  assert.ok(hit, verdict.problems.join('\n'));
+  assert.ok(hit.includes('widen the gap'), hit);
+  assert.ok(!hit.includes('labelAt'), hit);
+});
+
+test('overlapping end cells keep the widen advice', async () => {
+  const d = diagram({theme: 'blue'}).add(
+    row([node({id: 'a', icon: 'monitor', label: 'A', span: 6, col: 1}), node({id: 'b', icon: 'monitor', label: 'B', span: 6, col: 4})], {cols: 12}),
+    connect('a:right', 'b:left', {label: '0123456789ABCD'}),
+  );
+  const {verdict} = await checkDiagram(d);
+  const hit = verdict.problems.find(p => p.includes('overlaps its own end'));
+  assert.ok(hit, verdict.problems.join('\n'));
+  assert.ok(hit.includes('widen the gap'), hit);
+  assert.ok(!hit.includes('labelAt'), hit);
+});
+
+test('endGap measures the horizontal cell gap, and only for left/right ends without via', () => {
+  assert.equal(sideOf('p:right@0.5'), 'right');
+  assert.equal(sideOf('q'), 'center');
+  const conn = (o: Partial<LaidOutConnect>): LaidOutConnect => ({fromId: 'a', toId: 'b', fromLabel: 'a:right', toLabel: 'b:left', ...o} as LaidOutConnect);
+  const cell = (id: string, x: number, w: number): CheckRect => ({id, label: id, x, y: 0, w, h: 10});
+  const apart = [cell('a', 0, 100), cell('b', 150, 100)];
+  assert.equal(endGap(conn({}), apart), 50);
+  assert.equal(endGap(conn({fromId: 'b', toId: 'a', fromLabel: 'b:left', toLabel: 'a:right'}), apart), 50);
+  assert.equal(endGap(conn({fromLabel: 'a:bottom', toLabel: 'b:top'}), apart), undefined);
+  assert.equal(endGap(conn({}), [cell('a', 0, 100), cell('b', 50, 100)]), -1);
+  assert.equal(endGap(conn({toVia: {x: 0, y: 0, w: 1, h: 1}}), apart), undefined);
+  assert.equal(endGap(conn({fromId: 'zz'}), apart), undefined);
 });
 
 test('group title rects carry the title mark', async () => {
