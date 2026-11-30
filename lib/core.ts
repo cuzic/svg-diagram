@@ -312,6 +312,16 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
   const {roles} = placed;
   placed.fontScale = fontScale;
   placed.canvasHeight = Math.max(1, placed.canvasHeight);
+  // the retouch pass (ADR 0088 D2): once, on the final geometry, before reveal/findings/verify/emit see the connects;
+  // reached through the connect definition's hook (a figure without the connect band pays nothing: no rect walk, no retouch module)
+  const retouch = connection?.internal ? connection.retouchConnects : undefined;
+  const refreshItems = connection?.internal ? connection.refreshConnectorItems : undefined;
+  if (retouch) {
+    const before = placed.connects;
+    placed.connects = retouch(before, placed.laidOut, collectRectsWith(placed, placedDefinition), roles, placedDefinition);
+    // a switched line's inventory still draws the old path: rebuild the connector tail (band items keep their places)
+    if (refreshItems && placed.connects.some((c, i) => c !== before[i])) placed.inventory = {items: refreshItems(placed.inventory.items, placed.connects, roles.connectLabel)};
+  }
   const revealConnector = connection?.internal ? connection.revealConnector : undefined;
   if (revealConnector) placed.connects = placed.connects.map(connector => atBand(connector, () => {
     if (!authored) return revealConnector(connector, ids);

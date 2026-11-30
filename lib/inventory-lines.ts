@@ -43,19 +43,27 @@ function connectItems(c: LaidOutConnect, owner: string, labelSize: number): Inve
   return items;
 }
 
-export function connectorInventory(connects: readonly LaidOutConnect[], labelSize = CONNECT_LABEL_SIZE): InventoryItem[] {
-  const items: InventoryItem[] = [];
+function connectorOwners(connects: readonly LaidOutConnect[]): string[] {
   const ids = connects.map(c => `${c.fromId}>${c.toId}`);
   // Reserve the original IDs so a generated suffix cannot collide with one.
   const nextIndex = new Map(ids.map(id => [id, 0]));
-  connects.forEach((c, i) => {
-    const id = must(ids[i]);
+  return ids.map(id => {
     let index = must(nextIndex.get(id)), owner = id;
     if (index > 0) {
       do { owner = `${id}[${index++}]`; } while (nextIndex.has(owner));
     }
     nextIndex.set(id, Math.max(1, index));
-    items.push(...connectItems(c, owner, labelSize));
+    return owner;
   });
-  return items;
+}
+
+export function connectorInventory(connects: readonly LaidOutConnect[], labelSize = CONNECT_LABEL_SIZE): InventoryItem[] {
+  const owners = connectorOwners(connects);
+  return connects.flatMap((c, i) => connectItems(c, must(owners[i]), labelSize));
+}
+
+/** After the retouch pass switches a line (ADR 0088 U4): drop the stale connector items and append fresh ones. Band items keep their places; only the connector tail is rebuilt. */
+export function refreshConnectorItems(items: readonly InventoryItem[], connects: readonly LaidOutConnect[], labelSize = CONNECT_LABEL_SIZE): InventoryItem[] {
+  const owners = new Set(connectorOwners(connects));
+  return [...items.filter(item => !owners.has(item.owner)), ...connectorInventory(connects, labelSize)];
 }

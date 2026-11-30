@@ -1318,7 +1318,7 @@ diagram({theme: 'blue', title: 'Web サービスの構成'}).add(
 - **`node()`** = `box({icon, iconAt: 'top', title: label, body: sub, frame: false})`。`size`（16〜96px）でアイコンの大きさ、`frame: true` で箱、`tone` で箱の色。例: `examples/cloud-architecture.ts`。
 - **線は辺を指す**（`connect('a:right', 'b:left')`）。node の左・右・上は**アイコン**に付き、**下（`:bottom`）は名前の下**に付く。辺を書かないと中心同士を結ぶので、枠のない node では線がアイコンを貫く。
 - 境界（VPC・サブネット・ゾーン・リージョン）は `group({title, dashed})` の入れ子。ゾーンを並べるときは `row([group(..), group(..)], {cols: [6, 6]})`。見出しの左にアイコンを付けるときは `icon`（見出しと同じ大きさの正方形。`title` が要る）。枠の線だけ色を変えるときは `stroke: '#7aa116'`（塗り・線幅・破線・見出しの色は `tone` のまま。暗い配色の色も書くときは `{light, dark}`）。どちらも `frame: false` とは併用不可。PowerPoint では枠の色は出るが、見出しのアイコンは出ない（箱のアイコンと同じく、後でまとめて対応）。
-- 曲がる線が枠の見出しや隣の node にかかると、`build` が理由つきで止まる。`route: 'elbow'` の `bend`（0〜1）で曲がる位置をずらす。
+- 左右の直線が枠の見出しを横切ると、空いている曲がり位置があれば自動で折れ線になる（曲がりきれなければ今までどおり理由つきで止まる。`route` を書いた線・`branch()`・`via`・上下の線は対象外）。見出し以外の箱や node にかかると、`build` が理由つきで止まる。`route: 'elbow'` の `bend`（0〜1）で曲がる位置をずらす。
 - PNG のプレビュー（既定の resvg）でも、曲がる線の矢じりは線の向きに合う（resvg は `orient="auto-start-reverse"` の終端マーカーを曲がり角で横に向けるので、描くときだけ `auto` のマーカーと、始端用の 180° 回した複製に置き換える。SVG 自体は変えない）。
 
 #### アイコンの入手: 汎用は Iconify、公式は `add-pack`

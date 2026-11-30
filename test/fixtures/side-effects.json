@@ -25,7 +25,6 @@
   "lib/fit-width.ts": {"count": 2, "reason": "Builds the width search grid and checks its starting width."},
   "lib/font-metrics.ts": {"count": 3, "reason": "Loads HarfBuzz through a top-level await."},
   "lib/icons.ts": {"count": 1, "reason": "Builds the emoji icon metadata."},
-  "lib/layout-connect.ts": {"count": 2, "reason": "Samples and sorts connector label positions."},
   "lib/markdown-it.ts": {"count": 3, "reason": "Resolves the render worker's URL at module initialization."},
   "lib/parts.ts": {"count": 5, "reason": "Builds shared part descriptors with pure partStep calls."},
   "lib/pptx/zip.ts": {"count": 1, "reason": "Fills the CRC lookup table in an immediately invoked function."},

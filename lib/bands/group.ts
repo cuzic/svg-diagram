@@ -19,6 +19,7 @@ export const groupDefinition: BandDef<GroupBand, LaidOutGroup> = {
   type: 'group',
   selfDimming: true,
   strokeEnv: (tones, bands) => toneEnvWithGroups(tones, bands),
+  connectFrame: laid => laid.frame !== false ? {x: laid.x, y: laid.y, w: laid.w, h: laid.h} : null,
   mapLoopBackChildren(data, expand) { data.children = expand(data.children); },
   inventory: groupItems,
   title: data => data.title ? [1, data.title] : undefined,
