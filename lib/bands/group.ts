@@ -2,9 +2,11 @@ import {layoutBoxLike} from '../layout-box-like.ts';
 import {groupItems} from '../inventory-boxes.ts';
 import {frameLayoutFindings} from '../layout-metrics.ts';
 import {stampProblems} from '../verify-box-like.ts';
-import {band, DEF} from '../band-def.ts';
+import {band, DEF, walkDefinedBands} from '../band-def.ts';
 import type {BandDef, WithBandDef} from '../band-def.ts';
 import {group as buildGroup} from '../dsl/group.ts';
+import {resolveGroupFrameStyle} from '../frame-styles.ts';
+import type {FrameStyles} from '../types/containers.ts';
 import {toneEnvWithGroups} from '../group-strokes.ts';
 import {renderGroup} from '../emit-group.ts';
 import {layoutGroup} from '../layout-group.ts';
@@ -19,6 +21,9 @@ export const groupDefinition: BandDef<GroupBand, LaidOutGroup> = {
   type: 'group',
   selfDimming: true,
   strokeEnv: (tones, bands) => toneEnvWithGroups(tones, bands),
+  resolveFrameStyles: (bands, styles) => {
+    for (const b of walkDefinedBands(bands)) if (b.type === 'group' && (b as GroupBand).frameStyle !== undefined) resolveGroupFrameStyle(b as GroupBand, styles as FrameStyles | undefined);
+  },
   mapLoopBackChildren(data, expand) { data.children = expand(data.children); },
   inventory: groupItems,
   title: data => data.title ? [1, data.title] : undefined,

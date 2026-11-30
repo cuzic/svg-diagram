@@ -1,6 +1,7 @@
 // diagram() and the pure preparation the renderers share.
 // Split from render.ts (which reads files and the slide budget) so the browser entry (lib/web.ts) draws a figure without any of that.
 import {mapOf, checkTones, NO_TONES, THEMES, SLIDE_CANVAS, checkMinText} from '../tokens.ts';
+import {checkFrameStyles} from '../frame-styles.ts';
 import type {ConnectOpts} from '../types/containers.ts';
 import type {BandInput, Diagram, DiagramData, DiagramOpts, Theme, Medium} from '../types/core.ts';
 import type {DiagramInput} from '../strict.ts';
@@ -65,6 +66,7 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
     keepWords: opts.keepWords,
     ...(opts.density === undefined ? {} : {density: opts.density}),
     tones: opts.tones === undefined ? undefined : checkTones(opts.tones, 'diagram({tones})'),
+    frameStyles: opts.frameStyles === undefined ? undefined : checkFrameStyles(opts.frameStyles, 'diagram({frameStyles})'),
     legend: opts.legend, legendLabels: opts.legendLabels, // legend: 'auto' adds entries for every notation used but not listed
     width: opts.width === 'fit' ? 940 : opts.width ?? canvas?.width ?? 940,
     ...(opts.width === 'fit' ? {fitWidth: true} : {}),

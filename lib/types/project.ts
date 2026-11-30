@@ -1,5 +1,6 @@
 // Types: project config, svg diff, documents.
 import type {ToneOverrides} from '../tokens.ts';
+import type {FrameStyles} from './containers.ts';
 import type {FontFamily, NotationKey, RuleId} from './core.ts';
 
 /** .svg-diagram.json (+ `_file`, the path it was read from). */
@@ -14,6 +15,8 @@ export interface Config {
   legendLabels?: Partial<Record<NotationKey, string>>;
   /** Tone colours for every diagram, e.g. {"accent": {"fill": "#e6d3bd", "dark": {"fill": "#4a3a28"}}} (a diagram's own `tones` win per colour). */
   tones?: ToneOverrides;
+  /** Named group frames for every diagram, e.g. {"private-subnet": {"stroke": "#00a4a6"}} (a diagram's own `frameStyles` win per name). */
+  frameStyles?: FrameStyles;
   /** The default for every diagram's `wrap` (a diagram's own wins): 'phrase' | 'char' | 'bunsetsu' | 'bunsetsu-soft'. */
   wrap?: 'phrase' | 'char' | 'bunsetsu' | 'bunsetsu-soft';
   /** The default for every diagram's `keepWords` (a diagram's own wins): never break a katakana word across lines. */

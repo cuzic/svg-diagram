@@ -316,7 +316,7 @@ export async function prepareLegacyDiagramWithCore(d: DiagramData, options: Lega
       if (existing) existing.items.push(...automatic.items);
       else source.push(withSource(automatic, sourceOf(d)));
     },
-    density: d.density, tones: d.tones, wrap: d.wrap, keepWords: d.keepWords, today: d.today,
+    density: d.density, tones: d.tones, frameStyles: d.frameStyles, wrap: d.wrap, keepWords: d.keepWords, today: d.today,
     title: d.title, desc: d.desc ? oneLine(d.desc) : undefined,
     formatDescription: d.status === undefined ? undefined : text => `(${statusText(d)})${text ? ` ${text}` : ''}`,
     revealAnchorSlots: data => data.type === 'row' || data.type === 'grouprow' ? rowSlotStages(data) : [],
