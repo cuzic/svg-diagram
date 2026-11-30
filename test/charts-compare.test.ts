@@ -259,16 +259,29 @@ test('compare(): highlight frames the column like harvey and pins a 推奨 badge
   const plain = layoutCompare(resolveCompare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]]), geom);
   const hl = layoutCompare(resolveCompare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]], {highlight: ['Y']}), geom);
   const bodyT = (part: typeof plain) => Math.min(...part.items.flatMap(i => i.k === 'path' && !i.dash ? [...i.d.matchAll(/^M([\d.]+),([\d.]+) L([\d.]+),([\d.]+)$/g)].filter(m => m[2] === m[4] && Number(m[3]) - Number(m[1]) > 700).map(m => Number(m[2])) : []));
-  assert.equal(bodyT(hl) - bodyT(plain), 18, 'the header grows by one line');
+  assert.equal(bodyT(hl) - bodyT(plain), 22, 'the header grows by one line plus the badge gaps');
   const gpill = hl.items.find((i): i is Extract<typeof i, {k: 'path'}> => i.k === 'path' && i.d.includes('A'))!;
   const pillTop = Number(gpill.d.match(/^M[\d.]+,([\d.]+)/)![1]);
   const pillBottom = Number(gpill.d.match(/A[\d.]+,[\d.]+ 0 0 1 [\d.]+,([\d.]+)H/)![1]);
-  assert.ok(Math.abs(pillTop - (bodyT(hl) - 16)) <= 0.5, 'pill clears the names above');
+  assert.ok(Math.abs(pillTop - (bodyT(hl) - 20)) <= 0.5, 'pill clears the names above');
   assert.ok(Math.abs(pillBottom - (bodyT(hl) - 2)) <= 0.5, 'pill clears the body rule below');
   const badgeTx = hl.items.find((i): i is Extract<typeof i, {k: 'text'}> => i.k === 'text' && i.s === '推奨')!;
   const nameY = hl.items.find((i): i is Extract<typeof i, {k: 'text'}> => i.k === 'text' && i.s === 'Y')!;
   assert.ok(Math.abs(badgeTx.x - nameY.x) <= 0.5, 'badge centres on the column');
   assert.ok(!('op' in gpill), 'pill stays opaque');
+  // the label's text box stays inside the pill: the unmeasured model of lib/font-box.ts (0.88/0.24em covers
+  // CJK ink and Latin descenders; the hExtents/win ascent is a line-box maximum no pill holds)
+  const ascent = Math.round(geom.size * 0.88), descent = Math.round(geom.size * 0.24);
+  const boxInPill = (part: typeof hl, label: string) => {
+    const tx = part.items.find((i): i is Extract<typeof i, {k: 'text'}> => i.k === 'text' && i.s === label)!;
+    const pl = part.items.find((i): i is Extract<typeof i, {k: 'path'}> => i.k === 'path' && i.d.includes('A'))!;
+    const top = Number(pl.d.match(/^M[\d.]+,([\d.]+)/)![1]);
+    const bottom = Number(pl.d.match(/A[\d.]+,[\d.]+ 0 0 1 [\d.]+,([\d.]+)H/)![1]);
+    assert.ok(tx.y - ascent >= top - 0.5, `${label}: text box top stays in the pill`);
+    assert.ok(tx.y + descent <= bottom + 0.5, `${label}: text box bottom stays in the pill`);
+  };
+  boxInPill(hl, '推奨');
+  boxInPill(layoutCompare(resolveCompare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]], {highlight: ['Y'], highlightLabel: 'Typing'}), geom), 'Typing');
   const headY = (part: typeof plain) => part.items.find((i): i is Extract<typeof i, {k: 'text'}> => i.k === 'text' && i.s === 'Y')!.y;
   assert.equal(headY(hl), headY(plain), 'column names keep their baselines');
   assert.ok(compareTexts(resolveCompare(['r'], ['X'], [[['○', 'a']]], {highlight: ['X']})).some(([t, w]) => t === '推奨' && w === 700));
@@ -278,6 +291,9 @@ test('compare(): highlight frames the column like harvey and pins a 推奨 badge
   assert.equal(
     compareAlt(resolveCompare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]], {highlight: ['X', 'Y'], highlightLabel: 'Best'})),
     '比較表: r: X ○ a、Y × b（Best: X、Y）');
+  assert.equal(
+    compareAlt(resolveCompare(['r'], ['X', 'Y'], [[['○', 'a'], ['×', 'b']]], {highlight: ['Y', 'X', 'Y']})),
+    '比較表: r: X ○ a、Y × b（推奨: X、Y）');
 });
 
 test('compare(): highlightLabel replaces the badge; bad labels and columns are refused (ADR 0088 U7)', async () => {

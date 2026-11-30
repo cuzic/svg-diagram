@@ -56,7 +56,7 @@ export function layoutRatingTable<T>(t: RatingTable<T>, look: RatingLook<T>, g: 
   }));
   const badge = t.badge;
   const headH0 = Math.max(corner.length, ...heads.map(l => l.length)) * lh + 12;
-  const headH = headH0 + (badge === undefined ? 0 : lh);
+  const headH = headH0 + (badge === undefined ? 0 : lh + 4);
   const rowH = t.rows.map((_r, i) => Math.max(look.ratingH, Math.max(must(names[i]).length, ...must(notes[i]).map(l => l.length)) * lh + (t.ruled ? 16 : 10)));
   const bodyT = g.y + headH, bodyB = bodyT + rowH.reduce((a, b) => a + b, 0), footH = look.foot?.h ?? 0;
   c.h = g.height ?? headH + (bodyB - bodyT) + (look.foot ? footH + 8 : 0);
@@ -75,7 +75,7 @@ export function layoutRatingTable<T>(t: RatingTable<T>, look: RatingLook<T>, g: 
       if (!highlight.includes(k)) return;
       const w = c.tw(badge, true) + 16;
       if (w > colW - 16) fail(who, 'highlightLabel が列の幅に入らない。短くする');
-      const h = lh - 4, x = left + (j + 0.5) * colW - w / 2, y = g.y + headH0 + 2, r = h / 2;
+      const h = lh, x = left + (j + 0.5) * colW - w / 2, y = g.y + headH0 + 2, r = h / 2;
       c.path(`M${r1(x + r)},${r1(y)}H${r1(x + w - r)}A${r1(r)},${r1(r)} 0 0 1 ${r1(x + w)},${r1(y + r)}A${r1(r)},${r1(r)} 0 0 1 ${r1(x + w - r)},${r1(y + h)}H${r1(x + r)}A${r1(r)},${r1(r)} 0 0 1 ${r1(x)},${r1(y + h - r)}A${r1(r)},${r1(r)} 0 0 1 ${r1(x + r)},${r1(y)}Z`, {fill: 'accent'});
       c.text(badge, left + (j + 0.5) * colW, c.mid(y + h / 2), 'middle', 'bg', {bold: true});
     });
