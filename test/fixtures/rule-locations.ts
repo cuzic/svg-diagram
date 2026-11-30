@@ -95,6 +95,9 @@ export function ruleLocationFixtures(): Case[] {
   add(['legend-incomplete'], [
     box({title: '新規', tone: 'new'}), legend([{tone: 'danger', label: '注意'}]),
   ], {legend: undefined});
+  add(['legend-swatch-identical'], [
+    box({title: '本文'}), legend([{tone: 'new', label: 'A'}, {tone: 'accent', label: 'B'}]),
+  ], {legend: undefined});
   add(['a11y-no-title', 'bars-values-hidden', 'bars-thin-bar'], [
     bars([{label: 'a', value: 0.5}, {label: 'b', value: 100}], {dir: 'v', labels: 'none', axis: false, height: 60}),
   ], {title: undefined});

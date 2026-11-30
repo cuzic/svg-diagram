@@ -61,6 +61,6 @@ export function documentFindings(diagram: LaidOutDiagram, stage?: number): Findi
 }
 
 export function documentAcceptHint(rule: string): string | undefined {
-  const documented = ['doc-width', 'glyph-missing', 'density', 'a11y-no-title', 'slide-min-text', 'slide-canvas-overflow'];
+  const documented = ['doc-width', 'glyph-missing', 'density', 'a11y-no-title', 'slide-min-text', 'slide-canvas-overflow', 'legend-swatch-identical'];
   return documented.includes(rule) ? findingAcceptanceHint(rule) : undefined;
 }

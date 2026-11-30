@@ -1534,7 +1534,8 @@ try {
     // 119700 -> 119800 (measured 119706): the shared rule catalog grows (ADR 0086's bpmn-deprecated)
     // 119800 -> 120700 (measured 120696): text-narrow-wrap (narrow-wrap-findings.ts) joins the spec findings; its Japanese message is escaped in the bundle
     // (measured 120812, ADR 0088 U2)
-    assert.ok(bytes <= 120832, `${label}: ${bytes} bytes exceeds 120832`);
+    // 120832 -> 120896 (measured 120838): the legend identical-swatch check (verify-legend-swatch.ts) joins the spec findings (ADR 0088 U6)
+    assert.ok(bytes <= 120896, `${label}: ${bytes} bytes exceeds 120896`);
     console.log(`${label}: ${bytes} bytes`);
   }
 
