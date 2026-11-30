@@ -77,10 +77,29 @@ test('compare(): a note-only cell wraps at the full cell width (ADR 0088 U3)', (
   const note = 'ab cd ef gh ij kl mn op qr st uv wx yz 0123456789 AB'; // 52 chars: 2 lines rated, 1 line full-width
   const rated = layoutCompare(resolveCompare(['r'], ['X'], [[['○', note]]]), geom);
   const plain = layoutCompare(resolveCompare(['r'], ['X'], [[['-', note]]]), geom);
-  const linesOf = (part: typeof rated) => part.items.filter(i => i.k === 'text' && i.anchor === 'start' && i.s !== 'r').length;
-  assert.ok(linesOf(plain) < linesOf(rated), 'full width fits more per line');
+  const linesOf = (part: typeof rated) => part.items.filter((i): i is Extract<typeof i, {k: 'text'}> => i.k === 'text' && i.anchor === 'start' && i.s !== 'r');
+  assert.ok(linesOf(plain).length < linesOf(rated).length, 'full width fits more per line');
   assert.equal(rated.items.filter(i => i.k === 'path' && i.dash).length, 1);
   assert.equal(plain.items.filter(i => i.k === 'path' && i.dash).length, 0);
+  // pin the geometry with single-letter words (a break every 16px, so any wider wrap moves them)
+  const fine = {...geom, widthOf: ((s: string) => [...s].length * 8) as unknown as ChartGeom['widthOf']};
+  const salad = layoutCompare(resolveCompare(['r'], ['X', 'Y'], [[['-', 'a '.repeat(40).trim()], null]]), fine);
+  const segs = (part: typeof rated) => part.items.flatMap(i => i.k === 'path' && !i.dash ? [...i.d.matchAll(/^M([\d.]+),([\d.]+) L([\d.]+),([\d.]+)$/g)].map(m => m.slice(1).map(Number) as [number, number, number, number]) : []);
+  const rules = segs(salad).filter(([x1, , x2]) => x1 === x2).map(([x]) => x as number).sort((a, b) => a - b);
+  const colW = rules[1]! - rules[0]!;
+  const wide = (s: string) => fine.widthOf(s, 14, 400, 'sans' as never);
+  const ls = linesOf(salad);
+  assert.deepEqual(ls.map(l => l.s), ['a '.repeat(23).trim(), 'a '.repeat(17).trim()]);
+  for (const l of ls) {
+    assert.ok(Math.abs(l.x - (rules[0]! + 8)) <= 0.5, `line starts at the column padding: ${l.x}`);
+    assert.ok(wide(l.s) <= colW - 16 + 0.5, 'line fits the full width');
+    assert.equal(l.fill, 'text');
+  }
+  // first and last baselines are symmetric about the row centre, like a rated note
+  const horizontals = segs(salad).filter(([, y1, , y2]) => y1 === y2).map(([, y]) => y as number).sort((a, b) => a - b);
+  const top = horizontals[0]!, bottom = horizontals[horizontals.length - 1]!;
+  const first = ls[0]!, last = ls[ls.length - 1]!;
+  assert.ok(Math.abs((first.y + last.y) / 2 - first.size * 0.36 - (top + bottom) / 2) <= 1, 'first and last baselines are symmetric about the row centre');
 });
 
 test("compare(): a note-only cell has no mark in the description or the measured texts (ADR 0088 U3)", () => {
@@ -94,9 +113,16 @@ test('compare(): ragged tables, bad marks and tables that cannot fit are refused
   assert.throws(() => compare(['a', 'b'], ['x'], [[['○', 'n']]]), /needs 2 rows/);
   assert.throws(() => compare(['a'], ['x', 'y'], [[['○', 'n']]]), /needs 2 cells/);
   assert.throws(() => compare(['a'], ['x'], [[['?' as never, 'n']]]), /compare\(\).*has mark "\?"/);
+  assert.throws(() => compare(['a'], ['x'], [[['?' as never, 'n']]]), (e: Error) => !e.message.includes("['-', note]"));
   assert.throws(() => compare(['a'], ['x'], [[['' as never, 'n']]]), /has no mark/);
+  assert.throws(() => compare(['a'], ['x'], [[['' as never, 'n']]]), /\['-', note\] for a note with no mark/);
+  assert.throws(() => compare(['a'], ['x'], [[[null as never, 'n']]]), /\['-', note\] for a note with no mark/);
+  assert.throws(() => compare(['a'], ['x'], [[['—' as never, 'n']]]), /\['-', note\] for a note with no mark/);
+  assert.throws(() => compare(['a'], ['x'], [[['ー' as never, 'n']]]), /\['-', note\] for a note with no mark/);
   assert.throws(() => compare(['a'], ['x'], [[['○', '']]]), /note/);
   assert.throws(() => compare(['a'], ['x'], [[['-', '']]]), /説明が空。未評価なら null/);
+  assert.throws(() => compare(['a'], ['x'], [[['-', '  ']]]), /説明が空。未評価なら null/);
+  assert.throws(() => compare(['a'], ['x'], [[['-', 3 as never]]]), /must be a non-empty string/);
   assert.throws(() => compare(['a'], ['x'], [['○' as never]]), /\[mark, note\]/);
   assert.throws(() => compare(['a', 'a'], ['x'], [[null], [null]]), /unique/);
   await assert.rejects(chartOf(compare(['a'], ['1', '2', '3', '4', '5', '6'], [[null, null, null, null, null, null]], {width: 300})), /do not fit/);

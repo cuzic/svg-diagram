@@ -33,9 +33,9 @@ export function resolveCompare(rows: readonly string[], cols: readonly string[],
       if (cell === null) return null;
       const where = `"${rows[i]}" / "${cols[j]}"`;
       if (!Array.isArray(cell) || cell.length !== 2) fail('compare', `${where} must be [mark, note] or null (a table of marks alone is matrix())`);
-      const [m, note] = cell as readonly [MatrixMark | '-', string];
+      const [m, note] = cell as readonly [MatrixMark | '-' | null, string];
       if (m === '-') {
-        if (note === '') fail('compare', `${where} の説明が空。未評価なら null`);
+        if (typeof note === 'string' && !note.trim()) fail('compare', `${where} の説明が空。未評価なら null`);
         return {mark: null, note: checkText('compare', `the note of ${where}`, note)};
       }
       return {mark: markIn(m, where), note: checkText('compare', `the note of ${where}`, note)};
@@ -43,11 +43,15 @@ export function resolveCompare(rows: readonly string[], cols: readonly string[],
   });
   return {rows: [...rows], cols: [...cols], cells: grid, corner: opts.corner ?? ''};
 }
-function markIn(m: MatrixMark, where: string): CellMark {
+function markIn(m: MatrixMark | null, where: string): CellMark {
+  // Marks that mean "no mark" get the note-only form; anything else keeps markOf's message.
+  const seen = JSON.stringify(m);
+  if (m === null || seen === '"—"' || seen === '"ー"') return fail('compare', `${where} has mark ${seen} (use ◎ ○ △ × or best / ok / mid / ng; ['-', note] for a note with no mark)`);
+  const rated: MatrixMark = m;
   const mark = (() => {
-    try { return markOf(m, where); } catch (e) { return fail('compare', (e as Error).message.replace(/^matrix\(\):\s*/, '')); }
+    try { return markOf(rated, where); } catch (e) { return fail('compare', (e as Error).message.replace(/^matrix\(\):\s*/, '')); }
   })();
-  return mark ?? fail('compare', `${where} has no mark (use ◎ ○ △ × or best / ok / mid / ng; null for a cell that is not rated)`);
+  return mark ?? fail('compare', `${where} has no mark (use ◎ ○ △ × or best / ok / mid / ng; ['-', note] for a note with no mark; null for a cell that is not rated)`);
 }
 
 export function compareAlt(s: CompareSpec): string {
