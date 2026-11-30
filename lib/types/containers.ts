@@ -4,7 +4,7 @@ import type {IconName} from '../icons.ts';
 import type {Align, Arrow, DiagramStatus, ArrowWeight, Bend, Dimmed, EmphasisTone, LineStyle, PlainColorKey, Point, Rect, RevealOpts, Route, TextTone, Theme} from './core.ts';
 import type {CauseRole} from './diagrams.ts';
 import type {Band} from './index.ts';
-import type {BoxBand, BoxTone, LaidOutBox, RichSpans, RichText} from './text-bands.ts';
+import type {BoxBand, BoxTone, CaptionTitleIcon, LaidOutBox, RichSpans, RichText} from './text-bands.ts';
 
 /** A group frame's outline colour: one #rrggbb, or a light/dark pair (ADR 0088 D1). */
 export type GroupStroke = string | {light: string; dark: string};
@@ -296,7 +296,7 @@ export interface ConnectBand {
 /** branch() target: connect() options plus the target ref. */
 export interface BranchTarget extends ConnectOpts {to: string}
 /** The frame of a group; its children are laid out as separate bands after it. */
-export interface LaidOutGroup extends Rect, Dimmed {type: 'group'; tone: BoxTone; dashed?: boolean; frame?: false; /** group({stroke}): the frame's outline colour (the light #rrggbb; the dark side repaints it). */ stroke?: string; stamp?: string; stampW?: number; stampLines?: string[]; stampH?: number; stampOver?: {width: number; avail: number; lines: number}; id?: string; reveal?: number; /** How many of the bands after it are its title and contents (ADR 0054 D5: the PowerPoint export groups them with the frame). */ span?: number; /** Its title's plain text, when it has one (the group's name in the PowerPoint export). */ title?: string}
+export interface LaidOutGroup extends Rect, Dimmed {type: 'group'; tone: BoxTone; dashed?: boolean; frame?: false; /** group({stroke}): the frame's outline colour (the light #rrggbb; the dark side repaints it). */ stroke?: string; /** group({icon}) titles only: the icon's glyph and geometry (the same object the title caption carries for HTML fallback detection). Set by layoutGroup, drawn by renderGroup. */ titleIcon?: CaptionTitleIcon; stamp?: string; stampW?: number; stampLines?: string[]; stampH?: number; stampOver?: {width: number; avail: number; lines: number}; id?: string; reveal?: number; /** How many of the bands after it are its title and contents (ADR 0054 D5: the PowerPoint export groups them with the frame). */ span?: number; /** Its title's plain text, when it has one (the group's name in the PowerPoint export). */ title?: string}
 export interface LaidOutLegendItem extends LegendItem {textW: number; w: number; x: number; y: number; /** a `role` item's box, resolved by layout */ swatch?: {tone: EmphasisTone; double?: boolean; hex?: boolean; dashed?: boolean}}
 export interface LaidOutLegend extends Rect {type: 'legend'; items: LaidOutLegendItem[]}
 export interface RowArrow {x1: number; y1: number; x2: number; y2: number}

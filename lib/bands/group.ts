@@ -5,6 +5,7 @@ import {stampProblems} from '../verify-box-like.ts';
 import {band, DEF} from '../band-def.ts';
 import type {BandDef, WithBandDef} from '../band-def.ts';
 import {group as buildGroup} from '../dsl/group.ts';
+import {toneEnvWithGroups} from '../group-strokes.ts';
 import {renderGroup} from '../emit-group.ts';
 import {layoutGroup} from '../layout-group.ts';
 import {groupTitleBand} from '../layout-util.ts';
@@ -17,6 +18,7 @@ type SelectedBand = Band & {readonly [DEF]: object};
 export const groupDefinition: BandDef<GroupBand, LaidOutGroup> = {
   type: 'group',
   selfDimming: true,
+  strokeEnv: (tones, bands) => toneEnvWithGroups(tones, bands),
   mapLoopBackChildren(data, expand) { data.children = expand(data.children); },
   inventory: groupItems,
   title: data => data.title ? [1, data.title] : undefined,

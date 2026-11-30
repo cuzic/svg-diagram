@@ -175,8 +175,8 @@ export interface WrappedRun extends TextRun {
   /** Set only when a `fit` run was drawn smaller than asked: the size it was asked for (`size` is what it is drawn at). */
   shrunkFrom?: number;
 }
-/** A group title's icon (group({icon})): the glyph and where the layout put it (left of the title's first line). */
-export interface CaptionTitleIcon {name: string; glyph: IconGlyph; x: number; y: number; size: number}
+/** A group title's icon (group({icon})): the glyph, where the layout put it (left of the title's first line), and the title's resolved ink. */
+export interface CaptionTitleIcon {name: string; glyph: IconGlyph; x: number; y: number; size: number; tone: TextTone}
 export interface LaidOutCaption extends CaptionBand, Rect, Dimmed {
   wrappedRuns: WrappedRun[];
   tagBox?: Rect;

@@ -4,7 +4,7 @@
 import {textWidth} from './atoms.ts';
 import {wrapAtoms, wrapText} from './wrap.ts';
 import type {GroupBand, RowBand, GridBand} from './types/containers.ts';
-import type {Roles, WidthOf, Rect} from './types/core.ts';
+import type {Roles, TextTone, WidthOf, Rect} from './types/core.ts';
 import type {CaptionBand} from './types/text-bands.ts';
 
 /** The chip that names a swimlane boundary: one line of `note` text, 3px above and below. */
@@ -96,9 +96,11 @@ export const stampTooWideMessage = (text: string, avail: number, over: {width: n
     : `stamp「${text}」が 2 行に収まらない(折り返すと ${over.lines} 行になる。枠の幅は ${Math.round(avail + 16)}px)。stamp を短くするか、枠を広げる(span / flex / width)`;
 export const LEGEND_SWATCH_W = 36, LEGEND_ITEM_GAP = 28, LEGEND_ROW_H = 24;
 
+/** The ink a group title (and its icon) is drawn in: the written titleTone, else accent for an accent frame, else the text colour. */
+const groupTitleTone = (band: Pick<GroupBand, 'tone' | 'titleTone'>): TextTone => band.titleTone ?? (band.tone === 'accent' ? 'accent' : 'text');
 // group() title is laid out as a left-aligned bold caption inside the frame.
 export function groupTitleBand(band: GroupBand): CaptionBand {
-  return {type: 'caption', text: band.title as string, ...(band.spans?.title ? {spans: {text: band.spans.title}} : {}), align: band.titleAlign ?? 'left', role: 'title', bold: true, tone: band.titleTone ?? (band.tone === 'accent' ? 'accent' : 'text'), mono: false};
+  return {type: 'caption', text: band.title as string, ...(band.spans?.title ? {spans: {text: band.spans.title}} : {}), align: band.titleAlign ?? 'left', role: 'title', bold: true, tone: groupTitleTone(band), mono: false};
 }
 
 type SlotSizing = {span?: number; col?: number};

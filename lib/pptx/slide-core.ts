@@ -10,8 +10,8 @@ import {connectorXml, freeformXml, type Glue} from './connectors.ts';
 import type {BandXml, Ctx, PlanSpan, PptxSpans} from './adapter.ts';
 import type {LaidOutBand} from '../types/index.ts';
 import type {SlidePlan} from './package.ts';
-import {PALETTE, mapOf, paintOf} from '../tokens.ts';
-import {toneEnvWithGroups} from '../group-strokes.ts';
+import {PALETTE, mapOf, paintOf, toneEnv} from '../tokens.ts';
+import {strokeEnvDefOf} from '../band-def.ts';
 
 // The font measured by the project and written here must match (ADR 0027); BIZ UDPGothic is the PPTX default.
 const DEFAULT_FONT = 'BIZ UDPGothic';
@@ -77,7 +77,7 @@ function bandsXml(ctx: Ctx, from: number, to: number, bandXml: BandXml<LaidOutBa
 export function planSlideWith(ld: LaidOutDiagram, fonts: Fonts, bandXml: BandXml<LaidOutBand>, {title = '', desc = '', stage, spans = {}}: {title?: string; desc?: string; stage?: number; spans?: PptxSpans} = {}): SlidePlan {
   let last = 1;
   // the tone overrides are resolved here, from the diagram itself: the native shapes draw them as the svg does (ADR 0031 §2)
-  const ctx: Ctx = {ld, tones: toneEnvWithGroups(ld.tones, ld.bands), fonts, stage, next: () => ++last, glue: new Map(), pictures: [], count: new Map()};
+  const ctx: Ctx = {ld, tones: strokeEnvDefOf(ld.bands)?.strokeEnv?.(ld.tones, ld.bands) ?? toneEnv(ld.tones), fonts, stage, next: () => ++last, glue: new Map(), pictures: [], count: new Map()};
   const shapes = bandsXml(ctx, 0, ld.laidOut.length, bandXml, spans);
   const lines = ld.connects.map(c => connectXml(c, ctx)); // after the shapes, so they sit on top as in the svg
   const labels = ld.connects.map(c => labelXml(c, ctx));

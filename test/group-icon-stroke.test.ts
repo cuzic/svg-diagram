@@ -8,7 +8,9 @@ import {execFileSync} from 'node:child_process';
 import {box, checkDiagram, closeMeasurer, connect, diagram, group, renderDiagram, row} from '../lib/dsl.ts';
 import {box as selectedBox} from '../lib/bands/box.ts';
 import {group as selectedGroup} from '../lib/bands/group.ts';
-import {collectGroupStrokes, toneEnvWithGroups} from '../lib/group-strokes.ts';
+import {strokeEnvDefOf} from '../lib/band-def.ts';
+import {groupBand} from '../lib/dsl/group.ts';
+import {collectGroupStrokes, toneEnvWithGroups, toneEnvWithStrokes} from '../lib/group-strokes.ts';
 import {NO_TONES, toneEnv} from '../lib/tokens.ts';
 import type {LaidOutBox, LaidOutCaption} from '../lib/types/text-bands.ts';
 import type {LaidOutGroup} from '../lib/types/containers.ts';
@@ -88,6 +90,29 @@ test('toneEnvWithGroups: strokes join the env, nested groups included; without a
   ]), /two dark colours/);
 });
 
+test('groupBand: the internal core builds like group() but resolves no glyph', () => {
+  const b = groupBand([box({title: 'x'})], {title: 'Cloud', tone: 'accent', stroke: '#7aa116'});
+  assert.equal(b.type, 'group');
+  assert.equal(b.title, 'Cloud');
+  assert.equal(b.stroke, '#7aa116');
+  assert.equal(b.iconGlyph, undefined);
+  assert.equal(group([box({title: 'x'})], {title: 'Cloud', tone: 'accent', stroke: '#7aa116'}).title, b.title);
+  assert.throws(() => groupBand([box({title: 'x'})], {title: 'Cloud', icon: 'monitor'}), /groupBand\(\): icon "monitor" needs group\(\)/);
+  assert.throws(() => groupBand([box({title: 'x'})], {frame: false, stroke: '#7aa116'}), /frame: false.*takes no title, tone, dashed, icon or stroke/);
+  assert.throws(() => groupBand([box({title: 'x'})], {title: 'Cloud', stroke: 'accent'}), /must be '#rrggbb' or \{light, dark\}/);
+});
+
+test('strokeEnvDefOf finds the group definition; toneEnvWithStrokes merges a collected list', () => {
+  const bands = [selectedGroup([selectedBox({title: 'a'})], {title: 'First', stroke: {light: '#7aa116', dark: '#9bc53d'}})];
+  assert.equal(strokeEnvDefOf(bands)?.type, 'group');
+  assert.equal(strokeEnvDefOf([selectedBox({title: 'a'})]), undefined);
+  const strokes = collectGroupStrokes(bands);
+  const env = toneEnvWithStrokes(toneEnv(undefined), strokes);
+  assert.deepEqual({...env.pairs}, {'#7aa116': '#9bc53d'});
+  assert.deepEqual([...env.colors], ['#7aa116', '#9bc53d']);
+  assert.equal(toneEnvWithStrokes(NO_TONES, []), NO_TONES);
+});
+
 test('lint-svg: a group stroke is not off-token in the diagram that declares it', async () => {
   const d = diagram({theme: 'blue'}).add(group([box({title: 'Cache'})], {title: 'Outside', stroke: '#7aa116'}));
   const {svg} = await renderDiagram(d, {name: 'd.svg', budget: 'cacheOnly'});
@@ -145,6 +170,13 @@ test('a11y-nontext-contrast covers group strokes, in the dark paint too, and ski
     group([box({title: 'Cache'})], {id: 'frame', title: 'Outside', stroke: '#f0f0f0'}),
   );
   assert.deepEqual(await findings(dim), []);
+  // the frame is judged against its own fill too, like a box: 3.45:1 on white but 2.80:1 on the accent fill warns
+  const onAccent = diagram({theme: 'blue'}).add(group([box({title: 'Cache'})], {title: 'Outside', tone: 'accent', stroke: '#8a8a8a'}));
+  const accentHit = await findings(onAccent);
+  assert.equal(accentHit.length, 1);
+  assert.match(accentHit[0]!.message, /2\.8:1/);
+  const onPlain = diagram({theme: 'blue'}).add(group([box({title: 'Cache'})], {title: 'Outside', tone: 'plain', stroke: '#8a8a8a'}));
+  assert.deepEqual(await findings(onPlain), [], '3.45:1 clears 3:1 (and would fail a > 3.5 check)');
 });
 
 test('a wrapped title narrows by the icon and indents every line; center/right align the icon-text block', async () => {
@@ -164,17 +196,23 @@ test('a wrapped title narrows by the icon and indents every line; center/right a
   assert.equal(iconTitle!.x, iconFrame!.x + 16 + icon!.roles.title + 6);
   assert.equal(iconTitle!.w, iconFrame!.w - 32 - icon!.roles.title - 6);
   assert.equal(plainTitle!.x, plainFrame!.x + 16, 'no icon: the title keeps the full width');
-  for (const align of ['center', 'right'] as const) {
-    const laidOut = await laidOutOf(narrow({titleAlign: align, icon: 'monitor'}));
+  for (const align of ['left', 'center', 'right'] as const) {
+    // a one-line title: phase 1 without the icon reads the ink width, phase 2 checks the icon-text block against it
+    const mk = (icon: boolean) => diagram({theme: 'blue'}).add(group([box({title: 'Cache'})], {title: 'Outside', titleAlign: align, ...(icon ? {icon: 'monitor' as const} : {})}));
+    const ref = await laidOutOf(mk(false));
+    const [rt] = captionsOf(ref);
+    assert.equal(rt!.wrappedRuns[0]!.lines.length, 1);
+    const inkW = rt!.inkBox!.w;
+    const laidOut = await laidOutOf(mk(true));
     const [t] = captionsOf(laidOut);
     const [f] = groupsOf(laidOut);
-    const pad = f!.x + 16, full = f!.w - 32;
-    const blockW = laidOut.roles.title + 6 + t!.w;
-    const want = align === 'center' ? pad + (full - blockW) / 2 : pad + full - blockW;
-    assert.ok(Math.abs(t!.titleIcon!.x - want) < 0.01, `${align}: the icon-text block sits as one (got ${t!.titleIcon!.x}, want ${want})`);
-    assert.equal(t!.inkBox!.x, t!.titleIcon!.x);
-    const blockMid = (t!.titleIcon!.x + (t!.x + t!.w)) / 2;
-    assert.ok(Math.abs(blockMid - (align === 'center' ? pad + full / 2 : pad + full - blockW / 2)) < 0.01, `${align}: the block is truly ${align}ed`);
+    const pad = f!.x + 16, full = f!.w - 32, room = laidOut.roles.title + 6;
+    assert.equal(t!.w, full - room, `${align}: the wrap width stays narrowed (wrap slack kept)`);
+    assert.equal(t!.wrappedRuns[0]!.lines.length, 1);
+    const blockW = room + inkW, blockX = t!.titleIcon!.x;
+    const want = align === 'center' ? pad + (full - blockW) / 2 : align === 'right' ? pad + full - blockW : pad;
+    assert.ok(Math.abs(blockX - want) < 0.01, `${align}: the icon-text block sits as one (got ${blockX}, want ${want})`);
+    assert.equal(t!.inkBox!.x, blockX);
   }
 });
 
@@ -256,4 +294,30 @@ test('HTML: the group frame is outlined in the stroke colour', async () => {
   const d = diagram({theme: 'blue'}).add(group([box({title: 'Cache'})], {title: 'Outside', stroke: '#7aa116'}));
   const laidOut = (await checkDiagram(d)).laidOut;
   assert.match(emitHtml(laidOut, {fontBox: fontBoxOf(laidOut.measure)}), /#7aa116/);
+});
+
+test('HTML: an icon title falls back to the SVG overlay, so the icon is drawn', async () => {
+  const {emitHtml} = await import('../lib/emit-html.ts');
+  const {fontBoxOf} = await import('../lib/font-box.ts');
+  const htmlOf = async (icon: boolean) => {
+    const d = diagram({theme: 'blue'}).add(group([box({title: 'Cache'})], {title: 'Outside', ...(icon ? {icon: 'monitor' as const} : {})}));
+    const laidOut = (await checkDiagram(d)).laidOut;
+    return emitHtml(laidOut, {fontBox: fontBoxOf(laidOut.measure)});
+  };
+  assert.match(await htmlOf(true), /data-icon="monitor"/);
+  assert.doesNotMatch(await htmlOf(false), /data-icon="monitor"/);
+});
+
+test('dark PPTX and dark HTML draw the dark side of a {light, dark} stroke', async () => {
+  const {planSlide, fontsOf} = await import('../lib/pptx/slide.ts');
+  const {emitHtml} = await import('../lib/emit-html.ts');
+  const {fontBoxOf} = await import('../lib/font-box.ts');
+  const d = diagram({theme: 'blue', appearance: 'dark'}).add(group([box({title: 'Cache'})], {title: 'Outside', stroke: {light: '#7aa116', dark: '#9bc53d'}}));
+  const laidOut = (await checkDiagram(d)).laidOut;
+  const slide = planSlide(laidOut, fontsOf());
+  assert.match(slide.xml, /<a:srgbClr val="9BC53D"\/>/);
+  assert.doesNotMatch(slide.xml, /7AA116/);
+  const html = emitHtml(laidOut, {fontBox: fontBoxOf(laidOut.measure)});
+  assert.match(html, /#9bc53d/);
+  assert.doesNotMatch(html, /#7aa116/);
 });

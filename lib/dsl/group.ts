@@ -27,6 +27,19 @@ function checkStroke(stroke: GroupStroke): {stroke: string; strokeDark?: string}
 
 export function group<C extends Band | Band[], const Id extends string = never>(children: C, opts?: GroupOpts & {id?: Id}): GroupBand & Declares<IdsOf<C> | Id> & Refers<RefsOf<C>> & HandleOf<Id>;
 export function group(children: BandInput, opts: GroupOpts = {}): GroupBand {
+  // the glyph is resolved here (the shell) and carried on the band, so emit stays free of I/O
+  return withHandle(buildGroup(children, opts, (band, name) => { band.icon = name; band.iconGlyph = resolveIcon(name, 'group({icon})'); }), opts.id);
+}
+
+/**
+ * @internal group() without icon resolution, for the builders that never pass one (affinity, versus, facet, container-children):
+ * only group() touches the icon registry, so a bundle that builds groups but never draws a group icon leaves the registry out.
+ */
+export function groupBand(children: BandInput, opts: GroupOpts & {id?: string} = {}): GroupBand {
+  return withHandle(buildGroup(children, opts), opts.id);
+}
+
+function buildGroup(children: BandInput, opts: GroupOpts, onIcon?: (band: GroupBand, name: string) => void): GroupBand {
   assertBoxTone(opts.tone, 'group()');
   if ('gap' in opts && (opts as {gap?: unknown}).gap !== undefined) throw new Error('group(): there is no gap option — the space between boxes is the gap of the row() they sit in (row([...], {gap})), or diagram({gap}) between bands');
   if (opts.valign !== undefined && !['top', 'center', 'stretch'].includes(opts.valign)) throw new Error(`group(): valign must be 'top', 'center' or 'stretch', got ${JSON.stringify(opts.valign)}`);
@@ -35,8 +48,10 @@ export function group(children: BandInput, opts: GroupOpts = {}): GroupBand {
   if (opts.icon !== undefined && !title.text) throw new Error(`group({icon}) needs a title — the icon sits left of the title's first line`);
   const stroke: {stroke?: string; strokeDark?: string} = opts.stroke === undefined ? {} : checkStroke(opts.stroke);
   const band: GroupBand = {type: 'group', children: [children].flat(), title: title.text, ...(title.spans ? {spans: {title: title.spans}} : {}), titleTone: opts.titleTone, titleAlign: opts.titleAlign, tone: opts.tone ?? 'muted', dashed: opts.dashed ?? (opts.tone === 'plain' ? true : undefined), pad: opts.pad ?? (opts.frame === false ? 0 : undefined), frame: opts.frame, stamp: opts.stamp, ...(opts.valign ? {valign: opts.valign} : {}), id: opts.id, flex: opts.flex, width: opts.width, span: opts.span, col: opts.col, ...revealOf(opts)};
-  // the glyph is resolved here (the shell) and carried on the band, so emit stays free of I/O
-  if (opts.icon !== undefined) { band.icon = opts.icon; band.iconGlyph = resolveIcon(opts.icon, 'group({icon})'); }
+  if (opts.icon !== undefined) {
+    if (!onIcon) throw new Error(`groupBand(): icon "${opts.icon}" needs group() — only group() resolves the glyph`);
+    onIcon(band, opts.icon);
+  }
   if (stroke.stroke !== undefined) { band.stroke = stroke.stroke; if (stroke.strokeDark !== undefined) band.strokeDark = stroke.strokeDark; }
-  return withHandle(band, opts.id);
+  return band;
 }

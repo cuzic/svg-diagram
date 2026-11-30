@@ -17,7 +17,7 @@ import {BandError} from './band-error.ts';
 import type {resolveConnect} from './layout-connect.ts';
 import type {BandLayoutHandler} from './layout-ctx.ts';
 import type {RevealHandler} from './reveal-warnings.ts';
-import type {ToneEnv} from './tokens.ts';
+import type {ToneEnv, ToneOverrides} from './tokens.ts';
 import type {Anchor, Appearance, ColorKey, DiagramData, FontFamily, FontWeight, Rect, RevealOpts, Roles, ScopeOpts, SlideCanvas, TextTone, Theme, WidthOf, WrapMode} from './types/core.ts';
 import type {Band, LaidOutBand, LaidOutDiagram} from './types/index.ts';
 import type {InventoryItem} from './types/inventory.ts';
@@ -147,6 +147,8 @@ interface BandHooks<D, L extends object> {
     contrast?(laid: L, ctx: VerifyCtx): string[];
     acceptHint?(rule: string): string | undefined;
   };
+  /** @internal The tone env with this band kind's own colours registered (group({stroke})): the shared emit paths call it through the definition, so a bundle without this band pays nothing for it. */
+  strokeEnv?(tones: ToneOverrides | undefined, bands: readonly Band[]): ToneEnv;
   /** An inferred SVG title, with headlines before group headings and figure labels. */
   title?(data: D): readonly [priority: 0 | 1 | 2, text: string | undefined] | undefined;
   describe?(data: D, stage?: number): BandDescription | undefined;
@@ -252,6 +254,15 @@ export function walkDefinedBands(bands: readonly Band[], out: Band[] = []): Band
     walkDefinedBands(definedNestedBandsOf(band), out);
   }
   return out;
+}
+
+/** The first definition among these bands (nested included) that extends the tone env with its own colours, if any. */
+export function strokeEnvDefOf(bands: readonly Band[]): BandDef | undefined {
+  for (const b of walkDefinedBands(bands)) {
+    const d = defOf(b);
+    if (d?.strokeEnv) return d;
+  }
+  return undefined;
 }
 
 /** Copy a band with its prototype, definition and non-enumerable handles. */

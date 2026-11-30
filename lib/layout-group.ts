@@ -42,20 +42,18 @@ export function layoutGroupAt(band: GroupBand, ctx: LayoutCtx, padX: number, cw:
   if (band.title) {
     const t = ctx.placeBoxLike({...groupTitleBand(band), reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until})} as CaptionBand, padX + gp + iconSize + iconGap, ctx.y, cw - 2 * gp - iconSize - iconGap, false);
     const inkW = Math.max(0, ...t.wrappedRuns.flatMap(r => r.lines.map((_, i) => lineWidth(widthOf, r, i))));
-    if (band.icon !== undefined && inkW > 0 && t.align !== 'left') {
-      // the icon + text block is centred / right-aligned as one (the wrap stays the narrowed width)
-      const blockW = iconSize + iconGap + inkW;
-      const blockX = t.align === 'center' ? padX + gp + (cw - 2 * gp - blockW) / 2 : padX + gp + cw - 2 * gp - blockW;
-      t.x = blockX + iconSize + iconGap; t.w = inkW;
-    }
+    // no per-alignment move: in the narrowed box the text aligns as ever, and the icon glues to the widest line's
+    // start, so the icon + text block starts/centres/ends with the content for left/centre/right on its own
     const inkX = t.align === 'center' ? t.x + (t.w - inkW) / 2 : t.align === 'right' ? t.x + t.w - inkW : t.x;
     t.inkBox = {x: inkX, y: t.y, w: inkW, h: t.h};
     if (band.icon !== undefined) {
       const run = must(t.wrappedRuns[0]);
       const ix = inkX - iconGap - iconSize, iy = t.y + run.size * 0.7 - iconSize / 2; // level with the first line's middle
-      const titleIcon: CaptionTitleIcon = {name: band.icon, glyph: must(band.iconGlyph), x: ix, y: iy, size: iconSize};
+      const titleIcon: CaptionTitleIcon = {name: band.icon, glyph: must(band.iconGlyph), x: ix, y: iy, size: iconSize, tone: t.tone};
       Object.assign(t, {titleIcon});
-      t.inkBox = {x: ix, y: Math.min(t.y, iy), w: inkX + inkW - ix, h: Math.max(t.y + t.h, iy + iconSize) - Math.min(t.y, iy)};
+      frame.titleIcon = titleIcon; // the group draws it (renderGroup); the caption keeps it for HTML fallback detection
+      // the icon is title-sized inside a 1.4em first line, so it never leaves the title's band: the ink only grows left
+      t.inkBox = {x: ix, y: t.y, w: inkX + inkW - ix, h: t.h};
     }
     frame.title = t.text;
     ctx.laidOut.push(t);
