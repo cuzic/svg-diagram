@@ -15,8 +15,12 @@ export type CompareCell = readonly [mark: Exclude<MatrixMark, '' | undefined>, n
 export interface CompareOpts extends ChartOpts {
   /** The text in the top left corner (what the rows are: 比較軸). */
   corner?: string;
+  /** Recommended columns, by name: they get harvey's tint and frame plus a badge (ADR 0088 D5). */
+  highlight?: readonly string[];
+  /** The badge under a recommended column head (default 推奨, 6 characters or fewer). Needs highlight. */
+  highlightLabel?: string;
 }
-export interface CompareSpec {rows: string[]; cols: string[]; cells: ({mark: CellMark | null; note: string} | null)[][]; corner: string}
+export interface CompareSpec {rows: string[]; cols: string[]; cells: ({mark: CellMark | null; note: string} | null)[][]; corner: string; highlight: string[]; badge?: string}
 
 export function resolveCompare(rows: readonly string[], cols: readonly string[], cells: readonly (readonly CompareCell[])[], opts: CompareOpts = {}): CompareSpec {
   if (!Array.isArray(rows) || rows.length === 0) fail('compare', 'needs at least one row');
@@ -41,7 +45,17 @@ export function resolveCompare(rows: readonly string[], cols: readonly string[],
       return {mark: markIn(m, where), note: checkText('compare', `the note of ${where}`, note)};
     });
   });
-  return {rows: [...rows], cols: [...cols], cells: grid, corner: opts.corner ?? ''};
+  const highlight = [...(opts.highlight ?? [])];
+  for (const h of highlight) if (!cols.includes(h)) fail('compare', `highlight "${h}" is not a column name`);
+  if (opts.highlightLabel !== undefined && highlight.length === 0) fail('compare', `highlightLabel "${opts.highlightLabel}" needs highlight (name a recommended column)`);
+  let badge: string | undefined;
+  if (highlight.length) {
+    const label = checkText('compare', 'highlightLabel', opts.highlightLabel ?? '推奨');
+    const n = [...label].length;
+    if (n > 6) fail('compare', `highlightLabel "${label}" is ${n} characters (6 or fewer)`);
+    badge = label;
+  }
+  return {rows: [...rows], cols: [...cols], cells: grid, corner: opts.corner ?? '', highlight, badge};
 }
 function markIn(m: MatrixMark | null, where: string): CellMark {
   // Marks that mean "no mark" get the note-only form; anything else keeps markOf's message.
@@ -62,6 +76,7 @@ export function compareTexts(s: CompareSpec): [string, number][] {
   for (const r of s.rows) out.push([r, 400], [r, 700]);
   for (const k of s.cols) out.push([k, 700]);
   if (s.corner) out.push([s.corner, 400]);
+  if (s.badge) out.push([s.badge, 700]);
   for (const c of s.cells.flat()) {
     if (!c) continue;
     if (c.mark !== null) { const m = CELL_MARKS[c.mark]; out.push([m.glyph, m.bold ? 700 : 400]); }
@@ -72,7 +87,7 @@ export function compareTexts(s: CompareSpec): [string, number][] {
 
 export function layoutCompare(s: CompareSpec, g: ChartGeom): LaidOutChartPart {
   const cells = s.cells.map(r => r.map(c => c ? {rating: c.mark, note: c.note} : null));
-  return layoutRatingTable({rows: s.rows, cols: s.cols, cells, corner: s.corner, ruled: true}, {
+  return layoutRatingTable({rows: s.rows, cols: s.cols, cells, corner: s.corner, highlight: s.highlight, badge: s.badge, ruled: true}, {
     who: 'compare', ratingW: Math.max(36, Math.ceil(g.size * 2.6)), ratingH: Math.round(g.size * 1.25) + 16,
     // A cell with no mark never reaches draw (the table writes its note across the whole cell).
     draw: (c, cx, cy, mark, of) => { const m = CELL_MARKS[mark as CellMark]; c.text(m.glyph, cx, c.mid(cy), 'middle', m.tone, {bold: m.bold, of}); },

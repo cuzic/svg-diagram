@@ -12803,6 +12803,27 @@
           "description": "The top-left heading (what the rows are, such as 比較軸).",
           "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
           "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+        },
+        "highlight": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "description": "A column name.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "minItems": 0,
+          "maxItems": 3
+        },
+        "highlightLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6,
+          "description": "The badge under a recommended column head (6 characters or fewer). Needs highlight.",
+          "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+          "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
         }
       },
       "required": [
