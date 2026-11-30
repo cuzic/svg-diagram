@@ -5,11 +5,12 @@ import {legendSvgDefs, renderLegend} from '../emit-legend.ts';
 import {missingLegendItems} from '../legend-notation.ts';
 import type {Band} from '../types/index.ts';
 import {layoutLegend} from '../layout-legend.ts';
+import {legendSwatchLayoutFindings} from '../verify-legend-swatch.ts';
 import type {LaidOutLegend, LegendBand, LegendItem, LegendOpts} from '../types/containers.ts';
 
 const definition = {
   type: 'legend',
-  verify: {figureExtent: () => null, legendNotation: data => data},
+  verify: {figureExtent: () => null, legendNotation: data => data, layoutFindings: legendSwatchLayoutFindings},
   measure(data, {atoms, roles}) {
     for (const item of data.items) atoms(item.label, roles.note, 400);
   },
