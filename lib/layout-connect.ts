@@ -197,8 +197,8 @@ export function resolveConnect(band: ConnectBand, anchors: Map<string, Rect>, ar
   if (band.label) {
     const labelWidth = connectLabelWidth(band.label, roles, widthOf);
     const dy = band.chip ? 5 : -6; // a chip sits ON the line; a plain label sits above it
-    if (band.route === 'elbow' && points.length === 4) {
-      const placed = placeElbowLabel(band.chip, points, labelWidth, {from: fromVia ?? fromRect, to: toVia ?? toRect});
+    if (band.route === 'elbow' && (points.length === 4 || points.length === 3)) {
+      const placed = placeElbowLabel(band.chip, points, labelWidth, {from: fromVia ?? fromRect, to: toVia ?? toRect}, band.labelAt);
       labelX = placed.labelX; labelY = placed.labelY;
     } else {
       const t = band.labelAt ?? 0.5;

@@ -67,9 +67,9 @@ function labelWidthOf(c: LaidOutConnect): number | undefined {
 function relabelled(c: LaidOutConnect, points: Point[], roles: Roles, ends: {from: Rect; to: Rect}): Pick<LaidOutConnect, 'labelX' | 'labelY' | 'labelBox' | 'chipBox'> {
   const lw = labelWidthOf(c);
   if (lw === undefined) return {labelX: c.labelX, labelY: c.labelY, labelBox: c.labelBox, chipBox: c.chipBox};
-  // mirrors resolveConnect: a 4-point elbow rides placeElbowLabel, anything shorter the labelAt formula
-  const at = points.length === 4
-    ? placeElbowLabel(c.chip, points, lw, ends)
+  // mirrors resolveConnect: a 4-point elbow rides placeElbowLabel, a 3-point one too, anything shorter the labelAt formula
+  const at = points.length === 4 || points.length === 3
+    ? placeElbowLabel(c.chip, points, lw, ends, c.labelAt)
     : {labelX: Math.round(c.from.x + (c.to.x - c.from.x) * (c.labelAt ?? 0.5)), labelY: Math.round(c.from.y + (c.to.y - c.from.y) * (c.labelAt ?? 0.5) + (c.chip ? 5 : -6))};
   const {labelBox, chipBox} = labelRects(lw, roles, c.chip, at.labelX, at.labelY);
   return {labelX: at.labelX, labelY: at.labelY, labelBox, chipBox};

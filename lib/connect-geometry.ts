@@ -77,17 +77,32 @@ export function routePoints(band: Pick<ConnectBand, 'route' | 'bend' | 'bendOffs
 // The path's ink as a list of thin segment rects rather than one bounding
 // box — a loop-under/elbow path's bbox would cover empty space that other
 // boxes legitimately occupy.
-/** Where an elbow's label sits, shared by resolveConnect and the retouch pass (ADR 0088 D2): the middle of the first leg — the middle (horizontal) leg for a vertical-first elbow — or, for a chip, the first spot on the longest leg where the pill touches neither endpoint box. */
-export function placeElbowLabel(chip: boolean, points: readonly Point[], labelWidth: number, ends: {from: Rect; to: Rect}): {labelX: number; labelY: number} {
+/**
+ * Where an elbow's label sits, shared by resolveConnect and the retouch pass (ADR 0088 D2).
+ * 4 points: the middle of the first leg (the middle, horizontal leg for a vertical-first elbow); a chip goes to the first spot on the longest leg where the pill touches neither endpoint box.
+ * 3 points (an L, ADR 0089 D4-6): the labelAt spot on the from-to diagonal stays when it lies on the line (within 6px of a leg), so figures that were fine do not move. Off the line, a chip takes the longest-leg search above, and a plain label the middle of the horizontal leg, else beside the vertical leg, else the diagonal spot, whichever first clears both endpoint boxes. `labelAt` matters only for that diagonal spot.
+ */
+export function placeElbowLabel(chip: boolean, points: readonly Point[], labelWidth: number, ends: {from: Rect; to: Rect}, labelAt = 0.5): {labelX: number; labelY: number} {
   // vertical-first: label rides the middle (horizontal) leg; horizontal-
   // first: it rides the first leg, so a fan of branches from one box
   // gets labels at distinct x positions.
   const a = must(points[0]), b = must(points[1]), c2 = must(points[2]);
+  const hit = (r: Rect, bx: Rect) => !(bx.x + bx.w <= r.x || r.x + r.w <= bx.x || bx.y + bx.h <= r.y || r.y + r.h <= bx.y);
+  if (points.length === 3) {
+    const dx = a.x + (c2.x - a.x) * labelAt, dy0 = a.y + (c2.y - a.y) * labelAt;
+    const diagonal = {labelX: Math.round(dx), labelY: Math.round(dy0 + (chip ? 5 : -6))};
+    if (Math.min(Math.abs(dx - b.x), Math.abs(dy0 - b.y)) <= 6) return diagonal;
+    if (!chip) {
+      const vf = a.x === b.x, h0 = vf ? b : a, h1 = vf ? c2 : b, v0 = vf ? a : b, v1 = vf ? b : c2; // the horizontal and the vertical leg
+      const spots = [{labelX: Math.round((h0.x + h1.x) / 2), labelY: Math.round(h0.y - 6)}, {labelX: Math.round(v0.x + labelWidth / 2 + 8), labelY: Math.round((v0.y + v1.y) / 2 + CONNECT_LABEL_SIZE / 2 - 2)}];
+      return spots.find(({labelX, labelY}) => { const bx = {x: labelX - labelWidth / 2, y: labelY - CONNECT_LABEL_SIZE, w: labelWidth, h: CONNECT_LABEL_SIZE + 4}; return !hit(ends.from, bx) && !hit(ends.to, bx); }) ?? diagonal;
+    }
+  }
   const [p, q] = a.x === b.x ? [b, c2] : [a, b];
   const dy = chip ? 5 : -6; // a chip sits ON the line; a plain label sits above it
   let labelX = Math.round((p.x + q.x) / 2), labelY = Math.round(p.y + dy);
   // A chip sits on the longest leg, at the first spot along it where the pill touches neither endpoint box.
-  if (chip && points.length === 4) {
+  if (chip && points.length >= 3) {
     const cw2 = labelWidth + 16;
     const legs: {p0: Point; p1: Point; len: number}[] = [];
     for (let i = 0; i < points.length - 1; i++) {
@@ -95,7 +110,6 @@ export function placeElbowLabel(chip: boolean, points: readonly Point[], labelWi
       legs.push({p0, p1, len: Math.abs(p1.x - p0.x) + Math.abs(p1.y - p0.y)});
     }
     legs.sort((x, y) => y.len - x.len);
-    const hit = (r: Rect, bx: Rect) => !(bx.x + bx.w <= r.x || r.x + r.w <= bx.x || bx.y + bx.h <= r.y || r.y + r.h <= bx.y);
     let pick: {mx: number; my: number} | null = null;
     // positions along a leg to try for a chip, nearest the middle first (built per call: a module-level Array.from would run at import time)
     const chipTs = Array.from({length: 41}, (_, i) => 0.1 + i * 0.02).sort((a, b) => Math.abs(a - 0.5) - Math.abs(b - 0.5));
