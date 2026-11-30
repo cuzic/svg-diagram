@@ -611,8 +611,15 @@ cloud({a: '製品を成功させる', b: '品質を確保する', c: '市場機�
 - 層を 2 つ以上飛ぶ戻りの矢印は、`returns: 'outer'` で図の外側（右または下）の専用レーン（14px 間隔、長いものほど外。折れは 4 まで）に回せる。`causeTree` / `relationDiagram` の既定は、`back: true` の辺だけ外周、付けない循環は図の中。`pdpc` の既定は全部外周（幅がはみ出すときは自動で図の中に戻す。`returns: 'outer'` と書いて収まらないと、`returns: 'inline'` を案に止まる）。`'inline'` は全部図の中。 外周のレーンは、戻りの両端が近い側（図の上下・左右のどちらか）に付き、図が大きくならず、（交差, 折れ）が厳密に良くなるときだけその側になる（`straighten: false` は従来どおり遠い側だけ）。例は `examples/toc-crt-loop.ts`（CRT の悪循環）。座標は `straighten: false` で従来のままにできる（下の「自動配置の図の共通の注意」）。
 - 同じ実体に着く矢印が多いと、その辺が足りなくなる前に実体の方が大きくなる（矢じりが重ならないように）。AND の弧は自分の矢印だけにまたがり、別の AND や OR の矢印には触れない（触れるときは `check` が止める）。
 - 循環（フィードバックループ）も書ける（戻る矢印として描く）。AND の矢印が実体の同じ側に着かないときは、弧を描けないので `check` / `build` がそう書いて止まる。幅を超えるときの自動の収め方は、上の「幅に収まらないとき」の箇条を参照（書いた `dir` で収まらなければ、`dir: 'auto'`、`fold: true`、`maxNodeW` を小さくする、のどれかを案に止まる）。
-- `cloud` の箱は文字列か `{text, id?, tone?}`。箱の文頭に `A：` `B：` `C：` `D：` `D'：` が付く。`assumptions` は書いた順に 1, 2, … と番号が付き、その番号が `on` の矢印（`ab` `ac` `bd` `cd`、`dd` は対立そのもの）の上に載り、一覧は図の下に出る。`injection` は前提を崩す変更で、一覧の下にアクセント色で出る。`conflictLabel` で対立の矢印に一言添えられる。 箱は列の幅（`maxNodeW`、既定 220px）より広がらず、URL やパスのような区切りの無い語、`wrap: 'bunsetsu'` での長いカタカナの連なりなど、列に入りきらない語は文字ごとに折る（箱を広げて収めることはしない。`text-mid-word-break` の警告が出ることがある）。
-- 矢じりは図形で描く。実体・箱の `id` は `connect()` の端点。例は `examples/toc-crt.ts`、`examples/toc-cloud.ts`。
+- `cloud` の箱は文字列か `{text, id?, tone?, dashed?, tags?}`（`dashed` と `tags` は下の「推測の印」）。箱の文頭に `A：` `B：` `C：` `D：` `D'：` が付く。`assumptions` は書いた順に 1, 2, … と番号が付き、その番号が `on` の矢印（`ab` `ac` `bd` `cd`、`dd` は対立そのもの）の上に載り、一覧は図の下に出る。`injection` は前提を崩す変更で、一覧の下にアクセント色で出る。`conflictLabel` で対立の矢印に一言添えられる。 箱は列の幅（`maxNodeW`、既定 220px）より広がらず、URL やパスのような区切りの無い語、`wrap: 'bunsetsu'` での長いカタカナの連なりなど、列に入りきらない語は文字ごとに折る（箱を広げて収めることはしない。`text-mid-word-break` の警告が出ることがある）。
+- **推測の印（`cloud`、ADR 0087）**: 会議の記録から起こすときなど、話に出たことと推測で補ったことを見分けたいとき、箱は `{text, tone: 'muted', dashed: true, tags: [{text: '推測', tone: 'muted'}]}`、前提は `{on, text, tone: 'muted', tags: [{text: '推測', tone: 'muted'}]}` と書く。書かない箱・前提の出力は今と同じ。
+  - 箱（`a` `b` `c` `d` `d2`）の `dashed` は `box()` と同じ真偽値で、`true` が破線、`false` が実線（`tone: 'danger'` / `'removed'` の既定の破線を消せる）。`tags` は箱の最上段に並ぶ札で、文字列（accent）か `{text, tone?}`（`tone`: `accent` / `muted` / `danger`）。
+  - 前提の `tone` は `'plain'`（既定）か `'muted'`。`muted` は一覧の番号・本文・注入の行（`→ …`）・矢印の上の番号を灰色にする（注入の行だけ別にはできない。1 つの矢印に複数の前提があるときは、その番号だけが灰色になる）。前提には枠がないので `dashed` はない。`tags` は番号と本文の間の列に置く（札のある前提が 1 つでもあれば、本文の左端は全部の前提でそろう）。
+  - 札の上限は **箱も前提も 2 つまで、1 つ 4 文字まで**（木の `tags` より小さい。超えると、そう書いて止まる）。札で箱が広がり、図の幅に入らないときも止まる。
+  - 灰色と破線がどちらも推測の印だと読み手に分かるよう、`legend([{label: '話に出たこと'}, {label: '推測で補ったこと', tone: 'muted', dashed: true}])` を手で添える（`legend: 'auto'` は `cloud` の印を書かない）。
+  - JSON spec（MCP の `render_diagram` など）でも、`cloud` の箱は文字列か `{text, tone?, dashed?, tags?}`、前提は `{on, text, injection?, tone?, tags?}` と書ける。箱の `id` は spec には出ない。札は 2 つまで、4 文字までで、超えると位置付きのエラーになる。
+  - 出力 SVG に新しく現れる属性・値（許可リストで SVG を検査する場合の一覧）は、[ADR 0087 の D6](docs/adr/0087-cloud-box-and-assumption-marks.md) にある。
+- 矢じりは図形で描く。実体・箱の `id` は `connect()` の端点。例は `examples/toc-crt.ts`、`examples/toc-cloud.ts`、推測の印は `examples/cloud-inferred-marks.ts`。
 
 ### QC 七つ道具と新 QC 七つ道具
 
