@@ -1,6 +1,6 @@
 # ADR 0088: 構成図の枠の見出し（アイコン・枠の色）、高さの違う箱をつなぐ線とそのラベル、比較表の説明だけのセル・推奨の列・行数、同じに見える凡例
 
-- 状態: 承認（Accepted。2026-11-30。Q1〜Q11 は持ち主がすべて推奨どおりに決定。Q12 は持ち主の答えで、実装は herdr-cocla で立てる muse code のセッションが行う。U1 → U9 の順で実装する）
+- 状態: 承認（Accepted。2026-11-30。Opus レビュー round 1 の M1〜M9・m1〜m8 を反映済み（持ち主の方針: 設計のレビューは 1 回、仮承認して試しの実装へ）。Q1〜Q11 は持ち主がすべて推奨どおりに決定。Q12 は持ち主の答えで、実装は herdr-cocla で立てる muse code のセッションが行う。U1 → U9 の順で実装する）
 - 日付: 2026-11-30
 - 基点: `origin/main`（2a1a63d8。PR #516 まで）
 - 関連: ADR 0014（`group({valign})`、行が枠を伸ばすときの中身の位置）、ADR 0069（D1 ラベルの要る間隔 `labelRoom`、D2 `connect({via})`、D4 spec の `board`）、ADR 0080（tree shaking、Q22 `./browser` の予算）、ADR 0027 / 0054（PPTX。箱のアイコンはまだ描かない）、ADR 0071（JSON Schema）、ADR 0085（デッキの図の小さな文字の警告）、ADR 0087（直近の `./browser` の上限の引き上げ）
@@ -41,11 +41,11 @@ connect('b:right', 'c:left', {label: 'UDP'});
 
 ### 分かったこと
 
-1. **素の `node()` は「縦中央」ではなく「上」にいる**（依頼の見立てと逆）。行（`grouprow`）は箱の高さを行の高さまで伸ばすだけで、中身（アイコン・文字）は上のまま（`lib/layout-group-row.ts:25-31`）。中身を動かすのは枠のある `group` だけ（`:43-48`、ADR 0014）。`areas()` も同じ（`lib/layout-areas.ts:33-39`）。枠なしの `node()` の `:left` / `:right` はアイコンの高さなので、y 104 になる。
+1. **素の `node()` は「縦中央」ではなく「上」にいる**（依頼の見立てと逆）。行（`grouprow`）は箱の高さを行の高さまで伸ばすだけで、中身（アイコン・文字）は上のまま（`lib/layout-group-row.ts:25-31`）。中身を動かすのは枠のある `group` だけ（`:45-49`、ADR 0014）。`areas()` も同じ（`lib/layout-areas.ts:33-39`）。枠なしの `node()` の `:left` / `:right` はアイコンの高さなので、y 104 になる。
 2. 入れ子の `c` が下にいるのは、外側の 3 つの見出し（1 つ約 28px + 余白）と、枠のある `group` の縦中央寄せのため。**`b` を縦中央に寄せても 60px ずれる**（上の表の最後の行）。`row({valign})` だけでは線は水平にならない。
 3. 端の高さをそろえる処理（`levelSides`、`lib/layout-connect.ts:60-74`）は、片方の端の高さが相手の箱の高さの範囲（上下 12px を除く）に入るときだけ働く。`node()` の範囲はアイコンと文字だけなので、この例では入らない。
 4. **`bend: 'auto'` は今もある**（`lib/layout-connect.ts:227-239`）。ただし避ける相手は箱（anchor）だけで、**group の見出しを避けない**（`:232`）。この例で通ったのは偶然。
-5. 折れ線のラベルは、横から出る折れ線では**最初の区間**に乗る（`:250-255`）。`labelAt` は直線と `loop-under` にしか効かない（`lib/types/containers.ts:243`、`lib/layout-connect.ts:280`）。
+5. 折れ線のラベルは、横から出る折れ線では**最初の区間**に乗る（`:250-255`）。`labelAt` は直線と `loop-under` にしか効かない（`lib/types/containers.ts:242`、`lib/layout-connect.ts:280`）。
 
 ### C4 の再現（直線のラベル）
 
@@ -80,7 +80,7 @@ connect('b:right', 'c:left', {label: 'UDP'});
 
 ### B1: `new` と `accent`
 
-測った色（theme `blue`）: 箱も凡例の見本も、`new` と `accent` は**塗り `#dce9f7`・枠 `#1d5fa8`・線幅 2.5 で同じバイト列**。箱の題名の文字もどちらも `#22201b`。違いは `accent` の本文などの文字色だけ。これはトーンの表（`lib/tokens.ts:115-116`。`fill: 'soft', stroke: 'accent'`）の設計で、**どのテーマ・暗い配色でも同じ**。README（`emblem` の節）も「`accent` と `new` は文字の色だけ」と書いている。`gray-tone-collision` は塗りが同じ組を意図して除く（`lib/verify-gray-tones.ts:13-14,38`）。凡例の見本は塗りと枠だけ（`lib/emit-legend.ts:23,51`）なので、2 つの見本は見分けられない。`check` は何も言わない（確かめた）。
+測った色（theme `blue`）: 箱も凡例の見本も、`new` と `accent` は**塗り `#dce9f7`・枠 `#1d5fa8`・線幅 2.5 で同じバイト列**。箱の題名の文字もどちらも `#22201b`。違いは `accent` の本文などの文字色だけ。これはトーンの表（`lib/tokens.ts:115-116`。`fill: 'soft', stroke: 'accent'`）の設計で、**どのテーマ・暗い配色でも同じ**。README（`emblem` の節）も「`accent` と `new` は文字の色だけ」と書いている。`gray-tone-collision` は塗りが同じ組を意図して除く（`lib/verify-gray-tones.ts:13-14,40`）。凡例の見本は塗りと枠だけ（`lib/emit-legend.ts:23,51`）なので、2 つの見本は見分けられない。`check` は何も言わない（確かめた）。
 
 ### `./browser` の予算
 
@@ -88,39 +88,86 @@ connect('b:right', 'c:left', {label: 'UDP'});
 
 ## 決定
 
-### D1（C1）: `group({icon, stroke})` と、設定ファイルの名前つきの枠
+Opus レビュー round 1（`docs/adr/0088-opus-review-round1.md`、M1〜M9・m1〜m8）を受けて書き直した。持ち主の決定（Q1〜Q12）はそのまま。決定どおりに書くと動かない所（M1、M4）や、今通っている図を動かしてしまう所（M3、M5）は、**決定を満たす中でいちばん保守的な設計**に替えた。どれを替えたかは各節の「保守的にした所」に書く。
+
+### 共通の約束（全単位）
+
+- **今の golden（`examples/out/`）は 1 バイトも変えない。** 新しい振る舞いは、(a) 今は `check` の誤りで止まる図か、(b) 利用者が新しいオプションを**書いた**図にだけ効く。単位の PR で golden が変わったら、それは不具合として直す（golden を作り直して通さない）。
+- 「書いた」の判定は、帯の上の明示の印で行う（既定値で埋まった値と見分けるため。M5・M8）。connect は `connectBand` が `written?: {route?: true; labelAt?: true}` を、`connect()` / `branch()` に書かれたとき（`diagram({connectDefaults})` から来たときも）だけ付ける（`lib/dsl/defaults.ts:27-39`。今ある `GIVEN` は列挙されない symbol で、`clone-data` を通ると落ちるので、それに頼らない）。
+- 例・テスト・コミット・PR の文言は作り話だけ（「Outside」「Cloud」「Option X」など）。
+
+### D1（C1）: `group({icon, stroke})` と、名前つきの枠 `frameStyle`
 
 ```ts
 group([...], {title: 'VPC', icon: 'aws-virtual-private-cloud-vpc', stroke: '#8c4fff'})
-group([...], {title: 'Public subnet', icon: 'aws-public-subnet', stroke: '#7aa116', dashed: false})
-group([...], {title: 'Private subnet', frameStyle: 'private-subnet'}) // .svg-diagram.json の "frameStyles" から
+group([...], {title: 'Public subnet', icon: 'aws-public-subnet', stroke: {light: '#7aa116', dark: '#9bc53d'}})
+group([...], {title: 'Private subnet', frameStyle: 'private-subnet'})
+// diagram({frameStyles: {'private-subnet': {icon: 'aws-private-subnet', stroke: '#00a4a6', dashed: false}}})
+// または .svg-diagram.json の "frameStyles"（同じ形。図の frameStyles が名前ごとに勝つ。tones と同じ合わせ方: lib/config.ts:98）
 ```
 
-- `icon`: 入れたアイコンの名前。見出しの文字の左に、見出しの文字の高さ（20px 前後）で置き、文字はその分右へずらす（Q3 で決定。角に乗せる案は却下した案）。見出しのない group に `icon` を書くとエラー。`titleAlign: 'center'` ではアイコン + 文字のかたまりを中央に置く。
-- `stroke`: 枠の線の色。トーンの色の名前（`accent` `muted` `danger` …）か `#rrggbb`。`#rrggbb` は、トーンの上書きの色と同じく、その図の許可色に加え（`off-token-color` にならない）、`stroke: {light: '#7aa116', dark: '#9bc53d'}` で暗い配色の色を書ける。書かなければ暗い配色でも同じ色で描き、`a11y-nontext-contrast` が背景との差を検査する。塗り・見出しの文字色は今のまま（トーンと `titleTone` で決める）。
-- `frameStyle`: `.svg-diagram.json` の `"frameStyles": {"vpc": {"icon": "…", "stroke": "#…", "dashed": false}}` の名前。`icon` / `stroke` / `dashed` / `tone` の組に名前を付けるだけで、group に直接書いた値が勝つ。**ベンダーごとの組み込みのプリセットは持たない**（ベンダーの色は版で変わる。アイコンの名前は `add-pack --prefix` で変わる。公開のコアに特定のベンダーの約束を入れない）。README に AWS の慣習を写した `frameStyles` の例（色はベンダーの公開のガイドから利用者が写す）を載せる。
-- PPTX: 枠の色は出す（`groupFrameXml` に色を渡す）。見出しのアイコンは、箱のアイコンと同じく描かない（ADR 0027 の残り。描くときに両方まとめて）。見出しの文字のずれは同じに出す。
-- JSON spec: `board` の箱にアイコンがまだないので、この段階では足さない（範囲外）。
-- 費用: レイアウト（見出しのずらし）・emit・DSL の検査・設定の読み込み。`./browser` に 1〜1.5 KB の見込み（設定の読み込みは Node 側）。
+**`icon`**（m5）
+- 大きさ: 見出しの文字の大きさ（`roles.title`、既定の役割の px）と同じ正方形。位置: 見出しの**1 行目**の行の中で縦中央、見出しの文字の左。アイコンと文字の間は 6px。
+- 見出しの折り返しの幅は、アイコン + 6px の分だけ狭くする（`lib/layout-group.ts:40-43` の `cw - 2 * gp` から引く）。2 行目以降はアイコンの分だけ字下げする（1 行目とそろえる）。
+- `titleAlign: 'center'` / `'right'`: アイコン + 文字のかたまりを中央 / 右に寄せる（アイコンはいつも文字の左）。
+- 色: `currentColor` のアイコンは見出しの文字の色（`titleTone` の ink）。固定色のアイコン（`add-pack`）はその色のまま（`iconSvg` の既存の扱い、`lib/icon-svg.ts:16-26`）。`dim` のときは箱のアイコンと同じ扱い。
+- 見出しの重なりの矩形（caption の `inkBox`）にアイコンを含める（線がアイコンを横切ったら誤り）。
+- 入っていないアイコン名: `box({icon})` と同じエラー文。見出しのない group と `frame: false` の group に `icon` を書くとエラー（`lib/dsl/group.ts:14` の既存の検査に足す）。
 
-### D2（C2）: 直線が見出しを横切るときは、見出しを避ける折れ線に自動で替える
+**`stroke`**（M7・m5）
+- 値は `'#rrggbb'` か `{light: '#rrggbb', dark: '#rrggbb'}` だけ。**トーン名は受けない**（トーンは `tone` で選べる。`solid` のように枠のないトーンで意味がなくなるのを避ける。保守的にした所）。
+- 枠の線の色だけを替える。塗り・線幅・破線・見出しの文字の色は今のまま（`tone` / `dashed` / `titleTone`）。`dim` の group は今どおり muted の枠（`lib/emit-box-frame.ts:16`）。
+- **色の登録**: 配置の前に帯の木を歩き、group の `stroke` を図の `ToneEnv` に足す（`colors` に光の色と暗い色、`pairs` に光 → 暗い）。`ToneEnv` は今 `diagram({tones})` から 1 回だけ作る（`lib/tokens.ts:133-160`）ので、その入口で group の色も合わせて作る。これで lint の許可色（`data-tone-colors`、`lib/emit-svg-core.ts:80`）と暗い配色の塗り替え（`lib/tokens.ts:28-31`）に乗る。
+- 誤り: (1) 同じ光の色に違う暗い色（group どうし、または `tones` と）→ 今の `tones` と同じ文「一つの明るい色には一つの暗い色」。(2) 組み込みの色と同じ光の色に `dark` → 今の `checkTones` と同じ文（`lib/tokens.ts:163`）。(3) 形の誤り（`#rrggbb` でない）→「group({stroke}) は '#rrggbb' か {light, dark}」。
+- 既知の制限（ADR に残す。直さない）: 同じ hex を `raw()` でも使うと、暗い配色でいっしょに塗り替わる（`tones` の上書きと同じ）。
+- **コントラスト**: `a11y-nontext-contrast` は今は箱のトーンしか見ない（`lib/legacy-core.ts:160-171`）。U2 で **group の `stroke` も**、光の配色と（`appearance: 'dark'` / `'auto'` なら）暗い配色の塗りで、背景に対して 3:1 未満なら警告するように広げる。`dark` を書かずに暗い配色で描くと、光の色のまま描かれてこの警告が出る。
 
-- **直線（`route` を書かなかった connect）が group の見出しに重なるときだけ**、見出しと箱を避ける折れ線（`bend: 'auto'` と同じ探し方）に替える。今通っている図は 1 バイトも変わらない（今は誤りで止まる図だけが変わる）。
-- `bend: 'auto'` の避ける相手に **group の見出し**を足す（`lib/layout-connect.ts:232`）。候補（`'end'` `'start'` 0.5 0.25 0.75）に「2 つの端の間の、枠と枠のすき間」を先に足す（縦の区間が見出しを横切りにくい所）。
-- `route: 'straight'` と**書いた** connect は替えない（今どおり誤りで止まる）。そのために「書かなかった」を帯に残す。
-- 誤りの案内を直す: 見出しに重なる直線には `loop-under` ではなく「`route: 'elbow', bend: 'auto'`（ラベルは `labelAt`）」を案内する（D2 の自動切り替えが入れば、残るのは `route: 'straight'` と書いたときだけ）。
-- `row({valign})` を素の箱にも効かせる案は、**この例を直さない**（測定 7 行目）ので、この ADR では採らない（却下した案）。
-- 費用: `./browser` に 0.6〜1 KB。見出しの矩形は、connect を解く時点で `laidOut` の caption から読める（`via` が枠を読むのと同じ、配置の後の解決）。
+**`frameStyle`**（M8。保守的にした所: 既定の埋め方を `frameStyle` を書いた group だけで変える）
+- `frameStyle` の中身は `{icon?, stroke?, tone?, dashed?, titleTone?}`。
+- `group()` は、`frameStyle` を**書いたときだけ**、`tone` / `dashed` / 見出しの文字の色の既定を埋めず、書かれた値だけと `frameStyle` の名前を帯に残す。書かなければ今のまま（`lib/dsl/group.ts:13,15`）なので、今の図は変わらない。
+- 配置の前の純粋な段（`ToneEnv` を作る所と同じ段）で `resolveFrameStyles(bands, styles)` が、**group に書いた値 > frameStyle の値 > group の既定** の順で埋め、見出しの文字の色（`tone: 'accent'` なら accent）をその後で決める。`lib/dsl/group.ts` と `lib/bands/group.ts`（ADR 0080）の 2 つの定義の両方が同じ結果になること（実装者が確かめる。R4）。
+- 名前が見つからないとき: 「frameStyle 'x' がない。diagram({frameStyles}) か .svg-diagram.json の "frameStyles" に書く」で止める。設定ファイルのない所（`./browser`、MCP の `render_diagram`、JSON spec）では `diagram({frameStyles})` に書いたものだけが使える。名前がなければ同じエラー。
+- 設定ファイル: `"frameStyles"` を `lib/config.ts` の `applyConfig` で図の `frameStyles` に合わせる（`tones` と同じ。`schema/config.schema.json` は `pnpm schema` で作り直す）。
 
-### D3（C4）: ラベルが端の箱に重なるときは、線に沿って空いた所へずらす
+**PPTX**: `groupFrameXml`（`lib/pptx/shapes.ts:39`）に枠の色（hex）を渡せるようにし、`stroke` を出す。見出しのアイコンは描かない（Q4）。見出しの文字は SVG と同じ字下げの位置に置く。
 
-- 直線: 中点（または `labelAt`）で端の箱やほかの物に重なるときだけ、`t` を 0.5 → 0.4 / 0.6 → 0.3 / 0.7 … と動かし、**どれにも重ならない最初の所**に置く（折れ線のチップがすでにしている探し方。`CHIP_TS`）。書いた `labelAt` で通るなら動かさない。今通っている図は変わらない。
-- 折れ線: ラベルを最初の区間ではなく、**いちばん長い横の区間**の、重ならない所に置く。`labelAt` を折れ線にも効かせる（経路の長さに対する割合）。
-- 案内を直す: すき間がもう足りているのに「◯px 以上に広げる」と言わない。その場合は「`labelAt: 0.3` などで端から離す」を案内する。
-- `labelAt: 'above'` のような名前の値は足さない（ラベルはもう線の上にある。重なっているのは横の箱）。
-- 費用: `./browser` に 0.4〜0.8 KB。
+**JSON spec**: 範囲外（`board` の箱にアイコンがまだない）。
 
-### D4（A1）: 印のない、説明だけのセル `['-', 説明]`
+### D2（C2）: 見出しを横切る直線を、配置の後で折れ線に替える
+
+**保守的にした所（M1）**: 線を解く時点では、後で置く group の見出しがまだ分からない（`lib/layout-connect.ts:317-320` は配置の途中で解く。`frames` は `via` の遅らせた線にだけ渡り、見出しは入っていない: `lib/layout-core.ts:158-160`）。そこで、切り替えは**配置がすべて終わった後、`check` の検査の前**の 1 回の段（「線の手直し」の段）で行い、`check` と**同じ矩形と同じ判定**を使う。
+
+- 矩形: `collectRects(d)` の、`backdrop` でないもの（`lib/verify-core.ts:99-102` と同じ）。
+- 判定: `checkConnects` の「自分の端」の判定（自分の id・`holds`・`fromArea` / `toArea`・`fromVia` / `toVia`）と、0.5px の許し（`lib/verify-connect-geometry.ts:18-33`）を、**1 つの関数に切り出して**手直しの段と `checkConnects` の両方から呼ぶ。2 つが違う判定になることがない。
+- 見出しの印: `lib/verify-caption.ts:10` で group の見出しの矩形に `title: true` を付ける（`CheckRect` に `title?: true` を足す。m1）。
+
+**切り替える線**（M2）: 次のすべてに当てはまるものだけ。
+1. `connect()` で書いた線である（`annot` の bracket / callout、`under` の swimlane、`plumb` の versus、`fan` の `branch()`（扇の形を崩さない）、`via` のある線は対象外）。
+2. `route` を**書いていない**（`written.route` がない）。`connectDefaults` で `route` を与えたものも書いたものとみなす。
+3. 端の向きが左右で向かい合う（`right → left` で相手が右、または `left → right` で相手が左）。上下の線は対象外（今どおり）。
+4. 今の直線の経路が、`title: true` の矩形に重なる（上の判定で）。
+
+**候補**（M3）: 今の `bend: 'auto'` の候補 `'end' 'start' 0.5 0.25 0.75`（`lib/layout-connect.ts:238`）を**この順のまま**試し、**その後ろに**「すき間」の候補を足す。
+- すき間の候補: 各端について「その端を含み、相手の端を含まない、いちばん外の枠の group」を探す。始点側でそれがあれば、始点の箱の外側の辺とその枠の左右の辺（向かい合う側）の中点、なければ始点の箱の外側の辺と終点側の同じ枠の辺の中点。その x を `bend` の割合（(x − from.x) / (to.x − from.x)）に直す。区間が 16px 未満なら足さない。
+- 避ける相手: 上の判定の矩形すべて（箱・見出し・ほかのもの）。`bend: 'auto'` を**書いた**線の候補の順と避ける相手は今のまま変えない（M3: 書いた `bend: 'auto'` の図は動かない）。ただし `bend: 'auto'` の避ける相手に見出しを足すかは R2（下）。
+
+**どの候補も通らないとき**: 直線のまま残す（今の誤りが出る。案内は U1 で直したもの）。通った折れ線だけが直線と置き換わる。
+
+**記録**: 置き換えた線には `LaidOutConnect.autoRoute = 'elbow'` を付け、その後のラベルの誤り文に「（見出しを避けるため自動で折れ線にした）」と添える。
+
+**ラベル**: U4 の段では、置き換えた折れ線のラベルは今の折れ線の置き方（最初の区間）で置く。そこで誤りになる場合（依頼の例の「UDP」）は U5 で直す。**ラベルつきの C2 の例が通るのは U5 から**（M9）。
+
+### D3（C4）: 誤りになるラベルだけを、線に沿って空いた所へずらす
+
+**保守的にした所（M4・M5）**: 探すのは D2 と同じ「線の手直し」の段で、`check` と同じ矩形・同じ判定（端の**セル全体**を含む）を使う。チップの探し方（端のアンカーの矩形だけを見る、`lib/layout-connect.ts:273-274`）は使わない。
+
+- 対象: ラベルのある connect で、今の位置のラベルが `check` で誤り（自分の端・ほかの物への重なり）になるもの。**`labelAt` を書いた線はずらさない**（書いた値を尊重し、今どおり誤りで止まる。案内は U1）。今通っているラベルは動かない。
+- 直線: `t` を 0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9 の順に試す（同じ近さなら始点側を先）。各位置で、ラベルの矩形が上の判定の矩形のどれにも重ならず、**`hidesArrow` にも当たらない**（`lib/connect-rules.ts:42`。`lib/verify-connect-label.ts` と同じ計算）最初の位置に置く。選んだ `t` を `LaidOutConnect.labelAt` に書き戻す（`connectRoom` と矢印を隠す検査が、実際の位置で計算するように）。
+- 折れ線（D2 で置き換えたものと、もともとの折れ線の両方）: 今の位置（`lib/layout-connect.ts:249-256`）が誤りのときだけ、**横の区間を長い順に**、各区間の中で上と同じ `t` の順に試す。チップの折れ線は今の探し方のまま（対象外）。
+- `labelAt` を書いた折れ線（`written.labelAt`）: 経路の長さに対する割合として、その点を含む区間に置く（今は折れ線では無視している。書いた図だけが変わる。M5）。
+- どこも通らないとき: 元の位置のまま（今の誤り + U1 の案内）。
+
+### D4（A1）: 印のない、説明だけのセル `['-', 説明]`（m2）
 
 ```ts
 compare(['Where it runs', 'Latency'], ['Option X', 'Option Y'], [
@@ -129,51 +176,114 @@ compare(['Where it runs', 'Latency'], ['Option X', 'Option Y'], [
 ]);
 ```
 
-- `['-', 説明]` は、印の欄と破線を描かず、**説明をセルの幅いっぱいに**書く。`null`（「—」、未評価）は今のまま。
-- JSON spec: `{mark: '-', note: '…'}` を同じ意味にする（今は誤り）。`{mark: '-'}`（note なし）は今どおり「—」。TS と JSON で綴りが 1 つ。
-- 代替テキスト（`compareAlt`）は「Option X managed service」（印なし）。
-- 費用: `./browser` に 0.2〜0.4 KB。spec の文と schema を作り直す。
+- 型: `CompareCell = readonly [mark: Exclude<MatrixMark, '' | undefined>, note: string] | readonly ['-', note: string] | null`。`CompareSpec.cells` の 1 つは `{mark: CellMark | null; note: string} | null`（`mark: null` が説明だけ）。
+- 描画: 印の欄と区切りの破線を描かず、説明をセルの左右の余白の内側いっぱいに折り返して書く（`lib/charts-rating-table.ts` の、印の幅を引いている所で、`mark === null` なら引かない）。`null`（「—」）は今のまま。
+- `['-', '']`（空の説明）は誤り:「説明が空。未評価なら null」。
+- `compareAlt`（`lib/charts-compare.ts:50`）は「Option X managed service」（印なし）。`compareTexts`（`:57`）は `mark === null` の印を数えない。
+- JSON spec: `{mark: '-', note: '…'}` を説明だけのセルにする。`{mark: '-'}`（note なし）は今どおり「—」。`{mark: '-', note: ''}` は誤り。spec の説明文（`lib/spec-parts/compare.ts:9,15`）と検査（`:29-30`）を直し、`pnpm schema`。
 
-### D5（A2）: 推奨の列 `highlight`
+### D5（A2）: 推奨の列 `highlight`（harvey と同じ形。M6）
 
-- `compare(rows, cols, cells, {highlight: 'Option Y'})`（列の名前。番号でもよい）。
-- 見た目（Q8 で決定）: その列を accent の太い枠（2.5px）で囲み、見出しの下に小さな札「推奨」（`highlightLabel` で文言を替えられる）。色だけに頼らない（`a11y-color-only-emphasis` に当たらない）。
-- JSON spec: `highlight`（列の名前）と `highlightLabel`。
-- 費用: `./browser` に 0.4〜0.6 KB。
+**保守的にした所**: 共有の表（`lib/charts-rating-table.ts`）に、`harvey()` の `highlight` がもうある（列の名前の配列、見出しを太字、accent の 0.08 の塗り + 2px の枠: `:16,32,61`、`lib/charts-harvey.ts:20,53`、spec は 3 つまで: `lib/spec-parts/harvey.ts:16`）。compare は**同じ形・同じ描き方**にし、harvey の出力は変えない。決定（Q8 a「太い枠 + 札」）の「太い枠」は、この既存の 2px の枠 + 薄い塗りで満たす（2.5px の別の描き方は作らない）。札だけを compare に足す。
 
-### D6（A3）: 行の上限を 20 に
+- API: `compare(rows, cols, cells, {highlight: ['Option Y'], highlightLabel: '推奨'})`。`highlight` は列の名前の配列（番号は受けない）、3 つまで、知らない名前は harvey と同じ形の誤り。JSON spec も `highlight: [列の名前]`（3 つまで）と `highlightLabel`。
+- 札: 共有の表に `badge?: string` を足し（compare だけが渡す。harvey は渡さないので変わらない）、強調した列の見出しのセルの、列の名前の**下に 1 行**（高さは見出しの行の高さ `lh`）、中央に、accent の札（ADR 0081 の `pillSvg`）で書く。見出しの帯の高さ（`headH`、`:51`）は、`badge` があるときだけ 1 行分増える。
+- `highlightLabel`: 既定「推奨」、6 字まで。札の幅が `colW - 16` を超えたら誤り「highlightLabel が列の幅に入らない。短くする」。`highlight` なしで `highlightLabel` を書いたら誤り。
+- `a11y-color-only-emphasis`: 札（文字）と太字の見出しがあるので当たらないこと（テストで確かめる）。
 
-- 12 → 20（`harvey()` と同じ）。設定の口（`maxRows`）も、2 つの表への自動の分割も作らない。デッキで文字が小さくなりすぎる図は ADR 0085 の警告が拾う。
-- JSON spec の `maxItems` も 20。
-- 費用: ほぼ 0。
+### D6（A3）: 行の上限を 20 に（m3）
 
-### D7（B1）: 意味の違う凡例の見本が同じに描かれたら警告する
+- `lib/charts-compare.ts:25` の上限と文言、spec の `rows`（`lib/spec-parts/compare.ts:12`）と `cells`（`:17`）の `maxItems` の 3 か所を 20 にし、`pnpm schema`。
+- 自動の分割と `maxRows` は作らない。
 
-- 新しい規則 `legend-swatch-identical`（警告）: 同じ図の凡例（手書きの `legend()` と `legend: 'auto'`）で、**ラベルの違う 2 つの見本が、塗り・枠の色・破線の有無まで同じ**に描かれるとき。トーンの上書き・テーマ・暗い配色を通した後の色で比べる（`gray-tone-collision` と同じ入口）。案内: 「片方を `changed` などにするか、`diagram({tones: {new: {fill: '#…'}}})` で色を替える」。
-- 箱どうし（凡例なし）は対象にしない（`new` と `accent` を同じ図に置くこと自体は、文字色で分けている場合がある）。
-- パレットは変えない（Q10 で決定。変えると `new` を使う今の図の見た目がすべて変わる）。
-- 費用: `./browser` に 0.4〜0.6 KB。
+### D7（B1）: 意味の違う凡例の見本が同じに描かれたら警告する（m4）
+
+- 規則 `legend-swatch-identical`（警告）。`lib/rules.ts` の表と `test/fixtures/rule-locations.ts` に足す。
+- 比べるのは、凡例の**箱の見本**（`tone` / `role` の項目。線の見本は対象外）の、塗った後の **(形, 塗り, 枠の色, 枠の線幅, 破線か, 二重か)**。形は四角・六角など（`lib/emit-legend.ts:22-52`）。色はトーンの上書き・テーマ・配色を通した後。`appearance: 'auto'` は光と暗いの両方で比べ、どちらかで同じなら警告。
+- ラベルが違う 2 つの項目のこの組が同じなら警告:「凡例の『A』と『B』の見本が同じに見える。片方のトーンを替えるか、diagram({tones}) で色を替える」。ラベルが同じ項目どうしは対象外。
+- 箱どうし（凡例なし）は対象外。パレットは変えない（Q10）。
 
 ## 実装の単位
 
-順番は、優先度の高い C1・C2・A1 を先に。
+順番は U1 → U9（Q12）。どの単位も「共通の約束」を守る。各単位の再現テストは、**直す前の main で落ちる**ことを確かめてから直す（AGENTS.md）。
 
-| 単位 | 内容 | 描画の変化 | golden | `./browser` の見込み |
-|---|---|---|---|---|
-| U1 | 誤りの案内だけを直す（D2 の案内、D3 の案内）。再現テスト: 上の 2 つの表の ✗ の行 | なし（文言だけ） | 変わらない | +0.2 KB |
-| U2 | C1: `group({icon, stroke})`（D1）。`#rrggbb` を許可色と暗い配色の対に。PPTX の枠の色。README | 書いたときだけ | 変わらない（例を足すならその分） | +1〜1.5 KB |
-| U3 | A1: `['-', 説明]` と spec の `{mark: '-', note}`（D4）。`pnpm schema` | 書いたときだけ | 変わらない | +0.3 KB |
-| U4 | C2: 見出しを避ける自動の折れ線（D2）。`bend: 'auto'` の見出しとすき間の候補 | 今は誤りの図だけ | 変わらない | +0.6〜1 KB |
-| U5 | C4: ラベルの自動のずらし、折れ線のラベルを長い区間に、`labelAt` を折れ線にも（D3） | 今は誤りの図だけ。**ただし** 折れ線のラベルの既定の位置を変えると、通っている図も動く（下の注） | 変わりうる | +0.4〜0.8 KB |
-| U6 | B1: `legend-swatch-identical`（D7） | なし（警告だけ） | 変わらない | +0.5 KB |
-| U7 | A2: `highlight`（D5）+ spec | 書いたときだけ | 変わらない | +0.5 KB |
-| U8 | A3: 上限 20（D6）+ spec | なし | 変わらない | ≈0 |
-| U9 | C1 の続き: `.svg-diagram.json` の `frameStyles` と `group({frameStyle})`、README の AWS の例（Q1 の決定） | 書いたときだけ | 変わらない | +0.2 KB（設定の読み込みは Node 側） |
+| 単位 | 内容 | golden | `./browser` の見込み |
+|---|---|---|---|
+| U1 | 誤りの案内だけを直す（D2・D3 の案内、m1 の `title: true`） | 変わらない | +0.2 KB |
+| U2 | C1: `group({icon, stroke})`、色の登録、`a11y-nontext-contrast` の拡張、PPTX の枠の色（D1） | 変わらない | +1〜1.5 KB |
+| U3 | A1: `['-', 説明]` と spec（D4） | 変わらない | +0.3 KB |
+| U4 | C2: 線の手直しの段と、見出しを避ける自動の折れ線（D2） | 変わらない | +0.6〜1 KB |
+| U5 | C4: 誤りになるラベルだけをずらす、書いた `labelAt` を折れ線にも（D3） | 変わらない（D3 のとおりなら） | +0.4〜0.8 KB |
+| U6 | B1: `legend-swatch-identical`（D7） | 変わらない | +0.5 KB |
+| U7 | A2: `highlight` と札（D5） | 変わらない（harvey も） | +0.5 KB |
+| U8 | A3: 上限 20（D6） | 変わらない | ≈0 |
+| U9 | C1 の続き: `frameStyle` / `frameStyles`、設定ファイル、README の AWS の例（D1） | 変わらない | +0.2〜0.4 KB |
 
-- U5 の注: 折れ線のラベルの位置を「いつも長い区間」に変えると、通っている図のラベルも動く。golden を動かさないために、**今の位置で何かに重なるときだけ**長い区間へ移す、を既定にする。
-- U1 は単独で入れられ、U4・U5 の効果（誤りが消えること）を測る基準になる。
-- 各単位で `./browser` の上限を、実測の増分だけ上げる（ADR 0080 Q22 の流れ。Q11 で決定）。
-- 実装は herdr-cocla で立てる muse code のセッションが行い、Claude が単位ごとのタスク仕様とレビューをする（Q12）。
+合計の見込みは 3.7〜5.4 KB（Q11 の 4〜6 KB の範囲）。
+
+### 受け入れ条件（M9）
+
+すべての単位で: AGENTS.md の完了の定義の 4 つ、golden の比較（CI の `golden (examples/out)`）が差なし、`pnpm bundle-size` が新しい上限以内。既存のテスト（`test/connect-via-group.test.ts`、`bend: 'auto'`・`labelAt` を使うテスト、`test/charts-compare.test.ts`、harvey のテスト）は変えずに通る。
+
+- **U1**
+  - 再現: 「C2・C4 の再現」の表の、見出しに重なる直線（1 行目）の誤り文が `route: 'elbow', bend: 'auto'` を案内し、`loop-under` を案内しない。C4 の表の gap 64px の行の文が「広げる」と言わず `labelAt` を案内する。「足りている」= 2 つの端のセルの間の距離が `connectRoom` 以上（m1）。
+  - 描画のバイト列が変わらないこと（golden）。
+- **U2**
+  - `icon` + `stroke: '#7aa116'` の group の SVG: 見出しの左にアイコン、枠の `stroke` がその色、`check --strict` が `off-token-color` を出さない。
+  - `stroke: {light, dark}` で `appearance: 'dark'` のとき、枠が暗い色。同じ光の色に違う暗い色 → 誤り。組み込みの色に `dark` → 誤り。
+  - 白に近い `stroke`（例 `#f0f0f0`）で `a11y-nontext-contrast` の警告。`dark` なしで `appearance: 'dark'` の暗い背景に近い色でも警告。
+  - 見出しが 2 行に折り返す group、`titleAlign: 'center'` / `'right'`、入っていないアイコン、`frame: false` + `icon` の誤り。
+  - 線が見出しのアイコンを横切ると誤り（`inkBox` にアイコンが入る）。
+  - PPTX: 枠の線の色が出る（`pptx-golden` は Claude が workflow で作り直す。下の申し送り）。
+- **U3**
+  - 依頼の A1 の例（作り話の文言）が通り、説明だけのセルに印と破線がない。`null` のセルは今どおり「—」。
+  - JSON spec の `{mark: '-', note}` が同じ SVG を作る。`{mark: '-', note: ''}` と TS の `['-', '']` が誤り。
+  - 代替テキスト、`test/types/*` の型のテスト（`['-', '説明']` が型を通り、`['', '説明']` が通らない）。
+- **U4**
+  - C2 の表の 1 行目（既定の直線）の**ラベルなし版**が ✓ になり、線が折れ線（`autoRoute: 'elbow'`）。
+  - `route: 'straight'` と書いた同じ線は今どおり誤り。`branch()`・`via`・上下の線・bracket / callout は切り替わらない（それぞれ 1 本ずつテスト）。
+  - どの候補も通らない形（作り話の図で作る）は直線のまま、U1 の文の誤り。
+  - `bend: 'auto'` と書いた既存の図が動かない（既存テスト + golden）。
+- **U5**
+  - C2 の表の 1 行目（**ラベルつき**）が ✓（U4 + U5 で）。
+  - C4 の表の gap 48・56・64px の行が ✓ で、ラベルの `labelAt` がずらした値になっている。
+  - `labelAt` を書いた線は、重なっていてもずらさない（今どおり誤り）。
+  - 矢印の近くに置くと `hidesArrow` に当たる形で、その位置を選ばない。
+  - 書いた `labelAt` が折れ線で効く。書いていない折れ線のラベルは動かない（golden）。
+- **U6**
+  - 凡例に `new`「A」と `accent`「B」→ 警告。`new` と `changed` → 出ない。同じラベルの 2 項目 → 出ない。`diagram({tones: {new: {fill}}})` で色を替えると出ない。`appearance: 'auto'` で暗い側だけ同じになる上書き → 出る。線の見本どうし → 出ない。
+- **U7**
+  - `highlight: ['Option Y']` で、その列が harvey と同じ塗りと枠、見出しの下に札「推奨」。`highlightLabel` の替え、長すぎる札・知らない列・`highlight` なしの `highlightLabel` の誤り。harvey の golden とテストが変わらない。JSON spec の同じ指定が同じ SVG。
+- **U8**
+  - 20 行が通り、21 行が新しい文の誤り。spec の `rows` / `cells` が 20 まで。
+- **U9**
+  - `diagram({frameStyles})` と `.svg-diagram.json` の `"frameStyles"` の両方で、名前の group が D1 のとおりに描かれる。group に書いた `stroke` / `tone` が frameStyle に勝つ。frameStyle の `tone: 'accent'` で見出しの文字が accent。知らない名前・設定のない所での誤り。`frameStyle` を書かない group の出力が変わらない。
+
+### 試し（spike）で決めること（実装者が報告する）
+
+- **R1（U4・U5）**: 「線の手直しの段」をどこに置くか。候補は `lib/legacy-core.ts` の、配置の後・`verifyWith` の前。`collectRects` は帯の定義（`placedDefinitionOf`）を使うので、その段で呼べるかを確かめる。報告: 置いた場所、`./browser` の増分、手直しの段にかかる時間（`examples/` 全部で、変える前との差）。
+- **R2（U4）**: `bend: 'auto'` を書いた線の避ける相手に、見出しも足してよいか。足すと、今 `check` で誤りになる `bend: 'auto'` の図だけが変わるはず。報告: `examples/` と既存テストで変わる図が 0 か。0 でなければ足さない。
+- **R3（U2）**: 見出しのアイコンを caption の帯に持たせるか、group の emit で描くか。報告: 選んだ方と理由、`./browser` の増分、html の出力（`lib/html-group.ts`）にも出すか（出さないなら README に書く）。
+- **R4（U9）**: `lib/dsl/group.ts` と `lib/bands/group.ts` の 2 つの `group` 定義で、`frameStyle` の解決が同じ結果になるか。報告: どちらの経路でどこを直したか。
+- **R5（U5）**: `t` の 9 か所で足りない例があるか（依頼の形の、作り話の図で）。報告: 足りなかった形と、刻みを細かくしたときの結果。刻みを替えるなら ADR の差の節に書く。
+
+各単位の PR の後で、ADR の末尾に「## 実装との差（Un）」を足す（ADR 0087 と同じ）。
+
+## 実装者への申し送り
+
+この ADR と `docs/adr/0088-opus-review-round1.md` だけで始められるように書く。
+
+- **作業の場所**: リポジトリの共有の checkout（ほかのセッションが使っている）では、ブランチの切り替え・コミット・`pnpm` をしない。単位ごとに自分の worktree を作る:
+  `git -C <共有の checkout> fetch -q origin && git -C <共有の checkout> worktree add -b feat/adr-0088-u1 <新しいディレクトリ> origin/main`、その中で `pnpm install --frozen-lockfile`。
+- **`git stash` は使わない**（stash はすべての worktree で共有される）。作業を脇に置くときは一時のコミットにする。
+- **追従は merge**: `git pull --no-rebase origin <branch>`、または `git merge origin/main`。rebase と force-push はしない。最初の push は `git push -u origin <branch>`。
+- **文言**: 例・テスト・コミット・PR には作り話の文言だけを書く。依頼元の図の文言（利用者の案件のもの）は、このリポジトリ（公開）に決して入れない。ADR の例と同じ程度の汎用の語（「Outside」「Option X」「VPC」など）にする。
+- **完了の定義**（AGENTS.md）: `pnpm typecheck`、`pnpm lint`、`pnpm test`、`node check-diagram.ts --strict examples/*.ts` の 4 つが通る。先に再現テストを書いて main で落ちることを確かめる。新しいコードに変異を 1 つ以上当ててテストが落ちることを確かめ、PR 本文に書く。spec・設定・部品の形を変えたら `pnpm schema`。公開の振る舞いを変えたら README と、この ADR の状態の行を直す。
+- **`./browser` の上限**（Q11、m8）: その単位のブランチに `origin/main` を merge した後で `pnpm bundle-size` を測り、`bundle-budget.json` を**測った大きさを 64 バイト単位に切り上げた値**にする。同じ PR で。並行の PR が先に入って上限を超えたら、もう一度 merge して測り直す。PR 本文に増分のバイト数を書く。
+- **golden**: この ADR では golden は変わらないはず（共通の約束）。変わったら不具合として直す。新しい例を `examples/` に足したときだけ、その例の golden を作る。作り直しは固定フォントの Docker で: `sg docker -c 'scripts/golden-docker.sh --write'`（このホストでは `sg docker` が要る）。手元の `pnpm golden` の結果は正にしない。
+- **PPTX**: `lib/pptx*.ts` を変えたら（U2）PR 本文に書く。PPTX の golden は手で起動する workflow だけが見るので、レビュー側（Claude）が `gh workflow run pptx-golden.yml --ref <branch> -f update=true` を回し、artifact の `pptx-golden.json` をコミットする。実装者は回さない。
+- **並行の PR**（m7）: #518（固定色アイコンの lint と `text-narrow-wrap`）は `lib/icon-svg.ts`・`lib/rules.ts`・`schema/config.schema.json` と `./browser` の大きさを触る。U2・U6・U9 は #518 が入った後の main を merge してから始める。#372（compare / harvey を PPTX のネイティブの表に）が先に入ったら、U3 と U7 で説明だけのセルと強調の列・札を、そのネイティブの表にも出す（入っていなければ、グラフは絵として貼るので何もしない）。
+- **マージしない**: PR を作って更新するまで。レビュー（Claude）とマージは別の手順。仕様にない判断が要るときは実装で決めず、PR 本文の「Open questions」に書いて止める。
 
 ## 持ち主への質問（決定済み: Q1〜Q11 は推奨どおり、Q12 は持ち主の答え。2026-11-30）
 
@@ -240,6 +350,9 @@ compare(['Where it runs', 'Latency'], ['Option X', 'Option Y'], [
 - **ベンダーの組み込みプリセット（`style: 'aws-vpc'` など）（C1）**: 色とアイコン名がベンダーの版と `add-pack --prefix` に依存し、公開のコアがそれを追いかけることになる。設定ファイルの名前つきの枠（D1 / U9）で同じ使い勝手になる。
 - **`labelAt: 'above'`（C4）**: ラベルはもう線の上にある。重なりは横方向（端の箱）なので、上へ逃がしても直らない（逃がすなら端の箱の上端より上で、線から離れすぎる）。
 - **重なりの検査で、枠なしの `node()` の端をアイコンと文字だけにする（C4）**: 誤りは消えるが、ラベルが群の枠の線やアイコンのすぐ横に来て読みにくくなる。D3 の「空いた所へずらす」の方が見た目を保つ。
+- **線を解く時点で見出しを避ける（C2、round 1 の M1）**: 後で置く group の見出しがまだ分からず、`check` と違う判定になる。配置の後の手直しの段（D2）にした。
+- **compare だけ 2.5px の枠の別の描き方（A2、round 1 の M6）**: 兄弟の harvey と同じ名前のオプションが違う見た目になる。harvey の描き方に合わせ、札だけを足した。
+- **`stroke` にトーン名も受ける（C1、round 1 の m5）**: 枠のないトーン（`solid`）で意味がなくなり、`tone` と役目が重なる。`#rrggbb` だけにした。
 - **見出しのアイコンを枠の左上の角に、線にまたがって置く（C1、Q3 の b）**: 角の重なりの検査と置き方の新しい規則が要り、費用が倍以上になる。見た目の差は小さい。
 - **「new」の色を変える（B1、Q10 の b）**: `new` を使う今の図の見た目が予告なく変わる。警告（D7）と `diagram({tones})` で足りる。
 - **2 つの表への自動の分割（A3）**: 1 つの帯から 2 つの表を出す置き方と、見出しの繰り返しの規則が要る。行の上限を上げれば依頼の 13 行は入る。
