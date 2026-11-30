@@ -19,7 +19,7 @@ export function renderCloud(b: LaidOutCloud, day: Theme, tones: ToneEnv): string
     const n = b.nodes.find(r => t.x >= r.x && t.x <= r.x + r.w && t.y > r.y && t.y <= r.y + r.h);
     return n ? colorOf(toneStyle(tones, n.tone).text, day) : PALETTE.text;
   };
-  for (const l of b.listTags ?? []) out.push(...tagRowSvg(l.tags, l.tone, b.dim, day, tones, false));
+  for (const l of b.listTags ?? []) out.push(...tagRowSvg(l.tags, l.tone, b.dim, day, tones, Math.round));
   for (const t of b.texts) out.push(`<text x="${Math.round(t.x)}" y="${Math.round(t.y)}" text-anchor="${t.anchor ?? 'middle'}" font-size="${t.size}"${t.bold ? ' font-weight="700"' : ''} fill="${ink(t)}">${emojiSpan(t.text)}</text>`);
   for (const c of b.chips) {
     out.push(`<rect x="${snap4(c.x)}" y="${snap4(c.y)}" width="${snap4(c.w)}" height="${c.h}" fill="${PALETTE.bg}"/>`);

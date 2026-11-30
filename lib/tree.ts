@@ -88,6 +88,12 @@ export function measureNode(label: string, sub: string | undefined, maxW: number
   return addTagRow(boxOf(lab, sb, tw, roles), opts.tags, widthOf, roles);
 }
 
+/** The tags with their pill widths, the width of the whole row and its height (ADR 0087: the assumption's tag column; `addTagRow` keeps its own copy because routing the mindmap through this grew its bundle past the budget). */
+export function tagRowOf(tags: readonly TreeTag[], widthOf: WidthOf, roles: Roles): {row: (TreeTag & {w: number})[]; rowW: number; h: number} {
+  const m = tagMetrics(roles), row = tags.map(t => ({...t, w: Math.ceil(textWidth(widthOf, t.text, m.f, 700)) + 2 * m.padX}));
+  return {row, rowW: row.reduce((sum, t) => sum + t.w, 0) + m.gap * (row.length - 1), h: m.h + m.below};
+}
+
 /** A measured box with a top row for its tags: the box only widens for it (no tags: the box as it was). */
 export function addTagRow(base: NodeLines, tags: readonly TreeTag[] | undefined, widthOf: WidthOf, roles: Roles): NodeLines {
   if (!tags?.length) return base;

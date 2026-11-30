@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import './helpers/strict-width.ts';
 import {box, checkDiagram, closeMeasurer, cloud, diagram, renderDiagram} from '../lib/dsl.ts';
 import {tagRowSvg} from '../lib/emit-tags.ts';
-import {PALETTE, toneEnv} from '../lib/tokens.ts';
+import {normalizeTags, tagMetrics, tagRowOf} from '../lib/tree.ts';
+import {PALETTE, ROLES, toneEnv} from '../lib/tokens.ts';
 import type {CloudAssumption, LaidOutCloud} from '../lib/types/diagrams.ts';
 
 test.after(() => closeMeasurer());
@@ -58,7 +59,8 @@ test('tags: a column between the number and the text, texts start at one x, tags
   assert.ok(tagRight < nth([...xs], 0), 'the column is left of the text');
   const t1 = nth(c.listTags, 0).tags, t3 = nth(c.listTags, 1).tags;
   const y2 = nth(textsOf(c, '2.'), 0).y, y3 = nth(textsOf(c, '3.'), 0).y;
-  assert.ok(nth(t1, 0).y + nth(t1, 0).h <= y2 - 10 + 8, 'tag 1 is above the next assumption');
+  assert.ok(nth(t1, 0).y + nth(t1, 0).h <= y2 - ROLES.note, 'tag 1 ends above the top of the next row');
+  assert.ok(nth(t1, 0).y + nth(t1, 0).h <= nth(t3, 0).y, 'tag 1 ends above the next tag');
   assert.ok(nth(t3, 0).y >= y2, 'tag 3 starts below assumption 2 baseline');
   assert.equal(nth(t3, 0).baseline, y3, 'the tag baseline is the text baseline');
   const svg = await render(withA([{tags: ['推測']}, {}, {tags: ['要確認']}]));
@@ -72,7 +74,7 @@ test('an assumption tag takes the assumption tone: muted gives a grey pill', asy
 
 test('tagRowSvg: snap false rounds instead of snapping to 4px', () => {
   const tag = {text: '推測', tone: 'muted' as const, x: 10.4, y: 10.4, w: 50.2, h: 24, size: 14, baseline: 27.4};
-  assert.match(tagRowSvg([tag], 'plain', false, 'light' as never, toneEnv(undefined), false)[0] as string, /<rect x="10" y="10" width="50"/);
+  assert.match(tagRowSvg([tag], 'plain', false, 'light' as never, toneEnv(undefined), Math.round)[0] as string, /<rect x="10" y="10" width="50"/);
   assert.match(tagRowSvg([tag], 'plain', false, 'light' as never, toneEnv(undefined))[0] as string, /<rect x="12" y="12"/);
 });
 
@@ -88,11 +90,44 @@ test('leaving tone and tags out, or writing the defaults, gives the same output'
   assert.equal(await render(cloud(base, {assumptions: A.map(a => ({...a, tags: []}))})), plain);
 });
 
-test('a bigger tag size still leaves the tagged assumptions apart', async () => {
-  const {c, verdict} = await laid(withA([{tags: ['推測']}, {tags: ['推測']}, {tags: ['推測']}]), {theme: 'blue', roles: {tag: 20}} as never);
+const big = {theme: 'blue', canvas: {width: 1920, height: 1080, minText: 30}} as Parameters<typeof diagram>[0];
+
+test('a big canvas (minText 30): tags grow, neighbours do not overlap, the last one stays inside the figure', async () => {
+  const {c, verdict} = await laid(withA([{tags: ['推測']}, {tags: ['推測']}, {tags: ['推測']}]), big);
   assert.equal(verdict.ok, true, verdict.problems?.join('\n'));
-  const a = nth(nth(c.listTags, 0).tags, 0), b = nth(nth(c.listTags, 1).tags, 0);
-  assert.ok(a.y + a.h <= b.y, 'tags of neighbours do not overlap');
+  const tags = (c.listTags ?? []).map(l => nth(l.tags, 0));
+  assert.equal(tags.length, 3);
+  assert.ok(nth(tags, 0).size > 14, 'the tag text follows the canvas');
+  for (const [i, t] of tags.entries()) if (i) assert.ok(nth(tags, i - 1).y + nth(tags, i - 1).h <= t.y, 'neighbouring tags do not overlap');
+  const last = nth(tags, 2);
+  assert.ok(last.y + last.h <= c.y + c.h, 'the last tag is inside the band');
+});
+
+test('a long assumption with a tag column wraps inside the figure and starts at the column', async () => {
+  const long = '品質確保には長い検証期間が必須であり、市場の変化の速さとは両立しないと考えられている'.repeat(2);
+  const {c} = await laid(withA([{text: long, tags: ['推測', '仮説']}]));
+  const right = Math.max(...c.nodes.map(n => n.x + n.w)), texts = c.texts.filter(t => t.anchor === 'start' && !/^\d\.$/.test(t.text));
+  assert.ok(texts.length > 2, 'it wrapped');
+  assert.equal(new Set(texts.map(t => t.x)).size, 1, 'every line starts at the same x');
+  assert.ok(nth(texts, 0).x > Math.max(...(c.listTags ?? []).flatMap(l => l.tags.map(t => t.x + t.w))), 'right of the tags');
+  for (const t of texts) assert.ok(t.x + t.text.length * 14 <= right + 14, 'a line stays within the figure');
+});
+
+test('a muted number on the dd chip is grey, not the conflict colour', async () => {
+  const svg = await render(cloud(base, {assumptions: [{on: 'dd', text: '前提', tone: 'muted'}, {on: 'dd', text: '別の前提'}]}));
+  assert.match(svg, new RegExp(`<tspan fill="${PALETTE.muted}">1</tspan>,2</text>`));
+  const only = await render(cloud(base, {assumptions: [{on: 'dd', text: '前提', tone: 'muted'}]}));
+  assert.match(only, new RegExp(`fill="${PALETTE.muted}">1</text>`));
+});
+
+test('list tags never invert: a tones override that makes the plain fill and the tag one colour keeps a coloured pill', async () => {
+  const same = '#8844aa';
+  const svg = await render(withA([{tags: ['推測']}]), {theme: 'blue', tones: {accent: {ink: same}, plain: {fill: same}}} as never);
+  assert.match(svg, new RegExp(`rx="12" fill="${same}"/>\\s*<text [^>]*fill="#ffffff"[^>]*>推測</text>`));
+});
+
+test('error: a tag column that leaves the text under 120px', async () => {
+  await assert.rejects(renderDiagram(diagram({theme: 'blue', canvas: {width: 900, height: 1080, minText: 60}} as never).add(withA([{tags: ['あいうえ', 'かきくけ']}]) as never), {name: 't.svg', budget: 'cacheOnly'}), /前提の札で本文の幅が足りません/);
 });
 
 test('errors: tone, tags', () => {
@@ -102,4 +137,12 @@ test('errors: tone, tags', () => {
   assert.throws(bad({tags: ['a', 'b', 'c']}), /前提 1 の札は 2 つまで/);
   assert.throws(bad({tags: 'x'}), /前提 1 の札は/);
   assert.throws(bad({tags: [' ']}), /前提 1 の札は/);
+});
+
+test('tagRowOf: pill widths, the width of the row, and its height', () => {
+  const m = tagMetrics(ROLES), {row, rowW, h} = tagRowOf(normalizeTags(['AB', {text: 'CD', tone: 'muted'}]), (t: string) => t.length * 10, ROLES);
+  assert.deepEqual(row.map(t => t.w), [20 + 2 * m.padX, 20 + 2 * m.padX]);
+  assert.equal(rowW, 40 + 4 * m.padX + m.gap);
+  assert.equal(h, m.h + m.below);
+  assert.equal(tagRowOf([], () => 0, ROLES).rowW, -m.gap);
 });
