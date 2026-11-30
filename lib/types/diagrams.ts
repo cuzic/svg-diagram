@@ -344,6 +344,10 @@ export interface CloudAssumption {
   text: string;
   /** A change that makes the assumption false (drawn under it, in the accent colour). */
   injection?: string;
+  /** ADR 0087: 'muted' draws the number, the text, the injection line and the number on the arrow in grey (default 'plain'). */
+  tone?: 'plain' | 'muted';
+  /** ADR 0087: up to 2 tags of up to 4 characters, in a column between the number and the text. */
+  tags?: readonly ItemTag[];
 }
 export interface CloudOpts extends RevealOpts, ScopeOpts {
   assumptions?: CloudAssumption[];
@@ -551,8 +555,10 @@ export interface LaidOutCloud extends Rect, Dimmed {
   /** Arrows of the needs (head at the last point) and, for 'dd', the double-headed conflict zigzag. */
   edges: {arrow: CloudArrow; points: {x: number; y: number}[]}[];
   /** The assumption numbers on an arrow: a white chip, text baseline at (tx, ty). */
-  chips: (Rect & {text: string; tx: number; ty: number; size: number; arrow: CloudArrow; conflict?: boolean})[];
-  texts: (TreeNodeText & {anchor?: 'start' | 'middle' | 'end'; tone?: 'accent' | 'danger'})[];
+  chips: (Rect & {text: string; tx: number; ty: number; size: number; arrow: CloudArrow; conflict?: boolean; /** ADR 0087: the numbers drawn in grey */ muted?: number[]})[];
+  texts: (TreeNodeText & {anchor?: 'start' | 'middle' | 'end'; tone?: 'accent' | 'danger' | 'muted'})[];
+  /** ADR 0087: the tags of the assumptions that have some (the list's column; not in `texts`) */
+  listTags?: {tone: 'plain' | 'muted'; tags: LaidOutTreeTag[]}[];
   anchors: Anchor[];
   labelBoxes: (Rect & {label: string})[];
 }

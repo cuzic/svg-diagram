@@ -1,6 +1,6 @@
 import {graphemes, splitAtoms, textWidth} from './atoms.ts';
 import type {Pt} from './graph-layout.ts';
-import {addTagRow, boxOf, measureNode, nodeRuns, normalizeTags, PAD_X, placeTags, tagMetrics} from './tree.ts';
+import {addTagRow, boxOf, measureNode, nodeRuns, normalizeTags, PAD_X, placeTags, tagMetrics, tagRowOf} from './tree.ts';
 import type {FontFamily, Roles, WidthOf, WrapEnv, WrapMode} from './types/core.ts';
 import type {CloudArrow, CloudBand, CloudBox, LaidOutCloud} from './types/diagrams.ts';
 import type {BoxTone} from './types/text-bands.ts';
@@ -18,17 +18,17 @@ const boxText = (k: typeof KEYS[number], v: CloudBox, sep = '：'): string => `$
 const boxTags = (v: CloudBox) => typeof v === 'string' ? [] : normalizeTags(v.tags);
 const injectionText = (t: string): string => `→ ${t}`;
 /** The number of each assumption (in the order written) and, per arrow, the chip text that lists its numbers. */
-function numbering(band: CloudBand): {chip: Partial<Record<CloudArrow, string>>; n: number[]} {
-  const by: Partial<Record<CloudArrow, number[]>> = {};
-  (band.assumptions ?? []).forEach((a, i) => (by[a.on] ??= []).push(i + 1));
-  return {chip: Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.join(',')])), n: (band.assumptions ?? []).map((_, i) => i + 1)};
+function numbering(band: CloudBand): {chip: Partial<Record<CloudArrow, string>>; n: number[]; muted: Partial<Record<CloudArrow, number[]>>} {
+  const by: Partial<Record<CloudArrow, number[]>> = {}, muted: Partial<Record<CloudArrow, number[]>> = {};
+  (band.assumptions ?? []).forEach((a, i) => { (by[a.on] ??= []).push(i + 1); if (a.tone === 'muted') (muted[a.on] ??= []).push(i + 1); });
+  return {chip: Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.join(',')])), n: (band.assumptions ?? []).map((_, i) => i + 1), muted};
 }
 
 export function cloudTexts(band: CloudBand, roles: Roles): [string, number, number, FontFamily][] {
   const out: [string, number, number, FontFamily][] = [];
   for (const k of KEYS) out.push([boxText(k, band[k], band.separator), roles.body, 700, 'sans']);
   const wrapped = out.slice(); // the texts that wrap in a fixed width
-  for (const k of KEYS) for (const t of boxTags(band[k])) for (const a of splitAtoms(t.text)) out.push([a, tagMetrics(roles).f, 700, 'sans']); // ADR 0087: the tags of a box (measured whole, not per character)
+  for (const t of [...KEYS.flatMap(k => boxTags(band[k])), ...(band.assumptions ?? []).flatMap(a => normalizeTags(a.tags))]) for (const a of splitAtoms(t.text)) out.push([a, tagMetrics(roles).f, 700, 'sans']); // ADR 0087: the tags of the boxes and assumptions (measured whole, not per character)
   const num = numbering(band);
   for (const t of Object.values(num.chip)) out.push([t, roles.note, 400, 'sans']);
   for (const i of num.n) out.push([`${i}.`, roles.note, 400, 'sans']);
@@ -118,7 +118,7 @@ export function layoutCloudBand(band: CloudBand, x: number, y: number, w: number
   };
   const chip = (arrow: CloudArrow, text: string, cxm: number, cym: number, conflict = false): void => {
     const cw = Math.ceil(textWidth(widthOf, text, S, 400)) + 12;
-    out.chips.push({text, x: cxm - cw / 2, y: cym - chipH / 2, w: cw, h: chipH, tx: cxm, ty: cym - chipH / 2 + S + 2, size: S, arrow, ...(conflict ? {conflict: true} : {})});
+    out.chips.push({text, x: cxm - cw / 2, y: cym - chipH / 2, w: cw, h: chipH, tx: cxm, ty: cym - chipH / 2 + S + 2, size: S, arrow, ...(conflict ? {conflict: true} : {}), ...(!conflict && num.muted[arrow] ? {muted: num.muted[arrow]} : {})});
   };
   const widthOfChip = (text: string): number => Math.ceil(textWidth(widthOf, text, S, 400)) + 12;
   for (const arrow of ARROWS) {
@@ -137,15 +137,23 @@ export function layoutCloudBand(band: CloudBand, x: number, y: number, w: number
   // the list: each assumption by its number, its injection under it
   const list = band.assumptions ?? [];
   if (list.length) {
-    const numW = Math.ceil(Math.max(...num.n.map(i => textWidth(widthOf, `${i}.`, S, 400)))) + NUM_GAP, inner = figW - numW, lh = Math.round(S * 1.4);
+    // ADR 0087: a column of tags between the number and the text, when any assumption has tags; the texts then start at one x
+    const m = tagMetrics(roles), rows = list.map(a => tagRowOf(normalizeTags(a.tags), widthOf, roles));
+    const numW = Math.ceil(Math.max(...num.n.map(i => textWidth(widthOf, `${i}.`, S, 400)))) + NUM_GAP, tagW = Math.max(...rows.map(r => r.row.length ? r.rowW + NUM_GAP : 0)), inner = figW - numW - tagW, lh = Math.round(S * 1.4);
+    if (inner < 120) throw new Error('cloud(): 前提の札で本文の幅が足りません');
+    const up = m.base - S, down = m.h - m.base - (lh - S);
     const wrap = (t: string): string[] => { const atomWidth = (a: string): number => widthOf(a, S, 400, 'sans'); return wrapAtoms(breakOverlongAtoms(splitAtoms(t), atomWidth, inner), {maxWidth: inner, atomWidth, mode: env.wrap}); };
     let ty = y + figH + LIST_GAP;
     for (const [i, a] of list.entries()) {
-      out.texts.push({text: `${i + 1}.`, x: x0, y: ty + S, size: S, bold: false, muted: false, anchor: 'start'});
-      for (const [text, tone] of [[a.text, undefined], ...(a.injection ? [[injectionText(a.injection), 'accent' as const]] as const : [])] as const) {
-        for (const line of wrap(text)) { out.texts.push({text: line, x: x0 + numW, y: ty + S, size: S, bold: false, muted: false, anchor: 'start', ...(tone ? {tone} : {})}); ty += lh; }
+      const tone = a.tone === 'muted' ? 'muted' as const : undefined, top = ty;
+      out.texts.push({text: `${i + 1}.`, x: x0, y: ty + S, size: S, bold: false, muted: false, anchor: 'start', ...(tone ? {tone} : {})});
+      let tx = x0 + numW;
+      if (rows[i]?.row.length) (out.listTags ??= []).push({tone: tone ?? 'plain', tags: rows[i].row.map(t => { const o = {text: t.text, tone: t.tone, x: tx, y: ty + S - m.base, w: t.w, h: m.h, size: m.f, baseline: ty + S}; tx += t.w + m.gap; return o; })});
+      for (const [text, tn] of [[a.text, tone], ...(a.injection ? [[injectionText(a.injection), tone ?? 'accent' as const]] as const : [])] as const) {
+        for (const line of wrap(text)) { out.texts.push({text: line, x: x0 + numW + tagW, y: ty + S, size: S, bold: false, muted: false, anchor: 'start', ...(tn ? {tone: tn} : {})}); ty += lh; }
       }
-      ty += 6;
+      if (rows[i]?.row.length) ty = Math.max(ty, top + lh + down);
+      ty += rows[i + 1]?.row.length ? Math.max(6, up + 2) : 6;
     }
     out.h = ty - 6 - y;
   }
