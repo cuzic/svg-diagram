@@ -1,0 +1,38 @@
+# ADR 0089 U0 measurements (base origin/main a4fc749e vs spike)
+
+## scripts/bundle-size.ts (./browser, budget bundle-budget.json 1122752)
+base : 1122731 (gzip 418069)
+spike: 1126035 (gzip 419167)  delta +3304 -> over budget by 3283
+
+## scripts/check-package-bundles.ts (name base spike delta) — only the entries that changed
+esbuild: BPMN 140367 141841 +1474
+esbuild: ./browser 1106426 1109734 +3308
+esbuild: ./pptx/deck/edge 1448041 1451358 +3317
+esbuild: ./pptx/edge 1413294 1416610 +3316
+esbuild: Selective PPTX Swimlane 236480 239882 +3402
+esbuild: ./spec 1285054 1288362 +3308
+esbuild: Spec catalog: bpmn 156441 157913 +1472
+esbuild: Spec catalog: swimlane 215493 218887 +3394
+esbuild: ./spec/edge 1316283 1319589 +3306
+esbuild: Swimlane 155336 158738 +3402
+Vite: BPMN 185413 187401 +1988
+Vite: ./browser 1419360 1423883 +4523
+Vite: ./pptx/deck/edge 1832801 1837327 +4526
+Vite: ./pptx/edge 1784614 1789137 +4523
+Vite: Selective PPTX Swimlane 298449 303058 +4609
+Vite: ./spec 1630452 1634972 +4520
+Vite: Spec catalog: bpmn 205282 207273 +1991
+Vite: Spec catalog: swimlane 280786 285395 +4609
+Vite: ./spec/edge 1673416 1677945 +4529
+Vite: Swimlane 204355 208956 +4601
+
+esbuild (Node) . : base 1213524, spike 1216830 (+3306) > budget 1215000 -> the script stopped here (entries after it not measured)
+
+## pnpm test
+base : tests 4462 pass 4441 fail 8 skipped 13 (environment: fonts / Chromium / lint of examples)
+spike: tests 4462 pass 4439 fail 10 skipped 13
+  new 1: test/swimlane-auto.test.ts 'D1: explicit columns refuse kind and dir' (expects the old throw; by design)
+  new 2: test/side-effects.test.ts browser bundle check (./browser over budget, the +3304 above)
+
+## pnpm golden (--drift --rebuild, local fonts)
+205 examples up to date; 1 differs: examples/icons.ts — the same on base (environment fonts, AGENTS.md)

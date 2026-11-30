@@ -72,8 +72,15 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
   // dir: 'h' is the documented default: a no-op on explicit columns (only 'v' needs cols: 'auto', ADR 0086 D1)
   if (opts.dir !== undefined && opts.dir !== 'h' && opts.dir !== 'v') throw new Error(`swimlane(): dir must be 'h' or 'v' (got ${String(opts.dir)})`);
   if (opts.dir === 'v') throw new Error(`swimlane(): dir needs cols: 'auto' (got dir: 'v' on explicit columns)`);
+  // ADR 0089 (spike): an event / gateway step on explicit columns takes these keys only
   for (const st of steps) {
-    if (st.kind !== undefined && st.kind !== 'task') throw new Error(`swimlane(): step "${st.id}" has kind '${st.kind}': add cols: 'auto' or drop kind`);
+    if (st.kind === undefined || st.kind === 'task') continue;
+    const rec = st as unknown as Record<string, unknown>;
+    if (!AUTO_STEP_KINDS.includes(st.kind)) throw new Error(`swimlane(): step "${st.id}" has kind ${String(st.kind)} (use ${AUTO_STEP_KINDS.join(' | ')})`);
+    for (const key of Object.keys(rec)) if (!MARK_STEP_KEYS.includes(key)) throw new Error(`swimlane(): step "${st.id}" is a ${st.kind} event/gateway; it takes ${MARK_STEP_KEYS.join(', ')} only (not ${key})`);
+    if (typeof st.id !== 'string' || !st.id) throw new Error(`swimlane(): a ${st.kind} step needs an id`);
+    if (rec['title'] !== undefined && typeof rec['title'] !== 'string') throw new Error(`swimlane(): step "${st.id}" title must be a plain string on an event/gateway`);
+    if (rec['tone'] !== undefined && !TREE_TONES.includes(rec['tone'] as string)) throw new Error(`swimlane(): step "${st.id}" has tone ${String(rec['tone'])} (use ${TREE_TONES.join(', ')})`);
   }
   if (opts.labelW !== undefined && opts.labelW !== 'fit' && !(typeof opts.labelW === 'number' && Number.isFinite(opts.labelW) && opts.labelW > 0)) throw new Error(`swimlane(): labelW must be a positive number or 'fit' (got ${JSON.stringify(opts.labelW)})`);
   const lanes = opts.laneOrder === undefined ? lanesIn : orderLanes(lanesIn, steps, opts);
@@ -109,6 +116,13 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
   const laneIdx = new Map(lanes.map((l, i) => [l.id, i]));
   let next = 1, cols = 0;
   const placed = steps.map(st => {
+    if (st.kind !== undefined && st.kind !== 'task') {
+      if (!laneIdx.has(st.lane)) throw new Error(`swimlane(): step "${st.id}" uses unknown lane "${st.lane}"`);
+      const col = st.col ?? next;
+      next = col + 1;
+      cols = Math.max(cols, col);
+      return {...st, type: 'box' as const, title: st.title ?? '', col, span: 1} as SwimlaneStepBand;
+    }
     const rich = richBoxFields(st, 'swimlane() step');
     if (!laneIdx.has(st.lane)) throw new Error(`swimlane(): step "${st.id ?? ('title' in rich ? rich.title : st.title)}" uses unknown lane "${st.lane}"`);
     const span = st.span ?? 1;
@@ -137,6 +151,11 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
     const plain = f.bend === undefined && f.bendOffset === undefined;
     if (plain && (sameRow && tside === 'bottom' && (!fside || fside === 'bottom') || (sameRow && blocked && !fside && !tside))) {
       under = true; from = `${fid}:bottom`; to = `${tid}:bottom`;
+    } else if (!fside && !tside && isGate(a.kind) && a.lane !== b.lane && b.col > a.col) {
+      // ADR 0089: a gateway's branch into another lane leaves by the top / bottom vertex and turns once into the target's left side
+      const la = must(laneIdx.get(a.lane)), lb = must(laneIdx.get(b.lane));
+      from = `${fid}:${lb > la ? 'bottom' : 'top'}`; to = `${tid}:left`;
+      return {f: {...f, bend: f.bend ?? 1}, a, b, from, to, auto, under};
     } else if (!fside && !tside) {
       auto = true;
       const la = must(laneIdx.get(a.lane)), lb = must(laneIdx.get(b.lane)); // every step's lane was checked against `laneIdx` above
@@ -147,6 +166,25 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
     }
     return {f, a, b, from, to, auto, under};
   });
+  // ADR 0089: two or more flows into one side of an event / gateway would share its last leg: the one from the same lane (else the first) keeps the side,
+  // the others turn once into the vertex / edge that faces their own lane
+  for (const st of placed) {
+    if (!isMark(st.kind)) continue;
+    const ins = specs.filter(sp => sp.b === st && sp.auto && sp.to === `${st.id}:left`);
+    if (ins.length < 2) continue;
+    const lt = must(laneIdx.get(st.lane)), dist = (sp: typeof ins[number]): number => Math.abs(must(laneIdx.get(sp.a.lane)) - lt);
+    // the nearest keeps the side; a farther one turns into the vertex, outside the nearer one's legs, so the two never cross
+    const keep = ins.reduce((k, sp) => (dist(sp) < dist(k) ? sp : k), must(ins[0]));
+    const taken = new Set<string>();
+    for (const sp of ins) {
+      const ls = must(laneIdx.get(sp.a.lane));
+      const side = ls > lt ? 'bottom' : 'top';
+      if (sp === keep || ls === lt || taken.has(side)) continue; // one per vertex; any more keep the side (the check reports what is left)
+      taken.add(side);
+      sp.to = `${st.id}:${side}`; sp.auto = false; sp.f = {...sp.f, bend: sp.f.bend ?? 1};
+      sp.from = `${String(sp.f.from).split(':')[0]}:right`;
+    }
+  }
   // each way back under a lane's boxes gets a depth of its own (the outer one of two that nest runs deeper; ones that only partly overlap differ too), so no two share a line or a label slot
   type Spec = typeof specs[number];
   const underAt = new Map<Spec, {group: string; level: number}>();
@@ -166,6 +204,7 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
   // so that nested and outer ways back from one box never cross, and two that meet at one box never share a run
   const ends = new Map<string, {sp: Spec; role: 'from' | 'to'; g: number; depth: number}[]>();
   for (const sp of specs) if (sp.auto || sp.under) for (const role of ['from', 'to'] as const) {
+    if (isMark(sp[role === 'from' ? 'a' : 'b'].kind)) continue; // ADR 0089: an event / gateway is met at the middle of its side (the circle's edge, the diamond's vertex)
     const list = ends.get(sp[role]) ?? [];
     list.push({sp, role, g: !sp.under ? 1 : role === 'from' ? 0 : 2, depth: sp.under ? must(underAt.get(sp)).level : 0});
     ends.set(sp[role], list);
@@ -175,6 +214,13 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
     if (list.length < 2) continue;
     list.sort((x, y) => x.g - y.g || (x.g === 0 ? x.depth - y.depth : x.g === 2 ? y.depth - x.depth : 0));
     list.forEach((e, k) => { must(slotRef.get(e.sp))[e.role] = `${ref}@${((k + 1) / (list.length + 1)).toFixed(2)}`; });
+  }
+  // ADR 0089: an event's title hangs below it, unless a flow comes up into it from a lower lane / row (its last leg would cut the title) or ends on its bottom: then above
+  for (const st of placed) {
+    if (!isMark(st.kind) || isGate(st.kind)) continue;
+    const li = must(laneIdx.get(st.lane)), below = (o: SwimlaneStepBand): boolean => { const lo = must(laneIdx.get(o.lane)); return lo > li || (lo === li && (o.row ?? 0) > (st.row ?? 0)); };
+    const fromBelow = specs.some(sp => (sp.b === st && below(sp.a) && !sp.under) || [sp.from, sp.to].some(r => r.split(':')[0] === st.id && r.split(':')[1]?.startsWith('bottom')));
+    if (fromBelow) st.markLabel = 'above';
   }
   const slot = new Map();
   const underFlows: NonNullable<SwimlaneTimedBand['underFlows']> = [];
@@ -195,6 +241,9 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
   return withAnchors([block, ...flows], placed.map(st => st.id));
 }
 
+const MARK_STEP_KEYS = ['id', 'lane', 'kind', 'title', 'col', 'row', 'tone', 'reveal', 'until'];
+const isMark = (k: SwimlaneStepKind | undefined): boolean => k !== undefined && k !== 'task';
+const isGate = (k: SwimlaneStepKind | undefined): boolean => k === 'xor' || k === 'and' || k === 'or';
 /** `swimlane()` with `cols: 'auto'`: steps carry `kind` / `title` / `body`, the columns follow the flow, and the flows stay in the band. */
 const AUTO_STEP_KEYS = ['id', 'lane', 'kind', 'title', 'body', 'icon', 'iconTone', 'tone'];
 const AUTO_STEP_KINDS = ['task', 'start', 'end', 'xor', 'and', 'or'];

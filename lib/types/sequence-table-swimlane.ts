@@ -191,6 +191,10 @@ export interface SwimlaneOpts extends RevealOpts, ScopeOpts, FocusOpts {
 /** A step after swimlane() placed it in a column. */
 export interface SwimlaneStepBand extends BoxBand {
   lane: string;
+  /** ADR 0089: an event / gateway step on explicit columns (drawn as a circle / diamond in its cell, not as a box). */
+  kind?: SwimlaneStepKind;
+  /** ADR 0089: where an event's title goes (set by swimlane() from the flows; default below). */
+  markLabel?: 'above';
   row?: number;
   col: number;
   span: number;

@@ -96,7 +96,10 @@ const definition = {
     for (const lane of data.lanes) atoms(lane.label, roles.title, 700);
     for (const phase of data.phases ?? []) atoms(phase.label, roles.note, 700);
     for (const boundary of data.boundaries ?? []) if (boundary.label) atoms(boundary.label, roles.note, 700);
-    for (const step of data.steps) boxDefinition.measure?.(step, env);
+    for (const step of data.steps) {
+      if (step.kind !== undefined && step.kind !== 'task') { if (step.title) atoms(step.title as string, roles.body, 400); continue; } // ADR 0089: an event / gateway's title
+      boxDefinition.measure?.(step, env);
+    }
     for (const u of data.underFlows ?? []) if (u.label) atoms(u.label, roles.connectLabel ?? CONNECT_LABEL_SIZE, 400); // a connect band measures its own label; these are laid out inside the swimlane
   },
   revealElements(data, start, end) {
