@@ -16,11 +16,18 @@ export function narrowWrapFindings(d: Partial<Pick<LaidOutDiagram, 'laidOut'>>):
       seen.add(o);
       const b = o as {wrappedRuns?: readonly {text: string; lines: readonly string[]}[]; children?: unknown[]; id?: string; title?: string};
       for (const run of b.wrappedRuns ?? []) {
-        if (run.lines.length < NARROW_WRAP_MIN_LINES || run.text.includes('\n')) continue;
-        const chars = run.lines.reduce((n, l) => n + [...l].length, 0), avg = chars / run.lines.length;
-        if (avg >= NARROW_WRAP_MAX_AVG) continue;
+        // each authored paragraph (split at \n) is judged on its own: its lines are the wrapped lines that hold its characters
+        const solid = (t: string): number => [...t].filter(c => !/\s/.test(c)).length;
+        let k = 0, hit: {avg: number; n: number} | undefined;
+        for (const para of run.text.split('\n')) {
+          const from = k;
+          for (let have = 0, want = solid(para); k < run.lines.length && have < want; k++) have += solid(run.lines[k] ?? '');
+          const n = k - from, avg = run.lines.slice(from, k).reduce((c, l) => c + [...l].length, 0) / (n || 1);
+          if (n >= NARROW_WRAP_MIN_LINES && avg < NARROW_WRAP_MAX_AVG) { hit = {avg, n}; break; }
+        }
+        if (!hit) continue;
         const name = b.id ?? b.title ?? '';
-        out.push({...at(b as object), rule: 'text-narrow-wrap', severity: 'warn', message: `「${name}」の文字が 1 行平均 ${avg.toFixed(1)} 字、${run.lines.length} 行に折れている。縦書きのように読める。列・箱を広げる（cols・span・flex・width）か、文言を短くする`});
+        out.push({...at(b as object), rule: 'text-narrow-wrap', severity: 'warn', message: `「${name}」の文字が 1 行平均 ${hit.avg.toFixed(1)} 字、${hit.n} 行に折れている。縦書きのように読める。列・箱を広げる（cols・span・flex・width）か、文言を短くする`});
         break;
       }
       walk(b.children);

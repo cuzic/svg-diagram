@@ -33,6 +33,12 @@ test('a narrow column that wraps the sub into 1-2 characters per line warns, nam
   assert.deepEqual(await hits(fig(940, [3, 13])), []);
 });
 
+test('an authored line break: a narrow paragraph after a short one is still judged on its own', () => {
+  const run = (text: string, lines: string[]) => narrowWrapFindings({laidOut: [{type: 'box', id: 'p', wrappedRuns: [{text, lines}]}] as never}).length;
+  assert.equal(run('見出し\nあいうえおかきく', ['見出し', 'あ', 'い', 'う', 'え', 'お', 'か', 'き', 'く']), 1);
+  assert.equal(run('一\n二\n三\n四', ['一', '二', '三', '四']), 0, 'one character per authored paragraph is the author\'s choice');
+});
+
 test('an authored line break keeps the author\'s lines (no warning), and accept keeps the finding with the reason', async () => {
   const d = diagram({theme: 'blue', title: '試験', legend: false, width: 320}).add(row([
     node({id: 'brk', icon: 'vm', label: '入口', sub: '一\n二\n三\n四'}), node({id: 'b', icon: 'vm', label: '本体', sub: SUB})], {cols: [1, 15]}));
@@ -61,5 +67,18 @@ test('narrowWrapFindings: the 3-line / under-4-average rule boundaries', () => {
   assert.equal(n(['あいう', 'えおか', 'きくけ']), 1, 'average 3 is under 4');
   assert.equal(n(['あいうえ', 'おかきく', 'けこさし']), 0, 'average 4 is fine');
   assert.equal(n(['あい', 'うえ']), 0, 'two lines are not judged');
+  const two = {type: 'box', id: 'b', wrappedRuns: [{text: 'ああああ', lines: ['あ', 'あ', 'あ', 'あ']}, {text: 'いいいい', lines: ['い', 'い', 'い', 'い']}]};
+  assert.equal(narrowWrapFindings({laidOut: [two] as never}).length, 1, 'two narrow runs in one box: one finding');
   assert.equal(n(['あ', 'い', 'うえおかきくけこさしすせそ']), 0, 'one long line lifts the average');
+});
+
+test('specFindings() carries text-narrow-wrap into renderSpec; without it the finding is absent', async () => {
+  const {renderSpec, specFindings} = await import('../lib/spec-selective.ts');
+  const {stepsPart} = await import('../lib/spec-parts/selective/steps.ts');
+  const measure = ({text, size}: {text: string; size: number}) => ({w: [...text].length * size, h: size});
+  const items = Array.from({length: 6}, (_, i) => ({title: `工程${i}`, body: '確認の手順を順に示す補足の文章'}));
+  const input = {version: 1, title: 'st', width: 320, legend: false, parts: [{type: 'steps', items}]};
+  const has = (r: Awaited<ReturnType<typeof renderSpec>>) => r.verdict.findings.some(f => f.rule === 'text-narrow-wrap');
+  assert.equal(has(await renderSpec(input, {measure, parts: [stepsPart]})), false);
+  assert.equal(has(await renderSpec(input, {measure, parts: [stepsPart], ...specFindings()})), true);
 });

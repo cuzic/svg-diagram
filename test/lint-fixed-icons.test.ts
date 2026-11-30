@@ -18,12 +18,12 @@ const lint = (svg: string): string => {
   return `${r.stdout}\n${r.stderr}`;
 };
 
-const render = async (): Promise<string> => {
+const render = async (appearance?: 'auto'): Promise<string> => {
   icon.use({version: 1, icons: {
     badge: {vb: [0, 0, 24], body: '<g><circle cx="12" cy="12" r="9" fill="#8c4fff"/><path d="M6 6h12v12z" fill="#ed7100"/></g>', fixed: true, from: 'pack:demo/badge.svg', license: 'vendor:demo'},
   }});
   try {
-    const {svg} = await renderDiagram(diagram({theme: 'blue'}).add(row([box({icon: 'badge', title: 'ひとつ', body: '本文'})])), {name: 'fixed.svg', budget: 'cacheOnly'});
+    const {svg} = await renderDiagram(diagram({theme: 'blue', ...(appearance ? {appearance} : {})}).add(row([box({icon: 'badge', title: 'ひとつ', body: '本文'})])), {name: 'fixed.svg', budget: 'cacheOnly'});
     return svg;
   } finally { icon.use(undefined); }
 };
@@ -46,4 +46,12 @@ test('a colour the author wrote outside the icon is still off-token-color', asyn
   const bad = svg.replace('</svg>', '<rect x="0" y="0" width="4" height="4" fill="#123abc"/></svg>');
   assert.match(lint(bad), /off-token-color[\s\S]*#123abc/);
   assert.doesNotMatch(lint(bad), /#8c4fff/);
+});
+
+test('appearance auto: the dark side does not report the icon\'s vendor colours either, and an outside colour is still reported', async () => {
+  const svg = await render('auto');
+  assert.match(svg, /data-appearance="auto"/);
+  assert.doesNotMatch(lint(svg), /off-token-color/);
+  const bad = svg.replace('</svg>', '<rect x="0" y="0" width="4" height="4" fill="#123abc"/></svg>');
+  assert.match(lint(bad), /off-token-color[\s\S]*#123abc/);
 });
