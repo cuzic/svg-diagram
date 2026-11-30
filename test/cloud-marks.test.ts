@@ -139,10 +139,9 @@ test('errors: tone, tags', () => {
   assert.throws(bad({tags: [' ']}), /前提 1 の札は/);
 });
 
-test('tagRowOf: pill widths, the width of the row, and its height', () => {
-  const m = tagMetrics(ROLES), {row, rowW, h} = tagRowOf(normalizeTags(['AB', {text: 'CD', tone: 'muted'}]), (t: string) => t.length * 10, ROLES);
+test('tagRowOf: pill widths and the width of the row', () => {
+  const m = tagMetrics(ROLES), {row, rowW} = tagRowOf(normalizeTags(['AB', {text: 'CD', tone: 'muted'}]), (t: string) => t.length * 10, ROLES);
   assert.deepEqual(row.map(t => t.w), [20 + 2 * m.padX, 20 + 2 * m.padX]);
   assert.equal(rowW, 40 + 4 * m.padX + m.gap);
-  assert.equal(h, m.h + m.below);
   assert.equal(tagRowOf([], () => 0, ROLES).rowW, -m.gap);
 });

@@ -24,6 +24,7 @@ export function treeTagColors(nodeTone: EmphasisTone, tagTone: TagTone, dim: boo
 export function tagRowSvg(tags: readonly LaidOutTreeTag[], itemTone: EmphasisTone, dim: boolean | undefined, day: Theme, tones: ToneEnv, sn: (n: number) => number = snap4): string[] {
   const first = tags[0], rowX = first ? sn(first.x) : 0; // snap the row origin once, then keep each tag's offset and width whole: the gap stays the laid-out gap and the text stays centred on its rect
   return tags.map(t => {
+    // any rounding other than snap4 = the assumption list: not on a box, so never inverted
     const c = treeTagColors(itemTone, t.tone, dim, day, tones, sn === snap4), g = {x: rowX + Math.round(t.x - (first as typeof t).x), y: sn(t.y), w: Math.round(t.w), h: t.h};
     return pillSvg({...g, fill: c.fill, cx: g.x + g.w / 2, baseline: t.baseline, rawY: t.y, text: c.text, size: t.size, labelHtml: emojiSpan(t.text)});
   });
