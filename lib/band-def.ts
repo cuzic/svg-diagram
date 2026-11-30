@@ -149,8 +149,8 @@ interface BandHooks<D, L extends object> {
   };
   /** @internal The tone env with this band kind's own colours registered (group({stroke})): the shared emit paths call it through the definition, so a bundle without this band pays nothing for it. */
   strokeEnv?(tones: ToneOverrides | undefined, bands: readonly Band[]): ToneEnv;
-  /** @internal Fill this band kind's named options before layout (group({frameStyle})): core calls it through the definition, so a bundle without this band pays nothing for it. */
-  resolveFrameStyles?(bands: readonly Band[], styles: unknown): void;
+  /** @internal Fill this band kind's named options before layout (group({frameStyle})): core calls it through the definition, so a bundle without this band leaves the resolver out. `selective` names renderBands({frameStyles}) in messages instead of diagram({frameStyles}). */
+  resolveFrameStyles?(bands: readonly Band[], styles: unknown, selective: boolean): void;
   /** An inferred SVG title, with headlines before group headings and figure labels. */
   title?(data: D): readonly [priority: 0 | 1 | 2, text: string | undefined] | undefined;
   describe?(data: D, stage?: number): BandDescription | undefined;

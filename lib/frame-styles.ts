@@ -1,62 +1,53 @@
 // Named group frames (ADR 0088 D1, U9): diagram({frameStyles}) and .svg-diagram.json "frameStyles".
 // A style gives a group's icon, outline colour, tone, dash and title ink by name; values written on the
 // group win, then the style's, then the group's defaults. The title ink is decided after the tone.
+// A style is validated when a group uses it (at resolve time), with the group's own checks, so bundles
+// whose groups never name a style pay the resolver only; the config file checks every style eagerly.
 // Only bands/group.ts reaches this from a selective bundle (through its resolveFrameStyles hook);
-// the shared paths ask the definition, so a bundle without groups pays nothing here.
+// the shared paths ask the definition, so a bundle without groups leaves this whole module out.
 import {resolveIcon} from './icon-registry.ts';
-import {LIGHT_COLORS} from './tokens.ts';
+import {checkStroke} from './dsl/group.ts';
+import {assertBoxTone, assertOneOf, EMPHASIS_TONES, TEXT_TONES} from './dsl/shared.ts';
 import type {FrameStyle, FrameStyles, GroupBand, GroupStroke} from './types/containers.ts';
 import type {BoxTone} from './types/text-bands.ts';
 
-const HEX6 = /^#[0-9a-fA-F]{6}$/;
-const BOX_TONES: readonly string[] = ['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger'];
-const TEXT_TONES: readonly string[] = ['text', 'accent', 'muted', 'danger'];
 const STYLE_KEYS: readonly string[] = ['icon', 'stroke', 'tone', 'dashed', 'titleTone'];
 
-/** A style's stroke, normalised to lower-case hex (a tone name is never one, as in group({stroke})). */
-function checkStyleStroke(stroke: GroupStroke, where: string): string | {light: string; dark: string} {
-  const bad = (): never => { throw new Error(`${where} must be '#rrggbb' or {light, dark} (a tone name is a tone: write tone) (got ${JSON.stringify(stroke)})`); };
-  if (typeof stroke === 'string') {
-    if (!HEX6.test(stroke)) bad();
-    return stroke.toLowerCase();
+/** One named style, validated and normalised (lower-case hex). `at` names the style for messages. */
+function checkFrameStyle(style: unknown, at: string): FrameStyle {
+  if (typeof style !== 'object' || style === null || Array.isArray(style)) throw new Error(`${at} must be an object like {icon, stroke, tone, dashed, titleTone}`);
+  const s = style as Record<string, unknown>;
+  for (const k of Object.keys(s)) if (!STYLE_KEYS.includes(k)) throw new Error(`${at}: unknown key "${k}" (one of ${STYLE_KEYS.join(', ')})`);
+  const o: FrameStyle = {};
+  if (s['icon'] !== undefined) {
+    if (typeof s['icon'] !== 'string' || !s['icon']) throw new Error(`${at}.icon must be a non-empty icon name (got ${JSON.stringify(s['icon'])})`);
+    o.icon = s['icon'] as FrameStyle['icon'];
   }
-  if (typeof stroke !== 'object' || stroke === null || Array.isArray(stroke)) bad();
-  const {light, dark, ...rest} = stroke as {light?: unknown; dark?: unknown} & Record<string, unknown>;
-  if (Object.keys(rest).length || typeof light !== 'string' || !HEX6.test(light) || typeof dark !== 'string' || !HEX6.test(dark)) bad();
-  const lightHex = (light as string).toLowerCase();
-  if (LIGHT_COLORS.has(lightHex)) throw new Error(`${where}: ${lightHex} is a built-in colour (its dark colour is fixed); write it as '${lightHex}' without dark`);
-  return {light: lightHex, dark: (dark as string).toLowerCase()};
+  if (s['stroke'] !== undefined) {
+    const {stroke, strokeDark} = checkStroke(s['stroke'] as GroupStroke, `${at}.stroke`);
+    o.stroke = strokeDark === undefined ? stroke : {light: stroke, dark: strokeDark};
+  }
+  if (s['tone'] !== undefined) {
+    assertOneOf(s['tone'], EMPHASIS_TONES, `${at}.tone`);
+    assertBoxTone(s['tone'] as string, at);
+    o.tone = s['tone'] as BoxTone;
+  }
+  if (s['dashed'] !== undefined) {
+    if (typeof s['dashed'] !== 'boolean') throw new Error(`${at}.dashed must be true or false (got ${JSON.stringify(s['dashed'])})`);
+    o.dashed = s['dashed'];
+  }
+  if (s['titleTone'] !== undefined) {
+    assertOneOf(s['titleTone'], TEXT_TONES, `${at}.titleTone`);
+    o.titleTone = s['titleTone'] as FrameStyle['titleTone'];
+  }
+  return o;
 }
 
-/** Validate a `frameStyles` value (a diagram option or the config's). Returns it normalised (lower-case hex). */
+/** Validate a `frameStyles` value wholesale (the config file's; node only). Returns it normalised. */
 export function checkFrameStyles(input: unknown, where: string): FrameStyles {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new Error(`${where} must be an object like {'private-subnet': {stroke: '#00a4a6'}}`);
   const out: FrameStyles = {};
-  for (const [name, v] of Object.entries(input)) {
-    const at = `${where}['${name}']`;
-    if (typeof v !== 'object' || v === null || Array.isArray(v)) throw new Error(`${at} must be an object like {icon, stroke, tone, dashed, titleTone}`);
-    const style = v as Record<string, unknown>;
-    for (const k of Object.keys(style)) if (!STYLE_KEYS.includes(k)) throw new Error(`${at}: unknown key "${k}" (one of ${STYLE_KEYS.join(', ')})`);
-    const o: FrameStyle = {};
-    if (style['icon'] !== undefined) {
-      if (typeof style['icon'] !== 'string' || !style['icon']) throw new Error(`${at}.icon must be a non-empty icon name (got ${JSON.stringify(style['icon'])})`);
-      o.icon = style['icon'] as FrameStyle['icon'];
-    }
-    if (style['stroke'] !== undefined) o.stroke = checkStyleStroke(style['stroke'] as GroupStroke, `${at}.stroke`);
-    if (style['tone'] !== undefined) {
-      if (typeof style['tone'] !== 'string' || !BOX_TONES.includes(style['tone'])) throw new Error(`${at}.tone must be ${BOX_TONES.map(t => `'${t}'`).join(' | ')} (got ${JSON.stringify(style['tone'])})`);
-      o.tone = style['tone'] as BoxTone;
-    }
-    if (style['dashed'] !== undefined) {
-      if (typeof style['dashed'] !== 'boolean') throw new Error(`${at}.dashed must be true or false (got ${JSON.stringify(style['dashed'])})`);
-      o.dashed = style['dashed'];
-    }
-    if (style['titleTone'] !== undefined) {
-      if (typeof style['titleTone'] !== 'string' || !TEXT_TONES.includes(style['titleTone'])) throw new Error(`${at}.titleTone must be ${TEXT_TONES.map(t => `'${t}'`).join(' | ')} (got ${JSON.stringify(style['titleTone'])})`);
-      o.titleTone = style['titleTone'] as FrameStyle['titleTone'];
-    }
-    out[name] = o;
-  }
+  for (const [name, v] of Object.entries(input)) out[name] = checkFrameStyle(v, `${where}['${name}']`);
   return out;
 }
 
@@ -68,15 +59,17 @@ export function mergeFrameStyles(base: FrameStyles | undefined, own: FrameStyles
 }
 
 /**
- * Fill one group's frameStyle (group-written > style > group default), in place. The title ink stays
+ * Fill one group's frameStyle (group-written > style > group default), in place. The used style is
+ * validated here, so every entry (diagram, config, renderBands) is checked alike. The title ink stays
  * unset when neither writes it, so the layout derives it from the resolved tone (accent for accent).
  * Throws for an unknown name, and for a style icon without a title to sit beside.
  */
-export function resolveGroupFrameStyle(data: GroupBand, styles: FrameStyles | undefined): void {
+export function resolveGroupFrameStyle(data: GroupBand, styles: FrameStyles | undefined, selective = false): void {
   const name = data.frameStyle;
   if (name === undefined) return;
-  const style = styles?.[name];
-  if (!style) throw new Error(`frameStyle '${name}' is unknown (write it in diagram({frameStyles}) or .svg-diagram.json "frameStyles")`);
+  const raw = styles?.[name];
+  if (raw === undefined) throw new Error(`frameStyle '${name}' is unknown (write it in ${selective ? 'renderBands({frameStyles})' : 'diagram({frameStyles}) or .svg-diagram.json "frameStyles"'})`);
+  const style = checkFrameStyle(raw, `frameStyle '${name}'`);
   if (data.icon === undefined && style.icon !== undefined) {
     data.icon = style.icon;
     data.iconGlyph = resolveIcon(style.icon, `frameStyle '${name}'`);

@@ -154,7 +154,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     ...authored,
     day: theme, medium: authored?.medium ?? (slide ? 'slide' : 'doc'), width, maxWidth: opts.maxWidth, accept: opts.accept, legend: opts.legend, pad, gap,
     maxDisplayHeight: slide?.maxHeight ?? authored?.maxDisplayHeight, usableWidth: slide?.contentWidth ?? authored?.usableWidth, minEffectiveFont: opts.minEffectiveFont,
-    fill: authored?.fill ?? (fill === true), spotlight: opts.spotlight, bands: source, title: opts.title, desc: opts.desc, wrap: opts.wrap, keepWords: opts.keepWords, tones, frameStyles, canvas,
+    fill: authored?.fill ?? (fill === true), spotlight: opts.spotlight, bands: source, title: opts.title, desc: opts.desc, wrap: opts.wrap, keepWords: opts.keepWords, tones, canvas,
     appearance: opts.appearance, transparent: opts.transparent, density: opts.density, ...(fitWidth ? {fitWidth: true} : {}),
     tocCheck: opts.tocCheck, rcaCheck: opts.rcaCheck, layoutCheck: opts.layoutCheck, legendLabels: opts.legendLabels,
   };
@@ -180,10 +180,10 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     }
     data.bands = captions.decorateCaptions({...data, showTitle: opts.showTitle, sourceLine: opts.sourceLine});
   }
-  // named frames resolve before layout, through the band definition (a bundle without that band pays nothing)
+  // named frames resolve before layout, through the band definition (one lookup walk; a bundle without that band leaves the resolver out but pays this lookup)
   for (const b of walkDefinedBands(data.bands)) {
     const def = defOf(b);
-    if (def?.resolveFrameStyles) { def.resolveFrameStyles(data.bands, frameStyles); break; }
+    if (def?.resolveFrameStyles) { def.resolveFrameStyles(data.bands, frameStyles, opts.frameStyles !== undefined || authored === undefined); break; }
   }
   let placeBox: typeof layoutBoxLike | undefined;
   let fitLayout: typeof fitLineScale | undefined;

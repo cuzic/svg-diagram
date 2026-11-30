@@ -126,72 +126,72 @@ try {
   const {exports: published} = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as {exports: Record<string, ExportTarget>};
   // Minified byte budgets for the catalog examples, with 10% headroom rounded up to 1,000 bytes (mindmap and tree: measured + about 200 bytes, ADR 0081).
   const specBudgets = new Map<string, Budget>([
-    ['affinity', {esbuild: 120320, Vite: 152256}], // (measured 150428, ADR 0088 U2; measured 120291/152180, ADR 0088 U9)
-    ['bars', {esbuild: 87000, Vite: 112448}], // (measured 112153, ADR 0088 U2; measured 112395, ADR 0088 U9)
-    ['board', {esbuild: 167232, Vite: 211712}], // (measured 167226/211679, ADR 0088 U9)
-    ['bowtie', {esbuild: 79000, Vite: 98944}], // (measured 98647, ADR 0088 U2; measured 98895, ADR 0088 U9)
-    ['boxplot', {esbuild: 89000, Vite: 110000}],
+    ['affinity', {esbuild: 121536, Vite: 153728}],  // (measured 150428, ADR 0088 U2); (measured 119192/150867, ADR 0088 U4); (measured 121536/153675, ADR 0088 U9)
+    ['bars', {esbuild: 86400, Vite: 112512}],  // (measured 112153, ADR 0088 U2); (measured 86388/112506, ADR 0088 U4)
+    ['board', {esbuild: 169472, Vite: 214848}], // (measured 169452/214828, ADR 0088 U4)
+    ['bowtie', {esbuild: 77824, Vite: 99008}],  // (measured 98647, ADR 0088 U2); (measured 77780/99002, ADR 0088 U4)
+    ['boxplot', {esbuild: 81216, Vite: 108416}], // (measured 81159/108383, ADR 0088 U4)
     ['bpmn', {esbuild: 170000, Vite: 222000}], // 128000/170000 -> 170000/222000 (measured 154194/202085): the alias part draws through the swimlane auto engine (ADR 0086)
-    ['bubble', {esbuild: 83000, Vite: 103000}],
-    ['burndown', {esbuild: 84000, Vite: 110000}],
-    ['burnup', {esbuild: 84000, Vite: 111000}],
-    ['butterfly', {esbuild: 77000, Vite: 100900}],
+    ['bubble', {esbuild: 76032, Vite: 101760}], // (measured 75988/101707, ADR 0088 U4)
+    ['burndown', {esbuild: 81920, Vite: 108096}], // (measured 81917/108081, ADR 0088 U4)
+    ['burnup', {esbuild: 82112, Vite: 108352}], // (measured 82110/108340, ADR 0088 U4)
+    ['butterfly', {esbuild: 70720, Vite: 94784}], // (measured 70679/94734, ADR 0088 U4)
     ['causal-loop', {esbuild: 160000, Vite: 216000}],
     ['cause-tree', {esbuild: 191000, Vite: 254000}],
-    ['check-sheet', {esbuild: 100000, Vite: 121000}],
-    ['chevron', {esbuild: 69632, Vite: 91072}], // 69340 -> 69400 esbuild (measured 69351): the shared rule catalog grows (ADR 0086's bpmn-deprecated); (measured 69466/90784, ADR 0088 U2; measured 69622/91026, ADR 0088 U9)
+    ['check-sheet', {esbuild: 96000, Vite: 118016}], // (measured 95940/117971, ADR 0088 U4)
+    ['chevron', {esbuild: 69760, Vite: 91200}],  // 69340 -> 69400 esbuild (measured 69351): the shared rule catalog grows (ADR 0086's bpmn-deprecated); (measured 69466/90784, ADR 0088 U2); (measured 69729/91139, ADR 0088 U4)
     ['class-diagram', {esbuild: 147000, Vite: 203000}],
-    ['cloud', {esbuild: 74688, Vite: 96640}], // 72100 -> 74500 esbuild, 93300 -> 96400 Vite (measured 73189 / 94659 for U2; room for U3) (2026-11-30 owner: ADR 0087 U2/U3 cloud の前提の tone・札); (measured 74487/96342, ADR 0088 U2; measured 74660/96592, ADR 0088 U9)
-    ['combo', {esbuild: 87000, Vite: 108000}],
-    ['compare', {esbuild: 79000, Vite: 103000}],
-    ['concentric', {esbuild: 85000, Vite: 112000}],
-    ['control-chart', {esbuild: 107000, Vite: 135000}],
-    ['cycle', {esbuild: 73000, Vite: 95680}], // (measured 95374, ADR 0088 U2; measured 95621, ADR 0088 U9)
-    ['decision-ladder', {esbuild: 170816, Vite: 229888}], // ADR 0083 U4: numbered badges, even rows and the width search of ladder-height-bound (+~1 KB; cannot be trimmed without dropping them); (measured 170681/229602, ADR 0088 U2; measured 170806/229853, ADR 0088 U9)
+    ['cloud', {esbuild: 74816, Vite: 96768}],  // 72100 -> 74500 esbuild, 93300 -> 96400 Vite (measured 73189 / 94659 for U2; room for U3) (2026-11-30 owner: ADR 0087 U2/U3 cloud の前提の tone・札); (measured 74487/96342, ADR 0088 U2); (measured 74764/96718, ADR 0088 U4)
+    ['combo', {esbuild: 79488, Vite: 106496}], // (measured 79481/106457, ADR 0088 U4)
+    ['compare', {esbuild: 75264, Vite: 100224}], // (measured 103522 Vite, ADR 0088 U4); Vite 103552 -> 104448 (measured 73596/98254, ADR 0088 U4); esbuild 73600 -> 75264 (measured 75251, ADR 0088 U4 + U7 merged); Vite 98304 -> 100224 (measured 100182, ADR 0088 U4 + U7 merged)
+    ['concentric', {esbuild: 83328, Vite: 110656}], // (measured 83284/110612, ADR 0088 U4)
+    ['control-chart', {esbuild: 102976, Vite: 130880}], // (measured 102920/130836, ADR 0088 U4)
+    ['cycle', {esbuild: 72448, Vite: 95744}],  // (measured 95374, ADR 0088 U2); (measured 72426/95728, ADR 0088 U4)
+    ['decision-ladder', {esbuild: 171008, Vite: 230080}],  // ADR 0083 U4: numbered badges, even rows and the width search of ladder-height-bound (+~1 KB; cannot be trimmed without dropping them); (measured 170681/229602, ADR 0088 U2); (measured 170948/230022, ADR 0088 U4)
     ['dependency-network', {esbuild: 148000, Vite: 200000}],
-    ['fault-tree', {esbuild: 96000, Vite: 122000}],
-    ['flowchart', {esbuild: 170000, Vite: 230000}],
-    ['fmea', {esbuild: 100000, Vite: 122000}],
-    ['funnel', {esbuild: 68300, Vite: 89700}],
-    ['gantt', {esbuild: 69000, Vite: 94600}],
-    ['harvey', {esbuild: 80000, Vite: 98752}], // (measured 98277, ADR 0088 U2); 98304 -> 98560 (measured 98501, ADR 0088 U3: note-only cells in the shared rating table); (measured 98747, ADR 0088 U9)
-    ['heatmap', {esbuild: 80000, Vite: 99000}],
-    ['histogram', {esbuild: 90000, Vite: 116416}], // (measured 116134, ADR 0088 U2; measured 116374, ADR 0088 U9)
-    ['is-is-not', {esbuild: 100000, Vite: 121000}],
-    ['journey-map', {esbuild: 99000, Vite: 121000}],
-    ['lines', {esbuild: 85000, Vite: 111000}],
-    ['matrix', {esbuild: 101000, Vite: 122000}],
-    ['mekko', {esbuild: 85000, Vite: 104000}],
-    ['mindmap', {esbuild: 100224, Vite: 129728}], // (measured 100035/129462, ADR 0088 U2; measured 100195/129686, ADR 0088 U9)
-    ['pareto', {esbuild: 88000, Vite: 113792}], // 113240 -> 113300 Vite (measured 113265): the shared rule catalog grows (ADR 0086's bpmn-deprecated); (measured 113506, ADR 0088 U2; measured 113748, ADR 0088 U9)
+    ['fault-tree', {esbuild: 93824, Vite: 119616}], // (measured 93809/119603, ADR 0088 U4)
+    ['flowchart', {esbuild: 169024, Vite: 228032}], // (measured 169021/228022, ADR 0088 U4)
+    ['fmea', {esbuild: 96512, Vite: 118272}], // (measured 96462/118256, ADR 0088 U4)
+    ['funnel', {esbuild: 64448, Vite: 84928}], // (measured 64408/84928, ADR 0088 U4)
+    ['gantt', {esbuild: 68416, Vite: 89536}], // (measured 68410/89513, ADR 0088 U4)
+    ['harvey', {esbuild: 74304, Vite: 99584}],  // (measured 98277, ADR 0088 U2); (measured 104815 Vite, ADR 0088 U4); Vite 104832 -> 105088 (measured 73722/98856, ADR 0088 U4); esbuild 73728 -> 74304 (measured 74292, ADR 0088 U4 + U7 merged); Vite 98880 -> 99584 (measured 99551, ADR 0088 U4 + U7 merged)
+    ['heatmap', {esbuild: 73344, Vite: 98048}], // (measured 73333/98022, ADR 0088 U4)
+    ['histogram', {esbuild: 89536, Vite: 116544}],  // (measured 116134, ADR 0088 U2); (measured 89507/116484, ADR 0088 U4)
+    ['is-is-not', {esbuild: 96384, Vite: 117440}], // (measured 96338/117420, ADR 0088 U4)
+    ['journey-map', {esbuild: 95680, Vite: 117760}], // (measured 95642/117721, ADR 0088 U4)
+    ['lines', {esbuild: 82944, Vite: 109120}], // (measured 82895/109072, ADR 0088 U4)
+    ['matrix', {esbuild: 96832, Vite: 118528}], // (measured 96770/118495, ADR 0088 U4)
+    ['mekko', {esbuild: 77760, Vite: 103296}], // (measured 77720/103277, ADR 0088 U4)
+    ['mindmap', {esbuild: 100352, Vite: 129856}],  // (measured 100035/129462, ADR 0088 U2); (measured 100293/129812, ADR 0088 U4)
+    ['pareto', {esbuild: 87552, Vite: 113920}],  // 113240 -> 113300 Vite (measured 113265): the shared rule catalog grows (ADR 0086's bpmn-deprecated); (measured 113506, ADR 0088 U2); (measured 87506/113859, ADR 0088 U4)
     ['pdpc', {esbuild: 191000, Vite: 254000}],
     ['pert', {esbuild: 148000, Vite: 199000}],
-    ['pyramid', {esbuild: 59300, Vite: 77900}],
-    ['qfd', {esbuild: 100000, Vite: 122000}],
-    ['quadrant', {esbuild: 108000, Vite: 135000}],
-    ['raci', {esbuild: 100000, Vite: 122000}],
-    ['radar', {esbuild: 82000, Vite: 101000}],
-    ['range-bars', {esbuild: 85760, Vite: 111744}], // (measured 85559/111474, ADR 0088 U2; measured 85710/111716, ADR 0088 U9)
+    ['pyramid', {esbuild: 56000, Vite: 73856}], // (measured 55982/73805, ADR 0088 U4)
+    ['qfd', {esbuild: 96512, Vite: 118464}], // (measured 96494/118451, ADR 0088 U4)
+    ['quadrant', {esbuild: 104384, Vite: 131712}], // (measured 104380/131696, ADR 0088 U4)
+    ['raci', {esbuild: 96576, Vite: 118592}], // (measured 96527/118529, ADR 0088 U4)
+    ['radar', {esbuild: 74624, Vite: 100160}], // (measured 74618/100157, ADR 0088 U4)
+    ['range-bars', {esbuild: 85824, Vite: 111872}],  // (measured 85559/111474, ADR 0088 U2); (measured 85820/111827, ADR 0088 U4)
     ['relation-diagram', {esbuild: 192000, Vite: 255000}],
-    ['sankey', {esbuild: 90000, Vite: 109696}], // (measured 109394, ADR 0088 U2; measured 109639, ADR 0088 U9)
-    ['scatter', {esbuild: 83000, Vite: 107000}],
-    ['sequence', {esbuild: 74000, Vite: 99500}],
-    ['stacked-bars', {esbuild: 85000, Vite: 105000}],
-    ['state-diagram', {esbuild: 169000, Vite: 229000}],
-    ['steps', {esbuild: 141000, Vite: 178000}],
-    ['strategy-canvas', {esbuild: 84000, Vite: 110000}],
+    ['sankey', {esbuild: 83840, Vite: 109760}],  // (measured 109394, ADR 0088 U2); (measured 83838/109747, ADR 0088 U4)
+    ['scatter', {esbuild: 81088, Vite: 105472}], // (measured 81042/105468, ADR 0088 U4)
+    ['sequence', {esbuild: 72960, Vite: 93504}], // (measured 72906/93489, ADR 0088 U4)
+    ['stacked-bars', {esbuild: 78208, Vite: 103936}], // (measured 78197/103908, ADR 0088 U4)
+    ['state-diagram', {esbuild: 168064, Vite: 226944}], // (measured 168005/226895, ADR 0088 U4)
+    ['steps', {esbuild: 143296, Vite: 182080}], // (measured 143284/182072, ADR 0088 U4)
+    ['strategy-canvas', {esbuild: 82112, Vite: 108160}], // (measured 82049/108147, ADR 0088 U4)
     ['swimlane', {esbuild: 224000, Vite: 291000}], // 152000/192000 -> 224000/291000 (measured 203463/265202): the auto engine moves into the swimlane part (ADR 0086)
-    ['table', {esbuild: 80000, Vite: 100000}],
-    ['timeline', {esbuild: 79744, Vite: 104256}], // 79450/103730 -> 79500/103800 (measured 79457/103747): the shared rule catalog grows (ADR 0086's bpmn-deprecated); (measured 79573/103980, ADR 0088 U2; measured 79732/104216, ADR 0088 U9)
+    ['table', {esbuild: 77952, Vite: 98688}], // (measured 77912/98652, ADR 0088 U4)
+    ['timeline', {esbuild: 79872, Vite: 104384}],  // 79450/103730 -> 79500/103800 (measured 79457/103747): the shared rule catalog grows (ADR 0086's bpmn-deprecated); (measured 79573/103980, ADR 0088 U2); (measured 79831/104335, ADR 0088 U4)
     ['forest', {esbuild: 88000, Vite: 116500}],
-    ['tornado', {esbuild: 83000, Vite: 102000}],
-    ['tree', {esbuild: 96384, Vite: 125696}], // (measured 96194/125418, ADR 0088 U2; measured 96354/125642, ADR 0088 U9)
-    ['treemap', {esbuild: 80000, Vite: 100000}],
-    ['value-chain', {esbuild: 68800, Vite: 90500}],
-    ['venn', {esbuild: 67100, Vite: 88500}],
-    ['versus', {esbuild: 153088, Vite: 193728}], // (measured 191947, ADR 0088 U2; measured 153058/193688, ADR 0088 U9)
-    ['waterfall', {esbuild: 86000, Vite: 106000}],
-    ['why-why-table', {esbuild: 100000, Vite: 121000}],
+    ['tornado', {esbuild: 75904, Vite: 100864}], // (measured 75875/100828, ADR 0088 U4)
+    ['tree', {esbuild: 96512, Vite: 125824}],  // (measured 96194/125418, ADR 0088 U2); (measured 96452/125768, ADR 0088 U4)
+    ['treemap', {esbuild: 73664, Vite: 99392}], // (measured 73626/99378, ADR 0088 U4)
+    ['value-chain', {esbuild: 64960, Vite: 85696}], // (measured 64921/85656, ADR 0088 U4)
+    ['venn', {esbuild: 64512, Vite: 85440}], // (measured 64505/85385, ADR 0088 U4)
+    ['versus', {esbuild: 155328, Vite: 196864}],  // (measured 191947, ADR 0088 U2); (measured 155284/196832, ADR 0088 U4)
+    ['waterfall', {esbuild: 78976, Vite: 104704}], // (measured 78964/104699, ADR 0088 U4)
+    ['why-why-table', {esbuild: 96064, Vite: 117440}], // (measured 96021/117417, ADR 0088 U4)
     ['why-why-tree', {esbuild: 206000, Vite: 272000}],
   ]);
   assert.deepEqual([...specBudgets.keys()].sort(), specBandEntries.map(({part}) => part).sort(),
@@ -258,7 +258,7 @@ try {
       'reveal-handlers.js', 'band-ids.js', 'comic/render.js', 'emit-html.js', 'emit-figures.js',
       'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js',
       ...(!browserMeasure ? ['web-measure.js'] : [])],
-    budget: browserMeasure ? {esbuild: 92000, Vite: 110400} : {esbuild: 90700, Vite: 108992}, // (measured 110095/108718, ADR 0088 U2; measured 110353/108985, ADR 0088 U9)
+    budget: browserMeasure ? {esbuild: 91392, Vite: 110528} : {esbuild: 90176, Vite: 109120}, // (measured 110095/108718, ADR 0088 U2); (measurer 91371/110465, base 90159/109088, ADR 0088 U4)
   }));
   const chatDrawCases = [false, true].map(browserMeasure => ({
     name: browserMeasure ? 'Chat + browser measurer' : 'Chat',
@@ -274,7 +274,7 @@ try {
       'reveal-handlers.js', 'band-ids.js', 'comic/render.js', 'chat/render.js', 'bands/comic.js', 'comic/layout.js', 'comic/emit.js', 'emit-html.js', 'emit-figures.js',
       'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js',
       ...(!browserMeasure ? ['web-measure.js'] : [])],
-    budget: browserMeasure ? {esbuild: 85500, Vite: 106600} : {esbuild: 84200, Vite: 105100},
+    budget: browserMeasure ? {esbuild: 81408, Vite: 100928} : {esbuild: 80192, Vite: 99584}, // (measurer 81392/100893, base 80180/99525, ADR 0088 U4)
   }));
   // New budgets are measured minified sizes with about 10% headroom per bundler.
   const browserDrawCases = [
@@ -342,7 +342,7 @@ try {
         adapters: {box: boxHtml}, strict: true,
       });
     `, include: 'html-box-band.js', exclude: [...legacy, 'html-table.js', 'emit-html.js'],
-    budget: {esbuild: 80000, Vite: 101440}, // (measured 79944/101389, ADR 0088 U9)
+    budget: {esbuild: 80064, Vite: 101504}, // (measured 79786/101145, ADR 0088 U2); (measured 80049/101500, ADR 0088 U4)
     check: (result: {html: string; verdict: {ok: boolean}}, label: string) => {
       assert.equal(result.verdict.ok, true, label);
       reviewHtml(result.html, label);
@@ -390,7 +390,7 @@ try {
         fontBox: size => ({ascent: size, descent: 0}),
         adapters: {caption: captionHtml}, strict: true,
       });
-    `, include: 'html-caption.js', budget: {esbuild: 55872, Vite: 72320}, bands: ['caption.js'], // (measured 55692/72019, ADR 0088 U2; measured 55849/72261, ADR 0088 U9)
+    `, include: 'html-caption.js', budget: {esbuild: 56000, Vite: 72384}, bands: ['caption.js'], // (measured 55692/72019, ADR 0088 U2); (measured 55955/72374, ADR 0088 U4)
       exclude: [...legacy, 'html-box.js', 'html-table.js', 'html-native.js', 'html-overlay.js', 'layout-connect.js'], draw: true},
     {name: 'Selective HTML banner', source: `
       import {renderBandsHtml} from 'svg-diagram/html/selective';
@@ -401,7 +401,7 @@ try {
         fontBox: size => ({ascent: size, descent: 0}),
         adapters: {banner: bannerHtml}, strict: true,
       });
-    `, include: 'html-banner.js', budget: {esbuild: 58496, Vite: 77440}, bands: ['banner.js'], // (measured 58289/77176, ADR 0088 U2; measured 58445/77418, ADR 0088 U9)
+    `, include: 'html-banner.js', budget: {esbuild: 58560, Vite: 77568}, bands: ['banner.js'], // (measured 58289/77176, ADR 0088 U2); (measured 58552/77531, ADR 0088 U4)
       exclude: [...legacy, 'html-box.js', 'html-table.js', 'html-native.js', 'html-overlay.js', 'layout-connect.js'], draw: true},
     {name: 'Selective HTML image', source: `
       import {renderBandsHtml} from 'svg-diagram/html/selective';
@@ -436,7 +436,7 @@ try {
         fontBox: size => ({ascent: size, descent: 0}),
         adapters: {row: rowHtml}, strict: true,
       });
-    `, include: 'html-row.js', budget: {esbuild: 92000, Vite: 118000}, bands: ['box.js', 'row.js'],
+    `, include: 'html-row.js', budget: {esbuild: 90816, Vite: 115328}, bands: ['box.js', 'row.js'], // (measured 90755/115308, ADR 0088 U4)
       exclude: [...legacy, 'html-box.js', 'html-grid.js', 'html-group.js', 'html-table.js'], draw: true},
     {name: 'Selective HTML group', source: `
       import {renderBandsHtml} from 'svg-diagram/html/selective';
@@ -449,7 +449,7 @@ try {
         fontBox: size => ({ascent: size, descent: 0}),
         adapters: {group: groupHtml, box: boxHtml}, strict: true,
       });
-    `, include: 'html-group.js', budget: {esbuild: 92000, Vite: 119000}, bands: ['box.js', 'caption.js', 'group.js'],
+    `, include: 'html-group.js', budget: {esbuild: 91840, Vite: 115456}, bands: ['box.js', 'caption.js', 'group.js'], // (measured 89480/112637, ADR 0088 U4); (measured 91825/115439, ADR 0088 U9)
       exclude: [...legacy, 'html-box.js', 'html-grid.js', 'html-row.js', 'html-table.js', 'layout-connect.js'], draw: true},
     {name: 'Selective HTML table', source: `
       import {renderBandsHtml} from 'svg-diagram/html/selective';
@@ -482,7 +482,7 @@ try {
         measure: ({text, size}) => ({w: [...text].length * size * 0.6, h: size}),
         bands: {row: rowPptx}, strict: true,
       });
-    `, include: 'pptx/selective.js', budget: {esbuild: 155000, Vite: 184000}, bands: ['box.js', 'row.js'],
+    `, include: 'pptx/selective.js', budget: {esbuild: 149248, Vite: 178048}, bands: ['box.js', 'row.js'], // (measured 149202/178022, ADR 0088 U4)
       exclude: [...legacy, 'pptx/bands.js', 'pptx/box-bands.js', 'pptx/grid-band.js', 'pptx/group-band.js', 'pptx/slide.js', 'pptx/image-band.js', 'pptx/table.js', 'pptx/group-span.js', 'pptx/swimlane-span.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js', 'svg-outline.js', 'lib/emit.js'], draw: true},
     {name: 'PPTX flow adapter', source: "export {flowPptx} from 'svg-diagram/pptx/bands/flow';",
       include: 'pptx/line-shapes.js', budget: {esbuild: 30000, Vite: 38000},
@@ -507,7 +507,7 @@ try {
         measure: ({text, size}) => ({w: [...text].length * size * 0.6, h: size}),
         rasterize: () => Uint8Array.from(atob(png), char => char.charCodeAt(0)),
       });
-    `, include: 'emit-image.js', budget: {esbuild: 115000, Vite: 135000}, bands: ['image.js'],
+    `, include: 'emit-image.js', budget: {esbuild: 108928, Vite: 129856}, bands: ['image.js'], // (measured 108868/129815, ADR 0088 U4)
       exclude: [...legacy, 'image-file.js', 'pptx/bands.js', 'pptx/image-band.js', 'pptx/box-band.js', 'pptx/table-band.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js'], draw: true},
     {name: 'Selective PPTX Caption', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
@@ -517,7 +517,7 @@ try {
         measure: ({text, size}) => ({w: [...text].length * size * 0.6, h: size}),
         bands: {caption: captionPptx}, strict: true,
       });
-    `, include: 'pptx/caption-band.js', budget: {esbuild: 115000, Vite: 133500}, bands: ['caption.js'],
+    `, include: 'pptx/caption-band.js', budget: {esbuild: 109632, Vite: 129728}, bands: ['caption.js'], // (measured 109626/129711, ADR 0088 U4)
       exclude: [...legacy, 'pptx/box-bands.js', 'pptx/bands.js', 'pptx/table-band.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js'], draw: true},
     {name: 'Selective PPTX Legend', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
@@ -527,7 +527,7 @@ try {
         measure: ({text, size}) => ({w: [...text].length * size * 0.6, h: size}),
         bands: {legend: legendPptx}, strict: true,
       });
-    `, include: 'pptx/legend-band.js', budget: {esbuild: 112000, Vite: 131000}, bands: ['legend.js'],
+    `, include: 'pptx/legend-band.js', budget: {esbuild: 109568, Vite: 129728}, bands: ['legend.js'], // (measured 107954/127887, ADR 0088 U4); esbuild 107968 -> 109568 (measured 109542, ADR 0088 U4 + U6 merged); Vite 127936 -> 129728 (measured 129706, ADR 0088 U4 + U6 merged)
       exclude: [...legacy, 'pptx/bands.js', 'pptx/cause-band.js', 'pptx/box-band.js', 'pptx/table-band.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js', 'legend-notation.js', 'layout-connect.js'], draw: true},
     {name: 'Selective PPTX Banner', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
@@ -537,7 +537,7 @@ try {
         measure: ({text, size}) => ({w: [...text].length * size * 0.6, h: size}),
         bands: {banner: bannerPptx}, strict: true,
       });
-    `, include: 'pptx/banner-band.js', budget: {esbuild: 112000, Vite: 140700}, bands: ['banner.js'], // (measured 111789 esbuild, ADR 0088 U2; measured 111948, ADR 0088 U9)
+    `, include: 'pptx/banner-band.js', budget: {esbuild: 112064, Vite: 134592}, bands: ['banner.js'], // (measured 111789 esbuild, ADR 0088 U2); (measured 112052/134560, ADR 0088 U4)
       exclude: [...legacy, 'pptx/box-band.js', 'emit-box.js', 'pptx/box-bands.js', 'pptx/bands.js', 'pptx/table-band.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js'], draw: true},
     {name: 'Selective PPTX Grid', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
@@ -548,7 +548,7 @@ try {
         measure: ({text, size}) => ({w: [...text].length * size * 0.6, h: size}),
         bands: {grid: gridPptx}, strict: true,
       });
-    `, include: 'pptx/grid-band.js', budget: {esbuild: 145000, Vite: 175000}, bands: ['box.js', 'grid.js'],
+    `, include: 'pptx/grid-band.js', budget: {esbuild: 144384, Vite: 172032}, bands: ['box.js', 'grid.js'], // (measured 144339/172008, ADR 0088 U4)
       exclude: [...legacy, 'pptx/row-band.js', 'pptx/group-band.js', 'pptx/box-bands.js', 'pptx/bands.js', 'pptx/svg-shapes.js'], draw: true},
     {name: 'Selective PPTX SVG shapes', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
@@ -580,7 +580,7 @@ try {
         measure: ({text, size}) => ({w: [...text].length * size * 0.6, h: size}),
         bands: {box: boxPptx, group: groupPptx}, spans: {group: groupSpan}, strict: true,
       });
-    `, include: 'pptx/group-span.js', budget: {esbuild: 150000, Vite: 179000}, bands: ['box.js', 'caption.js', 'group.js'],
+    `, include: 'pptx/group-span.js', budget: {esbuild: 150848, Vite: 178816}, bands: ['box.js', 'caption.js', 'group.js'], // (measured 148486/175978, ADR 0088 U4); (measured 150831/178787, ADR 0088 U9)
       exclude: [...legacy, 'pptx/bands.js', 'pptx/swimlane-span.js', 'pptx/svg-shapes.js'], draw: true},
     {name: 'Selective PPTX Flow', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
@@ -652,7 +652,7 @@ try {
         measure: ({text, size}) => ({w: [...text].length * size * 0.6, h: size}),
         bands: {tree: treePptx}, strict: true,
       });
-    `, include: 'pptx/tree.js', budget: {esbuild: 147200, Vite: 180416}, bands: ['tree.js'], // (measured 146979/180149, ADR 0088 U2; measured 147141/180369, ADR 0088 U9)
+    `, include: 'pptx/tree.js', budget: {esbuild: 147264, Vite: 180544}, bands: ['tree.js'], // (measured 146979/180149, ADR 0088 U2); (measured 147239/180499, ADR 0088 U4)
       exclude: [...legacy, 'pptx/bands.js', 'pptx/cause.js', 'pptx/states.js', 'pptx/svg-shapes.js'], draw: true},
     {name: 'Selective PPTX Timeline', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
@@ -674,7 +674,7 @@ try {
       exclude: [...legacy, 'bands/states.js', 'bands/table.js', 'bands/box.js', 'bands/gantt.js', 'qc.js'], draw: true},
     {name: 'Composer Arrow diagram', source: composedSource([], "...arrowDiagram([{from: 1, to: 2, name: 'Review', days: 3}])",
       "import {arrowDiagram} from 'svg-diagram/compose/arrow-diagram';"),
-      include: 'compose/selective/arrow-diagram.js', budget: {esbuild: 169024, Vite: 228544}, bands: ['caption.js', 'states.js'], // (measured 168858/228233, ADR 0088 U2; measured 168985/228493, ADR 0088 U9)
+      include: 'compose/selective/arrow-diagram.js', budget: {esbuild: 169152, Vite: 228672}, bands: ['caption.js', 'states.js'], // (measured 168858/228233, ADR 0088 U2); (measured 169127/228653, ADR 0088 U4)
       exclude: [...legacy, 'bands/cause.js', 'bands/group.js', 'bands/row.js', 'layout-connect.js', 'rca-rules.js'], draw: true},
     {name: 'State matrix', layout: 'layoutStateMatrix', source: composedSource([], "stateMatrix(['Review'], [{label: 'Page', cells: [wf.text('Ready')]}])",
       "import {stateMatrix, wf} from 'svg-diagram/bands/screens';"),
@@ -682,16 +682,16 @@ try {
       exclude: [...legacy, 'dsl/wireframe.js', 'bands/wireframe.js', 'bands/table.js', 'layout-connect.js'], draw: true},
     {name: 'Composer Affinity', source: composedSource([], "...affinity([{title: 'Review', cards: ['First', 'Second']}, {title: 'Plan', groups: [{title: 'Prepare', cards: ['Third']}]}], {cardCols: 2})",
       "import {affinity} from 'svg-diagram/compose/affinity';"),
-      include: 'compose/selective/affinity.js', budget: {esbuild: 105728, Vite: 134784}, bands: ['box.js', 'caption.js', 'grid.js', 'group-row.js', 'group.js'], // (measured 132977 Vite, ADR 0088 U2; measured 105697/134729, ADR 0088 U9)
+      include: 'compose/selective/affinity.js', budget: {esbuild: 106944, Vite: 136256}, bands: ['box.js', 'caption.js', 'grid.js', 'group-row.js', 'group.js'], // (measured 132977 Vite, ADR 0088 U2); (measured 104597/133416, ADR 0088 U4); (measured 106942/136224, ADR 0088 U9)
       exclude: [...legacy, 'bands/row.js', 'dsl/diagrams.js', 'layout-connect.js', 'bands/areas.js', 'bands/cause.js', 'spec-selective.js'], draw: true},
     {name: 'Composer Canvas', source: composedSource([], "canvas('swot', {strengths: 'Plan'}, {requireAll: true, titles: {strengths: 'Review'}})", "import {canvas} from 'svg-diagram/compose/canvas'; "),
       include: 'compose/selective/canvas.js', budget: {esbuild: 89000, Vite: 113500}, bands: ['box.js', 'grid.js'], exclude: [...legacy, 'layout-connect.js', 'bands/banner.js', 'bands/row.js'], draw: true},
     {name: 'Composer Hero', source: composedSource([], "...hero({banner: {headline: 'Review'}, flow: [box({title: 'Step'})], stat: {value: 3, label: 'Done'}})", "import {hero} from 'svg-diagram/compose/hero'; import {box} from 'svg-diagram/bands/box';"),
-      include: 'compose/selective/hero.js', budget: {esbuild: 100500, Vite: 128000}, bands: ['banner.js', 'box.js', 'caption.js', 'row.js'], exclude: [...legacy, 'layout-connect.js', 'bands/grid.js', 'bands/group.js'], draw: true},
+      include: 'compose/selective/hero.js', budget: {esbuild: 99584, Vite: 125760}, bands: ['banner.js', 'box.js', 'caption.js', 'row.js'], exclude: [...legacy, 'layout-connect.js', 'bands/grid.js', 'bands/group.js'], draw: true}, // (measured 99255/125426, ADR 0088 U4); (measured 99538/125756, ADR 0088 U9)
     {name: 'Composer Icon row', source: composedSource([], "iconRow([{icon: 'check', label: 'Review'}])", "import {iconRow} from 'svg-diagram/compose/icon-row'; import {icon} from 'svg-diagram/bands/box'; icon.has('check'); icon.use({version: 1, icons: {check: {d: 'M2 2h20v20H2z', vb: [0, 0, 24], from: 'file:check.svg', license: 'local'}}});"),
-      include: 'compose/selective/icon-row.js', budget: {esbuild: 94000, Vite: 122500}, bands: ['box.js', 'row.js'], exclude: [...legacy, 'layout-connect.js', 'bands/grid.js', 'bands/banner.js'], draw: true},
+      include: 'compose/selective/icon-row.js', budget: {esbuild: 91904, Vite: 119104}, bands: ['box.js', 'row.js'], exclude: [...legacy, 'layout-connect.js', 'bands/grid.js', 'bands/banner.js'], draw: true}, // (measured 91607/118759, ADR 0088 U4); (measured 91890/119090, ADR 0088 U9)
     {name: 'Composer Versus', source: composedSource([], "...versus({children: box({title: 'Review'})}, {children: box({title: 'Next'})})", "import {versus} from 'svg-diagram/compose/versus'; import {box} from 'svg-diagram/bands/box';"),
-      include: 'compose/selective/versus.js', budget: {esbuild: 140000, Vite: 176128}, bands: ['box.js', 'caption.js', 'connect.js', 'group-row.js', 'group.js', 'row.js', 'spacer.js'], exclude: [...legacy, 'bands/banner.js', 'bands/grid.js', 'gantt.js'], draw: true}, // (measured 176072, ADR 0088 U9)
+      include: 'compose/selective/versus.js', budget: {esbuild: 141184, Vite: 179264}, bands: ['box.js', 'caption.js', 'connect.js', 'group-row.js', 'group.js', 'row.js', 'spacer.js'], exclude: [...legacy, 'bands/banner.js', 'bands/grid.js', 'gantt.js'], draw: true}, // (measured 141121/179219, ADR 0088 U4)
     {name: 'Selected pyramid spec', source: `
       import {renderSpec} from 'svg-diagram/spec/selective';
       import {pyramidPart} from 'svg-diagram/spec/parts/pyramid';
@@ -740,7 +740,7 @@ try {
       ]};
       export const draw = () => renderDeckPptxEdge({slides: [{title: 'Part', figure}, {title: 'Compare', columns: [{text: 'Context'}, {figure}]}]},
         engine, {parts: [tablePart], bands: {table: tablePptx}, rasterize() { throw new Error('a native table does not need rasterization'); }});
-    `, include: 'pptx-deck-selective-edge.js', budget: {esbuild: 207500, Vite: 251500}, bands: ['table.js'],
+    `, include: 'pptx-deck-selective-edge.js', budget: {esbuild: 206784, Vite: 250752}, bands: ['table.js'], // (measured 206735/250684, ADR 0088 U4); Vite 250688 -> 250752 (measured 250711, ADR 0088 U4 + U6 merged)
       exclude: [...legacy, 'lib/spec.js', 'lib/deck-spec.js', 'lib/pptx-deck-edge.js', 'lib/pptx-edge.js', 'pptx/bands.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js'], draw: true},
     {name: 'Selected table spec on Edge', source: `
       import {renderSpecEdge} from 'svg-diagram/spec/selective/edge';
@@ -757,7 +757,7 @@ try {
       export const draw = () => renderSpecEdge({version: 1, title: 'Plan', parts: [
         {type: 'table', columns: [{label: 'Review'}], rows: [['Done']]},
       ]}, engine, {parts: [tablePart]});
-    `, include: 'spec-selective-edge.js', budget: {esbuild: 123392, Vite: 159000}, bands: ['table.js'], // 122040 -> 122100 esbuild (measured 122057): the shared rule catalog grows (ADR 0086's bpmn-deprecated); 122100 -> 123100 (measured 123047): text-narrow-wrap (narrow-wrap-findings.ts) joins the spec findings; (measured 123163, ADR 0088 U2; measured 123338, ADR 0088 U9)
+    `, include: 'spec-selective-edge.js', budget: {esbuild: 123456, Vite: 157440}, bands: ['table.js'], // 122040 -> 122100 esbuild (measured 122057): the shared rule catalog grows (ADR 0086's bpmn-deprecated); 122100 -> 123100 (measured 123047): text-narrow-wrap (narrow-wrap-findings.ts) joins the spec findings; (measured 123163, ADR 0088 U2); (measured 123426/157401, ADR 0088 U4)
       exclude: [...legacy, 'lib/spec.js', 'spec-edge.js', 'dsl-pure.js', 'bands/gantt.js', 'bands/box.js'], draw: true},
     {name: 'Selected table spec', source: `
       import {renderSpec} from 'svg-diagram/spec/selective';
@@ -776,7 +776,7 @@ try {
         );
         return {svg: emit(placed), verdict};
       };
-    `, include: 'diagram-description.js', budget: {esbuild: 92500, Vite: 114000}, bands: ['table.js'],
+    `, include: 'diagram-description.js', budget: {esbuild: 89536, Vite: 110848}, bands: ['table.js'], // (measured 89498/110774, ADR 0088 U4); Vite 110784 -> 110848 (measured 110801, ADR 0088 U4 + U6 merged)
       exclude: [...legacy, 'emit-connect.js', 'verify-connect-geometry.js', 'layout-box-like.js', 'layout-cause-fit.js', 'layout-caption-lines.js', 'layout-decoration.js', 'status.js', 'layout-connect-gaps.js', 'layout-areas-gaps.js', 'lib/spec.js', 'lib/bars.js', 'band-children.js', 'inventory-boxes.js', 'inventory-lines.js', 'layout-connect.js'], draw: true},
     {name: 'Selected heatmap spec', source: `
       import {renderSpec} from 'svg-diagram/spec/selective';
@@ -808,11 +808,11 @@ try {
     `, include: 'spec-parts/selective/steps.js', budget: {esbuild: 146900, Vite: 186100}, bands: ['box.js', 'connect.js', 'row.js'], exclude: [...legacy, 'lib/spec.js', 'spec-parts/r5.js', 'spec-parts/board.js', 'spec-parts/versus.js', 'dsl-pure.js'], draw: true},
     {name: 'Selected screen widgets', layout: 'layoutScreenGridWith', source: composedSource([], "screens([{id: 'review', title: 'Review', root: text('Details')}], {cols: 1})",
       "import {createScreenGrid, textRenderer} from 'svg-diagram/wireframe/renderers'; import {text} from 'svg-diagram/wireframe/parts'; const screens = createScreenGrid([textRenderer]);"),
-      include: 'screens-definition.js', bands: [], budget: {esbuild: 58000, Vite: 78000},
+      include: 'screens-definition.js', bands: [], budget: {esbuild: 56832, Vite: 76992}, // (measured 56826/76930, ADR 0088 U4)
       exclude: [...legacy, 'dsl/state-matrix.js', 'state-matrix-rules.js', 'lib/wireframe.js', 'lib/wireframe-parts.js', 'bands/screens.js', 'bands/wireframe-basic.js', 'layout-wireframes.js'], draw: true},
     {name: 'Selected matrix widgets', layout: 'layoutStateMatrixWith', source: composedSource([], "stateMatrix(['Review'], [{label: 'Page', cells: [text('Ready')]}])",
       "import {createStateMatrix, textRenderer} from 'svg-diagram/wireframe/renderers'; import {text} from 'svg-diagram/wireframe/parts'; const stateMatrix = createStateMatrix([textRenderer]);"),
-      include: 'state-matrix-rules.js', bands: [], budget: {esbuild: 59500, Vite: 80000},
+      include: 'state-matrix-rules.js', bands: [], budget: {esbuild: 58496, Vite: 78784}, // (measured 58435/78723, ADR 0088 U4)
       exclude: [...legacy, 'dsl/wireframe.js', 'lib/wireframe.js', 'lib/wireframe-parts.js', 'bands/screens.js', 'layout-wireframes.js'], draw: true},
     {name: 'Selected wireframe dialog', source: composedSource([], "wireframe(text('Overview'), {overlays: [dialog('Review', {buttons: [btn('Send')]})]})",
       "import {createWireframe, textRenderer, btnRenderer, dialogRenderer} from 'svg-diagram/wireframe/renderers'; import {text, btn, dialog} from 'svg-diagram/wireframe/parts'; const wireframe = createWireframe([textRenderer, btnRenderer], {dialog: dialogRenderer});"),
@@ -853,7 +853,7 @@ try {
       export const draw = () => renderBands([box({id: 'review', title: 'Review'}), box({id: 'next', title: 'Next'})],
         {spotlight: 'review', spotlighter, measure: ${measure}});
     `, include: 'spotlight-core.js', bands: ['box.js'], exclude: [...fullRenderer, ...otherSpotlightBands, 'spotlight-legend.js', 'slide-fill.js'],
-      budget: {esbuild: 82700, Vite: 105200}, draw: true},
+      budget: {esbuild: 79040, Vite: 100672}, draw: true}, // (measured 78983/100612, ADR 0088 U4)
     {name: 'Slide fill', source: `
       import {renderBands} from 'svg-diagram/core';
       import {box} from 'svg-diagram/bands/box';
@@ -861,9 +861,9 @@ try {
       export const draw = () => renderBands([box({title: 'Review'})],
         {slide: {maxHeight: 200, contentWidth: 640}, fill: true, fitter: slideFitter, measure: ${measure}});
     `, include: 'slide-fill.js', bands: ['box.js'], exclude: [...fullRenderer, 'spotlight-core.js', 'emit-spotlight.js', 'slide-budget.js', 'slide-budget-live.js'],
-      budget: {esbuild: 81700, Vite: 103800}, draw: true},
+      budget: {esbuild: 78272, Vite: 99584}, draw: true}, // (measured 78227/99569, ADR 0088 U4)
     {name: 'Core', source: "export {renderBands} from 'svg-diagram/core';", include: 'core.js',
-      exclude: [...legacy, ...otherSpotlightBands, 'emit-connect.js', 'verify-connect-geometry.js', 'layout-box-like.js', 'layout-cause-fit.js', 'layout-caption-lines.js', 'layout-decoration.js', 'status.js', 'layout-connect-gaps.js', 'layout-areas-gaps.js', 'document-findings.js', 'term-rules.js', 'toc-rules.js', 'verify-bars.js', 'axis-comparison.js', 'axis-selected.js', 'verify-image.js', 'verify-box-like.js', 'verify-shrink.js', 'verify-density.js', 'verify-cause-spacing.js', 'verify-edge-bends.js', 'verify-connect-label.js', 'verify-connect-crossings.js', 'verify-connection-graph.js', 'verify-layout-fit.js', 'verify-wireframe-callouts.js', 'verify-caption.js', 'verify-grid.js', 'table-number-rules.js', 'verify-flowchart.js', 'verify-concentric.js', 'box.js', 'gantt.js', 'emit-boxes.js', 'emit-gantt.js', 'layout-metrics.js'], budget: {esbuild: 39800, Vite: 53100}},
+      exclude: [...legacy, ...otherSpotlightBands, 'emit-connect.js', 'verify-connect-geometry.js', 'layout-box-like.js', 'layout-cause-fit.js', 'layout-caption-lines.js', 'layout-decoration.js', 'status.js', 'layout-connect-gaps.js', 'layout-areas-gaps.js', 'document-findings.js', 'term-rules.js', 'toc-rules.js', 'verify-bars.js', 'axis-comparison.js', 'axis-selected.js', 'verify-image.js', 'verify-box-like.js', 'verify-shrink.js', 'verify-density.js', 'verify-cause-spacing.js', 'verify-edge-bends.js', 'verify-connect-label.js', 'verify-connect-crossings.js', 'verify-connection-graph.js', 'verify-layout-fit.js', 'verify-wireframe-callouts.js', 'verify-caption.js', 'verify-grid.js', 'table-number-rules.js', 'verify-flowchart.js', 'verify-concentric.js', 'box.js', 'gantt.js', 'emit-boxes.js', 'emit-gantt.js', 'layout-metrics.js'], budget: {esbuild: 38272, Vite: 51136}}, // (measured 38270/51134, ADR 0088 U4)
     {name: 'Document findings', source: `
       import {renderBands} from 'svg-diagram/core';
       import {box} from 'svg-diagram/bands/box';
@@ -875,23 +875,23 @@ try {
     `, include: 'document-findings.js', bands: ['box.js'], exclude: [...legacy, 'term-rules.js', 'layout-connect.js'],
       budget: {esbuild: 89000, Vite: 113000}, draw: true},
     {name: 'Box', source: bandSource('box'), include: 'bands/box.js',
-      exclude: [...legacy, ...otherSpotlightBands, 'document-findings.js', 'legend-notation.js', 'verify-gray-tones.js', 'emit-boxes.js', 'emit-grid.js', 'emit-row.js', 'dsl/node.js', 'dsl/stat.js', 'emit-connect.js', 'reveal-warnings.js', 'reveal-handlers.js', 'reveal-row.js', 'verify-connect-geometry.js', 'verify-connect-label.js', 'verify-connect-crossings.js', 'verify-connection-graph.js', 'verify-layout-fit.js', 'verify-wireframe-callouts.js', 'gantt.js', 'emit-gantt.js', 'timeline.js', 'people.js', 'emit-fta.js'], budget: {esbuild: 76928, Vite: 97856}, draw: true}, // (measured 76707/97579, ADR 0088 U2; measured 76865/97822, ADR 0088 U9)
+      exclude: [...legacy, ...otherSpotlightBands, 'document-findings.js', 'legend-notation.js', 'verify-gray-tones.js', 'emit-boxes.js', 'emit-grid.js', 'emit-row.js', 'dsl/node.js', 'dsl/stat.js', 'emit-connect.js', 'reveal-warnings.js', 'reveal-handlers.js', 'reveal-row.js', 'verify-connect-geometry.js', 'verify-connect-label.js', 'verify-connect-crossings.js', 'verify-connection-graph.js', 'verify-layout-fit.js', 'verify-wireframe-callouts.js', 'gantt.js', 'emit-gantt.js', 'timeline.js', 'people.js', 'emit-fta.js'], budget: {esbuild: 76992, Vite: 97984}, draw: true}, // (measured 76707/97579, ADR 0088 U2); (measured 76970/97934, ADR 0088 U4)
     {name: 'Node and stat', source: composedSource([], "node({icon: 'check', label: 'Review'}), stat(12, 'Count', {source: 'Report'})",
       "import {icon, node, stat} from 'svg-diagram/bands/box'; icon.use({version: 1, icons: {check: {d: 'M2 2h20v20H2z', vb: [0, 0, 24], from: 'file:check.svg', license: 'local'}}});"),
-      include: 'dsl/stat.js', budget: {esbuild: 83300, Vite: 105700}, bands: ['box.js'],
+      include: 'dsl/stat.js', budget: {esbuild: 79680, Vite: 103552}, bands: ['box.js'], // (measured 79676/103509, ADR 0088 U4)
       exclude: [...legacy, 'layout-row.js', 'layout-grid.js', 'layout-connect.js', 'layout-areas.js'], draw: true},
     {name: 'Gantt', source: bandSource('gantt'), include: 'bands/gantt.js',
-      exclude: [...legacy, 'emit-connect.js', 'verify-connect-geometry.js', 'layout-box-like.js', 'layout-cause-fit.js', 'box.js', 'emit-boxes.js', 'layout-connect.js', 'timeline.js', 'emit-timeline.js', 'emit-figures.js', 'charts.js'], budget: {esbuild: 53000, Vite: 70500}, draw: true},
+      exclude: [...legacy, 'emit-connect.js', 'verify-connect-geometry.js', 'layout-box-like.js', 'layout-cause-fit.js', 'box.js', 'emit-boxes.js', 'layout-connect.js', 'timeline.js', 'emit-timeline.js', 'emit-figures.js', 'charts.js'], budget: {esbuild: 52608, Vite: 69952}, draw: true}, // (measured 52584/69896, ADR 0088 U4)
     {name: 'Row', source: composedSource(['box', 'row'], "row([box({title: 'Review'}), box({title: 'Next'})], {arrows: 'between'})"),
-      include: 'bands/row.js', budget: {esbuild: 91100, Vite: 115900}, bands: ['box.js', 'row.js'], exclude: [...legacy, 'dsl/row.js', 'dsl/group.js', 'dsl/container-children.js', 'loop-back.js', 'loop-back-connectors.js', 'dsl/containers.js', 'dsl/areas.js', 'dsl/grid.js', 'emit-boxes.js', 'emit-grid.js', 'steps.js', 'emit-connect.js', 'verify-connect-geometry.js', 'layout-cause-fit.js', 'layout-caption-lines.js', 'layout-decoration.js', 'status.js', 'layout-connect-gaps.js', 'layout-areas-gaps.js', 'layout-grid.js', 'layout-connect.js', 'layout-group.js', 'layout-group-row.js', 'layout-areas.js', 'gantt.js'], draw: true},
+      include: 'bands/row.js', budget: {esbuild: 87552, Vite: 111552}, bands: ['box.js', 'row.js'], exclude: [...legacy, 'dsl/row.js', 'dsl/group.js', 'dsl/container-children.js', 'loop-back.js', 'loop-back-connectors.js', 'dsl/containers.js', 'dsl/areas.js', 'dsl/grid.js', 'emit-boxes.js', 'emit-grid.js', 'steps.js', 'emit-connect.js', 'verify-connect-geometry.js', 'layout-cause-fit.js', 'layout-caption-lines.js', 'layout-decoration.js', 'status.js', 'layout-connect-gaps.js', 'layout-areas-gaps.js', 'layout-grid.js', 'layout-connect.js', 'layout-group.js', 'layout-group-row.js', 'layout-areas.js', 'gantt.js'], draw: true}, // (measured 87508/111545, ADR 0088 U4)
     {name: 'Steps', source: composedSource([], "steps([{title: 'Review'}, {title: 'Approve'}], {numbered: true, focus: 2})",
       "import {steps} from 'svg-diagram/bands/row';"),
-      include: 'steps.js', budget: {esbuild: 94300, Vite: 119700}, bands: ['box.js', 'row.js'],
+      include: 'steps.js', budget: {esbuild: 90496, Vite: 115136}, bands: ['box.js', 'row.js'], // (measured 90468/115097, ADR 0088 U4)
       exclude: [...legacy, 'dsl/row.js', 'dsl/group.js', 'dsl/container-children.js', 'loop-back.js', 'loop-back-connectors.js', 'layout-connect.js', 'bands/connect.js', 'layout-grid.js', 'layout-group-row.js', 'layout-areas.js'], draw: true},
     {name: 'Grid', source: composedSource(['box', 'grid'], "grid([box({title: 'Review'}), box({title: 'Next'})], {cols: 2})"),
-      include: 'bands/grid.js', budget: {esbuild: 85200, Vite: 106240}, bands: ['box.js', 'grid.js'], exclude: [...legacy, 'dsl/containers.js', 'dsl/row.js', 'dsl/areas.js', 'dsl/group.js', 'dsl/container-children.js', 'emit-boxes.js', 'emit-row.js', 'emit-connect.js', 'verify-connect-geometry.js', 'layout-cause-fit.js', 'layout-caption-lines.js', 'layout-decoration.js', 'status.js', 'layout-connect-gaps.js', 'layout-areas-gaps.js', 'layout-row.js', 'layout-connect.js', 'gantt.js'], draw: true}, // (measured 105964 Vite, ADR 0088 U2; measured 106208, ADR 0088 U9)
+      include: 'bands/grid.js', budget: {esbuild: 83328, Vite: 106368}, bands: ['box.js', 'grid.js'], exclude: [...legacy, 'dsl/containers.js', 'dsl/row.js', 'dsl/areas.js', 'dsl/group.js', 'dsl/container-children.js', 'emit-boxes.js', 'emit-row.js', 'emit-connect.js', 'verify-connect-geometry.js', 'layout-cause-fit.js', 'layout-caption-lines.js', 'layout-decoration.js', 'status.js', 'layout-connect-gaps.js', 'layout-areas-gaps.js', 'layout-row.js', 'layout-connect.js', 'gantt.js'], draw: true}, // (measured 105964 Vite, ADR 0088 U2); (measured 83265/106319, ADR 0088 U4)
     {name: 'Connect', source: composedSource(['box', 'connect'], "connect('a:bottom', 'b:top'), connect('b:bottom', 'c:top'), connect('d:bottom', 'e:top'), box({id: 'a', title: 'Review'}), ...['b', 'c', 'd', 'e', 'f'].map(id => box({id, title: id}))"),
-      include: 'layout-connect-gaps.js', budget: {esbuild: 115200, Vite: 146900}, bands: ['box.js', 'connect.js'], exclude: [...legacy, 'dsl/bracket.js', 'dsl/callout.js', 'dsl/branch.js', 'loop-back.js', 'loop-back-options.js', 'loop-back-source.js', 'layout-areas-gaps.js', 'layout-row.js', 'layout-grid.js', 'gantt.js'], draw: true},
+      include: 'layout-connect-gaps.js', budget: {esbuild: 118528, Vite: 151424}, bands: ['box.js', 'connect.js'], exclude: [...legacy, 'dsl/bracket.js', 'dsl/callout.js', 'dsl/branch.js', 'loop-back.js', 'loop-back-options.js', 'loop-back-source.js', 'layout-areas-gaps.js', 'layout-row.js', 'layout-grid.js', 'gantt.js'], draw: true}, // (measured 118468/151420, ADR 0088 U4)
     ...([
       ['bracket', "bracket('a:left', 'b:right', {label: '範囲'})"],
       ['callout', "callout('a', {text: '注意', side: 'above'})"],
@@ -899,7 +899,7 @@ try {
     ] as const).map(([name, sample]) => ({
       name, source: composedSource(name === 'bracket' ? ['box'] : ['box', 'spacer'], `${name === 'callout' ? 'spacer(64), ' : ''}box({id: 'a', title: 'Review'}), ${name === 'branch' ? 'spacer(64), ' : ''}box({id: 'b', title: 'Done'}), ${sample}`,
         `import {${name}} from 'svg-diagram/bands/connect';`),
-      include: `dsl/${name}.js`, budget: {esbuild: 116000, Vite: 147456}, // 145800 -> 146944 Vite (measured 146698 / 146907 / 146814 for bracket / callout / branch): longer check messages in verify-connect-geometry (ADR 0088 U1; round 3 adds x-separation and the loop-under fallback); U1+U2 merged (measured 147003/147212/147119, ADR 0088 U2); measured 147352/147445 for branch/callout (ADR 0088 U9)
+      include: `dsl/${name}.js`, budget: {esbuild: 119232, Vite: 152064}, // 145800 -> 146944 Vite (measured 146698 / 146907 / 146814 for bracket / callout / branch): longer check messages in verify-connect-geometry (ADR 0088 U1; round 3 adds x-separation and the loop-under fallback); U1+U2 merged (measured 147003/147212/147119, ADR 0088 U2); (measured esbuild 118807/119220/119148, Vite 151808/152017/151924, ADR 0088 U4)
       bands: name === 'bracket' ? ['box.js', 'connect.js'] : ['box.js', 'connect.js', 'spacer.js'],
       exclude: [...legacy, 'dsl/connect.js', ...['bracket', 'callout', 'branch'].filter(other => other !== name).map(other => `dsl/${other}.js`)],
       draw: true,
@@ -916,22 +916,22 @@ try {
     {name: 'Image', source: composedSource(['image'], "image('data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', {alt: 'Picture', width: 240, labels: [{text: 'Review', at: [0.3, 0.5]}]})"),
       include: 'bands/image.js', budget: {esbuild: 68000, Vite: 91000}, exclude: [...legacy, 'verify-bars.js', 'dsl/io.js', 'image-file.js', 'charts.js', 'layout-connect.js'], draw: true},
     {name: 'Spacer', source: composedSource(['spacer'], 'spacer(24)'),
-      include: 'bands/spacer.js', budget: {esbuild: 40300, Vite: 53400}, bands: ['spacer.js'],
+      include: 'bands/spacer.js', budget: {esbuild: 38784, Vite: 51456}, bands: ['spacer.js'], // (measured 38777/51444, ADR 0088 U4)
       exclude: [...legacy, 'dsl/containers.js', 'dsl/row.js', 'dsl/grid.js', 'dsl/areas.js', 'bands/caption.js', 'bands/box.js', 'layout-box-like.js', 'emit-boxes.js', 'layout-connect.js'], draw: true},
     {name: 'Caption and spacer', source: composedSource(['caption', 'spacer'], "caption('Review', {mono: true}), spacer(24), caption('Next')"),
       include: 'bands/caption.js', budget: {esbuild: 62000, Vite: 82000}, bands: ['caption.js', 'spacer.js'], exclude: [...legacy, 'emit-boxes.js', 'emit-grid.js', 'emit-row.js', 'layout-row.js', 'layout-grid.js', 'layout-connect.js', 'gantt.js'], draw: true},
     {name: 'Group', source: composedSource(['box', 'group'], "group(box({title: 'Review'}), {title: 'Plan'})"),
-      include: 'bands/group.js', budget: {esbuild: 89500, Vite: 114000}, bands: ['box.js', 'caption.js', 'group.js'], exclude: [...legacy, 'emit-boxes.js', 'emit-grid.js', 'emit-row.js', 'layout-row.js', 'layout-grid.js', 'layout-connect.js', 'gantt.js'], draw: true},
+      include: 'bands/group.js', budget: {esbuild: 88640, Vite: 111744}, bands: ['box.js', 'caption.js', 'group.js'], exclude: [...legacy, 'emit-boxes.js', 'emit-grid.js', 'emit-row.js', 'layout-row.js', 'layout-grid.js', 'layout-connect.js', 'gantt.js'], draw: true}, // (measured 86265/108902, ADR 0088 U4); (measured 88610/111704, ADR 0088 U9)
     {name: 'Group row', source: composedSource(['box', 'group', 'groupRow'], "groupRow([group(box({title: 'Review'})), box({title: 'Next'})])"),
-      include: 'bands/group-row.js', budget: {esbuild: 99500, Vite: 126500}, bands: ['box.js', 'caption.js', 'group-row.js', 'group.js'], exclude: [...legacy, 'dsl/row.js', 'dsl/box-row.js', 'loop-back-options.js', 'loop-back-connectors.js', 'layout-grid.js', 'layout-connect.js', 'gantt.js'], draw: true},
+      include: 'bands/group-row.js', budget: {esbuild: 99328, Vite: 126400}, bands: ['box.js', 'caption.js', 'group-row.js', 'group.js'], exclude: [...legacy, 'dsl/row.js', 'dsl/box-row.js', 'loop-back-options.js', 'loop-back-connectors.js', 'layout-grid.js', 'layout-connect.js', 'gantt.js'], draw: true}, // (measured 96975/123578, ADR 0088 U4); (measured 99320/126386, ADR 0088 U9)
     {name: 'Areas', source: composedSource(['areas', 'box'], "areas(['wide wide', 'left right'], {wide: box({title: 'Review'}), left: box({title: 'Left'}), right: box({title: 'Right'})})"),
-      include: 'layout-areas-gaps.js', budget: {esbuild: 104100, Vite: 132200}, bands: ['areas.js', 'box.js', 'caption.js', 'group.js'], exclude: [...legacy, 'dsl/containers.js', 'dsl/row.js', 'dsl/grid.js', 'layout-connect-gaps.js', 'layout-group-row.js', 'layout-grid.js', 'layout-connect.js', 'gantt.js'], draw: true},
+      include: 'layout-areas-gaps.js', budget: {esbuild: 103936, Vite: 132224}, bands: ['areas.js', 'box.js', 'caption.js', 'group.js'], exclude: [...legacy, 'dsl/containers.js', 'dsl/row.js', 'dsl/grid.js', 'layout-connect-gaps.js', 'layout-group-row.js', 'layout-grid.js', 'layout-connect.js', 'gantt.js'], draw: true}, // (measured 101578/129385, ADR 0088 U4); (measured 103916/132192, ADR 0088 U9)
     {name: 'Banner', source: composedSource(['banner'], "banner({headline: 'Review', stamp: 'Draft'})"),
-      include: 'emit-banner.js', budget: {esbuild: 61000, Vite: 78000}, bands: ['banner.js'],
+      include: 'emit-banner.js', budget: {esbuild: 55552, Vite: 74048}, bands: ['banner.js'], // (measured 55495/73992, ADR 0088 U4)
       exclude: [...legacy, 'emit-box.js', 'emit-boxes.js', 'emit-caption.js', 'emit-raw.js', 'layout-connect.js'], draw: true},
     {name: 'Raw', source: composedSource(['raw'], `raw({h: 40, draw: ({x, y, color}) =>
       '<text x="' + x + '" y="' + (y + 20) + '" fill="' + color('accent') + '">Review</text>'})`),
-      include: 'dsl/raw.js', budget: {esbuild: 40900, Vite: 54600}, bands: ['raw.js'],
+      include: 'dsl/raw.js', budget: {esbuild: 39360, Vite: 52544}, bands: ['raw.js'], // (measured 39321/52501, ADR 0088 U4)
       exclude: [...legacy, 'dsl/text-bands.js', 'dsl/banner.js', 'emit-boxes.js', 'emit-banner.js', 'emit-box.js', 'layout-box-like.js'], draw: true},
     {name: 'Banner and raw', source: composedSource(['banner', 'raw'], `banner({headline: 'Review'}), raw({h: 32, draw: ({x, y}) => '<rect x="' + x + '" y="' + y + '" width="24" height="24"/>'})`),
       include: 'bands/banner.js', budget: {esbuild: 63500, Vite: 85500}, bands: ['banner.js', 'raw.js'], exclude: [...legacy, 'emit-boxes.js', 'emit-status.js', 'layout-areas.js', 'layout-group.js', 'layout-connect.js', 'gantt.js'], draw: true},
@@ -1059,7 +1059,7 @@ try {
     {name: './render', source: `
       import {renderSource} from 'svg-diagram/render';
       export const draw = () => renderSource(${JSON.stringify(diagramFile)});
-    `, budget: {esbuild: 949000, Vite: 897728}, // (measured 897675, ADR 0088 U9)
+    `, budget: {esbuild: 949184, Vite: 898944}, // Vite 892000 -> 892160 (measured 892142, ADR 0088 U4 + U6 merged); Vite 892160 -> 892736 (measured 892708, ADR 0088 U4 + U7 merged); (measured 949168/898923, ADR 0088 U9)
     check: (result: {ok: boolean; svg: string; problems: string[]}, label: string) => {
       assert.deepEqual(result.problems, [], label);
       assert.equal(result.ok, true, label);
@@ -1070,7 +1070,7 @@ try {
       import {renderBands} from 'svg-diagram/core';
       import {box} from 'svg-diagram/bands/box';
       export const draw = () => renderBands([box({title: 'Review'})], {measure: fontMeasurer()});
-    `, budget: {esbuild: 79872, Vite: 76288}, check: reviewDrawing}, // (measured 79706/76112, ADR 0088 U2; measured 79864/76274, ADR 0088 U9)
+    `, budget: {esbuild: 80000, Vite: 76416}, check: reviewDrawing}, // (measured 79706/76112, ADR 0088 U2); (measured 79969/76379, ADR 0088 U4)
     {name: './png', source: `
       import {svgToPng} from 'svg-diagram/png';
       export const draw = () => svgToPng(${JSON.stringify(tinySvg)});
@@ -1084,7 +1084,7 @@ try {
       export const draw = () => expandMarkdown(${markdown}, {
         file: ${JSON.stringify(pageFile)}, root: ${JSON.stringify(consumer)}, mode: 'inline',
       });
-    `, budget: {esbuild: 956000, Vite: 903872}, // (measured 903843, ADR 0088 U9)
+    `, budget: {esbuild: 956000, Vite: 905152}, // (measured 955387/905091, ADR 0088 U9)
     check: (result: {markdown: string; problems: string[]}, label: string) => {
       assert.deepEqual(result.problems, [], label);
       reviewSvg(result.markdown, label);
@@ -1102,7 +1102,7 @@ try {
       import svgDiagram from 'svg-diagram/remark';
       export const draw = async () => String(await unified()
         .use(remarkParse).use(svgDiagram, ${markdownOptions}).use(remarkRehype).use(rehypeStringify).process(${markdown}));
-    `, budget: {esbuild: 957000, Vite: 904576}, check: reviewSvg}, // (measured 904545, ADR 0088 U9)
+    `, budget: {esbuild: 957000, Vite: 905856}, check: reviewSvg}, // (measured 955835/905793, ADR 0088 U9)
     {name: './vitepress', source: `
       import MarkdownIt from 'markdown-it';
       import svgDiagram from 'svg-diagram/vitepress';
@@ -1535,8 +1535,9 @@ try {
     // 119800 -> 120700 (measured 120696): text-narrow-wrap (narrow-wrap-findings.ts) joins the spec findings; its Japanese message is escaped in the bundle
     // (measured 120812, ADR 0088 U2)
     // 120832 -> 120896 (measured 120838): the legend identical-swatch check (verify-legend-swatch.ts) joins the spec findings (ADR 0088 U6)
-    // 120896 -> 121024 (measured 120987): core resolves named group frames before layout (ADR 0088 U9)
-    assert.ok(bytes <= 121024, `${label}: ${bytes} bytes exceeds 121024`);
+    // (measured 121075/115886, ADR 0088 U4)
+    // 121088 -> 121152 (measured 121101): U4 and U6 together
+    assert.ok(bytes <= 121152, `${label}: ${bytes} bytes exceeds 121152`);
     console.log(`${label}: ${bytes} bytes`);
   }
 

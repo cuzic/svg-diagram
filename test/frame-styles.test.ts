@@ -4,12 +4,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {box, checkDiagram, closeMeasurer, diagram, group, renderDiagram} from '../lib/dsl.ts';
+import {box, checkDiagram, closeMeasurer, diagram, group, isType, renderDiagram, rewrite, when} from '../lib/dsl.ts';
 import {group as selectedGroup} from '../lib/bands/group.ts';
 import {box as selectedBox} from '../lib/bands/box.ts';
+import {renderBands} from '../lib/core.ts';
 import {applyConfig, loadConfig} from '../lib/config.ts';
 import {checkFrameStyles, mergeFrameStyles, resolveGroupFrameStyle} from '../lib/frame-styles.ts';
-import type {LaidOutGroup} from '../lib/types/containers.ts';
+import type {GroupBand, LaidOutGroup} from '../lib/types/containers.ts';
 import type {LaidOutCaption} from '../lib/types/text-bands.ts';
 
 test.after(() => closeMeasurer());
@@ -46,6 +47,11 @@ test('group-written values win over the style; the style wins over group default
   assert.equal(styled!.stroke, '#00a4a6');
   assert.equal(styled!.tone, 'accent');
   assert.equal(styled!.dashed, true);
+  // the style's titleTone beats the tone-derived default on both groups (neither writes one)
+  for (const text of ['Written wins', 'Style wins']) {
+    const caption = laidOut.laidOut.find((b): b is LaidOutCaption => b.type === 'caption' && b.text === text);
+    assert.equal(caption!.tone, 'danger', `${text}: the style titleTone`);
+  }
   // a plain style with no dashed keeps the plain default (dashed frame)
   const plain = diagram({theme: 'blue', frameStyles: {p: {tone: 'plain'}}}).add(
     group([box({title: 'c'})], {title: 'Plain default', frameStyle: 'p'}),
@@ -132,20 +138,36 @@ test('groups without frameStyle are untouched: same bands and same bytes', async
   assert.equal(b, a, 'unused frameStyles change no byte');
 });
 
-test('validation: bad frameStyles shapes throw at diagram()', () => {
-  const bad = (frameStyles: unknown, re: RegExp) => assert.throws(() => diagram({theme: 'blue', frameStyles: frameStyles as never}), re);
-  bad([], /must be an object/);
-  bad({s: 'x'}, /must be an object/);
-  bad({s: {bogus: 1}}, /unknown key "bogus"/);
-  bad({s: {tone: 'nope'}}, /\.tone must be/);
-  bad({s: {tone: 'solid'}}, /\.tone must be/);
-  bad({s: {dashed: 'yes'}}, /\.dashed must be true or false/);
-  bad({s: {titleTone: 'nope'}}, /\.titleTone must be/);
-  bad({s: {stroke: 'accent'}}, /must be '#rrggbb' or \{light, dark\}/);
-  bad({s: {stroke: {light: '#1d5fa8', dark: '#7ab2ee'}}}, /built-in colour/);
-  bad({s: {icon: ''}}, /\.icon must be/);
+test('validation: bad frameStyles shapes throw when a group uses them (lazy, every entry alike)', async () => {
+  const bad = (frameStyles: unknown, re: RegExp) => {
+    const d = diagram({theme: 'blue', frameStyles: frameStyles as never}).add(
+      group([box({title: 'a'})], {title: 'Outside', frameStyle: 's'}),
+    );
+    return assert.rejects(checkDiagram(d), re);
+  };
+  await bad([], /diagram\(\{frameStyles\}\) must be an object/);
+  await bad({s: 'x'}, /frameStyle 's' must be an object/);
+  await bad({s: {bogus: 1}}, /unknown key "bogus"/);
+  await bad({s: {tone: 'nope'}}, /frameStyle 's'\.tone must be 'plain'/);
+  await bad({s: {tone: 'solid'}}, /use 'accent' here/);
+  await bad({s: {dashed: 'yes'}}, /\.dashed must be true or false/);
+  await bad({s: {titleTone: 'nope'}}, /\.titleTone must be 'text'/);
+  await bad({s: {stroke: 'accent'}}, /must be '#rrggbb' or \{light, dark\}/);
+  await bad({s: {stroke: {light: '#1d5fa8', dark: '#7ab2ee'}}}, /built-in colour/);
+  await bad({s: {icon: ''}}, /\.icon must be/);
+  // an unused bad style never throws:
+  const unused = diagram({theme: 'blue', frameStyles: {s: {tone: 'bogus'}} as never}).add(box({title: 'a'}));
+  assert.deepEqual((await checkDiagram(unused)).verdict.problems, []);
   assert.throws(() => group([box({title: 'a'})], {title: 'x', frameStyle: ''}), /frameStyle.*name/);
   assert.throws(() => group([box({title: 'a'})], {frame: false, frameStyle: 's'}), /frame: false.*frameStyle/);
+});
+
+test('checkStroke (shared by group and frameStyle resolution) normalises and rejects', async () => {
+  const {checkStroke} = await import('../lib/dsl/group.ts');
+  assert.deepEqual(checkStroke('#00A4A6'), {stroke: '#00a4a6'});
+  assert.deepEqual(checkStroke({light: '#00A4A6', dark: '#9BC53D'}), {stroke: '#00a4a6', strokeDark: '#9bc53d'});
+  assert.throws(() => checkStroke('red'), /group\(\{stroke\}\) must be '#rrggbb'/);
+  assert.throws(() => checkStroke({light: '#1d5fa8', dark: '#ff0000'}, `frameStyle 's'.stroke`), /frameStyle 's'\.stroke: #1d5fa8 is a built-in colour/);
 });
 
 test('R4: dsl/group and bands/group resolve a frameStyle to the same drawing', async () => {
@@ -156,7 +178,6 @@ test('R4: dsl/group and bands/group resolve a frameStyle to the same drawing', a
     renderDiagram(a, {name: 'a.svg', budget: 'cacheOnly'}),
     renderDiagram(b, {name: 'b.svg', budget: 'cacheOnly'}),
   ]);
-  assert.equal(sb.svg.replace('b.svg', 'a.svg'), sa.svg.replace('b.svg', 'a.svg').replace('a.svg', 'a.svg'));
   assert.equal(sb.svg, sa.svg);
 });
 
@@ -191,4 +212,62 @@ test('browser entry: frameStyles resolve without a config file, unknown names th
     const lost = diagram({theme: 'blue'}).add(group([box({title: 'a'})], {title: 'Lost', frameStyle: 'nope'}));
     await assert.rejects(renderInBrowser(lost, {measure}), /frameStyle 'nope'.*diagram\(\{frameStyles\}\)/);
   } finally { icon.use(undefined); }
+});
+
+test('a style icon on an untitled group is an error (the icon sits beside the title)', async () => {
+  const d = diagram({theme: 'blue', frameStyles: {s: {icon: 'monitor'}}}).add(
+    group([box({title: 'a'})], {frameStyle: 's'}),
+  );
+  await assert.rejects(checkDiagram(d), /frameStyle: 's'.*needs a title/);
+});
+
+test("rewrite({tone: 'plain'}) leaves dashed to the style on frameStyle groups", async () => {
+  const [band] = rewrite([group([box({title: 'a'})], {title: 'Outside', frameStyle: 's'})], () => ({tone: 'plain'}));
+  assert.equal((band as GroupBand).dashed, undefined, 'no derived dash while frameStyle is unresolved');
+  const d = diagram({theme: 'blue', frameStyles: {s: {dashed: false}}, transform: when(isType('group'), {tone: 'plain'})}).add(
+    group([box({title: 'a'})], {title: 'Outside', frameStyle: 's'}),
+  );
+  const [frame] = groupsOf((await checkDiagram(d)).laidOut);
+  assert.equal(frame!.tone, 'plain');
+  assert.equal(frame!.dashed, false, "the style's dashed wins over the plain default");
+  // without frameStyle the derived dash stays:
+  const [plain] = rewrite([group([box({title: 'a'})], {title: 'Outside'})], () => ({tone: 'plain'}));
+  assert.equal((plain as GroupBand).dashed, true);
+});
+
+test('renderBands validates frameStyles: bad stroke, tone and dark pair throw; hex normalises', async () => {
+  const measure = ({text, size}: {text: string; size: number}) => ({w: [...text].length * size * 0.6, h: size});
+  const bands = () => [selectedGroup([selectedBox({title: 'Alpha'})], {title: 'Outside', frameStyle: 's'})];
+  const bad = (frameStyles: unknown, re: RegExp) => assert.rejects(renderBands(bands(), {measure, frameStyles: frameStyles as never}), re);
+  await bad({s: {stroke: 'red'}}, /must be '#rrggbb' or \{light, dark\}/);
+  await bad({s: {tone: 'bogus'}}, /must be 'plain'/);
+  await bad({s: {stroke: {light: '#1d5fa8', dark: '#ff0000'}}}, /built-in colour/);
+  await bad({s: {titleTone: 'bogus'}}, /must be 'text'/);
+  // an unknown name on this path names renderBands({frameStyles})
+  await assert.rejects(renderBands(bands(), {measure}), /frameStyle 's'.*renderBands\(\{frameStyles\}\)/);
+  await assert.rejects(renderBands(bands(), {measure, frameStyles: {t: {tone: 'accent'}}}), /renderBands\(\{frameStyles\}\)/);
+  // a good style draws, with upper-case hex normalised
+  const {svg, verdict} = await renderBands(bands(), {measure, frameStyles: {s: {stroke: '#00A4A6', tone: 'accent'}}});
+  assert.equal(verdict.ok, true);
+  assert.match(svg, /stroke="#00a4a6"/);
+  assert.doesNotMatch(svg, /#00A4A6/);
+  assert.match(svg, /data-tone-colors="[^"]*#00a4a6/);
+});
+
+test('renderBandsHtml validates frameStyles too', async () => {
+  const {renderBandsHtml} = await import('../lib/html-selective.ts');
+  const {groupHtml} = await import('../lib/html-group.ts');
+  const {captionHtml} = await import('../lib/html-caption.ts');
+  const {boxHtml} = await import('../lib/html-box-band.ts');
+  const {fontBoxOf} = await import('../lib/font-box.ts');
+  const measure = ({text, size}: {text: string; size: number}) => ({w: [...text].length * size * 0.6, h: size});
+  const bands = () => [selectedGroup([selectedBox({title: 'Cache'})], {title: 'Outside', frameStyle: 's'})];
+  const adapters = {group: groupHtml, caption: captionHtml, box: boxHtml};
+  const dark = await renderBandsHtml(bands(), {measure, fontBox: fontBoxOf(), appearance: 'dark', adapters, frameStyles: {s: {stroke: {light: '#7aa116', dark: '#9bc53d'}}}});
+  assert.match(dark.html, /#9bc53d/);
+  assert.deepEqual(dark.fallbacks, []);
+  await assert.rejects(
+    renderBandsHtml(bands(), {measure, fontBox: fontBoxOf(), adapters, frameStyles: {s: {stroke: 'red'}}}),
+    /must be '#rrggbb'/,
+  );
 });

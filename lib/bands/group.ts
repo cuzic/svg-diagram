@@ -21,8 +21,10 @@ export const groupDefinition: BandDef<GroupBand, LaidOutGroup> = {
   type: 'group',
   selfDimming: true,
   strokeEnv: (tones, bands) => toneEnvWithGroups(tones, bands),
-  resolveFrameStyles: (bands, styles) => {
-    for (const b of walkDefinedBands(bands)) if (b.type === 'group' && (b as GroupBand).frameStyle !== undefined) resolveGroupFrameStyle(b as GroupBand, styles as FrameStyles | undefined);
+  resolveFrameStyles: (bands, styles, selective) => {
+    const s = styles as FrameStyles | undefined;
+    if (s !== undefined && (typeof s !== 'object' || s === null || Array.isArray(s))) throw new Error(`${selective ? 'renderBands({frameStyles})' : 'diagram({frameStyles})'} must be an object like {'s': {stroke: '#00a4a6'}}`);
+    for (const b of walkDefinedBands(bands)) if (b.type === 'group' && (b as GroupBand).frameStyle !== undefined) resolveGroupFrameStyle(b as GroupBand, s, selective);
   },
   mapLoopBackChildren(data, expand) { data.children = expand(data.children); },
   inventory: groupItems,

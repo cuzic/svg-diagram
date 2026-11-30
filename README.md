@@ -1325,6 +1325,7 @@ diagram({theme: 'blue', frameStyles: {'private-subnet': {icon: 'aws-private-subn
   group([...], {title: 'Private subnet', frameStyle: 'private-subnet'}),
 )
 ```
+型の注意: `frameStyle` を書いた group は解決前 `tone` が未定のため、`GroupBand.tone` は省略可能になった（`frameStyle` を書かない帯の値は変わらない。解決後は必ず入る）。
 - 曲がる線が枠の見出しや隣の node にかかると、`build` が理由つきで止まる。`route: 'elbow'` の `bend`（0〜1）で曲がる位置をずらす。
 - PNG のプレビュー（既定の resvg）でも、曲がる線の矢じりは線の向きに合う（resvg は `orient="auto-start-reverse"` の終端マーカーを曲がり角で横に向けるので、描くときだけ `auto` のマーカーと、始端用の 180° 回した複製に置き換える。SVG 自体は変えない）。
 
