@@ -55,7 +55,8 @@ function patched(b: Band, patch: BandPatch): Band {
   if (b.type === 'caption' && b.spans && given.some(([k]) => k === 'bold')) throw new Error(`${what}: this caption has em.* parts, which decide their own weight — bold cannot be changed`);
   if (b.type === 'group' && b.frame === false && given.some(([k]) => k === 'tone' || k === 'dashed')) throw new Error(`${what}: a group({frame: false}) draws no frame, so it takes no tone or dashed`);
   const out = Object.assign(cloneBand(b), Object.fromEntries(given));
-  if (out.type === 'group' && patch.tone !== undefined && patch.dashed === undefined) { // group({tone: 'plain'}) is dashed unless told otherwise
+  // group({tone: 'plain'}) is dashed unless told otherwise; with an unresolved frameStyle the resolver applies the plain default itself (after the style)
+  if (out.type === 'group' && patch.tone !== undefined && patch.dashed === undefined && out.frameStyle === undefined) {
     if (patch.tone === 'plain' && out.dashed === undefined) out.dashed = true;
     else if (patch.tone !== 'plain' && (b as {tone?: string; dashed?: boolean}).tone === 'plain' && (b as {dashed?: boolean}).dashed === true) out.dashed = undefined; // leaving plain takes the derived dash with it
   }

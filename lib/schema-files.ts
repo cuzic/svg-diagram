@@ -13,7 +13,8 @@ import {deckSchema} from './deck-spec.ts';
 import {DEFAULT_LEGEND_LABELS, RULE_DOCS} from './rules.ts';
 import {MIN_FONT_SIZE, MIN_TEXT_ABSOLUTE, TONES} from './tokens.ts';
 import {RESERVED_SLUGS, SLUG} from './site.ts';
-import type {FontFamily} from './types/core.ts';
+import type {FontFamily, TextTone} from './types/core.ts';
+import type {BoxTone} from './types/text-bands.ts';
 import type {Config} from './types/project.ts';
 
 /** A JSON Schema as written to a file: the subset lib/spec-kit.ts checks with, and the few keywords only the files use. */
@@ -114,8 +115,18 @@ const every = <T>() => <const A extends readonly T[]>(values: A & ([T] extends [
 const WRAPS = every<NonNullable<Config['wrap']>>()(['phrase', 'char', 'bunsetsu', 'bunsetsu-soft']);
 const MEASURES = every<NonNullable<Config['measure']>>()(['font', 'chromium']);
 const FONT_FAMILIES = every<FontFamily>()(['sans', 'mono', 'emoji']);
+const BOX_TONES = every<BoxTone>()(['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger']);
+const TEXT_TONES = every<TextTone>()(['text', 'accent', 'muted', 'danger']);
 const COLOR = {type: 'string', pattern: '^#[0-9a-fA-F]{6}$', description: 'A #rrggbb colour.'};
 const COLORS = {fill: COLOR, stroke: COLOR, text: COLOR, ink: COLOR};
+const FRAME_STROKE = {anyOf: [COLOR, {type: 'object', properties: {light: COLOR, dark: COLOR}, required: ['light', 'dark'], additionalProperties: false}], description: 'The frame outline colour: a #rrggbb, or a light/dark pair.'};
+const FRAME_STYLE = {type: 'object', properties: {
+  icon: {...TEXT, description: 'An installed icon left of the title (needs a title).'},
+  stroke: FRAME_STROKE,
+  tone: {enum: BOX_TONES, description: 'The frame tone (default muted).'},
+  dashed: {type: 'boolean', description: 'A dashed frame (default: the tone\'s own).'},
+  titleTone: {enum: TEXT_TONES, description: 'The title ink (default: accent for an accent frame, else the text colour).'},
+}, additionalProperties: false};
 const FONT_FILE = {type: 'string', minLength: 1, description: 'A font file, as "path" or "path#faceIndex"; a relative path is relative to this file\'s folder.'};
 const FONT = {type: 'object', properties: {regular: FONT_FILE, bold: FONT_FILE}, additionalProperties: false};
 const keyed = (keys: readonly string[], value: (key: string) => SchemaNode, description: string): SchemaNode =>
@@ -130,6 +141,7 @@ const CONFIG_FIELDS = {
   legend: {enum: ['auto', false], description: 'The default for every diagram\'s legend (a diagram\'s own wins): false = no legend needed, "auto" = add the missing entries.'},
   legendLabels: keyed(Object.keys(DEFAULT_LEGEND_LABELS), k => ({...TEXT, description: `Default: ${DEFAULT_LEGEND_LABELS[k as keyof typeof DEFAULT_LEGEND_LABELS]}`}), 'Legend wording for every diagram, such as {"tone:accent": "注意"} (a diagram\'s own legendLabels win per key).'),
   tones: keyed(Object.keys(TONES), () => ({type: 'object', properties: {...COLORS, dark: {type: 'object', properties: COLORS, additionalProperties: false, description: 'What each colour becomes with appearance "dark".'}}, additionalProperties: false}), 'Tone colours for every diagram, such as {"accent": {"fill": "#e6d3bd"}} (a diagram\'s own tones win per colour).'),
+  frameStyles: {type: 'object', additionalProperties: FRAME_STYLE, description: 'Named group frames for every diagram, such as {"private-subnet": {"stroke": "#00a4a6"}} (a diagram\'s own frameStyles win per name).'},
   wrap: {enum: WRAPS, description: 'The default for every diagram\'s wrap (a diagram\'s own wins).'},
   keepWords: {type: 'boolean', description: 'The default for every diagram\'s keepWords: never break a katakana word across lines.'},
   measure: {enum: MEASURES, description: 'How text is measured: "font" (default) from the font files, no browser (see fonts); "chromium" in a headless browser. SVG_DIAGRAM_MEASURE wins.'},

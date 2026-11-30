@@ -2,9 +2,11 @@ import {layoutBoxLike} from '../layout-box-like.ts';
 import {groupItems} from '../inventory-boxes.ts';
 import {frameLayoutFindings} from '../layout-metrics.ts';
 import {stampProblems} from '../verify-box-like.ts';
-import {band, DEF} from '../band-def.ts';
+import {band, DEF, walkDefinedBands} from '../band-def.ts';
 import type {BandDef, WithBandDef} from '../band-def.ts';
 import {group as buildGroup} from '../dsl/group.ts';
+import {resolveGroupFrameStyle} from '../frame-styles.ts';
+import type {FrameStyles} from '../types/containers.ts';
 import {toneEnvWithGroups} from '../group-strokes.ts';
 import {renderGroup} from '../emit-group.ts';
 import {layoutGroup} from '../layout-group.ts';
@@ -19,6 +21,11 @@ export const groupDefinition: BandDef<GroupBand, LaidOutGroup> = {
   type: 'group',
   selfDimming: true,
   strokeEnv: (tones, bands) => toneEnvWithGroups(tones, bands),
+  resolveFrameStyles: (bands, styles, selective) => {
+    const s = styles as FrameStyles | undefined;
+    if (s !== undefined && (typeof s !== 'object' || s === null || Array.isArray(s))) throw new Error(`${selective ? 'renderBands({frameStyles})' : 'diagram({frameStyles})'} must be an object like {'s': {stroke: '#00a4a6'}}`);
+    for (const b of walkDefinedBands(bands)) if (b.type === 'group' && (b as GroupBand).frameStyle !== undefined) resolveGroupFrameStyle(b as GroupBand, s, selective);
+  },
   connectFrame: laid => laid.frame !== false ? {x: laid.x, y: laid.y, w: laid.w, h: laid.h} : null,
   mapLoopBackChildren(data, expand) { data.children = expand(data.children); },
   inventory: groupItems,

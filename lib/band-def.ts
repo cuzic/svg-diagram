@@ -150,6 +150,8 @@ interface BandHooks<D, L extends object> {
   };
   /** @internal The tone env with this band kind's own colours registered (group({stroke})): the shared emit paths call it through the definition, so a bundle without this band pays nothing for it. */
   strokeEnv?(tones: ToneOverrides | undefined, bands: readonly Band[]): ToneEnv;
+  /** @internal Fill this band kind's named options before layout (group({frameStyle})): core calls it through the definition, so a bundle without this band leaves the resolver out. `selective` names renderBands({frameStyles}) in messages instead of diagram({frameStyles}). */
+  resolveFrameStyles?(bands: readonly Band[], styles: unknown, selective: boolean): void;
   /** @internal This placed band as a connect-routing frame (a framed group): the retouch pass (ADR 0088 D2) routes elbow legs through frame gaps. Nothing else implements it. */
   connectFrame?(laid: L): Rect | null;
   /** An inferred SVG title, with headlines before group headings and figure labels. */

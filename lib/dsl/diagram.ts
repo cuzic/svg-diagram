@@ -65,6 +65,7 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
     keepWords: opts.keepWords,
     ...(opts.density === undefined ? {} : {density: opts.density}),
     tones: opts.tones === undefined ? undefined : checkTones(opts.tones, 'diagram({tones})'),
+    frameStyles: opts.frameStyles, // stored raw; a used style is validated at resolve time (lib/frame-styles.ts)
     legend: opts.legend, legendLabels: opts.legendLabels, // legend: 'auto' adds entries for every notation used but not listed
     width: opts.width === 'fit' ? 940 : opts.width ?? canvas?.width ?? 940,
     ...(opts.width === 'fit' ? {fitWidth: true} : {}),
