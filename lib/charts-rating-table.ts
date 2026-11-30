@@ -14,6 +14,8 @@ export interface RatingTable<T> {
   cells: RatedCell<T>[][];
   corner: string;
   highlight?: string[];
+  /** A badge under highlighted column heads (compare() only): one more header line with a pill per highlighted column. */
+  badge?: string;
   /** Tinted header, lines between the columns, and each cell split into its rating and its note. */
   ruled: boolean;
 }
@@ -52,13 +54,15 @@ export function layoutRatingTable<T>(t: RatingTable<T>, look: RatingLook<T>, g: 
     const w = cell.rating === null ? colW - 16 : noteW;
     return fit(cell.note, w, w, false, `the note "${cell.note}"`);
   }));
-  const headH = Math.max(corner.length, ...heads.map(l => l.length)) * lh + 12;
+  const badge = t.badge;
+  const headH0 = Math.max(corner.length, ...heads.map(l => l.length)) * lh + 12;
+  const headH = headH0 + (badge === undefined ? 0 : lh + 4);
   const rowH = t.rows.map((_r, i) => Math.max(look.ratingH, Math.max(must(names[i]).length, ...must(notes[i]).map(l => l.length)) * lh + (t.ruled ? 16 : 10)));
   const bodyT = g.y + headH, bodyB = bodyT + rowH.reduce((a, b) => a + b, 0), footH = look.foot?.h ?? 0;
   c.h = g.height ?? headH + (bodyB - bodyT) + (look.foot ? footH + 8 : 0);
   if (g.height !== undefined && g.height < bodyB - g.y + footH) fail(who, `height ${g.height} is too small for ${t.rows.length} rows (need at least ${Math.ceil(bodyB - g.y + footH)})`);
   const left = g.x + rowW, centred = (cy: number, n: number) => cy - (n - 1) * lh / 2 + S * 0.36;
-  const headBase = (n: number) => t.ruled ? centred(g.y + headH / 2, n) : g.y + headH - 8 - (n - 1) * lh;
+  const headBase = (n: number) => t.ruled ? centred(g.y + headH0 / 2, n) : g.y + headH0 - 8 - (n - 1) * lh;
 
   if (t.ruled) c.rect(g.x, g.y, g.w, headH, {fill: 'accent', op: 0.1});
   // highlighted columns are boxed under everything else
@@ -67,6 +71,14 @@ export function layoutRatingTable<T>(t: RatingTable<T>, look: RatingLook<T>, g: 
   c.withPart(partStep('columns', 0, ''), () => {
     if (corner.length) c.lines(corner, g.x + inset, headBase(corner.length), 'start', 'muted');
     t.cols.forEach((k, j) => { const hd = must(heads[j]); c.lines(hd, left + (j + 0.5) * colW, headBase(hd.length), 'middle', 'text', {bold: boldHead(k)}); });
+    if (badge !== undefined) t.cols.forEach((k, j) => {
+      if (!highlight.includes(k)) return;
+      const w = c.tw(badge, true) + 16;
+      if (w > colW - 16) fail(who, 'highlightLabel が列の幅に入らない。短くする');
+      const h = lh, x = left + (j + 0.5) * colW - w / 2, y = g.y + headH0 + 2, r = h / 2;
+      c.path(`M${r1(x + r)},${r1(y)}H${r1(x + w - r)}A${r1(r)},${r1(r)} 0 0 1 ${r1(x + w)},${r1(y + r)}A${r1(r)},${r1(r)} 0 0 1 ${r1(x + w - r)},${r1(y + h)}H${r1(x + r)}A${r1(r)},${r1(r)} 0 0 1 ${r1(x)},${r1(y + h - r)}A${r1(r)},${r1(r)} 0 0 1 ${r1(x + r)},${r1(y)}Z`, {fill: 'accent'});
+      c.text(badge, left + (j + 0.5) * colW, c.mid(y + h / 2), 'middle', 'bg', {bold: true});
+    });
     c.line(g.x, bodyT, g.x + g.w, bodyT, {stroke: 'text'});
   });
   let y = bodyT;

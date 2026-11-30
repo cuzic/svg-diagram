@@ -143,7 +143,7 @@ try {
     ['class-diagram', {esbuild: 147000, Vite: 203000}],
     ['cloud', {esbuild: 74816, Vite: 96768}],  // 72100 -> 74500 esbuild, 93300 -> 96400 Vite (measured 73189 / 94659 for U2; room for U3) (2026-11-30 owner: ADR 0087 U2/U3 cloud の前提の tone・札); (measured 74487/96342, ADR 0088 U2); (measured 74764/96718, ADR 0088 U4)
     ['combo', {esbuild: 79488, Vite: 106496}], // (measured 79481/106457, ADR 0088 U4)
-    ['compare', {esbuild: 73600, Vite: 98304}], // (measured 103522 Vite, ADR 0088 U4); Vite 103552 -> 104448 (measured 73596/98254, ADR 0088 U4)
+    ['compare', {esbuild: 75264, Vite: 100224}], // (measured 103522 Vite, ADR 0088 U4); Vite 103552 -> 104448 (measured 73596/98254, ADR 0088 U4); esbuild 73600 -> 75264 (measured 75251, ADR 0088 U4 + U7 merged); Vite 98304 -> 100224 (measured 100182, ADR 0088 U4 + U7 merged)
     ['concentric', {esbuild: 83328, Vite: 110656}], // (measured 83284/110612, ADR 0088 U4)
     ['control-chart', {esbuild: 102976, Vite: 130880}], // (measured 102920/130836, ADR 0088 U4)
     ['cycle', {esbuild: 72448, Vite: 95744}],  // (measured 95374, ADR 0088 U2); (measured 72426/95728, ADR 0088 U4)
@@ -154,7 +154,7 @@ try {
     ['fmea', {esbuild: 96512, Vite: 118272}], // (measured 96462/118256, ADR 0088 U4)
     ['funnel', {esbuild: 64448, Vite: 84928}], // (measured 64408/84928, ADR 0088 U4)
     ['gantt', {esbuild: 68416, Vite: 89536}], // (measured 68410/89513, ADR 0088 U4)
-    ['harvey', {esbuild: 73728, Vite: 98880}],  // (measured 98277, ADR 0088 U2); (measured 104815 Vite, ADR 0088 U4); Vite 104832 -> 105088 (measured 73722/98856, ADR 0088 U4)
+    ['harvey', {esbuild: 74304, Vite: 99584}],  // (measured 98277, ADR 0088 U2); (measured 104815 Vite, ADR 0088 U4); Vite 104832 -> 105088 (measured 73722/98856, ADR 0088 U4); esbuild 73728 -> 74304 (measured 74292, ADR 0088 U4 + U7 merged); Vite 98880 -> 99584 (measured 99551, ADR 0088 U4 + U7 merged)
     ['heatmap', {esbuild: 73344, Vite: 98048}], // (measured 73333/98022, ADR 0088 U4)
     ['histogram', {esbuild: 89536, Vite: 116544}],  // (measured 116134, ADR 0088 U2); (measured 89507/116484, ADR 0088 U4)
     ['is-is-not', {esbuild: 96384, Vite: 117440}], // (measured 96338/117420, ADR 0088 U4)
@@ -1059,7 +1059,7 @@ try {
     {name: './render', source: `
       import {renderSource} from 'svg-diagram/render';
       export const draw = () => renderSource(${JSON.stringify(diagramFile)});
-    `, budget: {esbuild: 949000, Vite: 892160}, // Vite 892000 -> 892160 (measured 892142, ADR 0088 U4 + U6 merged)
+    `, budget: {esbuild: 949000, Vite: 892736}, // Vite 892000 -> 892160 (measured 892142, ADR 0088 U4 + U6 merged); Vite 892160 -> 892736 (measured 892708, ADR 0088 U4 + U7 merged)
     check: (result: {ok: boolean; svg: string; problems: string[]}, label: string) => {
       assert.deepEqual(result.problems, [], label);
       assert.equal(result.ok, true, label);

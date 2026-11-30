@@ -66,8 +66,6 @@
   "charts-emit:renderChart",
   "charts-harvey:harveyAlt",
   "charts-harvey:harveyTexts",
-  "charts-harvey:layoutHarvey",
-  "charts-harvey:resolveHarvey",
   "charts-heatmap:heatmapAlt",
   "charts-heatmap:heatmapTexts",
   "charts-heatmap:layoutHeatmap",
