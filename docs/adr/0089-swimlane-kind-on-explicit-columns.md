@@ -1,6 +1,6 @@
 # ADR 0089: 明示の列の `swimlane()` に `kind`（イベント・ゲートウェイ）を混ぜて書けるようにする
 
-- 状態: 仮承認（Provisional。Opus の設計レビュー round 1 を反映済み。Q1〜Q4 のオーナーの答え待ち。再レビューは回さない）
+- 状態: 承認（Accepted。2026-11-30 オーナーが Q1〜Q4 をすべて推奨案で回答: Q1 予算を目安まで上げる（超える入口があれば再度聞く）、Q2 `data-node` はこの ADR では付けない、Q3 R2 は作らない、Q4 ゲートウェイのタイトルは上の頂点の右）
 - 日付: 2026-11-30
 - 基点: `origin/main`（a4fc749e）
 - 関連: ADR 0086（`bpmn()` を `swimlane()` に統合。本 ADR はその「範囲外: 明示列と `kind` の混ぜ書き（将来の ADR）」の続き）、ADR 0048（boundaries）、ADR 0051（`focus`）、ADR 0054（部品・PowerPoint の `swimlaneSpan`）、ADR 0034（`data-node`）、ADR 0071（JSON Schema）、ADR 0080（tree shaking・予算）
