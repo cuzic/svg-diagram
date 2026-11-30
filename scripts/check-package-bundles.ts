@@ -527,7 +527,7 @@ try {
         measure: ({text, size}) => ({w: [...text].length * size * 0.6, h: size}),
         bands: {legend: legendPptx}, strict: true,
       });
-    `, include: 'pptx/legend-band.js', budget: {esbuild: 107968, Vite: 127936}, bands: ['legend.js'], // (measured 107954/127887, ADR 0088 U4)
+    `, include: 'pptx/legend-band.js', budget: {esbuild: 109568, Vite: 129728}, bands: ['legend.js'], // (measured 107954/127887, ADR 0088 U4); esbuild 107968 -> 109568 (measured 109542, ADR 0088 U4 + U6 merged); Vite 127936 -> 129728 (measured 129706, ADR 0088 U4 + U6 merged)
       exclude: [...legacy, 'pptx/bands.js', 'pptx/cause-band.js', 'pptx/box-band.js', 'pptx/table-band.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js', 'legend-notation.js', 'layout-connect.js'], draw: true},
     {name: 'Selective PPTX Banner', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
@@ -740,7 +740,7 @@ try {
       ]};
       export const draw = () => renderDeckPptxEdge({slides: [{title: 'Part', figure}, {title: 'Compare', columns: [{text: 'Context'}, {figure}]}]},
         engine, {parts: [tablePart], bands: {table: tablePptx}, rasterize() { throw new Error('a native table does not need rasterization'); }});
-    `, include: 'pptx-deck-selective-edge.js', budget: {esbuild: 206784, Vite: 250688}, bands: ['table.js'], // (measured 206735/250684, ADR 0088 U4)
+    `, include: 'pptx-deck-selective-edge.js', budget: {esbuild: 206784, Vite: 250752}, bands: ['table.js'], // (measured 206735/250684, ADR 0088 U4); Vite 250688 -> 250752 (measured 250711, ADR 0088 U4 + U6 merged)
       exclude: [...legacy, 'lib/spec.js', 'lib/deck-spec.js', 'lib/pptx-deck-edge.js', 'lib/pptx-edge.js', 'pptx/bands.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js'], draw: true},
     {name: 'Selected table spec on Edge', source: `
       import {renderSpecEdge} from 'svg-diagram/spec/selective/edge';
@@ -776,7 +776,7 @@ try {
         );
         return {svg: emit(placed), verdict};
       };
-    `, include: 'diagram-description.js', budget: {esbuild: 89536, Vite: 110784}, bands: ['table.js'], // (measured 89498/110774, ADR 0088 U4)
+    `, include: 'diagram-description.js', budget: {esbuild: 89536, Vite: 110848}, bands: ['table.js'], // (measured 89498/110774, ADR 0088 U4); Vite 110784 -> 110848 (measured 110801, ADR 0088 U4 + U6 merged)
       exclude: [...legacy, 'emit-connect.js', 'verify-connect-geometry.js', 'layout-box-like.js', 'layout-cause-fit.js', 'layout-caption-lines.js', 'layout-decoration.js', 'status.js', 'layout-connect-gaps.js', 'layout-areas-gaps.js', 'lib/spec.js', 'lib/bars.js', 'band-children.js', 'inventory-boxes.js', 'inventory-lines.js', 'layout-connect.js'], draw: true},
     {name: 'Selected heatmap spec', source: `
       import {renderSpec} from 'svg-diagram/spec/selective';
@@ -1059,7 +1059,7 @@ try {
     {name: './render', source: `
       import {renderSource} from 'svg-diagram/render';
       export const draw = () => renderSource(${JSON.stringify(diagramFile)});
-    `, budget: {esbuild: 949000, Vite: 892000},
+    `, budget: {esbuild: 949000, Vite: 892160}, // Vite 892000 -> 892160 (measured 892142, ADR 0088 U4 + U6 merged)
     check: (result: {ok: boolean; svg: string; problems: string[]}, label: string) => {
       assert.deepEqual(result.problems, [], label);
       assert.equal(result.ok, true, label);
@@ -1534,8 +1534,10 @@ try {
     // 119700 -> 119800 (measured 119706): the shared rule catalog grows (ADR 0086's bpmn-deprecated)
     // 119800 -> 120700 (measured 120696): text-narrow-wrap (narrow-wrap-findings.ts) joins the spec findings; its Japanese message is escaped in the bundle
     // (measured 120812, ADR 0088 U2)
+    // 120832 -> 120896 (measured 120838): the legend identical-swatch check (verify-legend-swatch.ts) joins the spec findings (ADR 0088 U6)
     // (measured 121075/115886, ADR 0088 U4)
-    assert.ok(bytes <= 121088, `${label}: ${bytes} bytes exceeds 121088`);
+    // 121088 -> 121152 (measured 121101): U4 and U6 together
+    assert.ok(bytes <= 121152, `${label}: ${bytes} bytes exceeds 121152`);
     console.log(`${label}: ${bytes} bytes`);
   }
 

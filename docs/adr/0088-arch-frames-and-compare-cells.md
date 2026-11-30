@@ -400,6 +400,19 @@ U3（A1 の説明だけのセル）を実装して、設計と実際のコード
 7. **golden は変わらない**。印のあるセルと `harvey()` の通る道は変えていない（`rating === null` の分岐だけが新しく、そこには説明だけのセルしか来ない）。
 8. **試し（spike）は U3 にかかるものがない**（R1〜R5 は U2・U4・U5・U9 のもの）。PPTX も何もしない（表は絵として貼る。#372 はまだ入っていない）。
 
+## 実装との差（U6）
+
+U6（B1 の凡例の見本の警告）を実装して、設計と実際のコードが違った所・決めた所。
+
+1. **置き場所は凡例の定義の `layoutFindings`**（`gray-tone-collision` のような `legacy-core.ts` の中ではない）。選択的描画（spec/edge・デッキ）と全文描画の検査一致テストが、片方だけの規則を許さないため。入口のトーン環境で比べ、`appearance: 'auto'` のときは光と暗いの両方を規則の中で比べて暗い側だけに印をつける。群の `stroke` の色はトークンの色を向け直さない（U2 の検査が禁じる）ので、入口の環境で描いた色と一致する。
+2. **帯ごとの分岐は増やさない**（ADR 0080 D2b）。置いた凡例そのものが渡る `layoutFindings` なので、`lib/bands/` の外に `.type === 'legend'` を足さずに済んだ（一時は `BandDef.verify` に `legendSwatches` を足す案だったが、選択描画との一致のために今の形に変えた）。
+3. **突き合わせは描く順と同じ**：`fta`・`edge`・`line` の項目は飛ばし、`swatch` / `mark` と無地の `tone` の項目だけを `(形, 塗り, 枠の色, 枠の線幅, 破線か, 二重か)` で比べる。形は今の描き方では線幅と一対一（六角だけ 2）なので判定には要らないが、D7 の組のまま残した。`solid` 系の枠なしトーンは `resolveBoxStyle` が塗りを枠に回すので、そのまま比べられる。
+4. **凡例ごと・組ごとに 1 件**（上限なし）。ラベルが同じ組は飛ばす。自動の凡例も描いたとおりに比べる（手書きと区別しない）。
+5. **予算**: `./browser` は 1,116,337（合流元の main。実測）→ 1,117,979 バイト（+1,642。U6 の見込み +0.5KB より多いが、規則文・検査・光/暗い両比べによる。round 1 の文言分けで 229 増えた）。上限を測った大きさの 64 バイト切り上げ 1,118,016 にした（Q11）。部品ごとは `esbuild (Node): Selected table spec` だけ 120,832 → 120,896 に上げた（実測 120,838 の切り上げ。凡例の定義に検査が入った分）。
+6. **golden は変わらない**（検査だけ足し、配置と描画には触らない）。`examples/` を `--strict` で回し、新しく警告する例がないことを確かめた。
+7. **助言は2通り**（round 1 の m2、round 2 の m1 で修正）。同じトーン由来の組（`role` どうし・`role` とそのトーン・`mark` どうし）は `tones` を替えても両方動くので、`別の role かトーンにするか、見分けが要らないなら accept する` と言う。違うトーン由来の組は `片方のトーンを替えるか、tones（diagram({tones}) か .svg-diagram.json の "tones"）で色を替える` と言う（当初は `diagram({tones})` だけだったが、spec（`mindmap` の `new` / `accent` の自動凡例）やデッキでも違うトーンの組は起きるので、設定ファイルの道も書く）。
+8. **`solid` と破線つき `solid` は警告しない**（round 1 の n1。そのまま）。破線の有無が組の要素なので D7 の字どおり対象外。枠が塗りと同じ色で見分けにならないのは確かだが、`gray-tone-collision` の README の読み替えまで広げると D7 を出るので、ここでは直さない。
+
 ## 実装との差（U4）
 
 U4（D2 の自動 elbow。C2 の行 1・2 と M3・R1・R2）を実装して、設計と実際のコードが違った所。
@@ -410,5 +423,5 @@ U4（D2 の自動 elbow。C2 の行 1・2 と M3・R1・R2）を実装して、�
 4. **セルがない端は対象外**（U1 の持ち越しと同じ判断）。群の id・図式の部品の端は `endCells` が `undefined` で、U1 の案内も出ない形なので、切り替えもしない。`written.route` の印は `trackGiven` で絞る（`connect()` / `branch()` と `connectDefaults` の合流だけ。`loopBack` / swimlane の内作には付かない）。
 5. **U1 の文言の対応**：書いた折れ線（`bend` 固定、`fan` 除く）が見出しを横切ると `bend: 'auto'` の案内に変えた（U1 差分 8b の見直し）。`fan` と書いた auto が見出しに残るときは `loop-under` のまま。切り替えた線のラベルの誤り文には「（見出しを避けるため自動で折れ線にした）」を添える（`checkConnects` の 2 つのラベル文のみ。`labelCoverFindings` は別規則なので付けない）。（レビュー m3：D2 は「案内は U1 で直したもの」と言うが、切り替え対象だったのにどの候補も通らなかった直線には、試し済みで無駄と分かった elbow+auto ではなく `loop-under` を直接案内する（書いた `bend: 'auto'` に書き換えても R2 が同じ 5 候補を同じ矩形で試すだけなので通らない）。書いた route・under/fan/plumb/via の線は U1 の文言のまま（段が試していないので案内は新しい）。`via` は案内に入れない：`via: {to}` は線の端を枠に付け替えるもので、中程の見出しは避けられないため。注記と英文の間には空白を入れる（n2））
 6. **置き場所の整理**：`routePoints` / `pathSegments` / `placeElbowLabel` / `sideOf` と共有判定（`isOwnConnectEnd` / `connectSegmentHits` / `across` / `endCells`）は `lib/connect-geometry.ts` に集めた。`Comic` と `Prepared table spec` の bundle が `layout-connect.js` / `verify-connect-geometry.js` の混入を禁じているため（手直しが届くので、重い側に置くと混ざる。初版は `core.ts` から直接、今は connect 定義の hook 経由）。`routePoints` の elbow 分岐は `elbowPoints` に割って手直しは細い方だけ束ねる。`inventory` の線の品目は作り直す（初版は配置時のままだったが、レビュー m4 で `refreshConnectorItems` を足した。`connectorInventory` は `widthOf` を要さないので線の品目だけ差し替え、箱の品目は位置を保つ）。
-7. **予算**：`./browser` は 1,119,916（上限 1,119,936。U4 初版の測定 1,119,397・上限 1,119,424 から +519。m3 の文言と m4 の inventory 作り直しのぶん）。U4 初版は手直し段を `core.ts` から無条件に呼んでいたため、connect のない部品の予算も約 190 件が 4〜6.5KB ずつ上がった。レビュー M1 で段を hook 経由に移し、connect のない部品は戻った（`Core` は esbuild 42,560→38,272、Vite 57,344→51,136。`Comic` も同程度）。connect を含む部品だけ +576〜768 残る（board・steps・versus・Connect・bracket/callout/branch・Composer Versus）。`scripts/check-package-bundles.ts` は U4 が触った値をすべて実測切り上げ（各行に実測を記録。U4 以前からの余裕（bpmn・swimlane など）は残す）。
+7. **予算**：`./browser` は 1,119,916（上限 1,119,936。U4 初版の測定 1,119,397・上限 1,119,424 から +519。m3 の文言と m4 の inventory 作り直しのぶん）。U4 初版は手直し段を `core.ts` から無条件に呼んでいたため、connect のない部品の予算も約 190 件が 4〜6.5KB ずつ上がった。レビュー M1 で段を hook 経由に移し、connect のない部品は戻った（`Core` は esbuild 42,560→38,272、Vite 57,344→51,136。`Comic` も同程度）。connect を含む部品だけ +576〜768 残る（board・steps・versus・Connect・bracket/callout/branch・Composer Versus）。`scripts/check-package-bundles.ts` は U4 が触った値をすべて実測切り上げ（各行に実測を記録。U4 以前からの余裕（bpmn・swimlane など）は残す）。U6（#522）を含む main を merge した後に測り直し、`./browser` は 1,121,530（上限 1,121,536。main の上限 1,118,016 から +3,520）。部品の予算も、超えたもの（`Selective PPTX Legend`・`Selected Edge PPTX deck`・`Prepared table spec with description`・`./render`・`Selected table spec`）を合流後の実測の切り上げにした。
 8. **golden は変わらない**。全例の SVG を作り直して main と比べ、バイト一致（手元のフォントでずれる `examples/icons.ts` のみ、main と同じずれ）。PPTX の golden も main と同じ結果。切り替えた線の PPTX（折れ線コネクタ）は従来の仕組みで出ることを確認した（誤りだった図だけが変わる）。

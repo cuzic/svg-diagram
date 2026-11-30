@@ -250,6 +250,7 @@ const EXPECTED_SCOPE = {
   'source-wraps': 'diagram',
   'legend-missing': 'diagram',
   'legend-incomplete': 'band-grouped',
+  'legend-swatch-identical': 'band',
   'swimlane-lane-order': 'band',
   'text-mid-word-break': 'band-grouped',
   'glyph-missing': 'band-grouped',

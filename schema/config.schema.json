@@ -81,6 +81,11 @@
           "minLength": 1,
           "description": "凡例に載っていない記法がある（diagram({legend: \"auto\"}) で補える。凡例が要らない図は diagram({legend: false})）（許容する理由を書く）"
         },
+        "legend-swatch-identical": {
+          "type": "string",
+          "minLength": 1,
+          "description": "意味の違う 2 つの凡例の見本が同じ見た目（片方のトーンを替えるか、tones（diagram({tones}) か .svg-diagram.json の \"tones\"）で色を替える。同じトーン由来の組は別の role にするか accept）（許容する理由を書く）"
+        },
         "swimlane-lane-order": {
           "type": "string",
           "minLength": 1,
