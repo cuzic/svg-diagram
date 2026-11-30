@@ -24,3 +24,24 @@ export function iconSvg(o: IconDraw): string {
   const inner = prefixIds(g.body.replaceAll('currentColor', o.color), `ic-${Math.round(o.x)}-${Math.round(o.y)}-`);
   return `<g ${at} fill="${o.color}"${g.fixed ? ` data-icon-fixed="true"${o.dim ? ' opacity="0.35"' : ''}` : ''} ${a11y} data-icon="${o.name}">${inner}</g>`;
 }
+
+/**
+ * The SVG with every fixed-colour icon group (`data-icon-fixed`, the vendor colours of a pack icon) taken out, for the colour checks:
+ * those colours are the icon's own and are not the figure's palette. Colours the author wrote elsewhere stay.
+ */
+export function stripFixedIcons(svg: string): string {
+  const tag = /<(\/?)g\b[^>]*>/g;
+  let out = '', last = 0, m: RegExpExecArray | null;
+  while ((m = tag.exec(svg)) !== null) {
+    if (m[1] || !/\sdata-icon-fixed="true"/.test(m[0]) || m[0].endsWith('/>')) continue;
+    let depth = 1, end = -1;
+    for (let n: RegExpExecArray | null; depth > 0 && (n = tag.exec(svg)) !== null;) {
+      if (n[1]) depth--;
+      else if (!n[0].endsWith('/>')) depth++;
+      if (depth === 0) end = tag.lastIndex;
+    }
+    if (end < 0) break;
+    out += svg.slice(last, m.index); last = end;
+  }
+  return out + svg.slice(last);
+}
