@@ -3,6 +3,7 @@ import {htmlDocument, stripSvg} from './html-document.ts';
 import {htmlAdapterFor} from './html-adapter.ts';
 import type {FontBox, HtmlAdapters} from './html-adapter.ts';
 import {visibleAt} from './reveal-visibility.ts';
+import {strokeEnvDefOf} from './band-def.ts';
 import {toneEnv} from './tokens.ts';
 import type {LaidOutBand} from './types/index.ts';
 
@@ -21,7 +22,8 @@ export async function renderBandsHtml(bands: Parameters<typeof prepareBands>[0],
   if (opts.id !== undefined && !/^[A-Za-z][A-Za-z0-9_-]*$/.test(opts.id)) throw new Error('renderBandsHtml: id must be a CSS identifier (letters, digits, underscores or hyphens, starting with a letter)');
   const adapters = opts.adapters ?? {};
   const {placed, stage, verdict, emit} = await prepareBands(bands, opts);
-  const tones = toneEnv(placed.tones);
+  // a band kind's own colours (group({stroke})) join through its definition, as in the SVG core
+  const tones = strokeEnvDefOf(placed.bands)?.strokeEnv?.(placed.tones, placed.bands) ?? toneEnv(placed.tones);
   const fallbacks: {type: string; id?: string}[] = [];
   const visible = placed.laidOut.filter(band => visibleAt(band, stage));
   const parts: string[] = [];

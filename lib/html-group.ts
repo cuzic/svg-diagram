@@ -8,4 +8,4 @@ function group(b: LaidOutGroup, day: Theme, tones: ToneEnv, _fb: FontBox): strin
   return b.frame === false ? '' : shape(b, b, day, tones, 'muted');
 }
 
-export const groupHtml: HtmlBandAdapter<'group'> = {type: 'group', accepts: b => !b.stamp, render: group};
+export const groupHtml: HtmlBandAdapter<'group'> = {type: 'group', accepts: b => !b.stamp && !b.titleIcon, render: group};

@@ -6,7 +6,7 @@
 // with white-space: pre — the browser never re-wraps it. A line's top is its baseline minus the font's ascent (its line-height is
 // ascent + descent), which is how the baseline lands where the <text> of the SVG puts it.
 import type {BandDef} from './band-def.ts';
-import {toneEnv} from './tokens.ts';
+import {toneEnvWithGroups} from './group-strokes.ts';
 import type {ToneEnv} from './tokens.ts';
 import {emitSvg} from './emit.ts';
 import {renderHtmlOverlay} from './html-overlay.ts';
@@ -28,9 +28,9 @@ type HtmlOptions = {reveal?: number; id?: string; fontBox: FontBox; /** The defi
 
 /** A self-contained HTML fragment (a <div> and a <style>) for the diagram. `id` scopes the CSS (default: a hash of the content, so the same figure always gets the same id and two figures do not share one). */
 export function emitHtml(d: LaidOutDiagram, opts: HtmlOptions): string {
-  return emitHtmlWith(d, toneEnv(d.tones), opts);
+  return emitHtmlWith(d, toneEnvWithGroups(d.tones, d.bands), opts);
 }
-// the inner emitSvg calls share d.tones, so they resolve the same env (toneEnv caches it by the overrides object)
+// the inner emitSvg calls share d.tones and d.bands, so they resolve the same colours again
 function emitHtmlWith(d: LaidOutDiagram, tones: ToneEnv, opts: HtmlOptions): string {
   const {day} = d, fb = opts.fontBox;
   const emit = opts.emit ?? ((figure, noRecolor) => emitSvg(figure, {reveal: opts.reveal, noRecolor, definitions: opts.definitions}));

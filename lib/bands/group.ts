@@ -5,6 +5,7 @@ import {stampProblems} from '../verify-box-like.ts';
 import {band, DEF} from '../band-def.ts';
 import type {BandDef, WithBandDef} from '../band-def.ts';
 import {group as buildGroup} from '../dsl/group.ts';
+import {toneEnvWithGroups} from '../group-strokes.ts';
 import {renderGroup} from '../emit-group.ts';
 import {layoutGroup} from '../layout-group.ts';
 import {groupTitleBand} from '../layout-util.ts';
@@ -17,6 +18,7 @@ type SelectedBand = Band & {readonly [DEF]: object};
 export const groupDefinition: BandDef<GroupBand, LaidOutGroup> = {
   type: 'group',
   selfDimming: true,
+  strokeEnv: (tones, bands) => toneEnvWithGroups(tones, bands),
   mapLoopBackChildren(data, expand) { data.children = expand(data.children); },
   inventory: groupItems,
   title: data => data.title ? [1, data.title] : undefined,
@@ -30,6 +32,7 @@ export const groupDefinition: BandDef<GroupBand, LaidOutGroup> = {
     if (data.stamp) { atoms(data.stamp, roles.note, 400); atoms([...data.stamp].join(' '), roles.note, 400); } // and each character: a word wider than the chip is broken per character
   },
   verify: {rects: () => [], targets: laid => laid.stampOver ? [laid] : [], // a group's contents are its targets; its own frame only when its stamp needs checking (stamp-too-wide)
+    frameStroke: data => data.stroke === undefined ? undefined : {light: data.stroke, ...(data.strokeDark === undefined ? {} : {dark: data.strokeDark})},
     diagramFindings: frameLayoutFindings, check: laid => stampProblems(laid).map(message => ({rule: 'stamp-too-wide', severity: 'problem' as const, message}))},
   emit: (laid, env) => renderGroup(laid, env.theme, env.tones, env.roles),
   locations: {drawsFrame: laid => laid.frame !== false},

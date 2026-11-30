@@ -1,7 +1,8 @@
 import type {GroupBand, GroupRowBand} from '../types/containers.ts';
 import type {Band} from '../types/index.ts';
 import {grid, row} from './containers.ts';
-import {box, group} from './text-bands.ts';
+import {groupBand} from './group.ts';
+import {box} from './text-bands.ts';
 
 export interface AffinityGroup {
   /** The group's name (表札): what the cards in it have in common, in a short sentence. */
@@ -36,7 +37,7 @@ export function affinity(groups: readonly AffinityGroup[], opts: AffinityOpts = 
     });
     if (!cards.length && !g.groups?.length) throw new Error(`affinity(): group "${g.title}" has no cards and no groups`);
     const inner: Band[] = [...rows(g.groups ?? [], depth + 1, span), ...(cardCols > 1 && cards.length ? [grid(cards, {cols: cardCols})] : cards)];
-    return group(inner, {title: g.title, tone: depth === 0 ? 'accent' : 'muted', dashed: false, ...(unit > 1 ? {span} : {})});
+    return groupBand(inner, {title: g.title, tone: depth === 0 ? 'accent' : 'muted', dashed: false, ...(unit > 1 ? {span} : {})});
   };
   // rows of `unit` columns, groups packed in order
   const rows = (list: readonly AffinityGroup[], depth: number, unit: number): GroupRowBand[] => {

@@ -1,7 +1,7 @@
 
 import type {GroupBand} from '../types/containers.ts';
 import type {Band} from '../types/index.ts';
-import {group} from './group.ts';
+import {groupBand} from './group.ts';
 
 // caption / banner / table ... (a stat() is a box) in a row() or an areas() cell: each goes into a frameless group (the same as writing
 // group([x], {frame: false}) by hand). Boxes and groups are placed as they are; the bands that place others (row, grid, areas) and
@@ -12,5 +12,5 @@ export function wrappable(c: Band): boolean { return c?.type !== undefined && !U
 export function wrap(c: Band): GroupBand {
   const {flex, width, span, col} = c as {flex?: number; width?: number; span?: number; col?: number};
   const place = Object.fromEntries(Object.entries({flex, width, span, col}).filter(([, v]) => v !== undefined));
-  return group(c, {frame: false, ...place});
+  return groupBand(c, {frame: false, ...place});
 }

@@ -1,7 +1,7 @@
 
 import type {RowBand} from '../types/containers.ts';
 import type {Band} from '../types/index.ts';
-import {group} from './group.ts';
+import {groupBand} from './group.ts';
 import {row} from './row.ts';
 import {chartAxes} from '../charts.ts';
 import type {ChartBand} from '../charts.ts';
@@ -41,7 +41,7 @@ export function facet<T>(data: Readonly<Record<string, T>>, make: (key: string, 
       axes = {...(share.includes('x') ? {xRange: span('x')} : {}), ...(share.includes('y') ? {yRange: span('y')} : {})};
     }
   }
-  const panels = entries.map(([key, value], i) => group(make(key, value, i, axes) as never, {title: key, span: 1, ...(opts.frame === false ? {frame: false} : {})}));
+  const panels = entries.map(([key, value], i) => groupBand(make(key, value, i, axes) as never, {title: key, span: 1, ...(opts.frame === false ? {frame: false} : {})}));
   const rows: RowBand[] = [];
   for (let i = 0; i < panels.length; i += cols) rows.push(row(panels.slice(i, i + cols) as never, {cols}) as never);
   return rows;
