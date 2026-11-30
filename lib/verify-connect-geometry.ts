@@ -1,4 +1,4 @@
-import {ceil4, connectRoom} from './connect-rules.ts';
+import {ceil4, connectRoom, sideOf} from './connect-rules.ts';
 import {sourceOf} from './source-ref.ts';
 import {issueAt, labelOf, rectOverlap} from './verify-base.ts';
 import type {LaidOutConnect} from './types/containers.ts';
@@ -23,12 +23,12 @@ function checkConnects(d: LaidOutDiagram, rects: CheckRect[]): Issue[] {
         // The path starts on its own boxes, but the label/chip must not sit on top of their text:
         // a chip wider than the gap between two boxes lands on both bodies.
         const own = c.labelBox && rectOverlap(c.labelBox, r);
-        if (own) issues.push(issueAt(`${who} label "${c.label}" overlaps its own end "${r.label}" by ${Math.round(own.dx)}x${Math.round(own.dy)}px (${widenHint(c)}, shorten the label, or label a longer leg with route: 'elbow')`, loc, r.loc));
+        if (own) issues.push(issueAt(`${who} label "${c.label}" overlaps its own end "${r.label}" by ${Math.round(own.dx)}x${Math.round(own.dy)}px (${labelHint(c, rects)})`, loc, r.loc));
         continue;
       }
       for (const seg of c.pathSegments) {
         const pathHit = rectOverlap(seg, r);
-        if (pathHit) issues.push(issueAt(`${who} path overlaps "${r.label}" by ${Math.round(pathHit.dx)}x${Math.round(pathHit.dy)}px${c.route === 'loop-under' || c.route === 'loop-side' ? '' : " (a line back to an earlier box, or past a box in a row of steps / chevrons: route: 'loop-under' runs it under the boxes; between two anchors on the same left / right side of a column, route: 'loop-side' runs it outside)"}`, loc, r.loc));
+        if (pathHit) issues.push(issueAt(`${who} path overlaps "${r.label}" by ${Math.round(pathHit.dx)}x${Math.round(pathHit.dy)}px${pathHint(c, r, rects)}`, loc, r.loc));
       }
       if (c.labelBox) {
         const labelHit = rectOverlap(c.labelBox, r);
@@ -47,6 +47,59 @@ function checkConnects(d: LaidOutDiagram, rects: CheckRect[]): Issue[] {
 
 /** "widen the gap between the boxes", with the room the label needs on a straight connect (labelRoom(), ADR 0069 D1). */
 const widenHint = (c: LaidOutConnect): string => { const need = connectRoom(c); return need !== undefined && Number.isFinite(need) ? `widen the gap between the boxes to ${ceil4(need)}px or more` : 'widen the gap between the boxes'; };
+
+/**
+ * The ends face left/right with the target cell apart on the facing side (ADR 0088 D2 condition 3):
+ * `right → left` with the to cell right of the from cell, or the mirror. The elbow's middle leg
+ * fits between the cells only then; a backward line, or cells at the same x, keep the loop guidance.
+ */
+function across(c: LaidOutConnect, from: Rect, to: Rect): boolean {
+  const f = sideOf(c.fromLabel), t = sideOf(c.toLabel);
+  return (f === 'right' && t === 'left' && to.x >= from.x + from.w) || (f === 'left' && t === 'right' && to.x + to.w <= from.x);
+}
+
+/** The two end cells of a connect (id lookup, else the row/column/areas end): undefined when an end has none. */
+function endCells(c: LaidOutConnect, rects: CheckRect[]): readonly [Rect, Rect] | undefined {
+  const from = rects.find(r => r.id === c.fromId) ?? c.fromArea;
+  const to = rects.find(r => r.id === c.toId) ?? c.toArea;
+  return from && to ? [from, to] : undefined;
+}
+
+/**
+ * The gap between the two end cells of a left/right connect (ADR 0088 m1): what widening the row gap grows.
+ * Undefined when an end has no cell among the check rects (a group id, a figure anchor), faces another way
+ * or is not apart in x (backward, same x, overlap), or stops on a frame (via: the line spans to the frame,
+ * not between the cells). Top/bottom ends are left out on purpose: a label shifted along a vertical line
+ * cannot clear its end cells once the gap leaves the room (the room always exceeds twice the label's reach),
+ * so they keep the widen advice.
+ */
+export function endGap(c: LaidOutConnect, rects: CheckRect[]): number | undefined {
+  if (c.fromVia ?? c.toVia) return undefined;
+  const cells = endCells(c, rects);
+  if (!cells || !across(c, ...cells)) return undefined;
+  const [from, to] = cells;
+  // Separated in x (across()): the gap is whichever side the to cell is on.
+  if (from.x + from.w <= to.x) return to.x - (from.x + from.w);
+  return from.x - (to.x + to.w);
+}
+
+/** What to do about a label on its own end: when the boxes are already further apart than the room the label needs (ADR 0088 U1), widening changes nothing — the label sits off the cells' middle (a node joins at its icon), so it moves along the line instead. */
+function labelHint(c: LaidOutConnect, rects: CheckRect[]): string {
+  const need = connectRoom(c);
+  if (need !== undefined && Number.isFinite(need)) {
+    const gap = endGap(c, rects);
+    if (gap !== undefined && gap >= need) return `the boxes are already ${Math.round(gap)}px apart: move the label along the line with labelAt, or shorten the label`;
+  }
+  return `${widenHint(c)}, shorten the label, or label a longer leg with route: 'elbow'`;
+}
+
+/** What to do about a line through something: a straight left/right connect across a group title goes round it as an elbow (ADR 0088 U1; U4 draws that automatically), anything else keeps the loop guidance. */
+function pathHint(c: LaidOutConnect, r: CheckRect, rects: CheckRect[]): string {
+  const cells = endCells(c, rects);
+  if (r.title === true && c.route === 'straight' && !c.annot && cells && across(c, ...cells)) return ` (the line crosses a group title: route: 'elbow' with bend: 'auto' routes it around the title; if it still crosses a title, route: 'loop-under')`;
+  if (c.route === 'loop-under' || c.route === 'loop-side') return '';
+  return ` (a line back to an earlier box, or past a box in a row of steps / chevrons: route: 'loop-under' runs it under the boxes; between two anchors on the same left / right side of a column, route: 'loop-side' runs it outside)`;
+}
 
 const connectName = (c: LaidOutConnect): string =>
   c.annot?.kind === 'callout' ? `callout(${c.toLabel})` : c.annot?.kind === 'bracket' ? `bracket(${c.fromLabel}, ${c.toLabel})` : `connect(${c.fromLabel} -> ${c.toLabel})`;
