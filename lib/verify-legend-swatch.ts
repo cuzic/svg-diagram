@@ -21,14 +21,14 @@ function swatchCell(it: LaidOutLegendItem, tones: ToneEnv, day: Theme, paint: (h
     const tone = it.swatch?.tone ?? 'plain';
     const style = resolveBoxStyle(tones, tone, day, it.swatch?.dashed);
     const key = it.swatch?.hex
-      ? ['hex', paint(style.fill).toLowerCase(), paint(style.stroke).toLowerCase(), 2, style.dashed, false]
-      : ['rect', paint(style.fill).toLowerCase(), paint(style.stroke).toLowerCase(), it.mark ? 3.5 : 2.5, style.dashed, !!it.swatch?.double];
+      ? ['hex', paint(style.fill), paint(style.stroke), 2, style.dashed, false]
+      : ['rect', paint(style.fill), paint(style.stroke), it.mark ? 3.5 : 2.5, style.dashed, !!it.swatch?.double];
     return {key: key.join('|'), tone};
   }
   if (it.edge || it.line) return undefined;
   const tone = it.tone ?? 'plain';
   const style = resolveBoxStyle(tones, tone, day, it.dashed);
-  return {key: ['rect', paint(style.fill).toLowerCase(), paint(style.stroke).toLowerCase(), 2.5, style.dashed, false].join('|'), tone};
+  return {key: ['rect', paint(style.fill), paint(style.stroke), 2.5, style.dashed, false].join('|'), tone};
 }
 
 function collisions(laid: LaidOutLegend, tones: ToneEnv, day: Theme, paint: (hex: string) => string): Finding[] {
@@ -39,7 +39,7 @@ function collisions(laid: LaidOutLegend, tones: ToneEnv, day: Theme, paint: (hex
     if (a.label === b.label || !ca || !cb || ca.key !== cb.key) continue;
     const fix = ca.tone === cb.tone
       ? '別の role かトーンにするか、見分けが要らないなら accept する'
-      : '片方のトーンを替えるか、diagram({tones}) で色を替える';
+      : '片方のトーンを替えるか、tones（diagram({tones}) か .svg-diagram.json の "tones"）で色を替える';
     out.push({...at(laid), rule: 'legend-swatch-identical', severity: 'warn', message: `凡例の『${a.label}』と『${b.label}』の見本が同じに見える。${fix}`});
   }
   return out;

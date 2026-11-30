@@ -84,7 +84,7 @@
         "legend-swatch-identical": {
           "type": "string",
           "minLength": 1,
-          "description": "意味の違う 2 つの凡例の見本が同じ見た目（片方のトーンを替えるか、diagram({tones}) で色を替える）（許容する理由を書く）"
+          "description": "意味の違う 2 つの凡例の見本が同じ見た目（片方のトーンを替えるか、tones（diagram({tones}) か .svg-diagram.json の \"tones\"）で色を替える。同じトーン由来の組は別の role にするか accept）（許容する理由を書く）"
         },
         "swimlane-lane-order": {
           "type": "string",

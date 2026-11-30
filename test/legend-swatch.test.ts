@@ -17,7 +17,7 @@ const swatches = (items: Parameters<typeof legend>[0]) =>
 
 test('legend new/A and accent/B warn with the fix in the message', async () => {
   const hits = await findingsOf(swatches([{tone: 'new', label: 'A'}, {tone: 'accent', label: 'B'}]));
-  assert.deepEqual(hits.map(f => [f.severity, f.message]), [['warn', '凡例の『A』と『B』の見本が同じに見える。片方のトーンを替えるか、diagram({tones}) で色を替える']]);
+  assert.deepEqual(hits.map(f => [f.severity, f.message]), [['warn', '凡例の『A』と『B』の見本が同じに見える。片方のトーンを替えるか、tones（diagram({tones}) か .svg-diagram.json の "tones"）で色を替える']]);
 });
 
 test('legend swatches that differ in any field stay quiet', async () => {
@@ -60,6 +60,14 @@ test('swatches that only look alike through an override keep the tones advice', 
   const hits = await findingsOf(d);
   assert.equal(hits.length, 1);
   assert.ok(hits[0]!.message.includes('diagram({tones})'), hits[0]!.message);
+});
+
+test('a spec mindmap with new/accent tones names the config tones route', async () => {
+  const {renderSpec} = await import('../lib/spec-render.ts');
+  const r = await renderSpec({version: 1, title: 'T', legend: 'auto', parts: [{type: 'mindmap', root: {label: 'R', children: [{label: 'A', tone: 'new'}, {label: 'B', tone: 'accent'}]}}]});
+  const hits = (r.findings ?? []).filter(f => f.rule === 'legend-swatch-identical');
+  assert.equal(hits.length, 1);
+  assert.ok(hits[0]!.message.includes('.svg-diagram.json'), hits[0]!.message);
 });
 
 test('a spec cause tree with same-tone roles points to accept', async () => {
