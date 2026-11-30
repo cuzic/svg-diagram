@@ -1,6 +1,7 @@
 import {checkConnectionGeometry} from '../verify-connect-geometry.ts';
 import {prepareConnectorGaps} from '../layout-connect-gaps.ts';
-import {connectorInventory} from '../inventory-lines.ts';
+import {connectorInventory, refreshConnectorItems} from '../inventory-lines.ts';
+import {retouchConnects} from '../connect-retouch.ts';
 import {findingAcceptanceHint} from '../finding-rules.ts';
 import {connectorFindings, connectorRules} from '../verify-connect-crossings.ts';
 import {labelCoverFindings} from '../verify-connect-label.ts';
@@ -69,6 +70,8 @@ export const connectDefinition: BandDef<ConnectBand, LaidOutConnect> = {
   revealConnector,
   revealElements,
   connectorInventory,
+  refreshConnectorItems,
+  retouchConnects,
   rules: connectorRules,
   verify: {
     legendNotation: data => data,

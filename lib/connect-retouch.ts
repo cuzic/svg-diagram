@@ -83,7 +83,7 @@ function tryBend(c: LaidOutConnect, bend: Bend, rects: CheckRect[], roles: Roles
   return {...c, route: 'elbow', bend, points, pathSegments: segments, ...relabelled(c, points, roles, ends), ...(mark ? {autoRoute: 'elbow' as const} : {})};
 }
 
-/** R2: a written bend: 'auto' whose path crosses a title is re-picked among the same 5 bends in the same order, now avoiding titles too. Written route/bend stay as the author set them (no autoRoute mark: auto means any bend). */
+/** R2: a bend: 'auto' whose path crosses a title is re-picked among the same 5 bends in the same order, now avoiding titles too. Written route/bend stay as the author set them (no autoRoute mark: auto means any bend). This also covers DSL-made autos (swimlane() flows default to bend: 'auto'): only erroring figures change either way. */
 function repickAuto(c: LaidOutConnect, rects: CheckRect[], roles: Roles, ends: {from: Rect; to: Rect}): LaidOutConnect | null {
   if (!(c.route === 'elbow' && c.bend === 'auto')) return null;
   if (c.fan || c.plumb || c.via) return null;
@@ -112,18 +112,20 @@ export function retouchConnects(
     const f = definitionOf(b)?.connectFrame?.(b as never);
     if (f) frames.push(f);
   }
+  // like the check (verify-core.ts), a backdrop picture is not an obstacle: legs may cross it
+  const solid = rects.filter(r => !r.backdrop);
   return connects.map(c => {
-    if (canAutoElbow(c, rects)) {
+    if (canAutoElbow(c, solid)) {
       const bends: Bend[] = ['end', 'start', 0.5, 0.25, 0.75];
-      const gap = gapBend(c, rects, frames);
+      const gap = gapBend(c, solid, frames);
       if (gap !== undefined) bends.push(gap);
       for (const bend of bends) {
-        const switched = tryBend(c, bend, rects, roles, endsOf(c, rects), true);
+        const switched = tryBend(c, bend, solid, roles, endsOf(c, solid), true);
         if (switched) return switched;
       }
       return c;
     }
-    return repickAuto(c, rects, roles, endsOf(c, rects)) ?? c;
+    return repickAuto(c, solid, roles, endsOf(c, solid)) ?? c;
   });
 }
 

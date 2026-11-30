@@ -7,7 +7,8 @@ import type {prepareConnectorGaps} from './layout-connect-gaps.ts';
 import type {areasPrelayout} from './layout-areas-gaps.ts';
 import type {loopBackConnectors} from './loop-back-connectors.ts';
 import type {LoopBackSource} from './loop-back-source.ts';
-import type {connectorInventory} from './inventory-lines.ts';
+import type {connectorInventory, refreshConnectorItems} from './inventory-lines.ts';
+import type {retouchConnects} from './connect-retouch.ts';
 import type {InventoryContext} from './inventory-core.ts';
 import type {BandDescription} from './diagram-description.ts';
 import type {LegendNotationBand} from './legend-notation.ts';
@@ -199,6 +200,8 @@ interface InternalLayout<D> {
   connectorDefs?: typeof connectorSvgDefs;
   connectorGaps?: typeof prepareConnectorGaps;
   connectorInventory?: typeof connectorInventory;
+  refreshConnectorItems?: typeof refreshConnectorItems;
+  retouchConnects?: typeof retouchConnects;
   loopBackConnectors?: typeof loopBackConnectors;
   mapLoopBackChildren?(data: D, expand: (children: Band[]) => Band[]): void;
   layout(...args: Parameters<BandLayoutHandler<D>>): void;

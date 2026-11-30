@@ -29,8 +29,6 @@ export function labelRects(labelWidth: number, roles: Roles, chip: boolean, labe
   return {labelBox: {x: labelX - labelWidth / 2, y: labelY - size, w: labelWidth, h: size + 4}};
 }
 
-// positions along a leg to try for a chip, nearest the middle first
-const CHIP_TS = Array.from({length: 41}, (_, i) => 0.1 + i * 0.02).sort((a, b) => Math.abs(a - 0.5) - Math.abs(b - 0.5));
 const CONNECT_STROKE_PAD = 3; // half-thickness allowance so a perfectly horizontal/vertical path segment still has a non-zero-area bbox to check
 
 function segRect(x0: number, y0: number, x1: number, y1: number): Rect {
@@ -99,9 +97,11 @@ export function placeElbowLabel(chip: boolean, points: readonly Point[], labelWi
     legs.sort((x, y) => y.len - x.len);
     const hit = (r: Rect, bx: Rect) => !(bx.x + bx.w <= r.x || r.x + r.w <= bx.x || bx.y + bx.h <= r.y || r.y + r.h <= bx.y);
     let pick: {mx: number; my: number} | null = null;
+    // positions along a leg to try for a chip, nearest the middle first (built per call: a module-level Array.from would run at import time)
+    const chipTs = Array.from({length: 41}, (_, i) => 0.1 + i * 0.02).sort((a, b) => Math.abs(a - 0.5) - Math.abs(b - 0.5));
     for (const l of legs) {
       if (l.len < 24) continue;
-      for (const t of CHIP_TS) {
+      for (const t of chipTs) {
         const mx = l.p0.x + (l.p1.x - l.p0.x) * t, my = l.p0.y + (l.p1.y - l.p0.y) * t;
         const bx = {x: mx - cw2 / 2, y: my - 12, w: cw2, h: 24};
         if (!hit(ends.from, bx) && !hit(ends.to, bx)) { pick = {mx, my}; break; }

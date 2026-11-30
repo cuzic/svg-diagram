@@ -13,7 +13,7 @@ import type {CheckRect, Issue} from './types/verdicts.ts';
 // anything ELSE.
 function checkConnects(d: LaidOutDiagram, rects: CheckRect[]): Issue[] {
   const issues: Issue[] = [];
-  const autoNote = (c: LaidOutConnect): string => c.autoRoute === 'elbow' ? '（見出しを避けるため自動で折れ線にした）' : '';
+  const autoNote = (c: LaidOutConnect): string => c.autoRoute === 'elbow' ? ' （見出しを避けるため自動で折れ線にした）' : '';
   for (const c of d.connects) {
     const who = connectName(c);
     const loc = sourceOf(c);
@@ -78,7 +78,13 @@ function labelHint(c: LaidOutConnect, rects: CheckRect[]): string {
 /** What to do about a line through something: a straight left/right connect across a group title goes round it as an elbow (ADR 0088 U1; U4 draws that automatically), anything else keeps the loop guidance. */
 function pathHint(c: LaidOutConnect, r: CheckRect, rects: CheckRect[]): string {
   const cells = endCells(c, rects);
-  if (r.title === true && c.route === 'straight' && !c.annot && cells && across(c, ...cells)) return ` (the line crosses a group title: route: 'elbow' with bend: 'auto' routes it around the title; if it still crosses a title, route: 'loop-under')`;
+  if (r.title === true && c.route === 'straight' && !c.annot && cells && across(c, ...cells)) {
+    // an eligible line that did not switch already tried every elbow bend (the retouch pass runs before verify),
+    // so elbow + auto is proven futile: point at the remaining way round. A written route, or a line the pass
+    // never touches (under / fan / plumb / via), keeps the U1 text: the suggestion is still fresh for it.
+    if (!c.written?.route && c.under === undefined && !c.fan && !c.plumb && !c.via) return ` (the line crosses a group title: no elbow bend clears it, so route: 'loop-under' runs it under the boxes)`;
+    return ` (the line crosses a group title: route: 'elbow' with bend: 'auto' routes it around the title; if it still crosses a title, route: 'loop-under')`;
+  }
   if (r.title === true && c.route === 'elbow' && c.bend !== 'auto' && !c.annot && !c.fan && cells && across(c, ...cells)) return ` (the line crosses a group title: bend: 'auto' routes it around the title; if it still crosses a title, route: 'loop-under')`;
   if (c.route === 'loop-under' || c.route === 'loop-side') return '';
   return ` (a line back to an earlier box, or past a box in a row of steps / chevrons: route: 'loop-under' runs it under the boxes; between two anchors on the same left / right side of a column, route: 'loop-side' runs it outside)`;

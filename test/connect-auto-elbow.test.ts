@@ -1,7 +1,11 @@
 // ADR 0088 U4 (D2): a straight left/right connect() that crosses a group title becomes an elbow automatically.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {box, branch, bracket, callout, checkDiagram, closeMeasurer, connect, diagram, group, node, renderDiagram, row} from '../lib/dsl.ts';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {box, branch, bracket, callout, checkDiagram, closeMeasurer, connect, diagram, group, image, node, renderDiagram, row} from '../lib/dsl.ts';
+import {makePng} from './helpers/png.ts';
 import type {ConnectBand, LaidOutConnect} from '../lib/types/containers.ts';
 import type {DiagramOpts} from '../lib/types/core.ts';
 import type {CheckRect} from '../lib/types/verdicts.ts';
@@ -44,7 +48,36 @@ test('C2 with a label: the line switches but the label still errors, with the au
   const c = conn(laidOut, 'b:right');
   assert.equal(c.autoRoute, 'elbow');
   assert.equal(c.route, 'elbow');
-  assert.ok(verdict.problems.some(p => /label "UDP" overlaps "group title/.test(p) && p.includes('（見出しを避けるため自動で折れ線にした）')), verdict.problems.join(' / '));
+  assert.ok(verdict.problems.some(p => /label "UDP" overlaps "group title/.test(p) && p.includes(' （見出しを避けるため自動で折れ線にした）')), verdict.problems.join(' / '));
+});
+
+test('a switched line whose label lands on its own end keeps the auto note (m1, n2)', async () => {
+  const d = diagram({theme: 'blue'}).add(c2bands());
+  d.add(connect('b:right', 'c:left', {label: 'UDP payload checksum offload engine'}));
+  const {laidOut, verdict} = await checkDiagram(d);
+  assert.equal(conn(laidOut, 'b:right').autoRoute, 'elbow');
+  assert.ok(verdict.problems.some(p => /label "UDP payload checksum offload engine" overlaps its own end/.test(p) && p.includes(' （見出しを避けるため自動で折れ線にした）')), verdict.problems.join(' / '));
+});
+
+test('a switched chip slides along its leg clear of the end boxes (m1: endsOf)', async () => {
+  const d = diagram({theme: 'blue'}).add(c2bands());
+  d.add(connect('b:right', 'c:left', {label: 'UDP payload checksum offload engine/des', chip: true}));
+  const {laidOut} = await checkDiagram(d);
+  const c = conn(laidOut, 'b:right');
+  assert.equal(c.autoRoute, 'elbow');
+  assert.equal(c.labelX, 523);
+  assert.equal(c.labelY, 109);
+});
+
+test('a switched line is drawn with its new path in the inventory (m4)', async () => {
+  const {laidOut} = await checkDiagram(c2());
+  const c = conn(laidOut, 'b:right');
+  assert.equal(c.autoRoute, 'elbow');
+  const items = laidOut.inventory.items.filter(item => item.kind === 'connector');
+  assert.equal(items.length, 2);
+  assert.deepEqual(items.map(item => item.owner).sort(), ['a>b', 'b>c']);
+  assert.deepEqual(items.find(item => item.owner === 'b>c'), {kind: 'connector', owner: 'b>c', points: c.points});
+  assert.equal(c.points.length, 4, 'the inventory carries the elbow, not the straight line');
 });
 
 test("a 'straight' written stays straight and keeps the U1 error", async () => {
@@ -73,7 +106,23 @@ test('branch() keeps its shape across a title (and keeps the loop guidance: a fa
   const c = laidOut.connects[0]!;
   assert.equal(c.fan, true);
   assert.equal(c.autoRoute, undefined);
-  assert.ok(verdict.problems.some(p => /group title/.test(p) && /loop-under/.test(p)), verdict.problems.join(' / '));
+  assert.ok(verdict.problems.some(p => /group title/.test(p) && /loop-under/.test(p) && !/routes it around the title/.test(p)), verdict.problems.join(' / '));
+  // a forward fan elbow across a title also keeps the loop guidance (a fan cannot take bend auto)
+  const g = diagram({theme: 'blue'}).add(
+    row([group([], {frame: false}), box({id: 's', title: 'Source'})], {cols: [5, 7]}),
+    row([
+      group([row([box({id: 't', title: 'Target'}), group([], {frame: false})], {cols: [2, 10]})], {title: 'A fairly long centered title for the fan'}),
+      group([], {frame: false}),
+    ], {cols: [9, 3]}),
+  );
+  g.add(...branch('s:left', [{to: 't:right'}]));
+  const {laidOut: gl, verdict: gv} = await checkDiagram(g);
+  const fc = gl.connects[0]!;
+  assert.equal(fc.fan, true);
+  assert.equal(fc.route, 'elbow');
+  assert.equal(fc.bend, 0.5);
+  assert.equal(fc.autoRoute, undefined);
+  assert.ok(gv.problems.some(p => /group title/.test(p) && /loop-under/.test(p) && !/routes it around the title/.test(p)), gv.problems.join(' / '));
 });
 
 test('via, up/down lines and annotations never switch', async () => {
@@ -110,14 +159,22 @@ const blockedBands = () => row([
   ], {cols: [2, 2, 2, 6], gap: 56})], {title: 'Cloud'}),
 ], {cols: [3, 12], gap: 64});
 
-test('when no bend clears, the line stays straight with the U1 error', async () => {
+test('when no bend clears, the line stays straight with the loop-under advice (m3)', async () => {
   const d = diagram({theme: 'blue'}).add(blockedBands());
   d.add(connect('b:right', 'c:left'));
   const {laidOut, verdict} = await checkDiagram(d);
   const c = laidOut.connects[0]!;
   assert.equal(c.route, 'straight');
   assert.equal(c.autoRoute, undefined);
-  assert.ok(verdict.problems.some(p => /group title/.test(p) && /bend: 'auto'/.test(p)), verdict.problems.join(' / '));
+  assert.ok(verdict.problems.some(p => /group title/.test(p) && /no elbow bend clears it/.test(p) && /loop-under/.test(p) && !/bend: 'auto' routes/.test(p)), verdict.problems.join(' / '));
+});
+
+test('a written straight across a title keeps the U1 elbow+auto advice (m3)', async () => {
+  const d = diagram({theme: 'blue'}).add(blockedBands());
+  d.add(connect('b:right', 'c:left', {route: 'straight'}));
+  const {laidOut, verdict} = await checkDiagram(d);
+  assert.equal(laidOut.connects[0]!.route, 'straight');
+  assert.ok(verdict.problems.some(p => /group title/.test(p) && /route: 'elbow' with bend: 'auto' routes it around the title/.test(p)), verdict.problems.join(' / '));
 });
 
 test('a written bend:auto keeps its path (M3)', async () => {
@@ -227,6 +284,7 @@ test('retouch eligibility: every D2 exclusion, and only it, disqualifies', async
   assert.equal(gapBend(wide({}), [cell('a', 0, 0, 100, 50), cell('b', 300, 0, 100, 50)], [{x: 250, y: -20, w: 200, h: 100}]), 0.375);
   assert.equal(gapBend(wide({}), [cell('a', 0, 0, 100, 50), cell('b', 300, 0, 100, 50)], []), undefined, 'no frame');
   assert.equal(gapBend(wide({}), [cell('a', 0, 0, 100, 50), cell('b', 300, 0, 100, 50)], [{x: -20, y: -20, w: 130, h: 100}]), undefined, 'gap under 16px');
+  assert.equal(gapBend(wide({}), [cell('a', 0, 0, 100, 50), cell('b', 300, 0, 100, 50)], [{x: -10, y: -10, w: 130, h: 80}, {x: -20, y: -20, w: 200, h: 100}]), 0.2, 'nested frames: the outermost wins whatever order they come in');
   // direct pass: an eligible line switches to the first clearing bend, the rest pass through untouched
   const slanted = lc({to: {x: 200, y: 90}, points: [{x: 100, y: 25}, {x: 200, y: 90}], pathSegments: [{x: 100, y: 22, w: 100, h: 71}]});
   const written = lc({route: 'elbow', bend: 0.5});
@@ -236,6 +294,68 @@ test('retouch eligibility: every D2 exclusion, and only it, disqualifies', async
   assert.equal(out[0]!.autoRoute, 'elbow');
   assert.notEqual(out[0], slanted);
   assert.equal(out[1], written);
+});
+
+test('R2 direct: order, the title-crossing gate, and the fan/via/plumb exclusions (m1)', async () => {
+  const {retouchConnects} = await import('../lib/connect-retouch.ts');
+  const lc = (o: object): LaidOutConnect => ({
+    type: 'connect', from: {x: 100, y: 25}, to: {x: 300, y: 90}, fromId: 'a', toId: 'b',
+    fromLabel: 'a:right', toLabel: 'b:left', route: 'elbow', bend: 'auto', dip: 32, arrow: 'end', line: 'solid',
+    chip: false, labelAt: 0.5, points: [{x: 100, y: 25}, {x: 200, y: 57}, {x: 200, y: 57}, {x: 300, y: 90}],
+    pathSegments: [{x: 97, y: 22, w: 206, h: 71}], ...o,
+  } as LaidOutConnect);
+  const cell = (id: string | null, x: number, y: number, w: number, h: number, extra = {}): CheckRect =>
+    ({id, label: id ?? 'gap', x, y, w, h, ...extra} as CheckRect);
+  const cells = [cell('a', 0, 0, 100, 50), cell('b', 300, 0, 100, 50)];
+  // the title sits on the diagonal the layout picked, clear of every standard bend's legs
+  const titled = [...cells, cell(null, 150, 40, 100, 30, {title: true})];
+  const auto = lc({});
+  const repicked = retouchConnects([auto], [], titled, {} as never, () => undefined)[0]!;
+  assert.equal(repicked.bend, 'end', 'both end and start clear: the first in R2 order wins');
+  assert.equal(repicked.autoRoute, undefined, 'a re-pick is not marked: auto means any bend');
+  assert.notEqual(repicked, auto);
+  // no title crossed: the line passes through untouched even though a re-pick would find a clear bend
+  const quiet = lc({});
+  assert.equal(retouchConnects([quiet], [], cells, {} as never, () => undefined)[0], quiet);
+  // a fan, a via and a plumb line are never re-picked, however squarely they sit on a title
+  for (const [name, o] of [['fan', {fan: true}], ['via', {via: {to: 'group'}}], ['plumb', {plumb: true}]] as const) {
+    const held = lc(o);
+    assert.equal(retouchConnects([held], [], titled, {} as never, () => undefined)[0], held, name);
+  }
+});
+
+test('a winning bend may run over a backdrop picture, like check allows (m2)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elbow-backdrop-'));
+  const pic = path.join(dir, 'pic.png');
+  fs.writeFileSync(pic, makePng(240, 160));
+  const d = diagram({theme: 'blue'}).add(image(pic, {alt: 'a workroom wall', width: 940, over: c2bands()}));
+  d.add(connect('a:right', 'b:left'));
+  d.add(connect('b:right', 'c:left'));
+  const {laidOut, verdict} = await checkDiagram(d);
+  const c = conn(laidOut, 'b:right');
+  assert.equal(c.route, 'elbow');
+  assert.equal(c.autoRoute, 'elbow', 'the pass ignores the backdrop, as the check does');
+  assert.deepEqual(verdict.problems, []);
+});
+
+test('the frame-gap bend wins end to end when every standard bend fails (m1)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elbow-gap-'));
+  const pic = path.join(dir, 'pin.png');
+  fs.writeFileSync(pic, makePng(30, 40));
+  const pin = () => image(pic, {alt: 'a pin', width: 30});
+  const d = diagram({theme: 'blue'}).add(
+    row([group([row([box({id: 'b', title: 'Intake'}), group([], {frame: false})], {cols: [3, 9]})], {title: 'Staging area gateway for inbound parcels'}), box({id: 'lot', title: 'Overflow lot B'})], {cols: [5, 7]}),
+    row([group([], {frame: false}), pin(), group([box({id: 'wide', title: 'Middle principals ledger of the region'})], {title: 'Regional oversight committee for the middle span'})], {cols: [3, 1, 8]}),
+    row([box({id: 'pad', title: 'Pad'}), group([], {frame: false}), box({id: 'c', title: 'Target'})], {cols: [2, 8, 2]}),
+  );
+  d.add(connect('b:right', 'c:left'));
+  const {laidOut, verdict} = await checkDiagram(d);
+  const c = laidOut.connects[0]!;
+  assert.equal(c.route, 'elbow');
+  assert.equal(c.autoRoute, 'elbow');
+  assert.equal(typeof c.bend, 'number', 'a gap fraction, not end/start');
+  assert.ok(typeof c.bend === 'number' && ![0.5, 0.25, 0.75].includes(c.bend), `a gap fraction, not a standard one (got ${String(c.bend)})`);
+  assert.deepEqual(verdict.problems, []);
 });
 
 test('R2: a written bend:auto that layout parks on a title is re-picked clear', async () => {
