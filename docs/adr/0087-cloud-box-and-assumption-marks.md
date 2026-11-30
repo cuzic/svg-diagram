@@ -229,7 +229,7 @@ U1 を実装して、設計と実際のコードが違った所。
 2. **前提の `tone` の誤りの文言**: `cloud(): 前提 1 の tone は plain か muted`(日本語は 1 文字 6 バイトなので短くした。U1 差 4 と同じ)。札の誤りは `checkTags` の `cloud(): 前提 1 の札…`。
 3. **一覧の本文の幅が足りないとき**の文言は `cloud(): 前提の札で本文の幅が足りません`(`inner` が 120px 未満のとき。同じ理由で短くした)。
 4. **`LaidOutCloud.chips[].muted`**(D2 の `mutedNumbers`)。灰色にする番号の配列。全部が灰色なら文字全体を `PALETTE.muted`、一部なら `tspan`、`dim` のときは見ない。
-5. **予算**: `Spec catalog: cloud`(esbuild)の予算を 72,100 → 74,500 に上げた(2026-11-30 owner。U2 の実測 73,189、U3 の分を含む。U3 では上げない)。
+5. **予算**: `Spec catalog: cloud`(esbuild)の予算を esbuild 72,100 → 74,500、Vite 93,300 → 96,400 に上げた(2026-11-30 owner。U2 の実測は 73,189 / 94,659。U3 の分を含む。U3 では上げない)。
 6. **`tagRowOf(tags, widthOf, roles)`** を `lib/tree.ts` に足し、箱の札の行(`addTagRow`)と前提の札の列で共有した。
 
 ## 決める人への質問

@@ -141,7 +141,7 @@ try {
     ['check-sheet', {esbuild: 100000, Vite: 121000}],
     ['chevron', {esbuild: 69400, Vite: 91000}], // 69340 -> 69400 esbuild (measured 69351): the shared rule catalog grows (ADR 0086's bpmn-deprecated)
     ['class-diagram', {esbuild: 147000, Vite: 203000}],
-    ['cloud', {esbuild: 74500, Vite: 93300}], // 72100 -> 74500 esbuild (measured 73189 for U2; room for U3) (2026-11-30 owner: ADR 0087 U2/U3 cloud の前提の tone・札)
+    ['cloud', {esbuild: 74500, Vite: 96400}], // 72100 -> 74500 esbuild, 93300 -> 96400 Vite (measured 73189 / 94659 for U2; room for U3) (2026-11-30 owner: ADR 0087 U2/U3 cloud の前提の tone・札)
     ['combo', {esbuild: 87000, Vite: 108000}],
     ['compare', {esbuild: 79000, Vite: 103000}],
     ['concentric', {esbuild: 85000, Vite: 112000}],
