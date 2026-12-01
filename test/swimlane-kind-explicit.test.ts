@@ -122,7 +122,7 @@ test('D4-0: one end per side of a shape: a second branch to a lane below does no
 test('D4-5: a way back onto a bottom that is taken is refused; one is fine', () => {
   const s: SwimlaneStep[] = [{id: 'g', lane: 'cust', kind: 'xor'}, {id: 'h', lane: 'cust', kind: 'xor'}, {id: 'k', lane: 'cust', kind: 'xor'}];
   assert.doesNotThrow(() => sw(s, {flows: [{from: 'h', to: 'g:bottom'}]}));
-  assert.throws(() => sw(s, {flows: [{from: 'h', to: 'g:bottom'}, {from: 'k', to: 'g:bottom'}]}), /記号 "g" の下辺には戻りの矢印が 1 本しか着けない/);
+  assert.throws(() => sw(s, {flows: [{from: 'h', to: 'g:bottom'}, {from: 'k', to: 'g:bottom'}]}), /step "g" is an event\/gateway: only one way back can meet its bottom; write another side with 'id:side'/);
 });
 
 test('D4-6: a chip on an L from a gateway sits on one of its own legs, and the figure passes', async () => {
@@ -265,4 +265,84 @@ test('D9/D12(e): a figure without a kind is drawn as before: only box / swimlane
   const {laidOut} = await checkDiagram(fig(plain, {flows: [{from: 'a', to: 'b'}, {from: 'a', to: 'c'}, {from: 'b', to: 'd'}, {from: 'c', to: 'd'}, {from: 'd', to: 'a'}]}));
   assert.deepEqual([...new Set(laidOut.laidOut.map(b => b.type))].sort(), ['box', 'swimlane']);
   assert.deepEqual(laidOut.connects.map(c => `${c.fromLabel}>${c.toLabel}`), ['a:right@0.25>b:left', 'a:right@0.50>c:left', 'b:right>d:left@0.25', 'c:right>d:left@0.50', 'd:left@0.75>a:right@0.75']); // identical to main's refs
+});
+
+// ---- PR #530 review round 1
+const endsOn = (lo: Awaited<ReturnType<typeof checkDiagram>>['laidOut'], ids: string[]) => lo.connects.flatMap(c => [c.fromLabel, c.toLabel]).map(l => l.split('@')[0]!).filter(l => ids.includes(l.split(':')[0]!));
+const distinct = (refs: string[]) => assert.equal(new Set(refs).size, refs.length, `one end per side: ${refs}`);
+const LA3 = [{id: 'a', label: 'Lane A'}, {id: 'b', label: 'Lane B'}, {id: 'c', label: 'Lane C'}];
+const fig3 = (steps: unknown[], flows: unknown[], lanes = LA3) => diagram({theme: 'blue'}).add(swimlane(lanes, steps as never, {flows} as never));
+
+test('M1: a flow with an author bend / bendOffset / side keeps its route: no vertex routing', async () => {
+  const steps = [{id: 'g', lane: 'a', kind: 'xor', title: 'Q'}, {id: 'x', lane: 'c', title: 'X', col: 3}];
+  for (const extra of [{bend: 0.3}, {bendOffset: 10}, {bend: 'auto'}]) {
+    const {laidOut, verdict} = await checkDiagram(fig3(steps, [{from: 'g', to: 'x', ...extra}]));
+    assert.ok(laidOut.connects.some(c => c.fromLabel.startsWith('g:right') && c.toLabel.startsWith('x:left')), JSON.stringify(extra));
+    assert.deepEqual(verdict.problems, []);
+  }
+  const {laidOut} = await checkDiagram(fig3(steps, [{from: 'g:right', to: 'x'}]));
+  assert.ok(laidOut.connects.some(c => c.fromLabel.startsWith('g:right')), 'a written side stays');
+});
+
+test('M2: one end per side: rows that join, a loop back into the left vertex, a branch that lost its vertex', async () => {
+  // r2: two flows from one lane (two rows) into a join: the same row keeps the left vertex, the other goes into the top
+  const rows = [{id: 't1', lane: 'a', title: 'T1'}, {id: 't2', lane: 'a', title: 'T2', row: 1}, {id: 'g', lane: 'a', kind: 'and', title: 'Join', row: 1, col: 3}];
+  const {laidOut: r2, verdict: v2} = await checkDiagram(fig3(rows, [{from: 't1', to: 'g'}, {from: 't2', to: 'g'}]));
+  assert.ok(r2.connects.some(c => c.fromLabel.startsWith('t1:right') && c.toLabel.startsWith('g:top')) && r2.connects.some(c => c.fromLabel.startsWith('t2:right') && c.toLabel.startsWith('g:left')));
+  distinct(endsOn(r2, ['g'])); assert.deepEqual(v2.problems, []);
+  // r8: a check -> gateway, and the gateway's way back to an earlier step in a lower lane
+  const loop = [{id: 'fix', lane: 'b', title: 'Fix'}, {id: 'chk', lane: 'a', title: 'Check', col: 2}, {id: 'g', lane: 'a', kind: 'xor', title: 'Good?', col: 3}, {id: 'e', lane: 'a', kind: 'end', title: 'Done', col: 4}];
+  const {laidOut: r8, verdict: v8} = await checkDiagram(fig3(loop, [{from: 'fix', to: 'chk'}, {from: 'chk', to: 'g'}, {from: 'g', to: 'fix', label: 'no'}, {from: 'g', to: 'e', label: 'yes'}]));
+  assert.ok(r8.connects.some(c => c.fromLabel.startsWith('g:bottom') && c.toLabel.startsWith('fix:right')), 'the way back leaves the bottom vertex');
+  distinct(endsOn(r8, ['g', 'e'])); assert.deepEqual(v8.problems, []);
+  // r14: a gateway with a same-lane branch (right vertex) and a branch into another lane that a nearer merge could have moved
+  const regate = [{id: 'g', lane: 'a', kind: 'xor', title: 'Q'}, {id: 'y', lane: 'a', title: 'Y', row: 1, col: 2}, {id: 'x', lane: 'b', title: 'X', row: 1, col: 2}, {id: 'e', lane: 'b', kind: 'end', title: 'End', col: 3}];
+  const {laidOut: r14} = await checkDiagram(fig3(regate, [{from: 'g', to: 'y', label: 'one'}, {from: 'g', to: 'e', label: 'two'}, {from: 'x', to: 'e'}], LA3.slice(0, 2)));
+  distinct(endsOn(r14, ['g', 'e']));
+  assert.ok(r14.connects.some(c => c.fromLabel.startsWith('g:bottom') && c.toLabel.startsWith('e:left')));
+});
+
+test('M2: a merge blocked by a step keeps the left side (D4-3 precondition)', async () => {
+  const steps = [{id: 'a', lane: 'a', title: 'A'}, {id: 'b', lane: 'b', title: 'B', col: 1}, {id: 'k', lane: 'b', title: 'K', col: 2}, {id: 'g', lane: 'a', kind: 'xor', title: 'G', col: 3}];
+  // B (lane b) is farther than A (same lane); its L into g's bottom would run along lane b through K
+  const {laidOut} = await checkDiagram(fig3(steps, [{from: 'a', to: 'g'}, {from: 'b', to: 'g'}]));
+  assert.ok(laidOut.connects.some(c => c.fromLabel.startsWith('b:right') && c.toLabel.startsWith('g:left')), 'B keeps the left side: the L would cross K');
+});
+
+test('M3: an event\'s title never sits on a side an arrow meets', async () => {
+  const steps = [{id: 'u', lane: 'a', title: 'Up'}, {id: 'l', lane: 'c', title: 'Low'}, {id: 'e', lane: 'b', kind: 'end', title: 'Finished here', col: 2}, {id: 'z', lane: 'b', title: 'Late', col: 3}];
+  const {laidOut, verdict} = await checkDiagram(fig3(steps, [{from: 'u', to: 'e'}, {from: 'l', to: 'e'}, {from: 'z', to: 'e'}]));
+  const sides = endsOn(laidOut, ['e']).map(l => l.split(':')[1]);
+  distinct(endsOn(laidOut, ['e']));
+  const t = markOf(laidOut, 'e').texts[0]!;
+  assert.equal(t.anchor, 'end', 'beside, on the left: the side the arrow from above gave up');
+  assert.ok(!sides.includes('left'));
+  assert.deepEqual(verdict.problems, []);
+});
+
+test('D3: a gateway title goes below-right, then below-left, when the top is taken by arrows coming from above', async () => {
+  const mk = (lanes: {id: string; label: string}[], steps: unknown[], flows: unknown[]) => checkDiagram(fig3(steps, flows, lanes));
+  const lanes = LA3.slice(0, 2);
+  // flows come into the right and left vertices from the lane above: above-right and above-left are out
+  const both = [{id: 'p', lane: 'a', title: 'P', col: 1}, {id: 'q', lane: 'a', title: 'Q', col: 3}, {id: 'g', lane: 'b', kind: 'xor', title: 'Choice', col: 2}];
+  const r = await mk(lanes, both, [{from: 'p', to: 'g'}, {from: 'q', to: 'g'}]);
+  const g = markOf(r.laidOut, 'g'), gn = g.nodes[0]!, t = g.texts[0]!;
+  assert.equal(t.anchor, 'start'); assert.ok(t.y > gn.y + gn.h, 'below-right');
+  // the right vertex is also reached from below: below-left
+  const four = [...both, {id: 'w', lane: 'c', title: 'W', col: 3}];
+  const r2 = await checkDiagram(fig3(four, [{from: 'p', to: 'g'}, {from: 'q', to: 'g'}, {from: 'w', to: 'g'}]));
+  const g2 = markOf(r2.laidOut, 'g'), t2 = g2.texts[0]!;
+  assert.ok(t2.y > g2.nodes[0]!.y + g2.nodes[0]!.h, 'below');
+});
+
+test('D7: the PPTX shapes of an event / gateway are inside the swimlane group', async () => {
+  const {laidOut} = await renderDiagram(fig(), {name: 'g.svg', budget: 'cacheOnly'});
+  const slide = unzipEntry(emitPptx(laidOut, {rasterFonts: []}), 'ppt/slides/slide1.xml').toString();
+  // the shapes named after the "swimlane" group's opening, before it closes again
+  const start = slide.indexOf('name="swimlane"');
+  assert.ok(start > 0);
+  let depth = 1, at = start;
+  for (const m of slide.slice(start).matchAll(/<p:grpSp>|<\/p:grpSp>/g)) { depth += m[0] === '<p:grpSp>' ? 1 : -1; if (!depth) { at = start + m.index; break; } }
+  const inside = slide.slice(start, at);
+  for (const n of ['name="event: Order [s]"', 'name="gateway: In stock [g]"', 'name="event: Received [e]"', 'name="box: Check stock [chk]"']) assert.ok(inside.includes(n), `${n} is inside the swimlane group`);
 });

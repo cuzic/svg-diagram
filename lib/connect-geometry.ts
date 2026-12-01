@@ -94,9 +94,10 @@ export function placeElbowLabel(chip: boolean, points: readonly Point[], labelWi
     if (Math.min(Math.abs(dx - b.x), Math.abs(dy0 - b.y)) <= 6) return diagonal;
     if (!chip) {
       const vf = a.x === b.x, h0 = vf ? b : a, h1 = vf ? c2 : b, v0 = vf ? a : b, v1 = vf ? b : c2; // the horizontal and the vertical leg
-      const sign = (vf ? c2.x : a.x) > v0.x ? -1 : 1; // beside the vertical leg on the outer side of the L (away from the horizontal leg)
-      const spots = [{labelX: Math.round((h0.x + h1.x) / 2), labelY: Math.round(h0.y - 6)}, {labelX: Math.round(v0.x + sign * (labelWidth / 2 + 8)), labelY: Math.round((v0.y + v1.y) / 2 + size / 2 - 2)}];
-      return spots.find(({labelX, labelY}) => { const bx = {x: labelX - labelWidth / 2, y: labelY - size, w: labelWidth, h: size + 4}; return !hit(ends.from, bx) && !hit(ends.to, bx); }) ?? diagonal;
+      const sign = (vf ? c2.x : a.x) > v0.x ? -1 : 1, lo = Math.min(ends.from.x, ends.to.x), hi = Math.max(ends.from.x + ends.from.w, ends.to.x + ends.to.w), vy = Math.round((v0.y + v1.y) / 2 + size / 2 - 2);
+      // beside the vertical leg: the outer side of the L first, the inner one when the outer would leave the span of the two end boxes (the edge of the figure)
+      const spots = [{labelX: Math.round((h0.x + h1.x) / 2), labelY: Math.round(h0.y - 6)}, ...[sign, -sign].map(sg => ({labelX: Math.round(v0.x + sg * (labelWidth / 2 + 8)), labelY: vy}))];
+      return spots.find(({labelX, labelY}, i) => { const bx = {x: labelX - labelWidth / 2, y: labelY - size, w: labelWidth, h: size + 4}; return (!i || (bx.x >= lo && bx.x + bx.w <= hi)) && !hit(ends.from, bx) && !hit(ends.to, bx); }) ?? diagonal;
     }
   }
   const [p, q] = a.x === b.x ? [b, c2] : [a, b];
