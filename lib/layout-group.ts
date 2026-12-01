@@ -33,7 +33,7 @@ export function layoutGroupAt(band: GroupBand, ctx: LayoutCtx, padX: number, cw:
   const {d, roles, widthOf} = ctx;
   const gp = band.pad ?? 16;
   const top0 = ctx.y, startY = snapGrid(top0); // the frame sits on the grid; the cursor moves on from where it was (no drift)
-  const frame: LaidOutGroup = {type: 'group', x: padX, y: startY, w: cw, h: 0, tone: band.tone, dashed: band.dashed, frame: band.frame, ...(band.stroke === undefined ? {} : {stroke: band.stroke}), id: band.id, reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until})};
+  const frame: LaidOutGroup = {type: 'group', x: padX, y: startY, w: cw, h: 0, tone: band.tone ?? 'muted', dashed: band.dashed, frame: band.frame, ...(band.stroke === undefined ? {} : {stroke: band.stroke}), id: band.id, reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until})};
   const at = ctx.laidOut.length;
   ctx.laidOut.push(frame); // pushed first so the frame is drawn under its children
   ctx.y += gp;

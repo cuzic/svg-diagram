@@ -59,6 +59,7 @@ type DrawOptions = {
   gap?: number;
   theme?: Theme;
   tones?: Parameters<typeof toneEnv>[0];
+  frameStyles?: DiagramData['frameStyles'];
   wrap?: DiagramData['wrap'];
   keepWords?: boolean;
   title?: string;
@@ -148,6 +149,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
   const inputChecks: ((ctx: VerifyCtx) => Finding[])[] = [];
   const source = cloneData(bands) as unknown as Band[];
   const authored = opts.diagramData;
+  const frameStyles = opts.frameStyles ?? authored?.frameStyles;
   const data: DiagramData = {
     ...authored,
     day: theme, medium: authored?.medium ?? (slide ? 'slide' : 'doc'), width, maxWidth: opts.maxWidth, accept: opts.accept, legend: opts.legend, pad, gap,
@@ -177,6 +179,11 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
       throw new Error('renderBands: pass captionDefinition as captions for showTitle or sourceLine');
     }
     data.bands = captions.decorateCaptions({...data, showTitle: opts.showTitle, sourceLine: opts.sourceLine});
+  }
+  // named frames resolve before layout, through the band definition (one lookup walk; a bundle without that band leaves the resolver out but pays this lookup)
+  for (const b of walkDefinedBands(data.bands)) {
+    const def = defOf(b);
+    if (def?.resolveFrameStyles) { def.resolveFrameStyles(data.bands, frameStyles, opts.frameStyles !== undefined || authored === undefined); break; }
   }
   let placeBox: typeof layoutBoxLike | undefined;
   let fitLayout: typeof fitLineScale | undefined;

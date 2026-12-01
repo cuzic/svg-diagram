@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {box, checkDiagram, closeMeasurer, connect, diagram, group, node, row, spacer} from '../lib/dsl.ts';
+import {elbowLabelAt} from '../lib/connect-geometry.ts';
 import {hidesArrow, labelCover} from '../lib/connect-rules.ts';
 import {collectRects} from '../lib/placed-definitions.ts';
 import {rectOverlap} from '../lib/verify-base.ts';
@@ -127,7 +128,7 @@ test('with no free spot the label stays and keeps the U1 message', async () => {
   const c = laidOut.connects[0]!;
   assert.equal(c.route, 'straight');
   assert.equal(c.labelAt, 0.5);
-  assert.ok(verdict.problems.some(p => p.includes('overlaps') && /labelAt|widen/.test(p)), verdict.problems.join(' / '));
+  assert.ok(verdict.problems.some(p => p.includes('overlaps') && /no free spot|widen/.test(p)), verdict.problems.join(' / '));
 });
 
 test('a label that already passes does not move', async () => {
@@ -336,4 +337,21 @@ test('a switched line keeps its written labelAt on the elbow', async () => {
   const spot = pathPointAt(c.points, 0.25);
   assert.ok(!spot.vertical, 'the 0.25 point sits on a horizontal leg in this figure');
   assert.ok(Math.abs(c.labelX! - spot.x) <= 1 && Math.abs((c.labelY! + 6) - spot.y) <= 1, `label at the written 0.25 point (${c.labelX}, ${c.labelY})`);
+});
+
+test('a written labelAt on a 3-point L keeps ADR 0089 D4-6 (not a path share), and the no-free-spot message does not offer labelAt', async () => {
+  // A above B on two rows: a:bottom -> b:left is a vertical-first L
+  const build = (labelAt?: number) => diagram({theme: 'blue'})
+    .add(row([box({title: 'A', id: 'a', col: 1, span: 3})], {cols: 12}))
+    .add(spacer(80))
+    .add(row([box({title: 'B', id: 'b', col: 8, span: 3})], {cols: 12}))
+    .add(connect('a:bottom', 'b:left', {route: 'elbow', bend: 1, label: 'Yes', ...(labelAt === undefined ? {} : {labelAt})}));
+  const plain = await checkDiagram(build());
+  const written = await checkDiagram(build(0.9));
+  const c = written.laidOut.connects[0]!;
+  assert.equal(c.points.length, 3);
+  assert.deepEqual(written.verdict.problems, []);
+  assert.deepEqual(plain.verdict.problems, []);
+  const share = elbowLabelAt(c.points, 0.9, false, c.labelBox!.w, {} as never);
+  assert.ok(Math.abs(c.labelX! - share.labelX) > 2 || Math.abs(c.labelY! - share.labelY) > 2, 'not the path-share spot');
 });

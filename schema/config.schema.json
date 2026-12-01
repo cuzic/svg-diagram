@@ -136,6 +136,11 @@
           "minLength": 1,
           "description": "意味付き表の入力に注意点がある（例: RACI の空の役割列）（許容する理由を書く）"
         },
+        "swimlane-shared-end": {
+          "type": "string",
+          "minLength": 1,
+          "description": "イベント・ゲートウェイの同じ辺に、矢印が 2 本以上着いて重なる（空いた辺に回せなかった。書いた bend、または辺の数より多い矢印）（許容する理由を書く）"
+        },
         "swimlane-lanes": {
           "type": "string",
           "minLength": 1,
@@ -1379,6 +1384,76 @@
       },
       "additionalProperties": false,
       "description": "Tone colours for every diagram, such as {\"accent\": {\"fill\": \"#e6d3bd\"}} (a diagram's own tones win per colour)."
+    },
+    "frameStyles": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "icon": {
+            "type": "string",
+            "minLength": 1,
+            "description": "An installed icon left of the title (needs a title)."
+          },
+          "stroke": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "description": "A #rrggbb colour."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "light": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "description": "A #rrggbb colour."
+                  },
+                  "dark": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-fA-F]{6}$",
+                    "description": "A #rrggbb colour."
+                  }
+                },
+                "required": [
+                  "light",
+                  "dark"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "The frame outline colour: a #rrggbb, or a light/dark pair."
+          },
+          "tone": {
+            "enum": [
+              "plain",
+              "accent",
+              "new",
+              "changed",
+              "removed",
+              "muted",
+              "danger"
+            ],
+            "description": "The frame tone (default muted)."
+          },
+          "dashed": {
+            "type": "boolean",
+            "description": "A dashed frame (default: the tone's own)."
+          },
+          "titleTone": {
+            "enum": [
+              "text",
+              "accent",
+              "muted",
+              "danger"
+            ],
+            "description": "The title ink (default: accent for an accent frame, else the text colour)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "Named group frames for every diagram, such as {\"private-subnet\": {\"stroke\": \"#00a4a6\"}} (a diagram's own frameStyles win per name)."
     },
     "wrap": {
       "enum": [

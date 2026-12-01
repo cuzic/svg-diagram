@@ -58,7 +58,8 @@ function expectedBands(input: Diagram, laidOut: LaidOutDiagram): ExpectedBand[] 
       return;
     }
     // design B (ADR 0086): a `cols: 'auto'` swimlane figure is placed as a `bpmn` band
-    expected.push({type: band.type === 'swimlane' && band.arrange === 'auto' ? 'bpmn' : band.type, owner: band});
+    // ADR 0089: an event / gateway step of an explicit-column swimlane is placed as a one-node `bpmn` band too
+    expected.push({type: band.type === 'swimlane' && band.arrange === 'auto' || band.type === 'box' && (band as {kind?: string}).kind !== undefined && (band as {kind?: string}).kind !== 'task' ? 'bpmn' : band.type, owner: band});
     // Layout emits the group title after its frame and before its authored children.
     if (band.type === 'group' && band.title) expected.push({type: 'caption', owner: band});
     for (const child of nestedBandsOf(band, definitionOfBand)) visit(child);

@@ -197,12 +197,13 @@ export function resolveConnect(band: ConnectBand, anchors: Map<string, Rect>, ar
   if (band.label) {
     const labelWidth = connectLabelWidth(band.label, roles, widthOf);
     const dy = band.chip ? 5 : -6; // a chip sits ON the line; a plain label sits above it
-    if (band.route === 'elbow' && points.length === 4) {
-      if (band.written?.labelAt && band.labelAt !== undefined) {
+    if (band.route === 'elbow' && (points.length === 4 || points.length === 3)) {
+      if (band.written?.labelAt && band.labelAt !== undefined && points.length === 4) {
+        // a written labelAt on a 4-point elbow is a share of the path length (ADR 0088 U5); a 3-point L keeps ADR 0089 D4-6
         const at = elbowLabelAt(points, band.labelAt, !!band.chip, labelWidth, roles);
         labelX = at.labelX; labelY = at.labelY;
       } else {
-        const placed = placeElbowLabel(band.chip, points, labelWidth, {from: fromVia ?? fromRect, to: toVia ?? toRect});
+        const placed = placeElbowLabel(band.chip, points, labelWidth, {from: fromVia ?? fromRect, to: toVia ?? toRect}, band.labelAt, roles.connectLabel ?? CONNECT_LABEL_SIZE);
         labelX = placed.labelX; labelY = placed.labelY;
       }
     } else if (band.route === 'straight') {

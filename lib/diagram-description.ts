@@ -22,7 +22,7 @@ export const describeSequence = (band: SequenceBand): string =>
   `参加者: ${band.actors.map(actor => oneLine(actor.label)).join('、')}`;
 export function describeSwimlane(band: SwimlaneTimedBand, stage?: number): string {
   const lanes = band.lanes.map(lane => oneLine(lane.label)).join('、');
-  const steps = band.steps.filter(step => visibleAt(step, stage)).map(step => oneLine(step.title)).join('、');
+  const steps = band.steps.filter(step => visibleAt(step, stage) && (!step.kind || step.kind === 'task' || !!oneLine(step.title))).map(step => oneLine(step.title)).join('、');
   return `レーン: ${lanes}。手順: ${steps}`;
 }
 /** A `cols: 'auto'` figure: its lanes and the non-empty labels of its nodes. */

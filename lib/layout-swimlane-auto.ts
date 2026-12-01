@@ -15,7 +15,9 @@ import type {LaidOutBpmn} from './types/diagrams.ts';
 import type {SwimlaneAutoBand, SwimlaneStepKind} from './types/sequence-table-swimlane.ts';
 
 import {must} from './must.ts';
-const LABEL_COL = 120, PAD_Y = 22, COL_GAP = 52, EVENT = 36, GATE = 44, TASK_MAX = 168, LABEL_MAX = 120, STUB = 16, CHIP_PAD = 5;
+/** The size of an event's circle and of a gateway's diamond (also used by an event / gateway step on explicit columns, ADR 0089). */
+export const EVENT = 36, GATE = 44;
+const LABEL_COL = 120, PAD_Y = 22, COL_GAP = 52, TASK_MAX = 168, LABEL_MAX = 120, STUB = 16, CHIP_PAD = 5;
 const TASK_ICON = 20, ICON_H = TASK_ICON + 4; // an icon above a task's label: its size and the room it takes
 export const lineH = (s: number): number => Math.round(s * 1.4);
 export const isEvent = (k: SwimlaneStepKind): boolean => k === 'start' || k === 'end';

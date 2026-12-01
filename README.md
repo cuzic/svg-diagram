@@ -301,10 +301,10 @@ Node.js で TeX を描く場合は `svg-diagram/bands/math` の `math()` を使�
 | row / grid | 横並び（row は cols:N の共有列グリッド、span/col。`cols: [6, 6]` と span を並べて書ける。`id` を付けると、`r.col(5).top` で N 列目を接続点にできる） |
 | areas(template, cells, {cols, gap, rowGap, id}) | 名前の領域で置く（CSS の `grid-template-areas` と同じ書き方。ADR 0069 D3）。テンプレートは 1 行 1 段、セルは半角の空白で区切り、`.` 1 文字が空きのセル。同じ名前のセルは長方形にまとまり、行をまたげる。`cells` は名前 → 中身（`box`（`stat` も箱）/ `group`、または `caption`・`table` など。後者は枠なしの `group` に包まれる）。名前がそのまま中身の id になる（`connect('memo:right', …)`）。列の幅は `cols` の比（既定は等分）、行の高さは中身から決まり、box と group の枠はセルの高さに伸びる（group の中身の寄せ方は row と同じ）。中身に `span` / `col` / `flex` / `width` や名前と違う `id` を書くと throw。`row` / `grid` / `areas` はセルに直接置けない（`group` で包む）。`row([areas(…)])` も不可。領域の幅が 96px 未満なら throw（`.` だけの列は細くてよい）。全角の空白は行と桁つきで throw |
 | node({icon, label, sub, size, frame}) | 構成図の 1 点: アイコンを大きく（既定 48px）中央に置き、名前を下に付ける。枠は付けない（`frame: true` で付く）。`row()` / `grid()` に並べ、`group()` でネットワーク・VPC・ゾーンの境界を作り、`connect()` で結ぶ（下の「構成図（クラウド・ネットワーク）」） |
-| group(children, {title, tone, titleAlign, valign, flex, width, span, col}) | ラベル付きの枠。**入れ子可**（ホスト > コンテナ > プロセス）。`row([group(...), group(...)])` で横に並べると、枠の高さは一番高いものにそろい、低いほうの中身は余りの中で縦中央に寄る（余りが 16px 未満なら動かない。`valign: 'top'` で上詰め、`'stretch'` で箱 1 つが余りを埋める。`frame: false` の group は既定が上詰めで、`valign` を書いたときだけ動く。`flex` / `width` / `span` / `col` は box と同じ。`arrows: 'between'` は不可）。中の box の id も、`connect()` の参照先になる。見出しの左にアイコン（`icon`。`title` が要る）、枠の線の色（`stroke: '#…'` か `{light, dark}`。トーン名は不可）。どちらも `frame: false` とは併用不可 |
+| group(children, {title, tone, titleAlign, valign, flex, width, span, col}) | ラベル付きの枠。**入れ子可**（ホスト > コンテナ > プロセス）。`row([group(...), group(...)])` で横に並べると、枠の高さは一番高いものにそろい、低いほうの中身は余りの中で縦中央に寄る（余りが 16px 未満なら動かない。`valign: 'top'` で上詰め、`'stretch'` で箱 1 つが余りを埋める。`frame: false` の group は既定が上詰めで、`valign` を書いたときだけ動く。`flex` / `width` / `span` / `col` は box と同じ。`arrows: 'between'` は不可）。中の box の id も、`connect()` の参照先になる。見出しの左にアイコン（`icon`。`title` が要る）、枠の線の色（`stroke: '#…'` か `{light, dark}`。トーン名は不可）、使い回す見た目（`frameStyle: 'name'`。`diagram({frameStyles})` か `.svg-diagram.json` の `"frameStyles"` に `{icon, stroke, tone, dashed, titleTone}` を書く。書いた値が勝つ）。どれも `frame: false` とは併用不可 |
 | versus(left, right, {shared, connectLabels}) | 左右の `group()` を 12 列の半分ずつに並べる対比。各部は `{title, children, tone, id}`。`shared` を付けると、その共通部を下に置いて左右から接続する（3 部すべてに `id` が必要）。接続ラベルは `connectLabels.left` / `.right`、接続線は各部の中央から共通部へ垂直に降りる（`connectRoute` は `'straight'` 既定 / `'elbow'`、`connectArrow: 'none'` で矢頭なし）。各部の `children` は配列（縦積み）で、`direction: 'row'` なら横並び |
 | hero({banner, stat, flow, caption, note}) | 章の頭に置く 1 枚: 帯（任意）の下に、流れの箱（`flow: [box(...), ...]`、矢印でつなぐ）とその行き着く大きな数字（`stat: {value, label, tone}`）を 1 行に並べ、その下に一言（`caption`）と出典・注（`note`）。箱が 5 つ以上なら数字を上に置く（`layout: 'stack'`）。既存の部品を並べるだけ。下の「章の頭の 1 枚」 |
-| connect / branch | 矢印。route(straight/elbow/loop-under/loop-side)、arrow(end/both/start/none)、line(solid/dashed/dotted/double)、weight(strong)、chip、labelAt、アンカー `id:side@0.2`。`a:right` → `b:left` は、片方の辺の真ん中がもう片方の箱の高さの中にあればその高さで、2 つの高さの重なりが十分にあれば重なりの真ん中で、水平に引く（`branch()` は元の端を動かさない。`@` で位置を書いた端も動かさない）。`via: {to: 'group'}`（`{from: 'group'}`、両端なら `'group'`）で、group の中の箱への端を、その箱を囲む枠のある group の枠の辺で止める（ADR 0069 D2。下の「矢印を group の枠で止める」） |
+| connect / branch | 矢印。route(straight/elbow/loop-under/loop-side)、arrow(end/both/start/none)、line(solid/dashed/dotted/double)、weight(strong)、chip、labelAt、アンカー `id:side@0.2`。`a:right` → `b:left` は、片方の辺の真ん中がもう片方の箱の高さの中にあればその高さで、2 つの高さの重なりが十分にあれば重なりの真ん中で、水平に引く（`branch()` は元の端を動かさない。`@` で位置を書いた端も動かさない）。L 字（3 点）の elbow のラベルとチップは線の上に置く: `labelAt` の位置が脚から 6px 以内ならそのまま、離れるときは、チップは両端の箱に触れない最長の脚、ラベルは横の脚（箱に触れるなら縦の脚の横、それも触れるなら元の位置）。L 字では `labelAt` は元の位置が線の上のときだけ効く（ADR 0089 D4-6）。`via: {to: 'group'}`（`{from: 'group'}`、両端なら `'group'`）で、group の中の箱への端を、その箱を囲む枠のある group の枠の辺で止める（ADR 0069 D2。下の「矢印を group の枠で止める」） |
 | legend(items) | 線種・トーンの凡例 |
 | swimlane(lanes, steps, {flows, phases, boundaries, fit, laneOrder, labelW, cols, dir, focus}) | スイムレーン図。レーン=担当（人・チーム・システム）、列=時間。引き継ぎの矢印を自動で向きづけ。`col` で並行作業を揃える。列が狭くなるときは `fit: 'shrink'` でレーン名の列と列の間隔を詰める `laneOrder: 'auto'` は、`flows` の引き継ぎが最も短くなるレーン順に並べ替える（`fixed: true` のレーンはそのまま。8 本まで。同じ長さなら渡した順）。。手順に `kind`（タスク・開始/終了イベント・ゲートウェイ）、列に `cols: 'auto'` を付けると業務フローになり、列は流れから決まる（詳細は下の「業務フロー」）。**サービスブループリント**: `boundaries: [{between: ['cust', 'front'], label: '相互作用線'}, {between: ['front', 'back'], label: '可視線'}, …]` で、2 つのレーンの境目に太い破線を全幅に引き、`label` をラベル列のチップに書く（隣り合っていなければ throw。`{after: id}` も書ける。チップの分だけ両側のレーンが高くなり、名前が入る幅（`labelW` を書かなければ自動で広がり、書いて足りなければ throw）が要る。`fit: 'shrink'` もその幅より狭めない。失敗点・待ちは手順の `tag`。`examples/service-blueprint.ts`） `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
 | sequence(actors, steps) | シーケンス図。message / self / note / divider、自動番号 |
@@ -371,7 +371,7 @@ map・video 等は残りの高さを埋める。`overlay` / `overlayRight` で�
 
 ### 小さな制約の解消（枠なしの group、表の行高、stamp）
 
-- `group(children, {frame: false})`: 枠も title も付けない入れ物（pad 0）。row に table / plane / banner を並べるとき、group で包んでも外枠が二重にならない。`title` / `tone` / `dashed` / `icon` / `stroke` と一緒には使えない（出ないので throw）。row の中で高さがそろっても、中身は上詰めのまま（`valign: 'center'` / `'stretch'` を書けば、枠付きの group と同じく動く）。
+- `group(children, {frame: false})`: 枠も title も付けない入れ物（pad 0）。row に table / plane / banner を並べるとき、group で包んでも外枠が二重にならない。`title` / `tone` / `dashed` / `icon` / `stroke` / `frameStyle` と一緒には使えない（出ないので throw）。row の中で高さがそろっても、中身は上詰めのまま（`valign: 'center'` / `'stretch'` を書けば、枠付きの group と同じく動く）。
 - `table(columns, rows, {cellH})`: 全行（見出しも）を同じ固定高にして、文字を縦中央にそろえる。足りなければ throw（伸ばさない）。未指定の表は従来どおり。`stateMatrix` の `cellH` と同じ意味。
 - 表の行ごとの高さ: 行を `{cells: [...], h: 60}` と書くと、その行だけ固定高にする。見出し行は `table(..., {headerH: 30})`。優先順は 行の `h` > `headerH`（見出し行のみ）> `cellH` > 内容に合わせた高さ。固定した行は文字を縦中央にそろえ、足りなければ `h` / `headerH` / `cellH` のどれが小さいかを書いて throw する（伸ばさない）。
 - `table(..., {dense: true})`: 行の上下の余白を 8px から 4px に詰める（文字は 14px のまま。title の帯は変えない）。`cellH` / `h` / `headerH` と併用でき、固定高が優先される。ただし「その行に必要な高さ」は dense の余白で計算するので、dense なしでは足りない高さでも dense なら通る。`h` / `headerH` / `dense` を使わない表の出力は変わらない。例は `examples/table-row-h.ts`。
@@ -875,7 +875,7 @@ swimlane(
 ```
 
 - 業務フローは `swimlane` に書く: 手順に `kind`、列に `cols: 'auto'` を付けると、列は流れから決まる（ADR 0086）。`bpmn()` は同じ図を描く非推奨の別名で、`check` が `bpmn-deprecated` の warn を出し、v1.0 で削除する。JSON spec / MCP の部品 `bpmn` も同じく非推奨だが動き続け、`swimlane` 部品の `kind` / `cols: 'auto'` / `dir` が新しい書き方。
-- 手順の `kind`: `task`（既定。角丸の箱。`title`、2 行目は `body`）/ `start`（細い円）/ `end`（太い円）/ `xor`（×）/ `and`（＋）/ `or`（○）の菱形。イベントの `title` は図形の下に、ゲートウェイの `title` は図形の左上に出る。`task` 以外の `kind` は `cols: 'auto'` が要る（明示列に書くと throw）。
+- 手順の `kind`: `task`（既定。角丸の箱。`title`、2 行目は `body`）/ `start`（細い円）/ `end`（太い円）/ `xor`（×）/ `and`（＋）/ `or`（○）の菱形。イベントの `title` は図形の下に、ゲートウェイの `title` は図形の左上に出る。`cols: 'auto'` を付けない（明示列の）図にも `kind` を書ける（ADR 0089）: 円・ひし形をセルに置き、使える項目は `id` / `lane` / `kind` / `title` / `col` / `row` / `tone` / `reveal` / `until` だけ（ほかを書くと throw）。明示列では、ゲートウェイの `title` は上の頂点の右（左上ではない。Q4）に出る。ゲートウェイから別のレーンへの分岐は上下の頂点から出て 1 回曲がって入り、左辺に 2 本以上入るときは遠いレーンの矢印が上下の頂点に入る。例は `examples/swimlane-kind-explicit.ts`。
 - 自動図の手順に使えるのは `id` / `lane` / `kind` / `title` / `body` / `icon`（task のみ）/ `iconTone` / `tone` だけ。`flows` に使えるのは `from` / `to` / `label` / `line` だけで、帯の中に残る（`connect` 帯は生まれないので第 4 引数は要らない）。`phases` / `boundaries` / `labelW` / `colGap`、手順の `col` / `span` / `row` とは併用できず、書くと throw する。
 - レーンは上から並ぶ。列は、矢印の向きに沿った層（`start` が先頭）。同じレーンの同じ列に 2 つ以上あれば、縦に積む。レーンの高さは中身に合わせる。
 - 矢印は直角に折れる。同じ行なら一直線、ゲートウェイからほかのレーンへは、上か下の頂点から出る。戻る矢印（差し戻し）は、手順の下を回る。間の手順を貫くときは、レーンの縁に沿って迂回し、それでも無関係な手順を貫くと `check` / `build` が止まる。`line: 'dashed'` は、レーンをまたぐメッセージ。ゲートウェイから出る矢印の `label` は、条件。
@@ -885,6 +885,25 @@ swimlane(
 - 手順の `id` は `connect()` の端点（`b.anchors.<id>` でも取れる）。例は `examples/swimlane-auto.ts`。
 - **`bpmn()` からの移行**: 引数の型は同じだが、戻り値の型は `BpmnBand` ではなく `swimlane` の自動図の帯（`SwimlaneAutoBand` と id の宣言・ハンドル・アンカー）に変わった。生の `{type: 'bpmn'}` のデータ（JSON で読んだ図など）は描けず、`bpmn()` か `swimlane({cols: 'auto'})` で作り直す直し方を書いて throw する。
 - **数え方と説明**: `bpmn()` の別名で書いた図は、1 図 1 話（`one-story`）に数えず、読み上げの説明（`<desc>`）も出さない（別名の出力が 1 バイトも変わらないため）。`swimlane({cols: 'auto'})` で書いた図は数え、「レーン: …。手順: …」の説明を出す。
+
+### 列を自分で決める図にイベントとゲートウェイを置く（`swimlane` の明示列 + `kind`）
+
+```ts
+swimlane(
+  [{id: 'cust', label: '顧客'}, {id: 'shop', label: '店舗'}, {id: 'ware', label: '倉庫'}],
+  [{id: 's', lane: 'cust', kind: 'start', title: '注文'}, {id: 'chk', lane: 'shop', title: '在庫を確認'},
+   {id: 'g', lane: 'shop', kind: 'xor', title: '在庫'}, {id: 'ship', lane: 'ware', title: '出荷する'},
+   {id: 'sorry', lane: 'shop', title: '欠品を連絡', col: 4}, {id: 'e', lane: 'cust', kind: 'end', title: '受け取り', col: 5}],
+  {phases: [{label: '受付', from: 1, to: 3}, {label: '対応', from: 4, to: 5}],
+   flows: [{from: 's', to: 'chk'}, {from: 'chk', to: 'g'}, {from: 'g', to: 'ship', label: 'あり'},
+           {from: 'g', to: 'sorry', label: 'なし'}, {from: 'ship', to: 'e'}, {from: 'sorry', to: 'e'}]},
+)
+```
+
+- `cols: 'auto'` を付けなければ、列は `col`（付けなければ前の手順の次の列）で自分で決める。そのまま `kind` を書くと、円（開始・終了）やひし形（`xor` / `and` / `or`）がセルに入る。`phases`・`boundaries`・`span`・箱の手順との混在もそのまま使える。
+- 記号の手順に書ける項目は `id`（必須）/ `lane` / `kind` / `title`（省略可）/ `col` / `row` / `tone` だけ（DSL では `reveal` / `until` も）。`body` / `span` / `note` / `tag` などを書くと throw する（JSON spec は `check` の issue）。開始へ入る矢印・終了から出る矢印、記号の端の `@0.5` 以外の位置もエラー。
+- 矢印の辺は DSL が選ぶ（ゲートウェイの分岐は上下の頂点から、合流は遠いレーンの矢印が頂点へ）。記号の 1 つの辺に矢印が 2 本以上着いて重なると `check` が `swimlane-shared-end` の warn を出す。`'id:side'` で別の辺を書くか、列・行を変える。
+- JSON spec / MCP の部品 `swimlane` でも同じ: `{type: 'swimlane', lanes, steps: [{id: 's', lane: 'cust', kind: 'start', title: '注文'}, …], flows}`（`cols` を書かない）。ChatGPT / Copilot のプラグインは、core を更新するまでは今の版のまま動く。例は `examples/swimlane-kind-explicit.ts`。
 
 ### 自動配置の図の共通の注意（`tree` / `mindmap` / `stateDiagram` / `causeTree` / `cloud` / `gantt` / `classDiagram` / `swimlane`（`cols: 'auto'`） / `bpmn` / `relationDiagram` / `pdpc` / `arrowDiagram`）
 
@@ -1318,6 +1337,14 @@ diagram({theme: 'blue', title: 'Web サービスの構成'}).add(
 - **`node()`** = `box({icon, iconAt: 'top', title: label, body: sub, frame: false})`。`size`（16〜96px）でアイコンの大きさ、`frame: true` で箱、`tone` で箱の色。例: `examples/cloud-architecture.ts`。
 - **線は辺を指す**（`connect('a:right', 'b:left')`）。node の左・右・上は**アイコン**に付き、**下（`:bottom`）は名前の下**に付く。辺を書かないと中心同士を結ぶので、枠のない node では線がアイコンを貫く。
 - 境界（VPC・サブネット・ゾーン・リージョン）は `group({title, dashed})` の入れ子。ゾーンを並べるときは `row([group(..), group(..)], {cols: [6, 6]})`。見出しの左にアイコンを付けるときは `icon`（見出しと同じ大きさの正方形。`title` が要る）。枠の線だけ色を変えるときは `stroke: '#7aa116'`（塗り・線幅・破線・見出しの色は `tone` のまま。暗い配色の色も書くときは `{light, dark}`）。どちらも `frame: false` とは併用不可。PowerPoint では枠の色は出るが、見出しのアイコンは出ない（箱のアイコンと同じく、後でまとめて対応）。
+- 同じ枠の見た目を使い回すときは `frameStyle` に名前を付ける（`diagram({frameStyles})` か `.svg-diagram.json` の `"frameStyles"` に `{icon, stroke, tone, dashed, titleTone}` を書く。図のものが名前ごとに勝つ。group に書いた値がスタイルに勝つ）。例（AWS 風。アイコン名と色は例示）:
+```ts
+diagram({theme: 'blue', frameStyles: {'private-subnet': {icon: 'aws-private-subnet', stroke: '#00a4a6', dashed: false}}}).add(
+  group([...], {title: 'VPC', icon: 'aws-virtual-private-cloud-vpc', stroke: '#8c4fff'}),
+  group([...], {title: 'Private subnet', frameStyle: 'private-subnet'}),
+)
+```
+型の注意: `frameStyle` を書いた group は解決前 `tone` が未定のため、`GroupBand.tone` は省略可能になった（`frameStyle` を書かない帯の値は変わらない。解決後は必ず入る）。
 - 左右の直線が枠の見出しを横切ると、空いている曲がり位置があれば自動で折れ線になる（曲がりきれなければ今までどおり理由つきで止まる。`route` を書いた線・`branch()`・`via`・上下の線は対象外）。見出し以外の箱や node にかかると、`build` が理由つきで止まる。`route: 'elbow'` の `bend`（0〜1）で曲がる位置をずらす。
 - PNG のプレビュー（既定の resvg）でも、曲がる線の矢じりは線の向きに合う（resvg は `orient="auto-start-reverse"` の終端マーカーを曲がり角で横に向けるので、描くときだけ `auto` のマーカーと、始端用の 180° 回した複製に置き換える。SVG 自体は変えない）。
 
@@ -1662,6 +1689,7 @@ diagram({
 | 参照の書式（`id:side@t`）の誤り | 実行時は黙って中央扱い | side は `left｜right｜top｜bottom｜center`、`@t` は 0〜1 の数。`connect()` を書いた場所で、メッセージつきの型エラー | `@` の範囲は形だけ見る（`@0.5` ○、`@x` ×、`@7` ×） |
 | swimlane の step の `lane` が未宣言 | `swimlane(): step ... uses unknown lane` | `lane` は宣言したレーンの id だけ | レーンを `string[]` で渡すと検査されない |
 | swimlane の flow の `from` / `to` が step にない | `swimlane(): flow ... unknown step id` | step の id（`:side[@t]` つき可）だけ。step の id の重複も型エラー | |
+| イベント・ゲートウェイの同じ辺に矢印が 2 本以上着く（warn） | `swimlane-shared-end` | 空いた辺・脚の通れる L がなければ辺を分け合い、`check` が辺の名前で知らせる | 書いた `bend` の流れは動かさない（`'id:side'` で別の辺を書く） |
 | レーンが 7 本以上 | `swimlane-lanes` | レーンの個数が 1〜6 でないと型エラー | レーンを配列変数で渡すと検査されない |
 | `box({step})` に `title` がない | `box({step}) needs a title` | `step` を書くと `title` が必須 | |
 | `diagram({fill: true})` に `slide` がない | `diagram({fill: true}) needs diagram({slide})` | `fill: true` なら `slide` が必須。`theme` / `day` のどちらかも必須 | |
