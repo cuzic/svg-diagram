@@ -153,6 +153,25 @@ test('example PPTX files have sound slide relationships', async t => {
 
 test.after(async () => { await closeMeasurer(); });
 
+test('a plan-and-actual gantt through the selected entry: shapes with svgShapes; without it a picture, reported (ADR 0090 D6)', async () => {
+  const {svgShapesXml} = await import('../lib/pptx/svg-shapes.ts');
+  const {gantt: selectedGantt} = await import('../lib/bands/gantt.ts');
+  const band = () => selectedGantt([
+    {label: '設計', start: '2026-10-05', end: '2026-10-16', actual: {start: '2026-10-05', end: '2026-10-20'}},
+    {label: '開発', start: '2026-10-19', end: '2026-10-30', actual: {start: '2026-10-21'}},
+  ], {today: '2026-10-28', actual: true});
+  const opts = {measure: ({text, size}: {text: string; size: number}) => ({w: [...text].length * size * 0.6, h: size}), bands: {}};
+  const shapes = await renderBandsPptx([band()], {...opts, svgShapes: svgShapesXml, strict: true});
+  assert.deepEqual(shapes.fallbacks, []);
+  const slide = unzipEntry(Buffer.from(shapes.pptx), 'ppt/slides/slide1.xml')!.toString('utf8');
+  assert.doesNotMatch(slide, /<p:pic>/);
+  assert.match(slide, />実績<\/a:t>/);
+  await assert.rejects(renderBandsPptx([band()], {...opts, strict: true}), /picture fallback for gantt/);
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=', 'base64');
+  const picture = await renderBandsPptx([band()], {...opts, rasterize: () => png});
+  assert.deepEqual(picture.fallbacks, [{type: 'gantt'}]);
+});
+
 test('selected PPTX adapters preserve editable shapes and report picture fallbacks', async () => {
   const native = [selectedRow([selectedBox({title: 'Review'}), selectedBox({title: 'Done'})]), selectedBox({title: 'Finish'})];
   const raw = selectedRaw({h: 40, draw: ({x, y}) => `<rect x="${x}" y="${y}" width="24" height="24"/>`});
