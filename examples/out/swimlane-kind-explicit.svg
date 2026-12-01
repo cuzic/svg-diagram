@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="404" viewBox="0 0 940 404" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">注文の処理（明示の列にイベントとゲートウェイ）</title>
+  <desc id="svg-desc">レーン: 顧客、店舗、倉庫。手順: 注文、在庫を確認、在庫、出荷する、欠品を連絡、受け取り</desc>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/swimlane-kind-explicit.ts","sourceSha256":"c59150a7eb836150b8ad591f6f6eebd25570cbfb7bc11cec4faa2de3f485d07e","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <defs>
+    <marker id="dsl-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#22201b"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="940" height="404" fill="#ffffff"/>
+
+  <path d="M148,20 H912 A8,8 0 0 1 920,28 V56  H148  V20  Z" fill="#dce9f7"/>
+  <path d="M28,20 H148  V56  H20  V28 A8,8 0 0 1 28,20 Z" fill="#f6f8fa"/>
+  <path d="M148,20 V56" stroke="#e0d6c5" stroke-width="2"/>
+  <text x="380" y="42" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">受付</text>
+  <path d="M611,20 V56" stroke="#e0d6c5" stroke-width="2"/>
+  <text x="766" y="42" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">対応</text>
+  <path d="M20,56 H148  V168  H20  V56  Z" fill="#f6f8fa"/>
+  <path d="M148,56 H920  V168  H148  V56  Z" fill="#ffffff"/>
+  <path d="M20,56 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <text x="84" y="116" text-anchor="middle" font-size="15" font-weight="700" fill="#22201b">顧客</text>
+  <path d="M20,168 H148  V288  H20  V168  Z" fill="#f6f8fa"/>
+  <path d="M148,168 H920  V288  H148  V168  Z" fill="#f6f8fa"/>
+  <path d="M20,168 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <text x="84" y="232" text-anchor="middle" font-size="15" font-weight="700" fill="#22201b">店舗</text>
+  <path d="M20,288 H148  V385  H28 A8,8 0 0 1 20,377 V288  Z" fill="#f6f8fa"/>
+  <path d="M148,288 H920  V377 A8,8 0 0 1 912,385 H148  V288  Z" fill="#ffffff"/>
+  <path d="M20,288 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <text x="84" y="340" text-anchor="middle" font-size="15" font-weight="700" fill="#22201b">倉庫</text>
+  <path d="M148,20 V384" stroke="#22201b" stroke-width="2"/>
+  <path d="M28,20 H912 A8,8 0 0 1 920,28 V376 A8,8 0 0 1 912,384 H28 A8,8 0 0 1 20,376 V28 A8,8 0 0 1 28,20 Z" fill="none" stroke="#22201b" stroke-width="2.5"/>
+
+  <circle cx="224" cy="112" r="16" fill="#ffffff" stroke="#22201b" stroke-width="2"/>
+  <text x="225" y="148" text-anchor="middle" font-size="14" fill="#22201b">注文</text>
+
+  <rect x="316" y="208" width="128" height="40" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="328.4" y="233" font-size="15" font-weight="700" fill="#22201b">在庫を確認</text>
+
+  <path d="M536,208 L556,228 L536,252 L512,228 z" fill="#ffffff" stroke="#22201b" stroke-width="2"/>
+  <path d="M524,220 L544,236 M544,220 L524,236" fill="none" stroke="#22201b" stroke-width="3"/>
+  <text x="542" y="196" font-size="14" fill="#22201b">在庫</text>
+
+  <rect x="624" y="300" width="128" height="68" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="637.2" y="325" font-size="15" font-weight="700" fill="#22201b">出荷する</text>
+  <text x="637.2" y="353" font-size="14" font-weight="400" fill="#22201b">送り状を発行</text>
+
+  <rect x="624" y="208" width="128" height="40" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="637.2" y="233" font-size="15" font-weight="700" fill="#22201b">欠品を連絡</text>
+
+  <circle cx="844" cy="112" r="16" fill="#ffffff" stroke="#22201b" stroke-width="5"/>
+  <text x="843" y="84" text-anchor="middle" font-size="14" fill="#22201b">受け取り</text>
+
+  <path d="M243,112 L310,112 L310,229 L316,229" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+
+  <path d="M443,229 L506,229 L512,229" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+
+  <path d="M534,250 L534,334 L625,334" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+  <rect x="560" y="324" width="44" height="24" rx="12" fill="#ffffff" stroke="#22201b" stroke-width="2"/>
+  <text x="580" y="341" text-anchor="middle" font-size="14" fill="#22201b">あり</text>
+
+  <path d="M556,229 L612,229 L625,229" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+  <rect x="564" y="216" width="44" height="24" rx="12" fill="#ffffff" stroke="#22201b" stroke-width="2"/>
+  <text x="584" y="233" text-anchor="middle" font-size="14" fill="#22201b">なし</text>
+
+  <path d="M752,334 L843,334 L843,130" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+
+  <path d="M752,229 L812,229 L812,112 L825,112" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+</svg>

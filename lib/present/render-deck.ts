@@ -1,9 +1,11 @@
 // A deck's slides as outlined SVGs, for `serve` (ADR 0056 D2, D5): the figures drawn as `pptx-deck` draws them, the slide's text wrapped
 // with the same measuring, everything placed by lib/deck-layout.ts and outlined with the project's font files (lib/font-metrics.ts).
 import {createHash} from 'node:crypto';
-import {chooseColumns, columnWidths, deckTexts, figureRooms, maxScale, planDeckLayout, roomMessage, smallTextWarning, type FigureFit, type TextWidth} from '../deck-layout.ts';
-import {autoColumns, fitOf, sharedColumns} from '../deck-spec.ts';
-import {drawColumnFigure, figureKey, hasSource, renderDeckFigure, type LoadedDeck} from '../deck-load.ts';
+import {chooseColumns, columnWidths, deckTexts, figurePartTypes, figureRooms, maxScale, planDeckLayout, roomMessage, smallTextWarning, type FigureFit, type TextWidth} from '../deck-layout.ts';
+import {autoColumns, columnFigurePath, figurePath, figureProblemErrors, fitOf, sharedColumns} from '../deck-spec-core.ts';
+import {figureKey, hasSource, type LoadedDeck} from '../deck-file.ts';
+import {drawColumnFigure, growColumnFigure, renderDeckFigure} from '../deck-render-figure.ts';
+import {figureMinPt} from '../pptx/deck-figure.ts';
 import {measureAll, splitAtoms, textWidth} from '../measure.ts';
 import {outlineFontFromFiles, textBox} from '../font-metrics.ts';
 import {minTextPt, placeShapes} from '../pptx/deck.ts';
@@ -47,6 +49,12 @@ interface DrawnFigure {svg: string; w: number; h: number; title: string; laidOut
  * a .ts figure is taken from it when its input (all but the notes), the project's settings and `fontStamp` are the same. A slide with a .ts
  * figure (its own or a column's) is always drawn (what it imports is not in the key). The cache keeps only this deck's slides afterwards.
  */
+/** What to say when the unsupported feature is one a WordArt option draws with (every preset works on slides; these two options do not). */
+const WORDART_HINT: Readonly<Record<string, string>> = {
+  'letter-spacing': ' (a WordArt with `spacing` is one: all WordArt presets work on slides, but not `spacing`)',
+  rotate: ' (a WordArt with `arc` is one: all WordArt presets work on slides, but not `arc`)',
+};
+
 export async function renderDeck(loaded: LoadedDeck, cfg: Config, opts: {fresh?: boolean; cache?: SlideCache; fontStamp?: string} = {}): Promise<RenderedDeck> {
   const {deck, sources} = loaded;
   const errors: string[] = [], warnings: string[] = [];
@@ -67,8 +75,9 @@ export async function renderDeck(loaded: LoadedDeck, cfg: Config, opts: {fresh?:
   const draw = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number): Promise<DrawnFigure | undefined | null> => {
     const source = sources.get(figureKey(i, j));
     if (spec === undefined && !source) return undefined;
-    const r = await renderDeckFigure(i, spec, source, cfg, fit === 'fill' && room ? {fresh: opts.fresh, column: j, fill: {box: room, cap: maxScale(fit)}} : {fresh: opts.fresh, column: j, columnPx});
+    const r = await renderDeckFigure(i, spec, source, cfg, {fresh: opts.fresh, column: j, ...(fit === 'fill' && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {})});
     if (!r.ok) { errors.push(...r.errors); return null; }
+    if (r.result.verdict.problems.length) { errors.push(...figureProblemErrors(j === undefined ? figurePath(i, null) : columnFigurePath(i, j, null), r.result.verdict.problems)); return null; }
     const lo = r.result.laidOut;
     return {svg: r.result.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: [...(r.fallback ? [r.fallback] : []), ...r.result.verdict.warnings]};
   };
@@ -78,16 +87,21 @@ export async function renderDeck(loaded: LoadedDeck, cfg: Config, opts: {fresh?:
     if (hit[i] || !s.columns || !autoColumns(deck, s)) return undefined;
     const columns = s.columns, failures: string[][] = [];
     const chosen = await chooseColumns({...s, columns}, width, maxScale(fitOf(deck, s)), async (j, w) => {
-      const d = await drawColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, w, opts.fresh);
+      const d = await drawColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, w, figureMinPt, opts.fresh);
       if (!d.ok && w === null && d.errors) failures[j] = d.errors;
       return d;
     });
     if (!chosen.ok) { errors.push(...failures.flat(), ...(failures.length ? [] : [`slides[${i}].columns: ${chosen.why}`])); return null; }
     shares[i] = chosen.shares;
-    return chosen.figures.map(f => {
-      if (!f) return undefined;
-      const lo = f.value.laidOut;
-      return {svg: f.value.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: f.value.verdict.warnings};
+    const bad = chosen.figures.flatMap((f, j) => f ? figureProblemErrors(columnFigurePath(i, j, null), f.value.verdict.problems) : []);
+    if (bad.length) { errors.push(...bad); return null; }
+    // ADR 0085 D2: each column's figure drawn again with larger labels where its room (now the shares are chosen) makes that worthwhile
+    const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
+    const results = await Promise.all(chosen.figures.map((f, j) => f ? growColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, room.columns[j] ?? null, maxScale(fitOf(deck, s)), opts.fresh) : undefined));
+    return results.map(r => {
+      if (!r) return undefined;
+      const lo = r.laidOut;
+      return {svg: r.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: r.verdict.warnings};
     });
   }));
   const shared = deck.slides.map((s, i) => ({...s, columns: s.columns && sharedColumns(s.columns, shares[i])}));
@@ -103,9 +117,9 @@ export async function renderDeck(loaded: LoadedDeck, cfg: Config, opts: {fresh?:
   const box = (t: string, family: Parameters<typeof textBox>[1], size: number, weight: number) => textBox(t, family, size, weight, cfg.fonts);
   const pptxFonts = fontsOf(undefined);
   /** The smallest text of a figure scaled by k, counted as the .pptx counts it (ADR 0056 D2: the same warning on both). */
-  const smallText = (f: DrawnFigure, k: number): string | null => {
+  const smallText = (f: DrawnFigure, k: number, sourceLines: number, spec: unknown, column = false): string | null => {
     const plan = planSlide(f.laidOut, pptxFonts), inner = /<\/p:grpSpPr>([\s\S]*)<\/p:spTree>/.exec(plan.xml)?.[1] ?? '';
-    return smallTextWarning({scale: k, minTextPt: minTextPt(placeShapes(inner, k, 0, 0))});
+    return smallTextWarning({scale: k, minTextPt: minTextPt(placeShapes(inner, k, 0, 0)), sourceLines, parts: figurePartTypes(spec), column});
   };
   const slides = shared.map((s, i): RenderedSlide | null => {
     const here = `slides[${i}]`;
@@ -116,16 +130,17 @@ export async function renderDeck(loaded: LoadedDeck, cfg: Config, opts: {fresh?:
     const said: {at: string; text: string}[] = [...(f?.warnings ?? []).map(text => ({at: '.figure', text})),
       ...cols.flatMap((c, j) => (c?.warnings ?? []).map(text => ({at: `.columns[${j}].figure`, text})))];
     const layout = planDeckLayout(s, f, width, s.columns?.map((c, j) => ({caption: c.caption, text: c.text, width: c.width, figure: cols[j] ?? undefined})), s.columnScale, fitOf(deck, s));
+    if (layout.sourceError) { errors.push(`${here}.source: ${layout.sourceError}`); return null; }
     if (layout.noRoom) { errors.push(`${here}: ${roomMessage(f !== undefined || cols.some(Boolean), s.layout === 'cover')}`); return null; }
     const crowded = layout.columns.flatMap((c, j) => c.noRoom ? [s.columns?.[j]?.text !== undefined
       ? `${here}.columns[${j}].text: the text does not fit the column: shorten it, or give the column a larger width`
       : `${here}.columns[${j}]: the heading, lead, callouts and source leave the column's figure no room: shorten them, or split the slide`] : []);
     if (crowded.length) { errors.push(...crowded); return null; }
-    if (f && layout.figure) { const w = smallText(f, layout.figure.k); if (w) said.push({at: '.figure', text: w}); }
-    layout.columns.forEach((c, j) => { const cf = cols[j]; if (cf && c.figure) { const w = smallText(cf, c.figure.k); if (w) said.push({at: `.columns[${j}].figure`, text: w}); } });
+    if (f && layout.figure) { const w = smallText(f, layout.figure.k, layout.sourceLines, s.figure); if (w) said.push({at: '.figure', text: w}); }
+    layout.columns.forEach((c, j) => { const cf = cols[j]; if (cf && c.figure) { const w = smallText(cf, c.figure.k, layout.sourceLines, s.columns?.[j]?.figure, true); if (w) said.push({at: `.columns[${j}].figure`, text: w}); } });
     const out = slideSvg(layout, f ? {svg: f.svg} : undefined, font, box, cols.map(c => c ? {svg: c.svg} : undefined));
     for (const m of out.missing) errors.push(`${here}: no font has a glyph for 「${m.char}」 (in 「${m.text}」): name a font that has it in .svg-diagram.json "fonts"`);
-    for (const u of out.unsupported) errors.push(`${here}: text drawn with ${u} cannot be outlined, so the slide would lose it: take it out of the figure`);
+    for (const u of out.unsupported) errors.push(`${here}: text drawn with ${u} cannot be outlined, so the slide would lose it: take it out of the figure${WORDART_HINT[u] ?? ''}`);
     if (out.liveEmoji.length) said.push({at: '', text: `emoji ${[...new Set(out.liveEmoji)].join(' ')} are left to the viewer's emoji font (no outline for them), so their width may differ from the measured one`});
     const allowed = checkSlideSvg(out.svg);
     if (!allowed.ok) for (const p of allowed.problems) errors.push(`${here}: the slide SVG has ${p.what} (${p.where})`);

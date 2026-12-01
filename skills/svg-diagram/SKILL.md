@@ -53,15 +53,20 @@ SVG は生成物としてコミットし、Markdown からはそれを参照す�
 | `diagram({theme, title, sourceLine})` | 図の入れ物。`.add(...)` に部品を並べる。`sourceLine` は出典行 |
 | `caption(text, {bold, tone: 'text'})` | 図の見出し・一言。ほぼ全部の図の 1 行目 |
 | `box({title, body, icon, tone, id})` | 箱。`tone`: plain / accent / new / changed / removed / muted / danger（`solid`、`solid-danger` は強調） |
-| `row([a, b], {cols})` | 横並び。`cols: [6, 6]`（12 列）。子は `box` / `group` / `caption` / `banner` ほか |
+| `row([a, b], {cols})` | 横並び。`cols: [6, 6]`（12 列）。子は `box` / `group` / `caption` / `banner` ほか。子の `span` / `col` は `cols` のある行だけ（無いと throw） |
+| `areas(template, cells, {cols, gap})` | 名前の領域で置く（CSS の grid-template-areas）。行をまたいで列をそろえるときは `span` / `col` を数えずにこれ。名前が id になる（`references/freeform.md`） |
 | `group(children, {title, tone})` | ラベル付きの枠。入れ子可 |
 | `connect(a.right, b.left, {label, route})` | 矢印。`a` は `const a = box({id: 'a'})` のハンドル（id を打ち直さない） |
+| `branch(a.right, [{to: 'b:left', label}, …])` | 1 つから複数へ扇形に出る矢印（既定は `route: 'elbow'`）。`connect` を並べて書かない |
+| `connect(a.right, 'c1:left', {via: {to: 'group'}})` | group の中の箱への矢印を、group の枠で止める（`references/freeform.md`「枠で止める: via」） |
+| spec の `board`（deck.json・MCP の JSON） | JSON で自由な図を描くなら `board`。型のある部品が合えばそちらを先に。`areas` と `nodes`（`kind`: box / group / caption）と `links`（辺は位置から決まる。`via` も書ける）。README「JSON で自由な図を描く」 |
 | `steps([{title, body, icon}], {numbered: true, highlight: 2})` | 日付のない順序だけの出来事。番号バッジと矢印つき |
-| `table(columns, rows, {title})` / `cell(text, {mark})` | 見出し付き表。`mark: 'ok' / 'mid' / 'ng' / 'best'` で ○△×◎ |
+| `table(columns, rows, {title})` / `cell(text, {mark})` | 見出し付き表（列の幅は `flex` 1〜12 の比）。`mark: 'ok' / 'mid' / 'ng' / 'best'` で ○△×◎ |
 | `banner({text, tone})` | 帯（章の見出しや結論の 1 行） |
 | `versus(left, right, {shared})` | 左右の対比。各側は `{title, children, tone, id}` |
 | `stat(value, label, {source, confidence})` | 大きな数字。数字の出典は `source` / `confidence` |
 | `spacer(h)` | 縦の余白 |
+| `chevron(steps, {rows, perRow})` | 横の矢羽根が多いとき（16:9 のスライドに 7 つ以上など）の折り返し。`rows: 2`（段数）か `perRow: 4`（1 段の数）。`rows: 'auto'` は文字が折れない最少の段数。段の間に続きの矢印がつく。縦・`loopBack` とは併用不可。`rows` と `perRow` も同時に書けない |
 | `focus`（項目を持つ図の option） | 図の中の「今ここ」: `mindmap(root, {focus: 'id'})` / `stateDiagram(..., {focus: 'id'})` / `chevron(steps, {focus: 2})`。その項目を塗り、関係する項目を強調色、ほかを薄くする。`spotlight` は図全体が単位（README「図の中の「今ここ」」） |
 
 接続線・凡例・トーンの使い分けなどは、README の該当節。`raw()` で SVG を手書きする前に、まず部品を探す。
@@ -72,17 +77,18 @@ SVG は生成物としてコミットし、Markdown からはそれを参照す�
 - 12 列の行: `row([a, b], {cols: [6, 6]})`（`col:` を手で数えない）。`row([a, b, c], {cols: 12})` のように子に `span` を書かなければ、12/n 列ずつの等分（3 個なら 4+4+4）。
 - `row()` の子は `box()` / `group()` のほか `caption()` / `banner()` なども可（枠なし `group()` に自動で包まれる）。`versus()` の `children` は配列（縦積み）、`direction: 'row'` で横並び。共通部への接続線は垂直（矢頭なしは `connectArrow: 'none'`）。
 - 折り返しは文節単位（既定 `wrap: 'phrase'`）: カタカナ・漢字の連続は割れない。1 文字ずつ折りたいときだけ `diagram({wrap: 'char'})`。別の行の N 列目への矢印は、`row({id: 'top'})` の `top.col(5).top`。
-- 枠付きの `group` を `row` に並べて高さがそろうと、低いほうの中身は余りの中で縦中央に寄る。`group({valign: 'top'})` で上詰め、`'stretch'` で箱 1 つが余りを埋める（余りが 16px 未満なら動かない）。
+- 枠付きの `group` を `row` に並べて高さがそろうと、低いほうの中身は余りの中で縦中央に寄る。`group({valign: 'top'})` で上詰め、`'stretch'` で箱 1 つが余りを埋める（余りが 16px 未満なら動かない）。枠なしの `group({frame: false})` は既定が上詰めで、`valign` を書いたときだけ動く。
 - 接続線: `diagram({connectDefaults: {chip: true, route: 'elbow'}})` と `d.connect(from, to, {label})`。
 - 部品の組み合わせ: `styled(box, {tone: 'muted'})`（コンストラクタの既定。options が最後の帯は `styled(group, {tone: 'accent'}, {at: 1})`）、`diagram({transform: when(isType('box'), {tone: 'accent'})})`（条件で見た目だけ書き換え。`within('group')` で入れ子も指定）。
 - ワイヤーフレームの外枠: `diagram({wireframeDefaults: {appbar: {title, nav}}})` と、画面ごとの `shell: {active: '在庫'}`。
 - 状態の一覧: `stateRow('在庫カード', stock, {通常: {}, 読み込み中: 'loading', 空: {na: '理由'}})`。
-- 表の記号セル: `cell('通る', {mark: 'ok' | 'mid' | 'ng' | 'best'})`。座標平面（軸・点・寸法線）は `plane()`。点ラベルは `labelAt` を省くと寸法線・補助線・他ラベルを避けて自動で置く。軸の `categories: [...]` でレーン名を目盛りにできる（`max` は個数 + 1）。木・マインドマップのノードに任意の band を使うには `{label, band: chevron([...]), w}`（`examples/tree-band-nodes.ts`）。親の band の中の段から線を出すには子に `from: 'id'`（漏斗。`examples/tree-band-funnel.ts`）、木の線を消すには `edges: false`。Wardley Map は `plane({stages: [...]})` と点の `evolves: {to}`（`examples/wardley-map.ts`）。サービスブループリントは `swimlane` のレーン（物的証拠・顧客の行動・表の業務・裏の業務・支援システム）に `boundaries: [{between: [上, 下], label}]` で相互作用線・可視線・内部相互作用線を引く（`examples/service-blueprint.ts`）。`raw()` で SVG を手書きする前に、これらを探す。
+- 表の記号セル: `cell('通る', {mark: 'ok' | 'mid' | 'ng' | 'best'})`。座標平面（軸・点・寸法線）は `plane()`。点ラベルは `labelAt` を省くと寸法線・補助線・他ラベルを避けて自動で置く。軸の `categories: [...]` でレーン名を目盛りにできる（`max` は個数 + 1）。木・マインドマップのノードに任意の band を使うには `{label, band: chevron([...]), w}`（`examples/tree-band-nodes.ts`）。親の band の中の段から線を出すには子に `from: 'id'`（漏斗。`examples/tree-band-funnel.ts`）、木の線を消すには `edges: false`。Wardley Map は `plane({stages: [...]})` と点の `evolves: {to}`（`examples/wardley-map.ts`）。サービスブループリントは `swimlane` のレーン（物的証拠・顧客の行動・表の業務・裏の業務・支援システム）に `boundaries: [{between: [上, 下], label}]` で相互作用線・可視線・内部相互作用線を引く（`examples/service-blueprint.ts`）。`swimlane` は `cols` を付けない（列を自分で決める）図でも、手順に `kind: 'start' | 'end' | 'xor' | 'and' | 'or'` を書いて円・ひし形を置ける（`examples/swimlane-kind-explicit.ts`）。`raw()` で SVG を手書きする前に、これらを探す。
 
 ## 領域別の案内（その図を作るときに開く。入口からは 1 段）
 
 | 作りたい・直したい図 | 開くファイル |
 |---|---|
+| 型の部品を使わず、箱と線で描く図（`row` / `areas` / `group` / `connect` / `branch` / `via` の並べ方・揃え方・つなぎ方） | `references/freeform.md` |
 | 組織図・マインドマップ・状態遷移図・ガント・クラス図・BPMN・数値の時間軸・`tree` などの自動配置、幅に収まらない・折れが多い | `references/auto-layout.md` |
 | TOC（因果ツリー・現状/未来現実/前提条件/移行ツリー・クラウド）、故障の木・なぜなぜ分析の木・ボウタイ図、戻り矢印の交差の見せ方（`hop`） | `references/toc.md` |
 | QC 七つ道具・新 QC 七つ道具（パレート・ヒストグラム・散布図・管理図・親和図・連関図・PDPC・アロー・ダイヤグラム） | `references/qc.md` |
@@ -95,6 +101,7 @@ SVG は生成物としてコミットし、Markdown からはそれを参照す�
 | ワイヤーフレーム・画面遷移図・画面仕様（`wireframe` / `screens` / `stateMatrix`） | `references/wireframe.md` |
 | 免疫マップ（Immunity to Change）の面談を図にする（マップ・検証の表・自己調整のループ・蒸発雲。専用部品は無い） | `references/immunity.md` |
 | 絵記号（アイコン）を入れる | `references/icons.md` |
+| 穴(空欄)のあるマンガ(`comic()`。台詞のテンプレートと、コマ・ふきだしの置き方)、チャット画面(`chat()`) | `references/comic.md` |
 | クラウド・ネットワークの構成図（`node` / `group` / VPC） | `references/cloud.md` |
 | ビルド・検査・目視・文書との整合・渡し方の細かい指定、`draft` / `appearance` / `canvas` の最小文字など | `references/workflow.md` |
 

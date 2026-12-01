@@ -24,22 +24,28 @@ export * from './math.ts';
 export * from './bars.ts';
 export * from './timeline.ts';
 export * from './diagrams.ts';
+export * from './comic.ts';
+export * from './chat.ts';
 export * from './image.ts';
 export * from './sequence-table-swimlane.ts';
 export * from './wireframe.ts';
 export * from './wireframe-nodes.ts';
 export * from './verdicts.ts';
 export * from './project.ts';
+export * from './inventory.ts';
 import type {ChartBand, LaidOutChart} from '../charts.ts';
 import type {FlowShapeBand, LaidOutFlowShape} from '../flow-shapes.ts';
 import type {LaidOutWordArt, WordArtBand} from '../wordart.ts';
 import type {LaidOutQuadrant, QuadrantBand} from '../quadrant.ts';
 import type {BarsBand, LaidOutBars} from './bars.ts';
-import type {ConnectBand, GridBand, GroupBand, GroupRowBand, LaidOutConnect, LaidOutGrid, LaidOutGroup, LaidOutLegend, LaidOutRaw, LaidOutRow, LegendBand, RawBand, RowBand, SpacerBand, StatusBand, LaidOutStatus} from './containers.ts';
+import type {AreasBand, ConnectBand, GridBand, GroupBand, GroupRowBand, LaidOutConnect, LaidOutGrid, LaidOutGroup, LaidOutLegend, LaidOutRaw, LaidOutRow, LegendBand, RawBand, RowBand, SpacerBand, StatusBand, LaidOutStatus} from './containers.ts';
 import type {DiagramData, Dimmed, Roles} from './core.ts';
+import type {ComicBand, LaidOutComic} from './comic.ts';
+import type {ChatBand, LaidOutChat} from './chat.ts';
 import type {BowtieBand, LaidOutBowtie, BpmnBand, FtaBand, LaidOutFta, CauseBand, ClassesBand, CloudBand, LaidOutBpmn, LaidOutCause, LaidOutClasses, LaidOutCloud, LaidOutStates, LaidOutTree, StatesBand, TreeBand} from './diagrams.ts';
 import type {CurveBand, LaidOutCurve, LaidOutPlane, LaidOutPyramid, PlaneBand, PyramidBand} from './figures.ts';
 import type {ImageBand, LaidOutImage} from './image.ts';
+import type {ContentInventory} from './inventory.ts';
 import type {LaidOutMath, MathBand} from './math.ts';
 import type {DotsBand, LaidOutDots, LaidOutPeople, PeopleBand} from './people-dots.ts';
 import type {LaidOutSequence, LaidOutSwimlane, LaidOutTable, SequenceBand, SwimlaneBand, TableBand} from './sequence-table-swimlane.ts';
@@ -51,16 +57,17 @@ import type {LaidOutScreens, LaidOutWireframe, ScreensBand, WireframeBand} from 
 export type Band =
   | ChartBand
   | CaptionBand | BoxBand | BannerBand | GroupBand | LegendBand | SpacerBand | RawBand | StatusBand
-  | RowBand | GroupRowBand | GridBand | ConnectBand | PyramidBand | CurveBand | PlaneBand | BarsBand | PeopleBand | DotsBand | MathBand | TimelineBand | NumericTimelineBand | TreeBand | StatesBand | CauseBand | CloudBand | GanttBand | ClassesBand | BpmnBand | FtaBand | BowtieBand | ImageBand | QuadrantBand | FlowShapeBand | WordArtBand
+  | RowBand | GroupRowBand | GridBand | AreasBand | ConnectBand | PyramidBand | CurveBand | PlaneBand | BarsBand | PeopleBand | DotsBand | MathBand | TimelineBand | NumericTimelineBand | TreeBand | StatesBand | CauseBand | CloudBand | GanttBand | ClassesBand | BpmnBand | FtaBand | BowtieBand | ComicBand | ChatBand | ImageBand | QuadrantBand | FlowShapeBand | WordArtBand
   | SequenceBand | TableBand | SwimlaneBand | WireframeBand | ScreensBand;
 export type LaidOutBand = (
   | LaidOutChart
   | LaidOutCaption | LaidOutBox | LaidOutBanner | LaidOutGroup | LaidOutLegend | LaidOutRow | LaidOutGrid
-  | LaidOutRaw | LaidOutStatus | LaidOutPyramid | LaidOutCurve | LaidOutPlane | LaidOutBars | LaidOutImage | LaidOutPeople | LaidOutDots | LaidOutMath | LaidOutQuadrant | LaidOutFlowShape | LaidOutWordArt | LaidOutTimeline | LaidOutTree | LaidOutStates | LaidOutCause | LaidOutCloud | LaidOutGantt | LaidOutClasses | LaidOutBpmn | LaidOutFta | LaidOutBowtie | LaidOutSwimlane | LaidOutSequence | LaidOutTable
+  | LaidOutRaw | LaidOutStatus | LaidOutPyramid | LaidOutCurve | LaidOutPlane | LaidOutBars | LaidOutImage | LaidOutPeople | LaidOutDots | LaidOutMath | LaidOutQuadrant | LaidOutFlowShape | LaidOutWordArt | LaidOutTimeline | LaidOutTree | LaidOutStates | LaidOutCause | LaidOutCloud | LaidOutGantt | LaidOutClasses | LaidOutBpmn | LaidOutFta | LaidOutBowtie | LaidOutComic | LaidOutChat | LaidOutSwimlane | LaidOutSequence | LaidOutTable
   | LaidOutWireframe | LaidOutScreens) & Dimmed;
 /** layoutDiagram() output: the diagram data plus everything layout computed. */
 export interface LaidOutDiagram extends DiagramData {
   laidOut: LaidOutBand[];
+  inventory: ContentInventory;
   /** wrap: 'bunsetsu-soft' did not fit the figure, so it was laid out as 'phrase' (the rule wrap-fell-back says so). */
   wrapFellBack?: true;
   canvasHeight: number;

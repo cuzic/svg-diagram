@@ -1,13 +1,9 @@
 import {decimalsOf, exact, histogramBins, mean, niceUp, normalCount, paretoOrder, sd} from '../qc.ts';
-import {scatterOpts} from '../qc-plane.ts';
-import type {ScatterOpts, ScatterPoint} from '../qc-plane.ts';
 import {barSpan} from '../bars.ts';
 import {must} from '../must.ts';
 import {LABEL_ROLES} from '../tokens.ts';
 import type {BarDatum, BarsBand, BarsLine, BarsOpts} from '../types/bars.ts';
-import type {PlaneBand} from '../types/figures.ts';
 import type {AnchorsOf, Declares, HandleOf} from '../strict.ts';
-import {plane} from './figures.ts';
 import {assertTextRole, revealOf, scopeOpt, withAnchors, withHandle} from './shared.ts';
 
 /** The overlay options of bars(): reference lines, the cumulative line, the curve and the edge labels. */
@@ -76,7 +72,8 @@ export function bars(data: readonly BarDatum[], opts: BarsOpts = {}): BarsBand {
   if (opts.barRatio !== undefined && !(opts.barRatio > 0 && opts.barRatio <= 1)) throw new Error(`bars(): barRatio must be a number > 0 and <= 1 (got ${opts.barRatio})`);
   if (opts.barRatio !== undefined && opts.stack) throw new Error('bars(): barRatio does not apply to stack');
   const stack = !!opts.stack;
-  const overlay = (['lines', 'vlines', 'curve', 'cumulative', 'edges'] as const).filter(k => opts[k] !== undefined);
+  // `lines` also works on horizontal bars (vertical lines at a value); the other overlays need vertical bars
+  const overlay = (['lines', 'vlines', 'curve', 'cumulative', 'edges'] as const).filter(k => opts[k] !== undefined && !(k === 'lines' && opts.dir !== 'v' && !stack));
   if (overlay.length && (opts.dir !== 'v' || stack)) throw new Error(`bars(): ${overlay.join(' / ')} need vertical bars that are not stacked (dir: 'v')`);
   const extent = stack ? data.reduce((n, d) => n + barSpan(d).hi, 0) : Math.max(...data.map(d => barSpan(d).hi));
   const max = opts.max ?? extent;
@@ -186,13 +183,3 @@ function labelEvery(texts: string[]): number {
 }
 /** The top of a count axis: the next multiple of a round step above the largest value. */
 const niceMax = (v: number): number => { const step = niceUp(v / 5); return Math.max(step, Math.ceil(v / step - 1e-9) * step); };
-/**
- * A scatter diagram (散布図): the axes fit the data, each stratum (`group`) has its own colour and shape, and `regression: true` draws
- * the least-squares line with the correlation coefficient r.
- *   scatter([{x: 20, y: 3.1}, {x: 25, y: 3.8}, ...], {x: '温度 (℃)', y: '不良率 (%)', regression: true})
- */
-export function scatter<const Id extends string = never>(points: readonly ScatterPoint[], opts: ScatterOpts & {id?: Id}): PlaneBand & Declares<Id> & HandleOf<Id>;
-export function scatter(points: readonly ScatterPoint[], opts: ScatterOpts): PlaneBand {
-  if (!opts?.x || !opts?.y) throw new Error("scatter(points, {x, y}) needs the axes' names: {x: '温度', y: '不良率'}");
-  return plane(scatterOpts(points, opts)) as PlaneBand;
-}

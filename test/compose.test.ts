@@ -90,7 +90,7 @@ test('rewrite: a band placed in two spots stays one band; a rule sees the patche
   const out = rewrite([group([shared]), group([shared])], when(isType('box'), {tone: 'accent'})) as ReturnType<typeof group>[];
   assert.equal(out[0]?.children[0], out[1]?.children[0]);
   let seenTone = '';
-  rewrite([group([box({title: 'y'})])], (b, path) => { if (b.type === 'group') return {tone: 'accent'}; seenTone = (path[0] as ReturnType<typeof group>).tone; return undefined; });
+  rewrite([group([box({title: 'y'})])], (b, path) => { if (b.type === 'group') return {tone: 'accent'}; seenTone = (path[0] as ReturnType<typeof group>).tone ?? ''; return undefined; });
   assert.equal(seenTone, 'accent');
 });
 test('styled: a constructor whose first argument is not the options is refused', () => {

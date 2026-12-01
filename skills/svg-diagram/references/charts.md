@@ -12,7 +12,8 @@
 | 折れ線・戦略キャンバス・バーンダウン | `lines(series, {x, y, target, annotate})` / `strategyCanvas(factors, series)` / `burndown({total, days, actual})` / `burnup({scope, days, done})` | 系列名は線の右端。`ideal: true` が計画線 |
 | 積み上げ・100%・マリメッコ | `stackedBars(columns, {percent})` / `mekko(columns)` | `{label, parts: [{label, value}]}`。マリメッコは幅が合計、高さが構成比 |
 | ツリーマップ | `treemap(tree)` | 葉 `{label, value}`、グループ `{label, children}` |
-| サンキー | `sankey(nodes, links)` | ノード（文字列か `{id, label}`）と `{from, to, value}`。層・並び・太さは自動 |
+| サンキー | `sankey(nodes, links)` | ノード（文字列か `{id, label}`）と `{from, to, value}`。層・並び・太さは自動。`values: false` でノードとリボンの数字を出さない（形だけ見せる）（リボンの数字も止まる。値は図に題名があるとき `<desc>` に入る。題名がないと警告） |
+| フォレストプロット | `forest(rows, {scale, ref, valueHeader, axisLabel, favours})` | `{label, estimate, low, high, weight?, id?}`・`{heading}`・`{…, summary: true}`（統合のひし形）。既定は対数目盛・基準 1。差は `scale: 'linear', ref: 0`。区間が `domain` を出ると矢じりで切る。spec は `type: 'forest'`（`rows`）。点推定や基準の線が要るなら `rangeBars` でなくこれ |
 | トルネード | `tornado(items, {base})` | `{label, low, high}`（その入力が低い・高いときの結果）。幅の大きい順 |
 | 回帰・残差 | `regplot({x, y, group}, {order, stats, lowess})` / `residplot({x, y})` | 生の値。直線（`order: 2` で曲線）と 95% 信頼帯、R² は自動。`lowess: true` は局所回帰の曲線 |
 | パネル分割 | `...facet({名前: 値}, (名前, 値, _i, axes) => 図(値, {...axes}), {cols, share})` | 軸は既定で全パネル共通（`axes` を図の opts に展開）。`share: 'none'` で個別 |
@@ -23,7 +24,7 @@
 | バブル | `bubble(points, {x, y, sizeTitle, sizeUnit})` | `{label, x, y, size}`。円の**面積**が `size`。`x.line` / `y.line` は境目の破線。軸は円がはみ出さないよう自動で広がる |
 | バタフライ | `butterfly(rows, {leftLabel, rightLabel, unit})` | `{label, left, right}`。中央の名前をはさんで左右に同じ目盛りの棒 |
 | コンボ（棒 + 折れ線） | `combo(categories, series, {y, y2})` | `{label, type: 'bar'｜'line', values}`。折れ線は既定で右軸（`y2`）。`null` は欠測 |
-| 比較表（○△× と理由） | `compare(rows, cols, cells, {corner})` | セルは `[マーク, 理由]`（マークは ◎ ○ △ × か best / ok / mid / ng）、`null` は未評価。マークはセル左の中央に置き、理由との間を破線で区切る |
+| 比較表（○△× と理由） | `compare(rows, cols, cells, {corner})` | セルは `[マーク, 理由]`（マークは ◎ ○ △ × か best / ok / mid / ng）、`null` は未評価。マークはセル左の中央に置き、理由との間を破線で区切る。印のいらないセルは `['-', 理由]`（理由だけを幅いっぱいに書く）。推奨の列は `highlight: [列名]`（枠と塗り、`highlightLabel` の札つき。札は `推奨` が既定で 6 字まで） |
 | ハーベイボール | `harvey(rows, cols, values, {highlight})` | 値は 0〜4（四分円の数）、`null` は未評価。`[3, '理由']` で理由を併記できる。扇の形で示す |
 
 - どれも `id`（図全体）と、要素の `id` が `connect()` / `spotlight` の端点になり、`labelRole` で文字を大きくできる。`lines` 系は `plane` を返す。

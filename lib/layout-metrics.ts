@@ -1,24 +1,28 @@
 // Layout quality metrics (ADR 0014 D4): pure functions over the laid-out bands that count how well a figure is aligned and spaced.
-// They measure what is DRAWN (box / group edges go through the emitter's 4px snap, see emit-boxes.ts), return raw numbers with the thresholds
+// They measure what is DRAWN (box / group edges go through the emitter's 4px snap, snap4 in emit-common.ts), return raw numbers with the thresholds
 // they were judged against, and know nothing about severities or `accept` (lib/rules.ts layoutQualityRules does). Thresholds come from
 // principles - the 4px grid, the 24px line height (twice that is 48px), 40% - not from the examples.
 //
 // Only the bands a generator places by rule are measured (box / group frames, row and grid children, quadrant cells). Auto-placed bands
 // (layered diagrams, trees, mind maps) and hand-placed ones (raw, wireframe, plane) are left out: their gaps and offsets are the layout's own.
 
+import {at} from './finding-rules.ts';
 import {snap4} from './emit-common.ts';
+import {extentOf, figureLayoutMetrics, layoutFinding} from './figure-metrics.ts';
 import {must} from './must.ts';
 import type {Rect} from './types/core.ts';
-import type {LaidOutBand} from './types/index.ts';
-import type {FindingData} from './types/verdicts.ts';
+import type {LaidOutBand, LaidOutDiagram} from './types/index.ts';
+import type {Finding, FindingData, Issue} from './types/verdicts.ts';
 import type {LaidOutBox} from './types/text-bands.ts';
+
+export {contentBox} from './layout-fit-width.ts';
+export {FIGURE_NARROW_RATIO, FIGURE_OFFSET_PX} from './figure-metrics.ts';
 
 export type LayoutRule = 'layout-sibling-size' | 'layout-edge-misalign' | 'layout-gutter-uneven' | 'layout-unused-space' | 'layout-figure-offset' | 'layout-figure-narrow' | 'layout-align-mixed';
 
 /** One measured finding: the rule, a human message, and the numbers a machine reads (`--format json`). */
-export interface LayoutMetric {
+export interface LayoutMetric extends Issue {
   rule: LayoutRule;
-  message: string;
   data: FindingData;
 }
 
@@ -30,16 +34,13 @@ export const GUTTER_UNEVEN_PX = 2;
 /** Free room under a frame's content: two text lines (2 x 24px) and 40% of the frame. */
 export const UNUSED_MIN_PX = 48;
 export const UNUSED_MIN_RATIO = 0.4;
-/** Left and right margins of the whole figure that differ by this much or more (the figure sits to one side). */
-export const FIGURE_OFFSET_PX = 48;
-/** The content is narrower than this share of the figure width. */
-export const FIGURE_NARROW_RATIO = 0.5;
 /** Neighbours further apart than this (four grid steps: a bit over two default gaps) are not read as one row, nor as stacked neighbours. */
 const NEIGHBOUR_MAX_GAP = 64;
 /** The strip a stamp chip reserves under a frame's content: its 24px height + 6px gap (layout-util STAMP_H + STAMP_GAP). */
 const STAMP_STRIP = 30;
 
 interface Frame {
+  band: LaidOutBand;
   kind: 'box' | 'group' | 'cell';
   /** snapped, as drawn */
   x: number; y: number; w: number; h: number;
@@ -55,7 +56,7 @@ const right = (f: Rect): number => f.x + f.w;
 const bottom = (f: Rect): number => f.y + f.h;
 const near = (a: number, b: number): boolean => { const d = Math.abs(a - b); return d >= 1 && d <= GRID; };
 
-/** The rect the emitter draws: a box / group is `rect(snap4(x), snap4(y), snap4(x + w) - snap4(x), snap4(h))` (emit-boxes.ts); a quadrant cell snaps its bottom edge too (emit-tables.ts). */
+/** The rect the emitter draws: a box / group is `rect(snap4(x), snap4(y), snap4(x + w) - snap4(x), snap4(h))` (emit-box.ts / emit-group.ts); a quadrant cell snaps its bottom edge too (emit-quadrant.ts). */
 function snapped(r: Rect, cell = false): Rect {
   const x = snap4(r.x), y = snap4(r.y);
   return {x, y, w: snap4(r.x + r.w) - x, h: cell ? snap4(r.y + r.h) - y : snap4(r.h)};
@@ -82,17 +83,17 @@ function framesOf(laidOut: LaidOutBand[]): Frame[] {
   };
   const addBox = (b: LaidOutBox, unit: string | null): void => {
     if (b.frame === false || pics.some(p => inside(b, p))) return; // no frame is drawn / a picture's annotation
-    out.push({kind: 'box', ...snapped(b), name: `「${boxName(b)}」`, align: b.align, unit: unit ?? `p${parentOf(b)}:box`, design: `${b.flex ?? 1}/${b.span ?? 1}/${b.width ?? ''}`});
+    out.push({band: b, kind: 'box', ...snapped(b), name: `「${boxName(b)}」`, align: b.align, unit: unit ?? `p${parentOf(b)}:box`, design: `${b.flex ?? 1}/${b.span ?? 1}/${b.width ?? ''}`});
   };
   laidOut.forEach((b, i) => {
     if (b.type === 'box') addBox(b, null);
     else if (b.type === 'group') {
       if (b.frame === false || pics.some(p => inside(b, p))) return;
-      out.push({kind: 'group', ...snapped(b), name: b.id ? `group「${b.id}」` : 'group', unit: `p${parentOf(b)}:group`, design: ''});
+      out.push({band: b, kind: 'group', ...snapped(b), name: b.id ? `group「${b.id}」` : 'group', unit: `p${parentOf(b)}:group`, design: ''});
       groups.push({rect: b, id: i});
     } else if (b.type === 'row') b.children.forEach(c => addBox(c, b.children.length > 1 ? `row${i}` : null)); // a row of one is a grouprow's box
     else if (b.type === 'grid') b.children.forEach(c => addBox(c, `grid${i}`));
-    else if (b.type === 'quadrant') for (const c of b.cells) out.push({kind: 'cell', ...snapped(c, true), name: 'quadrant のマス', unit: `q${i}`, design: ''});
+    else if (b.type === 'quadrant') for (const c of b.cells) out.push({band: b, kind: 'cell', ...snapped(c, true), name: 'quadrant のマス', unit: `q${i}`, design: ''});
   });
   return out;
 }
@@ -123,7 +124,7 @@ function siblingSize(runs: Frame[][], out: LayoutMetric[]): void {
     // a run that mixes widths further apart than the grid is a flex / span design; only the 1..GRID px differences are the defect
     if (run.some(f => f.design !== first.design)) continue; // flex / span / width differ: not an equal division
     if (hi === lo || run.some(f => run.some(g => f.w !== g.w && !near(f.w, g.w)))) continue;
-    out.push({rule: 'layout-sibling-size', message: `横に並ぶ ${run.length} 枠（${where(first)}）の幅が ${ws.join(' / ')}px で、${hi - lo}px だけ揃っていない。等分したい行は cols か flex で幅の比を揃える`, data: {band: first.name, measured: hi - lo, threshold: GRID, fix: 'cols / flex で列の幅を揃える（列の区切りは 4px の格子に乗せる）'}});
+    out.push({...at(first.band, ...run.slice(1).map(f => f.band)), rule: 'layout-sibling-size', message: `横に並ぶ ${run.length} 枠（${where(first)}）の幅が ${ws.join(' / ')}px で、${hi - lo}px だけ揃っていない。等分したい行は cols か flex で幅の比を揃える`, data: {band: first.name, measured: hi - lo, threshold: GRID, fix: 'cols / flex で列の幅を揃える（列の区切りは 4px の格子に乗せる）'}});
   }
 }
 
@@ -133,13 +134,13 @@ function gutterUneven(runs: Frame[][], out: LayoutMetric[]): void {
     if (!first || run.length < 3) continue;
     const gaps = run.slice(1).map((f, i) => f.x - right(must(run[i]))), lo = Math.min(...gaps), hi = Math.max(...gaps);
     if (hi - lo < GUTTER_UNEVEN_PX) continue;
-    out.push({rule: 'layout-gutter-uneven', message: `横に並ぶ ${run.length} 枠（${where(first)}）の間隔が ${gaps.join(' / ')}px で、${hi - lo}px の差がある`, data: {band: first.name, measured: hi - lo, threshold: GUTTER_UNEVEN_PX, fix: gaps.every(v => v % GRID === 0) ? '同じ cols の格子に乗せて、間隔を共有する' : '間隔（gap）を 4px の倍数にする'}});
+    out.push({...at(first.band, ...run.slice(1).map(f => f.band)), rule: 'layout-gutter-uneven', message: `横に並ぶ ${run.length} 枠（${where(first)}）の間隔が ${gaps.join(' / ')}px で、${hi - lo}px の差がある`, data: {band: first.name, measured: hi - lo, threshold: GUTTER_UNEVEN_PX, fix: gaps.every(v => v % GRID === 0) ? '同じ cols の格子に乗せて、間隔を共有する' : '間隔（gap）を 4px の倍数にする'}});
   }
 }
 
 function edgeMisalign(frames: Frame[], out: LayoutMetric[]): void {
   const report = (a: Frame, b: Frame, edge: string, d: number): void => {
-    out.push({rule: 'layout-edge-misalign', message: `${a.name}（${where(a)}）と ${b.name}（${where(b)}）の${edge}が ${d}px ずれている（揃えるか、はっきり違えるか）`, data: {band: a.name, measured: d, threshold: GRID, fix: '同じ列・行の枠は、同じ座標から始める（cols の列に乗せる）'}});
+    out.push({...at(a.band, b.band), rule: 'layout-edge-misalign', message: `${a.name}（${where(a)}）と ${b.name}（${where(b)}）の${edge}が ${d}px ずれている（揃えるか、はっきり違えるか）`, data: {band: a.name, measured: d, threshold: GRID, fix: '同じ列・行の枠は、同じ座標から始める（cols の列に乗せる）'}});
   };
   for (const a of frames) for (const b of frames) {
     if (a === b || a.kind !== b.kind) continue; // a group and a box are not the same sort of edge
@@ -161,26 +162,12 @@ function textBottom(b: LaidOutBox): number {
   return b.y + (b.padY ?? 16) + low;
 }
 
-/** The rect a band covers, when it has one (a grid has no h of its own: its children carry it). */
-function extentOf(b: LaidOutBand): Rect | null {
-  const x = b as unknown as Partial<Rect> & {children?: Rect[]; labelBoxes?: Rect[]};
-  if (b.type === 'grid') return unionOf(b.children);
-  if (typeof x.x !== 'number' || typeof x.y !== 'number' || typeof x.w !== 'number' || typeof x.h !== 'number') return null;
-  const r: Rect = {x: x.x, y: x.y, w: x.w, h: x.h};
-  return x.labelBoxes?.length ? unionOf([r, ...x.labelBoxes]) : r;
-}
-function unionOf(rs: Rect[]): Rect | null {
-  if (!rs.length) return null;
-  const x0 = Math.min(...rs.map(r => r.x)), y0 = Math.min(...rs.map(r => r.y)), x1 = Math.max(...rs.map(right)), y1 = Math.max(...rs.map(bottom));
-  return {x: x0, y: y0, w: x1 - x0, h: y1 - y0};
-}
-
 function unusedSpace(laidOut: LaidOutBand[], out: LayoutMetric[]): void {
   const pics = backdrops(laidOut);
   const judge = (name: string, raw: Rect, contentBottom: number, stamped: boolean): void => {
-    const at = snapped(raw), h = at.h; // as drawn
-    const free = bottom(at) - Math.max(contentBottom, stamped ? bottom(at) - STAMP_STRIP : 0);
-    if (free >= UNUSED_MIN_PX && free >= UNUSED_MIN_RATIO * h) out.push({rule: 'layout-unused-space', message: `${name}（${where(at)}）の下に ${Math.round(free)}px（${Math.round(100 * free / h)}%）の空き。中身を縦に寄せるか、枠の高さを内容に合わせる`, data: {band: name, measured: Math.round(free), threshold: UNUSED_MIN_PX, fix: '行の高さを揃えた結果の空き: 兄弟と同じ量の内容にするか、枠を分ける'}});
+    const frame = snapped(raw), h = frame.h; // as drawn
+    const free = bottom(frame) - Math.max(contentBottom, stamped ? bottom(frame) - STAMP_STRIP : 0);
+    if (free >= UNUSED_MIN_PX && free >= UNUSED_MIN_RATIO * h) out.push({...at(raw), rule: 'layout-unused-space', message: `${name}（${where(frame)}）の下に ${Math.round(free)}px（${Math.round(100 * free / h)}%）の空き。中身を縦に寄せるか、枠の高さを内容に合わせる`, data: {band: name, measured: Math.round(free), threshold: UNUSED_MIN_PX, fix: '行の高さを揃えた結果の空き: 兄弟と同じ量の内容にするか、枠を分ける'}});
   };
   const judgeBox = (b: LaidOutBox): void => {
     // no frame drawn, no text (an icon only) or a picture's annotation: there is no content to measure the room against
@@ -199,50 +186,34 @@ function unusedSpace(laidOut: LaidOutBand[], out: LayoutMetric[]): void {
   });
 }
 
-/** Everything the figure shows, as one rect (labels of shapes included). Captions (titles and the source line), the status strip and legends are furniture, not the figure. */
-export function contentBox(laidOut: LaidOutBand[], tight = false): Rect | null {
-  return unionOf(laidOut.filter(b => b.type !== 'caption' && b.type !== 'legend' && b.type !== 'status').map(b => (tight ? drawnExtent(b) : undefined) ?? extentOf(b)).filter((r): r is Rect => r !== null));
-}
-
-/** What a flow shape (chevron, funnel, cycle, venn, concentric) actually draws: its circles, rects, polygons and texts, not the band's full-width rect. undefined for any other band. */
-function drawnExtent(b: LaidOutBand): Rect | null | undefined {
-  if (b.type !== 'chevron' && b.type !== 'funnel' && b.type !== 'cycle' && b.type !== 'venn' && b.type !== 'concentric' && b.type !== 'emblem' && b.type !== 'valueChain') return undefined;
-  const rs: Rect[] = [...b.texts];
-  for (const p of b.primitives) {
-    if (p.k === 'circle') rs.push({x: p.cx - p.r, y: p.cy - p.r, w: 2 * p.r, h: 2 * p.r});
-    else if (p.k === 'rect') rs.push({x: p.x, y: p.y, w: p.w, h: p.h});
-    else if (p.k === 'path' && p.box) rs.push(p.box); // a filled shape (an emblem's pill / cylinder ...); a line has no extent of its own
-    else if (p.k === 'polygon' && p.points.length) { const xs = p.points.map(q => q[0]), ys = p.points.map(q => q[1]); rs.push({x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys)}); }
-  }
-  return unionOf(rs);
-}
-
-function figureRules(laidOut: LaidOutBand[], width: number, out: LayoutMetric[]): void {
-  const box = contentBox(laidOut);
-  if (!box) return;
-  const left = box.x, rightMargin = width - right(box), off = Math.abs(left - rightMargin);
-  if (off >= FIGURE_OFFSET_PX) out.push({rule: 'layout-figure-offset', message: `内容の左の余白が ${Math.round(left)}px、右が ${Math.round(rightMargin)}px で、${Math.round(off)}px の差がある。図が左右どちらかに寄っている`, data: {measured: Math.round(off), threshold: FIGURE_OFFSET_PX, fix: '図の部品全体を中央に置く（row の justify: center、図形とラベルの外接で寄せる）'}});
-  if (box.w < FIGURE_NARROW_RATIO * width) out.push({rule: 'layout-figure-narrow', message: `内容の幅が ${Math.round(box.w)}px で、図の幅 ${width}px の ${Math.round(100 * box.w / width)}% しかない。diagram({width}) で内容に合わせて狭めると余白が減る`, data: {measured: Math.round(box.w), threshold: Math.round(FIGURE_NARROW_RATIO * width), fix: 'diagram({width}) を内容に合わせて小さくする'}});
-}
-
 function alignMixed(runs: Frame[][], out: LayoutMetric[]): void {
   for (const run of runs) {
     const first = run[0];
     const boxes = run.filter(f => f.kind === 'box' && f.align !== undefined), kinds = new Set(boxes.map(f => f.align)); // only an alignment the author set: a template's default is not a choice
     if (!first || boxes.length < 2 || kinds.size < 2) continue;
-    out.push({rule: 'layout-align-mixed', message: `横に並ぶ ${boxes.length} 枠（${where(first)}）で文字の揃え（${[...kinds].join(' / ')}）が混ざっている`, data: {band: first.name, measured: kinds.size, threshold: 1, fix: 'align を揃える（数字は中央、説明は左、などの意図があれば accept で許容する）'}});
+    out.push({...at(boxes[0]?.band, ...boxes.slice(1).map(f => f.band)), rule: 'layout-align-mixed', message: `横に並ぶ ${boxes.length} 枠（${where(first)}）で文字の揃え（${[...kinds].join(' / ')}）が混ざっている`, data: {band: first.name, measured: kinds.size, threshold: 1, fix: 'align を揃える（数字は中央、説明は左、などの意図があれば accept で許容する）'}});
   }
 }
 
-/** Every layout metric finding of a laid-out diagram. `width` is the figure width; `slideCanvas` skips the whole-figure rules (the canvas is fixed). */
-export function layoutMetrics(laidOut: LaidOutBand[], opts: {width: number; slideCanvas?: boolean}): LayoutMetric[] {
+function frameMetrics(laidOut: LaidOutBand[], beforeAlign?: (out: LayoutMetric[]) => void): LayoutMetric[] {
   const out: LayoutMetric[] = [];
   const frames = framesOf(laidOut), runs = runsOf(frames);
   siblingSize(runs, out);
   edgeMisalign(frames, out);
   gutterUneven(runs, out);
   unusedSpace(laidOut, out);
-  if (!opts.slideCanvas) figureRules(laidOut, opts.width, out);
+  beforeAlign?.(out);
   alignMixed(runs, out);
   return out;
 }
+
+/** Every layout metric finding of a laid-out diagram. */
+export function layoutMetrics(laidOut: LaidOutBand[], opts: {width: number; slideCanvas?: boolean}): LayoutMetric[] {
+  return frameMetrics(laidOut, opts.slideCanvas ? undefined : out => out.push(...figureLayoutMetrics(laidOut, opts.width)));
+}
+
+/** Frame measurements span bands and should run once even when several bands register them. */
+export function frameLayoutFindings({laidOut, layoutCheck}: LaidOutDiagram): Finding[] {
+  return frameMetrics(laidOut).map(metric => layoutFinding(metric, layoutCheck));
+}
+

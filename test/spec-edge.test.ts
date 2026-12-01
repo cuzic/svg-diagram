@@ -5,6 +5,7 @@ import path from 'node:path';
 import {build as bundle} from 'esbuild';
 import {closeMeasurer} from '../lib/dsl.ts';
 import {partCatalog} from '../lib/spec.ts';
+import {loadSpecPartsFor} from '../lib/spec-cli-parts.ts';
 import {TextEngineError, guardedEngine, renderSpecEdge, type OutlineFont} from '../lib/spec-edge.ts';
 import {JA_FONTS, realEngine} from './helpers/text-engine.ts';
 import {renderSpec, svgToPng} from '../lib/spec-render.ts';
@@ -90,7 +91,20 @@ test('what outlines would not reproduce is reported, whichever way it was writte
 
 test('what outlines would not reproduce is reported, not silently lost', () => {
   assert.deepEqual(outlineText(wrap('<text x="0" y="10" writing-mode="tb">A</text>'), fake, fakeBox).unsupported, ['writing-mode']);
-  assert.deepEqual(outlineText(wrap('<text x="0" y="10" stroke="#fff">A</text>'), fake, fakeBox).unsupported, ['stroke']);
+  // a stroke is not lost: it moves to the glyphs (WordArt outlines on slides); a stroke drawn first is a pass of its own, under every fill
+  const first = outlineText(wrap('<text x="0" y="10" stroke="#fff" stroke-width="2" paint-order="stroke">AB</text>'), fake, fakeBox);
+  assert.deepEqual(first.unsupported, []);
+  assert.match(first.svg, /<g stroke="#fff" stroke-width="[\d.]+" fill="none"><use[^>]*\/><use[^>]*\/><\/g><use/);
+  const normal = outlineText(wrap('<text x="0" y="10" stroke="#fff" stroke-width="2">A</text>'), fake, fakeBox);
+  assert.match(normal.svg, /<g stroke="#fff" stroke-width="[\d.]+"><use/);
+  assert.doesNotMatch(normal.svg, /paint-order/);
+  // a stroke inherited from a group does not reach the fills as a hairline in font units
+  const inherited = outlineText(wrap('<g stroke="#fff" stroke-width="8" paint-order="stroke"><text x="0" y="10" font-size="20">AB</text></g>'), fake, fakeBox);
+  assert.match(inherited.svg, /<g fill="black" stroke="none" role="img"/);
+  // a dash would be read in font units: still an error
+  assert.deepEqual(outlineText(wrap('<text x="0" y="10" stroke="#fff" stroke-dasharray="6,4">A</text>'), fake, fakeBox).unsupported, ['stroke-dasharray']);
+  assert.deepEqual(outlineText(wrap('<g stroke="#fff" stroke-dasharray="6,4"><text x="0" y="10">A</text></g>'), fake, fakeBox).unsupported, ['stroke-dasharray']);
+  assert.deepEqual(outlineText(wrap('<g stroke-dasharray="6,4"><text x="0" y="10">A</text></g>'), fake, fakeBox).unsupported, [], 'a dash with no stroke draws nothing');
 });
 
 // a real engine: HarfBuzz over the fonts the layout measures with
@@ -287,4 +301,94 @@ test('a canvas figure is drawn at the canvas width, with text grown to minText, 
   assert.ok(wide.height > doc.height, `text grows with minText: ${doc.height} -> ${wide.height}`);
   assert.ok(wide.height <= 1080);
   assert.deepEqual(wide.findings.filter(f => /doc-width|本文の表示幅/.test(f.message)), []);
+});
+
+test('the selected edge path matches outlining and rejects parts outside its registry', async () => {
+  const {renderSpecEdge: renderSelected} = await import('../lib/spec-selective-edge.ts');
+  const {tablePart} = await import('../lib/spec-parts/selective/table.ts');
+  const input = {...spec(tablePart.example), legend: false, desc: 'プランの比較'};
+  const engine = realEngine();
+  const options = {parts: [tablePart]};
+  const actual = await renderSelected(input, engine, options);
+  const legacy = await renderSpecEdge(input, engine);
+  assert.ok(actual.svg);
+  assert.equal(actual.svg, legacy.svg);
+  assert.deepEqual([actual.width, actual.height, actual.problems, actual.findings], [legacy.width, legacy.height, legacy.problems, legacy.findings]);
+  assert.deepEqual(xmlProblems(actual.svg), []);
+  assert.match(actual.svg, /<use href="#sd-glyph-/);
+  await assert.rejects(renderSelected(null, engine, {parts: []}), /supply at least one part/);
+  const failedEngine = {...engine, measure: () => { throw new Error('engine disconnected'); }};
+  await assert.rejects(renderSelected(input, failedEngine, options), TextEngineError);
+  const invalid = await renderSelected(spec({type: 'pyramid', layers: ['A']}), engine, options);
+  assert.equal(invalid.svg, null);
+  assert.ok(invalid.issues.length);
+  const tooTall = await renderSelected(input, engine, {...options, maxHeight: 1});
+  assert.match(tooTall.issues[0]?.message ?? '', /limit is 1px/);
+});
+
+test('the selected edge renderer preserves tall document diagnostics', async () => {
+  const {renderSpecEdge: renderSelected} = await import('../lib/spec-selective-edge.ts');
+  const {tablePart} = await import('../lib/spec-parts/selective/table.ts');
+  const rows = Array.from({length: 22}, (_, index) => [`Plan ${index}`, 'Check', 'Ready', 'Done']);
+  const input = {...spec({...tablePart.example, rows}), width: 480};
+  const engine = realEngine();
+  const legacy = await renderSpecEdge(input, engine);
+  assert.ok(legacy.findings.some(finding => finding.rule === 'aspect-tall'), JSON.stringify(legacy.issues));
+  const selected = await renderSelected(input, engine, {parts: [tablePart]});
+  assert.deepEqual(selected, legacy);
+});
+
+test('the selected edge renderer matches the legacy catalog results in finding order', async () => {
+  const {renderSpecEdge: renderSelected} = await import('../lib/spec-selective-edge.ts');
+  const {captionDefinition} = await import('../lib/bands/caption.ts');
+  const {autoLegend} = await import('../lib/bands/legend.ts');
+  const engine = realEngine();
+  const variants = [
+    {name: 'default', settings: {}},
+    {name: 'automatic legend and captions', settings: {legend: 'auto', showTitle: true, sourceLine: '出典: 例'}},
+    {name: 'English dark canvas', settings: {lang: 'en', appearance: 'dark', canvas: {width: 1280, height: 720}}},
+  ];
+  for (const {type, example} of partCatalog()) {
+    const base = spec(example);
+    const parts = await loadSpecPartsFor(base);
+    assert.ok(parts, type);
+    for (const {name, settings} of variants) {
+      const input = {...base, ...settings};
+      const label = `${type} (${name})`;
+      const legacy = await renderSpecEdge(input, engine);
+      const selected = await renderSelected(input, engine, {parts, captions: captionDefinition, autoLegend});
+      assert.deepEqual(selected, legacy, label);
+      assert.ok(legacy.svg, `${label} should draw an SVG`);
+    }
+  }
+});
+
+test('idPrefix and inline reach spec/edge; the outlined glyph ids are per figure; a bad prefix is an issue', async () => {
+  const {tablePart} = await import('../lib/spec-parts/selective/table.ts');
+  const input = {...spec(tablePart.example), legend: false};
+  const engine = realEngine();
+  const ids = (svg: string) => [...svg.matchAll(/\sid="([^"]+)"/g)].map(m => m[1] as string);
+  const r = await renderSpecEdge(input, engine, {idPrefix: 'e1-', inline: true});
+  assert.ok(r.svg);
+  assert.ok(ids(r.svg).some(i => i.startsWith('e1-sd-glyph-')));
+  assert.ok(ids(r.svg).every(i => i.startsWith('e1-')));
+  assert.match(r.svg, /<use href="#e1-sd-glyph-/);
+  assert.doesNotMatch(/<svg\b[^>]*>/.exec(r.svg)?.[0] ?? '', /\s(?:width|height)=/);
+  const bad = await renderSpecEdge(input, engine, {idPrefix: 'a.b'});
+  assert.equal(bad.ok, false);
+  assert.match(bad.issues[0]?.message ?? '', /idPrefix/);
+});
+
+test('spec/edge: label text that reads url(#id) stays as written, also as the outlined aria-label; a non-string idPrefix is an issue', async () => {
+  const {tablePart} = await import('../lib/spec-parts/selective/table.ts');
+  const engine = realEngine();
+  const input = {...spec(tablePart.example), title: 'see url(#svg-title) here', showTitle: true, legend: false};
+  const r = await renderSpecEdge(input, engine, {idPrefix: 'f1'});
+  assert.ok(r.svg);
+  assert.match(r.svg, /aria-label="see url\(#svg-title\) here"/);
+  assert.doesNotMatch(r.svg, /aria-label="[^"]*f1-/);
+  assert.match(r.svg, /id="f1-svg-title"/);
+  const bad = await renderSpecEdge(input, engine, {idPrefix: 5 as unknown as string});
+  assert.equal(bad.ok, false);
+  assert.match(bad.issues[0]?.message ?? '', /idPrefix/);
 });

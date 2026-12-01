@@ -13,6 +13,7 @@ import type {FontFamily, Roles, WidthOf, WrapEnv} from './types/core.ts';
 import type {LaidOutStates, StatesBand} from './types/diagrams.ts';
 
 import {must} from './must.ts';
+import {layoutLadder} from './ladder.ts';
 export const STATE_ICON = 24;
 const ICON_H = STATE_ICON + 4; // an icon above the label: its size and a gap
 const ARROW = 14, GAP = 28, DOT = 8, LOOP = 26, LOOP_W = 12, CHIP_PAD = 6, INIT = '\u0000init';
@@ -50,7 +51,7 @@ export function layoutStatesBand(band: StatesBand, x: number, y: number, w: numb
 }
 
 function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, heightBudget?: number): LaidOutStates | NoFit {
-  const S = roles.note, words = statesWords(band.flavor);
+  const S = roles.note, words = statesWords(band.flavor, band.arrange);
   const ids = new Set<string>();
   for (const s of band.states) {
     if (typeof s.id !== 'string' || !s.id || s.id === INIT) throw new Error(`${words.who}: every ${words.node} needs an id`);
@@ -59,6 +60,7 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
     ids.add(s.id);
   }
   for (const t of band.transitions) for (const e of [t.from, t.to]) if (!ids.has(e)) throw new Error(`${words.who}: ${words.edge} ${t.from} -> ${t.to} names unknown ${words.node} "${e}"`);
+  if (band.arrange === 'ladder') return layoutLadder(band, x, y, w, widthOf, roles, env);
   if (band.initial !== undefined && !ids.has(band.initial)) throw new Error(`${words.who}: initial names unknown ${words.node} "${band.initial}"`);
 
 
@@ -180,7 +182,9 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
     const cands: {p: Pt; cost: number}[] = runs.map(p => ({p, cost: -1}));
     for (let f = 0.05; f < 0.96; f += 0.05) for (const [ox, oy] of offs) { const q = at(f); cands.push({p: {x: q.x + ox, y: q.y + oy}, cost: Math.hypot(ox, oy) + Math.abs(f - 0.5) * 30}); }
     cands.sort((u, v) => u.cost - v.cost);
-    const c = must(cands.find(k => free(boxAt(k.p))) ?? cands[0]).p;
+    // none is clear (a crowded figure): the least bad one, a chip on another chip counting most, so two labels are never stacked while a spot beside a node or an arrow is left
+    const crowd = (k: {p: Pt}): number => { const bx = boxAt(k.p); return out.labels.filter(o => hit(bx, o)).length * 4 + out.nodes.filter(n => hit(bx, n)).length * 2 + (tip && hit(bx, tip) ? 2 : 0) + (onOther(bx) ? 1 : 0) + (bx.x < out.x || bx.x + bx.w > out.x + out.w ? 5 : 0); };
+    const c = must(cands.find(k => free(boxAt(k.p))) ?? cands.reduce((a, k) => (crowd(k) < crowd(a) ? k : a), must(cands[0]))).p;
     const b = boxAt(c);
     out.labels.push({text, ...b, tx: c.x, ty: b.y + S + 2, size: S, edge: own});
     out.labelBoxes.push({label: text, ...b});

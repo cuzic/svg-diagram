@@ -1,21 +1,14 @@
 import {textWidth} from './atoms.ts';
+import {wrapText} from './wrap.ts';
 import {partStep, TIMELINE_AXIS} from './parts.ts';
 import type {FontFamily, Roles, WidthOf} from './types/core.ts';
 import type {LaidOutTimeline, NumericTimelineBand, TimelineBand, TimelineTone} from './types/timeline.ts';
 
 import {must} from './must.ts';
-const FLAG_GAP = 6, STEM_MIN = 16, DOT = 8, TICK = 6, MAX_LEVELS = 5, MS_DAY = 86400000;
+import {fineTickSets, MS_DAY, ticksOf, timelineDay} from './calendar-axis.ts';
+export {ticksOf, timelineDay} from './calendar-axis.ts';
+const FLAG_GAP = 6, STEM_MIN = 16, DOT = 8, TICK = 6, MAX_LEVELS = 5;
 const TONE_COLOR: Record<TimelineTone, 'accent' | 'danger' | 'muted'> = {accent: 'accent', danger: 'danger', muted: 'muted'};
-
-/** 'YYYY' | 'YYYY-MM' | 'YYYY-MM-DD' -> days since the epoch (UTC; a year or month means its first day). Never reads the clock. */
-export function timelineDay(at: string, what: string): number {
-  const m = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(String(at));
-  if (!m) throw new Error(`timeline(): ${what} must be 'YYYY', 'YYYY-MM' or 'YYYY-MM-DD' (got ${JSON.stringify(at)})`);
-  const y = +must(m[1]), mo = m[2] ? +m[2] : 1, d = m[3] ? +m[3] : 1, t = Date.UTC(y, mo - 1, d);
-  const back = new Date(t);
-  if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== d) throw new Error(`timeline(): ${what} is not a real date (${at})`);
-  return t / MS_DAY;
-}
 
 /** "あと 1 年 3 か月" / "あと 45 日"; past the deadline: "期限を 2 か月 過ぎた". Whole months by calendar, days only under a month. */
 export function remainingText(from: string, to: string): string {
@@ -29,13 +22,38 @@ export function remainingText(from: string, to: string): string {
   return a < b ? `あと ${span}` : `期限を ${span} 過ぎた`;
 }
 
+/** Places flags one by one (in the given order), each at the first (left, level) that `fits` the flags placed so far: lefts outer, levels inner, as a greedy pass would.
+ *  When a flag fits nowhere, it backtracks into the flags placed before it (an earlier flag may take a higher level, so a later one finds room: the staggering).
+ *  Iterative (no call-stack depth); the step limit grows with the flag count, so a lane that fits greedily is always drawn. A greedy pass that succeeds gives the same result.
+ *  Returns undefined on success, else the flag it got stuck on deepest and whether the search gave up (limit) rather than finished (every level reset to -1). */
+export function stagger<F extends {left: number; level: number}>(order: F[], lefts: (f: F) => number[], fits: (f: F, k: number) => boolean, budget = 500000): {flag: F; gaveUp: boolean} | undefined {
+  const n = order.length, frames = order.map(f => ({f, c: lefts(f), t: 0})), limit = budget + 20 * n;
+  let steps = 0, deepest = 0, i = 0, gaveUp = false;
+  while (i >= 0 && i < n && !gaveUp) {
+    const fr = must(frames[i]);
+    let placed = false;
+    while (fr.t < fr.c.length * MAX_LEVELS) {
+      if (++steps > limit) { gaveUp = true; break; }
+      const t = fr.t++, left = fr.c[Math.floor(t / MAX_LEVELS)];
+      fr.f.left = must(left);
+      if (fits(fr.f, t % MAX_LEVELS)) { fr.f.level = t % MAX_LEVELS; placed = true; break; }
+    }
+    if (placed) { i++; deepest = Math.max(deepest, i); continue; }
+    fr.t = 0; fr.f.level = -1; i--;
+    if (i >= 0) must(frames[i]).f.level = -1;
+  }
+  if (i === n) return undefined;
+  for (const f of order) f.level = -1;
+  return {flag: must(order[Math.min(deepest, n - 1)]), gaveUp};
+}
+
 interface Flag {label: string; at: string; tone: TimelineTone; bold: boolean; x: number; w: number; left: number; level: number; big: boolean}
 
 /** The flags in drawing order: now, the deadline, the marks. Flags on the same day are one flag (one stem): labels joined with '・', the deadline's look wins. */
 const flagsOf = (band: TimelineBand): Omit<Flag, 'x' | 'w' | 'left' | 'level'>[] => {
   const all: Omit<Flag, 'x' | 'w' | 'left' | 'level'>[] = [
-    {label: band.now.label ?? '現在', at: band.now.at, tone: 'accent', bold: true, big: false},
-    {label: band.deadline.label, at: band.deadline.at, tone: 'danger', bold: true, big: true},
+    ...(band.now ? [{label: band.now.label ?? '現在', at: band.now.at, tone: 'accent' as const, bold: true, big: false}] : []),
+    ...(band.deadline ? [{label: band.deadline.label, at: band.deadline.at, tone: 'danger' as const, bold: true, big: true}] : []),
     ...(band.marks ?? []).map(m => ({label: m.label, at: m.at, tone: m.tone ?? 'muted', bold: false, big: false})),
   ];
   const out: typeof all = [];
@@ -49,47 +67,40 @@ const flagsOf = (band: TimelineBand): Omit<Flag, 'x' | 'w' | 'left' | 'level'>[]
   return out;
 };
 
-/** Ticks on the axis: a step of whole months (1, 3, 6, 12, 24, 60) that leaves at most ~8 of them; each tick is a month that is a multiple of the step. */
-export function ticksOf(from: number, to: number): {day: number; label: string}[] {
-  const a = new Date(from * MS_DAY), months = Math.max(1, (to - from) / 30.4375);
-  const step = [1, 3, 6, 12, 24, 60, 120].find(s => months / s <= 8) ?? 120;
-  const out: {day: number; label: string}[] = [];
-  let y = a.getUTCFullYear(), m = a.getUTCMonth();
-  for (let i = 0; i < 2000; i++) {
-    const day = Date.UTC(y, m, 1) / MS_DAY;
-    if (day > to) break;
-    const idx = step >= 12 ? y : y * 12 + m;
-    if (day >= from && (step >= 12 ? m === 0 && y % (step / 12) === 0 : idx % step === 0)) out.push({day, label: m === 0 ? `${y}` : `${y}/${m + 1}`});
-    if (++m > 11) { m = 0; y++; }
-  }
-  return out;
-}
-
 /** Every string a timeline draws, registered before its geometry is calculated. */
 export function timelineTexts(band: TimelineBand | NumericTimelineBand, roles: Roles): [string, number, number, FontFamily][] {
   if ('unit' in band) return numericTexts(band, roles);
   const S = roles.note, out: [string, number, number, FontFamily][] = [];
   for (const f of flagsOf(band)) out.push([f.label, S, 700, 'sans'], [f.at, S, 400, 'sans']);
-  const from = timelineDay(band.from, 'from'), to = timelineDay(band.to, 'to');
-  for (const t of ticksOf(from, to)) out.push([t.label, S, 400, 'sans']);
+  const {from, to} = axisOf(band);
+  for (const t of [...fineTickSets(from, to).flat(), ...ticksOf(from, to)]) out.push([t.label, S, 400, 'sans']);
   const r = remainingLabel(band);
   if (r) out.push([r, S, 700, 'sans']);
   return out;
 }
-const remainingLabel = (band: TimelineBand): string => band.remaining === false ? '' : band.remaining ?? remainingText(band.now.at, band.deadline.at);
+const remainingLabel = (band: TimelineBand): string => !band.now || !band.deadline || band.remaining === false ? '' : band.remaining ?? remainingText(band.now.at, band.deadline.at);
+
+/** The axis in days. A missing `from` / `to` is the earliest / latest item (now, deadline, marks), padded by 8% of the items' span (at least 3 days) so the end flags do not sit on the axis ends. */
+export function axisOf(band: TimelineBand): {from: number; to: number; label: string} {
+  const items = [band.now?.at, band.deadline?.at, ...(band.marks ?? []).map(m => m.at)].filter((a): a is string => a !== undefined).map(a => timelineDay(a, 'at'));
+  const lo = Math.min(...items), hi = Math.max(...items), pad = Math.max(3, Math.ceil((hi - lo) * 0.08));
+  const from = band.from === undefined ? lo - pad : timelineDay(band.from, 'from'), to = band.to === undefined ? hi + pad : timelineDay(band.to, 'to');
+  const iso = (d: number): string => new Date(d * MS_DAY).toISOString().slice(0, 10);
+  return {from, to, label: `${band.from ?? iso(from)} - ${band.to ?? iso(to)}`};
+}
 
 export function layoutTimeline(band: TimelineBand | NumericTimelineBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles): LaidOutTimeline {
   if ('unit' in band) return layoutNumeric(band, x, y, w, widthOf, roles);
   const S = roles.note, LH = Math.round(S * 20 / 14), FLAG_H = 2 * LH;
-  const from = timelineDay(band.from, 'from'), to = timelineDay(band.to, 'to');
+  const {from, to, label: axisLabel} = axisOf(band);
   const plotL = x + 12, plotR = x + w - 12;
   if (plotR - plotL < 200) throw new Error('timeline(): the figure is too narrow (200px of axis at least)');
   const px = (at: string, what: string): number => {
     const day = timelineDay(at, what);
-    if (day < from || day > to) throw new Error(`timeline(): ${what} (${at}) is outside the axis (${band.from} - ${band.to})`);
+    if (day < from || day > to) throw new Error(`timeline(): ${what} (${at}) is outside the axis (${axisLabel})`);
     return plotL + (day - from) / (to - from) * (plotR - plotL);
   };
-  const full = band.deadline.line === 'full', dlAt = px(band.deadline.at, 'deadline.at');
+  const full = band.deadline?.line === 'full', dlAt = band.deadline ? px(band.deadline.at, 'deadline.at') : 0;
   const flags: Flag[] = flagsOf(band).map(f => {
     const fx = px(f.at, 'at');
     const fw = Math.max(textWidth(widthOf, f.label, S, 700), textWidth(widthOf, f.at, S, 400)) + 8;
@@ -100,19 +111,16 @@ export function layoutTimeline(band: TimelineBand | NumericTimelineBand, x: numb
   const hits = (a: Flag, b: Flag): boolean => !(a.left + a.w + 6 <= b.left || b.left + b.w + 6 <= a.left);
   const inside = (f: Flag, at: number): boolean => at >= f.left - 4 && at <= f.left + f.w + 4;
   const clampLeft = (f: Flag, left: number): number => Math.min(Math.max(left, x), x + w - f.w);
-  for (const f of flags.toSorted((p, q) => q.x - p.x)) {
+  const order = flags.toSorted((p, q) => q.x - p.x);
+  const candidates = (f: Flag): number[] => {
     const isDl = full && f.big;
     // with a full deadline line no box may sit on it: the deadline's own label starts just right of it (or ends just left of it)
-    let lefts = isDl ? [clampLeft(f, f.x + 6), clampLeft(f, f.x - f.w - 6)] : [clampLeft(f, f.x - 4), f.left, clampLeft(f, f.x - f.w + 4)];
-    if (full) lefts = lefts.filter(l => isDl ? l + f.w <= f.x - 2 || l >= f.x + 2 : !(dlAt >= l - 4 && dlAt <= l + f.w + 4));
-    for (const left of lefts) {
-      for (let k = 0; k < MAX_LEVELS && f.level < 0; k++) {
-        f.left = left;
-        if (flags.every(o => o === f || o.level < 0 || (o.level === k ? !hits(f, o) : o.level < k ? !inside(o, f.x) : !inside(f, o.x)))) f.level = k;
-      }
-    }
-    if (f.level < 0) throw new Error(`timeline(): the labels near "${f.label}" do not fit above the axis; shorten them, drop a mark, or widen the figure`);
-  }
+    const lefts = isDl ? [clampLeft(f, f.x + 6), clampLeft(f, f.x - f.w - 6)] : [clampLeft(f, f.x - 4), f.left, clampLeft(f, f.x - f.w + 4)];
+    return full ? lefts.filter(l => isDl ? l + f.w <= f.x - 2 || l >= f.x + 2 : !(dlAt >= l - 4 && dlAt <= l + f.w + 4)) : lefts;
+  };
+  const cands = new Map(order.map(f => [f, candidates(f)]));
+  const stuck = stagger(order, f => must(cands.get(f)), (f, k) => flags.every(o => o === f || o.level < 0 || (o.level === k ? !hits(f, o) : o.level < k ? !inside(o, f.x) : !inside(f, o.x))));
+  if (stuck) throw new Error(stuck.gaveUp ? `timeline(): too many close labels near "${stuck.flag.label}" to arrange automatically (the search gave up); shorten them, drop a mark, or widen the figure` : `timeline(): the labels near "${stuck.flag.label}" do not fit above the axis, even staggered over ${MAX_LEVELS} rows; shorten them, drop a mark, or widen the figure`);
   const levels = Math.max(...flags.map(f => f.level)) + 1;
   const fillSpan = band.span === 'fill', tickDrop = fillSpan ? 4 : 0;
   const axisY = y + levels * (FLAG_H + FLAG_GAP) + STEM_MIN - FLAG_GAP;
@@ -133,14 +141,19 @@ export function layoutTimeline(band: TimelineBand | NumericTimelineBand, x: numb
     text(f.label, cx, boxTop + S + 1, 'middle', f.tone === 'muted' ? 'text' : f.tone, true, undefined, part);
     text(f.at, cx, boxTop + LH + S + 1, 'middle', 'muted', false, undefined, part);
   }
-  const nowX = px(band.now.at, 'now.at'), dlX = px(band.deadline.at, 'deadline.at');
-  out.span = {x1: Math.min(nowX, dlX), x2: Math.max(nowX, dlX), y: axisY, tone: nowX <= dlX ? 'accent' : 'danger', ...(fillSpan ? {fill: true} : {})};
+  const nowX = band.now ? px(band.now.at, 'now.at') : 0, dlX = dlAt;
+  if (band.now && band.deadline) out.span = {x1: Math.min(nowX, dlX), x2: Math.max(nowX, dlX), y: axisY, tone: nowX <= dlX ? 'accent' : 'danger', ...(fillSpan ? {fill: true} : {})};
   // tick labels: centred on their tick, kept inside the figure; a label the deadline line would cross moves to the line's side its tick is on
   // (and is left out, tick kept, if that lands on another label)
   const ty = axisY + TICK + S + 2 + tickDrop;
   const crosses = (left: number, tw: number): boolean => full && dlX >= left - 3 && dlX <= left + tw + 3;
   const placed: {label: string; left: number; tw: number; moved: boolean}[] = [];
-  for (const t of ticksOf(from, to)) {
+  // a short axis gets day-level ticks: the finest set whose labels sit apart at this width (else the month ticks, as ever)
+  const at = (t: {day: number; label: string}): {left: number; tw: number} => { const tw = textWidth(widthOf, t.label, S, 400); return {tw, left: Math.min(Math.max(plotL + (t.day - from) / (to - from) * (plotR - plotL) - tw / 2, x), x + w - tw)}; }; // as drawn below, end clamp included
+  const clash = (a: {left: number; tw: number}, b: {left: number; tw: number}): boolean => a.left < b.left + b.tw + 6 && b.left < a.left + a.tw + 6;
+  const apart = (set: {day: number; label: string}[]): boolean => set.every((t, i) => i === 0 || !clash(at(must(set[i - 1])), at(t)));
+  const ticks = fineTickSets(from, to).find(apart) ?? ticksOf(from, to);
+  for (const t of ticks) {
     const tx = plotL + (t.day - from) / (to - from) * (plotR - plotL);
     out.ticks.push({x: tx, y1: axisY, y2: axisY + TICK});
     const tw = textWidth(widthOf, t.label, S, 400);
@@ -148,14 +161,13 @@ export function layoutTimeline(band: TimelineBand | NumericTimelineBand, x: numb
     if (crosses(left, tw)) { left = tx >= dlX ? dlX + 6 : dlX - 6 - tw; moved = true; }
     placed.push({label: t.label, left, tw, moved});
   }
-  const clash = (a: {left: number; tw: number}, b: {left: number; tw: number}): boolean => a.left < b.left + b.tw + 6 && b.left < a.left + a.tw + 6;
   for (const p of placed) {
     if (p.moved && (p.left < x || p.left + p.tw > x + w || placed.some(o => o !== p && clash(p, o)))) continue;
     text(p.label, p.left, ty, 'start', 'muted', false, p.tw, TIMELINE_AXIS);
   }
   let bottom = axisY + TICK + S + 2 + 4 + tickDrop;
   const rem = remainingLabel(band);
-  if (rem) {
+  if (rem && out.span) {
     const by = bottom + 8;
     const part = partStep('remaining', 0, rem);
     if (out.span.x2 > out.span.x1) out.bracket = {x1: out.span.x1, x2: out.span.x2, y: by, tone: out.span.tone, part};
@@ -191,14 +203,18 @@ function numericTexts(band: NumericTimelineBand, roles: Roles): [string, number,
   for (const e of band.events ?? []) out.push([e.label, S, 700, 'sans'], [`${fmt(e.at)}${band.unit}`, S, 400, 'sans']);
   for (const sp of band.spans ?? []) { const l = spanLabel(sp, band.unit); if (l) out.push([l, S, sp.dim ? 700 : 400, 'sans']); }
   for (const l of band.lanes ?? []) out.push([l, S, 700, 'sans']);
-  for (const t of numericTicks(band.from, band.to, band.step, 40)) out.push([`${fmt(t)}${band.unit}`, S, 400, 'sans']);
+  // layout also sizes the auto step by the `to` label, which is no tick when `to` is off the step grid: measure it too
+  const ticks = new Set<number>([band.to, ...numericTicks(band.from, band.to, band.step, 40)]);
+  for (const t of ticks) out.push([`${fmt(t)}${band.unit}`, S, 400, 'sans']);
   return out;
 }
 
 function layoutNumeric(band: NumericTimelineBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles): LaidOutTimeline {
   const S = roles.note, LH = Math.round(S * 20 / 14), FLAG_H = 2 * LH, ROW_PAD = 8, BAR_H = 24, BAR_ROW = BAR_H + 8, DIM_ROW = LH + 10;
   const unit = band.unit, lanes: (string | undefined)[] = band.lanes?.length ? band.lanes : [undefined];
-  const laneW = band.lanes?.length ? Math.max(...band.lanes.map(l => textWidth(widthOf, l, S, 700))) + 12 : 0;
+  const laneCap = Math.max(60, Math.floor((w - 24) * 0.28)), laneLines = new Map<string, string[]>();
+  for (const l of band.lanes ?? []) laneLines.set(l, wrapText(l, {maxWidth: laneCap, atomWidth: a => widthOf(a, S, 700, 'sans'), mode: 'phrase'}));
+  const laneW = band.lanes?.length ? Math.max(...[...laneLines.values()].flat().map(l => textWidth(widthOf, l, S, 700))) + 12 : 0;
   const plotL = x + 12 + laneW, plotR = x + w - 12;
   if (plotR - plotL < 200) throw new Error('timeline(): the figure is too narrow (200px of axis at least)');
   const px = (v: number): number => plotL + (v - band.from) / (band.to - band.from) * (plotR - plotL);
@@ -226,15 +242,10 @@ function layoutNumeric(band: NumericTimelineBand, x: number, y: number, w: numbe
     const inside = (f: F, at: number): boolean => at >= f.left - 4 && at <= f.left + f.fw + 4;
     // right to left, each flag tries starting at its stem, centred on it, ending at it (a staircase of close flags), at the lowest level that works
     const clampLeft = (f: F, left: number): number => Math.min(Math.max(left, plotL), x + w - f.fw);
-    for (const f of flags.toSorted((p, q) => q.fx - p.fx)) {
-      for (const left of [clampLeft(f, f.fx - 4), f.left, clampLeft(f, f.fx - f.fw + 4)]) {
-        for (let k = 0; k < MAX_LEVELS && f.level < 0; k++) {
-          f.left = left;
-          if (flags.every(o => o === f || o.level < 0 || (o.level === k ? !hits(f, o) : o.level < k ? !inside(o, f.fx) : !inside(f, o.fx)))) f.level = k;
-        }
-      }
-      if (f.level < 0) throw new Error(`timeline(): the event labels near "${f.e.label}" do not fit above the lane; shorten them, spread the events over lanes, or widen the figure`);
-    }
+    // a flag that finds no room backtracks into the ones placed before it (they take a higher row), so close flags stagger instead of failing
+    const order = flags.toSorted((p, q) => q.fx - p.fx), cands = new Map(order.map(f => [f, [clampLeft(f, f.fx - 4), f.left, clampLeft(f, f.fx - f.fw + 4)]]));
+    const stuck = stagger(order, f => must(cands.get(f)), (f, k) => flags.every(o => o === f || o.level < 0 || (o.level === k ? !hits(f, o) : o.level < k ? !inside(o, f.fx) : !inside(f, o.fx))));
+    if (stuck) throw new Error(stuck.gaveUp ? `timeline(): too many close event labels near "${stuck.flag.e.label}" to arrange automatically (the search gave up); shorten them, spread the events over lanes, or widen the figure` : `timeline(): the event labels near "${stuck.flag.e.label}" do not fit above the lane, even staggered over ${MAX_LEVELS} rows; shorten them, spread the events over lanes, or widen the figure`);
     const levels = flags.length ? Math.max(...flags.map(f => f.level)) + 1 : 0;
     const dotY = top + ROW_PAD + (levels ? levels * (FLAG_H + FLAG_GAP) + STEM_MIN - FLAG_GAP : 6);
     if (flags.length) must(out.guides).push({x1: plotL, x2: plotR, y: dotY});
@@ -281,7 +292,9 @@ function layoutNumeric(band: NumericTimelineBand, x: number, y: number, w: numbe
       rowTop += rh;
     }
     cursor = Math.max(rowTop, dotY + 6) + ROW_PAD;
-    if (name !== undefined) text(name, x + 12, (top + cursor) / 2 + S / 2 - 2, 'start', 'muted', true);
+    const ls = laneLines.get(name ?? '') ?? [];
+    cursor = Math.max(cursor, top + ls.length * LH + ROW_PAD);
+    ls.forEach((ln, k) => text(ln, x + 12, (top + cursor - (ls.length - 1) * LH) / 2 + k * LH + S / 2 - 2, 'start', 'muted', true));
     if (li < lanes.length - 1) must(out.guides).push({x1: x, x2: x + w, y: cursor});
   });
   const axisY = cursor + 4;

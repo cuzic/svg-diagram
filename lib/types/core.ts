@@ -1,8 +1,10 @@
 // Types: Tokens, tones, geometry, the diagram() input and text measuring.
+import type {BandValue} from '../band-def.ts';
 import type {DEFAULT_LEGEND_LABELS, RULE_DOCS} from '../rules.ts';
 import type {ConnectInput, DeclaredIds, RefIn, ValidateBands} from '../strict.ts';
 import type {ToneOverrides} from '../tokens.ts';
 import type {Band} from './index.ts';
+import type {FrameStyles} from './containers.ts';
 import type {BoxTone} from './text-bands.ts';
 import type {WireframeDefaults} from './wireframe.ts';
 import type {RewriteFn} from '../dsl/rewrite.ts';
@@ -53,6 +55,8 @@ export interface FocusOpts {
 }
 /** Tone of the little tag pill on a box ('accent' default). */
 export type TagTone = 'accent' | 'muted' | 'danger';
+/** A tag as written (ADR 0081, ADR 0087): a string is an accent tag. */
+export type ItemTag = string | {text: string; tone?: TagTone};
 export type LineStyle = 'solid' | 'dashed' | 'dotted' | 'double';
 /** Thickness of an arrow, by meaning (not by px): 'strong' = a thick line, e.g. the same force on both sides. Unset = the normal line. Not with line 'double'. */
 export type ArrowWeight = 'strong';
@@ -124,6 +128,8 @@ export interface DiagramOpts {
   legendLabels?: Partial<Record<NotationKey, string>>;
   /** Replace colours of tones for this diagram: `{accent: {fill: '#e6d3bd', dark: {fill: '#4a3a28'}}}`. Per tone: fill / stroke / text / ink (#rrggbb), and `dark` for the same under appearance 'dark'. Checked like the built-in colours (text-contrast, gray-tone-collision). The project's `tones` apply under it. */
   tones?: ToneOverrides;
+  /** Named group frames for this diagram: `{'private-subnet': {icon: 'aws-private-subnet', stroke: '#00a4a6'}}`. A group names one with frameStyle. The project's `frameStyles` apply under it, per name. */
+  frameStyles?: FrameStyles;
   /** Where a long label may break: 'phrase' (default) keeps a katakana run and a kanji run whole ('アプリ' is never ア/プ/リ); 'char' lets any CJK character end a line; 'bunsetsu-soft' is 'bunsetsu', and a figure that does not fit that way is laid out as 'phrase' instead of failing (check says so: wrap-fell-back); 'bunsetsu' also keeps a hiragana with the character before it (breaks only after a hiragana that a non-hiragana follows, or after 、。) and widens tree-like boxes to their longest unit. */
   wrap?: 'phrase' | 'char' | 'bunsetsu' | 'bunsetsu-soft';
   /** Never break a katakana word across lines: a box is at least as wide as its longest katakana word (up to the node width the component starts with, at most 240px). Default off: nothing changes for a figure that does not write it. A figure that does not fit with the floor is tried without it (the break is then reported by text-mid-word-break). Also settable for every diagram in `.svg-diagram.json` ("keepWords": true). */
@@ -218,6 +224,7 @@ export interface DiagramData {
   legend?: 'auto' | false;
   legendLabels?: Partial<Record<NotationKey, string>>;
   tones?: ToneOverrides;
+  frameStyles?: FrameStyles;
   /** Where a long label may break: 'phrase' (default) keeps a katakana run and a kanji run whole ('アプリ' is never ア/プ/リ); 'char' lets any CJK character end a line; 'bunsetsu-soft' is 'bunsetsu', and a figure that does not fit that way is laid out as 'phrase' instead of failing (check says so: wrap-fell-back); 'bunsetsu' also keeps a hiragana with the character before it (breaks only after a hiragana that a non-hiragana follows, or after 、。) and widens tree-like boxes to their longest unit. */
   wrap?: 'phrase' | 'char' | 'bunsetsu' | 'bunsetsu-soft';
   /** Never break a katakana word across lines: a box is at least as wide as its longest katakana word (up to the node width the component starts with, at most 240px). Default off: nothing changes for a figure that does not write it. A figure that does not fit with the floor is tried without it (the break is then reported by text-mid-word-break). Also settable for every diagram in `.svg-diagram.json` ("keepWords": true). */
@@ -291,11 +298,13 @@ export interface RevealOpts {reveal?: number; /** The click this element vanishe
  * neither among them nor declared in the same call. Plain `Diagram` (= `Diagram<string>`) checks nothing.
  */
 export interface Diagram<Ids extends string = string> extends DiagramData {
-  add<const B extends readonly BandInput[]>(...bands: B & ValidateBands<Ids, B>): Diagram<Ids | DeclaredIds<B>>;
+  add<const B extends readonly AddInput[]>(...bands: B & ValidateBands<Ids, B>): Diagram<Ids | DeclaredIds<B>>;
   /** `d.connect(a, b, opts)` = `d.add(connect(a, b, opts))`, with the diagram's connectDefaults filled in. */
   connect<const F extends string, const T extends string>(from: RefIn<Ids, F>, to: RefIn<Ids, T>, opts?: ConnectInput): Diagram<Ids>;
 }
 export type BandInput = Band | Band[];
+type AddBand = Band | BandValue<`${string}:${string}`>;
+type AddInput = AddBand | AddBand[];
 /** Width of one break atom at (size, weight, font), from the batched measurement. */
 export type WidthOf = (atom: string, size: number, weight: number, font: FontFamily) => number;
 export interface MeasureRequest {text: string; size: number; weight?: number; font?: FontFamily}
@@ -307,5 +316,5 @@ export type TextRequest = [text: string, size: number, weight: number, font: Fon
 export type WrapMode = 'phrase' | 'char' | 'bunsetsu';
 /** `mode`: the diagram's wrap mode (diagram({wrap}), resolved by layoutWith). */
 /** A layout's wrap settings, resolved once by layoutWith from diagram({wrap, keepWords}) (ADR 0031 §2); LayoutCtx carries them. */
-export interface WrapEnv {readonly wrap: WrapMode; readonly keepWords: boolean; /** The scale of the gaps of the layered figures: 1 (default) or 0.75 for `density: 'compact'` (see `spaceOf`) */ readonly space?: number}
+export interface WrapEnv {readonly wrap: WrapMode; readonly keepWords: boolean; /** The scale of the gaps of the layered figures: 1 (default) or 0.75 for `density: 'compact'` (see `spaceOf`) */ readonly space?: number; /** ADR 0070 D7: the scale of the lines of a cause tree's own band (stub, lane step, ports, AND arc): `max(1, the canvas's font scale)`, set by `layoutCauseOrCloud` on a canvas. Absent = 1. */ readonly lineScale?: number; /** ADR 0073 D1 (g): false = the order search of a cause tree's own band takes no taller order (the whole-figure retry of `fitLineScale`). Absent = true. */ readonly exchange?: boolean; /** ADR 0073 D1 (g): called when a cause tree's band took a taller order (so `fitLineScale` knows the retry without that can differ). */ readonly tallerSeen?: () => void}
 export interface WrapOptions {maxWidth: number; atomWidth: (atom: string) => number; mode: WrapMode}

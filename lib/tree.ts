@@ -6,12 +6,14 @@ import type {TreeLayout, TreeNode} from './graph-layout.ts';
 import {layoutBrace, layoutFishbone, layoutHanging, layoutTimelineMap, mirror} from './map-layouts.ts';
 import {fitLayout} from './fit-width.ts';
 import {longestUnitWidth, wrapText} from './wrap.ts';
-import type {FontFamily, Roles, WidthOf, WrapEnv, WrapMode} from './types/core.ts';
-import type {LaidOutTree, TreeBand, TreeItem, TreeNodeText} from './types/diagrams.ts';
+import type {FontFamily, ItemTag, Roles, TagTone, WidthOf, WrapEnv, WrapMode} from './types/core.ts';
+import type {LaidOutTree, LaidOutTreeTag, TreeBand, TreeItem, TreeNodeText} from './types/diagrams.ts';
 import type {Band} from './types/index.ts';
 
 import {must} from './must.ts';
-const PAD_X = 14, PAD_Y = 8, MIN_W = 88, GAP = 24, LEVEL_GAP = 44;
+import {assignEdgeStyles, hasStyledEdge} from './tree-edge-style.ts';
+export const PAD_X = 14;
+const PAD_Y = 8, MIN_W = 88, GAP = 24, LEVEL_GAP = 44;
 
 /** Every item of a tree in drawing order (a parent before its children). */
 export function treeItems(root: TreeItem): TreeItem[] {
@@ -27,11 +29,24 @@ export function treeTexts(band: TreeBand, roles: Roles): [string, number, number
   for (const n of treeItems(band.root)) {
     for (const a of splitAtoms(n.label)) out.push([a, roles.body, 700, 'sans']);
     for (const a of splitAtoms(n.sub ?? '')) out.push([a, roles.note, 400, 'sans']);
+    for (const t of normalizeTags(n.tags)) for (const a of splitAtoms(t.text)) out.push([a, tagMetrics(roles).f, 700, 'sans']);
   }
   return out;
 }
 
-export interface NodeLines {label: string[]; sub: string[]; w: number; h: number}
+/** A node's tags as written (ADR 0081 D4), each with its tone settled (a plain string is an accent tag). */
+export interface TreeTag {text: string; tone: TagTone}
+/** A list of tags as written, each with its tone settled (shared by tree items and cloud boxes; ADR 0087 D3). */
+export function normalizeTags(tags: readonly ItemTag[] | undefined): TreeTag[] {
+  return (tags ?? []).map(t => typeof t === 'string' ? {text: t, tone: 'accent' as const} : {text: t.text, tone: t.tone ?? 'accent' as const});
+}
+/** The sizes of a tree tag at the diagram's tag text size `f` (roles.tag, default 14): everything scales with s = f / 14. */
+export function tagMetrics(roles: Roles): {f: number; h: number; base: number; padX: number; gap: number; below: number} {
+  const f = roles.tag ?? 14, s = f / 14;
+  return {f, h: Math.round(24 * s), base: Math.round(17 * s), padX: Math.round(8 * s), gap: Math.round(6 * s), below: Math.round(4 * s)};
+}
+/** `tagRowH`: the height the node's tag row takes at the top (0: no tags); `tagRow`: the tags with their widths. */
+export interface NodeLines {label: string[]; sub: string[]; w: number; h: number; tagRowH?: number; tagRow?: (TreeTag & {w: number})[]}
 const lineH = (s: number): number => Math.round(s * 1.4);
 
 /** The wrapped texts (each a list of lines) that broke into several lines of 2.5 characters or fewer on average: what `fit: 'shrink'` squeezing a column too far does (rule shrink-narrow-text). Returns the joined texts, each once. */
@@ -51,8 +66,12 @@ export function katakanaWidth(text: string, widthOf: WidthOf, size: number, weig
 }
 /** The widest a keepWords floor may make a box (inner width) unless the component gives its own: a word past this breaks anyway. */
 const KEEP_WORDS_CAP = 240;
+/** The box a node's wrapped lines need: `tw` is the widest line. */
+export function boxOf(label: string[], sub: string[], tw: number, roles: Roles): NodeLines {
+  return {label, sub, w: Math.max(MIN_W, Math.ceil(tw + 2 * PAD_X)), h: 2 * PAD_Y + label.length * lineH(roles.body) + sub.length * lineH(roles.note)};
+}
 /** `mode`: the diagram's wrap mode; `floor`: whether the keepWords floor applies to this measurement (the diagram's keepWords, or the fit attempt's: see fitLayout). */
-export function measureNode(label: string, sub: string | undefined, maxW: number, widthOf: WidthOf, roles: Roles, mode: WrapMode, floor: boolean, opts: {/** The widest inner width the keepWords floor may give this node (default 240): a task of a flow keeps to its own column width. */ keepWordsCap?: number; /** false: this node is not given the floor (a round node, a cloud's fixed column). */ keepWords?: boolean} = {}): NodeLines {
+export function measureNode(label: string, sub: string | undefined, maxW: number, widthOf: WidthOf, roles: Roles, mode: WrapMode, floor: boolean, opts: {/** The widest inner width the keepWords floor may give this node (default 240): a task of a flow keeps to its own column width. */ keepWordsCap?: number; /** false: this node is not given the floor (a round node, a cloud's fixed column). */ keepWords?: boolean; /** ADR 0081: the tags of this node (a row at the top; the box only widens for it). */ tags?: readonly TreeTag[]} = {}): NodeLines {
   const L = roles.body, S = roles.note;
   let inner = maxW - 2 * PAD_X;
   if (floor && opts.keepWords !== false) { // keepWords (ADR 0029 D3): not narrower than the longest katakana word
@@ -66,16 +85,37 @@ export function measureNode(label: string, sub: string | undefined, maxW: number
   const lab = wrapText(label, {maxWidth: inner, atomWidth: a => widthOf(a, L, 700, 'sans'), mode});
   const sb = sub ? wrapText(sub, {maxWidth: inner, atomWidth: a => widthOf(a, S, 400, 'sans'), mode}) : [];
   const tw = Math.max(...lab.map(l => textWidth(widthOf, l, L, 700)), ...sb.map(l => textWidth(widthOf, l, S, 400)));
-  return {label: lab, sub: sb, w: Math.max(MIN_W, Math.ceil(tw + 2 * PAD_X)), h: 2 * PAD_Y + lab.length * lineH(L) + sb.length * lineH(S)};
+  return addTagRow(boxOf(lab, sb, tw, roles), opts.tags, widthOf, roles);
+}
+
+/** The tags with their pill widths, the width of the whole row (ADR 0087: the assumption's tag column; `addTagRow` keeps its own copy because routing the mindmap through this grew its bundle past the budget). */
+export function tagRowOf(tags: readonly TreeTag[], widthOf: WidthOf, roles: Roles): {row: (TreeTag & {w: number})[]; rowW: number} {
+  const m = tagMetrics(roles), row = tags.map(t => ({...t, w: Math.ceil(textWidth(widthOf, t.text, m.f, 700)) + 2 * m.padX}));
+  return {row, rowW: row.reduce((sum, t) => sum + t.w, 0) + m.gap * (row.length - 1)};
+}
+
+/** A measured box with a top row for its tags: the box only widens for it (no tags: the box as it was). */
+export function addTagRow(base: NodeLines, tags: readonly TreeTag[] | undefined, widthOf: WidthOf, roles: Roles): NodeLines {
+  if (!tags?.length) return base;
+  const m = tagMetrics(roles), row = tags.map(t => ({...t, w: Math.ceil(textWidth(widthOf, t.text, m.f, 700)) + 2 * m.padX}));
+  const rowW = row.reduce((sum, t) => sum + t.w, 0) + m.gap * (row.length - 1), tagRowH = m.h + m.below;
+  return {...base, w: Math.max(base.w, rowW + 2 * PAD_X), h: base.h + tagRowH, tagRowH, tagRow: row};
 }
 
 /** The centred text runs of a node laid in rectangle r. */
 export function nodeRuns(r: {x: number; y: number; w: number}, l: NodeLines, roles: Roles): TreeNodeText[] {
   const L = roles.body, S = roles.note, out: TreeNodeText[] = [];
-  let ty = r.y + PAD_Y;
+  let ty = r.y + PAD_Y + (l.tagRowH ?? 0);
   for (const line of l.label) { out.push({text: line, x: r.x + r.w / 2, y: ty + L, size: L, bold: true, muted: false}); ty += lineH(L); }
   for (const line of l.sub) { out.push({text: line, x: r.x + r.w / 2, y: ty + S, size: S, bold: false, muted: true}); ty += lineH(S); }
   return out;
+}
+
+/** The tags of a node laid in its rectangle: one centred row at the top, inside the padding. */
+export function placeTags(r: {x: number; y: number; w: number}, row: (TreeTag & {w: number})[], roles: Roles): LaidOutTreeTag[] {
+  const m = tagMetrics(roles), total = row.reduce((sum, t) => sum + t.w, 0) + m.gap * (row.length - 1), y = r.y + PAD_Y;
+  let x = r.x + (r.w - total) / 2;
+  return row.map(t => { const out = {text: t.text, tone: t.tone, x, y, w: t.w, h: m.h, size: m.f, baseline: y + m.base}; x += t.w + m.gap; return out; });
 }
 
 export function layoutTreeBand(band: TreeBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, heightBudget?: number, /** The height a band node takes at a width (the layout shell measures it); without it a band node throws. */ bandHeight?: (band: Band, w: number) => number): LaidOutTree {
@@ -106,7 +146,7 @@ export function layoutTreeBand(band: TreeBand, x: number, y: number, w: number, 
         lines.set(n, m);
         return {id: must(key.get(n)), size: {w: m.w, h: m.h}, ...(n.children?.length ? {children: n.children.map(build)} : {})};
       }
-      const m = measureNode(n.label, n.sub, maxW, widthOf, roles, env.wrap, floor);
+      const m = measureNode(n.label, n.sub, maxW, widthOf, roles, env.wrap, floor, n.tags ? {tags: normalizeTags(n.tags)} : {});
       lines.set(n, m);
       return {id: must(key.get(n)), size: {w: m.w, h: m.h}, ...(n.children?.length ? {children: n.children.map(build)} : {})};
     };
@@ -121,10 +161,13 @@ export function layoutTreeBand(band: TreeBand, x: number, y: number, w: number, 
     if (band.sides && kind !== 'radial') throw new Error(`mindmap(): sides applies to the radial layout (this is layout: '${kind}')`);
     const styled = band.edges !== undefined && band.edges !== 'elbow' && band.edges !== false;
     if (styled && !['radial', 'right', 'left', 'down', 'up'].includes(kind)) throw new Error(`mindmap(): edges: '${band.edges}' applies to the radial, right, left, down and up layouts (this is layout: '${kind}')`);
-    const grown = (dir: 'down' | 'right'): TreeLayout => layoutTree(laidRoot, {dir, gap: Math.round(GAP * (env.space ?? 1)), levelGap: Math.round(LEVEL_GAP * (env.space ?? 1))});
-    const raw: TreeLayout = kind === 'radial' ? layoutBalanced(laidRoot, {gap: Math.round(GAP * (env.space ?? 1)), levelGap: Math.round(LEVEL_GAP * (env.space ?? 1)), sides})
+    // ADR 0081 D2: a tree with a styled line widens the segment that is the item's alone to 24px or more (a tree without one is laid out as before)
+    const wide = hasStyledEdge(items);
+    const levelGap = wide ? Math.max(Math.round(LEVEL_GAP * (env.space ?? 1)), 48) : Math.round(LEVEL_GAP * (env.space ?? 1));
+    const grown = (dir: 'down' | 'right'): TreeLayout => layoutTree(laidRoot, {dir, gap: Math.round(GAP * (env.space ?? 1)), levelGap});
+    const raw: TreeLayout = kind === 'radial' ? layoutBalanced(laidRoot, {gap: Math.round(GAP * (env.space ?? 1)), levelGap, sides})
       : kind === 'right' ? grown('right') : kind === 'left' ? mirror(grown('right'), 'x') : kind === 'down' ? grown('down') : kind === 'up' ? mirror(grown('down'), 'y')
-      : kind === 'org' ? layoutHanging(laidRoot, {rowFirst: true}) : kind === 'list' ? layoutHanging(laidRoot)
+      : kind === 'org' ? layoutHanging(laidRoot, wide ? {rowFirst: true, indent: 38, rowTop: laidRoot.size.h + 46, bus: true} : {rowFirst: true}) : kind === 'list' ? layoutHanging(laidRoot, wide ? {indent: 38} : {})
       : kind === 'brace' ? layoutBrace(laidRoot) : kind === 'fishbone' ? layoutFishbone(laidRoot) : layoutTimelineMap(laidRoot);
     // the line style: straight or smooth instead of the elbow (the first and last point of each line, the smooth one along the way the tree grows)
     const along: 'x' | 'y' = kind === 'down' || kind === 'up' ? 'y' : 'x';
@@ -135,10 +178,12 @@ export function layoutTreeBand(band: TreeBand, x: number, y: number, w: number, 
   const explicitDir = !band.balanced && band.dir !== undefined && band.dir !== 'auto';
   const start: 'down' | 'right' = band.dir === 'right' ? 'right' : 'down';
   const balancedHint = band.balanced ? (['org', 'timeline', 'fishbone', 'down', 'up'].includes(band.layout ?? 'radial') ? "layout: 'list', 'right' or 'left'" : 'fewer branches') : undefined;
+  const autoWidth = band.maxNodeW === 'auto';
   const fitted = fitLayout({
     who: band.balanced ? 'mindmap()' : 'tree()', w, start, keepWords: env.keepWords, ...(band.balanced ? {noDir: true} : {}), ...(band.balanced ? {axisKept: `another layout (a mindmap keeps its layout: '${band.layout ?? 'radial'}')`} : {alt: start === 'down' ? 'right' as const : 'down' as const}),
-    explicitDir, mode: band.dir === 'auto' ? 'auto' : 'omitted', ...(band.maxNodeW === undefined ? {} : {maxNodeW: band.maxNodeW}),
+    explicitDir, mode: autoWidth || band.dir === 'auto' ? 'auto' : 'omitted', autoWidth, ...(band.maxNodeW === undefined || autoWidth ? {} : {maxNodeW: band.maxNodeW as number}),
     build: attemptWith, best: band.dir === 'auto' && !band.balanced, ...(heightBudget === undefined ? {} : {heightBudget}),
+    ...(items.some(n => n.tags?.length) ? {tagsHint: true} : {}),
     ...(balancedHint ? {fix: `write ${balancedHint}${balancedHint.startsWith('layout') ? '' : ', or a wider figure'}`} : {}),
   });
   const {tree, lines} = fitted.result, fitApplied = fitted.applied;
@@ -146,13 +191,13 @@ export function layoutTreeBand(band: TreeBand, x: number, y: number, w: number, 
   const out: LaidOutTree = {
     type: 'tree', id: band.id, reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until}), x, y, w, h: tree.h,
     nodes: [], edges: [], texts: [], anchors: [], labelBoxes: [],
-    ...(fitApplied.length ? {fitApplied} : {}),
+    ...(fitApplied.length ? {fitApplied} : {}), mindmap: band.balanced,
   };
   const parentOf = new Map<TreeItem, number>(items.flatMap((n, i) => (n.children ?? []).map(c => [c, i] as const)));
   for (const n of items) {
     const p = must(tree.nodes.get(must(key.get(n)))), l = must(lines.get(n)), up = parentOf.get(n);
     const r = {x: p.x + dx, y: p.y + dy, w: p.w, h: p.h};
-    out.nodes.push({...r, tone: n.tone ?? 'plain', ...(n.band ? {band: true as const} : {}), ...(n.id ? {id: n.id} : {}), ...(up === undefined ? {} : {parent: up})});
+    out.nodes.push({...r, tone: n.tone ?? 'plain', ...(n.band ? {band: true as const} : {}), ...(n.id ? {id: n.id} : {}), ...(up === undefined ? {} : {parent: up}), ...(l.tagRow ? {tags: placeTags(r, l.tagRow, roles)} : {})});
     if (n.id) out.anchors.push({id: n.id, ...r});
     if (n.band) continue; // the band draws its own text, and is checked as a band
     out.texts.push(...nodeRuns(r, l, roles));
@@ -162,6 +207,7 @@ export function layoutTreeBand(band: TreeBand, x: number, y: number, w: number, 
   const funnels = items.some(n => n.from !== undefined);
   const ends = (e: {from: string; to: string}) => ({...(indexOf.has(e.from) ? {from: must(indexOf.get(e.from))} : {}), ...(indexOf.has(e.to) ? {to: must(indexOf.get(e.to))} : {})});
   for (const e of tree.edges) out.edges.push({points: e.points.map(p => ({x: p.x + dx, y: p.y + dy})), ...ends(e), ...(e.curve ? {curve: e.curve} : {}), ...(e.bold ? {bold: true} : {}), ...(band.focused && indexOf.has(e.to) && items[must(indexOf.get(e.to))]?.focusLit ? {lit: true as const} : {}), ...(funnels && indexOf.has(e.to) ? {child: must(indexOf.get(e.to))} : {})});
+  assignEdgeStyles(out.edges, e => e.to === undefined ? undefined : items[e.to], band.focused === true);
   if (tree.braces?.length) out.braces = tree.braces.map(({of, ...b}) => ({...b, x: b.x + dx, tipX: b.tipX + dx, y1: b.y1 + dy, y2: b.y2 + dy, ymid: b.ymid + dy, ...(of !== undefined && indexOf.has(of) ? {of: must(indexOf.get(of))} : {})}));
   return out;
 }
