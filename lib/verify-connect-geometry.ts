@@ -70,7 +70,12 @@ function labelHint(c: LaidOutConnect, rects: CheckRect[]): string {
   const need = connectRoom(c);
   if (need !== undefined && Number.isFinite(need)) {
     const gap = endGap(c, rects);
-    if (gap !== undefined && gap >= need) return `the boxes are already ${Math.round(gap)}px apart: move the label along the line with labelAt, or shorten the label`;
+    if (gap !== undefined && gap >= need) {
+      // an unwritten label on a straight line or a plain elbow was already slid along the line (ADR 0088 U5) and found no free spot, so labelAt cannot help
+      const slid = !c.written?.labelAt && !c.annot && (c.route === 'straight' || (c.route === 'elbow' && !c.chip));
+      if (slid) return `the boxes are already ${Math.round(gap)}px apart and the label was already tried along the whole line, with no free spot: shorten the label or move whatever it runs into`;
+      return `the boxes are already ${Math.round(gap)}px apart: move the label along the line with labelAt, or shorten the label`;
+    }
   }
   return `${widenHint(c)}, shorten the label, or label a longer leg with route: 'elbow'`;
 }

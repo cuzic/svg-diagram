@@ -149,18 +149,18 @@ test('a line from a group id across a group title keeps the loop guidance (no en
 // The C4 repro from the ADR: the label sits at the line's midpoint, which falls on q's cell
 // (a node joins at its icon, but the check sees the whole cell), though the gap already
 // leaves more than the room the message names.
-const labelRow = (gap: number, label: string) => diagram({theme: 'blue'}).add(
+const labelRow = (gap: number, label: string, labelAt?: number) => diagram({theme: 'blue'}).add(
   row([
     node({id: 'p', icon: 'monitor', label: 'P'}),
     group([node({id: 'q', icon: 'monitor', label: 'Q'})], {title: 'Group'}),
     node({id: 'r', icon: 'monitor', label: 'R'}),
     node({id: 's', icon: 'monitor', label: 'S'}),
   ], {cols: [2, 4, 3, 3], gap}),
-  connect('p:right', 'q:left', {label}),
+  connect('p:right', 'q:left', labelAt === undefined ? {label} : {label, labelAt}),
 );
 
-test('a label whose gap already leaves room guides to labelAt, not widening', async () => {
-  const {verdict} = await checkDiagram(labelRow(64, 'HTTPS'));
+test('a written label whose gap already leaves room guides to labelAt, not widening (U5 shifts unwritten ones)', async () => {
+  const {verdict} = await checkDiagram(labelRow(64, 'HTTPS', 0.5));
   const hit = verdict.problems.find(p => p.includes('overlaps its own end'));
   assert.ok(hit, verdict.problems.join('\n'));
   assert.ok(hit.includes('labelAt'), hit);
@@ -178,7 +178,7 @@ test('a label with a genuinely short gap still guides to widening', async () => 
   assert.ok(hit.includes('widen the gap'), hit);
 });
 
-test('placed ends (id:side@t) read their sides for the label advice', async () => {
+test('placed ends (id:side@t) read their sides for the label advice (written; U5 shifts unwritten ones)', async () => {
   const d = diagram({theme: 'blue'}).add(
     row([
       node({id: 'p', icon: 'monitor', label: 'P'}),
@@ -186,7 +186,7 @@ test('placed ends (id:side@t) read their sides for the label advice', async () =
       node({id: 'r', icon: 'monitor', label: 'R'}),
       node({id: 's', icon: 'monitor', label: 'S'}),
     ], {cols: [2, 4, 3, 3], gap: 64}),
-    connect('p:right@0.5', 'q:left@0.5', {label: 'HTTPS'}),
+    connect('p:right@0.5', 'q:left@0.5', {label: 'HTTPS', labelAt: 0.5}),
   );
   const {verdict} = await checkDiagram(d);
   const hit = verdict.problems.find(p => p.includes('overlaps its own end'));
@@ -195,10 +195,10 @@ test('placed ends (id:side@t) read their sides for the label advice', async () =
   assert.ok(!hit.includes('widen'), hit);
 });
 
-test('an end stopped on a frame (via) keeps the widen advice, however far the cells are', async () => {
+test('an end stopped on a frame (via) keeps the widen advice, however far the cells are (written; U5 shifts unwritten ones)', async () => {
   const d = diagram({theme: 'blue'}).add(
     row([node({id: 'p', icon: 'monitor', label: 'P'}), group([node({id: 'q', icon: 'monitor', label: 'Q'})], {title: 'Group'})], {gap: 120}),
-    connect('p:right', 'q:left', {label: '0123456789', via: {to: 'group'}}),
+    connect('p:right', 'q:left', {label: '0123456789', via: {to: 'group'}, labelAt: 0.5}),
   );
   const {verdict} = await checkDiagram(d);
   const hit = verdict.problems.find(p => p.includes('overlaps its own end'));
