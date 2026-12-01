@@ -1,6 +1,6 @@
 # ADR 0090: ガントに予定と実績の 2 段を描く(`gantt({actual: true})`)。新しい帯にせず、既存の `gantt` の入力に足す
 
-- 状態: 承認(Accepted。2026-12-01 オーナー: ADR 0068 の D4b をこの ADR に切り出して先に決める。遅れの自動の色付けはしない)
+- 状態: 承認(Accepted。2026-12-01 オーナー: ADR 0068 の D4b をこの ADR に切り出して先に決める。遅れの自動の色付けはしない。同日、Opus のレビュー 1 回(B1・M1〜M3 と Minor)を反映)
 - 日付: 2026-12-01
 - 基点: `origin/main`(b82e557b。ADR 0089 まで)
 - 関連: ADR 0068(Excel への書き出し。PR #373、提案。予実のガントの Excel のシートは 0068 の D4 の側に残す)、ADR 0080(`BandDef`、出力形式の adapter、大きさの予算)、ADR 0054(部品の名前と PowerPoint のグループ)、ADR 0027(PowerPoint への書き出し)、ADR 0022(今日の線)、ADR 0007(結果が入力だけで決まること)、ADR 0071(JSON Schema)
@@ -24,17 +24,19 @@
 - ガントの帯の定義は `lib/bands/gantt.ts` の `BandDef`。`measure` は `ganttTexts`、`layout` は `layoutGantt`(どちらも lib/gantt.ts)、`emit` は `renderGantt`(lib/emit-gantt.ts:12)、`verify.check` は `ganttProblems`(lib/verify-gantt.ts)、`locations.itemRect` は `bars` を引く。`today: 'auto'` は帯の定義の `withToday` と、`fillAutoToday`(lib/today-auto.ts:12。呼び出しは lib/dsl/diagram.ts:117)で日付になる。
 - lib/gantt.ts:
   - `spanOf`(:32)は export された純粋な関数。`axisOf`(:50)は export されていない。`extendToToday`(:54-58)は、`from` / `to` で決めていない側だけを `today` まで広げる。
-  - **入力の検査は `layoutGantt` の中に直接書かれている**(:84-115。タスクが無い、名前が無い、`progress` の範囲、id の重複、`after` の未知の id・自分自身・循環、軸の外のタスク、軸の外の `today`)。
-  - 行の高さは `ROW_H0 = 32`、バーの高さは `BAR_H0 = 18`(:11)。行の位置は `top + i*ROW_H` で、全部の行が同じ高さ。
+  - **入力の検査は `layoutGantt` の中に直接書かれている**(:88-114。タスクが無い、名前が無い、`progress` の範囲、id の重複、`after` の未知の id・自分自身・循環、軸の外のタスク、軸の外の `today`)。
+  - 行の高さは `ROW_H0 = 32`、バーの高さは `BAR_H0 = 18`(:12)。行の位置は `top + i*ROW_H` で、全部の行が同じ高さ。
   - 目盛りを週から月に切り替える日数は `SHORT_AXIS = 140`(:63)。
 - DSL は lib/dsl/gantt.ts(lib/dsl/timeline-gantt.ts は再 export だけ)。型は lib/types/timeline.ts(`GanttTask`、`GanttOpts`、`GanttBand`、`LaidOutGantt`。`extendToToday` は :89)。
 - JSON の spec の部品は lib/spec-parts/gantt.ts の `defineGanttPart`(選択の入口は lib/spec-parts/selective/gantt.ts)。`check`(:31-46)が、予定の日付の書式、`end` と `days`、終わりが始まりより前、期間が 3 年(1100 日)を超えることを独自に検査している。`schema/*.schema.json` は `pnpm schema` で作る(ADR 0071)。
 - PowerPoint:
-  - 全部入りの表 `BAND_HANDLERS`(lib/pptx/bands.ts:23)で、`gantt` は `'image'`(:28)。帯の `emit` の SVG を絵として貼る。
-  - 選択の入口(`svg-diagram/pptx`、lib/pptx/selective.ts)にも `pptx/bands/gantt` の adapter は無い。adapter の無い帯は絵になり、`fallbacks` に載る(`strict` ならエラー。:43-50)。
-  - つまり今のガントは、PowerPoint でも **SVG と同じ絵**である。PR #372(ネイティブの表。CONFLICTING)の `ganttTable` は main に無い。ADR 0080 D13 S3 で、全帯の表 `BAND_HANDLERS` は帯ごとの adapter にまとめて消す予定である。
-- 部品の名前(ADR 0054)の `LEGEND`(lib/parts.ts:23)と `GANTT_AXIS`(:29)がある。
-- 大きさの予算: `Gantt` の帯の入口(scripts/check-package-bundles.ts:883-884。esbuild 52800 / Vite 70208)と、spec の部品 `gantt`(:156。68608 / 89792)。上げるにはオーナーの承認が要る(ADR 0080 D12)。
+  - 全部入りの表 `BAND_HANDLERS`(lib/pptx/bands.ts:23)で、`gantt` は `'image'`(:28)。`'image'` の帯は `drawBandFallback`(lib/pptx/band-fallback.ts:17-35)を通り、**まず `svgShapesXml` で帯の `emit` の SVG を編集できる図形に変換する**。変換できないときだけ、絵(SVG と PNG)を貼る。
+  - 選択の入口(`svg-diagram/pptx`、lib/pptx/selective.ts)にも `pptx/bands/gantt` の adapter は無い。adapter の無い帯は同じ経路を通る。`svgShapes` を渡せば図形に変換し、絵になったときだけ `fallbacks` に載る(`strict` ならエラー。:43-50)。
+  - つまり今のガントは、PowerPoint では **SVG から変換した図形**で、ADR 0054 の部品(`task:`・`axis`)ごとにグループになる(ADR 0054、test/pptx-groups.test.ts:146)。PR #372(ネイティブの表。CONFLICTING)の `ganttTable` は main に無い。ADR 0080 D13 S3 で、全帯の表 `BAND_HANDLERS` は帯ごとの adapter にまとめて消す予定だが、adapter の無い帯を変換する既定(selective.ts:47)は残る。
+- 部品の名前(ADR 0054)の `LEGEND`(lib/parts.ts:23。項目は中の `entry:` の部品、:22 のコメント)と `GANTT_AXIS`(:29)がある。
+- 帯の文字の大きさ(`textSizes`)は `laid.texts` だけを読む(lib/bands/gantt.ts:18、lib/band-text-sizes.ts:11)。文字の重なりとはみ出しの検査(`ganttProblems`)は `labelBoxes` を読む(lib/verify-gantt.ts:14-20)。
+- SVG のバーの座標は `ganttBarGeometry`(lib/emit-gantt.ts:8、使う所は :28)で出し、`locations.itemRect` も同じ関数で矩形を返す(lib/bands/gantt.ts:29-31)。
+- 大きさの予算: `Gantt` の帯の入口(scripts/check-package-bundles.ts:883-884。esbuild 52800 / Vite 70208。測った値 52762 で、余白は 38 バイト)と、spec の部品 `gantt`(:156。68608 / 89792)。ガントのコードは全部入りの入口(同じファイルの `./browser`・`./spec`・`./spec/edge`・`./pptx/edge`・`./pptx/deck/edge`、:281-320 あたり)と bundle-budget.json の `./browser` にも入る。上げるにはオーナーの承認が要る(ADR 0080 D12)。
 
 ## 決定
 
@@ -44,7 +46,8 @@
   - 2 段にするかどうかをタスクのデータから自動で決めないのは、全部のタスクが未着手(実績が無い)のときにも 2 段の形を保つため。行の高さも全部のタスクで揃う。
   - バンドの `actual` は真偽、タスクの `actual` は日付の組で、同じ名前で意味が違う。JSON の schema の説明にそれぞれを書く。
 - `GanttTask` に `actual?: {start: string; end?: string; days?: number}` を足す。
-  - 日付は予定と同じく `spanOf` で解釈する(書式、`end` と `days` のどちらか一方、`days >= 1`、`end` は最終日を含む)。誤りのメッセージは欄の名前を言う(`"設計" actual.start` など)。`spanOf` に欄の名前の前置き(`actual.`)を渡せるようにする。
+  - 終わりのある実績(`end` か `days`)と、マイルストーンの実績は、予定と同じく `spanOf` で解釈する(書式、`end` と `days` のどちらか一方、`days >= 1`、`end` は最終日を含む)。誤りのメッセージは欄の名前を言う(`"設計" actual.start` など)。`spanOf` に欄の名前の前置き(`actual.`)を渡せるようにする。
+  - 進行中の実績(下)は `start` だけを日付として読み、期間を `[start, today + 1)` とする。
   - マイルストーンの実績は `{start}` だけを書く(`end`・`days` は誤り)。実績のマイルストーンは、その 1 日で済んだものとする(進行中にはならない)。
   - マイルストーンでないタスクで、`end` も `days` も無い実績を**進行中**とし、実績のバーを `today` の日まで伸ばす。
 - 例:
@@ -64,7 +67,7 @@
 - lib/gantt.ts に、純粋な関数 `ganttModel(band): GanttModel` を作って export する。今 `layoutGantt` の中にある入力の検査(上の「確かめたこと」)と、予実の検査、期間(`spanOf`)、軸(`axisOf`)を、この関数に移す。`layoutGantt` と `ganttTexts` はこのモデルを読む。
   - 検査の関数を別に(`checkGanttInput` のような名前で)切り出すことはしない。検査はモデルを作る途中で行い、誤りのある入力からはモデルができない。ADR 0068 の D1 で `checkGanttInput` と書いていた部分は、この `ganttModel` を指す。
   - 形: `{tasks, spans: Map<GanttTask, [number, number]>, actuals: Map<GanttTask, {span: [number, number]; open: boolean}>, from, to, today?}`。日は UTC の通し番号、区間は `[開始, 終了)`。進行中の実績は `[開始, today + 1)` で `open: true`。
-  - Excel の書き出し(ADR 0068)は、このモデルを読む。0068 の D4a(休日)は、このモデルに `weekend` と `holidays` を足す形で書く。
+  - Excel の書き出し(ADR 0068)は、このモデルを読む。休日(0068 の D4a)は、SVG のガントの束に入れないため、このモデルには足さず、Excel の側の別の関数でモデルから計算する。
 - 足す検査(どれも誤り。黙って捨てない):
   - バンドの `actual` が `true` でないのに、タスクに `actual` がある(「ガントに `actual: true` を付ける」と言う)。
   - バンドの `actual` が `true` のときの `progress`。実績のバーで進み具合は見えるので、同じことを 2 通りに描かない。
@@ -72,14 +75,14 @@
   - `today` があるとき、実績の始まり、または実績の最終日(`end`、`days` から出した日、マイルストーンの日)が `today` より後(まだ来ていない日の実績)。終わりの見込みを書きたいときは、終わりを書かずに進行中にする。`today` が無いときは、この検査をしない。
   - 実績の型が `{start, …}` の形でない(JSON から来たデータの守り)。
 - JSON の spec の検査(lib/spec-parts/gantt.ts の `check`)にも、同じ誤りを `path` つきで足す。予定の日付と同じく、実績の日付の書式、`end` と `days`、終わりが始まりより前を検査し、3 年の上限の計算に実績の日付も含める。
-- DSL(lib/dsl/gantt.ts)は、バンドの `actual` が真偽でないときに止める。
+- DSL(lib/dsl/gantt.ts)は、バンドの `actual` が真偽でないときに止め、真偽なら帯のデータに**写す**(:19 はオプションを項目ごとに写しているので、書き忘れると `actual: true` が黙って落ちる)。
 
 ### D3: 軸 — 決めていない側を実績まで広げる。`extendToToday` はその後
 
 - `axisOf` は、`from` / `to` で決めていない側について、予定と実績の両方の期間(進行中は `today + 1` まで)を含むように広げる。
 - そのあとで `extendToToday` を今のとおりに効かせる(決めていない側だけを `today` まで広げる)。
 - `from` / `to` で決めた軸の外に実績がかかるときは、予定のバーと同じく誤りにする(「実績 (…) が軸 (from / to) の外」)。
-- `today` が軸の外にあるときの誤り(lib/gantt.ts:115)は変えない。進行中の実績がある図は、実績が `today` を含むので、`from` / `to` を書かなければこの誤りにならない。
+- `today` が軸の外にあるときの誤り(lib/gantt.ts:114)は変えない。進行中の実績があり、`to` を今日より前に書いたときは、本当の原因は `today` なので、**`today` の誤りを実績の誤りより先に**出す(直し方つきの文が出るように)。進行中の実績がある図は、実績が `today` を含むので、`from` / `to` を書かなければこの誤りにならない。
 - 軸の目盛りの文字(`ganttTexts` が計測する文字)は、広がった軸から出す。そのため `ganttTexts` も軸を `ganttModel` から取る。
 
 ### D4: SVG の描き方
@@ -94,13 +97,14 @@
 - **凡例**(`actual: true` のときだけ。1 段のガントの高さは変わらない): 図の下(最後の行の下)に高さ 24px 程度の凡例の帯を足し、左の端に「予定」の薄いバーと「実績」の塗ったバーを、それぞれの語と並べる。
   - 見出しの行に置かないのは、目盛りの日付と `today` の文字が見出しの行の上下をほぼ使い切り、どちらも自分の x を中心に置かれてタスク名の列の上にもはみ出すため。図の下なら何ともぶつからず、タスク名の列の幅も変わらない。
   - 図の高さは凡例の帯の分だけ増える。`plot.y2`(バーの領域の下の端)は変えない。
-  - 凡例の部品の名前(ADR 0054)は `LEGEND`(lib/parts.ts:23)。
+  - 凡例の部品(ADR 0054 D1)は `LEGEND`(lib/parts.ts:23)のグループで、その中に「予定」「実績」の項目を `entry:` の部品として置く(radar・harvey の凡例と同じ形)。
   - `ganttTexts` に「予定」「実績」を足す。
 - **依存の矢印**(`after`)は、予定のバーどうしを結ぶ。経路は、予定と実績の両方のバーをよける。`connect()` の端点になる `id` も予定のバー。
+  - 矢印が出るタスクの実績が予定より後ろに延びているときは、その実績を右によけて出る。先頭の行へ入る矢印は、左によけて入る。よけるために押し出したときだけ、図の内側に収める(#374 で足した規則。作り直すときに落とさない)。
 - **レイアウトの結果**(`LaidOutGantt`)に足すもの:
-  - `bars` の要素に `plan?: true`(予実のガントの予定のバー)。`bars` はタスクと 1 対 1 のまま(依存の矢印と `locations.itemRect` がタスクの番号で `bars` を引くため)。
+  - `bars` の要素に `plan?: true`(予実のガントの予定のバー)。`bars` はタスクと 1 対 1 のまま(依存の矢印 `deps` と矢印の検査がタスクの番号で `bars` を引き、`locations.itemRect` は予定のバーの矩形を探すため)。予定のバーも、今のバーと同じく `ganttBarGeometry` で描く(位置の地図の矩形と描いた矩形を一致させるため)。
   - `actuals: (Rect & {task: number; tone: 'accent' | 'danger' | 'muted'; milestone?: true; open?: true; part?: string})[]`。`task` は `bars` の番号。実績の無いタスクには要素が無いので、タスクと 1 対 1 ではない。部品の名前は、予定のバーと同じタスクの名前。1 段のガントでは空の配列。
-  - `legend?: {swatches: (Rect & {kind: 'plan' | 'actual'})[]; texts: GanttText[]; part: string}`。`texts` に混ぜないのは、`texts` を読む所(文字の重なりの検査、今後の PowerPoint の adapter)が、タスク名の列の文字を行の名前とみなすため。凡例の文字の箱は `labelBoxes` に入れ、重なりとはみ出しの検査の対象にする。
+  - `legend?: {swatches: (Rect & {kind: 'plan' | 'actual'; part: string})[]; part: string}`(見本の色の矩形だけ)。凡例の「予定」「実績」の文字は、ほかの文字と同じく `texts` に入れ、`part` で凡例の項目と分かるようにする。こうすると、文字の大きさの検査と fit(`textSizes`)に凡例の文字も入る。文字の箱は `labelBoxes` に入れ、重なりとはみ出しの検査の対象にする。今後 PowerPoint の adapter が `texts` を行の名前として読むときは、`part` で凡例を除く。
   - 行の位置の配列(0068 D4b の `rows: {y, h}[]`)は**足さない**。読むのは PR #372 の `ganttTable` だけで、main には無い(D6)。
 - **検査**(`ganttProblems`、lib/verify-gantt.ts): 依存の矢印が、実績のバー(自分のタスクの実績を含む)を通るときも問題にする。矢印は予定どうしを結ぶので、実績を通る理由が無い。
 - `dim`(spotlight。`selfDimming`)のときは、凡例も含めて今の描き方と同じく弱める。
@@ -108,10 +112,13 @@
 ### D5: 位置(`locations`)と `connect()`
 
 - `connect()` の端点、`g.anchors.<id>`、`locations` の項目は、今のとおり予定のバー(`bars`)から作る。実績のバーには別の項目を作らない。
+- `connect()` の線の障害物は帯の `anchors` だけ(lib/verify-rects.ts:16)なので、`connect()` の線が実績のバーを横切っても検査には出ない。今の 1 段のガントで id の無いバーが障害物にならないのと同じ限界として、受け入れる。
 
-### D6: PowerPoint は今と同じく絵で書き出す
+### D6: PowerPoint は今と同じく、SVG からの変換(読めなければ絵)で書き出す
 
-- main の PowerPoint は、ガントを帯の `emit` の SVG の絵として貼る(全部入りの `BAND_HANDLERS` の `'image'`、選択の入口では adapter の無い帯の既定)。予実のガントも**同じ経路**で書き出す。実績のバー、進行中の薄い端、凡例は SVG に描かれるので、絵の中にそのまま入る。PowerPoint のための変更は無い。
+- main の PowerPoint は、ガントを帯の `emit` の SVG から `svgShapesXml` で図形に変換し、変換できないときだけ絵を貼る(帯の種類によらない既定の経路。全部入りの `BAND_HANDLERS` の `'image'` も、選択の入口の adapter の無い帯も、これを通る)。予実のガントも**同じ経路**で書き出す。実績のバー、進行中の薄い端(`fill-opacity`)、凡例は SVG に描かれ、どれも `svgShapesXml` が読む属性なので、図形になる見込み。PowerPoint のための変更は無い。
+- ADR 0054 のグループ: 予定のバー・実績のバー・タスク名は同じタスクの部品(`task:`)のグループに、凡例は `legend` のグループ(中に `entry:`)になる。0054 の置き場所の規則で、今日の線と交わる進行中の実績がタスクのグループから外れないかを、実装の PR で確かめる。
+- 新しい例(`examples/gantt-actual.ts`)で PPTX の golden(`examples/out/pptx-golden.json`)が変わるので、`pptx-golden.yml` を回して取り込む(AGENTS.md)。
 - PR #372 の `ganttTable`(表の枠)と、ADR 0080 D13 S3 で消える `BAND_HANDLERS` は前提にしない。
 - ガントの PowerPoint をネイティブにする作業(#372 を、0080 の形の `pptx/bands/gantt` の adapter として作り直す)は、この ADR の外とする。その adapter は、予実のガントの行の高さ(D4)、`actuals`、`legend` を扱う必要がある。そのとき必要なら、`LaidOutGantt` に行の位置を足す。
 
@@ -128,8 +135,13 @@
 
 ### D9: 大きさの予算
 
-- 予実の描き方は lib/gantt.ts と lib/emit-gantt.ts に入るので、`Gantt` の帯の入口と spec の部品 `gantt` の束が大きくなる。新しい入口や依存は足さない。
-- 実装の PR で測り、上限を「測った値 + 少しの余白」に上げる。**上げるにはオーナーの承認が要る**(ADR 0080 D12)。上げる幅と測った値を PR 本文に書き、オーナーに聞く。
+- 予実の描き方は lib/gantt.ts・lib/emit-gantt.ts・lib/spec-parts/gantt.ts に入るので、ガントを含む束がどれも大きくなる。新しい入口や依存は足さない。
+- 確かめる予算(scripts/check-package-bundles.ts と bundle-budget.json):
+  - `Gantt` の帯の入口(余白が 38 バイトしか無いので、必ず超える)
+  - spec の部品 `gantt`
+  - 全部入りの入口 `./browser`・`./spec`・`./spec/edge`・`./pptx/edge`・`./pptx/deck/edge`
+  - bundle-budget.json の `./browser`
+- 実装の PR で**全部を測り**、超えたものを 1 つの表(入口、今の上限、測った値、新しい上限)にまとめて、**1 回でオーナーの承認を取る**(上げるには承認が要る。ADR 0080 D12)。
 - ガントを使わない入口(箱・行など)の束は変わらないこと(`gantt.js`・`emit-gantt.js` が入らないこと)を、今の除外の検査(scripts/check-package-bundles.ts)で確かめる。
 
 ### D10: 確かめ方
@@ -141,7 +153,10 @@
   - `bars` がタスクと 1 対 1 のままで、依存の矢印が実績のバーをよけること。矢印が実績のバーを通る入力で `ganttProblems` が問題を出すこと。
   - 1 段のガント(`actual` なし)の出力が変わらないこと(golden のバイトで確かめる)。
   - 凡例の文字が重なりの検査に入ること。
-- PowerPoint: 予実のガントが絵として書き出され(`fallbacks` か `'image'`)、エラーにならないことを 1 つ確かめる。
+- PowerPoint:
+  - 全部入りの入口で、予実のガントが図形に変換される(`pictures` が 0)こと。test/pptx-groups.test.ts の表に予実のガントを足し、`task:`・`axis`・`legend` のグループがあり、タスクのグループに実績の図形が入ることを確かめる。
+  - 選択の入口で `svgShapes` を渡さないときは、絵になり `fallbacks` に載ること。
+  - `pptx-golden.yml` の結果を取り込む(D6)。
 - 例: `node check-diagram.ts --strict examples/*.ts` が通る。SVG と PowerPoint の見た目は、プレビューの PNG を見比べる。
 - 新しいコードに変異を当てる(例: 実績のバーを依存の矢印の障害物から外すと、テストが落ちる)。
 
@@ -155,7 +170,7 @@
 
 ## PR #374 の直し
 
-#374(`feat/gantt-plan-actual`)は 0068 D4b に沿った実装で、中身(入力、検査の 4 種、進行中は `today + 1` まで、`actuals`・`legend`、凡例の位置、矢印の検査)はこの ADR と合っている。ただし #372 の上に積まれ、基点が古いので、次の直しが要る。
+#374(`feat/gantt-plan-actual`)は 0068 D4b に沿った実装で、中身(入力、D2 の検査、進行中は `today + 1` まで、`actuals`・`legend`、凡例の位置、矢印の検査)はこの ADR と合っている。ただし #372 の上に積まれ、基点が古いので、次の直しが要る。
 
 | 項目 | #374 の今 | 直し |
 |---|---|---|
@@ -169,8 +184,15 @@
 | lib/gantt.ts | `MS_DAY` を自分で定義し、`ticksOf` / `timelineDay` を `./timeline.ts` から import | main の lib/gantt.ts(どちらも calendar-axis.ts から import)に合わせる。軸の順(実績で広げてから `extendToToday`)は D3 と合っているので、そのまま |
 | 検査の置き場所 | `ganttModel` の中 | そのまま(D2)。`checkGanttInput` という関数は作らない |
 | コメントと README | 「ADR 0068 D4b」 | 「ADR 0090」に替える |
-| 大きさの予算 | 無し | D9。測った値で上げ、オーナーの承認を取る |
+| 凡例の文字 | `legend.texts`(`texts` の外) | `texts` に入れ、`part` で凡例の項目と分かるようにする。凡例は `LEGEND` の中に `entry:` の項目を置く(D4) |
+| バーの座標 | `snap4` を直接書く(emit-figures.ts の頃の形) | main の `renderGantt` と同じく `ganttBarGeometry` で描く(D4) |
+| 検査の順 | 実績が軸の外の誤りを、今日が軸の外より先に出す | 今日の誤りを先に出す(D3) |
+| PowerPoint のテスト | test/pptx.test.ts の `ganttTable` | test/pptx-groups.test.ts に予実のガントを足す。`pptx-golden.yml` を回す(D6、D10) |
+| 大きさの予算 | 無し | D9 の一覧を全部測り、超えたものをまとめてオーナーの承認を取る |
+| 利用者向けの説明 | README だけ | `skills/svg-diagram/references/auto-layout.md` のガントの行にも `actual` を足す |
 | golden | `examples/out/gantt-actual.svg` を手元で作成 | `scripts/golden-docker.sh --write` で作り直す |
+
+新しい PR が出たら、この ADR の「実装」の行(冒頭)を新しい PR の番号に直す。
 
 ## 未決
 
