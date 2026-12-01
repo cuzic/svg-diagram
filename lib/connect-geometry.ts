@@ -80,9 +80,9 @@ export function routePoints(band: Pick<ConnectBand, 'route' | 'bend' | 'bendOffs
 /**
  * Where an elbow's label sits, shared by resolveConnect and the retouch pass (ADR 0088 D2).
  * 4 points: the middle of the first leg (the middle, horizontal leg for a vertical-first elbow); a chip goes to the first spot on the longest leg where the pill touches neither endpoint box.
- * 3 points (an L, ADR 0089 D4-6): the labelAt spot on the from-to diagonal stays when it lies on the line (within 6px of a leg), so figures that were fine do not move. Off the line, a chip takes the longest-leg search above, and a plain label the middle of the horizontal leg, else beside the vertical leg, else the diagonal spot, whichever first clears both endpoint boxes. `labelAt` matters only for that diagonal spot.
+ * 3 points (an L, ADR 0089 D4-6): the labelAt spot on the from-to diagonal stays when it lies on the line (within 6px of a leg), so figures that were fine do not move. Off the line, a chip takes the longest-leg search above, and a plain label the middle of the horizontal leg, else beside the vertical leg (on the outer side of the L; `size` is the label font size, as labelRects uses), else the diagonal spot, whichever first clears both endpoint boxes. `labelAt` matters only for that diagonal spot.
  */
-export function placeElbowLabel(chip: boolean, points: readonly Point[], labelWidth: number, ends: {from: Rect; to: Rect}, labelAt = 0.5): {labelX: number; labelY: number} {
+export function placeElbowLabel(chip: boolean, points: readonly Point[], labelWidth: number, ends: {from: Rect; to: Rect}, labelAt = 0.5, size = CONNECT_LABEL_SIZE): {labelX: number; labelY: number} {
   // vertical-first: label rides the middle (horizontal) leg; horizontal-
   // first: it rides the first leg, so a fan of branches from one box
   // gets labels at distinct x positions.
@@ -94,8 +94,10 @@ export function placeElbowLabel(chip: boolean, points: readonly Point[], labelWi
     if (Math.min(Math.abs(dx - b.x), Math.abs(dy0 - b.y)) <= 6) return diagonal;
     if (!chip) {
       const vf = a.x === b.x, h0 = vf ? b : a, h1 = vf ? c2 : b, v0 = vf ? a : b, v1 = vf ? b : c2; // the horizontal and the vertical leg
-      const spots = [{labelX: Math.round((h0.x + h1.x) / 2), labelY: Math.round(h0.y - 6)}, {labelX: Math.round(v0.x + labelWidth / 2 + 8), labelY: Math.round((v0.y + v1.y) / 2 + CONNECT_LABEL_SIZE / 2 - 2)}];
-      return spots.find(({labelX, labelY}) => { const bx = {x: labelX - labelWidth / 2, y: labelY - CONNECT_LABEL_SIZE, w: labelWidth, h: CONNECT_LABEL_SIZE + 4}; return !hit(ends.from, bx) && !hit(ends.to, bx); }) ?? diagonal;
+      const sign = (vf ? c2.x : a.x) > v0.x ? -1 : 1, lo = Math.min(ends.from.x, ends.to.x), hi = Math.max(ends.from.x + ends.from.w, ends.to.x + ends.to.w), vy = Math.round((v0.y + v1.y) / 2 + size / 2 - 2);
+      // beside the vertical leg: the outer side of the L first, unless it would leave the span of the two end boxes (a stand-in for the figure's edge); the inner side is judged by the boxes alone
+      const spots = [{labelX: Math.round((h0.x + h1.x) / 2), labelY: Math.round(h0.y - 6)}, ...[sign, -sign].map(sg => ({labelX: Math.round(v0.x + sg * (labelWidth / 2 + 8)), labelY: vy}))];
+      return spots.find(({labelX, labelY}, i) => { const bx = {x: labelX - labelWidth / 2, y: labelY - size, w: labelWidth, h: size + 4}; return (i !== 1 || (bx.x >= lo && bx.x + bx.w <= hi)) && !hit(ends.from, bx) && !hit(ends.to, bx); }) ?? diagonal;
     }
   }
   const [p, q] = a.x === b.x ? [b, c2] : [a, b];

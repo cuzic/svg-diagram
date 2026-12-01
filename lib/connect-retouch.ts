@@ -4,6 +4,7 @@
 // whose path crosses a title is re-picked the same way (R2). Anything else is left for the checks.
 import type {BandDef} from './band-def.ts';
 import {across, connectSegmentHits, elbowPoints, endCells, labelRects, pathSegments, placeElbowLabel, sideOf} from './connect-geometry.ts';
+import {CONNECT_LABEL_SIZE} from './tokens.ts';
 import type {LaidOutConnect} from './types/containers.ts';
 import type {Bend, Point, Rect, Roles} from './types/core.ts';
 import type {LaidOutBand} from './types/index.ts';
@@ -69,7 +70,7 @@ function relabelled(c: LaidOutConnect, points: Point[], roles: Roles, ends: {fro
   if (lw === undefined) return {labelX: c.labelX, labelY: c.labelY, labelBox: c.labelBox, chipBox: c.chipBox};
   // mirrors resolveConnect: a 4-point elbow rides placeElbowLabel, a 3-point one too, anything shorter the labelAt formula
   const at = points.length === 4 || points.length === 3
-    ? placeElbowLabel(c.chip, points, lw, ends, c.labelAt)
+    ? placeElbowLabel(c.chip, points, lw, ends, c.labelAt, roles.connectLabel ?? CONNECT_LABEL_SIZE)
     : {labelX: Math.round(c.from.x + (c.to.x - c.from.x) * (c.labelAt ?? 0.5)), labelY: Math.round(c.from.y + (c.to.y - c.from.y) * (c.labelAt ?? 0.5) + (c.chip ? 5 : -6))};
   const {labelBox, chipBox} = labelRects(lw, roles, c.chip, at.labelX, at.labelY);
   return {labelX: at.labelX, labelY: at.labelY, labelBox, chipBox};

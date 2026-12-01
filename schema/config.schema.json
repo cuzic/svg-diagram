@@ -136,6 +136,11 @@
           "minLength": 1,
           "description": "意味付き表の入力に注意点がある（例: RACI の空の役割列）（許容する理由を書く）"
         },
+        "swimlane-shared-end": {
+          "type": "string",
+          "minLength": 1,
+          "description": "イベント・ゲートウェイの同じ辺に、矢印が 2 本以上着いて重なる（空いた辺に回せなかった。書いた bend、または辺の数より多い矢印）（許容する理由を書く）"
+        },
         "swimlane-lanes": {
           "type": "string",
           "minLength": 1,

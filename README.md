@@ -875,7 +875,7 @@ swimlane(
 ```
 
 - 業務フローは `swimlane` に書く: 手順に `kind`、列に `cols: 'auto'` を付けると、列は流れから決まる（ADR 0086）。`bpmn()` は同じ図を描く非推奨の別名で、`check` が `bpmn-deprecated` の warn を出し、v1.0 で削除する。JSON spec / MCP の部品 `bpmn` も同じく非推奨だが動き続け、`swimlane` 部品の `kind` / `cols: 'auto'` / `dir` が新しい書き方。
-- 手順の `kind`: `task`（既定。角丸の箱。`title`、2 行目は `body`）/ `start`（細い円）/ `end`（太い円）/ `xor`（×）/ `and`（＋）/ `or`（○）の菱形。イベントの `title` は図形の下に、ゲートウェイの `title` は図形の左上に出る。`task` 以外の `kind` は `cols: 'auto'` が要る（明示列に書くと throw）。
+- 手順の `kind`: `task`（既定。角丸の箱。`title`、2 行目は `body`）/ `start`（細い円）/ `end`（太い円）/ `xor`（×）/ `and`（＋）/ `or`（○）の菱形。イベントの `title` は図形の下に、ゲートウェイの `title` は図形の左上に出る。`cols: 'auto'` を付けない（明示列の）図にも `kind` を書ける（ADR 0089）: 円・ひし形をセルに置き、使える項目は `id` / `lane` / `kind` / `title` / `col` / `row` / `tone` / `reveal` / `until` だけ（ほかを書くと throw）。明示列では、ゲートウェイの `title` は上の頂点の右（左上ではない。Q4）に出る。ゲートウェイから別のレーンへの分岐は上下の頂点から出て 1 回曲がって入り、左辺に 2 本以上入るときは遠いレーンの矢印が上下の頂点に入る。例は `examples/swimlane-kind-explicit.ts`。
 - 自動図の手順に使えるのは `id` / `lane` / `kind` / `title` / `body` / `icon`（task のみ）/ `iconTone` / `tone` だけ。`flows` に使えるのは `from` / `to` / `label` / `line` だけで、帯の中に残る（`connect` 帯は生まれないので第 4 引数は要らない）。`phases` / `boundaries` / `labelW` / `colGap`、手順の `col` / `span` / `row` とは併用できず、書くと throw する。
 - レーンは上から並ぶ。列は、矢印の向きに沿った層（`start` が先頭）。同じレーンの同じ列に 2 つ以上あれば、縦に積む。レーンの高さは中身に合わせる。
 - 矢印は直角に折れる。同じ行なら一直線、ゲートウェイからほかのレーンへは、上か下の頂点から出る。戻る矢印（差し戻し）は、手順の下を回る。間の手順を貫くときは、レーンの縁に沿って迂回し、それでも無関係な手順を貫くと `check` / `build` が止まる。`line: 'dashed'` は、レーンをまたぐメッセージ。ゲートウェイから出る矢印の `label` は、条件。
@@ -1670,6 +1670,7 @@ diagram({
 | 参照の書式（`id:side@t`）の誤り | 実行時は黙って中央扱い | side は `left｜right｜top｜bottom｜center`、`@t` は 0〜1 の数。`connect()` を書いた場所で、メッセージつきの型エラー | `@` の範囲は形だけ見る（`@0.5` ○、`@x` ×、`@7` ×） |
 | swimlane の step の `lane` が未宣言 | `swimlane(): step ... uses unknown lane` | `lane` は宣言したレーンの id だけ | レーンを `string[]` で渡すと検査されない |
 | swimlane の flow の `from` / `to` が step にない | `swimlane(): flow ... unknown step id` | step の id（`:side[@t]` つき可）だけ。step の id の重複も型エラー | |
+| イベント・ゲートウェイの同じ辺に矢印が 2 本以上着く（warn） | `swimlane-shared-end` | 空いた辺・脚の通れる L がなければ辺を分け合い、`check` が辺の名前で知らせる | 書いた `bend` の流れは動かさない（`'id:side'` で別の辺を書く） |
 | レーンが 7 本以上 | `swimlane-lanes` | レーンの個数が 1〜6 でないと型エラー | レーンを配列変数で渡すと検査されない |
 | `box({step})` に `title` がない | `box({step}) needs a title` | `step` を書くと `title` が必須 | |
 | `diagram({fill: true})` に `slide` がない | `diagram({fill: true}) needs diagram({slide})` | `fill: true` なら `slide` が必須。`theme` / `day` のどちらかも必須 | |

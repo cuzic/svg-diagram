@@ -10,6 +10,7 @@ export function swimlaneFindings(sl: SwimlaneTimedBand, connects: readonly Pick<
   const out: Finding[] = [];
   const n = sl.lanes.length;
   if (n > 6) out.push({...at(sl), rule: 'swimlane-lanes', severity: 'warn', message: `レーンが ${n} 本ある（6 本までが目安）`});
+  for (const end of sl.sharedEnds ?? []) out.push({...at(sl), rule: 'swimlane-shared-end', severity: 'warn', message: `記号 "${end.split(':')[0]}" の ${end.split(':')[1]} の辺に矢印が 2 本以上着いて重なる（'id:side' で別の辺を書くか、手順の列・行を変える）`});
   const ids = new Map<string, number>(sl.steps.filter(s => s.id).map((s): [string, number] => [qualify(scopeOf(sl), s.id as string), sl.lanes.findIndex(l => l.id === s.lane)]));
   const flows = connects.filter(c => ids.has(c.fromId) && ids.has(c.toId));
   if (!flows.length) return out;
@@ -29,6 +30,7 @@ export function swimlaneFindings(sl: SwimlaneTimedBand, connects: readonly Pick<
 
 export const swimlaneRules = /* @__PURE__ */ Object.freeze({
   'swimlane-lane-order': {doc: 'レーンの並べ替えで、レーンをまたぐ距離を減らせる（swimlane の opts に laneOrder: \'auto\' を渡すと、この順に自動で並べる）', scope: 'band'},
+  'swimlane-shared-end': {doc: 'イベント・ゲートウェイの同じ辺に、矢印が 2 本以上着いて重なる（空いた辺に回せなかった。書いた bend、または辺の数より多い矢印）', scope: 'band'},
   'swimlane-lanes': {doc: 'レーンが多い（6 本まで）', scope: 'band'},
   'swimlane-hand-offs': {doc: 'レーンをまたぐ引き継ぎの数（情報）', scope: 'band'},
   'one-story': {doc: '1 つの図に、スイムレーンが複数ある（1 図 1 話）', scope: 'diagram'},

@@ -453,6 +453,33 @@ test('connect(): a plain label on an L-shaped elbow clears its end boxes, long l
   }
 });
 
+test('connect(): a long plain label too wide for the horizontal leg goes beside the vertical leg, clear of both boxes', async () => {
+  const d = diagram({theme: 'blue'})
+    .add(row([box({title: 'A', id: 'a', col: 1, span: 4})], {cols: 12}))
+    .add(spacer(80))
+    .add(row([box({title: 'B', id: 'b', col: 4, span: 3})], {cols: 12}))
+    .add(connect('a:bottom', 'b:left', {route: 'elbow', bend: 1, label: 'A long label here'}));
+  const {laidOut, verdict} = await checkDiagram(d);
+  const c = conn(laidOut, 'a:bottom');
+  assert.equal(c.points.length, 3, 'an L');
+  assert.deepEqual(verdict.problems, []);
+  const v = c.points[0]!, lb = c.labelBox!;
+  assert.ok(lb.x + lb.w <= v.x - 1 || lb.x >= v.x + 1, 'the label is beside the vertical leg, not on it');
+  assert.ok(Math.abs(lb.y + lb.h / 2 - (c.points[0]!.y + c.points[1]!.y) / 2) < 14, 'beside the middle of the vertical leg');
+});
+
+test('connect(): the outer side of an L is not used when it would leave the figure (U1 review M4)', async () => {
+  const d = diagram({theme: 'blue'})
+    .add(row([box({title: 'A', id: 'a', col: 1, span: 2})], {cols: 12}))
+    .add(spacer(80))
+    .add(row([box({title: 'B', id: 'b', col: 3, span: 3})], {cols: 12}))
+    .add(connect('a:bottom', 'b:left', {route: 'elbow', bend: 1, label: 'A long label here'}));
+  const {laidOut, verdict} = await checkDiagram(d);
+  const c = conn(laidOut, 'a:bottom');
+  assert.ok(c.labelBox!.x >= 0 && c.labelBox!.x > c.points[0]!.x, 'on the inner side, inside the figure');
+  assert.deepEqual(verdict.problems, []);
+});
+
 test('placeElbowLabel: a 3-point elbow rides the longer leg', async () => {
   const {placeElbowLabel} = await import('../lib/connect-geometry.ts');
   const far = {from: {x: -1000, y: -1000, w: 10, h: 10}, to: {x: 1000, y: 1000, w: 10, h: 10}};
@@ -464,8 +491,13 @@ test('placeElbowLabel: a 3-point elbow rides the longer leg', async () => {
   assert.deepEqual(placeElbowLabel(false, vertLonger, 20, far), {labelX: 20, labelY: 94});
   // a plain label too wide for the horizontal leg goes beside the vertical one; with no room anywhere, back to the diagonal
   const near = {from: {x: -50, y: 80, w: 60, h: 30}, to: {x: 10, y: 90, w: 200, h: 30}};
-  assert.deepEqual(placeElbowLabel(false, vertLonger, 20, near), {labelX: 18, labelY: 55});
+  assert.deepEqual(placeElbowLabel(false, vertLonger, 20, near), {labelX: -18, labelY: 55}); // the outer side of the L: left, away from the horizontal leg
   assert.deepEqual(placeElbowLabel(false, vertLonger, 20, {from: {x: -50, y: 30, w: 300, h: 100}, to: near.to}), {labelX: 20, labelY: 44});
+  // a horizontal-first L whose horizontal leg lies left of the vertical one: the outer side is the right; and the font size sets the box and the offset
+  assert.deepEqual(placeElbowLabel(false, [{x: -40, y: 100}, {x: 0, y: 100}, {x: 0, y: 0}], 20, {from: {x: -50, y: 80, w: 60, h: 30}, to: {x: 10, y: -10, w: 200, h: 10}}), {labelX: 18, labelY: 55});
+  // the outer side leaves the span of the two end boxes (the figure's edge): the inner side instead
+  assert.deepEqual(placeElbowLabel(false, [{x: -40, y: 100}, {x: 0, y: 100}, {x: 0, y: 0}], 20, {from: {x: -50, y: 80, w: 60, h: 30}, to: {x: 10, y: -10, w: 10, h: 10}}), {labelX: -18, labelY: 55});
+  assert.deepEqual(placeElbowLabel(false, vertLonger, 20, near, 0.5, 24), {labelX: -18, labelY: 60});
   // a nearly straight L keeps the labelAt spot on the diagonal (it lies on the line)
   assert.deepEqual(placeElbowLabel(true, [{x: 0, y: 0}, {x: 0, y: 98}, {x: 4, y: 98}], 20, far, 0.4), {labelX: 2, labelY: 44});
 });

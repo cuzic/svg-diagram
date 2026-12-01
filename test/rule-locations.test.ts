@@ -252,6 +252,7 @@ const EXPECTED_SCOPE = {
   'legend-incomplete': 'band-grouped',
   'legend-swatch-identical': 'band',
   'swimlane-lane-order': 'band',
+  'swimlane-shared-end': 'band',
   'text-mid-word-break': 'band-grouped',
   'glyph-missing': 'band-grouped',
   'connect-label-covers-arrow': 'band-grouped',

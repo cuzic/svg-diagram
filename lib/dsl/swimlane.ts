@@ -3,7 +3,7 @@ import {resolveIcon} from '../icon-registry.ts';
 import {assertSolidText, richBoxFields} from '../rich.ts';
 import type {ConnectBand} from '../types/containers.ts';
 import type {EmphasisTone} from '../types/core.ts';
-import type {SwimlaneAutoBand, SwimlaneAutoFlow, SwimlaneAutoNode, SwimlaneBand, SwimlaneLane, SwimlaneOpts, SwimlaneStep, SwimlaneStepBand, SwimlaneStepKind, SwimlaneTimedBand} from '../types/sequence-table-swimlane.ts';
+import type {SwimlaneAutoBand, SwimlaneAutoFlow, SwimlaneAutoNode, SwimlaneBand, SwimlaneFlow, SwimlaneLane, SwimlaneOpts, SwimlaneStep, SwimlaneStepBand, SwimlaneStepKind, SwimlaneTimedBand} from '../types/sequence-table-swimlane.ts';
 import type {AnchorsOf, Declares, FlowCheck, FlowIn, LaneCheck, StepCheck, StepIds, SwimlaneStepIn} from '../strict.ts';
 import {must} from '../must.ts';
 import {connectBand} from './defaults.ts';
@@ -30,6 +30,8 @@ import {assertBoxTone, assertFontSize, revealOf, scopeOpt, TREE_TONES, withAncho
 //   opts.laneOrder: 'auto' puts the lanes in the order that makes the hand-offs (opts.flows) shortest; `fixed: true` lanes stay put (lib/lane-order.ts)
 // Returns an array (the lane block followed by its flows); d.add() accepts it directly.
 //
+// A step with `kind: 'start' | 'end' | 'xor' | 'and' | 'or'` is an event / gateway: a circle / diamond in its cell (ADR 0089); it takes id, lane, kind, title, col, row, tone, reveal, until only.
+//   A gateway's branch into another lane leaves its top / bottom vertex and turns once into the target's left side; a second flow into an event / gateway's left side turns into the vertex facing its lane.
 // Types: at most 6 lanes (rule swimlane-lanes); every step.lane is a declared lane id; step ids are unique; flows'
 // from / to are step ids (optionally ':side[@t]'); chip / labelAt need a label. The step ids are exposed to add().
 /** focus on a swimlane: the steps' tones (solid / accent / muted) and the flows' (lit: accent, the rest muted). A flow end may be 'id:side@t'. */
@@ -72,9 +74,7 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
   // dir: 'h' is the documented default: a no-op on explicit columns (only 'v' needs cols: 'auto', ADR 0086 D1)
   if (opts.dir !== undefined && opts.dir !== 'h' && opts.dir !== 'v') throw new Error(`swimlane(): dir must be 'h' or 'v' (got ${String(opts.dir)})`);
   if (opts.dir === 'v') throw new Error(`swimlane(): dir needs cols: 'auto' (got dir: 'v' on explicit columns)`);
-  for (const st of steps) {
-    if (st.kind !== undefined && st.kind !== 'task') throw new Error(`swimlane(): step "${st.id}" has kind '${st.kind}': add cols: 'auto' or drop kind`);
-  }
+  for (const st of steps) if (isMark(st.kind)) checkMarkStep(st);
   if (opts.labelW !== undefined && opts.labelW !== 'fit' && !(typeof opts.labelW === 'number' && Number.isFinite(opts.labelW) && opts.labelW > 0)) throw new Error(`swimlane(): labelW must be a positive number or 'fit' (got ${JSON.stringify(opts.labelW)})`);
   const lanes = opts.laneOrder === undefined ? lanesIn : orderLanes(lanesIn, steps, opts);
   for (const l of lanes) assertBoxTone(l.tone, `swimlane() lane "${l.id}"`);
@@ -109,6 +109,13 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
   const laneIdx = new Map(lanes.map((l, i) => [l.id, i]));
   let next = 1, cols = 0;
   const placed = steps.map(st => {
+    if (isMark(st.kind)) { // ADR 0089: an event / gateway takes a cell of its own (a circle / diamond), one column wide
+      if (!laneIdx.has(st.lane)) throw new Error(`swimlane(): step "${st.id}" uses unknown lane "${st.lane}"`);
+      const col = st.col ?? next;
+      next = col + 1;
+      cols = Math.max(cols, col);
+      return {...st, type: 'box' as const, title: st.title ?? '', col, span: 1} as SwimlaneStepBand;
+    }
     const rich = richBoxFields(st, 'swimlane() step');
     if (!laneIdx.has(st.lane)) throw new Error(`swimlane(): step "${st.id ?? ('title' in rich ? rich.title : st.title)}" uses unknown lane "${st.lane}"`);
     const span = st.span ?? 1;
@@ -129,6 +136,7 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
     const [fid, fside] = String(f.from).split(':'), [tid, tside] = String(f.to).split(':');
     const a = byId.get(fid), b = byId.get(tid);
     if (!a || !b) throw new Error(`swimlane(): flow ${f.from} -> ${f.to} refers to an unknown step id`);
+    checkMarkEnds(f, a, b);
     let from = f.from, to = f.to, auto = false, under = false;
     // a way back along one lane, to the bottom of an earlier step (or past a step in between): run it under the lane's boxes, never through them
     const sameRow = a.lane === b.lane && (a.row ?? 0) === (b.row ?? 0) && a.col > b.col + b.span - 1;
@@ -145,8 +153,9 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
       else if (lb > la || (lb === la && (b.row ?? 0) > (a.row ?? 0))) { from = `${fid}:bottom`; to = `${tid}:top`; }
       else { from = `${fid}:top`; to = `${tid}:bottom`; }
     }
-    return {f, a, b, from, to, auto, under};
+    return {f, a, b, from, to, auto, under, shaped: false};
   });
+  const shared = placed.some(st => isMark(st.kind)) ? routeMarks(specs, placed, lanes.map(l => l.id)) : [];
   // each way back under a lane's boxes gets a depth of its own (the outer one of two that nest runs deeper; ones that only partly overlap differ too), so no two share a line or a label slot
   type Spec = typeof specs[number];
   const underAt = new Map<Spec, {group: string; level: number}>();
@@ -165,7 +174,8 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
   // come first (the deeper one nearer the middle), then the ends that go straight down, then the ends of ways back that come in from the right (the deeper one nearer the middle too);
   // so that nested and outer ways back from one box never cross, and two that meet at one box never share a run
   const ends = new Map<string, {sp: Spec; role: 'from' | 'to'; g: number; depth: number}[]>();
-  for (const sp of specs) if (sp.auto || sp.under) for (const role of ['from', 'to'] as const) {
+  for (const sp of specs) if (sp.auto || sp.under || sp.shaped) for (const role of ['from', 'to'] as const) {
+    if (isMark(sp[role === 'from' ? 'a' : 'b'].kind)) continue; // ADR 0089: an event / gateway is met at the middle of its side (the circle's edge, the diamond's vertex)
     const list = ends.get(sp[role]) ?? [];
     list.push({sp, role, g: !sp.under ? 1 : role === 'from' ? 0 : 2, depth: sp.under ? must(underAt.get(sp)).level : 0});
     ends.set(sp[role], list);
@@ -179,25 +189,94 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
   const slot = new Map();
   const underFlows: NonNullable<SwimlaneTimedBand['underFlows']> = [];
   const flows = specs.flatMap(sp => {
-    const {f, b, auto, under} = sp, ref = must(slotRef.get(sp));
+    const {f, b, under} = sp, ref = must(slotRef.get(sp));
     if (under) {
       const at = must(underAt.get(sp)), g = must(groups.get(at.group));
       underFlows.push({from: ref.from, to: ref.to, ...(f.label === undefined ? {} : {label: f.label}), group: at.group, off: underOffset(g.label, at.level), moveLabel: f.labelAt === undefined});
       return [Object.assign(connectBand(ref.from, ref.to, {route: 'loop-under', label: f.label, chip: f.chip ?? !!f.label, labelAt: f.labelAt ?? 0.5, line: f.line, arrow: f.arrow, tone: f.tone}, false), {under: underFlows.length})];
     }
     const k = slot.get(b.col) ?? 0; slot.set(b.col, k + 1);
-    return [connectBand(auto ? ref.from : sp.from, auto ? ref.to : sp.to, {route: 'elbow', bend: f.bend ?? 'auto', bendOffset: f.bendOffset ?? 6 + (k % 3) * 7, label: f.label, chip: f.chip ?? !!f.label, labelAt: f.labelAt ?? 0.4, line: f.line, arrow: f.arrow, tone: f.tone}, false)];
+    return [connectBand(ref.from, ref.to, {route: 'elbow', bend: sp.f.bend ?? 'auto', bendOffset: f.bendOffset ?? 6 + (k % 3) * 7, label: f.label, chip: f.chip ?? !!f.label, labelAt: f.labelAt ?? 0.4, line: f.line, arrow: f.arrow, tone: f.tone}, false)];
   });
   if (opts.fit !== undefined && opts.fit !== 'shrink') throw new Error(`swimlane(): fit must be 'shrink' (got ${String(opts.fit)})`);
   // the room each row of a lane needs below its boxes for the ways back that run there
   const underNeed = [...groups.values()].map(g => ({lane: g.lane, row: g.row, need: underOffset(g.label, g.levels - 1) + (g.label ? UNDER_CHIP_HALF : 0) + UNDER_MARGIN}));
-  const block: SwimlaneTimedBand = {type: 'swimlane', lanes, steps: placed, cols, ...(underNeed.length ? {underNeed, underFlows, otherFlows: flows.filter(c => !c.under).map(c => ({from: c.from, to: c.to, ...(c.label === undefined ? {} : {label: c.label})}))} : {}), phases: opts.phases, ...(boundaries?.length ? {boundaries} : {}), labelW: opts.labelW, colGap: opts.colGap, ...(opts.fit === undefined ? {} : {fit: opts.fit}), id: opts.id, ...scopeOpt(opts, 'swimlane()'), ...revealOf(opts)};
+  const block: SwimlaneTimedBand = {type: 'swimlane', lanes, steps: placed, cols, ...(shared.length ? {sharedEnds: shared} : {}), ...(underNeed.length ? {underNeed, underFlows, otherFlows: flows.filter(c => !c.under).map(c => ({from: c.from, to: c.to, ...(c.label === undefined ? {} : {label: c.label})}))} : {}), phases: opts.phases, ...(boundaries?.length ? {boundaries} : {}), labelW: opts.labelW, colGap: opts.colGap, ...(opts.fit === undefined ? {} : {fit: opts.fit}), id: opts.id, ...scopeOpt(opts, 'swimlane()'), ...revealOf(opts)};
   return withAnchors([block, ...flows], placed.map(st => st.id));
+}
+
+// ADR 0089: an event / gateway step on explicit columns. It takes these keys only (the rest of a box's fields are never drawn on a circle / diamond).
+const MARK_STEP_KEYS = ['id', 'lane', 'kind', 'title', 'col', 'row', 'tone', 'reveal', 'until'];
+const isMark = (k: SwimlaneStepKind | undefined): boolean => k !== undefined && k !== 'task';
+const isGate = (k: SwimlaneStepKind | undefined): boolean => k === 'xor' || k === 'and' || k === 'or';
+const AUTO_STEP_KINDS = ['task', 'start', 'end', 'xor', 'and', 'or'];
+function checkMarkStep(st: SwimlaneStep): void {
+  const rec = st as unknown as Record<string, unknown>, id = String(rec['id'] ?? ''), bad = Object.keys(rec).find(k => !MARK_STEP_KEYS.includes(k)), t = rec['tone'];
+  const why = !AUTO_STEP_KINDS.includes(st.kind as string) ? `has kind ${String(st.kind)} (use ${AUTO_STEP_KINDS.join(' | ')})` : !id ? `needs an id (a ${st.kind} event/gateway)`
+    : bad ? `is a ${st.kind} event/gateway; it takes ${MARK_STEP_KEYS.join(', ')} only (not ${bad})` : rec['title'] !== undefined && typeof rec['title'] !== 'string' ? 'title must be a plain string on an event/gateway'
+    : t !== undefined && !TREE_TONES.includes(t as string) ? `has tone ${String(t)} (use ${TREE_TONES.join(', ')})` : '';
+  if (why) throw new Error(`swimlane(): step "${id}" ${why}`);
+}
+/** The checks `cols: 'auto'` makes in checkSwimlaneAutoInput, and a flow end on an event / gateway: it is met at the middle of a side, so no `@t` but `@0.5`. */
+function checkMarkEnds(f: SwimlaneFlow, a: SwimlaneStepBand, b: SwimlaneStepBand): void {
+  const at = [f.from, f.to].find((r, i) => isMark([a, b][i]?.kind) && Number(String(r).split('@')[1] ?? 0.5) !== 0.5);
+  const why = b.kind === 'start' ? 'a start event takes no flow into it (a message start event is not drawn; start from a task instead)' : a.kind === 'end' ? 'an end event has no flow out of it' : at ? `"${at}" is on an event/gateway: only @0.5 (it is met at the middle of a side)` : '';
+  if (why) throw new Error(`swimlane(): flow ${f.from} -> ${f.to}: ${why}`);
+}
+
+type MarkLabel = NonNullable<SwimlaneStepBand['markLabel']>;
+interface MarkSpec {f: SwimlaneFlow; a: SwimlaneStepBand; b: SwimlaneStepBand; from: string; to: string; auto: boolean; under: boolean; shaped: boolean}
+const sideOfRef = (ref: string): string | undefined => ref.split(':')[1]?.split('@')[0];
+/**
+ * ADR 0089 D4 / D3: the sides the flows meet an event / gateway on (at most one end per side), then where each one's title goes.
+ * Order: (i) the sides the author wrote, (ii) same-lane flows, (iii) a gateway's branch into another lane (out of the top / bottom vertex, one turn into the target's left side),
+ * (iv) a merge (the nearest lane keeps the left side, the others turn into the vertex facing their lane), (v) the rest keep the usual side. Where the L's legs would run through
+ * another step, or the side is taken, the flow keeps the usual side (`bend: 'auto'` finds its way round).
+ */
+function routeMarks(specs: MarkSpec[], placed: SwimlaneStepBand[], laneIds: string[]): string[] {
+  const key = (st: SwimlaneStepBand): number => laneIds.indexOf(st.lane) * 1e3 + (st.row ?? 0); // the order of the rows, top to bottom
+  // the ends on a side of a shape (`except` this flow's own)
+  const holders = (m: SwimlaneStepBand, side: string, except?: MarkSpec): {sp: MarkSpec; from: boolean}[] => specs.flatMap(sp => sp === except ? [] : [{sp, from: true}, {sp, from: false}].filter(e => (e.from ? sp.a : sp.b) === m && sideOfRef(e.from ? sp.from : sp.to) === side));
+  // another step in columns c0..c1 on the rows from k0 to k1 (the run's cells)
+  const busy = (c0: number, c1: number, k0: number, k1: number, skip: SwimlaneStepBand[]): boolean => placed.some(o => !skip.includes(o) && o.col <= c1 && o.col + o.span > c0 && key(o) >= Math.min(k0, k1) && key(o) <= Math.max(k0, k1));
+  // an L out of / into the vertex of `m` that faces the other end `o`: vertical in m's column, then horizontal on o's row to o's near side. Only when the flow is plain (an author's bend or side stays as written),
+  // the vertex and o's side are free and no other step stands on either leg.
+  const via = (sp: MarkSpec, m: SwimlaneStepBand): boolean => {
+    const out = sp.a === m, o = out ? sp.b : sp.a, v = key(o) > key(m) ? 'bottom' : 'top', right = o.col > m.col, oSide = right ? 'left' : 'right';
+    if (!sp.auto || sp.f.bend !== undefined || sp.f.bendOffset !== undefined || key(o) === key(m) || o.col === m.col || holders(m, v, sp).length || (isMark(o.kind) && holders(o, oSide, sp).some(h => !h.sp.auto))
+      || busy(m.col, m.col, key(m), key(o), [m, o]) || (right ? busy(m.col, o.col - 1, key(o), key(o), [m, o]) : busy(o.col + o.span, m.col, key(o), key(o), [m, o]))) return false;
+    sp.from = `${(out ? m : o).id}:${out ? v : oSide}`; sp.to = `${(out ? o : m).id}:${out ? oSide : v}`;
+    sp.shaped = true; sp.auto = false; sp.f = {...sp.f, bend: 1};
+    return true;
+  };
+  const marked = specs.filter(sp => isMark(sp.a.kind) || isMark(sp.b.kind));
+  for (const sp of marked) if (sp.under) for (const st of [sp.a, sp.b]) if (isMark(st.kind) && holders(st, 'bottom', sp).some(h => !h.sp.auto)) throw new Error(`swimlane(): step "${st.id}" is an event/gateway: only one way back can meet its bottom; write another side with 'id:side'`);
+  for (const sp of marked) if (sp.auto && isGate(sp.a.kind) && sp.a.lane !== sp.b.lane && sp.b.col > sp.a.col) via(sp, sp.a); // (iii) a gateway's branch into another lane
+  // (iv) one end per side: the author's (a way back, a written side) first, then the nearest row; the others turn into the vertex facing their row, or stay (swimlane-shared-end reports the sides that still have two)
+  for (const m of placed) if (isMark(m.kind)) for (const side of ['left', 'right', 'top', 'bottom']) {
+    const rank = (h: {sp: MarkSpec; from: boolean}): number => (h.sp.auto ? 1e4 : 0) + Math.abs(key(h.from ? h.sp.b : h.sp.a) - key(m));
+    for (const h of holders(m, side).sort((x, y) => rank(x) - rank(y)).slice(1)) via(h.sp, m);
+  }
+  // where each title goes, after the sides: a title never sits on a side an arrow meets, nor across the last vertical leg of one that comes into the side from the title's row
+  const comes = (m: SwimlaneStepBand, side: string, dir: string): boolean => specs.some(sp => sp.b === m && !sp.under && sideOfRef(sp.to) === side && (key(sp.a) - key(m)) * (dir === 'above' ? -1 : 1) > 0);
+  const free = (m: SwimlaneStepBand, side: string): boolean => !holders(m, side).length;
+  const title = (m: SwimlaneStepBand): [MarkLabel, boolean][] => {
+    const gate = isGate(m.kind), ways = (gate ? ['above', 'below'] as const : ['below', 'above'] as const).flatMap(v => (['right', 'left'] as const).map((h): [MarkLabel, boolean] => gate ? [`${v}-${h}`, !comes(m, h, v)] : [v, h === 'right' && free(m, v === 'above' ? 'top' : 'bottom') && !comes(m, 'left', v) && !comes(m, 'right', v)]));
+    const [pref, other] = m.kind === 'end' ? ['right', 'left'] as const : ['left', 'right'] as const; // an event: below, above, else beside on a free side, else below
+    return gate ? ways : [...ways, [pref, free(m, pref)], [other, free(m, other)], ['below', true]] as [MarkLabel, boolean][];
+  };
+  for (const m of placed) if (isMark(m.kind)) {
+    // no room for an event's title: a flow that comes into its left side from another row turns into the vertex facing that row, which frees the side
+    if (!isGate(m.kind) && !title(m).slice(0, -1).some(([, ok]) => ok)) for (const sp of specs) if (sp.b === m && sideOfRef(sp.to) === 'left') via(sp, m);
+    const opts = title(m);
+    m.markLabel = (opts.find(([, ok]) => ok) ?? must(opts[0]))[0];
+  }
+  // the sides that two or more ends still share (an author's bend, or more flows than vertices): the check reports them (swimlane-shared-end)
+  return placed.flatMap(m => isMark(m.kind) ? ['left', 'right', 'top', 'bottom'].filter(side => holders(m, side).length > 1).map(side => `${m.id}:${side}`) : []);
 }
 
 /** `swimlane()` with `cols: 'auto'`: steps carry `kind` / `title` / `body`, the columns follow the flow, and the flows stay in the band. */
 const AUTO_STEP_KEYS = ['id', 'lane', 'kind', 'title', 'body', 'icon', 'iconTone', 'tone'];
-const AUTO_STEP_KINDS = ['task', 'start', 'end', 'xor', 'and', 'or'];
 function swimlaneAutoOf(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], opts: SwimlaneOpts): SwimlaneAutoBand[] {
   if (!Array.isArray(lanesIn) || lanesIn.length === 0) throw new Error('swimlane(lanes, steps) needs at least one lane');
   if (!Array.isArray(stepsIn) || stepsIn.length === 0) throw new Error('swimlane(lanes, steps) needs at least one step');
@@ -213,7 +292,7 @@ function swimlaneAutoOf(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], opts: 
     const rec = st as unknown as Record<string, unknown>;
     const id = typeof rec['id'] === 'string' ? rec['id'] : '(missing id)';
     for (const key of ['col', 'span', 'row', 'reveal', 'until']) {
-      if (rec[key] !== undefined) throw new Error(`swimlane(): step "${id}" has ${key}, which needs explicit columns; drop ${key} or drop cols: 'auto'`);
+      if (rec[key] !== undefined) throw new Error(`swimlane(): step "${id}" has ${key}, which needs explicit columns; drop ${key} or drop cols: 'auto'${key === 'col' ? " (to set the columns yourself, drop cols: 'auto': kind works with explicit columns too, ADR 0089)" : ''}`);
     }
     for (const key of Object.keys(rec)) {
       if (!AUTO_STEP_KEYS.includes(key)) throw new Error(`swimlane(): step "${id}" has ${key}; with cols: 'auto' a step takes ${AUTO_STEP_KEYS.join(', ')} only`);

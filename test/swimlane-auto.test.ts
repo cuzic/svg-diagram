@@ -208,8 +208,9 @@ test('(f) raw {type: bpmn} data throws saying how to rebuild it (m3)', async () 
   );
 });
 
-test('D1: explicit columns refuse kind and dir', () => {
-  assert.throws(() => swimlane(LANES, [{id: 'a', lane: 'cust', kind: 'xor', title: 'A'}]), /step "a" has kind 'xor': add cols: 'auto' or drop kind/);
+test('D1: explicit columns take kind (ADR 0089: an unknown one is refused) and refuse dir', () => {
+  assert.throws(() => swimlane(LANES, [{id: 'a', lane: 'cust', kind: 'nope' as never, title: 'A'}]), /step "a" has kind nope \(use task \| start/);
+  assert.doesNotThrow(() => swimlane(LANES, [{id: 'a', lane: 'cust', kind: 'xor', title: 'A'}]));
   assert.throws(() => swimlane(LANES, [{id: 'a', lane: 'cust', title: 'A'}], {dir: 'v'}), /dir needs cols: 'auto'/);
   assert.throws(() => swimlane(LANES, [{id: 'a', lane: 'cust', title: 'A'}], {dir: 'x' as never}), /dir must be 'h' or 'v'/);
   // dir: 'h' is the documented default: accepted and ignored on explicit columns
