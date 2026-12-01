@@ -72,12 +72,9 @@ function relabelled(c: LaidOutConnect, points: Point[], roles: Roles, ends: {fro
   const lw = labelWidthOf(c);
   if (lw === undefined) return {labelX: c.labelX, labelY: c.labelY, labelBox: c.labelBox, chipBox: c.chipBox};
   // mirrors resolveConnect: a written labelAt on a 4-point elbow rides the path share (ADR 0088 U5); any other elbow rides placeElbowLabel (ADR 0089 D4-6: a 3-point L reads labelAt as the diagonal spot); anything shorter the straight formula
-  if (c.written?.labelAt && points.length === 4) {
-    const at = elbowLabelAt(points, c.labelAt, c.chip, lw, roles);
-    const {labelBox, chipBox} = labelRects(lw, roles, c.chip, at.labelX, at.labelY);
-    return {labelX: at.labelX, labelY: at.labelY, labelBox, chipBox};
-  }
-  const at = points.length === 4 || points.length === 3
+  const at = c.written?.labelAt && points.length === 4
+    ? elbowLabelAt(points, c.labelAt, c.chip, lw, roles)
+    : points.length === 4 || points.length === 3
     ? placeElbowLabel(c.chip, points, lw, ends, c.labelAt, roles.connectLabel ?? CONNECT_LABEL_SIZE)
     : {labelX: Math.round(c.from.x + (c.to.x - c.from.x) * (c.labelAt ?? 0.5)), labelY: Math.round(c.from.y + (c.to.y - c.from.y) * (c.labelAt ?? 0.5) + (c.chip ? 5 : -6))};
   const {labelBox, chipBox} = labelRects(lw, roles, c.chip, at.labelX, at.labelY);
