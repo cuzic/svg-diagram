@@ -82,6 +82,26 @@ test('build --id-prefix: ids and references are prefixed in the SVG and the HTML
   assert.deepEqual(ids(svg).filter(i => ids(fs.readFileSync(other, 'utf8')).includes(i)), []);
 });
 
+test('build --inline: the SVG has a viewBox and no width / height; with --id-prefix both apply; without it nothing changes', () => {
+  const plain = path.join(proj, 'inl-plain.svg'), inl = path.join(proj, 'inl-on.svg');
+  assert.equal(node(proj, BUILD, 'src/flow.ts', '--out', plain, '--no-lint').status, 0);
+  const r = node(proj, BUILD, 'src/flow.ts', '--out', inl, '--no-lint', '--inline', '--id-prefix', 'z');
+  assert.equal(r.status, 0, out(r));
+  const root = (f: string) => /<svg\b[^>]*>/.exec(fs.readFileSync(f, 'utf8'))?.[0] ?? '';
+  assert.match(root(plain), /\swidth="\d+"/);
+  assert.doesNotMatch(root(inl), /\s(?:width|height)=/);
+  assert.match(root(inl), /viewBox="0 0 \d+ \d+"/);
+  assert.match(fs.readFileSync(inl, 'utf8'), /<title id="z-svg-title"/);
+});
+
+test('build --id-prefix: fig1- and fig1 give the same ids (as for the API)', () => {
+  const a = path.join(proj, 'idp-dash.svg'), b = path.join(proj, 'idp-nodash.svg');
+  assert.equal(node(proj, BUILD, 'src/flow.ts', '--out', a, '--no-lint', '--id-prefix', 'fig1-').status, 0);
+  assert.equal(node(proj, BUILD, 'src/flow.ts', '--out', b, '--no-lint', '--id-prefix', 'fig1').status, 0);
+  assert.match(fs.readFileSync(a, 'utf8'), /<title id="fig1-svg-title"/);
+  assert.equal(fs.readFileSync(a, 'utf8'), fs.readFileSync(b, 'utf8'));
+});
+
 test('build --id-prefix: several sources get <p>-<basename>; auto is a content hash; a bad prefix is a usage error', () => {
   const dir = path.join(proj, 'idp-multi');
   const r = node(proj, BUILD, 'src/flow.ts', 'src/legacy.mjs', '--out-dir', dir, '--no-lint', '--id-prefix', 'p');
@@ -128,7 +148,7 @@ test('build: a source without a default export function fails with exit 1 and a 
 test('build: an error thrown while defining the diagram is reported per file with exit 1', () => {
   const r = node(proj, BUILD, 'src/throws.ts');
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /✗ src\/throws\.ts: boom from define/);
+  assert.match(r.stderr, /✗ src\/throws\.ts:1:30: boom from define/);
   const missing = node(proj, BUILD, 'src/does-not-exist.ts');
   assert.notEqual(missing.status, 0);
 });
@@ -151,7 +171,7 @@ test('check: warnings exit 0 normally and 1 with --strict; --format json carries
   const j = JSON.parse(node(proj, CHECK, '--format', 'json', 'src/wide.ts').stdout);
   assert.equal(j.errors, 0); assert.equal(j.warnings, 1);
   assert.equal(j.findings[0].rule, 'doc-width');
-  assert.match(node(proj, CHECK, '--format', 'github', 'src/wide.ts').stdout, /^::warning file=src\/wide\.ts,title=doc-width::/m);
+  assert.match(node(proj, CHECK, '--format', 'github', 'src/wide.ts').stdout, /^::warning file=src\/wide\.ts,line=5,col=13,title=doc-width::/m);
   assert.equal(node(proj, CHECK, '--format', 'xml', 'src/wide.ts').status, 2);
 });
 
@@ -163,7 +183,7 @@ test('check: .svg-diagram.json accept (found by walking up) turns the warning in
   fs.writeFileSync(src, WIDE_TS);
   const r = node(path.join(sub, 'deep', 'er'), CHECK, '--strict', '--verbose', 'wide.ts');
   assert.equal(r.status, 0, out(r));
-  assert.match(r.stdout, /ℹ \[doc-width\].*許容: 幅は承知/);
+  assert.match(r.stdout, /ℹ wide\.ts:5:13: \[doc-width\].*許容: 幅は承知/);
 });
 
 test('check: a layout error (unknown anchor) exits 1 and names the id; a bad config file is an error too', () => {
@@ -260,6 +280,53 @@ export default () => { const d = diagram({theme: 'blue', title: 't'}); d.add(wir
 
 // ---- bin/svg-diagram ----------------------------------------------------------------------------------
 const bin = (cwd: string, ...args: string[]) => spawnSync('bash', [BIN, ...args], {cwd, encoding: 'utf8'});
+
+for (const layout of ['source', 'dist']) {
+  test(`bin/svg-diagram (${layout}): requires Node 22.18`, async t => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-node-floor-'));
+    t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+    const binDir = path.join(root, 'bin');
+    fs.mkdirSync(binDir);
+    const launcher = path.join(binDir, 'svg-diagram');
+    fs.copyFileSync(BIN, launcher);
+    if (layout === 'dist') {
+      fs.mkdirSync(path.join(root, 'dist'));
+      fs.writeFileSync(path.join(root, 'dist', 'build-diagram.js'), '');
+    }
+
+    const run = (major: number, minor: number) => {
+      fs.writeFileSync(path.join(binDir, 'node'), `#!/bin/sh
+case "$1" in
+  -p) echo '${major} ${minor}' ;;
+  -v) echo 'v${major}.${minor}.0' ;;
+  *) printf '%s\\n' "$@" ;;
+esac
+`, {mode: 0o755});
+      return spawnSync('bash', [launcher, 'check', '--strict', 'src/flow.ts'], {
+        cwd: root, encoding: 'utf8', env: {...process.env, PATH: `${binDir}${path.delimiter}${process.env['PATH']}`},
+      });
+    };
+
+    for (const [major, minor] of [[21, 99], [22, 17]] as const) {
+      await t.test(`rejects Node ${major}.${minor}`, () => {
+        const r = run(major, minor);
+        assert.equal(r.status, 2, out(r));
+        assert.equal(r.stdout, '');
+        assert.equal(r.stderr, `svg-diagram: Node 22.18 以上が要る(今は v${major}.${minor}.0)。Node を 22.18 以上に上げる\n`);
+      });
+    }
+
+    const script = layout === 'dist' ? 'dist/check-diagram.js' : 'check-diagram.ts';
+    for (const [major, minor] of [[22, 18], [23, 0], [24, 0]] as const) {
+      await t.test(`accepts Node ${major}.${minor}`, () => {
+        const r = run(major, minor);
+        assert.equal(r.status, 0, out(r));
+        assert.equal(r.stderr, '');
+        assert.equal(r.stdout, `${path.join(root, script)}\n--strict\nsrc/flow.ts\n`);
+      });
+    }
+  });
+}
 
 test('bin/svg-diagram: no arguments or an unknown command prints the usage and exits 2', () => {
   for (const args of [[], ['frobnicate']]) {
@@ -463,7 +530,7 @@ test('build failure: the previous SVG stays unchanged, and a notice says it is o
   p.put('src/flow.ts', THROWS);
   const r = node(p.root, BUILD, 'src/flow.ts');
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /✗ src\/flow\.ts: boom from define/);
+  assert.match(r.stderr, /✗ src\/flow\.ts:1:30: boom from define/);
   assert.match(r.stderr, STALE_NOTICE);
   assert.equal(p.read('svg/flow.svg'), before, 'the old SVG is untouched');
   assert.deepEqual(fs.readdirSync(path.join(p.root, 'svg')), ['flow.svg'], 'no marker file next to it');
@@ -520,10 +587,10 @@ const STACK_LINE = /^\s+at /m;
 // layout throws (checkDiagram, not define): a connector to an id that is not in the diagram
 const BAD_LAYOUT_TS = GOOD_TS.replace("connect(a.right, b.left)", "connect(a.right, 'nowhere:left')");
 
-test('check: a source that throws is one "✗ source: message" line without a stack, the rest are checked, exit 1', () => {
+test('check: a source that throws is one located "✗" line without a stack, the rest are checked, exit 1', () => {
   const r = node(proj, CHECK, '--strict', 'src/throws.ts', 'src/flow.ts');
   assert.equal(r.status, 1, out(r));
-  assert.match(r.stderr, /✗ src\/throws\.ts: boom from define/);
+  assert.match(r.stderr, /✗ src\/throws\.ts:1:30: boom from define/);
   assert.doesNotMatch(r.stderr, STACK_LINE);
   assert.match(r.stdout, /✓ src\/flow\.ts/, 'the next file was still checked');
   assert.match(r.stderr, /2 件中 1 件が検査できなかった/);
@@ -534,8 +601,135 @@ test('check: the "✗" line is the same text as build prints for the same source
   const b = node(proj, BUILD, 'src/throws.ts', '--out', path.join(os.tmpdir(), 'unused-throws.svg'));
   const c = node(proj, CHECK, 'src/throws.ts');
   const line = (s: string) => s.split('\n').find(l => l.startsWith('✗ src/throws.ts'));
-  assert.ok(line(b.stderr));
+  assert.equal(line(b.stderr), '✗ src/throws.ts:1:30: boom from define');
   assert.equal(line(c.stderr), line(b.stderr));
+});
+
+test('check and build name both figures that import the same broken helper', () => {
+  const p = stalePrj();
+  const sources = ['src/a.ts', 'src/b.ts'];
+  p.put('src/_bad.ts', 'export const x = 1 +;\n');
+  for (const source of sources) p.put(source, "import {x} from './_bad.ts';\nexport default () => x;\n");
+  try {
+    const failures = (r: ReturnType<typeof node>) => r.stderr.split('\n').filter(line => line.startsWith('✗ '));
+    const check = node(p.root, CHECK, '--format', 'text', ...sources);
+    const build = node(p.root, BUILD, ...sources);
+    assert.equal(check.status, 1, out(check));
+    assert.equal(build.status, 1, out(build));
+    const expected = sources.map(source => `✗ ${source}: src/_bad.ts:1:21: Expression expected`);
+    assert.deepEqual(failures(check), expected);
+    assert.deepEqual(failures(build), expected);
+  } finally { fs.rmSync(p.root, {recursive: true}); }
+});
+
+test('check: JSON locates runtime and module-loading errors at their source spans', () => {
+  const p = stalePrj();
+  p.put('src/_parts.ts', 'export const exists = 1;\n');
+  const withTab = '  const 日本 = 1;\treturn 日本 +;';
+  const namedImport = "const s = '日本語';\timport {missing} from './_parts.ts';";
+  const typo = "import {a} from './nope-typo.ts';";
+  const sideEffect = "import './nope-side-effect.ts';";
+  const missingPackage = "await import('package-does-not-exist-405');";
+  const cases = [
+    {file: 'src/throws.ts', body: "export default function define() {\n  throw new Error('aspect must be 16:9');\n}", line: 2, column: 9},
+    {file: 'src/tone.ts', body: "import {box} from 'svg-diagram';\nexport default function define() {\n  return box({title: 'a', tone: 'not-a-tone'});\n}", line: 3, column: 10},
+    {file: 'src/syntax.ts', body: 'export default function define() {\n  return a +;\n}', line: 2, column: 13},
+    {file: 'src/enum.ts', body: '// before\nenum Color { Red }\nexport default () => Color.Red;', line: 2, column: 1},
+    {file: 'src/named.ts', body: `// before\n${namedImport}\nexport default () => missing;`, line: 2, column: namedImport.indexOf('missing') + 1},
+    {file: 'src/typo.ts', body: `// before\n${typo}\nexport default () => a;`, line: 2, column: typo.indexOf('./nope-typo.ts') + 1},
+    {file: 'src/side-effect.ts', body: `// before\n${sideEffect}\nexport default () => {};`, line: 2, column: sideEffect.indexOf('./nope-side-effect.ts') + 1},
+    {file: 'src/package.ts', body: `// before\n${missingPackage}\nexport default () => {};`, line: 2, column: missingPackage.indexOf('package-does-not-exist-405') + 1},
+    {file: './日本 語 (図)/syntax.ts', body: `export default function define() {\n${withTab}\n}`, line: 2, column: withTab.lastIndexOf(';') + 1},
+    {file: './日本 語 (図)/runtime.ts', body: "\nexport default () => { throw new Error('boom'); };", line: 2, column: 30},
+  ];
+  for (const {file, body} of cases) p.put(file, body + '\n');
+  try {
+    const r = node(p.root, CHECK, '--format', 'json', ...cases.map(c => c.file));
+    assert.equal(r.status, 1, out(r));
+    const {errors, findings} = JSON.parse(r.stdout);
+    assert.equal(errors, cases.length);
+    assert.deepEqual(findings.map(({file, rule, severity, line, column}: {file: string; rule: string; severity: string; line?: number; column?: number}) =>
+      ({file, rule, severity, line, column})),
+    cases.map(({file, line, column}) => ({file, rule: 'build-error', severity: 'error', line, column})));
+  } finally { fs.rmSync(p.root, {recursive: true}); }
+});
+
+test('check: a thrown string keeps its message without a synthetic CLI location', () => {
+  const p = stalePrj();
+  p.put('src/fail.ts', "export default () => { throw 'boom'; };\n");
+  try {
+    const r = node(p.root, CHECK, '--format', 'json', 'src/fail.ts');
+    assert.equal(r.status, 1, out(r));
+    assert.deepEqual(JSON.parse(r.stdout).findings, [{
+      file: 'src/fail.ts', rule: 'build-error', severity: 'error', message: 'boom',
+    }]);
+  } finally { fs.rmSync(p.root, {recursive: true}); }
+});
+
+test('check: a thrown non-Error object with a stack keeps its location', () => {
+  const p = stalePrj();
+  p.put('src/fail.ts', 'export default function define() {\n  const thrown = {};\n  Error.captureStackTrace(thrown);\n  throw thrown;\n}\n');
+  try {
+    const r = node(p.root, CHECK, '--format', 'json', 'src/fail.ts');
+    assert.equal(r.status, 1, out(r));
+    assert.deepEqual(JSON.parse(r.stdout).findings, [{
+      file: 'src/fail.ts', rule: 'build-error', severity: 'error', message: '[object Object]', line: 3, column: 9,
+    }]);
+  } finally { fs.rmSync(p.root, {recursive: true}); }
+});
+
+test('check: captured CallSites survive a read and replacement of the error stack', () => {
+  const p = stalePrj();
+  p.put('src/fail.ts', "function fail() {\n  const err = new Error('boom');\n  if (err.stack) err.stack = 'custom stack';\n  throw err;\n}\nexport default () => fail();\n");
+  try {
+    const r = node(p.root, CHECK, '--format', 'json', 'src/fail.ts');
+    assert.equal(r.status, 1, out(r));
+    assert.deepEqual(JSON.parse(r.stdout).findings, [{
+      file: 'src/fail.ts', rule: 'build-error', severity: 'error', message: 'boom', line: 2, column: 15, via: [{line: 6, column: 22}],
+    }]);
+  } finally { fs.rmSync(p.root, {recursive: true}); }
+});
+
+test('check: source maps move captured CallSites to the original helper location', () => {
+  const p = stalePrj();
+  p.put('src/entry.ts', "export {default} from './helper.mjs';\n");
+  p.put('src/helper.mjs', "export default () => {\n  throw new Error('boom');\n};\n//# sourceMappingURL=helper.mjs.map\n");
+  p.put('src/helper.mjs.map', JSON.stringify({version: 3, sources: ['original.ts'], names: [], mappings: ';QAGE'}));
+  try {
+    const r = spawnSync(process.execPath, ['--enable-source-maps', CHECK, '--format', 'json', 'src/entry.ts'], {cwd: p.root, encoding: 'utf8'});
+    assert.equal(r.status, 1, out(r));
+    assert.deepEqual(JSON.parse(r.stdout).findings, [{
+      file: 'src/entry.ts', rule: 'build-error', severity: 'error', message: 'boom', location: {file: 'src/original.ts', line: 4, column: 3},
+    }]);
+  } finally { fs.rmSync(p.root, {recursive: true}); }
+});
+
+test('check: github and SARIF annotate the file that threw and SARIF fingerprints use the checked source', () => {
+  const p = stalePrj();
+  p.put('src/entry.ts', "export {default} from './_parts.ts';\n");
+  p.put('src/_parts.ts', "\nexport default () => { throw new Error('helper failed'); };\n");
+  p.put('src/wide.ts', WIDE_TS);
+  try {
+    const github = node(p.root, CHECK, '--format', 'github', 'src/entry.ts');
+    assert.equal(github.status, 1, out(github));
+    assert.equal(github.stdout.trim(), '::error file=src/_parts.ts,line=2,col=30,title=build-error::src/entry.ts: helper failed');
+    const sarif = node(p.root, CHECK, '--format', 'sarif', '--write-baseline', 'baseline.json', 'src/entry.ts', 'src/wide.ts');
+    assert.equal(sarif.status, 1, out(sarif));
+    const {results} = JSON.parse(sarif.stdout).runs[0];
+    assert.equal(results[0].message.text, 'src/entry.ts: helper failed');
+    assert.deepEqual(results[0].locations, [{physicalLocation: {artifactLocation: {uri: 'src/_parts.ts'}, region: {startLine: 2, startColumn: 30}}}]);
+    assert.equal(results[0].partialFingerprints['svg-diagram/v1'], 'src/entry.ts\u0000build-error\u0000helper failed');
+    assert.ok(results.length > 1);
+    for (const result of results.slice(1)) {
+      assert.equal(result.partialFingerprints['svg-diagram/v1'], `src/wide.ts\u0000${result.ruleId}\u0000${result.message.text}`);
+    }
+    const withBaseline = node(p.root, CHECK, '--format', 'sarif', '--baseline', 'baseline.json', 'src/entry.ts', 'src/wide.ts');
+    assert.equal(withBaseline.status, 1, out(withBaseline));
+    assert.match(withBaseline.stdout, /（ベースライン済み）/);
+    const updated: typeof results = JSON.parse(withBaseline.stdout).runs[0].results;
+    const fingerprints = (entries: {partialFingerprints: Record<string, string>}[]) => entries.map(result => result.partialFingerprints);
+    assert.deepEqual(fingerprints(updated), fingerprints(results));
+  } finally { fs.rmSync(p.root, {recursive: true}); }
 });
 
 test('check: a throw during layout is formatted too, and --format json / github carry it as build-error', () => {
@@ -546,7 +740,7 @@ test('check: a throw during layout is formatted too, and --format json / github 
   fs.writeFileSync(path.join(p, 'src/throws.ts'), `export default () => { throw new Error('boom from define'); };\n`);
   const t = node(p, CHECK, 'src/layout.ts', 'src/flow.ts');
   assert.equal(t.status, 1, out(t));
-  assert.match(t.stderr, /✗ src\/layout\.ts: /);
+  assert.match(t.stderr, /✗ src\/layout\.ts:6:41: /);
   assert.doesNotMatch(t.stderr, STACK_LINE);
   assert.match(t.stdout, /✓ src\/flow\.ts/);
   // the throw comes from the layout (checkDiagram), not from define(): the source file is not in the stack, the tool's layout code is
@@ -556,8 +750,82 @@ test('check: a throw during layout is formatted too, and --format json / github 
   const j = JSON.parse(node(p, CHECK, '--format', 'json', 'src/throws.ts', 'src/flow.ts').stdout);
   assert.equal(j.errors, 1);
   assert.deepEqual(j.findings.filter((f: {rule: string}) => f.rule === 'build-error').map((f: {file: string; message: string}) => [f.file, f.message]), [['src/throws.ts', 'boom from define']]);
-  assert.match(node(p, CHECK, '--format', 'github', 'src/throws.ts').stdout, /^::error file=src\/throws\.ts,title=build-error::boom from define/m);
+  assert.match(node(p, CHECK, '--format', 'github', 'src/throws.ts').stdout, /^::error file=src\/throws\.ts,line=1,col=30,title=build-error::boom from define/m);
   fs.rmSync(p, {recursive: true});
+});
+
+test('check: build errors point to the part call or the diagram call and include same-file callers', () => {
+  const p = stalePrj();
+  const cases = [
+    {name: 'anchor', part: "  d.add(box({id: 'a', title: 'A'}), connect('a', 'missing'));", line: 5, token: 'connect(', message: 'unknown anchor id'},
+    {name: 'image', part: "  d.add(image('missing.png', {alt: 'A'}));", line: 5, token: 'image(', message: 'missing.png'},
+    {name: 'until', part: "  d.add(box({title: 'A', reveal: 2, until: 1}));", line: 5, token: 'box(', message: 'until 1 must be later'},
+    {name: 'spotlight', opts: ", spotlight: 'missing'", part: "  d.add(box({title: 'A'}));", line: 4, token: 'diagram(', message: 'unknown anchor id'},
+    {name: 'helper', helper: "const make = () => box({title: 'A', reveal: 2, until: 1});", part: '  d.add(make());', line: 2, token: 'box(', via: [{line: 5, column: 9}], message: 'until 1 must be later'},
+  ].map(c => {
+    const file = `src/${c.name}.ts`;
+    const lines = [
+      "import {box, connect, diagram, image} from 'svg-diagram';",
+      c.helper ?? '',
+      'export default function define() {',
+      `  const d = diagram({theme: 'blue', title: 'A'${c.opts ?? ''}});`,
+      c.part,
+      '  return d;',
+      '}',
+    ];
+    p.put(file, lines.join('\n'));
+    return {...c, file, column: lines[c.line - 1]!.indexOf(c.token) + 1};
+  });
+  try {
+    const sources = cases.map(c => c.file);
+    const json = node(p.root, CHECK, '--format', 'json', ...sources);
+    assert.equal(json.status, 1, out(json));
+    const {findings} = JSON.parse(json.stdout);
+    assert.deepEqual(findings.map(({message: _message, ...f}: {message: string}) => f),
+      cases.map(({file, line, column, via}) => ({file, rule: 'build-error', severity: 'error', line, column, ...(via ? {via} : {})})));
+    const result = node(p.root, CHECK, '--format', 'text', ...sources);
+    assert.equal(result.status, 1, out(result));
+    for (const {file, line, column, message} of cases) {
+      const prefix = `✗ ${file}:${line}:${column}: `;
+      assert.ok(result.stderr.split('\n').some(text => text.startsWith(prefix) && text.includes(message)), out(result));
+    }
+    const build = node(p.root, BUILD, '--no-lint', 'src/anchor.ts');
+    assert.equal(build.status, 1, out(build));
+    assert.match(build.stderr, /✗ src\/anchor\.ts: .*unknown anchor id/);
+  } finally { fs.rmSync(p.root, {recursive: true}); }
+});
+
+test('check: only diagram checks capture part sources', async t => {
+  const p = stalePrj();
+  try {
+    const source = 'src/flow.ts';
+    p.put(source, GOOD_TS);
+    p.put('page.md', '# P\n\n![試験図](svg/flow.svg)\n');
+    p.put('words.csv', '入口\n');
+    const build = node(p.root, BUILD, '--no-lint', source);
+    assert.equal(build.status, 0, out(build));
+
+    // --covers only reads SVG. Probe the part produced by a public builder in the CLI process at exit.
+    const entry = pathToFileURL(path.join(ROOT, 'lib', 'dsl.ts')).href;
+    const probe = p.put('capture-probe.mjs', `import {box} from ${JSON.stringify(entry)};
+process.on('exit', () => {
+  const part = box({title: 'Capture probe'});
+  console.log('SOURCE capture: ' + (Object.hasOwn(part, Symbol.for('svg-diagram.source')) ? 'on' : 'off'));
+});
+`);
+    const cases = [
+      {name: 'diagram check', args: [source], capture: 'on'},
+      {name: '--drift', args: ['--drift', source], capture: 'off'},
+      {name: '--drift --rebuild', args: ['--drift', '--rebuild', '--no-cache', source], capture: 'off'},
+      {name: '--covers', args: ['--covers', 'words.csv', source], capture: 'off'},
+      {name: '--docs without positional sources', args: ['--docs', 'page.md', '--src-dir', 'src'], capture: 'off'},
+    ];
+    for (const {name, args, capture} of cases) await t.test(name, () => {
+      const result = spawnSync(process.execPath, ['--import', pathToFileURL(probe).href, CHECK, '--strict', ...args], {cwd: p.root, encoding: 'utf8'});
+      assert.equal(result.status, 0, out(result));
+      assert.equal(result.stdout.trimEnd().split('\n').at(-1), `SOURCE capture: ${capture}`, out(result));
+    });
+  } finally { fs.rmSync(p.root, {recursive: true}); }
 });
 
 test('check --drift --rebuild: a source that no longer loads is reported and the rest are still compared', () => {
@@ -575,7 +843,7 @@ test('check --drift --rebuild: a source that no longer loads is reported and the
   fs.writeFileSync(path.join(p, 'svg/b.svg'), patched);
   const r = node(p, CHECK, '--drift', '--rebuild', 'src/b.ts', 'src/a.ts');
   assert.equal(r.status, 1, out(r));
-  assert.match(r.stderr, /✗ src\/b\.ts: boom from define/);
+  assert.match(r.stderr, /✗ src\/b\.ts:1:30: boom from define/);
   assert.doesNotMatch(r.stderr, STACK_LINE);
   assert.match(r.stdout, /✓ src\/a\.ts: svg\/a\.svg は最新/);
   fs.rmSync(p, {recursive: true});
@@ -587,6 +855,40 @@ test('check: SVG_DIAGRAM_DEBUG=1 adds the stack', () => {
   assert.match(r.stderr, STACK_LINE);
 });
 
+test('check --drift --rebuild: import failures do not point to package files with or without the cache', () => {
+  const p = stalePrj();
+  const sources = ['src/nested.ts', 'src/uses-json.ts'] as const;
+  p.put(sources[0], "import './_mid.ts';\n");
+  p.put('src/_mid.ts', "import './_missing.ts';\n");
+  p.put(sources[1], "import './_data.json' with {type: 'json'};\n");
+  p.put('src/_data.json', '{');
+  try {
+    for (const cache of [[], ['--no-cache']]) {
+      const r = node(p.root, CHECK, '--drift', '--rebuild', '--format', 'json', ...cache, ...sources);
+      assert.equal(r.status, 1, out(r));
+      const {findings} = JSON.parse(r.stdout);
+      assert.deepEqual(findings.map(({message, ...finding}: {message: string}) => finding),
+        sources.map(file => ({file, rule: 'build-error', severity: 'error'})), out(r));
+      assert.match(findings[0]?.message ?? '', /Cannot find module .*_missing\.ts/);
+      assert.match(findings[1]?.message ?? '', /_data\.json/);
+    }
+  } finally { fs.rmSync(p.root, {recursive: true}); }
+});
+
+test('check: SVG_DIAGRAM_DEBUG=1 keeps reporting errors when toString throws', () => {
+  const p = stalePrj();
+  p.put('src/custom.ts', "class CustomError extends Error { toString() { throw new Error('broken toString'); } }\nexport default () => { throw new CustomError('boom'); };\n");
+  p.put('src/flow.ts', GOOD_TS);
+  try {
+    const r = spawnSync(process.execPath, [CHECK, 'src/custom.ts', 'src/flow.ts'], {cwd: p.root, encoding: 'utf8', env: {...process.env, SVG_DIAGRAM_DEBUG: '1'}});
+    assert.equal(r.status, 1, out(r));
+    assert.match(r.stderr, /✗ src\/custom\.ts:2:30: boom\nError: boom\n/);
+    assert.match(r.stderr, STACK_LINE);
+    assert.doesNotMatch(r.stderr, /broken toString/);
+    assert.match(r.stdout, /✓ src\/flow\.ts/);
+  } finally { fs.rmSync(p.root, {recursive: true}); }
+});
+
 test('check --docs: a source behind a figure that does not load is reported and the other pages are still read', () => {
   const p = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-chk-'));
   fs.mkdirSync(path.join(p, 'src')); fs.mkdirSync(path.join(p, 'svg'));
@@ -596,7 +898,7 @@ test('check --docs: a source behind a figure that does not load is reported and 
   fs.writeFileSync(path.join(p, 'B.md'), '# b\n\n![x](svg/gone.svg)\n');
   const r = node(p, CHECK, '--docs', 'A.md', 'B.md', '--src-dir', 'src');
   assert.equal(r.status, 1, out(r));
-  assert.match(r.stderr, /✗ src\/throws\.ts: boom from define/);
+  assert.match(r.stderr, /✗ src\/throws\.ts:1:30: boom from define/);
   assert.doesNotMatch(r.stderr, STACK_LINE);
   assert.match(out(r), /B\.md:3 \[doc-image-missing\]/);
   fs.rmSync(p, {recursive: true});

@@ -1,7 +1,8 @@
 // Types: tree, states, cause / cloud (TOC), classes and bpmn.
 import type {IconGlyph} from '../icon-store.ts';
 import type {IconName} from '../icons.ts';
-import type {Anchor, Dimmed, EmphasisTone, FocusOpts, RcaInfo, Rect, RevealOpts, ScopeOpts, TextTone} from './core.ts';
+import type {Anchor, Dimmed, EmphasisTone, FocusOpts, ItemTag, RcaInfo, Rect, RevealOpts, ScopeOpts, TagTone, TextTone} from './core.ts';
+import type {SwimlaneStepKind} from './sequence-table-swimlane.ts';
 import type {BoxTone} from './text-bands.ts';
 import type {Band} from './index.ts';
 import type {GanttText} from './timeline.ts';
@@ -23,7 +24,13 @@ export interface TreeItem {
   focusLit?: true;
   /** On a child of a band node: the id of a part inside the parent's band (a chevron's step ...). The line to this child leaves from that part: its two ends on the near side to the two ends of this node's near side (a funnel), instead of the middle of the parent's edge to the middle of the child's. */
   from?: string;
+  /** ADR 0081: the look of the line that joins this item to its parent. Leaving it out keeps the plain muted solid line. Not on the root, a `from` child, or in the brace / fishbone / timeline layouts. */
+  edge?: {tone?: TagTone; line?: 'solid' | 'dashed' | 'dotted'};
+  /** ADR 0081: coloured tags in the node's top row (up to 3, 8 characters each). A string is an accent tag. Not on a band node. */
+  tags?: readonly ItemTag[];
 }
+/** A tag as the layout places it in a tree node (ADR 0081 D4); `size` and `baseline` are for the text. */
+export interface LaidOutTreeTag extends Rect {text: string; tone: TagTone; size: number; baseline: number}
 export interface TreeOpts extends RevealOpts, ScopeOpts {
   /** 'down' (default): levels run top to bottom. 'right': left to right, which fits more siblings in a narrow figure.
    *  'auto' (and leaving it out) lets the layout narrow the nodes and turn to the other direction when the figure is wider than the diagram
@@ -40,8 +47,10 @@ export interface TreeOpts extends RevealOpts, ScopeOpts {
    *  It decides every node's tone: a tone written on a node is replaced. A band node keeps its own look. */
   focus?: string | readonly string[];
 }
-export interface TreeBand extends Omit<TreeOpts, 'edges' | 'focus'> {
+export interface TreeBand extends Omit<TreeOpts, 'edges' | 'focus' | 'maxNodeW'> {
   type: 'tree';
+  /** A number, or (mindmap() only) 'auto': the widest node width that fits the figure is looked for (ADR 0019 D2). */
+  maxNodeW?: number | 'auto';
   root: TreeItem;
   /** mindmap(): the root in the middle, children split to both sides (the same band, laid out by layoutBalanced). */
   balanced?: boolean;
@@ -67,7 +76,9 @@ export interface MindmapOpts extends RevealOpts, ScopeOpts {
   edges?: 'elbow' | 'curve' | 'straight' | false;
   /** Pin a child of the root (by its id) to a side; the others are balanced by height. */
   sides?: Record<string, 'left' | 'right'>;
-  maxNodeW?: number;
+  /** The widest a node grows before its text wraps (default 200px). Left out, the nodes are narrowed (to 110) when the figure is wider than the diagram (a warning);
+   *  'auto' looks for the widest width from 260 down to 100 that fits and says so as a note; a number is never narrowed (a figure that does not fit is an error). */
+  maxNodeW?: number | 'auto';
   id?: string;
   /** "You are here": see TreeOpts.focus (the focused nodes filled, their branch and the path to the root accent, the rest muted). */
   focus?: string | readonly string[];
@@ -116,6 +127,31 @@ export interface FlowNode {
 /** An arrow of a flowchart: the same as a state diagram's transition (`label` is Yes / No on an arrow that leaves a decision). */
 export type FlowEdge = Transition;
 export interface FlowchartOpts extends Omit<StatesOpts, 'initial'> {}
+/** A step of a decision ladder: the question, the answer its "yes" leads to (a box to the right; `sub` and `tone` are the box's), and the words on its two arrows when they differ from the figure's. */
+export interface LadderStep {
+  q: string;
+  yes: string;
+  sub?: string;
+  tone?: EmphasisTone;
+  /** The word on this step's "yes" arrow (default: the figure's `yes`). */
+  yesLabel?: string;
+  /** The word on this step's "no" arrow (default: the figure's `no`). */
+  noLabel?: string;
+}
+/** Where the last "no" ends: a text, or a box with a second line and a tone. */
+export type LadderEnd = string | {label: string; sub?: string; tone?: EmphasisTone};
+export interface LadderOpts extends RevealOpts, ScopeOpts {
+  /** The word on the arrow that goes right to the answer (default 'はい'). An empty text puts no word on it. */
+  yes?: string;
+  /** The word on the arrow that goes down to the next question (default 'いいえ'). An empty text puts no word on it. */
+  no?: string;
+  /** The shape of a question: 'box' (default: a rounded box, one line of text sets the row height) or 'diamond'. */
+  question?: 'box' | 'diamond';
+  /** Number the questions 1..N with the badge of box({step}) at the left of each (the answers and the final box are not numbered). Not with `question: 'diamond'`. Default false. */
+  numbered?: boolean;
+  maxNodeW?: number;
+  id?: string;
+}
 export interface StatesOpts extends RevealOpts, ScopeOpts, FocusOpts {
   /** 'right' (default): the flow runs left to right. 'down': top to bottom.
    *  'auto' (and leaving it out) lets the layout narrow the states and turn to the other direction when the figure is wider than the diagram
@@ -138,6 +174,10 @@ export interface StatesBand extends Omit<StatesOpts, 'focus'> {
   flavor?: 'flowchart';
   /** Internal: the direction a figure starts from when `dir` is left out (a flowchart runs down). Not an explicit `dir`. */
   defaultDir?: 'down';
+  /** Internal: made by decisionLadder() (ADR 0083): the fixed two-column placement, questions down the left and each answer on its row. */
+  arrange?: 'ladder';
+  /** Internal: decisionLadder({numbered}). */
+  numbered?: true;
   states: StateItem[];
   transitions: Transition[];
 }
@@ -199,7 +239,9 @@ export interface CauseOpts extends RevealOpts, ScopeOpts, FocusOpts {
    *  Only a figure that says it is checked (the `toc-*` rules of `check`); not written, nothing is checked. It never changes the drawing. */
   tree?: 'crt' | 'frt' | 'prt' | 'tt' | 'nbr';
   /** Where an entity that nothing causes goes (ADR 0019 D1): 'asap' the first layer, 'alap' just before its nearest effect (a chain of such entities too; root, injection and start entities stay
-   *  on the first layer). Default: 'alap' when `tree` is 'prt', 'frt' or 'tt', else 'asap' (the picture as it was). */
+   *  on the first layer). Default: 'alap' when `tree` is 'prt', 'frt', 'tt' or 'nbr'; for 'crt' (ADR 0070 D1) only the preconditions and the chains that
+   *  start from them alone move (every other node keeps its asap layer; a CRT with no precondition is as it was); else 'asap' (the picture as it was).
+   *  A written 'alap' on a CRT moves every entry but a root / injection / start entity, as above. */
   layer?: 'asap' | 'alap';
   /** The current reality tree (the band causeTree() returned for tree: 'crt') this future reality tree answers: its `de` / `goal` entities name the `ude` they mirror (node `mirrors`), and `check`
    *  finds an unknown or doubled one and a `ude` nothing answers (`toc-mirror`). Only its ids are kept; its text is not read as part of this figure. */
@@ -241,7 +283,11 @@ export interface CauseBand extends Omit<CauseOpts, 'focus'> {
   layerFrom?: 'effect';
   /** Entities that are not anchors (no connect() / spotlight / reveal can name them, and two figures may use the same ids). Set by whyWhyTree() for the entities it named itself, not by the author. */
   unanchored?: readonly string[];
+  /** Which maker built this band, when it is not causeTree() (ADR 0070 D2): pdpc(), relationDiagram() or whyWhyTree(). Set by the DSL, not by the author; carried to `LaidOutCause.origin`. */
+  origin?: CauseOrigin;
 }
+/** The makers of a cause band other than causeTree() (ADR 0070 D2). */
+export type CauseOrigin = 'pdpc' | 'relation' | 'whywhy';
 /** An answer to "なぜ?" in whyWhyTree(): what explains the node above it. `trueCause: true` marks the root cause; `measure` is what is done about it. */
 export interface WhyNode {id?: string; why: string; because?: readonly WhyNode[]; trueCause?: true; measure?: string}
 /** A threat or a consequence of a bow-tie, with the barriers between it and the top event, in the order the flow meets them. */
@@ -284,7 +330,13 @@ export interface LaidOutBowtie extends Rect, Dimmed {
   anchors: Anchor[];
   labelBoxes: (Rect & {label: string})[];
 }
-export type CloudBox = string | {text: string; id?: string; tone?: BoxTone};
+export type CloudBox = string | {
+  text: string; id?: string; tone?: BoxTone;
+  /** ADR 0087: true draws the frame dashed, false solid (default: the tone's own: danger and removed are dashed). Same as box({dashed}). */
+  dashed?: boolean;
+  /** ADR 0087: tags in a row at the top of the box (at most 2, each at most 4 characters). */
+  tags?: readonly ItemTag[];
+};
 /** The arrow an assumption sits on: ab = B to A, ac = C to A, bd = D to B, cd = D' to C, dd = the conflict between D and D'. */
 export type CloudArrow = 'ab' | 'ac' | 'bd' | 'cd' | 'dd';
 export interface CloudAssumption {
@@ -292,6 +344,10 @@ export interface CloudAssumption {
   text: string;
   /** A change that makes the assumption false (drawn under it, in the accent colour). */
   injection?: string;
+  /** ADR 0087: 'muted' draws the number, the text, the injection line and the number on the arrow in grey (default 'plain'). */
+  tone?: 'plain' | 'muted';
+  /** ADR 0087: up to 2 tags of up to 4 characters, in a column between the number and the text. */
+  tags?: readonly ItemTag[];
 }
 export interface CloudOpts extends RevealOpts, ScopeOpts {
   assumptions?: CloudAssumption[];
@@ -348,7 +404,8 @@ export interface ClassesBand extends Omit<ClassesOpts, 'focus'> {
   classes: ClassItem[];
   relations: ClassRelation[];
 }
-export type BpmnNodeKind = 'task' | 'start' | 'end' | 'xor' | 'and' | 'or';
+/** The kind of a bpmn node: the swimlane step kinds (ADR 0086: `bpmn()` builds a `cols: 'auto'` swimlane figure). */
+export type BpmnNodeKind = SwimlaneStepKind;
 export interface BpmnLane {id: string; label: string; tone?: BoxTone}
 export interface BpmnNode {
   id: string;
@@ -382,6 +439,7 @@ export interface BpmnOpts extends RevealOpts, ScopeOpts, FocusOpts {
   /** 'v': the lanes are columns and the flow runs down (default 'h': the lanes are rows and the flow runs right). A vertical figure takes its column width from the lanes, so it has no `fit`. ADR 0042 */
   dir?: 'h' | 'v';
 }
+/** Kept for the placed-definition slot and readers of laid-out figures; the DSL no longer builds it (`bpmn()` builds a `SwimlaneAutoBand`, and raw `{type: 'bpmn'}` data no longer draws). */
 export interface BpmnBand extends Omit<BpmnOpts, 'focus'> {
   /** Set by `focus`: the focused items' ids. The arrows that touch one are drawn in the accent colour, the others muted. */
   focused?: string[];
@@ -405,14 +463,16 @@ export interface FitApplied {
 export interface TreeNodeText extends Dimmed {text: string; x: number; y: number; size: number; bold: boolean; muted: boolean; /** ADR 0054: the part it is grouped in */ part?: string}
 export interface LaidOutTree extends Rect, Dimmed {
   type: 'tree';
+  /** A mindmap(): it has no `dir`, so the auto-fit finding names maxNodeW only. */
+  mindmap?: boolean | undefined;
   /** What the layout changed on its own to fit the width (none: the figure is as written). */
   fitApplied?: FitApplied[];
   id?: string;
   reveal?: number;
   until?: number;
-  nodes: (Rect & {tone: EmphasisTone; id?: string; /** ADR 0034 */ dataNode?: string; /** A band node: the tree draws no box or text for it; the band is laid out in its rectangle. */ band?: true; /** ADR 0054: the index of its parent (none for the root) */ parent?: number})[];
+  nodes: (Rect & {tone: EmphasisTone; id?: string; /** ADR 0034 */ dataNode?: string; /** A band node: the tree draws no box or text for it; the band is laid out in its rectangle. */ band?: true; /** ADR 0054: the index of its parent (none for the root) */ parent?: number; /** ADR 0081: the tags in the node's top row (not in `texts`) */ tags?: LaidOutTreeTag[]})[];
   /** Parent to child, each a polyline (centre line of the box edge to the child's box edge); `curve` draws it as a smooth S, `bold` as a spine. */
-  edges: {points: {x: number; y: number}[]; curve?: 'x' | 'y'; bold?: boolean; /** ADR 0054: the indexes (into `nodes`) of its parent and child; the same for a node's own line (a bone, a brace's stub) */ from?: number; to?: number; /** A line to a lit node of a `focus` tree: drawn in the accent colour. */ lit?: true; /** The index (in treeItems order) of the child this line leads to; only in a tree that has a `from`. */ child?: number; /** A funnel line comes with the later of its child band and its parent band. */ reveal?: number; until?: number}[];
+  edges: {points: {x: number; y: number}[]; curve?: 'x' | 'y'; bold?: boolean; /** ADR 0054: the indexes (into `nodes`) of its parent and child; the same for a node's own line (a bone, a brace's stub) */ from?: number; to?: number; /** A line to a lit node of a `focus` tree: drawn in the accent colour. */ lit?: true; /** The index (in treeItems order) of the child this line leads to; only in a tree that has a `from`. */ child?: number; /** ADR 0081: what the item's own last segment looks like, when it is not the plain muted solid line. */ style?: {tone: TagTone; line: 'solid' | 'dashed' | 'dotted'}; /** ADR 0081: what the segments shared with the siblings look like, when it differs from `style` (none: the same as `style`). */ trunk?: {tone: TagTone; line: 'solid' | 'dashed' | 'dotted'}; /** A funnel line comes with the later of its child band and its parent band. */ reveal?: number; until?: number}[];
   /** brace maps: a `{` over the children of one parent. */
   braces?: {x: number; y1: number; y2: number; ymid: number; tipX: number; side: 'right' | 'left'; /** ADR 0054: the index of the parent it gathers the children of */ of?: number}[];
   texts: TreeNodeText[];
@@ -424,6 +484,8 @@ export interface LaidOutStates extends Rect, Dimmed {
   type: 'states';
   /** A flowchart(): its messages say flowchart / node / arrow. */
   flavor?: 'flowchart';
+  /** A decisionLadder(): its messages say decisionLadder(). */
+  arrange?: 'ladder';
   /** `density: 'compact'` was asked for, but the compact figure had more wrong in it, so this band is drawn at the normal gaps (ADR 0036 D6). */
   densityRestored?: boolean;
   /** What the layout changed on its own to fit the width (none: the figure is as written). */
@@ -432,6 +494,12 @@ export interface LaidOutStates extends Rect, Dimmed {
   reveal?: number;
   until?: number;
   nodes: (Rect & {tone: EmphasisTone; final?: boolean; circle?: boolean; shape?: 'diamond' | 'pill'})[];
+  /** decisionLadder(), a figure too tall for a slide: the band width that draws it at least 3 % larger on a slide's figure room, with the heights and the gain (what `ladder-height-bound` names). */
+  /** The number of layouts the width search for `betterW` made (a cost check). */
+  searched?: number;
+  betterW?: {w: number; fromH: number; toH: number; gain: number};
+  /** The step badges of a numbered decisionLadder(): the circle's centre and radius, the number and its size (as box({step}) draws it). */
+  badges?: {cx: number; cy: number; r: number; size: number; label: string}[];
   initial?: {x: number; y: number; r: number};
   /** Orthogonal polylines from the tail state's box edge to the head's; the arrowhead is at the last point. */
   edges: {from: string; to: string; points: {x: number; y: number}[]; line: 'solid' | 'dashed' | 'dotted'; tone?: 'danger' | 'accent' | 'muted'; strong?: boolean}[];
@@ -451,10 +519,14 @@ export interface LaidOutCause extends Rect, Dimmed {
   type: 'cause';
   /** `density: 'compact'` was asked for, but the compact figure had more wrong in it, so this band is drawn at the normal gaps (ADR 0036 D6). */
   densityRestored?: boolean;
+  /** ADR 0070 D7 (U5): the canvas asked for scaled lines, but the figure fits only with the old ones, so this band is drawn with them (the `cause-line-scale-dropped` finding). */
+  lineScaleDropped?: true;
   /** The ids no author name answers to (whyWhyTree's own): in `anchors`, but not in the registry or a spotlight scope. */
   unanchored?: readonly string[];
   /** What the layout changed on its own to fit the width (none: the figure is as written). */
   fitApplied?: FitApplied[];
+  /** Which maker built the band, when it is not causeTree() (ADR 0070 D2); absent for a cause tree. The checks that only a cause tree gets (`edge-parallel`) read it. */
+  origin?: CauseOrigin;
   /** A negative branch tree (`tree: 'nbr'`): whether its layers run top-bottom (false: left-right, `dir: 'right'`). Read by the crossing hint (ADR 0037). */
   nbr?: {vertical: boolean};
   id?: string;
@@ -479,12 +551,14 @@ export interface LaidOutCloud extends Rect, Dimmed {
   reveal?: number;
   until?: number;
   /** key: a b c d d2 */
-  nodes: (Rect & {key: string; tone: BoxTone; id?: string})[];
+  nodes: (Rect & {key: string; tone: BoxTone; id?: string; /** ADR 0087 */ dashed?: boolean; /** ADR 0087: the tags in the box's top row (not in `texts`) */ tags?: LaidOutTreeTag[]})[];
   /** Arrows of the needs (head at the last point) and, for 'dd', the double-headed conflict zigzag. */
   edges: {arrow: CloudArrow; points: {x: number; y: number}[]}[];
   /** The assumption numbers on an arrow: a white chip, text baseline at (tx, ty). */
-  chips: (Rect & {text: string; tx: number; ty: number; size: number; arrow: CloudArrow; conflict?: boolean})[];
-  texts: (TreeNodeText & {anchor?: 'start' | 'middle' | 'end'; tone?: 'accent' | 'danger'})[];
+  chips: (Rect & {text: string; tx: number; ty: number; size: number; arrow: CloudArrow; conflict?: boolean; /** ADR 0087: the numbers drawn in grey */ muted?: number[]})[];
+  texts: (TreeNodeText & {anchor?: 'start' | 'middle' | 'end'; tone?: 'accent' | 'danger' | 'muted'})[];
+  /** ADR 0087: the tags of the assumptions that have some (the list's column; not in `texts`) */
+  listTags?: {tone: 'plain' | 'muted'; tags: LaidOutTreeTag[]}[];
   anchors: Anchor[];
   labelBoxes: (Rect & {label: string})[];
 }
@@ -511,6 +585,8 @@ export interface LaidOutBpmn extends Rect, Dimmed {
   /** From the band's `focused`: the arrows that touch one of these items are lit (accent), the others muted. */
   focused?: string[];
   type: 'bpmn';
+  /** ADR 0089: one event / gateway placed in the cell of a swimlane with explicit columns (the problems then say "swimlane:" and name the columns, not the figure). */
+  cell?: true;
   /** With `fit: 'shrink'`: the tasks whose label broke into lines of 2.5 characters or fewer on average (the shrink-narrow-text rule reads it). */
   narrow?: string[];
   id?: string;

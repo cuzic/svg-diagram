@@ -7,7 +7,7 @@
 
 ## 導入
 
-Node.js 22.18 以上と pnpm が必要。
+Node.js 22.18 以上と pnpm が必要。Node.js が 22.18 より古い場合、`svg-diagram` は現在のバージョンを表示し、終了コード 2 で止まる。
 
 ### 案件のリポジトリに入れる（推奨）
 
@@ -36,6 +36,14 @@ CI で「SVG が最新か」だけ見るなら `svg-diagram check --drift diagra
 反復の作業中は `--no-lint` で lint を省ける（仕上げの build や `svg-diagram check` で通す）。
 `--stale` を付けると、SVG が今のソース・ツールの版・`.svg-diagram.json` から作られたものならスキップする。判定に使うのは SVG に埋め込んだ生成元の情報（ソース・import しているローカルファイル・ツールの版・設定の各ハッシュ）。共通部品を直せば、それを使う図は古いと判定される。import は静的に読むだけなので、相対パスの import だけが対象（`tsconfig` の `paths` の別名や、変数で組み立てた `import()` は追えない。後者は build が警告する）。
 
+**部品とソースの位置の地図（ADR 0072 D6）**: `svg-diagram build flow.ts --locations flow.locations.json` は、SVG と一緒に位置の地図を JSON で書く。複数のソースには `--locations-dir DIR` を使う。各ソースの拡張子を外した名前で `DIR/<name>.locations.json` を書く。`--stale` で SVG が最新でも、地図が無い、`provenance` が今のソースと合わない、または地図が `issues` を持つ場合は、地図を作り直す。
+
+地図には `version: 1`、ソースのパス `source`、生成元の `provenance: {sourceSha256, depsSha256, tool, configSha256?, noSourceLine?}`、SVG の `width` と `height`、`diagram`、`parts`、`connects` がある。`provenance` はソースとローカルの依存ファイルのハッシュ、`svg-diagram` の版を持つ。設定ファイルがあれば `configSha256` にそのハッシュ、`--no-source-line` を使ったときは `noSourceLine: true` を記録する。SVG と地図の鮮度判定は同じ値を比べる。`source` と各 `loc.file` は地図のあるディレクトリからの相対パス。`diagram.loc` は `diagram()` の位置。
+
+部品はレイアウト順に並び、各項目に `loc: {file, line, column}`（行と桁は 1 始まり）、`kind`、`label`、SVG の `viewBox` 座標の `rect: {x, y, w, h}` を持つ。箱・グループ・ノードなどの四角い枠、ガントの棒、`screens()` の画面枠と状態マトリクスのセル枠は、SVG に描く四角と同じ座標を持つ。該当する項目には呼び出し元の `via`、ノード名の `node`（スコープがあれば `scope.id`）、表示段階の `reveal` と `until` が付く。メインの SVG は最終段階を描く。最終段階で消えている部品と接続には `final: false` が付く。グループの題名や `areas()` のセルを包む部品には `generated: true` が付き、`loc` は元の呼び出しを指す。接続は `kind: "connect"` で、`rect` は線とラベルを囲み、`segments` に `[x1, y1, x2, y2]` を並べる。ソース位置が解けた部品と接続だけを収録する。
+
+レイアウト検査に失敗した場合も、地図に `check --format json` の `layout` と同じ形の `issues` を入れてから終了コード 1 を返す。ソースの読み込みや `define()` が失敗した場合は、前回の地図を削除する。`build()` の戻り値からは、列挙されない `laidOut` プロパティで描画に使ったレイアウトを読める。
+
 **ビルドが失敗したとき（古い SVG）**: `build` は、失敗しても既存の SVG（`.html`、`name.revealN.svg` も）を**消さず、書き換えない**。出力先には手で置いた SVG や他のツールの SVG があり、`<img src>` で参照されていることもあるので、削除はしない。そのため前回の成功時の SVG がそのまま残る。失敗した出力が**そのソース自身の前回の出力**（SVG に埋め込んだ `source` が一致する）なら、`✗` の行の次に `⚠ 前回の svg/flow.svg が残っている(ソースと一致しない古い絵)` を出す。手置きの SVG や別のソース由来の SVG、初回の失敗では出ない。
 `lint-svg --strict` で落ちた `build` は exit 1 を返すが、その SVG は**新しい内容で既に書かれている**（古い絵ではない）。直すまで、`--no-lint` なしの `build` は exit 1 のまま。
 **古さの警告**: `svg-diagram preview x.svg` と `show x.svg` は、SVG の生成元の情報（`<metadata id="svg-diagram">` のソースと import 先のハッシュ。ファイルの時刻は使わない）を今のソースと比べ、違えば古いと警告する（stderr に理由と `svg-diagram build <ソース>` の直し方。`preview` は stdout の `wrote ...` の行にも ` (古い: ソースが変わっている)` を足し、PNG の上端に赤い帯を描く。`show` は `--png` のときだけ帯）。ソースが見つからない SVG と、メタデータのない SVG（手置き・他ツール）は判定しない。exit code は 0 のまま。`--no-stale-banner`（`preview` のみ）で帯だけ消せる。`--require-fresh` を付けると古いときに exit 1（CI やエージェントの自動手順用）。SVG ファイルは書き換えない。
@@ -58,11 +66,17 @@ CI で「SVG が最新か」だけ見るなら `svg-diagram check --drift diagra
 **デッキを発表する（`svg-diagram serve`）**: `svg-diagram serve deck.json` は、`pptx-deck` と同じデッキ（ADR 0055）をブラウザで見せるサーバーを立ち上げる（ADR 0056）。
 
 - スライドは 1 枚の SVG で、文字はすべて輪郭にする（どの端末でも同じ見た目。配置は .pptx と同じ）。輪郭はフォントのファイルから作るので、`.svg-diagram.json` の `fonts` か fontconfig でフォントが見つからなければ、何が足りないかを出して止まる。
+- **図の問題はデッキの誤り**(`serve` / `site` / `pptx-deck` / エッジの書き出しのすべて。ADR 0056 の追記): 図が `check` で「問題」になるもの(コマのはみ出し、`comic-band-narrow` など)は、そのスライドの誤りになり、描かれず、ファイルも書かれない(`slides[i].figure: …`)。警告は知らせるだけ。
 - 端末に出る URL は 2 つ。`/`（聴き手）と、`/presenter#token=…`（発表者。人に渡さない）。発表者の画面で → / ← などを押すと、**つないでいる全端末が同じスライドに移る**。聴き手の画面は自分では動かない。発表者の画面には、次のスライド、ノート、経過時間、時計、聴き手の数、聴き手の URL の QR、描き直しの誤りが出る。
 - デッキ、パスで書いた図、`.ts` が import したファイル、`image()` の画像、`.svg-diagram.json`、フォントを監視し、保存すると描き直す。誤りがあれば前のスライドを残し、誤りは発表者の画面と端末にだけ出す。
 - 既定は `127.0.0.1` だけで待ち受ける。同じ LAN の端末に見せるには `--host 0.0.0.0`（QR が出る。LAN は暗号化されないので、会場の Wi-Fi では `--publish` を勧める）。
 - `--publish https://<自分の Worker>`（または `SVG_DIAGRAM_PUBLISH_ORIGIN`）と `SVG_DIAGRAM_PUBLISH_TOKEN` で、自分の Cloudflare にデプロイした Worker に送る。手元のサーバーは立ち上げず、保存するたびに送る。Worker のデプロイと設定は `worker/README.md`。
-- **表紙**（`pptx-deck` も同じ。ADR 0066）: スライドに `"layout": "cover"` を書くと、`event`（会・シリーズの名前）・`title`・`lead`（副題）・`date`・`presenter` を大きく中央にそろえて描く。`date` と `presenter` は書いたとおりに描く（「2026年11月27日」でも「2026-11-27」でもよい）。表紙は `title` が要り、`figure`・`columns`・`columnScale`・`fit`・`callouts` は書けない（場所つきの誤り）。`event`・`date`・`presenter` は表紙にだけ書ける。例: `{"layout": "cover", "event": "第3回 図の描き方 勉強会", "title": "図で伝える、要件の話", "lead": "言葉だけでは伝わらないことを、図にして渡す。", "date": "2026年12月4日", "presenter": "山田 花子"}`。
+- **表紙**（`pptx-deck` も同じ。ADR 0066）: スライドに `"layout": "cover"` を書くと、`event`（会・シリーズの名前）・`title`・`lead`（副題）・`date`・`presenter` を大きく中央にそろえて描く。`date` と `presenter` は書いたとおりに描く（「2026年11月27日」でも「2026-11-27」でもよい）。表紙は `title` が要り（2 行以上になる題名は、語の途中で割らない範囲で、最後の行が短く落ちないよう、行の長さをそろえて折り返す。ふつうのスライドの見出しも同じ。`title` に `\n` を書くとそこで必ず改行する）、`figure`・`columns`・`columnScale`・`fit`・`callouts` は書けない（場所つきの誤り）。`event`・`date`・`presenter` は表紙にだけ書ける。例: `{"layout": "cover", "event": "第3回 図の描き方 勉強会", "title": "図で伝える、要件の話", "lead": "言葉だけでは伝わらないことを、図にして渡す。", "date": "2026年12月4日", "presenter": "山田 花子"}`。
+- **スライドの `callouts` は文字列でも書ける**（`pptx-deck` / `serve` / `site` も同じ）: `{"label": "足す一文：", "text": "本文"}` の代わりに `"足す一文：本文"` と書ける。callout には `label` があるので、文字列は最初の `": "`（半角のコロンと空白）か全角の `：` で `label`（コロンまで。半角は後ろの空白も。ラベルと本文はつないで描く）と `text` に分ける。次のときは分けず、全体が `text`: 区切りが無い、片側が空、`label` が 60 字を超える、空白の無い半角のコロン（`12:30`）、両側が数字の全角 `：`（`１２：３０`）。分けたくないときはオブジェクト `{"text": "…"}` で書く。分けたあとの上限（`label` 60 字・`text` 300 字・3 つまで）はオブジェクトと同じで、文字列の誤りは `callouts[j]` の場所で、文字列として読んだことを添えて言う（`pptx-deck` / `serve` / `site` / MCP とも）。MCP プラグインの `render_deck` の説明（「label と text」の書き方）は、プラグインがこの版に上げるときに合わせる。
+
+- **脚注 `source`**（`pptx-deck` / `serve` / `site` も同じ。ADR 0055 D1 の追記）: スライドの `source` は 800 字まで（以前は 300 字）。調査の種類・標本の大きさ・指標と向き・信頼区間・用語の定義のように長い脚注は、そのまま書ける。長い脚注は、今までと同じ小さい文字（13px）のまま下の端で折り返し、増えた行の分だけ図の置き場が縮む（箱の高さは行数で決まるので、PPTX の脚注の箱も伸びる）。図の文字が 9pt を下回るほど縮めば、いつもの「smallest text」の警告が出る。折り返しが 12 行を超えると、そのスライドの誤り（`slides[i].source: the source (N characters) wraps to M lines …`）になり、描かれない。脚注を短くするか、詳細をノートへ移す。
+- **図の文字が小さいときの警告**（`pptx-deck` / `serve` / `site` も同じ。ADR 0085 D1）: スライドに置いた図のいちばん小さい文字が、スライド上で **14px 未満**（約 10.5pt。倍率 1 のときの図の文字の大きさ）になると、`slides[i].figure: figure text is ~Npx on the slide (under 14px, …)` の警告が出る（描画は変わらない。スライドにリードや強調の枠があるかは関係しない。段の図は `slides[i].columns[j].figure`）。9pt 未満まで縮んだ図には、**この警告の代わりに**上の「smallest text」の警告だけが出る（2 つは重ならない）。直し方は図の部品で変わる。concentric・venn・cycle のように図の高さが部品で決まるものは「図の高さを増やす（強調の枠を減らす、または段に置いて本文を横に置く。すでに段の図は「強調の枠を減らす」だけ）」、行を積む部品は「項目を減らす、またはスライドを分ける」、両方が混ざった図は両方、部品の種類が分からない `.ts` の図は「図に場所を与える、項目を減らす、または分ける」という一般の文になる。MCP の `render_deck` は図を文書の図として描くので、この警告は出ない（`export_deck_pptx` は出す）。
+- **デッキの図の部品の文字を大きくする**（`pptx-deck` / `serve` / `site` も同じ。ADR 0085 D2）: スライドに置いた concentric（`labels: 'inside'`、`sectors` なし）・venn・cycle（`links` なし）の文字は、図をスライドに縮めたとき実効が約 21px（`floor(21 / 倍率)`、最大 22px）になるまで大きく描き直される。14px 未満にはしない。輪の帯・円・節の中にラベルが収まる（使える幅の 0.92 倍）最大の大きさを選び、収まらなければ 14px のまま（その場合は上の 14px 未満の警告が出うる）。図が高くなる大きさは採らない（`frame` のある cycle は枠の題も大きくなって図が高くなるので、14px のまま）。文書の図（`build`・`renderSpec`）と `.ts` の図は変わらない。MCP の `render_deck` は図を文書の図として描くので、この引き上げは受けない（`export_deck_pptx` は受ける）。
 
 **複数のデッキをサイトにする（`svg-diagram site`）**: `svg-diagram site site.json --out dist`（またはデッキを並べて `svg-diagram site a/deck.json b/deck.json --out dist`）は、デッキを静的なサイトに書き出す（ADR 0067）。一覧のページと、デッキごとに `serve` の聴き手と同じ画面（発表者なし）・印刷のページ・スライドの SVG を作る。ノートは書き出さない。ネットワークには触れないので、置くのは自分で行う（Cloudflare なら `npx wrangler deploy`。手順は `docs/deck-site-deploy.md`）。
 
@@ -89,6 +103,23 @@ CI で「SVG が最新か」だけ見るなら `svg-diagram check --drift diagra
 
 **JSON で図を渡す(`svg-diagram/spec`)**: `.ts` のソースはコードとして実行されるので、外部から図を受け取るサーバーには渡せない。`validateSpec()` / `specToDiagram()` は JSON を検査して、決まった部品(今は `flowchart` / `swimlane` / `sequence`)だけを DSL に変換する。`image()`・`math()`・`slide` / `fill`・`icon` は持たない。間違いは `parts[0].nodes[2].label` のように場所つきで返る。`partCatalog()` は部品ごとの説明・スキーマ・例を返す。図は既定で文書向け(幅 940px、本文の列で等倍に見える大きさ)。スライドや画面に等倍で置く図は `"canvas": {"width": 1920, "height": 1080, "minText": 20, "fit": "content"}` と書く(`diagram({canvas})` と同じ。幅 1280〜3840・高さ 360〜2160・`minText` 14〜24、省略時は 1280×720・24px。文字・箱・間隔とグラフの目盛りなどの寸法は `minText / 14` 倍になるので、広いキャンバスに多くを載せるには `minText` を小さくする。`minText` が 24 を超えると、文字に合わせて大きくならない配置に文字が収まらない部品があるので、spec では断る。ADR 0057)。デッキ(`deck-spec`)の図は、スライドが大きさを決めるので `canvas` を書けない。Node では `svg-diagram/render` の `renderSpec(json)` が、ファイルを書かずに SVG と検査結果を返す(`lintRendering()`、`svgToPng()` も同じ入口にある)。
 
+**JSON で自由な図を描く(`board`)**: 型のある部品に合わない図(数個の箱と枠と、その間の矢印)は、spec の `board` で書く(ADR 0069 D4)。TS の `areas` + `group` / `box` / `caption` + `connect({via})` をそのまま組み立てるので、同じ図は TS と JSON で同じ SVG になる。型のある部品が合うなら、そちらを先に使う(比べるなら `compare` / `versus`、手順なら `flowchart` / `steps`)。
+
+```json
+{"type": "board", "areas": ["head memo convs", ". note note"], "cols": [4, 3, 4], "gap": 64,
+ "nodes": [
+   {"id": "head", "kind": "group", "title": "担当者の頭の中", "children": [{"title": "提出先の手引き"}, {"title": "社内ルール"}]},
+   {"id": "memo", "title": "決定メモ", "body": "1枚に書き出す"},
+   {"id": "convs", "kind": "group", "title": "同じ前提で始まる", "children": [{"id": "c1", "title": "今の会話"}, {"id": "c2", "title": "新しい会話"}]},
+   {"id": "note", "kind": "caption", "text": "前提は 1 か所にだけ書く"}],
+ "links": [{"from": "head", "to": "memo"}, {"from": "memo", "to": "c1", "via": "to"}]}
+```
+
+- `nodes` は `kind` で決まる平らなオブジェクト。`box`(既定。`title`・`body`・`lines`・`tone`・`stamp`)、`group`(`title`・`tone`・`dashed`・`valign`・`children`、中を名前の領域で置くなら `areas`・`cols`・`gap`・`rowGap`)、`caption`(`text`・`bold`・`tone`)。ほかの種類の項目を書くと `parts[0].nodes[1].text` のように場所つきで断る。
+- `areas` は `areas()` のテンプレートを 1 行 1 文字列で書いたもの。最上位の node の `id` が領域の名前になる(ASCII の英字で始まる英数字・`_`・`-`)。省略すると、書いた順に 1 行に並べる(13 個以上なら `areas` が要る。文書の幅では、短い箱でも 1 行に並ぶのは 8 個ほどで、領域が 96px より細くなると「`areas` で行を分ける」と知らせる)。`areas` のある group の children も `id` が要る。`areas` のない group は children を縦に積む。group の中の group は 1 段まで(board → group → group → box)。
+- `links` は同じ board の box か group だけをつなぐ(caption とほかの部品の id は誤り)。`fromSide` / `toSide` を省くと、テンプレートの位置から辺を決める: 両端を含むいちばん内側の容れ物で、左右に並ぶなら右 → 左、上下に並ぶなら下 → 上、縦に積む group では先に書いた方が上。斜めに並ぶときと、group とその中の箱をつなぐときは、辺を書く(書かないと `links[i].fromSide` で知らせる)。`via`(`from` / `to` / `both`)は `connect({via})` と同じく、端を group の枠で止める。枠で止まる端に書いた辺が相手を向いていなければ、配置の前に `links[i].fromSide` で知らせる。同じ link を 2 度書くと誤り。配置で出る `connect(a:… -> b:…)` の誤りは、その link(`parts[0].links[i]`)の場所で返る。
+- 上限は node 24(入れ子を含む)、link 40。デッキ(deck.json)の図も spec なので、`board` を書ける。
+
 Node と Chromium だけの環境(ChatGPT の Code Interpreter など)では、`.ts` をそのまま `node` で動かし、Chromium は playwright を介さず直接動かし、文字幅と PNG は Chromium で測って描く。手順と環境変数は [docs/chatgpt-code-interpreter.md](docs/chatgpt-code-interpreter.md)。
 
 ## Web ページで使う(`svg-diagram/browser`)
@@ -112,6 +143,103 @@ if (verdict.ok && !xml.length) document.body.innerHTML = svg;
 
 ## ノードの名前を SVG に出す（`data-node`）
 
+文字測定だけ使う場合は `svg-diagram/measure/browser` から `svgMeasurer` または `canvasMeasurer` を import できます。配置済みの図を HTML に書き出す場合は `svg-diagram/html` の `emitHtml(laidOut, {fontBox})` を使います。`fontBox` はフォントのサイズ・太さ・等幅かどうかを受け取り、アセントとディセントを返す関数です。
+
+### 使う帯だけをバンドルする
+
+`svg-diagram/core` の `renderBands` は、配列に渡した帯を縦に並べて SVG に描きます。帯ごとの入口は現在 `svg-diagram/bands/box`、`bands/gantt`、`bands/row`、`bands/grid`、`bands/connect`、`bands/caption`、`bands/spacer`、`bands/group`、`bands/group-row`、`bands/areas`、`bands/banner`、`bands/raw`、`bands/curve`、`bands/pyramid`、`bands/chevron`、`bands/funnel`、`bands/cycle`、`bands/venn`、`bands/concentric`、`bands/emblem`、`bands/value-chain`、`bands/people`、`bands/dots`、`bands/timeline`、`bands/status`、`bands/wordart`、`bands/legend`、`bands/quadrant`、`bands/plane`、`bands/bars`、`bands/sequence`、`bands/table`、`bands/wireframe`、`bands/screens`、`bands/fta`、`bands/bowtie`、`bands/cloud`、`bands/classes`、`bands/bpmn`、`bands/states`、`bands/tree`、`bands/cause`、`bands/swimlane`、`bands/radar`、`bands/waterfall`、`bands/sankey`、`bands/heatmap`、`bands/stacked`（`stackedBars` と `mekko`）、`bands/treemap`、`bands/tornado`、`bands/forest`、`bands/butterfly`、`bands/bubble`、`bands/harvey`、`bands/catplot`、`bands/distplot`、`bands/multiplot`、`bands/regplot`、`bands/clustermap`、`bands/combo`、`bands/compare`、`bands/pert`、`bands/causal`、`bands/dependency`、`bands/image`、`bands/comic`、`bands/chat` にあります。使う帯だけを import すると、esbuild や Vite は使わない帯の実装をバンドルから除外できます。
+
+本文の表示幅、縦長の図、文節折り返し、表示できない可能性がある絵記号、文字量や箱の数を選択描画で検査するには、`svg-diagram/verify/document` の `documentFindings` と `documentAcceptHint` を `renderBands(bands, {measure, maxWidth, diagramFindings: documentFindings, diagramAcceptHint: documentAcceptHint})` に渡します。デッキ用の `prepareSpecLayout` では自動で検査し、プロジェクトの `terms` に基づく用語の検査も行います。
+
+`svg-diagram/bands/connect` を使う選択描画では、接続線の交差や重なり、一部の矢印にしかラベルが付いていない場合の所見も返します。戻り線の交差や重なりには配置に応じた修正案が付きます。矢印につながらない箱や、矢印でつないだ図が複数に分かれている場合も検査します。
+
+選択描画では、箱・キャプション・バナー・棒グラフ・画像が持つ文字のコントラスト検査も実行します。`appearance: 'auto'` のときは両方の配色を検査し、暗い配色でだけ起きる問題にはその旨を付記します。
+
+因果図、状態遷移図、クラス図、木、故障の木、ボウタイでは、幅に収めるために配置が自動で変わった場合の所見も、対応する帯の入口から返します。
+
+ワイヤーフレームは、注釈に対応しない番号、番号の欠番・重複、読む順と番号が食い違う箇所を、帯の個別入口からも報告します。
+
+SVG の題名を省略すると、表示中のキャプションやバナー、グループ見出し、対応する図形のラベルから題名を補います。題名候補がないときは、文書の検査で警告します。数値ラベルと目盛りを両方隠した棒グラフは、題名があれば説明に数値を含め、題名がなければ警告します。読み上げ用の説明を省略した場合は、表示中の表・シーケンス・スイムレーンの構成や、画像・数式・グラフの説明を各帯から集めます。構成を説明する帯がない場合は箱の見出しを使います。
+
+画像の個別入口は PNG・JPEG・GIF・WebP の data URI を受け取り、SVG 内に埋め込みます。Node.js では `svg-diagram/bands/image/node` の `imageFile(path, {alt, baseDir})` で画像ファイルを読み込み、同じ `renderBands` に渡せます。相対パスは `baseDir`（省略時はカレントディレクトリ）から解決します。`new URL('./picture.png', import.meta.url)` を渡すとモジュールからの相対指定になります。
+
+複数の帯を組み合わせる `canvas`、`hero`、`iconRow`、`versus` は `svg-diagram/compose/canvas`、`compose/hero`、`compose/icon-row`、`compose/versus` から個別に読み込めます。結果は `renderBands` に渡せます。`hero` と `versus` は複数の帯を返すので、配列に展開します。
+
+同じ帯を HTML に描くには `svg-diagram/html/selective` の `renderBandsHtml` を使います。
+`svg-diagram/html/bands/box` から箱・行・グリッド・キャプション・バナー・グループのアダプターを、`svg-diagram/html/bands/table` から表の `tableHtml` を選べます。たとえば `adapters: {box: boxHtml}` として使います。まとめて取り込む入口は `svg-diagram/html/bands` です。文字の位置合わせには `fontBox(size, weight, mono)` で ascent と descent を返します。アダプターが描けない帯と接続線はインライン SVG になり、`fallbacks` に載ります。`strict: true` では SVG への切り替えをエラーにできます。
+
+従来の HTML 出力と同じように、SVG フォールバックの文字を選択・検索できる HTML に変換するには、`svg-diagram/html/overlay` の `renderHtmlOverlay` を `renderBandsHtml` の `overlay` に渡します。変換できる図形は CSS になり、`raw` と `wordart` はインライン SVG のままです。
+
+キャプションだけを出力する場合は、`svg-diagram/html/bands/caption` の `captionHtml` または `svg-diagram/pptx/bands/caption` の `captionPptx` を選べます。バナー用には `svg-diagram/html/bands/banner` の `bannerHtml` と `svg-diagram/pptx/bands/banner` の `bannerPptx` があります。行・グリッド・グループも、各出力形式の `bands/row`、`bands/grid`、`bands/group` から選べます。
+
+1 枚の PowerPoint は `svg-diagram/pptx` の `renderBandsPptx` で出力できます。`svg-diagram/pptx/bands/box` から `boxPptx` や `rowPptx` を import し、`bands: {box: boxPptx, row: rowPptx}` を渡すと編集可能な図形になります。箱系に加え、`pptx/bands/table`、`tree`、`quadrant`、`states`、`cause`、`legend`、`flow`、`pyramid`、`timeline` の各入口から対応するアダプターを選べます。絵として埋め込む帯は `fallbacks` に載り、その場合は `rasterize(svg, scale)` が必要です。文字を輪郭化する場合は `outline(svg)` を渡します。`strict: true` は絵への切り替えをエラーにします。 グループやスイムレーンの構成要素を PowerPoint 上でまとめる場合は、`pptx/bands/group` の `groupSpan` や `pptx/bands/swimlane` の `swimlaneSpan` を `spans` に渡します。
+
+専用の PPTX アダプターがない帯も編集可能な図形にしたい場合は、`svg-diagram/pptx/svg-shapes` の `svgShapesXml` を `renderBandsPptx` の `svgShapes` に渡します。変換できる SVG は PowerPoint の図形になり、変換できない帯は通常の画像フォールバックになります。
+
+JSON spec の部品を限定するには、`svg-diagram/spec/selective` の `renderSpec(spec, {parts, measure})` を使います。`svg-diagram/spec/parts/<名前>` から、表（`table`）、ガント図（`gantt`）、フローチャート（`flowchart`）など必要な部品を選び、`parts` に渡します。既存カタログの全66部品に個別入口があります。同じ一覧から `specSchemaFor({parts})` と `partCatalog({parts})` も生成できます。図全体の項目には `lang`、`appearance`、`density`、`desc`、`canvas` も指定できます。`showTitle` または `sourceLine` を使う場合は `svg-diagram/bands/caption` から `captionDefinition` を読み込み、`captions` に渡します。`legend: "auto"` を指定する場合は、`svg-diagram/bands/legend` から `autoLegend` を読み込み、`renderSpec`、`validateSpec`、`specSchemaFor` のオプションに渡します。
+
+TOC の因果図では、凡例の指定を省略すると凡例を勧める所見が図全体で一度だけ出ます。部品に紐づく所見の `loc.specPath` には、`parts[0]` のように入力内の位置が入ります。表の行見出し、意味付き表、合計値や構成比の警告では、ルールを許容する設定例も返します。
+
+Edge で選択した JSON spec 部品から PowerPoint を作るには、`svg-diagram/pptx/selective/edge` の `renderPptxEdge(spec, engine, {parts, bands, rasterize})` を使います。`parts` は spec 部品、`bands` は編集可能な図形にする PPTX アダプターです。画像にする帯の文字は、`rasterize` に渡す前に輪郭化します。
+
+複数スライドでは `svg-diagram/pptx/deck/selective/edge` の `renderDeckPptxEdge(deck, engine, {parts, bands, rasterize})` を使います。列の配置や幅調整も行い、無効な図には `slides[0].columns[1].figure` のようにデッキ内の位置を返します。
+
+Edge で選択した部品を描画して文字を輪郭化するには、`svg-diagram/spec/selective/edge` の `renderSpecEdge(spec, engine, {parts})` を使います。`engine` は `spec/edge` と同じ `TextEngine` です。必要に応じて `captions`、`autoLegend`、`maxHeight` も渡せます。日本語の説明文を付ける場合は spec の `desc` に記述します。Node.js と Edge の選択入口は、帯の検査に加えて、縦長の図や文字量などの文書全体の所見も返します。ブラウザ向けの `svg-diagram/spec/selective` の `renderSpec` は既定では帯の検査だけを返します。文書全体の所見（文節の途中での折り返し、用語、縦長の図など）も欲しい場合は、同じ入口の `specFindings()` を展開して渡します（`renderSpec(spec, {parts, measure, ...specFindings()})`）。渡さなければ、その分はブラウザ向けの束に入りません。
+
+Node.js では `svg-diagram/spec/selective/node` の `renderSpec(spec, {parts, fonts})` を使えます。`fonts` は従来の `render` 入口と同じフォントファイル指定です。この入口は HarfBuzz のフォント測定を使います。文字測定だけなら `svg-diagram/measure/node` の `fontMeasurer(fonts)`、SVG を PNG に変換する場合は `svg-diagram/png` の `svgToPng(svg, options)` を使います。ZIP だけを作るには `svg-diagram/zip` の `zipEntries(entries)` を使えます。
+
+CLI では `svg-diagram spec 比較.json --part table > 比較.svg` で描画できます。複数の部品を許可する場合は `--part` を繰り返します。名前は `spec/parts` の公開名です。SVG は標準出力、検査結果は標準エラーに出ます。
+
+画面状態マトリクスは `svg-diagram/bands/screens` の `stateMatrix` と `stateRow`、アロー・ダイヤグラムは `svg-diagram/compose/arrow-diagram` の `arrowDiagram` を使います。どちらも `renderBands` に渡して描画できます。
+
+ワイヤーフレームの部品は `svg-diagram/wireframe/parts` から `col`、`text`、`btn` などを名前で import できます。組み立てたノードは従来の `wf` と同じ形式で、`wireframe` や `screens` に渡せます。
+
+基本ウィジェットだけを描画する場合は、`svg-diagram/bands/wireframe/basic` の `wireframe` を使えます。監視用の拡張部品、読み込み中などの状態表示、方向付きロボットマーカーを使う図は `svg-diagram/bands/wireframe` の入口を使います。1枚の図に複数のワイヤーフレームを置く場合は入口を揃えます。
+
+基本ウィジェットの描画も絞る場合は、`svg-diagram/wireframe/renderers` の `createWireframe([colRenderer, textRenderer, btnRenderer])` でビルダーを作ります。ノード配列を渡すと暗黙に縦並びになるため、その場合も `colRenderer` が必要です。同じ図に複数のワイヤーフレームを置く場合は、生成したビルダーを共有します。
+
+監視用ウィジェットも同じ入口から選べます。たとえばバッテリー表示には `batteryRenderer` を登録します。ロボットカード用の `robotRenderer` は、カード内に必要なバッテリーと信号の描画を含みます。
+
+状態表示には `createWireframe(renderers, {states: widgetStates})`、方向や視野付きのロボットマーカーには `createWireframe(renderers, {robotMarkers})` を使います。`widgetStates` と `robotMarkers` は `svg-diagram/wireframe/renderers` から必要なものを import します。
+
+`wf.dialog(title, {body, buttons, at})` の `at`（`'center'`（既定）/ `'top'` / `'bottom'` / `'left'` / `'right'`）で、カードを画面の端（16px の余白）に寄せられる（暗幕は全面のまま。カードが覆わない所は描かれる）。端の余白は、それだけが原因ならカードが収まるまで縮む。カードが画面より大きいとき（本文が長い・画面が低い・`w` が広い）は、左上（題が見える位置）に寄せて描き、`check` が problem `wf-dialog-too-big` で直し方（本文を短く・`w` を狭く・`h` を高く）を示す（`at` が不正なときだけ throw）。
+
+ダイアログは `{dialog: dialogRenderer}`、トーストは `{toast: toastRenderer}` を `createWireframe` のオプションに渡します。ダイアログにボタンを置く場合は `btnRenderer` も部品に登録します。基本描画の一括入口 `bands/wireframe/basic` には両方が含まれます。
+
+画面遷移図と状態マトリクスの描画を絞るには、`svg-diagram/wireframe/renderers` の `const {screens, stateMatrix} = createScreens([textRenderer])` を使います。両方のビルダーで登録を共有できます。片方だけを使う場合は `createScreenGrid([textRenderer])` または `createStateMatrix([textRenderer])` が対応するビルダーを返します。装飾は `createWireframe` と同じ第2引数で指定します。
+
+RACI、FMEA、QFD、チェックシート、マトリクス、ジャーニーマップ、IS/IS NOT、なぜなぜ分析表は `svg-diagram/bands/table` から個別に import できます。木でなぜなぜ分析を描く場合は `svg-diagram/compose/why-why-tree` の `whyWhyTree` を使います。
+
+```ts
+import {renderBands} from 'svg-diagram/core';
+import {box} from 'svg-diagram/bands/box';
+import {svgMeasurer} from 'svg-diagram/measure/browser';
+
+await document.fonts.ready;
+const measure = svgMeasurer();
+try {
+  const {svg} = await renderBands([box({title: '設計', body: '仕様を確認する'})], {
+    measure,
+    width: 640,
+  });
+  document.querySelector('#diagram')!.innerHTML = svg;
+} finally {
+  measure.dispose();
+}
+```
+
+`renderBands` は実験的な SVG の入口です。`row()` と `grid()` の子には `svg-diagram/bands/box` の `box()`、`node()`、`stat()` を渡せます。手順を番号・強調付きで並べる `steps()` は `svg-diagram/bands/row` から import できます。親和図の `affinity()` は `svg-diagram/compose/affinity` から import し、返された帯の配列を `renderBands()` に渡します。`connect()` は箱の ID や行の列アンカーを参照でき、配列の前に書いても後から配置した端点に接続します。範囲を示す `bracket()`、吹き出しを付ける `callout()`、複数の接続線を作る `branch()` も `svg-diagram/bands/connect` から個別に import できます。行や横向きの `chevron` で `loopBack` を使う場合は `svg-diagram/bands/connect` から `connectDefinition` を import し、`renderBands(bands, {measure, connectors: connectDefinition})` と渡します。グループを含む行には `bands/group-row` の `groupRow()` に `group()` と `box()` を渡します。下書きバッジを図の上部に置くには、帯の配列の先頭に `status('draft')` を渡します。`swimlane()` に `flows` を渡すときは、第4引数に `connectDefinition` を渡します。全規則の検査や他の出力形式には従来の入口を使います。
+
+`svg-diagram/spotlight` の `spotlighter` と `spotlight: 'id'` または `spotlight: {ids, dim, edges}` を `renderBands` に渡すと、指定した帯や行の子・棒などを強調し、焦点外を薄く描きます。
+
+`renderBands` でスライドの予算 `slide: {maxHeight, contentWidth}` や予算に合わせて文字を拡大する `fill: true` を使う場合は、`svg-diagram/slide-fill` の `slideFitter` を `fitter` に渡します。
+
+`renderBands` に `width: 'fit'` を指定すると、`canvas` を使わない図の幅を内容に合わせて最小 320px まで縮めます。描画結果には `fit`（表示倍率と推奨の高さなど）、`fontScale`（描画時の文字倍率）、`laidOut`（配置結果）も含まれます。
+
+スライドの空き寸法をピクセル単位で `slide: {maxHeight, contentWidth}` に渡すと、`fit` がスライド上の縮尺と警告を返します。`fill: true` を併用すると、幅を `contentWidth` に合わせ、空きの高さに収まるように文字を拡大します。
+
+Node.js で TeX を描く場合は `svg-diagram/bands/math` の `math()` を使えます。変換時にオプション依存の `mathjax-full` を読み込みます。この入口は Node.js 専用です。
+
 図を表示するページで「このノードをクリックした」を知りたいとき、`renderDiagram(d, {nodeIds: true})`（ブラウザ入口では `renderInBrowser(d, {measure, nodeIds: true})`）で、`id` を持つノードの図形に `data-node="名前"` が付く。既定は付けない（付けない SVG は 1 バイトも変わらない）。名前は `connect()` や spotlight が使うものと同じ（`scope` があれば `scope.id`）。HTML 出力（`--html`）には付かない。
 
 | 部品 | `data-node` が付く場所 |
@@ -119,11 +247,11 @@ if (verdict.ok && !xml.length) document.body.innerHTML = svg;
 | `box`（単独、`row` / `grid` の子、`swimlane` の作業） | 枠の `<rect>` |
 | `tree` / `mindmap` | ノードの枠 |
 | `causeTree` / `whyWhyTree` | ノードの枠（六角形は付かない）。作り手が付けた名前（`unanchored`）は付かない |
-| `bpmn` | タスクの枠（イベントとゲートは付かない） |
+| `bpmn`（`swimlane` の `cols: 'auto'` も） | タスクの枠（イベントとゲートは付かない） |
 | `chevron` / `funnel` / `cycle` / `venn` / `concentric` / `emblem` / `valueChain` | 各項目の図形（矢羽根・段・丸・集合・輪・記号・活動の帯。concentric の印も）。項目の文字は付かない |
 | `quadrant` | 各項目の印（円・四角・菱形・三角）**と**名前の文字（折り返した行ごと） |
 
-`id` のない項目には付かない。**付かない部品**（`id` は `connect()` で使えるが、`data-node` は出ない）: `cloud`、`gantt`、`states`、`classes`、`fta` / `bowtie`、`chart` 系、`bars`、`image` の印、`causeTree` の六角形、`bpmn` のイベントとゲート。必要になったら `lib/emit-node-ids.ts` の `withNodeIdsBand` に足す。
+`id` のない項目には付かない。**付かない部品**（`id` は `connect()` で使えるが、`data-node` は出ない）: `cloud`、`gantt`、`states`、`classes`、`fta` / `bowtie`、`chart` 系、`bars`、`image` の印、`causeTree` の六角形、`bpmn` のイベントとゲート。必要になったら `lib/emit-node-ids.ts` の `withNodeIdsBand` に足す。`comic` ではコマの枠・ふきだしの輪郭・穴のグループに付く。
 
 枠の上に重なる文字（`box` や flow shape の項目名）は、`<text>` が枠の兄弟として並ぶので、クリックの `event.target` は `<text>` になる。表示する側で `text { pointer-events: none }` にすると、クリックが枠に届く（`quadrant` は文字にも `data-node` が付くので不要）。
 
@@ -133,11 +261,12 @@ if (verdict.ok && !xml.length) document.body.innerHTML = svg;
     svg-diagram typecheck                                # 図のソースの型検査
     svg-diagram check --typecheck <ソース.ts>...           # check に型検査も足す（build と check は型を読まないので、実行時に無視される誤った引数・キーが素通りする。tsc が約 3 秒/250 本）
     svg-diagram build <source.ts>... [--out file.svg | --out-dir DIR] [--stale] [--no-lint] [--png DIR [--scale N]]   # 既定の出力: ./svg/<name>.svg（.svg-diagram.json の "outDir" で変えられる）。--png: SVG と同時に PNG も DIR に書く（既定の倍率 2）
+    svg-diagram build <source.ts>... [--locations FILE | --locations-dir DIR]  # 部品の四角とソース位置を JSON で書く
     svg-diagram build <source.ts> --dark --transparent   # 暗い配色／背景の矩形なしで描く（図の appearance / transparent を上書き）
     svg-diagram build <source.ts> --no-source-line       # diagram({sourceLine}) を描かない（スライド用と文書用を 1 つのソースで使い分ける。ソースは変えない。deck も同じフラグを受ける）
     svg-diagram build|check [--today YYYY-MM-DD] <source.ts>...   # gantt({today: 'auto'}) の日付を渡す（環境変数 SVG_DIAGRAM_TODAY、.svg-diagram.json の "today" でも可。「ガントチャート」の節）
     svg-diagram build <source.ts> --html                 # <name>.html も書く（文字・箱・表・線・矢印・曲線を HTML/CSS で。docs/adr/0006）
-    svg-diagram build <source.ts>... --id-prefix <p|auto>   # 複数の図を 1 つの HTML に貼るとき、SVG/HTML の内側の id（svg-title・dsl-arrow など）と参照に <p>-<id> を付ける。ソースが複数なら <p>-<ソース名>-<id>、auto は内容ハッシュ（sd<8 桁>）。<metadata id="svg-diagram"> は書き換えない（check --drift・--stale が読む）。付けなければ出力は 1 バイトも変わらない。--stale とは併用しても毎回作り直す（docs/adr/0012 D2）
+    svg-diagram build <source.ts>... --id-prefix <p|auto>   # 複数の図を 1 つの HTML に貼るとき、SVG/HTML の内側の id（svg-title・dsl-arrow など）と参照に <p>-<id> を付ける。ソースが複数なら <p>-<ソース名>-<id>、auto は内容ハッシュ（sd<8 桁>）。<metadata id="svg-diagram"> は書き換えない（check --drift・--stale が読む）。付けなければ出力は 1 バイトも変わらない。`--inline` を足すと、書き出す SVG から width / height を除いて viewBox だけにする（CSS で大きさを決めるページ向け。`check --drift --rebuild` は viewBox を大きさとして見るので、見た目の変化とは言わない）。--stale とは併用しても毎回作り直す（docs/adr/0012 D2）
     svg-diagram check [--strict] [--verbose] <source.ts>...        # ルール検査（SVG は書かない）
     svg-diagram check --forbid-draft <source.ts>...      # diagram({status: 'draft'}) の図を warn にする（公開ジョブだけが付ける。「下書きバッジ」の節）
     svg-diagram check --drift [--svg-dir DIR] [--rebuild [--jobs N] [--no-cache] [--cache-dir DIR]] <source.ts>...   # 生成済み SVG が最新か（--rebuild: 再生成と比べ、違いを言葉で説明。並列＋成功のキャッシュ: 下の「ズレ検査を速くする」）
@@ -170,19 +299,20 @@ if (verdict.ok && !xml.length) document.body.innerHTML = svg;
 | image(src, {alt, marks, labels}) | 絵（PNG / JPEG / GIF / WebP）を部品として置き、上に印（`marks`）と文字（`labels`）を重ねる。ファイルは data URI で SVG に埋め込まれる（下の「絵を置く」） |
 | caption / box / banner / spacer / raw | 基本。box は tag・tagAt・tone(new/changed/removed/accent/muted/danger/plain、box / banner / stat は solid / solid-danger も) |
 | row / grid | 横並び（row は cols:N の共有列グリッド、span/col。`cols: [6, 6]` と span を並べて書ける。`id` を付けると、`r.col(5).top` で N 列目を接続点にできる） |
+| areas(template, cells, {cols, gap, rowGap, id}) | 名前の領域で置く（CSS の `grid-template-areas` と同じ書き方。ADR 0069 D3）。テンプレートは 1 行 1 段、セルは半角の空白で区切り、`.` 1 文字が空きのセル。同じ名前のセルは長方形にまとまり、行をまたげる。`cells` は名前 → 中身（`box`（`stat` も箱）/ `group`、または `caption`・`table` など。後者は枠なしの `group` に包まれる）。名前がそのまま中身の id になる（`connect('memo:right', …)`）。列の幅は `cols` の比（既定は等分）、行の高さは中身から決まり、box と group の枠はセルの高さに伸びる（group の中身の寄せ方は row と同じ）。中身に `span` / `col` / `flex` / `width` や名前と違う `id` を書くと throw。`row` / `grid` / `areas` はセルに直接置けない（`group` で包む）。`row([areas(…)])` も不可。領域の幅が 96px 未満なら throw（`.` だけの列は細くてよい）。全角の空白は行と桁つきで throw |
 | node({icon, label, sub, size, frame}) | 構成図の 1 点: アイコンを大きく（既定 48px）中央に置き、名前を下に付ける。枠は付けない（`frame: true` で付く）。`row()` / `grid()` に並べ、`group()` でネットワーク・VPC・ゾーンの境界を作り、`connect()` で結ぶ（下の「構成図（クラウド・ネットワーク）」） |
-| group(children, {title, tone, titleAlign, valign, flex, width, span, col}) | ラベル付きの枠。**入れ子可**（ホスト > コンテナ > プロセス）。`row([group(...), group(...)])` で横に並べると、枠の高さは一番高いものにそろい、低いほうの中身は余りの中で縦中央に寄る（余りが 16px 未満なら動かない。`valign: 'top'` で上詰め、`'stretch'` で箱 1 つが余りを埋める。`flex` / `width` / `span` / `col` は box と同じ。`arrows: 'between'` は不可）。中の box の id も、`connect()` の参照先になる |
+| group(children, {title, tone, titleAlign, valign, flex, width, span, col}) | ラベル付きの枠。**入れ子可**（ホスト > コンテナ > プロセス）。`row([group(...), group(...)])` で横に並べると、枠の高さは一番高いものにそろい、低いほうの中身は余りの中で縦中央に寄る（余りが 16px 未満なら動かない。`valign: 'top'` で上詰め、`'stretch'` で箱 1 つが余りを埋める。`frame: false` の group は既定が上詰めで、`valign` を書いたときだけ動く。`flex` / `width` / `span` / `col` は box と同じ。`arrows: 'between'` は不可）。中の box の id も、`connect()` の参照先になる。見出しの左にアイコン（`icon`。`title` が要る）、枠の線の色（`stroke: '#…'` か `{light, dark}`。トーン名は不可）、使い回す見た目（`frameStyle: 'name'`。`diagram({frameStyles})` か `.svg-diagram.json` の `"frameStyles"` に `{icon, stroke, tone, dashed, titleTone}` を書く。書いた値が勝つ）。どれも `frame: false` とは併用不可 |
 | versus(left, right, {shared, connectLabels}) | 左右の `group()` を 12 列の半分ずつに並べる対比。各部は `{title, children, tone, id}`。`shared` を付けると、その共通部を下に置いて左右から接続する（3 部すべてに `id` が必要）。接続ラベルは `connectLabels.left` / `.right`、接続線は各部の中央から共通部へ垂直に降りる（`connectRoute` は `'straight'` 既定 / `'elbow'`、`connectArrow: 'none'` で矢頭なし）。各部の `children` は配列（縦積み）で、`direction: 'row'` なら横並び |
 | hero({banner, stat, flow, caption, note}) | 章の頭に置く 1 枚: 帯（任意）の下に、流れの箱（`flow: [box(...), ...]`、矢印でつなぐ）とその行き着く大きな数字（`stat: {value, label, tone}`）を 1 行に並べ、その下に一言（`caption`）と出典・注（`note`）。箱が 5 つ以上なら数字を上に置く（`layout: 'stack'`）。既存の部品を並べるだけ。下の「章の頭の 1 枚」 |
-| connect / branch | 矢印。route(straight/elbow/loop-under/loop-side)、arrow(end/both/start/none)、line(solid/dashed/dotted/double)、weight(strong)、chip、labelAt、アンカー `id:side@0.2` |
+| connect / branch | 矢印。route(straight/elbow/loop-under/loop-side)、arrow(end/both/start/none)、line(solid/dashed/dotted/double)、weight(strong)、chip、labelAt、アンカー `id:side@0.2`。`a:right` → `b:left` は、片方の辺の真ん中がもう片方の箱の高さの中にあればその高さで、2 つの高さの重なりが十分にあれば重なりの真ん中で、水平に引く（`branch()` は元の端を動かさない。`@` で位置を書いた端も動かさない）。L 字（3 点）の elbow のラベルとチップは線の上に置く: `labelAt` の位置が脚から 6px 以内ならそのまま、離れるときは、チップは両端の箱に触れない最長の脚、ラベルは横の脚（箱に触れるなら縦の脚の横、それも触れるなら元の位置）。L 字では `labelAt` は元の位置が線の上のときだけ効く（ADR 0089 D4-6）。`via: {to: 'group'}`（`{from: 'group'}`、両端なら `'group'`）で、group の中の箱への端を、その箱を囲む枠のある group の枠の辺で止める（ADR 0069 D2。下の「矢印を group の枠で止める」） |
 | legend(items) | 線種・トーンの凡例 |
-| swimlane(lanes, steps, {flows, phases, boundaries, fit, laneOrder, labelW, focus}) | スイムレーン図。レーン=担当（人・チーム・システム）、列=時間。引き継ぎの矢印を自動で向きづけ。`col` で並行作業を揃える。列が狭くなるときは `fit: 'shrink'` でレーン名の列と列の間隔を詰める `laneOrder: 'auto'` は、`flows` の引き継ぎが最も短くなるレーン順に並べ替える（`fixed: true` のレーンはそのまま。8 本まで。同じ長さなら渡した順）。。**サービスブループリント**: `boundaries: [{between: ['cust', 'front'], label: '相互作用線'}, {between: ['front', 'back'], label: '可視線'}, …]` で、2 つのレーンの境目に太い破線を全幅に引き、`label` をラベル列のチップに書く（隣り合っていなければ throw。`{after: id}` も書ける。チップの分だけ両側のレーンが高くなり、名前が入る幅（`labelW` を書かなければ自動で広がり、書いて足りなければ throw）が要る。`fit: 'shrink'` もその幅より狭めない。失敗点・待ちは手順の `tag`。`examples/service-blueprint.ts`） `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
+| swimlane(lanes, steps, {flows, phases, boundaries, fit, laneOrder, labelW, cols, dir, focus}) | スイムレーン図。レーン=担当（人・チーム・システム）、列=時間。引き継ぎの矢印を自動で向きづけ。`col` で並行作業を揃える。列が狭くなるときは `fit: 'shrink'` でレーン名の列と列の間隔を詰める `laneOrder: 'auto'` は、`flows` の引き継ぎが最も短くなるレーン順に並べ替える（`fixed: true` のレーンはそのまま。8 本まで。同じ長さなら渡した順）。。手順に `kind`（タスク・開始/終了イベント・ゲートウェイ）、列に `cols: 'auto'` を付けると業務フローになり、列は流れから決まる（詳細は下の「業務フロー」）。**サービスブループリント**: `boundaries: [{between: ['cust', 'front'], label: '相互作用線'}, {between: ['front', 'back'], label: '可視線'}, …]` で、2 つのレーンの境目に太い破線を全幅に引き、`label` をラベル列のチップに書く（隣り合っていなければ throw。`{after: id}` も書ける。チップの分だけ両側のレーンが高くなり、名前が入る幅（`labelW` を書かなければ自動で広がり、書いて足りなければ throw）が要る。`fit: 'shrink'` もその幅より狭めない。失敗点・待ちは手順の `tag`。`examples/service-blueprint.ts`） `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
 | sequence(actors, steps) | シーケンス図。message / self / note / divider、自動番号 |
-| table(columns, rows, {title}) | 見出し付き表（ER の entity 兼用）。セルは {text, tone, bold, mono}、`cell('通る', {mark: 'ok'})` で ○△×◎ の記号つき（色だけに頼らない） |
+| table(columns, rows, {title}) | 見出し付き表（ER の entity 兼用）。セルは {text, tone, bold, mono}、`cell('通る', {mark: 'ok'})` で ○△×◎ の記号つき（色だけに頼らない）。列の幅は `flex`（1〜12 の整数、既定 1）の比で決まる（2 : 9 のような比も書ける。細い列は文字が字ごとに折り返すので、`check` と見た目で確かめる） |
 | wireframe(root, {title, tag, h, frame, notes, skeleton}) | 画面 1 枚のローファイ・ワイヤーフレーム + 番号つき注釈欄。部品は `wf.*`（下記）。`n:` で番号の丸、`mark:'new'/'changed'` で新規・改修の枠 |
 | screens(items, {cols, gap, rowGap, h, skeleton}) | 画面のサムネイルを並べる（画面遷移図）。item の `at:[行, 列]`（列は小数可）で配置、各 `id` を `connect()` で結ぶ。`skeleton` で文字を帯に |
 | stateMatrix(cols, rows, {required, cellH, cellFrame}) | 部品の**状態の一覧**。行=部品、列=状態（通常・読み込み中・空・エラー…）。欄は `wf.*` の図、`'na'` / `{na: '理由'}`（対象外）、未指定（**未設計**。`check` が警告）。`required` の列がなければ警告。行は `stateRow('在庫カード', stock, {通常: {}, 読み込み中: 'loading', ...})` で「部品 1 つ + 状態ごとの差分」としても書ける |
-| timeline({from, to, now, deadline, marks, remaining}) | 横軸が時間の部品。期限（danger 色の大きな点）、今日、途中の日付（`marks`）を旗で示し、今日から期限までを太い帯と「あと 1 年 5 か月」で見せる。詳細は下の「時間軸と期限」 |
+| timeline({from?, to?, now?, deadline?, marks?, remaining?}) | 横軸が時間の部品。期限（danger 色の大きな点）、今日、途中の日付（`marks`）を旗で示し、今日から期限までを太い帯と「あと 1 年 5 か月」で見せる。詳細は下の「時間軸と期限」 |
 | timeline({unit, from, to, lanes, events, spans}) | **数値の軸**（`unit: 'ms'`、`from: 0`、`to: 700`）の時間軸。レーン・イベント（点と名前と値）・区間（棒、`dim: true` なら寸法線で長さを自動で書く）。下の「数値の時間軸」 |
 | steps(items, {numbered, highlight, highlightTone, arrows, id}) | 日付のない「順序だけの出来事」。番号バッジ・アイコン・タグ・本文つきの箱を矢印でつなぎ、1つだけ強調する。中身は普通の `row()`（`id#n` で `connect()`・`bracket()` の端点になる）。下の「順序だけの出来事」 `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
 | bracket(from, to, {label, side, tone}) / callout(target, {text, side}) | 注釈用のコネクタ。`bracket` は 2 つの箱にまたがる括弧、`callout` は箱を指す吹き出し。下の「注釈のコネクタ」 |
@@ -193,7 +323,7 @@ if (verdict.ok && !xml.length) document.body.innerHTML = svg;
 | cloud({a, b, c, d, d2}, {assumptions, conflictLabel, id}) | TOC のクラウド（対立解消図）。共通目的 A・必要条件 B/C・対立する要望 D/D' の 5 つの箱と、前提の番号付き一覧。詳細は下の「TOC の思考プロセス」 |
 | gantt(rows, {from, to, today, id}) | ガントチャート。行は、タスク `{label, start, end｜days, id?, progress?, after?, tone?, milestone?}` と、見出し `{section}`。日付は `'YYYY-MM-DD'`（`end` はその日を含む。`'2026-10'` のような略記は止まる）。軸・目盛り・今日の線・依存の矢印・進捗は自動。詳細は下の「ガントチャート（`gantt`）」 |
 | classDiagram(classes, relations, {dir, id}) | UML クラス図。クラス `{id, name?, stereotype?, abstract?, attrs?, methods?, tone?}` と関係 `{from, to, kind?, label?, fromMult?, toMult?}`。親が上になる層に自動配置し、矢印の端の記号は `kind` で決まる。詳細は下の「クラス図（`classDiagram`）」 `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
-| bpmn(lanes, nodes, flows, {id, fit, dir}) | BPMN 風の業務フロー。レーン（担当）に、タスク・開始/終了イベント・ゲートウェイ（排他 `xor`・並行 `and`・包括 `or`）を置き、矢印で結ぶ。列は流れから、行はレーンから決まる。破線は、レーンをまたぐメッセージ。詳細は下の「業務フロー（`bpmn`）」 `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
+| bpmn(lanes, nodes, flows, {id, fit, dir}) | （非推奨の別名。v1.0 で削除）`swimlane` の `cols: 'auto'` と同じ業務フローを描く。レーン（担当）に、タスク・開始/終了イベント・ゲートウェイ（排他 `xor`・並行 `and`・包括 `or`）を置き、矢印で結ぶ。列は流れから、行はレーンから決まる。破線は、レーンをまたぐメッセージ。新しく書く図は `swimlane` に書く。詳細は下の「業務フロー」 `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
 | faultTree(top, {id, maxNodeW, cutSets, quant, quantPeriod}) | 故障の木（FTA）。頂上事象から、ゲート（`and` / `or` / `vote`（`k`）/ `inhibit`（`condition`））で原因をたどり、基本事象（円）・未展開（ひし形）・家（`state`）で終わる。`inhibit` の `condition` は楕円（条件事象）。事象の文は矩形、記号はその下。同じ基本事象は `{ref: id}` で描き直す（線は飛ばさない）。線に矢じりは無い（下へ読む）。幅が足りないとき `maxNodeW` を省略すると縮めて警告、`'auto'` なら注、数値なら縮めず止まる。`ref` は葉の事象だけ。`cutSets: true` は単独で頂上を起こす事象（大きさ 1 の最小カットセット）に太枠とバッジ（基本事象は「単一故障点」、未展開は「未展開・単独で頂上へ」）。カットセットが多すぎる木（途中 5000 超）は止まる。`quant: true` は各葉の `p`（0〜1、ある期間の確率。家形以外の葉はすべて必須。ゲートのある事象と家形には書けない）から頂上の確率を求め、注に書く（`quantPeriod: '1 年間'` で期間も）。独立を仮定し、`ref` で共有した事象は場合分けで厳密に、共有が 12 個を超えると min-cut upper bound の上限（概算）。頻度（/年）は扱わない。`diagram({legend: 'auto'})` は使った事象と**ゲートの記号**の凡例を足す（`legend([{ftaEvent: 'basic', label}, {ftaGate: 'and', label}])` も可）。例は `examples/fta.ts` |
 | pareto(items, {top, other, guide, highlight, unit}) | パレート図（QC 七つ道具）。項目 `{label, value}` を大きい順の棒にし、右の 0〜100% の軸に累積比率の折れ線。80% に届くまでの項目だけ色が付く。詳細は下の「QC 七つ道具と新 QC 七つ道具」 |
 | histogram(values, {bins, width, lsl, usl, target, normal}) | ヒストグラム。測定値をそのまま渡す。区間の幅は切りのよい数、棒は接し、区間の境目が下に付く。規格の上下限・平均・正規分布の曲線 |
@@ -212,12 +342,13 @@ if (verdict.ok && !xml.length) document.body.innerHTML = svg;
 | lines(series, {x, y, target, annotate}) / strategyCanvas / burndown / burnup | 折れ線（`plane` の薄い層）。系列ごとに印の形と線の種類が違い、名前は線の右端に直接書く。目標線・注目点。戦略キャンバス・バーンダウン・バーンアップのひな形つき |
 | stackedBars(columns, {unit, percent}) / mekko(columns, {unit}) | 積み上げ棒（`percent: true` で 100%）とマリメッコ図（列の幅 ∝ 合計、高さ ∝ 構成比）。各部分に数字。入らない部分は描かず `<desc>` に残る |
 | treemap(tree, {unit, percent, strict}) | ツリーマップ（squarified）。面積 ∝ 値（グループの枠と見出しの分も補正し、グループの中でも外でも同じ比）。名前と値が入らない小さなセルは描かず `<desc>` に残る（`strict: true` はエラー） |
-| sankey(nodes, links, {unit, align}) | サンキー図。層に分け、ノードの高さとリボンの太さは値に比例（目盛りは図全体で一つ）、ノードの名前に値、重ならない。リンクのないノードはエラー |
+| sankey(nodes, links, {unit, align, values}) | サンキー図。層に分け、ノードの高さとリボンの太さは値に比例（目盛りは図全体で一つ）、ノードの名前に値、重ならない。リンクのないノードはエラー |
 | tornado(items, {base, unit}) | トルネード図（感度分析）。基準値から低ケース・高ケースの棒、幅の大きい順 |
+| forest(rows, opts) | フォレストプロット。行ごとの点推定と区間、基準の線（既定 1、対数目盛）、右に数値の列。`{heading}` の見出しの行と `summary: true` の統合のひし形、`weight` で四角の大きさ。差は `{scale: 'linear', ref: 0}`（ADR 0084。spec の部品は `type: 'forest'`、`rows` に同じ形の行） |
 | bubble(points, {x, y, sizeTitle, sizeUnit}) | バブルチャート。x・y が数値軸、円の**面積**が 3 つ目の指標（凡例の円つき）。`x.line` / `y.line` で境目の破線。名前は円の中か横、軸は円がはみ出さないよう自動で広がる |
 | butterfly(rows, {leftLabel, rightLabel, unit}) | バタフライチャート。中央の項目名をはさんで、左右の群の棒を同じ目盛りで比べる。`sort: 'left'｜'right'` |
 | combo(categories, series, {y, y2}) | コンボチャート（棒 + 折れ線）。棒は左軸、折れ線は右軸（`axis: 'left'` で左）。値は単位つきで全部書き、入らないものは `<desc>` に残る |
-| compare(rows, cols, cells, {corner}) | ○△× と理由を併記した比較表。セルは `[マーク, 理由]`、`null` は未評価。マークはセル左の中央に置き、理由との間を破線で区切る |
+| compare(rows, cols, cells, {corner}) | ○△× と理由を併記した比較表。セルは `[マーク, 理由]`、`null` は未評価。マークはセル左の中央に置き、理由との間を破線で区切る。印のいらないセルは `['-', 理由]`（理由だけを幅いっぱいに書く）。推奨の列は `highlight: [列名]`（枠と塗り、`highlightLabel` の札つき。札は `推奨` が既定で 6 字まで） |
 | harvey(rows, cols, values, {levels, highlight}) | ハーベイボールの評価表。値は 0〜4（四分円の数）、`null` は未評価。形（扇）で段階を示し、凡例つき。`[3, '理由']` と書くと、ボールの横に破線で区切って理由を書く |
 | pyramid / curve | ピラミッド、曲線 |
 | people(total, count, {cols, size, gap, align, tone, alt}) / dots(values, {zones, lowLabel, highLabel, min, max, r}) | 人数の絵（`people(100, 76)` = 100 人中 76 人）、レーン上の点の分布。下の「人数の絵とレーン上の点」 |
@@ -240,12 +371,25 @@ map・video 等は残りの高さを埋める。`overlay` / `overlayRight` で�
 
 ### 小さな制約の解消（枠なしの group、表の行高、stamp）
 
-- `group(children, {frame: false})`: 枠も title も付けない入れ物（pad 0）。row に table / plane / banner を並べるとき、group で包んでも外枠が二重にならない。`title` / `tone` / `dashed` と一緒には使えない（出ないので throw）。
+- `group(children, {frame: false})`: 枠も title も付けない入れ物（pad 0）。row に table / plane / banner を並べるとき、group で包んでも外枠が二重にならない。`title` / `tone` / `dashed` / `icon` / `stroke` / `frameStyle` と一緒には使えない（出ないので throw）。row の中で高さがそろっても、中身は上詰めのまま（`valign: 'center'` / `'stretch'` を書けば、枠付きの group と同じく動く）。
 - `table(columns, rows, {cellH})`: 全行（見出しも）を同じ固定高にして、文字を縦中央にそろえる。足りなければ throw（伸ばさない）。未指定の表は従来どおり。`stateMatrix` の `cellH` と同じ意味。
 - 表の行ごとの高さ: 行を `{cells: [...], h: 60}` と書くと、その行だけ固定高にする。見出し行は `table(..., {headerH: 30})`。優先順は 行の `h` > `headerH`（見出し行のみ）> `cellH` > 内容に合わせた高さ。固定した行は文字を縦中央にそろえ、足りなければ `h` / `headerH` / `cellH` のどれが小さいかを書いて throw する（伸ばさない）。
 - `table(..., {dense: true})`: 行の上下の余白を 8px から 4px に詰める（文字は 14px のまま。title の帯は変えない）。`cellH` / `h` / `headerH` と併用でき、固定高が優先される。ただし「その行に必要な高さ」は dense の余白で計算するので、dense なしでは足りない高さでも dense なら通る。`h` / `headerH` / `dense` を使わない表の出力は変わらない。例は `examples/table-row-h.ts`。
 - `table(columns, rows, {rowHeader: true})`: 左端の列を行ラベルにする。行ラベルのセルは**常に `soft` で塗り、太字**にし、右側に太い縦罫線（幅 3、文字色）を引く（塗りに頼らない区別）。見出し行との左上のセルは見出し行のまま。`cellH` / 行の `h` が無いときは本文と同じく上揃え、あるときは縦中央。行ラベルの折り返しも行の必要高さに入り、`h` / `headerH` / `dense` / `cellH` と併用できる。行の `tone` が `accent` / `new`（塗りが `soft`）だと行ラベルと本文が同じ塗りになるので `rowheader-tone-collides` を warn する（`muted` / `removed` は塗りが `code` なので出ない）。列が 1 つだけだと throw。`rowHeader` を使わない表の出力は変わらない。例は `examples/table-row-header.ts`。
-- `stamp: '架空の例'`: box / banner / group の右下に小さなチップを出す（「架空の例」「イメージ」「要確認」）。内容の下に 1 段ぶんの帯を確保するので、本文に重ならない。箱より幅が広いスタンプは throw。画面部品（wf）の `stamp` は従来のまま。
+- `stamp: '架空の例'`: box / banner / group の右下に小さなチップを出す（「架空の例」「イメージ」「要確認」）。内容の下に 1 段ぶんの帯を確保するので、本文に重ならない。枠より幅が広いスタンプは throw せず、折り返してチップを行数ぶん高くする（`note` は最小の文字なので縮めない）。3 行以上になる、または 1 語がチップより広いときは、全行を描いたまま（チップが行数ぶん高くなる）`check` が問題 `stamp-too-wide`（短くする／枠を広げる）として知らせる。画面部品（wf）の `stamp` は従来のまま。
+
+### 矢印を group の枠で止める（`connect({via})`）
+
+`connect('memo:right', 'c1:left', {via: {to: 'group'}})` は、`c1` を囲む枠のある group の枠の左辺で矢印を止める。枠の中に線を引き込まず、枠全体が受け手であることを見せる（ADR 0069 D2）。
+
+- 止める枠は、その箱を囲む枠のある group のうち、もう一方の端を含まない**いちばん外側**のもの。辺は参照の `:side`、辺の上の位置は箱の範囲（`@t` も箱の範囲に対して読む）。高さの違う 2 つを水平にそろえる働きも、今と同じに効く。
+- `via: 'group'` は、枠のある group の中にある端すべてに効く。`{from: 'group'}` / `{to: 'group'}` は、その端だけ（その端が枠のある group の中になければ誤り）。
+- 誤り: 端に辺がない・`center`、辺がもう一方の端と反対を向いている（線が枠を横切る）、端が group の id そのもの（`{from}` / `{to}` のとき。もともと枠の辺に着く）、elbow の最後（最初）の脚が枠の辺の上を走る（`a:right` → `c:top` のように、横から入る折れ線が上辺に着く。相手の端も上下の辺にするか直線にする）、`route` が `loop-under` / `loop-side`。
+- `via` のある矢印は、すべての帯を置いた後に引く（重なりの順で最後に描かれる）。グラフの検査（`graph-orphan-node` など）は、今どおり箱どうしの線として読む（枠の中のほかの箱は、つながったことにならない）。
+
+**PowerPoint（`svg-diagram pptx` / `pptx-deck`）での貼り付け**: 矢印の端は、箱の図形に貼り付ける（箱を動かすと線がついてくる）。ただし `via` で枠に止めた端は貼り付けない。箱に貼ると、箱を動かしたとき（LibreOffice では開いたとき）に、線が箱の辺へ、つまり枠の内側へ引き直されるため。貼らない端は、図形を動かしてもついてこない（ラベルが箱について動かないのと同じ種類の制約）。PowerPoint で開いたときの見た目は SVG と同じ。
+
+**知られた制約（LibreOffice）**: LibreOffice Impress は、開いたときに貼り付けから経路を作り直す。そのため、辺の真ん中から動いた端（`'a:right@0.3'`、高さの違う箱を水平にそろえた端、`versus` の共通部への垂直な線）は、LibreOffice では辺の真ん中に戻る。PowerPoint では書かれた座標のまま描き、箱を動かせば線がついてくる。PowerPoint での編集のしやすさを優先している（ADR 0027、ADR 0069 D2）。
 
 ## くり返しをまとめる書き方
 同じ指定を図の中で何度も書くときの、まとめ方。
@@ -266,7 +410,7 @@ row([
 
 `bars(data, opts)` は横棒（既定）、縦棒（`dir: 'v'`）、積み上げ（`stack: true`）を描く。`series` は `a | b | c` で、それぞれ accent / text / muted。棒ごとに `tone: 'accent' | 'danger' | 'muted'` も選べる（`danger` が赤。`series` とは併用できない。`examples/spotlight-dim-fill.ts`）。`max` を省くと通常は最大値、積み上げでは合計値になる。値ラベルは必ず描かれ、`unit` は値の後ろに付く。各項目の `id` は `connect()` のアンカーとして使える。
 
-**範囲の浮き棒（`range` / `rangeBars`）**: 見積りの幅や信頼区間のように「最小〜最大」を 1 本で描くなら、データに `value` の代わりに `range: [lo, hi]` を書く（`rangeBars([{label: '設計', range: [3.2, 5.8]}], {unit: '万円'})` も同じ。`value` と `range` はどちらか 1 つ）。棒は 0 から伸びず、`lo` から `hi` まで浮く（軸は 0 から。`max` を省くと、いちばん大きい `hi`）。値の文言は `3.2〜5.8万円`、`<desc>` も範囲で書く。`0 <= lo < hi` で、`lo` が負だと止まる。`stack` / `cumulative` / `hideZero` / `replaces` とは併用できない。範囲を読むための凡例は自動では出さない（棒の両端と文言が説明する）。例は `examples/bars-range.ts`。
+**範囲の浮き棒（`range` / `rangeBars`）**: 見積りの幅や信頼区間のように「最小〜最大」を 1 本で描くなら、データに `value` の代わりに `range: [lo, hi]` を書く（`rangeBars([{label: '設計', range: [3.2, 5.8]}], {unit: '万円'})` も同じ。`value` と `range` はどちらか 1 つ）。棒は 0 から伸びず、`lo` から `hi` まで浮く（軸は 0 から。`max` を省くと、いちばん大きい `hi`）。値の文言は `3.2〜5.8万円`、`<desc>` も範囲で書く。`0 <= lo < hi` で、`lo` が負だと止まる。`stack` / `cumulative` / `hideZero` / `replaces` とは併用できない。範囲を読むための凡例は自動では出さない（棒の両端と文言が説明する）。例は `examples/bars-range.ts`。 点推定や基準の線（比・差）が要るなら `forest`（ADR 0084）。
 
 ```ts
 bars([
@@ -344,7 +488,24 @@ tree({
 | `fishbone` | ルートが魚の頭（右）、背骨に斜めの骨。ルートの子がカテゴリ（大骨）、その子が原因（中骨）、孫以下は原因の下に字下げでぶら下がる（小骨。下半分の骨では上下が逆になり、小骨が原因の上に付く）。特性要因図（`examples/qc-fishbone.ts`） | 原因分析 |
 | `timeline` | ルートを左端に、横の軸に沿って子を上下交互に並べ、各子のリストが軸から遠ざかる向きに伸びる | 経緯、計画 |
 
-`edges: 'curve' | 'straight'` は、`radial` / `right` / `left` / `down` / `up` で枝の線を滑らかな S 字・直線にする（ほかの形で指定すると、そう書いて止まる）。`sides` は `radial` のときだけで、ルートの子だけを `id` で左右に固定できる（深い節や未知の id は止まる）。幅を超えるときは、`layout` を `list` / `right` / `left` に替えるか、`maxNodeW` を小さくする。マトリクス型・ツリーテーブル型は、マインドマップの配置ではなく表なので `table()` で描く。節の `id` は `connect()` の端点になる。例は `examples/mindmap.ts`（radial）、`examples/mindmap-brace.ts`、`mindmap-fishbone.ts`、`mindmap-org.ts`、`mindmap-timeline.ts`、`mindmap-list.ts`。
+`edges: 'curve' | 'straight'` は、`radial` / `right` / `left` / `down` / `up` で枝の線を滑らかな S 字・直線にする（ほかの形で指定すると、そう書いて止まる）。`sides` は `radial` のときだけで、ルートの子だけを `id` で左右に固定できる（深い節や未知の id は止まる）。幅を超えるときは、`layout` を `list` / `right` / `left` に替えるか、`maxNodeW` を小さくする。マトリクス型・ツリーテーブル型は、マインドマップの配置ではなく表なので `table()` で描く。節の `id` は `connect()` の端点になる。子の項目の `edge: {tone?: 'accent' | 'muted' | 'danger', line?: 'solid' | 'dashed' | 'dotted'}` は、その子を親とつなぐ線の色と線種（賛成 = accent の実線、反対 = danger の破線など。ADR 0081）。書かない木は今と同じ出力で、書いた木は線の最後の 24px がその項目だけの区間になるよう間隔が広がる。根・`from` の子・`brace` / `fishbone` / `timeline`・`edges: false` では書けない。子の項目の `tags: ['決定', {text: '反対', tone: 'danger'}]` は、その項目の箱の最上段に色付きの札を横に並べる（ADR 0081）。文字列は accent の札、`{text, tone}` の `tone` は `accent` / `danger` / `muted`。札は 1 項目に 3 つまで、1 つ 8 コードポイントまで（空文字・超過・未知の `tone` は、そう書いて止まる）。`sub`（2 行目）は別の情報に使い続けられ、札はその上、`label` の前に入る。札の色は、ふつうは札の色の塗りに白い文字。`solid` の箱の accent の札や `solid-danger` の箱の danger の札のように箱の塗りと同じ色になるときは、白い塗りに札の色の文字へ反転する。項目の `tone` が `muted` の箱、`diagram({spotlight})` で薄くした木では、札は muted の塗りに白い文字。札が広い項目は箱を広げる。帯ノード（`band` を持つ項目）には書けない。例は `examples/mindmap-tags.ts`。`edge` と `tags` は JSON spec の `mindmap` 部品の項目にも同じ形で書ける（`edge` を書けない配置や `edges: false` の図などの誤りは、spec の位置つきで返る）。`legend: 'auto'` は `edge` の色・線種も `tags` も凡例に入れない（意味は図ごとに利用者が決めるため。ADR 0081 D5）ので、必要なら `legend()` を手で書く。
+
+```ts
+const pro = {tone: 'accent', line: 'solid'} as const;
+const con = {tone: 'danger', line: 'dashed'} as const;
+
+diagram({theme: 'blue'}).add(
+  mindmap({label: '導入するか', tone: 'accent', children: [
+    {label: '費用が下がる', edge: pro, tags: ['決定']},
+    {label: '移行に時間がかかる', edge: con, tags: [{text: '反対', tone: 'danger'}]},
+  ]}, {layout: 'right'}),
+  legend([{line: 'solid', tone: 'accent', label: '賛成の理由'}, {line: 'dashed', tone: 'danger', label: '反対の理由'}]),
+)
+```
+
+`edge` / `tags` を書いたときだけ出力 SVG に新しく現れる属性・値（許可リストで SVG を検査する場合の一覧）は、[ADR 0081 の D6](docs/adr/0081-tree-branch-style-and-tags.md) にある。書かない木の出力は変わらない。
+
+例は `examples/mindmap-branch-style.ts`、`examples/mindmap-tags.ts`、`examples/mindmap.ts`（radial）、`examples/mindmap-brace.ts`、`mindmap-fishbone.ts`、`mindmap-org.ts`、`mindmap-timeline.ts`、`mindmap-list.ts`。
 
 ### 状態遷移図（`stateDiagram`）
 
@@ -381,8 +542,30 @@ flowchart(
 - 座標は書かない。`stateDiagram` と同じ配置（層に分け、直角の矢印で結ぶ）で、**既定は上から下**（`dir: 'right'` / `'auto'` も書ける）。節の `kind`: `process`（角丸の箱。既定。`sub` で 2 行目、`tone`、`icon` も）/ `decision`（ひし形。**質問が中に入り、文字の長さに合わせて大きくなる**）/ `terminator`（開始・終了の、両端が丸い箱）。`initial` / `final` は無い（開始・終了は `terminator`）。
 - 矢印は `stateDiagram` の遷移と同じ（`label` / `line` / `tone` / `strong`）。判断から出る矢印の `label`（Yes / No など）は、ひし形のそばの矢印の脇に置かれる。判断から真下に出る矢印（2 本なら左右の角から、3 本なら左・下・右の角から）は、答えごとにひし形の角から出る（行き先が角の真下にないときは、ひし形の下の辺から。どの矢印の端も、ひし形の輪郭まで延びる）。
 - **戻る矢印（やり直し）は、既定で図の外側を回る**（`returns: 'outer'`。判断へ戻る矢印は横の頂点に入る）。`returns: 'inline'` にもできる（別のノードを通ると build が止まる）。判断・開始終了の自己ループは書けない。
-- ひし形は同じ文でも箱の 2〜3 倍の高さになる。判断が多い流れで縦に長くなるときは、`dir: 'right'` にするか、図を分ける（`aspect-tall` が知らせる）。レーン（担当）が要る業務フローは `bpmn`。
+- ひし形は同じ文でも箱の 2〜3 倍の高さになる。判断が多い流れで縦に長くなるときは、`dir: 'right'` にするか、図を分ける（`aspect-tall` が知らせる）。レーン（担当）が要る業務フローは `swimlane` の `cols: 'auto'`（下の「業務フロー」）。
 - 検査: 判断から出る矢印が 2 本未満・3 本以上・ラベルなし（情報 `flowchart-decision-edges`）。ほかは `stateDiagram` と同じ（`text-mid-word-break`・`edge-crossings` など）。例は `examples/flowchart.ts`、設計は ADR 0041。
+
+### 判断のはしご（`decisionLadder`）
+
+```ts
+diagram({theme: 'blue', title: '来館者の受け付け', width: 640}).add(
+  decisionLadder(
+    [
+      {q: '貸出票は書いてある？', yes: '窓口で受け付ける'},
+      {q: '返却期限は守れる？', yes: '貸出の手続きに進む'},
+      {q: '次回の入荷を待てる？', yes: '入荷の連絡を登録する', sub: '7 日間有効'},
+    ],
+    '後日の来館をお願いする',
+    {numbered: true}, // 質問に 1〜N の番号（任意）
+  ),
+)
+```
+
+- 判断が **1 本の鎖**(最初に「はい」になった質問が答えを決める)のときの図。質問を左の列に縦に積み、「はい」は右の答えの箱へ、「いいえ」は真下の次の質問へ進み、最後の「いいえ」は最後の箱で終わる。`flowchart` は同じ形が斜めの階段になり、16:9 で 7〜8pt まで縮む。「いいえ」が別の列へ分かれる・戻る流れは `flowchart`。
+- 段 `{q, yes, sub?, tone?, yesLabel?, noLabel?}`（`sub` と `tone` は答えの箱）。**最後の箱（第 2 引数）は必須**で、文字か `{label, sub?, tone?}`。選択肢は `yes` / `no`（矢印の言葉。既定 `はい` / `いいえ`。`''` で言葉なし。段の `yesLabel` / `noLabel` が優先）、`question: 'box' | 'diamond'`（既定は角の丸い箱。ひし形は行が高くなり、5 段で 9pt ほどまで縮む）、`numbered: true`（質問に 1〜N の番号を付ける。`box({step})` と同じ丸いバッジが質問の箱の左に付く。答えと最後の箱には付かない。`question: 'diamond'` とは併用できない）、`maxNodeW`、`id`、`scope`、`reveal` / `until`。`focus` / `dir` / `returns` は無い（常に 2 列）。
+- 座標は書かない。2 列は図の幅の中央に置かれ、矢印はすべて 2 点の直線。anchor は質問 `q1`〜`qN`、答え `a1`〜`aN`、最後の箱 `otherwise`（`connect()` から指せる。同じ図に 2 つ置くときは `scope` を付ける）。
+- **幅と高さ**: 行の高さは、質問の箱も答えの箱も同じ（答えの `sub` が 2 行でも、質問の箱は行の高さまで伸びる）ので、箱と箱の間隔はどの行でも同じ。答えの列は、横に余裕があれば `sub` が 1 行に収まる幅まで広がる（`maxNodeW` を書くとその幅で折り返す）。図が 16:9 のスライドより縦長になるときは、行の間（既定 32px）を詰める。下限は矢印の言葉のラベルの高さで、25px（`density: 'compact'` では 24px）。`yes` / `no` を空にした図は 20px（矢じり 12px + 8px。`compact` でも 20px）まで詰まる。それでも縦長（高さ + 余白 40px が幅 + 余白 40px の 0.47 倍を超える）なら、情報 `ladder-height-bound` を出す。メッセージは、幅を変えて図を組み直したとき、スライドの図の領域（幅の 0.47 倍の高さ）で文字の倍率が 3% 以上大きくなる幅があれば、その `diagram({width: N})` を示す（広げても狭めても、実際に大きくなる幅だけ）。なければ高さで決まるので、段を減らす・`sub` を短くする。`density: 'compact'` はほとんど効かない。2 列が図の幅に入らないときは、直し方（図を広げる・文を短くする）を言って止まる。
+- JSON の spec は `{type: 'decisionLadder', steps, otherwise, yes?, no?, question?, numbered?}`（`svg-diagram/spec/parts/decision-ladder`）。**1 つの spec に置けるのは 1 つ**（anchor `q1`… `a1`… `otherwise` は固定で、`scope` / `id` は無い）。2 つ以上は DSL で `scope` を付ける。例は `examples/decision-ladder.ts`、設計は ADR 0083。
 
 ### TOC の思考プロセス（`causeTree` / `cloud`）
 
@@ -415,7 +598,7 @@ cloud({a: '製品を成功させる', b: '品質を確保する', c: '市場機�
 - **ネガティブブランチ（NBR。`tree: 'nbr'`）**: 施策が招く悪い結果の道と、それを断つ手を 1 枚に描く。道の途中の「複数の条件が揃って越える節」は `role: 'tipping'`（AND の結果で書く）、断つ施策は `role: 'trim'` で、`{from: 'cut', to: 'tip', kind: 'blocks'}` と転換点（またはその手前）へ引く。`trim` の実体には `foldsInto: '施策 1'` を書ける（文字列。`trim` 以外に書くと throw）。辺ではなく、箱の下に「→ 施策 1 に組み込む」の 1 行が付く（組み込み先の節は図に無くてよい。`sub` に足すので文字の幅も測られる）。`coreDriver` は `trim` を数えない。`tree: 'nbr'` は `layer` の既定が `'alap'`。検査は 4 つ（下の「`check` の規則」の TOC の項）。例は `examples/toc-nbr.ts`（`legend: 'auto'`・`tocCheck: 'strict'` で警告なし）。
 - **移行ツリーの単位（`transitionUnits(units)`）**: 単位 `{id, current?, need, action, result, resultRole?}` の並びから、3 入力の AND（現状 + ニーズ + 行動 → 結果）の `{nodes, links}` を作り、`causeTree(nodes, links, {tree: 'tt'})` に渡す。`id` は結果の節の id で、ニーズ・行動は `<id>.need`・`<id>.action`、最初の単位の現状は `<id>.current`（`precondition`）になる。2 つ目以降の単位は前の結果から始まるので `current` を書かない（書くと throw。最初の単位は `current` が必須）。結果の役割は既定は `io` で、`resultRole: 'goal'` のように上書きできる。文字が空・`id` の重複も throw。例は `examples/toc-tt.ts`。
 - **FRT の望む結果と CRT の UDE の対応（`mirrors`）**: `causeTree(nodes, links, {tree: 'frt', mirrors: crt})` の `crt` は、`tree: 'crt'` の `causeTree` が返した帯。FRT の `role: 'de'` / `'goal'` の節に `mirrors: 'u3'`（CRT の UDE の id）を書くと、`check` が対応を見る（`toc-mirror`）。FRT が持つのは CRT の節の id と UDE の id だけで、ラベルは読まない（`consistency` の用語の揺れにも入らない）。`mirrors` に `tree: 'crt'` でない帯を渡す、`de` / `goal` 以外の節に `mirrors` を書く、と throw。
-- **入力側の層（`layer: 'asap' | 'alap'`）**: 原因が入らない実体（と、そこから入る辺だけでできた連鎖。PRT の障害 → 行動 → 中間目標）を、**行き先の 1 つ手前の層**に置くか（`'alap'`）、最初の層に置くか（`'asap'`）。**既定は `tree` が `'prt'` / `'frt'` / `'tt'` / `'nbr'` のとき `'alap'`**、それ以外（`'crt'`、`tree` を書かない図、`pdpc` / `relationDiagram`）は `'asap'`（従来の図のまま）。`'alap'` では長い矢印が消え、入力側が行き先の手前に並ぶ。`root` / `injection` / `start` の役割の実体は最初の層に残る。`tree: 'prt' | 'frt' | 'tt'` を書いた図は配置も変わるので、戻すなら `layer: 'asap'`。例は `examples/toc-prt.ts` / `toc-frt.ts` / `toc-tt.ts`。
+- **入力側の層（`layer: 'asap' | 'alap'`）**: 原因が入らない実体（と、そこから入る辺だけでできた連鎖。PRT の障害 → 行動 → 中間目標）を、**行き先の 1 つ手前の層**に置くか（`'alap'`）、最初の層に置くか（`'asap'`）。**既定は `tree` が `'prt'` / `'frt'` / `'tt'` / `'nbr'` のとき `'alap'`**、`'crt'` は**前提条件（`role: 'precondition'`）と、前提条件だけから入る連鎖だけ**を行き先の手前へ動かし、ほかの節（役割を付けない入口の節も）は最初の層のまま（ADR 0070 D1。前提条件の無い CRT は従来の図のまま。戻すなら `layer: 'asap'`）、それ以外（`tree` を書かない図、`pdpc` / `relationDiagram`）は `'asap'`（従来の図のまま）。`'alap'` では長い矢印が消え、入力側が行き先の手前に並ぶ。`root` / `injection` / `start` の役割の実体は最初の層に残る。`tree: 'prt' | 'frt' | 'tt'` を書いた図は配置も変わるので、戻すなら `layer: 'asap'`。例は `examples/toc-prt.ts` / `toc-frt.ts` / `toc-tt.ts`。
 - `causeTree(nodes, links, {coreDriver: true})` は、起点の実体（原因が入らない実体）ごとに、矢印をたどって届く `ude` の数を数え（AND の各原因も届く。自分は数えない）、最も多く、かつ 2 以上の起点（同数なら全部）に**中核ドライバーの印**を付ける: 太い枠と「中核」のバッジ。`role` は変えない（根本原因は `root` の二重枠のまま）。起点の全部に ``{n}/{total} 件に届く`` が下の行に書かれる（`counts: false` で消す）。「中核」のバッジは箱の**外**に置かれ（端の文字に重ならない）、`coreDriver` を使う図だけ、矢印の向きの軸の両端（`dir` が `up` / `down` なら上下、`left` / `right` なら左右）にバッジの分の余白が付く。`relationDiagram` の「出る矢印の本数」と違い、間接に届く UDE の数。例は `examples/toc-core.ts`。　文言は `coreDriverLabel: '中核（{n}/{total} 件）'` のように差し替えられる（`{n}` は届く数、`{total}` は `ude` の総数）。
 - **役割を文字で書く（`roleTags`）**: `causeTree(…, {roleTags: true})` は、見た目が同じ役割（`root` / `goal` / `start` はアクセント色の二重枠、`injection` もアクセント系）に、節のラベルの下へ `【根本原因】` `【ゴール】` `【施策】` `【開始】` と文字を足す（作者の `sub`・`foldsInto`・`coreDriver` の件数より前）。現状ツリーの根本原因と、未来現実ツリーのゴール・施策が、**別々の図で同じ青い二重枠**に見えて取り違えられるのを、色や凡例に頼らず防ぐ（白黒印刷でも読める）。文言は `roleTags: {root: '真因'}` のように一部を差し替えられる。`legend: 'auto'` は、文字で書いた役割の見本を出さない（二重枠の見本が文言違いで並ぶだけになるため）。既定は off で、書かなければ何も変わらない。例は `examples/toc-prt.ts` / `toc-tt.ts`。
 - **FRT の最終のゴール**は、`role: 'de'` でも `role: 'goal'` でもよい（`toc-no-desired-result`（以前は `toc-parts`）は `goal` を `de` と同じに数える。どちらも無いときのエラーは「望む結果（role: 'de'。最終のゴールを 'goal' で書いてもよい）」）。
@@ -428,8 +611,15 @@ cloud({a: '製品を成功させる', b: '品質を確保する', c: '市場機�
 - 層を 2 つ以上飛ぶ戻りの矢印は、`returns: 'outer'` で図の外側（右または下）の専用レーン（14px 間隔、長いものほど外。折れは 4 まで）に回せる。`causeTree` / `relationDiagram` の既定は、`back: true` の辺だけ外周、付けない循環は図の中。`pdpc` の既定は全部外周（幅がはみ出すときは自動で図の中に戻す。`returns: 'outer'` と書いて収まらないと、`returns: 'inline'` を案に止まる）。`'inline'` は全部図の中。 外周のレーンは、戻りの両端が近い側（図の上下・左右のどちらか）に付き、図が大きくならず、（交差, 折れ）が厳密に良くなるときだけその側になる（`straighten: false` は従来どおり遠い側だけ）。例は `examples/toc-crt-loop.ts`（CRT の悪循環）。座標は `straighten: false` で従来のままにできる（下の「自動配置の図の共通の注意」）。
 - 同じ実体に着く矢印が多いと、その辺が足りなくなる前に実体の方が大きくなる（矢じりが重ならないように）。AND の弧は自分の矢印だけにまたがり、別の AND や OR の矢印には触れない（触れるときは `check` が止める）。
 - 循環（フィードバックループ）も書ける（戻る矢印として描く）。AND の矢印が実体の同じ側に着かないときは、弧を描けないので `check` / `build` がそう書いて止まる。幅を超えるときの自動の収め方は、上の「幅に収まらないとき」の箇条を参照（書いた `dir` で収まらなければ、`dir: 'auto'`、`fold: true`、`maxNodeW` を小さくする、のどれかを案に止まる）。
-- `cloud` の箱は文字列か `{text, id?, tone?}`。箱の文頭に `A：` `B：` `C：` `D：` `D'：` が付く。`assumptions` は書いた順に 1, 2, … と番号が付き、その番号が `on` の矢印（`ab` `ac` `bd` `cd`、`dd` は対立そのもの）の上に載り、一覧は図の下に出る。`injection` は前提を崩す変更で、一覧の下にアクセント色で出る。`conflictLabel` で対立の矢印に一言添えられる。
-- 矢じりは図形で描く。実体・箱の `id` は `connect()` の端点。例は `examples/toc-crt.ts`、`examples/toc-cloud.ts`。
+- `cloud` の箱は文字列か `{text, id?, tone?, dashed?, tags?}`（`dashed` と `tags` は下の「推測の印」）。箱の文頭に `A：` `B：` `C：` `D：` `D'：` が付く。`assumptions` は書いた順に 1, 2, … と番号が付き、その番号が `on` の矢印（`ab` `ac` `bd` `cd`、`dd` は対立そのもの）の上に載り、一覧は図の下に出る。`injection` は前提を崩す変更で、一覧の下にアクセント色で出る。`conflictLabel` で対立の矢印に一言添えられる。 箱は列の幅（`maxNodeW`、既定 220px）より広がらず、URL やパスのような区切りの無い語、`wrap: 'bunsetsu'` での長いカタカナの連なりなど、列に入りきらない語は文字ごとに折る（箱を広げて収めることはしない。`text-mid-word-break` の警告が出ることがある）。
+- **推測の印（`cloud`、ADR 0087）**: 会議の記録から起こすときなど、話に出たことと推測で補ったことを見分けたいとき、箱は `{text, tone: 'muted', dashed: true, tags: [{text: '推測', tone: 'muted'}]}`、前提は `{on, text, tone: 'muted', tags: [{text: '推測', tone: 'muted'}]}` と書く。書かない箱・前提の出力は今と同じ。
+  - 箱（`a` `b` `c` `d` `d2`）の `dashed` は `box()` と同じ真偽値で、`true` が破線、`false` が実線（`tone: 'danger'` / `'removed'` の既定の破線を消せる）。`tags` は箱の最上段に並ぶ札で、文字列（accent）か `{text, tone?}`（`tone`: `accent` / `muted` / `danger`）。
+  - 前提の `tone` は `'plain'`（既定）か `'muted'`。`muted` は一覧の番号・本文・注入の行（`→ …`）・矢印の上の番号を灰色にする（注入の行だけ別にはできない。1 つの矢印に複数の前提があるときは、その番号だけが灰色になる）。前提には枠がないので `dashed` はない。`tags` は番号と本文の間の列に置く（札のある前提が 1 つでもあれば、本文の左端は全部の前提でそろう）。
+  - 札の上限は **箱も前提も 2 つまで、1 つ 4 文字まで**（木の `tags` より小さい。超えると、そう書いて止まる）。札で箱が広がり、図の幅に入らないときも止まる。
+  - 灰色と破線がどちらも推測の印だと読み手に分かるよう、`legend([{label: '話に出たこと'}, {label: '推測で補ったこと', tone: 'muted', dashed: true}])` を手で添える（`legend: 'auto'` は `cloud` の印を書かない）。
+  - JSON spec（MCP の `render_diagram` など）でも、`cloud` の箱は文字列か `{text, tone?, dashed?, tags?}`、前提は `{on, text, injection?, tone?, tags?}` と書ける。箱の `id` は spec には出ない。札は 2 つまで、4 文字までで、超えると位置付きのエラーになる。
+  - 出力 SVG に新しく現れる属性・値（許可リストで SVG を検査する場合の一覧）は、[ADR 0087 の D6](docs/adr/0087-cloud-box-and-assumption-marks.md) にある。
+- 矢じりは図形で描く。実体・箱の `id` は `connect()` の端点。例は `examples/toc-crt.ts`、`examples/toc-cloud.ts`、推測の印は `examples/cloud-inferred-marks.ts`。
 
 ### QC 七つ道具と新 QC 七つ道具
 
@@ -463,7 +653,7 @@ matrix(['A 案', 'B 案'], ['コスト', '速さ'], [['○', '◎'], ['◎', '�
 ```
 
 - **`pareto`**: `max` は合計に固定される（100% が図の上端）。「その他」は大きさに関わらず最後（`other` で名前を変える）。`top: 5` は 5 位までを残して残りを「その他」にまとめる。`guide`（既定 80）の破線、`highlight: false` で色分けなし。累積の折れ線は原点から各棒の右上の角を通る（教科書の形）。
-- **`bars` の追加の指定**（縦棒・積み上げなし）: `lines: [{at, label?, tone?}]` は値の位置の横線、`vlines` は棒の並びの上の位置（0 が最初の棒の左端、1 が最初と 2 番目の境目）の縦線、`curve: {through: [[位置, 値], …]}` は棒の上に重ねる曲線、`cumulative: {guide?}` は累積の線と右の 0〜100% の軸、`edges: [...]` は棒の境目の下に書く文字（棒の数 + 1 個）。ラベルが重なったら `check` が止める（縦線の文字は、近いものや値の文字にかかるものを段にずらす。縦線にかかる値の文字は棒の中で横へよける。線が文字を貫くときも止まる。曲線だけは文字の上を通ってよい）。
+- **`bars` の追加の指定**（縦棒・積み上げなし。`lines` だけは横棒でも使える）: `lines: [{at, label?, tone?}]` は値の位置の基準線（縦棒では横線。横棒（`dir: 'h'`、既定）では、棒の上の行から軸まで引く縦線で、名前は棒の上に置く。近い名前は段をずらし、図の端では線の横に寄せる。線が値の文字にかかるときは、値を棒の中で寄せるか線の反対側に移す。積み上げでは使えない。名前の段の分だけ、`height` を書いた図でもその上に高さが足される）、`vlines` は棒の並びの上の位置（0 が最初の棒の左端、1 が最初と 2 番目の境目）の縦線、`curve: {through: [[位置, 値], …]}` は棒の上に重ねる曲線、`cumulative: {guide?}` は累積の線と右の 0〜100% の軸、`edges: [...]` は棒の境目の下に書く文字（棒の数 + 1 個）。ラベルが重なったら `check` が止める（縦線の文字は、近いものや値の文字にかかるものを段にずらす。縦線にかかる値の文字は棒の中で横へよける。線が文字を貫くときも止まる。曲線だけは文字の上を通ってよい）。
 - **`histogram`**: 区間は最大 60（限界がデータから遠いと止まる）。区間の幅はデータだけから決め、限界は範囲を広げるだけ。区間の境目の文字は、混むと k 個おきに書き、度数 0 の棒には値を書かない。区間の幅はデータだけから、1・2・5 × 10 のべき乗のうち `bins`（既定は Sturges の式）に近いものを選ぶ。`width` で指定もできる。境目の値は上の区間に入り、最大値は最後の区間に入る。`lsl` / `usl` の外の区間は赤。平均線は既定で付く（`mean: false` で消す）。`normal: true` で、データの平均と標準偏差の正規分布の曲線を重ねる。
 - **`controlChart`** の限界は 3σ（`x` は 2.66 × 移動範囲の平均、`xbar` / `r` は A2・D3・D4 の係数で群の大きさ 2〜10、`p` / `np` / `c` / `u` は二項・ポアソン分布）。`limits: {cl, ucl, lcl}` で、安定した期間から決めた限界を固定できる（外れた点を除いて計算し直すのは、書く側の仕事）。`rules: false` で外れの印を消す。連・傾向は 7 点（JIS Z 9021 の流儀。新しい JIS Z 9020-2 / ISO 7870-2 は連 9 点・傾向 6 点）。限界の一部だけ（`{cl}` だけ）を渡すと、`x` / `xbar` / `r` / `mr` は残りの限界が中心線と同じだけずれ、`p` / `np` / `c` / `u` は与えた中心線（標準の値）から限界を計算し直す。n が変わる p / u 管理図の限界は段になり、ラベルは「UCL（n による）」（最後の標本の下限が 0 のときは下限のラベルを省く）。`lcl < cl < ucl` でないと止まる。`at: ['10/1', …]` は軸の下に書く文字。印は色だけでなく形も違う（外れ ✕、連・傾向 ○）。
 - **`xbarR`** の 2 枚は、左の余白がそろう（サンプルが縦に並ぶ）。`limits` と `yLabel` は `{xbar, r}` で別々に、値だけ書くと X̄ 管理図に付く。
@@ -492,9 +682,25 @@ valueChain({support: ['全般管理', '人事・労務管理', '技術開発', '
 ```
 
 - `chevron`: 横（既定）または縦の矢羽根。`first: 'pentagon' | 'chevron'`（先頭の形）、`gap`、`current`（`highlight` も可。色に加えて太い枠で示す）。`sub` は見出しの下に小さく出る。長い文字は矢羽根の内側で折り返し、必要な高さまで伸びる。縦の幅は 360px まで（`width` を書けばその幅）。
+- `chevron` の折り返し（ADR 0082）: 横の `chevron` に手順が多いとき（16:9 のスライドに 7 つ以上など）は、`rows`（段数）か `perRow`（1 段に並べる数）で何段かに折り返せる。どの段も矢羽根の幅は同じで、最後の段が短ければ左に寄せる。段の終わりの矢羽根の下から、次の段の最初の矢羽根の上へ、続きを示す矢印が 1 本つく。`rows: 2` なら 7 つは 4 + 3、`perRow: 3` なら 3 + 3 + 1 になる。`rows: 'auto'` は、どの step のラベルも `sub` も折れない最少の段数を選ぶ（最大 4 段で、1 段に 3 つ未満にはしない。5 つ以下なら折り返さない。どの段数でも折れるときは、折れる行が少ない段数）。`rows` も `perRow` も書かない図、`rows: 1`、`perRow` が step の数以上の図は、今までと同じ出力になる。
+  - エラーになる書き方: `rows` と `perRow` を両方書く、`direction: 'vertical'` と一緒に書く（縦は折り返さない。横にして使う）、`loopBack` と一緒に書く（2 段以上になりうる指定は、step が 2 つだけでも止まる）。`rows` は 1 以上の整数か `'auto'`、`perRow` は 1 以上の整数。
+  - 木（`tree` / `mindmap`）のノードにした `chevron` で、子の `from` が上の段の step を指すと、funnel の線は指した step の高さではなく帯の端から出る。下の段の step から出ているように見えることがあるので、その図は目で確かめる。
+  - JSON spec では `chevron` の `rows`（1〜4 または `'auto'`）と `perRow`（1〜8）に書く。steps は 16 まで（16 でも rows: 'auto' は 4 段 × 4 で、16:9 の文字が折れない）（折り返さない図は今までどおり 8 まで）。
+
+```ts
+chevron(
+  [{label: '手順A', sub: '説明の文'}, {label: '手順B', sub: '説明の文'}, {label: '手順C', sub: '説明の文'}, {label: '手順D', sub: '説明の文'},
+   {label: '手順E', sub: '説明の文'}, {label: '手順F', sub: '説明の文'}, {label: '手順G', sub: '説明の文'}],
+  {rows: 2, current: 2},   // 4 + 3 に折り返す。{perRow: 4} でも同じ。{rows: 'auto'} は自動
+)
+```
+
+![7 つの手順を 2 段に折り返した矢羽根（例）](examples/out/chevron-rows.svg)
+
+例は `examples/chevron-rows.ts`。
 - `funnel`: 下ほど狭い漏斗。各段は上の段の下端と同じ幅で始まる。`scale: 'value'` は全段の `value` が必要で、幅が値に比例する（下の段で値が増えると警告 `funnel-values-rise`）。`showRate` は前段からの率を段の左に出す（左に余地がなければ段の文字の下）。段に入らない文字は段の右へ出す。
 - `cycle`: 3〜8 個の節を、円周に沿った矢印で閉じる（矢印は節の間だけを通り、節や文字に重ならない）。`direction: 'cw' | 'ccw'`、`centre`、各節の `sub`。
-- `venn`: 2 または 3 集合。色に加えて線種（実線・破線・点線）を変え、色だけに頼らない。集合の名前はその集合だけの部分に、`overlaps` の 2 集合のラベルはその 2 つだけが重なる部分に、`centre` は全集合が重なる部分に入る（`centre` と全集合の overlap を両方書くと throw）。`universe` で全体の枠（文字列ならその名前）。
+- `venn`: 2 または 3 集合。色に加えて線種（実線・破線・点線）を変え、色だけに頼らない。集合の名前はその集合だけの部分に、`overlaps` の 2 集合のラベルはその 2 つだけが重なる部分に、`centre` は全集合が重なる部分に入る（`centre` と全集合の overlap を両方書くと throw）。`universe` で全体の枠（文字列ならその名前）。集合に `items`（短い文字列 1〜4 個）を付けると、名前（太字。`label` も書いたときはそちらが題になり、`name` は重なりの指定にだけ使う）の下に箇条（「・」付き。折り返した行は文字の下にそろえる）として、その集合だけの部分に入る（名前と特徴を分けて置く。3 集合では幅 640〜900px で、8 字ほどの箇条 2〜3 個が目安。収まらないときは `venn: the title and items of set "…" do not fit inside its circle` の problem になるので、箇条を減らす・短くする）。JSON spec の `sets[].items` も同じ。例は `examples/venn-features.ts`。
 - `concentric`: 同心円。`order: 'outer-first' | 'inner-first'`（`rings` を書く順）、`centre`。`labels: 'inside'`（既定）は各層の帯の上部に、`'side'` は右の凡例に出して引き出し線で層につなぐ（円とキーは 1 つの塊として帯の幅の中央に置く）。`description` は「ラベル — 説明」で続く。
 - `emblem`: 円・三角・四角・ひし形・六角形・台形・平行四辺形・五角形・端子・角丸四角・書類・円柱（`shape: 'circle' | 'square' | 'triangle' | 'diamond' | 'hexagon' | 'trapezoid' | 'inverted-trapezoid' | 'parallelogram' | 'pentagon-down' | 'pill' | 'rounded' | 'document' | 'cylinder'`）の中に、1 語〜数語の文字を入れる。他の作図ツールの「図形（Shape）」「ノード」にあたる、文字入りで単独で置く部品。`emblem('重要', {shape, sub, tone, id})` は 1 個（`id` は図形の id）、`emblem([{label, sub, shape, tone, id}, …], {shape})` は複数（`shape` は項目に書かなかったときの既定、既定は `circle`。`id` は帯の id、項目の id は各項目に書く）。形は文字が入る大きさまで 8px ずつ広がり、同じ帯の中は同じ幅（`minSize` は最小の幅、既定 96、64〜320。8px の刻みに切り上げる）。`pill`・`rounded`・`parallelogram`・`document`・`cylinder` は、幅を揃えたまま**高さを文字の行数で伸ばす**（端子に `sub` を 1 行足しても、同じ帯の他の形は大きくならない）。幅が足りなければ次の行へ折り返す（`gap` は 4px の格子に丸める）。文字は、形ごとに決めた「文字が入る長方形」（三角形は下寄り、ひし形は狭い）に折り返して入れるので、輪郭に触れない（実フォントで 975 通りを測って、文字の箱と輪郭の余白は最小 2.3px）。カタカナ・英数字の語は、240px まで広げて割らずに入れる（割らずに入るのは、全角 14px で円が約 13 字、六角形が約 11 字、ひし形・三角形が約 9 字まで。空白・改行・「・」での折り返しは語を割ったことにならない）。240px でも割れる語がある項目は割ってよく、他の項目の語は守る（割れた語は、320px まで広げて入れる）。320px（帯が狭ければ帯の幅）でも入らない文字、帯より広い `minSize` は throw する（短くする、`sub` に移す、`shape: 'square'`、帯を広げる）。`connect()` の anchor は、`:top` / `:bottom` / `:left` / `:right` が輪郭に乗るように決める（円・四角・ひし形・六角形・五角形・端子・角丸四角・円柱は外接矩形、三角形・台形・平行四辺形は斜辺の中点、書類は波の中央まで）。辺を書かない `connect('a', 'b')` は文字の上を通るので、`connect('a:bottom', 'b:top')` のように辺を書く。同じ帯の下の行を越える線は、経路が止まることがある（`minSize` を下げて 1 行に収める、`width` を広げる）。種類（`shape`）が混ざる行は、各図形の外接矩形を行の中で縦に中央寄せにするので、三角形の文字だけ少し下にある。`tone` は箱と同じ塗り・枠で、**ラベルの文字も tone の文字色**（`accent` は accent 色、`danger` は danger 色、`muted` / `removed` は muted 色、`plain` / `new` / `changed` は通常の色。`sub` はどの tone でも muted）。線種が変わるのは `danger` / `removed`（破線）だけ。`accent` と `new` は文字の色だけ、`plain` と `changed` は枠の色だけの違いなので、意味の違いは `sub` にも書く。`gray-tone-collision`（白黒にすると見分けにくい塗りの組）は `emblem` の tone も数える。`spotlight` は帯単位（`chevron` などと同じ。1 個だけ強調したいときは `emblem` を別の帯に分ける）。他のツールの「判断のひし形」を流れ図で使うなら `flowchart()`（矢印の出口・Yes/No の札・質問文に合わせた大きさ）、判断でない文字入りの図形を 1 個ずつ置くなら `emblem()`。ワイヤーフレームの番号の印 `badge` とは別で、`badge` は短い印、`emblem` は文字を折り返して入れる大きめの図形。流れ図の記号としては、`pill` が端子（開始・終了）、`rounded` が処理、`diamond` が判断、`parallelogram` がデータ（入出力）、`inverted-trapezoid` が手作業、`hexagon` が準備、`document` が書類、`cylinder` がデータベース（ストレージ）、`pentagon-down`（下が尖った家形。正五角形ではなく、`chevron({first: 'pentagon'})` の右向きの家形とも向きが違う）が他ページへの接続。`trapezoid`（上が狭い）はピラミッドの層などにも使える。層状に並べて矢印の出口や Yes/No の札まで付けたいときは `flowchart()`（判断・端子・処理だけ。上の他の記号はまだない）。星形やパス指定の図形はまだない。
 - `valueChain`: ポーターの価値連鎖（バリューチェーン）。`support`（支援活動。横長の帯を縦に積む）と `primary`（主活動。矢羽根を横に並べる）に、文字列か `{label, sub, id, tone}` を書く。右端に全体の高さの矢印で `margin`（既定 `'マージン'`、`false` で外す）、帯の上に `titles`（既定 `['支援活動', '主活動']`、`false` で外す）。`support` は省ける。コトラーなどが示す価値連鎖も、活動の名前を変えれば同じ形で描ける。`id` は `connect()` / spotlight の対象。主活動の語が割れるときは `keepWords: true`。
@@ -536,6 +742,7 @@ wordart('縦書きの見出し、「括弧」も整う。', {writing: 'vertical'
 
 - 縦書き（`writing: 'vertical'`）: 列は右から左、`\n` で列を替える。`limit`（px）を書くと、列がそれを超える手前で次の列へ移る（行頭禁則: `、。）」ー` や小さい仮名は前の列に残す。開き括弧は列末に残さない）。句読点は右上へ寄り、`ー`・`…`・`～`・括弧は縦組みの字形（90° 回転）、1〜2 桁の数字は縦中横、それ以外の英数字（`SVG`・`2026`）は右へ倒して 1 まとまりで置く。1 文字ずつ位置を決めるので、描画器による差が出ない。
 - 検査: 文字（グラデーションは途中の色も）が、描かれる色（`appearance: 'dark'` も）で背景（板があれば板）と 3:1 に満たず、縁取りでも読めない指定（縁が細すぎる〔文字の 3% か 1px 未満〕ものも含め、白い文字を縁取りなしで白い紙に置く、中抜きに縁取りがない、など）は `verifyDiagram` が止める。影・光彩・立体・面取り・鏡像・外側の縁取りは `aria-hidden` + `data-decor` の複製で、読み上げ・コピーでは本文が 1 回だけ出る（lint は `data-decor` だけを装飾として扱う）。暗くする（spotlight）と、1 層の muted になる。HTML 出力でも SVG のまま出る。
+- デッキのスライドに置く: 10 種の `style` はどれも使える（縁取りの `stroke`・`paint-order`、反射の `clip-path` は、文字を輪郭にするときも引き継ぐ）。グラデーションの文字は、形を図の座標に置き直して塗る。使えないのは `spacing`（字間）と `arc`（弧）を付けた WordArt で、スライドの誤りになる。
 - 遠近のある 3-D 回転は持たない（`extrude` の斜めの奥行きで立体感を出す）。今は band として縦に積むだけで、行の中で箱と並べる・箱の中を縦書きにする、は未対応。設計は `docs/adr/0009-vertical-text-and-wordart.md`。
 - 例: `examples/wordart.ts`。
 
@@ -656,26 +863,49 @@ classDiagram(
 - 親が上（`dir: 'right'` なら左）になる層に並ぶ。継承の矢印が同じ親に集まるときは、辺の上で位置をずらす。自分自身への関係は、クラスの右に小さな輪で出る。
 - 関係が無関係なクラスを貫く・ラベルや多重度がクラスやほかのラベルに重なると、`check` / `build` が止まる（クラスの順を入れ替える、`dir` を変える、ラベルを短くする）。`id` はクラスごとに必須で、`connect()` の端点（`c.anchors.<id>` でも取れる）。例は `examples/class-diagram.ts`。
 
-### 業務フロー（`bpmn`）
+### 業務フロー（`swimlane` の `cols: 'auto'`）
 
 ```ts
-bpmn(
+swimlane(
   [{id: 'cust', label: '顧客'}, {id: 'shop', label: '店舗'}],
-  [{id: 's', lane: 'cust', kind: 'start', label: '注文'}, {id: 'chk', lane: 'shop', label: '在庫を確認'},
-   {id: 'g', lane: 'shop', kind: 'xor', label: '在庫'}, {id: 'e', lane: 'cust', kind: 'end', label: '受け取り'}],
-  [{from: 's', to: 'chk'}, {from: 'chk', to: 'g'}, {from: 'g', to: 'e', label: 'あり', line: 'dashed'}],
+  [{id: 's', lane: 'cust', kind: 'start', title: '注文'}, {id: 'chk', lane: 'shop', title: '在庫を確認'},
+   {id: 'g', lane: 'shop', kind: 'xor', title: '在庫'}, {id: 'e', lane: 'cust', kind: 'end', title: '受け取り'}],
+  {cols: 'auto', flows: [{from: 's', to: 'chk'}, {from: 'chk', to: 'g'}, {from: 'g', to: 'e', label: 'あり'}]},
 )
 ```
 
-- ノードの `kind`: `task`（既定。角丸の箱。`label` 必須、`sub` で 2 行目）/ `start`（細い円）/ `end`（太い円）/ `xor`（×）/ `and`（＋）/ `or`（○）の菱形。イベントの `label` は図形の下に、ゲートウェイの `label` は図形の左上に出る。
+- 業務フローは `swimlane` に書く: 手順に `kind`、列に `cols: 'auto'` を付けると、列は流れから決まる（ADR 0086）。`bpmn()` は同じ図を描く非推奨の別名で、`check` が `bpmn-deprecated` の warn を出し、v1.0 で削除する。JSON spec / MCP の部品 `bpmn` も同じく非推奨だが動き続け、`swimlane` 部品の `kind` / `cols: 'auto'` / `dir` が新しい書き方。
+- 手順の `kind`: `task`（既定。角丸の箱。`title`、2 行目は `body`）/ `start`（細い円）/ `end`（太い円）/ `xor`（×）/ `and`（＋）/ `or`（○）の菱形。イベントの `title` は図形の下に、ゲートウェイの `title` は図形の左上に出る。`cols: 'auto'` を付けない（明示列の）図にも `kind` を書ける（ADR 0089）: 円・ひし形をセルに置き、使える項目は `id` / `lane` / `kind` / `title` / `col` / `row` / `tone` / `reveal` / `until` だけ（ほかを書くと throw）。明示列では、ゲートウェイの `title` は上の頂点の右（左上ではない。Q4）に出る。ゲートウェイから別のレーンへの分岐は上下の頂点から出て 1 回曲がって入り、左辺に 2 本以上入るときは遠いレーンの矢印が上下の頂点に入る。例は `examples/swimlane-kind-explicit.ts`。
+- 自動図の手順に使えるのは `id` / `lane` / `kind` / `title` / `body` / `icon`（task のみ）/ `iconTone` / `tone` だけ。`flows` に使えるのは `from` / `to` / `label` / `line` だけで、帯の中に残る（`connect` 帯は生まれないので第 4 引数は要らない）。`phases` / `boundaries` / `labelW` / `colGap`、手順の `col` / `span` / `row` とは併用できず、書くと throw する。
 - レーンは上から並ぶ。列は、矢印の向きに沿った層（`start` が先頭）。同じレーンの同じ列に 2 つ以上あれば、縦に積む。レーンの高さは中身に合わせる。
-- 矢印は直角に折れる。同じ行なら一直線、ゲートウェイからほかのレーンへは、上か下の頂点から出る。戻る矢印（差し戻し）は、ノードの下を回る。間のノードを貫くときは、レーンの縁に沿って迂回し、それでも無関係なノードを貫くと `check` / `build` が止まる。`line: 'dashed'` は、レーンをまたぐメッセージ。ゲートウェイから出る矢印の `label` は、条件。
-- **縦向き（`{dir: 'v'}`）**: レーンを列、流れを上から下にする（ADR 0042）。列の幅はレーンの数で決まる（1 列は 240px まで。タスクは列より 28px 細い）ので `fit` とは併用できず、レーンが多すぎて列が狭くなると throw する（レーンの数に決まった上限はない。列は 108px 要るので、入るのは「帯の幅 ÷ 108」レーンまで。既定の幅 940px の図（帯 900px）なら 8 レーンまでで、9 レーンで throw する。エラーには、その幅で何レーンまで入るかを書く）。矢印は、出口（下 / 左右の頂点）・入口（上 / 左右）・横線の高さの候補を何百通りも作り、箱・文字・ほかの線に重ならず、短く、曲がりの少ないものを選ぶ。ゲートウェイの 2 本目以降の分岐は、行き先に面した左右の頂点から出る。戻る矢印は、列の外側を回って横から入る。ゲートウェイの名前は、頂点を通る横線の上（右上）に置き、その分の高さを行に取る。図形の右に収まらない名前（列が狭いときの長い語や、1 行 1〜2 字に積まれる日本語）は、開始イベントなら図形の上、終了イベントとゲートウェイなら下に置く（下に名前のあるゲートウェイは左右の頂点から出るので、出る矢印が 3 本以上なら throw する）。例は `examples/bpmn-vertical.ts`。結末が違うなら、終了イベントを分けて、その担当の列に置くと、遠い終了へ長い線を引かずに済む。
+- 矢印は直角に折れる。同じ行なら一直線、ゲートウェイからほかのレーンへは、上か下の頂点から出る。戻る矢印（差し戻し）は、手順の下を回る。間の手順を貫くときは、レーンの縁に沿って迂回し、それでも無関係な手順を貫くと `check` / `build` が止まる。`line: 'dashed'` は、レーンをまたぐメッセージ。ゲートウェイから出る矢印の `label` は、条件。
+- **縦向き（`{cols: 'auto', dir: 'v'}`）**: レーンを列、流れを上から下にする（ADR 0042。`dir: 'v'` は `cols: 'auto'` が要る）。列の幅はレーンの数で決まる（1 列は 240px まで。タスクは列より 28px 細い）ので `fit` とは併用できず、レーンが多すぎて列が狭くなると throw する（レーンの数に決まった上限はない。列は 108px 要るので、入るのは「帯の幅 ÷ 108」レーンまで。既定の幅 940px の図（帯 900px）なら 8 レーンまでで、9 レーンで throw する。エラーには、その幅で何レーンまで入るかを書く）。矢印は、出口（下 / 左右の頂点）・入口（上 / 左右）・横線の高さの候補を何百通りも作り、箱・文字・ほかの線に重ならず、短く、曲がりの少ないものを選ぶ。ゲートウェイの 2 本目以降の分岐は、行き先に面した左右の頂点から出る。戻る矢印は、列の外側を回って横から入る。ゲートウェイの名前は、頂点を通る横線の上（右上）に置き、その分の高さを行に取る。図形の右に収まらない名前（列が狭いときの長い語や、1 行 1〜2 字に積まれる日本語）は、開始イベントなら図形の上、終了イベントとゲートウェイなら下に置く（下に名前のあるゲートウェイは左右の頂点から出るので、出る矢印が 3 本以上なら throw する）。例は `examples/bpmn-vertical.ts`（別名のまま残るバイト一致の証拠）。結末が違うなら、終了イベントを分けて、その担当の列に置くと、遠い終了へ長い線を引かずに済む。
 - 標準の BPMN のすべては描かない（サブプロセス、タイマーやメッセージのイベント、プール間のメッセージ、データなどは対象外）。
-- **幅に収まらないとき**: 図が帯の幅より広いと、何 px 足りないかを書いて throw する（既定のまま）。`bpmn(..., {fit: 'shrink'})` を付けると、レーン名の列・列の間隔・タスクの幅を、収まるまで段階的に詰める（収まる最初の段階で止まる。もともと収まる図は変わらない）。詰めすぎて矢印のラベルが箱に重なると `check` / `build` が止まるので、ノードを減らすか図を 2 つに分ける。縦向き（レーンを列にして上から下へ）には自動で切り替えない。例は `examples/bpmn-shrink.ts`。
-- ノードの `id` は `connect()` の端点（`b.anchors.<id>` でも取れる）。例は `examples/bpmn.ts`。
+- **幅に収まらないとき**: 図が帯の幅より広いと、何 px 足りないかを書いて throw する（既定のまま）。`fit: 'shrink'` を付けると、収まるまで段階的に詰める（収まる最初の段階で止まる。もともと収まる図は変わらない）。詰める対象は列の決め方で違う: 明示列はレーン名の列・列の間隔・左右の余白、自動列（`cols: 'auto'`）はレーン名の列・列の間隔・タスクの幅・矢印のラベルの余白。詰めすぎて矢印のラベルが箱に重なると `check` / `build` が止まるので、手順を減らすか図を 2 つに分ける。縦向き（レーンを列にして上から下へ）には自動で切り替えない。例は `examples/bpmn-shrink.ts`（別名）。
+- 手順の `id` は `connect()` の端点（`b.anchors.<id>` でも取れる）。例は `examples/swimlane-auto.ts`。
+- **`bpmn()` からの移行**: 引数の型は同じだが、戻り値の型は `BpmnBand` ではなく `swimlane` の自動図の帯（`SwimlaneAutoBand` と id の宣言・ハンドル・アンカー）に変わった。生の `{type: 'bpmn'}` のデータ（JSON で読んだ図など）は描けず、`bpmn()` か `swimlane({cols: 'auto'})` で作り直す直し方を書いて throw する。
+- **数え方と説明**: `bpmn()` の別名で書いた図は、1 図 1 話（`one-story`）に数えず、読み上げの説明（`<desc>`）も出さない（別名の出力が 1 バイトも変わらないため）。`swimlane({cols: 'auto'})` で書いた図は数え、「レーン: …。手順: …」の説明を出す。
 
-### 自動配置の図の共通の注意（`tree` / `mindmap` / `stateDiagram` / `causeTree` / `cloud` / `gantt` / `classDiagram` / `bpmn` / `relationDiagram` / `pdpc` / `arrowDiagram`）
+### 列を自分で決める図にイベントとゲートウェイを置く（`swimlane` の明示列 + `kind`）
+
+```ts
+swimlane(
+  [{id: 'cust', label: '顧客'}, {id: 'shop', label: '店舗'}, {id: 'ware', label: '倉庫'}],
+  [{id: 's', lane: 'cust', kind: 'start', title: '注文'}, {id: 'chk', lane: 'shop', title: '在庫を確認'},
+   {id: 'g', lane: 'shop', kind: 'xor', title: '在庫'}, {id: 'ship', lane: 'ware', title: '出荷する'},
+   {id: 'sorry', lane: 'shop', title: '欠品を連絡', col: 4}, {id: 'e', lane: 'cust', kind: 'end', title: '受け取り', col: 5}],
+  {phases: [{label: '受付', from: 1, to: 3}, {label: '対応', from: 4, to: 5}],
+   flows: [{from: 's', to: 'chk'}, {from: 'chk', to: 'g'}, {from: 'g', to: 'ship', label: 'あり'},
+           {from: 'g', to: 'sorry', label: 'なし'}, {from: 'ship', to: 'e'}, {from: 'sorry', to: 'e'}]},
+)
+```
+
+- `cols: 'auto'` を付けなければ、列は `col`（付けなければ前の手順の次の列）で自分で決める。そのまま `kind` を書くと、円（開始・終了）やひし形（`xor` / `and` / `or`）がセルに入る。`phases`・`boundaries`・`span`・箱の手順との混在もそのまま使える。
+- 記号の手順に書ける項目は `id`（必須）/ `lane` / `kind` / `title`（省略可）/ `col` / `row` / `tone` だけ（DSL では `reveal` / `until` も）。`body` / `span` / `note` / `tag` などを書くと throw する（JSON spec は `check` の issue）。開始へ入る矢印・終了から出る矢印、記号の端の `@0.5` 以外の位置もエラー。
+- 矢印の辺は DSL が選ぶ（ゲートウェイの分岐は上下の頂点から、合流は遠いレーンの矢印が頂点へ）。記号の 1 つの辺に矢印が 2 本以上着いて重なると `check` が `swimlane-shared-end` の warn を出す。`'id:side'` で別の辺を書くか、列・行を変える。
+- JSON spec / MCP の部品 `swimlane` でも同じ: `{type: 'swimlane', lanes, steps: [{id: 's', lane: 'cust', kind: 'start', title: '注文'}, …], flows}`（`cols` を書かない）。ChatGPT / Copilot のプラグインは、core を更新するまでは今の版のまま動く。例は `examples/swimlane-kind-explicit.ts`。
+
+### 自動配置の図の共通の注意（`tree` / `mindmap` / `stateDiagram` / `causeTree` / `cloud` / `gantt` / `classDiagram` / `swimlane`（`cols: 'auto'`） / `bpmn` / `relationDiagram` / `pdpc` / `arrowDiagram`）
 
 - 図の中の節（`id` を付けたもの）は、`connect()` の端点になり、`reveal` では図と一緒に出る。ただし spotlight は図ごと（図の `id`）で、節の `id` を指すと、そう書いて止まる。
 - `check` の「自動の凡例」（`legend: 'auto'`）と、色だけに頼る強調の検査は、これらの図の `tone`・破線・点線を数えない（`causeTree` 系の `role`・AND の弧・戻り・断つ辺・中核の印は例外で、凡例に入る）。`new` / `changed` / `removed` や破線の遷移・メッセージを使うときは、自分で `legend()` を置く。
@@ -697,7 +927,7 @@ bpmn(
 
 - `dir` を**省略**した図が変わると、`check` の `auto-fit-applied` が **warn**（`check --strict` が落ち、`build` の警告にも載る。`dir を up から right に変えた(1460→880px)` のように何が変わったかを書く）。`dir: 'auto'` と書くと **info**（変えてよいと宣言した図）。`accept: {'auto-fit-applied': '理由'}` でも外せる。
 - `'auto'` のときは、収まる案の中で（交差, 折れ）が最良のものを選ぶ（高さが `canvas.height ?? maxDisplayHeight` を超える案は除く）。省略のときは最初に収まった案。
-- `diagram({maxWidth: 1200})` は、その図だけ `doc-width` の閾値を上げる（案件全体は `.svg-diagram.json` の `maxWidth`。図の指定が勝つ。正の有限数でなければ throw。`canvas` の図は検査しない）。**図の幅は広がらない**ので、広い図にするなら `width: 1200` も書く。
+- `diagram({maxWidth: 1200})` は、その図だけ `doc-width` の閾値を上げる（案件全体は `.svg-diagram.json` の `maxWidth`。図の指定が勝つ。正の有限数でなければ throw。`canvas` の図と `slide` + `fill` の図は検査しない。デッキが描くスライドの図にも出さないが、同じファイルの `check` / `build` は出す）。**図の幅は広がらない**ので、広い図にするなら `width: 1200` も書く。
 - **縦に長い図**（情報 `aspect-tall`、`--verbose`）: 文書の図で、高さが幅の 1.5 倍を超えると出る（本の版面は縦横比が 1.5〜1.6 ほど）。使っている部品に応じた直し方を添える（`causeTree` は `fold`、`row` / `group` の積み重ねは `row({cols})` で横に並べる、どれでもなければ図を分ける）。自動では変えない（図の見え方が黙って変わるため）。
 - `diagram({width: 'fit'})` は、細い図（`concentric`、縦の `chevron`、`cycle`、`venn`、`funnel`）の幅を内容 + 左右の余白（4px の格子、下限 320px）に縮める。文字の大きさは変わらない。既定の 940 は変えない（文書での図の大きさが変わるので opt-in）。縮むのは flow-shape の帯だけで、box / banner / 表など全幅の帯を持つ図は 940 のまま。`canvas` / `fill` / `slide` とは併用できない（throw）。`layout-figure-narrow`（info）の直し方になる。例は `examples/width-fit.ts`。
 
@@ -711,6 +941,7 @@ bpmn(
 - **高さの重なる箱への矢印は 1 本の直線にする**: 隣り合う層の 2 つの箱が高さ（`dir: 'right'` なら縦、`'down'` なら横）で重なるとき、端点を同じ高さにそろえて折れずに引く。条件は、箱の辺から 6px 内側、同じ辺のほかの矢印と間隔を保つ、（交差, 折れ）が増えない、ほかの矢印の線と 1 本に見えない。円（`shape: 'circle'`）・六角形（`obstacle` / `risk`）の端と AND の矢印は動かさない。満たせないときは従来どおり肘。
 - 層を 2 つ以上飛ぶ戻りの矢印は `returns: 'outer'` で外周の専用レーンに回せる（`causeTree` / `relationDiagram` / `pdpc` / `stateDiagram`。既定は部品ごとに違う。上の「TOC の思考プロセス」）。層を 1 つだけ戻る矢印は、今までどおり同じ層の間で別の帯を通る。
 - `check` の `edge-bends`（info）が、折れの多い図を知らせる。条件は、1 本の矢印が 5 回以上折れる、または帯ごとの「折れの合計 ÷ 矢印の数」が 3 を超える（閾値は原則から固定で、図に合わせて動かさない）。数える対象は上の層状の帯と `bpmn`（`causalLoop` の `layout: 'ring'` は曲線なので数えない）。`connect()` の線・自己ループ・曲線は数えない。`check --verbose` で出て、`diagram({layoutCheck: 'strict'})` の図だけ warn になる。`accept: {'edge-bends': '理由'}` で許容できる。直し方は、層を飛ぶ矢印・戻る矢印を減らす（節の分け方・辺の向きを見直す）。SVG は変わらない。
+- `check` の `edge-parallel`（info、ADR 0070 D2）は、`causeTree` の図で、別の矢印どうしの同じ向きの線がレーンの間隔（14px、`density: 'compact'` で 11px。canvas の図は文字の倍率を掛けた値で、`minText: 18` なら 18px）より近くで 4px を超えて並ぶ所の長さの合計が、レーンの間隔の 2 倍を超えると出る。端を共有する矢印どうしも数える。`pdpc`・`relationDiagram`・`whyWhyTree` と、`states`・`classes` などほかの図は対象外。`diagram({layoutCheck: 'strict'})` で warn、`accept: {'edge-parallel': '理由'}` で許容できる。SVG は変わらない。
 
 ### 同じ id を別の帯で使う（`scope`）
 
@@ -727,7 +958,23 @@ connect('plan.p0:right', 'sched.p0:left')
 - `resolveAnchor(table, id, has)`（`lib/anchor-scope.ts`。純関数）が、完全一致 → 素の名前が 1 つ → 曖昧（error）→ なし（error）の 4 段で決める。
 - ハンドル `.anchors.p0` は、scope 付きの帯では修飾名（`sched.p0:right`）を返すので、同じ素の id が複数あっても使える。型は、`.` を含む参照を形だけで通す（綴り間違いは実行時の候補つきエラーで捕まる。素の id が曖昧かどうかも実行時）。`@` を含む id は従来どおり型エラー。
 - `reveal` の段階は項目ごとに記録され、同じ素の id を持つ別の帯と混ざらない（`connect` の `reveal` の自動導出は、参照した側の段階になる）。spotlight は、gantt の task と tree の node を直接は指せない（scope があっても変わらない。図全体の `id` で指す）。
-- 複数の SVG を 1 つの HTML に貼るときの内部 id の衝突は、`build --id-prefix`（上の「使い方」）が別に防ぐ。
+- 複数の SVG を 1 つの HTML に貼るときの内部 id の衝突は、`build --id-prefix`（上の「使い方」）が別に防ぐ（プログラムから描くときは `idPrefix`、下の「HTML に埋め込む」）。
+
+### HTML に埋め込む（`idPrefix` / `inline` / `appearance: 'auto'`）
+
+SVG を 1 つの HTML ページ（または Artifact などのページ）に直接貼るときの 3 点。
+
+- **`idPrefix`**: 図ごとに `svg-title`・矢じり・グラデーション・`clipPath` などの id が同じになるので、2 枚目以降の参照が 1 枚目の定義を指してしまう。`idPrefix: 'fig1-'` を付けると、図の id と参照（`url(#…)`・`href` / `xlink:href="#…"`・`aria-labelledby` / `aria-describedby`・`<use>`・`<style>` の `#id`）が `fig1-<id>` になり、図ごとに閉じる。`fig1` と `fig1-` は同じ。付けなければ出力は変わらない。`<metadata id="svg-diagram">` は書き換えない。
+- **`inline: true`**: ルート `<svg>` の `width` / `height` を除き、`viewBox` だけにする。大きさは CSS（`svg { width: 100%; height: auto }` など）で決める。
+- **`appearance: 'auto'`**: 図に書くと、埋め込み先の `prefers-color-scheme` に追従する（上の「暗い背景と透明背景」）。ページ側の `data-theme` のような手動の切り替えには追従しない。
+
+```ts
+import {renderSpec} from 'svg-diagram/render';
+const r = await renderSpec(spec, {idPrefix: 'fig1-', inline: true});
+if (r.ok) page += r.svg; // 次の図は {idPrefix: 'fig2-', inline: true}
+```
+
+`renderSpec`（`svg-diagram/render`・`svg-diagram/spec/selective/node`）、`renderSource`（`svg-diagram/render`）、`renderDiagram`（`svg-diagram`）、`renderInBrowser`（`svg-diagram/browser`）、Workers 向けの `renderSpecEdge`（`svg-diagram/spec/edge`。字の輪郭の `<use href>` の id も図ごとに分かれる。`spec/selective/edge` は、バンドルの予算のためまだ取らない）が同じ 2 つのオプションを取る（ブラウザ版の `svg-diagram/spec/selective` の `renderSpec` は取らない）。`idPrefix` は英数字・`_`・`-` だけで、`idPrefix: 'auto'` は CLI の `--id-prefix auto` と同じ内容ハッシュ（`sd<8 桁>`）。不正な名前は描く前に `{ok: false}` の issue（`renderSpec`）か例外（`renderDiagram`）で返る。既知の限界: `appearance: 'auto'` の暗い配色の規則は `svg[data-appearance="auto"]` で選ぶので、同じページの `auto` の図すべてに掛かる（同じ色でトーンの上書きが違う図どうしは、暗い側で互いの色を変えうる）。CLI は `svg-diagram build <source>... --id-prefix <p|auto> --inline`。PPTX の出力は変わらない。
 
 ### コンサル系のチャート（`waterfall` / `radar` / `heatmap` / `lines` / `stackedBars` / `mekko` / `treemap` / `sankey` / `tornado` / `bubble` / `butterfly` / `combo` / `harvey`）
 
@@ -751,6 +998,7 @@ connect('plan.p0:right', 'sched.p0:left')
 | マリメッコ図 | `mekko(columns)` | `examples/chart-mekko.ts` |
 | ツリーマップ | `treemap(tree)` | `examples/chart-treemap.ts` |
 | サンキー図 | `sankey(nodes, links)` | `examples/chart-sankey.ts` |
+| フォレストプロット | `forest(rows, {valueHeader, favours})` | `examples/forest.ts`、デッキは `examples/forest-deck.json` |
 | トルネード図 | `tornado(items, {base})` | `examples/chart-tornado.ts` |
 | 回帰つき散布図 / 残差プロット（seaborn の `regplot` / `lmplot` / `residplot`） | `regplot({x, y, group?}, {order, stats})` / `residplot({x, y})` | `examples/chart-reg.ts` |
 | パネル分割（seaborn の `FacetGrid` / `col=`） | `...facet({東京: a, 大阪: b}, (名前, 値, _i, axes) => histplot(値, {...axes}), {cols: 3})` | `examples/facet.ts` |
@@ -792,8 +1040,9 @@ harvey(['価格', '品質'], ['A 社', 'B 社'], [[4, 2], [1, 3]], {highlight: [
 - **`lines`**: `plane` を返すので、`labelRole`・`id`・`reveal` はそのまま効く。`x: {categories}` なら系列は値の配列（`null` は途切れ）、数値軸なら `[x, y]` の配列。系列名は線の右端に書き、同じ高さで終わる名前は縦にずらす。早く終わる系列の名前は、近くに空きがなければ右端へ点線でつなぐ。`ideal: true` は破線の計画線（名前は線の途中に付く）、`target: {at, label}` は目標の横線、`annotate: [{at: [x, y]｜{series, index}, label}]` は注目点の輪と名前。カノモデルは `[x, y]` の点と `smooth: true`。系列は 6 つまで（印は ● ■ ◆ ▲ ○ ✕）。
 - **`mekko` / `stackedBars`**: 部分の名前は、列の最初の登場順に下から積む。7 つ以上の部分は止まる（「その他」にまとめる）。`stackedBars` の列は数字が入る幅まで広がる（区画の幅まで）。それでも数字が入らない部分は描かず `<desc>` に残る。`mekko` の列は最大 12、`stackedBars` は 20。
 - **`treemap`**: 葉は `{label, value}`、グループは `children`（4 階層まで。グループの値は子の合計で、書くなら一致が必要）。葉の `tone: 'accent'｜'danger'` は塗りつぶし。グループの名前が入らないときも `<desc>` に残る。グループの枠と見出しの帯が子の場所を取る分は重みを補正するので、葉の面積はグループの中でも外でも値に比例する。`percent: true` で全体に対する割合を添える。
-- **`sankey`**: ノードは文字列か `{id, label?, tone?}`（どのリンクにも出てこないノードはエラー）。層は最長経路で決まり（循環は止まる）、出ていかないノードは最後の層に寄る（`align: 'left'` で寄せない）。ノードの並びは交差が少なくなるように入れ替える。ノードの高さが値に比例するので、名前が収まらないほど低いノードでも、名前の高さ分の場所は空ける。リボンには、両端のどちらの名前にも載っていない値（分岐・合流の途中）だけ数字が入る。`tone: 'danger'` のリボンは赤の破線で縁取る。
+- **`sankey`**: ノードは文字列か `{id, label?, tone?}`（どのリンクにも出てこないノードはエラー）。層は最長経路で決まり（循環は止まる）、出ていかないノードは最後の層に寄る（`align: 'left'` で寄せない）。ノードの並びは交差が少なくなるように入れ替える。ノードの高さが値に比例するので、名前が収まらないほど低いノードでも、名前の高さ分の場所は空ける。リボンには、両端のどちらの名前にも載っていない値（分岐・合流の途中）だけ数字が入る。`values: false` で、ノードの名前とリボンの数字から値を外す（流れの形だけを見せたいとき。名前だけで折り返し・右の余白を決め、高さと太さ、代替テキスト（alt）の値はそのまま。リボンの数字は `linkLabels` が `true` でも出ない。値は図に題名があるとき `<desc>` に入り、題名がなければ警告 `bars-values-hidden`）。`tone: 'danger'` のリボンは赤の破線で縁取る。
 - **`tornado`**: `low` / `high` は「その入力が低い / 高いときの結果」（結果が低いとは限らない）。結果が基準と同じならその棒は描かず数字だけ書く。両方が基準の同じ側に出るときは、棒を 2 段に分ける。
+- **`forest`**（ADR 0084）: 行は `{label, estimate, low, high, weight?, id?}`、見出しの行は `{heading}`、統合の行は `{…, summary: true}`（ひし形。`weight` は持たない）。比は対数目盛・基準 1 が既定で、差は `scale: 'linear'`（基準は 0）。`weight` で四角の面積が決まり、`decimals` は右の数値の列の桁。`domain` の外に出る区間は端で切って矢じり（統合はひし形を平らに切る）、点推定が外ならエラー。区間がすべて基準の片側でも、基準の線の向こうに 1 目盛の余白を取る。spec の部品は `type: 'forest'`（`rows` に同じ形の行）。点推定と基準の線が要るときは `rangeBars` でなくこちら。
 - **`regplot` / `residplot`**: `{x: [..], y: [..], group?: [..]}`（生の値）。最小二乗の直線（`order: 2｜3` で多項式の曲線）と、平均の 95% 信頼帯（解析解。t 分布）を描き（`lowess: true` は多項式の代わりに LOWESS = 局所回帰の曲線。外れ値に強い反復つきで、`frac`（各点の当てはめに使う点の割合、既定 2/3）が小さいほど細かく追う。帯・式・R² はない（`stats` と併用すると止まる）。`order` とも併用できない）、`band: false` で帯なし、`stats: true` で凡例に式（直線のとき）と R²。グループごとに別の回帰（印・線の種類・色が違う）。x の異なる値が `order + 1` 個、点が `order + 2` 個ないと止まる。`residplot` は同じ当てはめからの残差と、破線の 0 の線（曲がりが残っていれば形に出る）。`lowess: true` は残差の LOWESS 曲線を重ね、直線が取りこぼした形を見せる。
 - **`facet(data, make, {cols, share})`**: `data` のキーごとに 1 枚、`make(キー, 値, 番号, axes)` が返す図を枠つき（キーが見出し）で並べる（`cols` 列ずつ、最後の行も同じ列幅）。**軸は既定で全パネル共通**（seaborn の sharex / sharey）: 一度ふつうに描いて各パネルの軸を調べ、全体の範囲を `axes`（`{xRange, yRange}`）として渡して描き直すので、`make` は `axes` をそのまま図の opts に展開する（`histplot(値, {...axes})`）。`share: 'x'｜'y'｜'xy'｜'none'`。共有できるのは `histplot` / `kdeplot` / `ecdfplot` / `displot` / `regplot` / `residplot` のパネル（ほかの図は何もされず、そういうパネルしかないのに `share` を明示すると止まる）。`...facet()` で `.add()` に展開する。
 - **`kde2d`**: 2 変数のガウス KDE（各軸 Scott の帯域幅）を、最大密度の 10・30・50・70・90% の 5 段の塗りと等高線（marching squares）で。点を小さく重ねる（400 点まで）。
@@ -836,11 +1085,12 @@ timeline({
 })
 ```
 
-- 日付は `'YYYY'` / `'YYYY-MM'` / `'YYYY-MM-DD'`（年・月だけなら、その初日）。**`now` は必ず書く**（ビルドは時計を読まないので、同じソースは同じ SVG になる）。`from` < `to`、`now` / `deadline` / `marks` が軸の外にある、実在しない日付、`deadline.label` が空、は throw。
+- 日付は `'YYYY'` / `'YYYY-MM'` / `'YYYY-MM-DD'`（年・月だけなら、その初日）。`now` は書くなら日付を明示する（ビルドは時計を読まないので、同じソースは同じ SVG になる）。`from` < `to`、`now` / `deadline` / `marks` が軸の外にある、実在しない日付、`deadline.label` が空、`now` `deadline` `marks` が 1 つも無い、は throw。
+- **`now` と `deadline` は省ける**。省いた側の旗・帯・残りの文言は出ない（両方そろったときだけ、今日から期限までの帯と「あと …」が出る）。`from` / `to` も省ける: 省いた端は、`now` / `deadline` / `marks` の最初（最後）の日付から、間隔の 8%（3 日以上）だけ外に取る。期限のない予定の並びは `timeline({marks: [{at: '2026-12-01', label: '試作'}, …]})` だけで描ける（例は `examples/timeline-marks-only.ts`）。日付を持たない「明日・来週・1 か月後」のような相対の点は日付の形では書けない。数値の形（下）で `unit: '日'`、`events: [{at: 1, label: …}, {at: 7, …}, {at: 30, …}]` のように今日からの日数で置く（値が `7日` と添わる）。
 - 今日から期限までは太い帯（期限が先なら accent、過ぎていれば danger）で、下の括弧に残りを書く。既定の文言は暦の月で数える（`あと 1 年 5 か月` / `あと 5 か月` / 1 か月未満は `あと 19 日` / 過ぎていれば `期限を 2 か月 過ぎた`）。`remaining: '残り 1.5 年'` で文言を替え、`remaining: false` で文言と括弧を消す（帯は残る）。
 - `deadline: {…, line: 'full'}` は、期限の縦線を図の高さいっぱいに引く（danger 色。どの文字もこの線にかからないよう旗の位置を選び、かかるなら verify が止める。期限の旗は線の右に置く）。`span: 'fill'` は、今日から期限までを、軸の上下 12px ずつの淡い面（accent のとき `soft`、期限を過ぎていれば `border` 色）で塗る（既定の `'bar'` は軸上の太線）。目盛りの文字は面にかからないよう 4px 下げる。例は `examples/timeline-line-fill.ts`。
 - 旗（今日・期限・`marks`）は、日付が近いと段を変えて階段にする（左の旗が高い）。旗は茎の位置から右へ置き、収まらなければ中央・左へ。最大 5 段で、それでも文字が重なるなら throw（マークを減らす・短くする・幅を広げる）。検査（verify）は、文字どうしの重なりと図からのはみ出しも止める。
-- 目盛りは範囲に応じて 1 / 3 / 6 / 12 か月…刻み（約 8 本まで）。文字は 14px 固定。`id` は `connect()` の端点と spotlight の対象になり、`reveal` は図全体に付く。例は `examples/timeline.ts`（ふつう）と `examples/timeline-crowded.ts`（日付が近い旗）。
+- 目盛りは範囲に応じて 1 / 3 / 6 / 12 か月…刻み（約 8 本まで）。軸が 2 か月未満なら、日単位の目盛り（`12/7` の形）を、1 日ごと・2 日ごと・月曜ごと・隔週の月曜ごと（各 16 本まで）の順に、ラベルが重ならない最も細かいものを図の幅で選ぶ（どれも収まらなければ月目盛り）。年をまたぐときは、新しい年の最初の目盛りに年が付く（`2027/1/4`）。`remaining` / `span` は `now` と `deadline` の両方があるときだけ書ける（片方だけなら throw）。文字は 14px 固定。`id` は `connect()` の端点と spotlight の対象になり、`reveal` は図全体に付く。例は `examples/timeline.ts`（ふつう）と `examples/timeline-crowded.ts`（日付が近い旗）。
 
 ### 数値の時間軸（`timeline({unit})`）
 
@@ -856,7 +1106,7 @@ timeline({
 ```
 
 - 目盛りと値には `unit` が付く（`0ms`、`44ms`）。目盛りは 1・2・5 × 10^n の刻みで 8 本まで（`step` で固定）。
-- `lanes` は上から下の行で、名前が左に出る（省くと名前のない 1 行）。`events` / `spans` の `lane` で行を選ぶ（省くと先頭の行）。
+- `lanes` は上から下の行で、名前が左に出る（省くと名前のない 1 行）。JSON の spec では名前は 30 字まで。長い名前は、左の列（図の幅の 28% まで）の中で折り返し、残りは軸に使う。`events` / `spans` の `lane` で行を選ぶ（省くと先頭の行）。
 - `events` は点と、名前・値の旗。近いと段を変えて階段にする（それでも収まらなければ、行を分けるか短くするよう言って止まる）。
 - `spans` は既定が棒（`label` は棒に収まれば中、収まらなければ横）。`dim: true` は寸法線（両端に目盛り）で、`label` を省くと長さ（`344ms`）を上に書く。重なる区間は行を分ける。
 - 範囲外の値・`from >= to`・知らない `lane` は throw。例は `examples/timeline-ms.ts`。
@@ -1086,8 +1336,16 @@ diagram({theme: 'blue', title: 'Web サービスの構成'}).add(
 
 - **`node()`** = `box({icon, iconAt: 'top', title: label, body: sub, frame: false})`。`size`（16〜96px）でアイコンの大きさ、`frame: true` で箱、`tone` で箱の色。例: `examples/cloud-architecture.ts`。
 - **線は辺を指す**（`connect('a:right', 'b:left')`）。node の左・右・上は**アイコン**に付き、**下（`:bottom`）は名前の下**に付く。辺を書かないと中心同士を結ぶので、枠のない node では線がアイコンを貫く。
-- 境界（VPC・サブネット・ゾーン・リージョン）は `group({title, dashed})` の入れ子。ゾーンを並べるときは `row([group(..), group(..)], {cols: [6, 6]})`。
-- 曲がる線が枠の見出しや隣の node にかかると、`build` が理由つきで止まる。`route: 'elbow'` の `bend`（0〜1）で曲がる位置をずらす。
+- 境界（VPC・サブネット・ゾーン・リージョン）は `group({title, dashed})` の入れ子。ゾーンを並べるときは `row([group(..), group(..)], {cols: [6, 6]})`。見出しの左にアイコンを付けるときは `icon`（見出しと同じ大きさの正方形。`title` が要る）。枠の線だけ色を変えるときは `stroke: '#7aa116'`（塗り・線幅・破線・見出しの色は `tone` のまま。暗い配色の色も書くときは `{light, dark}`）。どちらも `frame: false` とは併用不可。PowerPoint では枠の色は出るが、見出しのアイコンは出ない（箱のアイコンと同じく、後でまとめて対応）。
+- 同じ枠の見た目を使い回すときは `frameStyle` に名前を付ける（`diagram({frameStyles})` か `.svg-diagram.json` の `"frameStyles"` に `{icon, stroke, tone, dashed, titleTone}` を書く。図のものが名前ごとに勝つ。group に書いた値がスタイルに勝つ）。例（AWS 風。アイコン名と色は例示）:
+```ts
+diagram({theme: 'blue', frameStyles: {'private-subnet': {icon: 'aws-private-subnet', stroke: '#00a4a6', dashed: false}}}).add(
+  group([...], {title: 'VPC', icon: 'aws-virtual-private-cloud-vpc', stroke: '#8c4fff'}),
+  group([...], {title: 'Private subnet', frameStyle: 'private-subnet'}),
+)
+```
+型の注意: `frameStyle` を書いた group は解決前 `tone` が未定のため、`GroupBand.tone` は省略可能になった（`frameStyle` を書かない帯の値は変わらない。解決後は必ず入る）。
+- 左右の直線が枠の見出しを横切ると、空いている曲がり位置があれば自動で折れ線になる（曲がりきれなければ今までどおり理由つきで止まる。`route` を書いた線・`branch()`・`via`・上下の線は対象外）。見出し以外の箱や node にかかると、`build` が理由つきで止まる。`route: 'elbow'` の `bend`（0〜1）で曲がる位置をずらす。
 - PNG のプレビュー（既定の resvg）でも、曲がる線の矢じりは線の向きに合う（resvg は `orient="auto-start-reverse"` の終端マーカーを曲がり角で横に向けるので、描くときだけ `auto` のマーカーと、始端用の 180° 回した複製に置き換える。SVG 自体は変えない）。
 
 #### アイコンの入手: 汎用は Iconify、公式は `add-pack`
@@ -1111,7 +1369,7 @@ svg-diagram icons list aws                       # 入った名前（aws-lambda,
 - SVG だけ。`--html` / `html: true` との併用は throw（`'dark'` を使う）。`build --dark` は `'auto'` も `'dark'` に上書きする。
 - `<img src>` の追従は、ページの `class="dark"` ではなく OS / ブラウザの設定に従う。Slidev の `html.dark` に追従させたいときは `<object>` かインライン SVG にする（それでも判定は `prefers-color-scheme`）。
 - `preview` / `show` / PNG（resvg）は明るい側で描かれる（resvg は `@media (prefers-color-scheme)` を評価しない）。
-- **検査は明暗の 2 回**: `check`（`verifyDiagram` と `lintDiagram`）と `lint-svg`（既定の geometry でも `--engine browser` でも）は、明るい配色と暗い配色の両方で検査する。暗い側にだけ出た指摘は末尾に ` (暗い配色)` が付く（`lint-svg` は `file (暗い配色)`）。許す色も側ごとで、明側に暗い色が混ざると `off-token-color`。`transparent: true` の `auto` は、明るい側は白、暗い側は暗い版の背景の上に置かれたものとして検査する。
+- **検査は明暗の 2 回**: `check` と `lint-svg`（既定の geometry でも `--engine browser` でも）は、明るい配色と暗い配色の両方で検査する。暗い側にだけ出た指摘は末尾に ` (暗い配色)` が付く（`lint-svg` は `file (暗い配色)`）。許す色も側ごとで、明側に暗い色が混ざると `off-token-color`。`transparent: true` の `auto` は、明るい側は白、暗い側は暗い版の背景の上に置かれたものとして検査する。
 
 `transparent: true` は、背景の矩形を描かない（スライドや Web ページの背景の上にそのまま置く）。`appearance` と組み合わせられる（`HTML` 出力も同じ）。
 **コントラスト検査**: `check` / `lint-svg` は、`appearance` の色（暗い図なら暗い版）で比べる。透明の図は、背景色が分からないので、**その図が想定する背景（明るい図は白、暗い図は暗い版の背景）の上に置かれたもの**として検査する（SVG のルートに `data-assumed-bg` として残る）。想定と違う背景に置くと、検査の外になる。
@@ -1169,7 +1427,7 @@ versus(
 - **PNG の矢頭**: `svg-diagram preview` などの PNG（resvg）は、矢頭を線の向きに回して描く（以前は向きを無視して、下向きの線でも右向きに描いていた）。縦の直線に付けた（chip でない）ラベルは、線に貫かれないよう線の右に置く。
 - **帯と幅がそろう**: 枠の右端は、帯と同じ位置で 4px の格子に丸める（以前は幅だけを丸めていたので、`versus()` の右の枠が帯より最大 4px はみ出すことがあった）。
 - `group()` に `gap` は無い（書くと throw）。箱の間は、入っている `row([...], {gap})`、帯の間は `diagram({gap})`。グループを並べた行の `gap` はそのまま効く。
-- **12 列の行**: `row([a, b], {cols: [6, 6]})`（子ごとの幅だけを並べる。`col` を手で数えない）。`span` を各子に書く形では、`col` は前の子の次の列から自動で進む。`cols` を指定した行は、ラベルつきの接続線のために隙間が広がるとき、**同じ `cols` と `gap` の行すべて**で広がり、列の縁はそろったまま。
+- **12 列の行**: `row([a, b], {cols: [6, 6]})`（子ごとの幅だけを並べる。`col` を手で数えない）。`span` を各子に書く形では、`col` は前の子の次の列から自動で進む。`cols` を指定した行は、ラベルつきの接続線のために隙間が広がるとき、**同じ `cols` と `gap` の行すべて**で広がり、列の縁はそろったまま（間に空いた列がある 2 つの子を結ぶ線でも広がる）。ラベルつきの直線で上の帯の `:bottom` から次の帯の `:top` へ結ぶと、帯の間も広がる（ADR 0069 D1。広げられないときは、検査の文言に要る間隔を書く）。
 - **`cols: 12` だけで子に `span` / `col` を書かない行**は、子が 12/n 列ずつを等分する（余りは前の子から 1 列ずつ。3 個なら 4+4+4）。以前は 1 列幅ずつになり、名前が縦に折れた。列をそろえたいときは、子に `span`（`span: 1` でもよい）か `col` を書く。
 - **別の行の N 列目へ矢印をつなぐ**: `const top = row([...], {cols: 12, id: 'top'})` のあと `connect(a.bottom, top.col(5).top)`、`top.col(5, 6)` は 5〜6 列。`cols` のない行では N 番目の子。列の中の箱は、その端点の一部とみなされ、線が通っても重なりの警告にならない。
 - **接続線の既定値**: `diagram({connectDefaults: {chip: true, route: 'elbow'}})` と `d.connect(from, to, {label})`（`d.add(connect(...))` と同じ。`chip` は `label` のある線だけに効く。線ごとに指定した値が優先）。
@@ -1271,10 +1529,15 @@ math(String.raw`\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}`, {role: 'stat
 - `--format json`（機械可読）、`--format github`（PR の注釈 `::warning file=…,line=…`）。
 
 ## ルールの説明・ベースライン・SARIF（`check`）
-- **ソースが読み込めない・レイアウトで throw するとき**: `build` と同じ `✗ <ソース>: <メッセージ>` の 1 行（スタックなし。`SVG_DIAGRAM_DEBUG=1` でスタックも出す）を出し、**残りのファイルも検査して**、最後に `N 件中 M 件が検査できなかった` を出す。exit は 1（`--strict` なしでも）。`--format json` では規則名 `build-error` の `error` として `findings` に入り、`--format github` では `::error file=...` になる。`--drift --rebuild` と `--docs --src-dir` の中で読み込めないソースも同じ扱い。
+- **ソースが読み込めない・`define()` やレイアウトで例外が出るとき**: 失敗したファイルの `✗` の行を出し、**残りのファイルも検査して**、最後に `N 件中 M 件が検査できなかった` を出す。exit は 1（`--strict` なしでも）。位置が検査したソース内なら `✗ src/a.ts:12:5: <メッセージ>`、別ファイル内なら `✗ src/a.ts: src/_parts.ts:12:5: <メッセージ>`、位置が分からなければ `✗ src/a.ts: <メッセージ>` になる。スタックも見るには `SVG_DIAGRAM_DEBUG=1` を使う。`--drift --rebuild` と `--docs --src-dir` の中で読み込めないソースも同じ扱い。
+  知らない接続先や見つからない画像など、部品に起因する例外は、その部品を作った呼び出しの行・桁を示す。`spotlight` に知らない id を指定した場合など、部品にひも付かずスタックからも位置が分からない例外は、`diagram()` を呼んだ行・桁を示す。
+  `throw 'x'` のように `Error` 以外の値を `define()` やレイアウトで投げると `check` と `build` の `✗` の行に、`raw({draw})` の `draw` 内で投げると `build` の `✗` の行にメッセージが出る。ライブラリから呼ぶ場合は `Error` に包まれて届く。
+- **`build-error` の位置**: `--format json` では `findings` の `error` に、検査したファイル内の位置なら 1 始まりの `line` / `column` が入る。別ファイル内の位置なら `location: {file, line, column}` が入り、指摘の `file` は検査したファイルを指す。同じソース内の外側の呼び出しは `via: [{line, column}]` に内側から最大 5 件入る。`--format github` は `line=` / `col=` を、`--format sarif` は `region.startLine` / `region.startColumn` を、誤りがあるファイルに付ける。どちらも位置が別ファイルにあるときは、メッセージの先頭に `src/a.ts: ` のように検査したソースの名前を付ける。
+- **`layout` の位置**: 重なりやはみ出しなどのレイアウトの誤りにも、部品を作った呼び出しの位置が付く（text では `✗ <ソース>:` の下の各指摘に `ファイル:行:桁` を付ける）。重なりの相手の位置は JSON の `related` と SARIF の `relatedLocations` に入る。`appearance: 'auto'` で暗い配色だけに同じ文言の誤りが複数の部品で出る場合、位置を捕捉する `check` は部品ごとに報告し、捕捉が無効な場合は 1 件にまとめる。
+- **規則の指摘の位置**は対象の部品を作った呼び出しを指し、図の幅や密度など全体を調べる場合は `diagram()` を指す。対象の部品に位置がなければ `diagram()` を指す。色の組などでまとめる規則は、最初の部品を指し、ほかの部品の位置を JSON の `related` と SARIF の `relatedLocations` に最大 10 件出す。矢印のコントラスト不足は最初に該当する矢印の色で 1 件出し、同色の矢印の位置を付ける。許容して info になった指摘にも位置が付き、text では規則 ID の前に `ファイル:行:桁` を表示する（info は `--verbose` で表示）。
 - `svg-diagram check --rules` はルール ID の一覧、`svg-diagram check --explain edge-crossings` は 1 つのルールの意味と、`accept`（案件全体は `.svg-diagram.json`、1 つの図は `diagram({accept})`）の書き方を出す。
 - **ベースライン**: 警告が多い案件に段階導入する。`check --write-baseline .svg-diagram.baseline.json diagrams/*.ts` で今ある警告を記録し、以後 `check --strict --baseline .svg-diagram.baseline.json diagrams/*.ts` は、**記録にない新しい警告**だけを失敗にする（記録済みは info になり「ベースライン済み」と添える）。照合はファイル・ルール・メッセージで、行番号は見ない。エラーはベースラインに入らない。
-- `--format sarif` は SARIF 2.1.0 を標準出力に出す（GitHub Code Scanning などへ）。
+- `--format sarif` は SARIF 2.1.0 を標準出力に出す（GitHub Code Scanning などへ）。各結果の `partialFingerprints` にはベースラインと同じ指紋が入る。
 - **つながりの検査**（`graph-orphan-node` / `graph-disconnected`）: 矢印が 3 本以上ある図で、`id` を持つ箱がどの矢印にもつながっていない、または矢印が互いにつながらない 2 つ以上のかたまりに分かれていると警告する（行・列を端にした矢印は、その中の箱を含む）。注記の箱は `id` を付けなければ対象外。意図した形なら `accept` に理由を書く。
 - **TOC の図の検査**（`toc-ude-count` / `toc-parts` / `toc-no-desired-result` / `toc-source-has-cause` / `toc-chain-only` / `toc-orphan` / `toc-cycle-undeclared`、NBR・TT・PRT・FRT の `toc-nbr-*` / `toc-tt-unit` / `toc-prt-*` / `toc-obstacle-phrase` / `toc-mirror` / `toc-injection-to-obstacle` / `toc-role-indistinct` / `toc-legend-suggested`）: `causeTree(..., {tree: 'crt' | 'frt' | 'prt' | 'tt' | 'nbr'})` と種類を書いた図だけが対象（書かなければ何も検査しない。`relationDiagram` / `pdpc` は対象外）。`crt` の UDE が 5〜10 個の外（部分図なら `accept` で許容）、`crt` に `root` が無い・`frt` に `injection` か `de` が無い・`frt` に `root` がある、`root`（crt）/ `injection`（frt）/ `precondition` に入る矢印がある、`crt` / `frt` が分岐も合流も AND も無い 1 本鎖、どのリンクにも出てこない実体、`back: true` の戻り・`kind: 'blocks'` を除いた因果の辺に循環が残るのに戻りの矢印に `back: true` が付いていない（`toc-cycle-undeclared`。配置が戻りとして扱った矢印を名指しする）。数える辺は `back` と `kind: 'blocks'` を除く。既定は info（`check --verbose`）で、`diagram({tocCheck: 'strict'})` の図だけ warn（`check --strict` が落ちる）。`layoutCheck` とは別の指定で、描画は変わらない。
   - `nbr`: `toc-nbr-parts`（`trim` か `ude` が無い）、`toc-nbr-no-tipping`（`tipping` を通らずに、原因を持たない実体から `ude` へ至る因果の道がある。たどるのは因果の辺だけで、`blocks` と `back` は通らない）、`toc-nbr-tipping-not-and`（`tipping` が AND の結果でない）、`toc-nbr-trim-too-late`（`trim` の `blocks` が、転換点より結果側を断つ。転換点そのものを断つのは可）。`toc-source-has-cause` は `nbr` の `injection` と `trim` にも効く。
@@ -1288,6 +1551,7 @@ math(String.raw`\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}`, {role: 'stat
   - IS/IS NOT 表: `isisnot-no-isnot`（IS NOT が空の行）、`isisnot-no-distinct-at-all`（「違い」が 1 つも無い）、`isisnot-no-hypothesis-stands`（説明できない行が 0 の仮説が無い。常に info）。
   - なぜなぜ分析: `whywhy-no-root`（真因の無い鎖）、`whywhy-measure-without-root`（真因が無いのに対策がある）、`whywhy-single-chain`（鎖が 1 本だけ。常に info）、`whywhy-dig-below-root`（真因の下を掘っている。木のみ・常に info）。
   - ボウタイ図: `bowtie-barrier-missing`（バリアが 1 つも無い脅威・結果）。
+  - マンガ（`comic`）: `comic-bubble-wide`（ふきだしの文が全角 11 字より広い）、`comic-orphan-line`（最後の行が 2 字以下）、`comic-follower-split`（穴の後ろの短いひらがなが穴から切れている）。データの誤りと配置の誤り（話し手が舞台にいない、ふきだしが頭の上の帯に積みきれない、しっぽが口を向かない ほか）は規則名つき(`[comic-…]`)の問題として `check` が止める（ADR 0074）。
 
 ## 表記・数値の整合と差分だけの検査（`check`）
 - **表記の揺れ**（`term-variant`）: 1 つの図の中で、同じ語が `ユーザ` / `ユーザー`（末尾の長音）や `API` / `Api`（大文字・大小混在）のように揺れていると警告する。`Server` と `server` のような文頭の大文字だけの差、数字や `-` `_` を含む ID は見ない。
@@ -1365,10 +1629,21 @@ svg-diagram check --covers words.csv --svg-dir svg diagrams/formula.ts
 使うフォントは、`FONT_STACKS` の先頭から見て最初に入っているファミリー（fontconfig の `fc-match` で探す）。ファイルを直接指定するなら（相対パスは、`.svg-diagram.json` のあるフォルダ基準。どこから実行しても同じ） `{"fonts": {"sans": {"regular": "/path/YuGothR.ttc#0", "bold": "/path/YuGothB.ttc#0"}}}`（`#N` は .ttc の何番目か。`mono` `emoji` も同じ）。fontconfig のない環境（macOS など）や、どのマシンでも同じ値にしたいときは指定する。
 Chromium の値との差は `test/font-metrics.test.ts` が見る。sans（Yu Gothic）は幅 1px・高さ 1px 以内、mono（Consolas など hinting の効くフォント）は Chromium が advance を整数ピクセルに丸める（切り上げることもある）ため、1 字あたり 1px 以内。例の図 3 つは、どちらの方式でも SVG がバイト単位で同じだった。フォントに無い字は emoji → sans のフォントで測り、どれにも無ければ 1em（全角）か 0.5em。`lint-svg` と `show` と `preview` は引き続き Chromium を使う。
 
-## check のルール（lib/rules.ts）
-`legend-missing` / `legend-incomplete`（`legend: 'auto'` で補える。記法が少なく凡例が要らない図は `diagram({legend: false})` で「凡例は要らない」と宣言する。凡例を足すためだけに足さない）、`quadrant-empty-cell`（`quadrant()` に項目のないマスがある。意図した空きは `allowEmpty`）、`a11y-text-contrast`（WCAG 4.5:1）、`a11y-nontext-contrast`（3:1）、
-`a11y-no-title`、`box-size-ignored`（警告: `box({size})` は効果がない。大きい文字は `stat()` などの役割で。次の版で throw する）、`source-wraps`（出典行が折り返している）、`connect-label-covers-arrow`（警告: 矢印のラベルが経路の 6 割超を覆い、見える部分が 20px 未満。箱の間隔を広げる・ラベルを短くする）、`glyph-missing`（警告: 絵文字として扱われない絵記号 ✅ ❌ など。字形が無いと空白になる。`icon.emoji()` か SVG アイコンへ）、`text-mid-word-break`（警告: カタカナ・英数字の語の途中で行が割れている。箱を広げる・`maxNodeW` や `dir` を変える・文言を短くする。漢字の途中は対象外）、`stat-fit-shrunk`（情報: `stat()` の値が箱に収まらず、自動で縮めた。`accept` で許容）、`draft-status`（情報: `diagram({status: 'draft'})` のまま。`check --forbid-draft` で warn。`accept` で許容）、`stat-no-source`（`diagram({evidenceCheck})` を書いた図だけ。出典のない `stat()` の数字。info、`'strict'` で warn）、`cjk-line-long`（見出し＝caption の title / display / stat と banner の headline の 1 行が、全角換算で本文幅 600px に収まる字数 — title 40・banner 37・stat 17・display 10 字 — を超える。半角は 0.5 字。目安以内でも、図が狭くて見出しが自動で折り返したときも出す。改行で分けるか短くする）、`a11y-color-only-emphasis`（色だけの強調。`em.b()` を併用する）、`swimlane-lane-order`（レーン間の距離が最小になる順を提案。`fixed: true` のレーンは動かさない）、`swimlane-lanes`（6 本まで）、`rowheader-tone-collides`（表の行ラベルと同じ塗りの行トーン）、`shrink-narrow-text`（`bpmn` / `swimlane` の `fit: 'shrink'` で詰めた結果、task / step の本文が 1 行 2〜3 字ずつ折れている。図を縦向きにする・2 つに分ける・文言を短くする・`maxWidth` を広げる）、`gray-tone-collision`（使っている 2 つのトーンの塗りが、白黒にすると見分けにくい。塗りを CIE L* にして、差が 10 未満なら警告。10 は、紙の白黒印刷で 2 つの平らな灰色が「違う」と読めなくなるあたり。soft（L* 約 93）と plain の白（100）が当たり、solid との組は当たらない。控えめにするトーン（muted / removed）は除く。破線の有無が違う組と、塗りが同じ組（new と accent、changed と plain。色でも塗りでは見分けていない）は除く。canvas() の、ピル（重点・中心など）で言葉にした領域は数えない。`diagram({accept})` で許容できる。`preview --gray` で目でも確かめる）、
-`image-large`（埋め込んだ画像が 300 KB 超）、`edge-crossings`、`edge-bends`（情報: 自動配置の図の矢印が 5 回以上折れる、または帯の平均が 3 回超。下の `layoutCheck` の節の隣）、`auto-fit-applied`（`dir` を省略した自動配置の図を、幅に収めるためにレイアウトが変えた。warn。`dir: 'auto'` は info）、`one-story`、`canvas-region-empty`（`canvas({requireAll})` で内容のない領域）、`slide-min-text` / `slide-canvas-overflow`（`diagram({canvas})` の図だけ。上の節）、`font-floor-lowered`（情報: `canvas.minText` が 14 未満の図。「文字の下限を 14px から Npx に下げている（最小の文字 Mpx）。キャンバスは 1:1 で読まれる前提。投影には向かない」。`accept` で理由つきの info のまま許容できる）、`doc-width`（940px 以下。`maxWidth` で変更。図ごとは `diagram({maxWidth})`）、`density`、`arrow-labels`（情報: 矢印の一部にだけラベルがある。全部ラベルなしの図は「依存・次」を示す約束とみなして指摘しない）、`wf-callout-order`（情報: 図の番号が読む順でない。次の番号が、下の行か右の列にあれば順どおり。上かつ左へ戻るときだけ指摘）。案件全体で許容するなら `.svg-diagram.json` の `accept` に理由を書く（図ごとの `accept` が優先）。
+**エディタで補完・検査する（JSON Schema）**: パッケージの `schema/` に、JSON のファイルの JSON Schema がある（ADR 0071）。先頭に `"$schema"` を書くと、VS Code などがフィールドの補完・説明・誤りの表示をする（部品の `type` は全種類から選べ、説明と例のひな形が出る）。CLI と `svg-diagram/spec` などの検査は、先頭の文字列の `$schema` を読み飛ばす（文字列でなければ知らないフィールドとして誤り）。
+
+| ファイル | 書く `$schema`（案件の根からの例） |
+|---|---|
+| `.svg-diagram.json` | `"./node_modules/svg-diagram/schema/config.schema.json"` |
+| デッキ（`deck.json` など） | `"./node_modules/svg-diagram/schema/deck.schema.json"` |
+| デッキが指す図の `.json`（JSON の spec。`canvas` は書けない） | `"./node_modules/svg-diagram/schema/figure.schema.json"` |
+| `site.json` | `"./node_modules/svg-diagram/schema/site.schema.json"` |
+
+パスはそのファイルからの相対なので、サブフォルダのファイルは `../node_modules/...` にする。spec・図・デッキのスキーマは CLI が検査に使うものから作り、`site.json` と `.svg-diagram.json` のものは型とテストで CLI の検査に合わせている（部品を足したら `pnpm schema` で作り直す。古いままならテストが落ちる）。図とデッキのスキーマは隣の `spec.schema.json` を参照するので、5 つのファイルは同じフォルダに置いたまま使う。形で言えることだけを言う: 部品ごとの規則（id の重複、表紙に書けない項目、文字数の合計など）は CLI が最後に検査する。パッケージの出口は `svg-diagram/schema/<名前>.schema.json`。
+
+## check のルール（規則 ID と説明は lib/rules.ts）
+`legend-missing` / `legend-incomplete`（`legend: 'auto'` で補える。記法が少なく凡例が要らない図は `diagram({legend: false})` で「凡例は要らない」と宣言する。凡例を足すためだけに足さない）、`legend-swatch-identical`（警告: 意味の違う 2 つの凡例の見本が同じ見た目。片方のトーンを替えるか `tones`（`diagram({tones})` か `.svg-diagram.json` の `"tones"`）で色を替える。同じトーン由来の組は別の role にするか accept。線の見本は対象外）、`quadrant-empty-cell`（`quadrant()` に項目のないマスがある。意図した空きは `allowEmpty`）、`a11y-text-contrast`（WCAG 4.5:1）、`a11y-nontext-contrast`（3:1）、
+`a11y-no-title`、`box-size-ignored`（警告: `box({size})` は効果がない。大きい文字は `stat()` などの役割で。次の版で throw する）、`source-wraps`（出典行が折り返している）、`connect-label-covers-arrow`（警告: 矢印のラベルが経路の 6 割超を覆い、見える部分が 20px 未満。箱の間隔を、文言に書いた要る間隔まで広げる・ラベルを短くする）、`glyph-missing`（警告: 絵文字として扱われない絵記号 ✅ ❌ など。字形が無いと空白になる。`icon.emoji()` か SVG アイコンへ）、`text-mid-word-break`（警告: カタカナ・英数字の語の途中で行が割れている。箱を広げる・`maxNodeW` や `dir` を変える・文言を短くする。漢字の途中は対象外）、`text-narrow-wrap`（警告: 箱の文字が、3 行以上・1 行平均 4 字未満に折れている。狭い列で `sub` などが 1〜2 字ずつ折れ、縦書きのように読める。列・箱の幅を広げる、文言を短くする。`\n` で分けた段落ごとに判定）、`stat-fit-shrunk`（情報: `stat()` の値が箱に収まらず、自動で縮めた。`accept` で許容）、`draft-status`（情報: `diagram({status: 'draft'})` のまま。`check --forbid-draft` で warn。`accept` で許容）、`stat-no-source`（`diagram({evidenceCheck})` を書いた図だけ。出典のない `stat()` の数字。info、`'strict'` で warn）、`cjk-line-long`（見出し＝caption の title / display / stat と banner の headline の 1 行が、全角換算で本文幅 600px に収まる字数 — title 40・banner 37・stat 17・display 10 字 — を超える。半角は 0.5 字。目安以内でも、図が狭くて見出しが自動で折り返したときも出す。改行で分けるか短くする）、`a11y-color-only-emphasis`（色だけの強調。`em.b()` を併用する）、`swimlane-lane-order`（レーン間の距離が最小になる順を提案。`fixed: true` のレーンは動かさない）、`swimlane-lanes`（6 本まで）、`rowheader-tone-collides`（表の行ラベルと同じ塗りの行トーン）、`shrink-narrow-text`（`bpmn` / `swimlane` の `fit: 'shrink'` で詰めた結果、task / step の本文が 1 行 2〜3 字ずつ折れている。図を縦向きにする・2 つに分ける・文言を短くする・`maxWidth` を広げる）、`gray-tone-collision`（使っている 2 つのトーンの塗りが、白黒にすると見分けにくい。塗りを CIE L* にして、差が 10 未満なら警告。10 は、紙の白黒印刷で 2 つの平らな灰色が「違う」と読めなくなるあたり。soft（L* 約 93）と plain の白（100）が当たり、solid との組は当たらない。控えめにするトーン（muted / removed）は除く。破線の有無が違う組と、塗りが同じ組（new と accent、changed と plain。色でも塗りでは見分けていない）は除く。canvas() の、ピル（重点・中心など）で言葉にした領域は数えない。箱ごとの `dashed` で一方が全部破線・他方が全部実線の組も除く（`solid` / `solid-danger` は枠が塗りと同じ色なので、`dashed` を書いても見分けにならず除かない）。`diagram({accept})` で許容できる。`legend-missing` / `legend-incomplete` も、2 本以上の破線・点線の `connect()` がすべて同じ `label` を持てば、その線種は数えない（1 本でも `label` がない・label が違う・1 本だけ、なら従来どおり。値のラベルと区別できないため）。`preview --gray` で目でも確かめる）、
+`image-large`（埋め込んだ画像が 300 KB 超）、`edge-crossings`、`edge-bends`（情報: 自動配置の図の矢印が 5 回以上折れる、または帯の平均が 3 回超。下の `layoutCheck` の節の隣）、`auto-fit-applied`（`dir` を省略した自動配置の図を、幅に収めるためにレイアウトが変えた。warn。`dir: 'auto'` は info）、`one-story`、`canvas-region-empty`（`canvas({requireAll})` で内容のない領域）、`slide-min-text` / `slide-canvas-overflow`（`diagram({canvas})` の図だけ。上の節）、`font-floor-lowered`（情報: `canvas.minText` が 14 未満の図。「文字の下限を 14px から Npx に下げている（最小の文字 Mpx）。キャンバスは 1:1 で読まれる前提。投影には向かない」。`accept` で理由つきの info のまま許容できる）、`doc-width`（940px 以下。`maxWidth` で変更。図ごとは `diagram({maxWidth})`。`canvas` の図と `slide` + `fill` の図は見ない。デッキが描くスライドの図は出さない（`renderDeck` / `pptx-deck`）が、同じファイルを単独で `check` / `build` すると出る。`slide` だけで `fill` のない図は幅が自前なので見る。`fig/*.ts` を `check --strict` するなら `accept` か案件の `maxWidth` で）、`density`、`arrow-labels`（情報: 矢印の一部にだけラベルがある。全部ラベルなしの図は「依存・次」を示す約束とみなして指摘しない）、`wf-callout-order`（情報: 図の番号が読む順でない。次の番号が、下の行か右の列にあれば順どおり。上かつ左へ戻るときだけ指摘）。案件全体で許容するなら `.svg-diagram.json` の `accept` に理由を書く（図ごとの `accept` が優先）。
 `lint-svg`（描画後の検査: コントラスト・キャンバスのはみ出し・文字の重なり・枠からのはみ出し・図形が文字に被る）は、SVG の幾何と文字の箱（レイアウトと同じフォントファイル）から調べる。`--engine browser` は同じ検査を実ブラウザで行う（`test/svg-lint-browser.test.ts` が両方を同じ SVG に当てて比べる。丸めの境界で 1px 違うことと、回転したグループの中のコントラストの比べ方（ブラウザ版は文字と図形を別々の座標系で比べていた）だけが違う）。
 `lint-svg` の文字の下限（`font-size-too-small`）は 14px。ただし図のルートに `data-min-text="N"`（`canvas.minText` を 14 未満にした図）があれば、それが下限になる（`--fix` も N まで引き上げる）。案件の `fontFloor ?? 14` より小さい値、または 10 以上の数でない値だと、`font-floor-not-permitted`（**エラー**）。許可された図には、失敗に数えない第 3 の階層「お知らせ」に `font-floor-lowered`（`minText Npx(案件の fontFloor M)`）を 1 行出す（`--strict` でも失敗しない）。設定は、cwd ではなく**各 SVG のあるディレクトリから上へ**探し、`--config <path>` で明示できる（`fonts` の設定も同じ設定から読む）。`data-min-text` のない SVG の挙動は変わらない。
 描画後の検査は、**後から描かれた図形が文字を覆う、または線が文字を貫く**ものも報告する（意図した重なりは、図形に `data-allow-cover`）。
@@ -1414,6 +1689,7 @@ diagram({
 | 参照の書式（`id:side@t`）の誤り | 実行時は黙って中央扱い | side は `left｜right｜top｜bottom｜center`、`@t` は 0〜1 の数。`connect()` を書いた場所で、メッセージつきの型エラー | `@` の範囲は形だけ見る（`@0.5` ○、`@x` ×、`@7` ×） |
 | swimlane の step の `lane` が未宣言 | `swimlane(): step ... uses unknown lane` | `lane` は宣言したレーンの id だけ | レーンを `string[]` で渡すと検査されない |
 | swimlane の flow の `from` / `to` が step にない | `swimlane(): flow ... unknown step id` | step の id（`:side[@t]` つき可）だけ。step の id の重複も型エラー | |
+| イベント・ゲートウェイの同じ辺に矢印が 2 本以上着く（warn） | `swimlane-shared-end` | 空いた辺・脚の通れる L がなければ辺を分け合い、`check` が辺の名前で知らせる | 書いた `bend` の流れは動かさない（`'id:side'` で別の辺を書く） |
 | レーンが 7 本以上 | `swimlane-lanes` | レーンの個数が 1〜6 でないと型エラー | レーンを配列変数で渡すと検査されない |
 | `box({step})` に `title` がない | `box({step}) needs a title` | `step` を書くと `title` が必須 | |
 | `diagram({fill: true})` に `slide` がない | `diagram({fill: true}) needs diagram({slide})` | `fill: true` なら `slide` が必須。`theme` / `day` のどちらかも必須 | |
@@ -1458,6 +1734,8 @@ d.add(flow, connect(flow.anchors.a.right, flow.anchors.b.left));   // screens() 
 | `whyWhyTable(problem, chains, opts)` | なぜなぜ分析の表。`chains: {whys: string[], trueCause?, measure?}[]`（1 鎖 = 1 行）。列は 問題 | なぜ 1…N（最も長い鎖）| 真因 | 対策。同じ原因を共有する鎖は同じ文を繰り返す（表に行の結合は無い）。検査は `whywhy-*`。木で描く `whyWhyTree` は別の関数 |
 | `whyWhyTree(problem, whys, {id, maxNodeW, readingNote})` | なぜなぜ分析の木（`causeTree` で描く）。`whys: {why, because?, trueCause?: true, measure?, id?}[]`（`because` は「なぜ?」の答え）。問題を上に、答えを下へ並べ（辺は原因 → 結果で、矢印は問題へ向かう）、**なぜ n は枝が変わっても同じ段**（折り返さない。幅が足りなければ、折り返さずに理由つきで止まる）。真因（`trueCause: true`）は二重枠（役割 `root`）、`measure` は破線の箱で真因を「断つ」辺（棒）で結ぶ。`legend: 'auto'` では「根本原因」「対策」「断つ」が出る（`legendLabels: {'role:root': '真因'}` で言い換える）。返り値は木と、読む向きの 1〜2 行（`.add()` に渡す。`readingNote: false` で外す）。`opts.id` を付けると節は `<id>.problem`（問題）/ `<id>.w1` / `<id>.w1.1` / `<id>.w1.m`（対策）のアンカーになる（型も通る。ただし 1 回の `add()` に展開（`...`）と `connect()` を混ぜると型の追跡が切れるので、`.add(...whyWhyTree(...)).add(connect(...))` のように分けるか、展開せずに `.add(box, tree, connect(...))` と渡す）。付けない図では、自分で `id` を書いた節だけがアンカー（同じ図に 2 つ置いても衝突しない）。段が多いとスライドの高さを超えやすい（スライドなら `whyWhyTable`、または段を減らす）。例は `examples/why-why.ts` |
 | `bowtie({hazard?, top, threats, consequences}, {id, maxNodeW})` | ボウタイ図。中央が頂上事象（`top`。制御を失うこと。説明は矩形、結び目の円をその上に添える）で、上に `hazard`（何を制御しているか）。左は `threats: {label, barriers?}[]`（脅威から順に予防バリア）、右は `consequences`（頂上事象から順に低減バリア、最後が結果）。流れはすべて左から右で、矢じりは流れの先に付く。脅威と結果の行数が違うときは少ない側を縦に均等に置く。幅が足りないとき `maxNodeW` を省略すると縮めて警告（`'auto'` なら注、数値なら縮めず止まる）。収まる量の目安は、1 行（脅威 + 予防バリア + 頂上事象 + 低減バリア + 結果）の箱が左右合わせて 6 個ほどまで（既定の幅 900px。箱は 88px、頂上事象は 150px より縮まない）。劣化要因・バリアの種類の印・凡例は未実装。検査は `bowtie-barrier-missing`。例は `examples/bowtie.ts` |
+| `comic(sheet, {id, aspect, fontSize, scope, characters})` / `speechBubble(dialogue)` | 穴(空欄 `{id}`)のあるマンガ(ADR 0074)。`sheet` は意味が先のデータ(`{version: 1, title, layout: '1x4' \| '2x2' \| '1x3' \| '1x2' \| '2x1' \| '3x1' \| '4x1', cast, panels: [{id, stage: [{who, at, expression}], dialogue: [{id, who, kind: 'say' \| 'think' \| 'shout' \| 'narration', tpl, slots}]}]}`)で、座標や大きさは書かない。コマ・人物・ふきだし(しっぽは話し手の口へ)は決まりから置く。コマの縦横比 `aspect` は `'6:5'`(既定。2×2 は `'1:1'`、横並びの `2x1` / `3x1` / `4x1` は `'3:4'`)/ `'7:5'`。横並びのコマの幅は、図の幅(`canvas: 'slide'` なら 1212px)を列で割って決まる(4×1 は 280px、3×1 は 380px、上限 420px)。ふきだしは文字の幅で、2 人が話すコマでは横に並ぶ。`fontSize`(14〜28 の整数、既定 18)でふきだしの文字を大きくでき、行・穴・番号札・ふきだしも比例して大きくなる。スライドの文字の下限(24px)には、`numbering: false` と `blank: 'line'` も要る。ふきだしの大きさは穴を最大の字数で数えて決めるので、値を入れても動かない。`renderComic(sheet, {measure, values, characters, aspect, fontSize, nodeIds})` は、文字列で穴を埋め、`null` で飛ばし、キーの省略で空にする。`geometry` はコマ・ふきだし・穴・頭の矩形と頭・口の点を SVG 座標で返す。`findings` は値の形式・字数・候補・切れ・未知の穴の id を報告する。`thumbnail(panelId, {width})` は指定のコマを縮小し、穴は下線だけで描く。コマの指定を `undefined` にすると `thumb: true` のコマか先頭を選ぶ。**実験的(`svg-diagram/browser` の `renderComic` と `geometry` は semver の保証の対象外)**。コマ・ふきだし・穴を `connect()` の端にできる。穴を端にすると、経路はその穴を含むコマとふきだしを通れる。途中で別のコマやふきだしに重なると報告する。`speechBubble()` は台詞 1 つを検査して返す(ADR の名前は `bubble()` だが、バブルチャートの `bubble` がある)。1 つのコマに穴は 2 個まで。例は `examples/comic-column.ts`、`comic-grid.ts`、`comic-row.ts`(横 4×1)。人物は内蔵の顔(8 つの表情、髪 `short` / `long`、`face: {hue, hair?}`)、または絵師の素材(`cast` の `asset` と `comic(sheet, {characters: {[id]: manifest}})`。manifest は箱・アンカー・表情ごとの断片・ライセンス。任意の `anchors.top` は全表情を通した絵の上端の y 座標(`box[1]` 以上、`head.cy - head.r` 以下)。省略時は頭の円の上端を使う。頭より上の範囲は箱の幅いっぱいを確かめる。絵が箱より狭いと横のふきだしでも `comic-bubble-zone` が出るので、箱を絵に合わせて切る。ライセンスが無いと `comic-license-missing` で止まる)。素材や表情が見つからない場合は内蔵の顔を描き、`comic-asset-missing` を報告する。例は `examples/comic-faces.ts`。PowerPoint には、図 1 枚の絵(PNG と SVG)として出る |
+| `chat(sheet, {id, self, width, fontSize, separators, input, scope, characters})` | チャット画面(ADR 0074 D7)。マンガと同じ `sheet`(`{version: 1, title, layout, cast, panels}`)か、台詞の列(`{version: 1, title, cast, dialogue: [{id, who, kind, tpl, slots}]}`)を、コマの順に縦へ積む。`self`(既定 `'me'`。`cast` のキー)の台詞は右、ほかは左で、左は丸く切った顔(素材ならその頭の部分)と名前を、続けて話すときは最初の吹き出しにだけ付ける。吹き出しは角丸で、しっぽは小さく、話し始めの吹き出しの外側の片側だけに付く。時刻や既読は出さない。吹き出しの幅は、列(既定 400px)の 70%(内側 280px)で折り返した最長の行で決まり、列を超えない(列より広い語は 1 字ずつ折る)。`fontSize`(14〜28、既定 18。`comic` と同じで、同じ `fontSize` なら穴は同じ大きさ)で文字の大きさを変える。`width`(480〜880、4 の倍数。既定 480)で帯の幅を変えると、列と 70% の折り返し幅も比例して変わる(800 なら 1 行が約 28 字で、長いやり取りの高さはおよそ半分)。台詞の `\n` は改行(`\n\n` で空行)。`self` を省いて `cast` に `me` が無いと `chat-self-missing`(全員が左になる)。大きさと折り返しの規則・穴の状態・値はマンガと共有なので、`renderChat(sheet, {measure, values, characters, self, separators, input, nodeIds})`(実験的。`svg-diagram/browser`)で埋めた値はマンガと同じに描かれ、値で配置は動かない。`separators: true` でコマの境に細い線を引く(`sheet` がコマを持つとき)。`input: '案内'`(20 字まで)か `input: true`(「メッセージを入力」)で、下にメッセージ欄(案内の文字と送信ボタン)を描く(ADR にない拡張)。台詞の `id` と穴の `id` は同じにできない。選択入口は `svg-diagram/bands/chat`。例は `examples/chat-draft.ts`、`chat-sheet.ts`。`canvas: 'slide'` では、チャットでいちばん小さい字はメッセージ欄の案内(16px 固定)で、次が名前と穴の案内(`fontSize` の 14/18 倍)なので、24px に届かず `slide-min-text` が出る(`accept` で許す)。PowerPoint には、図 1 枚の絵(PNG と SVG)として出る。JSON の spec ではまだ使えない |
 | `qfd(demands, characteristics, relations, opts)` | 要求 `{label, importance}` × 品質特性に `◎`(9) / `○`(3) / `△`(1) / `×`(0)。下段に得点（重要度 × 9 / 3 / 1 / 0 の列合計）と相対 %。単独首位の得点は太字（`highlight: false` で無効） |
 | `journeyMap(stages, lanes, opts)` | レーン `{id, label, cells}` をステージ横断で表示。`id: 'emotion'` は数値範囲（既定 -2〜+2）を検証し、行の上側に値と記号（中央より上 ◎、中央 △、下 ×）、その下に折れ線と点を描く。破線は範囲の中央。範囲は `emotionRange: [min, max]` |
 
@@ -1500,3 +1778,33 @@ MIT
 
 全ソースは TypeScript（`.ts`）。ビルド工程はなく、Node の型ストリップ（Node ≥ 22.18）でそのまま実行する。このため `enum` / `namespace` などの非消去構文は使えない（`erasableSyntaxOnly`）。
 型検査は `pnpm typecheck`（`tsc -p .`）、`strict: true`。図・画面の型は `lib/types.ts` にまとまっている（`Band`、`WfNode`、`LaidOutDiagram` など）。図のソースを `.ts` で書くと `import {diagram, box} from 'svg-diagram'` にも型が付く（`tsconfig` の `paths` で `lib/dsl.ts` を指す）。
+
+`LaidOutDiagram.inventory.items` には、配置後の内容の目録が入る。箱とキャプションの文字は余白をつけた行ごとの矩形で記録する。コネクタは折れ線・矢じり・ラベルの矩形を持ち、`row()` や `steps()` の箱を結ぶ矢印も目録に入る。タグの矩形は描画時の格子に合わせる。個別の目録に未対応の帯は、帯全体を表す `whole` として記録する。段階表示で隠れる内容も含む（ADR 0078 D3）。
+
+### 外部プラグインの型（ADR 0080）
+
+外部プラグインの定義には、`import type {PluginDef} from 'svg-diagram/plugin'` と `satisfies PluginDef` を使えます。帯の型名はプラグインの `id` と帯のキーから決まり、たとえば `rating-demo:stars` になります。U1a では定義と帯の構築までを扱います。構築関数を公開する `svg-diagram/core` は後続の段階で追加します。
+
+帯のキーは英小文字で始め、英小文字・数字・ハイフンを使います。プラグインの `build()` はプレーンオブジェクトを返してください。`type`・`id`・`scope`・`reveal`・`until` はホストが使う名前です。`id`・`scope`・`reveal`・`until` は構築オプションで値を渡した場合だけ帯に設定されます。外部の帯を描画しようとすると、プラグイン名を含む `BandError` が発生します。配置と描画は U2〜U3 で追加します。
+
+`pnpm bundle-size` はブラウザ入口の esbuild バンドルを計測し、minify 後のバイト数と gzip サイズを表示します。minify 後のサイズが `bundle-budget.json` の上限を超えると失敗します。
+
+### golden（`examples/out`）の検査と作り直し
+
+`examples/out/*.svg` は golden（正解の出力）で、CI の `golden (examples/out)` のジョブが `pnpm golden --no-cache`（`check --drift --rebuild`。何も書き換えない）で、今のコードの再生成と 1 バイトずつ比べる。違えば CI が落ちる。
+
+**golden は、固定した Noto Sans JP で測る。** 文字幅はフォントのファイルから測る（fontconfig が選ぶファイル。`lib/font-metrics.ts`）ので、フォントが違うと幅が変わり、golden と一致しない。golden の文字幅は、Worker（MCP）が同梱して測るのと同じ Noto Sans JP（`notofonts/noto-cjk` の `f8d15753` の SubsetOTF。SHA-256 を固定）で測る。CI の golden のジョブと Docker は、`scripts/golden-docker/install-noto-sans-jp.sh` でこのフォントを fontconfig に入れる。このスクリプトは、`'Noto Sans JP'` がこのファイルに解決されることも確かめ、解決されなければ失敗する。CI の golden のジョブ（`pptx-golden` も）は、Docker と同じ環境にするため、`ubuntu-24.04` と Node 22.23.5 に固定している（`ubuntu-latest` は使わない。変えるときは Dockerfile も一緒に変える）。そのほかのフォント（等幅の Liberation Mono、絵文字の Noto Color Emoji など）は、test ジョブと同じ（`fonts-noto-cjk` と `playwright install --with-deps chromium` が入れるもの）。
+
+`fonts-noto-cjk` だけでは足りない（ファミリー名が `Noto Sans CJK JP` で、`'Noto Sans JP'` に一致しない。`sans-serif` に落ちて DejaVu Sans で測られる）。
+
+手元に同じ Noto Sans JP（Regular と Bold）が入っていれば、手元の `pnpm golden` もほぼ一致する。2026-11 の時点で、Noto Sans JP を入れ、Noto Color Emoji の無い Ubuntu では、191 枚のうち `icons` の 1 枚だけがずれた（絵文字の幅が違い、行の折り返しが変わる）。フォントが違う手元（macOS の Hiragino など）では、多くの図がずれる。迷ったら Docker の結果を正とする。
+
+CI と同じフォントの Docker で、検査と作り直しをする（Docker が要る。イメージは `scripts/golden-docker/Dockerfile` から初回に作る）。
+
+    scripts/golden-docker.sh            # CI と同じ検査（pnpm golden）
+    scripts/golden-docker.sh --write    # 検査で一致しなかった図を examples/out に作り直す
+
+- `--write` は、ずれた図を作り直したあと、もう一度検査する（まだずれていれば失敗する）。古い段階表示のフレーム（`drift-orphan-reveal`）は消さないので、`git rm` で消す。
+- `--write` のあとは、`git diff --stat examples/out` で変わった図を確かめ、`contact-sheet.ts` で前後を並べて目で見てからコミットする（前の版は `git show HEAD:examples/out/x.svg > /tmp/old.svg` で取り出す。`svg-diagram diff /tmp/old.svg examples/out/x.svg` は違いを言葉で説明する）。意図しない図が変わっていたら、作り直さずに原因を調べる。
+- コンテナの `node_modules` と pnpm のストアは `.cache/golden-docker/` に置く（手元の `node_modules` は別の OS 用のことがあるため使わない）。`docker` に sudo が要るなら `DOCKER="sudo docker" scripts/golden-docker.sh`。
+- PowerPoint の golden（`examples/out/pptx-golden.json`、`pnpm golden:pptx`）も、同じ測り方（同じ Noto Sans JP）で決まる。こちらは手で動かす workflow `pptx-golden`（`update=true`）で比べて作り直す（ADR 0027）。Docker でも `pnpm golden:pptx` で比べられる。

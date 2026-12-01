@@ -57,9 +57,16 @@ test('timeline: crowded labels go to higher levels instead of overlapping; verif
   for (const [i, a] of t.labelBoxes.entries()) for (const b of t.labelBoxes.slice(i + 1)) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${a.label} / ${b.label}`);
 });
 
-test('timeline: labels that cannot be separated throw', async () => {
+test('timeline: 8 close marks (once refused) now draw, staggered', async () => {
   const marks = Array.from({length: 8}, (_, i) => ({at: `2026-11-0${i + 1}`, label: `ずっと長い名前のマーク${i}`}));
-  await assert.rejects(laid({from: '2026-10', to: '2026-12', now: {at: '2026-10'}, deadline: {at: '2026-12', label: '期限'}, marks}), /do not fit/);
+  const {verdict, t} = await laid({from: '2026-10', to: '2026-12', now: {at: '2026-10'}, deadline: {at: '2026-12', label: '期限'}, marks});
+  assert.ok(verdict.ok, verdict.problems.join('\n'));
+  assert.equal(t.dots.length, 10);
+});
+
+test('timeline: labels that cannot be separated throw', async () => {
+  const marks = Array.from({length: 14}, (_, i) => ({at: `2026-11-${String(i + 1).padStart(2, '0')}`, label: `ずっと長い名前のマーク${i}`})); // staggering over 5 rows still cannot hold 14
+  await assert.rejects(laid({from: '2026-10', to: '2026-12', now: {at: '2026-10'}, deadline: {at: '2026-12', label: '期限'}, marks}), /do not fit above the axis, even staggered/);
 });
 
 test('timeline: bad input throws, naming the field', () => {
@@ -71,7 +78,8 @@ test('timeline: bad input throws, naming the field', () => {
   assert.throws(() => timeline({...BASE, marks: [{at: '2040', label: 'x'}]}), /marks\[0\].at/);
   assert.throws(() => timeline({...BASE, deadline: {at: '2028', label: ' '}}), /deadline.label is required/);
   assert.throws(() => timeline({...BASE, marks: [{at: '2027', label: 'x', tone: 'blue' as never}]}), /tone must be/);
-  assert.throws(() => timeline({...BASE, now: undefined as never}), /now is required/);
+  assert.doesNotThrow(() => timeline({...BASE, now: undefined as never})); // now is optional (the axis is still given)
+  assert.throws(() => timeline({from: '2026', to: '2029'} as never), /at least one of now, deadline or marks/);
   assert.throws(() => timeline({...BASE, reveal: 1, remaining: 3 as never}), /remaining must be/);
 });
 

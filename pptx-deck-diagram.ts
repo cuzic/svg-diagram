@@ -9,9 +9,12 @@ import {installResolveHook} from './lib/resolve-hook.ts';
 import {loadConfig} from './lib/config.ts';
 import {chooseColumns, columnWidths, figureRooms, maxScale, type FigureFit} from './lib/deck-layout.ts';
 import {closeMeasurer, configureMeasure, measureAll, splitAtoms, textWidth} from './lib/measure.ts';
-import {autoColumns, columnFigurePath, figurePath, fitOf, sharedColumns} from './lib/deck-spec.ts';
-import {drawColumnFigure, figureKey, loadDeck, renderDeckFigure} from './lib/deck-load.ts';
-import {deckEntries, deckTexts, planDeckSlide, slideIssues, type DeckFigure, type TextWidth} from './lib/pptx/deck.ts';
+import {autoColumns, columnFigurePath, figurePath, figureProblemErrors, fitOf, sharedColumns} from './lib/deck-spec-core.ts';
+import {figureKey} from './lib/deck-file.ts';
+import {loadDeckSelective} from './lib/deck-load-selective.ts';
+import {drawColumnFigure, growColumnFigure, renderDeckFigure} from './lib/deck-render-figure.ts';
+import {figureMinPt} from './lib/pptx/deck-figure.ts';
+import {figurePartTypes, deckEntries, deckTexts, planDeckSlide, slideIssues, type DeckFigure, type TextWidth} from './lib/pptx/deck.ts';
 import {planSlide, fontsOf} from './lib/pptx/slide.ts';
 import {fontFilesOf, rasterize} from './lib/pptx/emit.ts';
 import {zipStore} from './lib/pptx/zip-node.ts';
@@ -37,7 +40,7 @@ const deckFile = path.resolve(files[0] as string), dir = path.dirname(deckFile);
 const fail = (lines: string[]): never => { for (const l of lines) console.error(`✗ ${l}`); process.exit(1); };
 
 try {
-  const got = loadDeck(deckFile);
+  const got = await loadDeckSelective(deckFile);
   if (!got.ok) fail(got.errors);
   const {deck, sources} = (got as Extract<typeof got, {ok: true}>).loaded;
   const cfg = loadConfig(dir);
@@ -55,9 +58,10 @@ try {
   const drawFigure = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number): Promise<DeckFigure | undefined> => {
     const source = sources.get(figureKey(i, j));
     if (spec === undefined && !source) return undefined;
-    const r = await renderDeckFigure(i, spec, source, cfg, fit === 'fill' && room ? {column: j, fill: {box: room, cap: maxScale(fit)}} : {column: j, columnPx});
+    const r = await renderDeckFigure(i, spec, source, cfg, {column: j, ...(fit === 'fill' && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {})});
     if (!r.ok) { errors.push(...r.errors); return undefined; }
     const place = j === undefined ? figurePath(i, '') : columnFigurePath(i, j, '');
+    if (r.result.verdict.problems.length) { errors.push(...figureProblemErrors(j === undefined ? figurePath(i, null) : columnFigurePath(i, j, null), r.result.verdict.problems)); return undefined; }
     for (const warning of [...(r.fallback ? [r.fallback] : []), ...r.result.verdict.warnings]) console.error(`⚠ ${place}: ${warning}`);
     return {plan: planSlide(r.result.laidOut, fonts), w: Math.max(96, r.result.laidOut.width), h: Math.max(96, r.result.laidOut.canvasHeight)};
   };
@@ -70,14 +74,19 @@ try {
       const columns = s.columns, failures: string[][] = [];
       const chosen = await chooseColumns({...s, columns}, width, maxScale(fit), async (j, w) => {
         const c = columns[j];
-        const d = await drawColumnFigure(i, j, c?.figure, sources.get(figureKey(i, j)), cfg, w);
+        const d = await drawColumnFigure(i, j, c?.figure, sources.get(figureKey(i, j)), cfg, w, figureMinPt);
         if (!d.ok && w === null && d.errors) failures[j] = d.errors;
         return d;
       });
       if (!chosen.ok) { errors.push(...failures.flat(), ...(failures.length ? [] : [`slides[${i}].columns: ${chosen.why}`])); figures.push(undefined); columnFigures.push([]); shares.push(undefined); continue; }
-      chosen.figures.forEach((f, j) => { if (f) for (const warning of f.value.verdict.warnings) console.error(`⚠ ${columnFigurePath(i, j, '')}: ${warning}`); });
+      const bad = chosen.figures.flatMap((f, j) => f ? figureProblemErrors(columnFigurePath(i, j, null), f.value.verdict.problems) : []);
+      if (bad.length) { errors.push(...bad); figures.push(undefined); columnFigures.push([]); shares.push(undefined); continue; }
       figures.push(undefined);
-      columnFigures.push(chosen.figures.map(f => f ? asDeckFigure(f.value) : undefined));
+      // ADR 0085 D2: each column's figure drawn again with larger labels where its room (now the shares are chosen) makes that worthwhile
+      const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
+      const results = await Promise.all(chosen.figures.map((f, j) => f ? growColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, room.columns[j] ?? null, maxScale(fit)) : undefined));
+      results.forEach((r, j) => { if (r) for (const warning of r.verdict.warnings) console.error(`⚠ ${columnFigurePath(i, j, '')}: ${warning}`); });
+      columnFigures.push(results.map(r => r ? asDeckFigure(r) : undefined));
       shares.push(chosen.shares);
       continue;
     }
@@ -95,7 +104,7 @@ try {
     const cols = columns && sharedColumns(columns, shares[i]).map((c, j) => ({caption: c.caption, text: c.text, width: c.width, figure: columnFigures[i]?.[j]}));
     return planDeckSlide({...s, fit: fitOf(deck, deck.slides[i] ?? {}), ...(f ? {figure: f} : {}), ...(cols ? {columns: cols} : {})}, fonts, width);
   });
-  const reports = planned.map((p, i) => slideIssues(p, i, figures[i] !== undefined, (deck.slides[i]?.columns ?? []).map(c => c.text === undefined ? 'figure' : 'text')));
+  const reports = planned.map((p, i) => slideIssues(p, i, figures[i] !== undefined, (deck.slides[i]?.columns ?? []).map(c => c.text === undefined ? 'figure' : 'text'), {figure: figurePartTypes(deck.slides[i]?.figure), columns: (deck.slides[i]?.columns ?? []).map(c => figurePartTypes(c.figure))}));
   const noRoom = reports.flatMap(r => r.errors.map(e => `${e.path}: ${e.message}`));
   if (noRoom.length) fail(noRoom);
   for (const r of reports) for (const w of r.warnings) console.error(`⚠ ${w.path}: ${w.message}`);

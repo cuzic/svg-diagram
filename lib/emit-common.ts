@@ -1,4 +1,5 @@
-import {PALETTE, EMOJI_RE, STRONG_TRIM, colorOf, textColorOf, toneStyle, runColorOf} from './tokens.ts';
+import {escapeXml} from './xml-escape.ts';
+import {PALETTE, EMOJI_RE, FILLED_ARROW_LENGTH, STRONG_TRIM, textColorOf, runColorOf} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {Point, Theme, EmphasisTone, LineStyle, Arrow, Align} from './types/core.ts';
 import type {WrappedRun, Span} from './types/text-bands.ts';
@@ -13,15 +14,7 @@ export function snap4(n: number): number {
 }
 
 
-export const XML_ESC: Record<string, string> = {'&': '&amp;', '<': '&lt;', '>': '&gt;'};
-
-export function escapeXml(s: string): string {
-  return s.replace(/[&<>]/g, (c: string) => XML_ESC[c] ?? c);
-}
-
-/** For a double-quoted attribute value: escapeXml, and the quote itself. */
-export const escapeAttr = (s: string): string => escapeXml(s).replace(/"/g, '&quot;');
-
+export {XML_ESC, escapeXml, escapeAttr} from './xml-escape.ts';
 
 // Wraps emoji codepoints in <tspan class="emoji">, using the SAME EMOJI_RE
 // lint-svg.ts checks against — generated text can never trip that check.
@@ -41,15 +34,8 @@ export function emojiSpan(text: string): string {
 export const resolveTextColor = textColorOf;
 
 
-export interface BoxStyle {fill: string; stroke: string; dashed: boolean}
-
-export function resolveBoxStyle(tones: ToneEnv, tone: EmphasisTone | undefined, day: Theme, dashedOverride?: boolean): BoxStyle {
-  const t = toneStyle(tones, tone);
-  // doc themes (string keys) use a stroke that reaches 3:1 against the page; the slide decks keep the pale border
-  const stroke = typeof day === 'string' ? t.stroke : t.slideStroke ?? t.stroke;
-  return {fill: colorOf(t.fill, day), stroke: colorOf(stroke ?? t.fill, day), dashed: dashedOverride ?? t.dashed};
-}
-
+export {resolveBoxStyle} from './box-style.ts';
+export type {BoxStyle} from './box-style.ts';
 
 export const resolveLineColor = textColorOf;
 
@@ -66,6 +52,20 @@ export function spanTspans(spans: Span[], run: WrappedRun, color: string, day: T
 }
 
 
+export function runLineOrigin(
+  run: WrappedRun,
+  {originX, w, align}: {originX: number; w: number; align: Align},
+): {lx: number; anchor: 'start' | 'middle' | 'end'} {
+  // A step badge indents the title run, and a left icon can indent multiple runs.
+  const indent = run.indent ?? 0;
+  const runOriginX = originX + indent;
+  const runW = w - indent;
+  if (align === 'center') return {lx: runOriginX + runW / 2, anchor: 'middle'};
+  if (align === 'right') return {lx: runOriginX + runW, anchor: 'end'};
+  return {lx: runOriginX, anchor: 'start'};
+}
+
+
 export function renderTextRuns(
   wrappedRuns: WrappedRun[],
   {originX, originY, w, align, day, tones, dim, boxTone}: {originX: number; originY: number; w: number; align: Align; day: Theme; tones: ToneEnv; dim?: boolean; boxTone?: EmphasisTone},
@@ -75,17 +75,12 @@ export function renderTextRuns(
     // the dimmed look comes first: a solid box that is dimmed is a white box, so its (white) text would vanish
     const color = dim ? PALETTE.muted : runColorOf(tones, run.tone, boxTone, day);
     const cls = run.mono ? ' class="mono"' : '';
-    const anchor = align === 'center' ? ' text-anchor="middle"' : align === 'right' ? ' text-anchor="end"' : '';
-    // A step() badge only ever indents the title run (see layout.ts's
-    // textRuns) — every other run's indent is 0, so this is a no-op there.
-    const indent = run.indent ?? 0;
-    const runOriginX = originX + indent;
-    const runW = w - indent;
-    const lx = align === 'center' ? runOriginX + runW / 2 : align === 'right' ? runOriginX + runW : runOriginX;
+    const {lx, anchor} = runLineOrigin(run, {originX, w, align});
+    const anchorAttr = anchor === 'start' ? '' : ` text-anchor="${anchor}"`;
     run.lines.forEach((line, i) => {
       const y = originY + must(run.lineYs[i]);
       const content = run.lineSpans ? spanTspans(must(run.lineSpans[i]), run, color, day, tones, dim) : emojiSpan(line);
-      parts.push(`<text x="${lx}" y="${y}"${anchor}${cls} font-size="${run.size}" font-weight="${run.weight}" fill="${color}">${content}</text>`);
+      parts.push(`<text x="${lx}" y="${y}"${anchorAttr}${cls} font-size="${run.size}" font-weight="${run.weight}" fill="${color}">${content}</text>`);
     });
   }
   return parts.join('\n  ');
@@ -129,7 +124,6 @@ export function trimPoints(points: Point[], arrow: Arrow): Point[] {
 
 
 // An arrow whose head is a shape, not a marker (a marker on a leftward end is not turned by every renderer). The line stops inside the head.
-import {ARROW_L} from './cause-hop.ts';
 /** A hop over another line: a bump of height `r` toward `side`, at a point on one of the runs (ADR 0028). */
 export interface PathCut {x: number; y: number; side: {x: number; y: number}; r: number}
 function cutPath(pts: {x: number; y: number}[], cuts: readonly PathCut[]): string {
@@ -154,7 +148,7 @@ export function arrowPath(points: {x: number; y: number}[], color: string, line:
   const pts = points.map(p => ({...p}));
   const heads: string[] = [];
   const head = (tip: {x: number; y: number}, from: {x: number; y: number}): {x: number; y: number} => {
-    const dx = Math.sign(tip.x - from.x), dy = Math.sign(tip.y - from.y), L = ARROW_L, W = 5, tx = snap4(tip.x), ty = snap4(tip.y); // the head hangs off the snapped tip, so it is symmetric about its line
+    const dx = Math.sign(tip.x - from.x), dy = Math.sign(tip.y - from.y), L = FILLED_ARROW_LENGTH, W = 5, tx = snap4(tip.x), ty = snap4(tip.y); // the head hangs off the snapped tip, so it is symmetric about its line
     heads.push(`<path d="M${tx},${ty} L${tx - dx * L - dy * W},${ty - dy * L + dx * W} L${tx - dx * L + dy * W},${ty - dy * L - dx * W} z" fill="${color}"/>`);
     return {x: tip.x - dx * (L - 2), y: tip.y - dy * (L - 2)};
   };

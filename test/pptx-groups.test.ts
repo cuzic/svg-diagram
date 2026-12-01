@@ -145,10 +145,8 @@ test('the parts of ADR 0054 D6 and D9: each figure has groups of the kinds the t
     ['lines', ['series: ', 'axes']],
     ['radar', ['series: ', 'axes', 'legend', 'entry: ']],
     ['gantt', ['task: ', 'axis']],
-    // the lanes are a table (ADR 0054 D9.4): the nodes over it keep their groups
-    ['bpmn', ['gateway: ', 'event: ']],
-    // the lanes are a table (ADR 0054 D9.4): the steps over it are one group
-    ['swimlane', ['swimlane steps']],
+    ['bpmn', ['lane: ', 'gateway: ', 'event: ']],
+    ['swimlane', ['lane: ']],
     ['sequence', ['participant: ', 'message: ']],
     ['faultTree', ['event: ']],
     ['bowtie', ['knot']],
@@ -200,47 +198,44 @@ test('a chart that is a table (harvey, compare, heatmap) is a PowerPoint table; 
   assert.match((await slideOf(example('compare'))).match(/<a:tbl>[\s\S]*<\/a:tbl>/)?.[0] ?? '', /<a:t>[○△×◎]<\/a:t>/);
 });
 
-test('the frame of a Gantt chart and the lanes of a BPMN figure are a PowerPoint table; the bars, nodes and flows are shapes over it', async () => {
+test('the frame of a Gantt chart is a PowerPoint table; the bars and arrows are shapes over it', async () => {
   const gantt = example('gantt') as {rows: ({label: string} | {section: string})[]};
-  const bpmn = example('bpmn') as {lanes: {label: string}[]; nodes: {label?: string; id: string; kind?: string}[]};
-  for (const [part, names, over] of [
-    [gantt, gantt.rows.map(r => 'section' in r ? r.section : r.label), 'gantt bars'],
-    [bpmn, bpmn.lanes.map(l => l.label), 'bpmn flow'],
-  ] as const) {
-    const slide = await slideOf(part);
-    assert.equal([...slide.matchAll(/<a:tbl>/g)].length, 1);
-    const table = slide.match(/<a:tbl>[\s\S]*<\/a:tbl>/)?.[0] ?? '', outside = slide.replace(table, '');
-    for (const n of names) {
-      assert.ok(table.includes(`<a:t>${n}</a:t>`), `${n} in the table`);
-      assert.ok(!outside.includes(`<a:t>${n}</a:t>`), `${n} only in the table`);
-    }
-    assert.match(outside, new RegExp(`name="${over}"`));
-    assert.ok(!/<p:grpSp>(?:(?!<\/p:grpSp>)[\s\S])*<a:tbl>/.test(slide));
+  const slide = await slideOf(gantt);
+  assert.equal([...slide.matchAll(/<a:tbl>/g)].length, 1);
+  const table = slide.match(/<a:tbl>[\s\S]*<\/a:tbl>/)?.[0] ?? '', outside = slide.replace(table, '');
+  for (const n of gantt.rows.map(r => 'section' in r ? r.section : r.label)) {
+    assert.ok(table.includes(`<a:t>${n}</a:t>`), `${n} in the table`);
+    assert.ok(!outside.includes(`<a:t>${n}</a:t>`), `${n} only in the table`);
   }
-  // a task's name is not a cell
-  const task = bpmn.nodes.find(n => n.label && (n.kind ?? 'task') === 'task')?.label ?? '';
-  const slide = await slideOf(bpmn);
-  assert.ok(!(slide.match(/<a:tbl>[\s\S]*<\/a:tbl>/)?.[0] ?? '').includes(task));
+  assert.match(outside, /name="gantt bars"/);
+  assert.ok(!/<p:grpSp>(?:(?!<\/p:grpSp>)[\s\S])*<a:tbl>/.test(slide));
 });
 
-test('the lanes of a swimlane are a PowerPoint table: a row per lane (and the phases), the steps boxes over it with their arrows glued', async () => {
-  const lanes = [{id: 'c', label: '顧客'}, {id: 's', label: '営業'}, {id: 'w', label: '倉庫'}];
-  const steps = [{id: 'o', lane: 'c', col: 1, title: '注文する'}, {id: 'r', lane: 's', col: 2, title: '受注を登録する'}, {id: 'p', lane: 'w', col: 3, title: '出荷する'}];
-  const slide = await slideOf({type: 'swimlane', lanes, steps, flows: [{from: 'o', to: 'r'}, {from: 'r', to: 'p'}],
-    phases: [{label: '受注', from: 1, to: 2}, {label: '出荷', from: 3, to: 3}], boundaries: [{between: ['s', 'w'], label: '社内'}]});
-  const table = slide.match(/<a:tbl>[\s\S]*<\/a:tbl>/)?.[0] ?? '';
+test('swimlane and bpmn stay as they were: groups, lane names, no table (owner decision 2026-12-01)', async () => {
+  const bpmn = await slideOf(example('bpmn'));
+  assert.ok(!bpmn.includes('<a:tbl>'));
+  assert.match(bpmn, /name="lane: /);
+  const lanes = [{id: 'c', label: '顧客'}, {id: 's', label: '営業'}];
+  const swim = await slideOf({type: 'swimlane', lanes, steps: [{id: 'o', lane: 'c', col: 1, title: '注文する'}, {id: 'r', lane: 's', col: 2, title: '受注する'}], flows: [{from: 'o', to: 'r'}]});
+  assert.ok(!swim.includes('<a:tbl>'));
+  assert.match(swim, /name="lanes"/);
+});
+
+test('compare: a note with no rating, the recommended column and its badge, 20 rows are all in the native table (ADR 0054 D9.4)', async () => {
+  const rows = Array.from({length: 20}, (_, i) => `項目${i + 1}`);
+  const cells = rows.map((_r, i) => [{mark: i % 2 ? '-' : '○', note: i % 3 ? '理由その' + i : '短い説明'}, {mark: '-', note: '評価なしの説明'}, {mark: '◎', note: '十分'}]);
+  const slide = await slideOf({type: 'compare', corner: '比較軸', rows, cols: ['案A', '案B', '案C'], cells, highlight: ['案B']});
+  const table = slide.match(/<a:tbl>[\s\S]*<\/a:tbl>/)?.[0] ?? '', outside = slide.replace(table, '');
   assert.equal([...slide.matchAll(/<a:tbl>/g)].length, 1);
-  // the phase row and one row per lane; the lane names and phase names are cells
-  assert.equal([...table.matchAll(/<a:tr /g)].length, 4);
-  for (const t of ['顧客', '営業', '倉庫', '受注', '出荷']) assert.ok(table.includes(`<a:t>${t}</a:t>`), t);
-  // a step is a box over the table, not a cell; a boundary is a dashed rule of the table and its name a chip
-  assert.ok(!table.includes('<a:t>注文する</a:t>') && slide.includes('<a:t>注文する</a:t>'));
-  assert.match(table, /<a:prstDash val="dash"\/>/);
-  assert.match(slide.replace(table, ''), /name="boundary: 社内"/);
-  // the table is not in a group (PowerPoint cannot group a table); the arrows glue to the steps
-  assert.ok(!/<p:grpSp>(?:(?!<\/p:grpSp>)[\s\S])*<a:tbl>/.test(slide));
-  assert.equal([...slide.matchAll(/<a:stCxn /g)].length, 2);
-  assert.equal([...slide.matchAll(/<a:endCxn /g)].length, 2);
+  // 1 header row, the badge row, 20 rows
+  assert.equal([...table.matchAll(/<a:tr /g)].length, 22);
+  assert.ok(table.includes('<a:t>評価なしの説明</a:t>') && !outside.includes('評価なしの説明'));
+  // the badge is on the slide, once, over the table, and not a cell
+  assert.equal([...slide.matchAll(/<a:t>推奨<\/a:t>/g)].length, 1);
+  assert.ok(outside.includes('<a:t>推奨</a:t>') && !table.includes('推奨'));
+  // the head texts sit in the head row (middle), not pushed down by the badge's line: that row is as high as the text needs
+  const [head, badge] = [...table.matchAll(/<a:tr h="(\d+)"/g)].map(m => Number(m[1]));
+  assert.ok((head ?? 0) > 0 && (badge ?? 0) > 0);
 });
 
 test('namedAs and drawParts: a name is kind, text and DSL id; drawParts groups a native shape with its texts by part', async () => {

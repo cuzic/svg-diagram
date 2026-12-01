@@ -1,13 +1,33 @@
 // Types: group / legend / spacer / raw, row / grid / connect.
+import type {IconGlyph} from '../icon-store.ts';
+import type {IconName} from '../icons.ts';
 import type {Align, Arrow, DiagramStatus, ArrowWeight, Bend, Dimmed, EmphasisTone, LineStyle, PlainColorKey, Point, Rect, RevealOpts, Route, TextTone, Theme} from './core.ts';
 import type {CauseRole} from './diagrams.ts';
 import type {Band} from './index.ts';
-import type {BoxBand, BoxTone, LaidOutBox, RichSpans, RichText} from './text-bands.ts';
+import type {BoxBand, BoxTone, CaptionTitleIcon, LaidOutBox, RichSpans, RichText} from './text-bands.ts';
 
+/** A group frame's outline colour: one #rrggbb, or a light/dark pair (ADR 0088 D1). */
+export type GroupStroke = string | {light: string; dark: string};
+/** A named group frame (ADR 0088 D1): the icon, outline colour, tone, dash and title ink a style gives. */
+export interface FrameStyle {
+  icon?: IconName;
+  stroke?: GroupStroke;
+  tone?: BoxTone;
+  dashed?: boolean;
+  titleTone?: TextTone;
+}
+/** Named group frames, by name: diagram({frameStyles}) or .svg-diagram.json "frameStyles". */
+export type FrameStyles = Record<string, FrameStyle>;
 export interface GroupOpts extends RevealOpts {
   title?: RichText;
   titleTone?: TextTone;
   titleAlign?: Align;
+  /** An SVG pictogram left of the title's first line (title-sized square, 6px gap). Needs `title`. */
+  icon?: IconName;
+  /** The frame's outline colour (fill, width, dash and title ink stay the tone's). Registered in the diagram's colours, so the lint accepts it. */
+  stroke?: GroupStroke;
+  /** A named frame from diagram({frameStyles}) or .svg-diagram.json "frameStyles": its icon/stroke/tone/dashed/titleTone, with values written here winning. */
+  frameStyle?: string;
   /** Default 'muted'. */
   tone?: BoxTone;
   /** Default true for tone 'plain'. */
@@ -19,7 +39,7 @@ export interface GroupOpts extends RevealOpts {
   /**
    * Where the content sits when a row() stretches the frame taller than it (ADR 0014): 'center' (default) puts the content
    * below the title in the middle of the room (the gaps between its parts grow by up to 16px first); 'top' keeps it at the top;
-   * 'stretch' makes a single box fill the room. Under 16px of room nothing moves. No effect outside a row, or with `frame: false`.
+   * 'stretch' makes a single box fill the room. Under 16px of room nothing moves. No effect outside a row. With `frame: false` the default is 'top' (give `valign` to move the content).
    */
   valign?: 'top' | 'center' | 'stretch';
   /** false draws no frame (and takes no title): a plain container, so a table / plane / banner can sit in a row() without a doubled outline. */
@@ -39,7 +59,17 @@ export interface GroupBand {
   spans?: RichSpans;
   titleTone?: TextTone;
   titleAlign?: Align;
-  tone: BoxTone;
+  icon?: IconName;
+  /** Internal: the installed path of `icon`, resolved by group(). */
+  iconGlyph?: IconGlyph;
+  /** The frame's outline colour as drawn in the light scheme (lower-case #rrggbb). */
+  stroke?: string;
+  /** What `stroke` becomes under appearance 'dark' (unset: it stays as is). */
+  strokeDark?: string;
+  /** The frameStyle name while unresolved (deleted once resolved, before layout). */
+  frameStyle?: string;
+  /** The frame tone. Left unset when frameStyle is written and no tone is (resolved before layout). */
+  tone?: BoxTone;
   dashed?: boolean;
   pad?: number;
   frame?: false;
@@ -93,7 +123,7 @@ export interface LegendBand {
   align: 'left' | 'center';
 }
 export interface SpacerBand {type: 'spacer'; h: number}
-/** Internal: the strip with the status badge (diagram({status})). Added by withStatus() as the first band, never by a constructor. */
+/** The strip with the status badge. Automatically prepended by diagram({status}). */
 export interface StatusBand {type: 'status'; status: DiagramStatus; text: string}
 /** What draw(ctx) of raw() receives. */
 export interface RawContext extends Rect {
@@ -163,7 +193,7 @@ export interface GridOpts {
 export interface CanvasLayout {
   template: string;
   /** One per child: the column / row it starts in and the columns / rows it spans. */
-  place: {col: number; row: number; cs: number; rs: number}[];
+  place: TrackPlace[];
   colW: number[];
   rowW: number[];
   /** Least height / width of the canvas (only with fit 'aspect'). */
@@ -188,8 +218,46 @@ export interface GridBand {
   gap: number;
   canvas?: CanvasLayout;
 }
+/** The cell an area covers in a track grid (0-based column / row, columns / rows spanned). */
+export interface TrackPlace {col: number; row: number; cs: number; rs: number}
+/** What canvasRowHeights reads of a track grid (a canvas() or an areas()): the column / row weights and where each cell sits. */
+export type TrackGrid = Pick<CanvasLayout, 'colW' | 'rowW' | 'place'>;
+export interface AreasOpts {
+  /** Width ratio of each column (default: equal). One per column of the template. */
+  cols?: number[];
+  /** Gap between the columns (px, default 16, rounded up to a multiple of 4). */
+  gap?: number;
+  /** Gap between the rows (px, default `gap`, rounded up to a multiple of 4). */
+  rowGap?: number;
+  /** Makes the whole areas() an anchor (the boxes in it count as its end, as with row({id})). */
+  id?: string;
+}
+/** areas(): cells placed by the named areas of a template (ADR 0069 D3). `children[i]` sits at `place[i]` and has the area's name as its id. */
+export interface AreasBand {
+  type: 'areas';
+  id?: string;
+  /** The content of every named area, in the order the names first appear in the template (row by row). */
+  children: (BoxBand | GroupBand)[];
+  /** One per child: its area's name (the child's id, except for a wrapped band that carries the name as its own id). */
+  names: string[];
+  /** One per child: the cell it covers. */
+  place: TrackPlace[];
+  colW: number[];
+  /** One per template row; all 1 (a row is as tall as its content). */
+  rowW: number[];
+  gap: number;
+  rowGap: number;
+}
+/**
+ * connect({via}) (ADR 0069 D2): an end inside a framed group stops on that group's frame (the outermost framed group around it that does
+ * not hold the other end), on the side its ref names, within the box's span. 'group': every end that sits in a framed group;
+ * {from: 'group'} / {to: 'group'}: that end only (it must sit in one).
+ */
+export type ConnectVia = 'group' | {from?: 'group'; to?: 'group'};
 export interface ConnectOpts extends RevealOpts {
   route?: Route;
+  /** Stop an end on the frame of the group around it, not on its box (ADR 0069 D2): 'group', or {from: 'group'} / {to: 'group'}. Straight and elbow routes only. */
+  via?: ConnectVia;
   /** loop-under: how far below the lower anchor the return path runs (default 32). loop-side: how far outside the two anchors' side (default 32). */
   dip?: number;
   bend?: Bend;
@@ -211,8 +279,12 @@ export interface ConnectOpts extends RevealOpts {
 }
 export interface ConnectBand {
   type: 'connect';
+  /** Set by swimlane(): a way back under the boxes of a row (its number among the swimlane's ways back, from 1). Its depth and label place come from the swimlane's layout (resolveConnect throws without them), and it reserves no space of its own. */
+  under?: number;
   /** Set by the loopBack pass: this is the arrow back of a row of steps, not an edge of a graph (graph-orphan-node / graph-disconnected leave it out). */
   loopBack?: true;
+  /** Made by branch(): one of several arrows leaving the same point of the source, so levelling (layout-connect.ts) moves only the target end. */
+  fan?: true;
   /** 'id', 'id:side' or 'id:side@t'. */
   from: string;
   to: string;
@@ -233,11 +305,15 @@ export interface ConnectBand {
   until?: number;
   /** Internal (versus()): the end on a top / bottom side takes the start's x (kept inside that side), so the line drops plumb. */
   plumb?: boolean;
+  /** See ConnectOpts.via. A connect with it is always resolved after every band is placed (the frames are read off the laid-out groups). */
+  via?: ConnectVia;
+  /** What the author wrote (or diagram({connectDefaults}) set): route and labelAt survive cloning (unlike GIVEN), so later passes can tell written from defaulted. Set by connectBand() for connect()/branch() (+defaults) only. */
+  written?: {route?: true; labelAt?: true};
 }
 /** branch() target: connect() options plus the target ref. */
 export interface BranchTarget extends ConnectOpts {to: string}
 /** The frame of a group; its children are laid out as separate bands after it. */
-export interface LaidOutGroup extends Rect, Dimmed {type: 'group'; tone: BoxTone; dashed?: boolean; frame?: false; stamp?: string; stampW?: number; id?: string; reveal?: number; /** How many of the bands after it are its title and contents (ADR 0054 D5: the PowerPoint export groups them with the frame). */ span?: number; /** Its title's plain text, when it has one (the group's name in the PowerPoint export). */ title?: string}
+export interface LaidOutGroup extends Rect, Dimmed {type: 'group'; tone: BoxTone; dashed?: boolean; frame?: false; /** group({stroke}): the frame's outline colour (the light #rrggbb; the dark side repaints it). */ stroke?: string; /** group({icon}) titles only: the icon's glyph and geometry (the same object the title caption carries for HTML fallback detection). Set by layoutGroup, drawn by renderGroup. */ titleIcon?: CaptionTitleIcon; stamp?: string; stampW?: number; stampLines?: string[]; stampH?: number; stampOver?: {width: number; avail: number; lines: number}; id?: string; reveal?: number; /** How many of the bands after it are its title and contents (ADR 0054 D5: the PowerPoint export groups them with the frame). */ span?: number; /** Its title's plain text, when it has one (the group's name in the PowerPoint export). */ title?: string}
 export interface LaidOutLegendItem extends LegendItem {textW: number; w: number; x: number; y: number; /** a `role` item's box, resolved by layout */ swatch?: {tone: EmphasisTone; double?: boolean; hex?: boolean; dashed?: boolean}}
 export interface LaidOutLegend extends Rect {type: 'legend'; items: LaidOutLegendItem[]}
 export interface RowArrow {x1: number; y1: number; x2: number; y2: number}
@@ -257,9 +333,15 @@ export interface LaidOutConnect extends Omit<ConnectBand, 'from' | 'to'> {
   /** Set when an end is a row or a column of a row (row({id})): the boxes in this area (even partly) count as that end. */
   fromArea?: Rect;
   toArea?: Rect;
+  /** Set when an end stops on a group's frame (connect({via}), ADR 0069 D2): that frame. The boxes in it count as that end for the
+   *  bend: 'auto' obstacles and the overlap checks, but not for the graph rules (they read fromId / toId, the box's own id). */
+  fromVia?: Rect;
+  toVia?: Rect;
   /** The original 'id:side@t' strings (for error messages). */
   fromLabel: string;
   toLabel: string;
+  /** The retouch pass (ADR 0088 D2) replaced this straight line with an elbow to route it around a group title. */
+  autoRoute?: 'elbow';
   /** The polyline the connector follows (>= 2 points). */
   points: Point[];
   /** Thin rects covering the path's ink, for overlap checks. */

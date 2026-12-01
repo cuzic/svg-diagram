@@ -1,13 +1,10 @@
-// The frames of a Gantt chart and of a BPMN figure as PowerPoint tables, drawn as the svg draws them (emit-figures.ts renderGantt,
-// renderBpmn). What sits in the frame (bars, milestones, today's line, the axis labels; events, tasks, gateways, flows) stays shapes
-// drawn over the table (bands.ts), from the band's own svg with the frame left out (ganttMarks, bpmnMarks).
+// The frame of a Gantt chart as a PowerPoint table, drawn as the svg draws it (emit-gantt.ts renderGantt). What sits in the frame (bars,
+// milestones, today's line, the axis labels) stays shapes drawn over the table (gantt-band.ts), from the band's own svg with the frame
+// left out (ganttMarks).
 import {LINE_HEIGHT_EM} from '../layout-util.ts';
-import {resolveBoxStyle} from '../emit-common.ts';
-import type {ToneEnv} from '../tokens.ts';
-import type {ChartTable, TableCell, TableRule} from '../charts-base.ts';
-import type {Roles, Theme} from '../types/core.ts';
+import type {ChartTable, TableCell, TableRule} from './chart-table.ts';
+import type {Roles} from '../types/core.ts';
 import type {LaidOutGantt} from '../types/timeline.ts';
-import type {LaidOutBpmn} from '../types/diagrams.ts';
 
 const near = (a: number, b: number): boolean => Math.abs(a - b) < 1;
 const edgesOf = (xs: number[]): number[] => xs.toSorted((p, q) => p - q).filter((x, i, s) => i === 0 || !near(x, s[i - 1] as number));
@@ -52,39 +49,3 @@ export function ganttTable(b: LaidOutGantt, roles: Roles): ChartTable {
 
 /** The Gantt chart as drawn over its table: no section strips, tick lines, axis line or row names. */
 export const ganttMarks = (b: LaidOutGantt): LaidOutGantt => ({...b, frame: false, sections: [], ticks: [], texts: b.texts.filter(t => !isRowLabel(b, t))});
-
-/** Whether a BPMN figure's lanes make one table: side by side (vertical) or stacked (horizontal), with no gap between them. */
-const lanesTile = (b: LaidOutBpmn): boolean => b.lanes.length > 0 && b.lanes.every((l, i) => {
-  const p = b.lanes[i - 1];
-  if (!p) return true;
-  return b.dir === 'v' ? near(p.x + p.w, l.x) && near(p.y, l.y) && near(p.h, l.h) : near(p.y + p.h, l.y) && near(p.x, l.x) && near(p.w, l.w);
-});
-
-/** The lane names: the bold lines written in a lane's name column (or header). */
-const laneNameOf = (l: LaidOutBpmn['lanes'][number], t: LaidOutBpmn['texts'][number]): boolean => t.bold && (l.labelH === undefined
-  ? t.x >= l.x && t.x <= l.x + l.labelW && t.y > l.y && t.y <= l.y + l.h
-  : t.x >= l.x && t.x <= l.x + l.w && t.y > l.y && t.y <= l.y + l.labelH);
-
-/**
- * The table of a BPMN figure's lanes: a horizontal one is a row per lane (its name cell grey, then its body), a vertical one a column per
- * lane (its name cell on top). Every side ruled grey as the svg draws each lane's outline. Undefined when the lanes do not tile.
- */
-export function bpmnTable(b: LaidOutBpmn, roles: Roles, tones: ToneEnv, day: Theme): ChartTable | undefined {
-  if (!lanesTile(b)) return undefined;
-  const RULE: TableRule = {stroke: 'muted', sw: 2}, all = {l: RULE, r: RULE, t: RULE, b: RULE};
-  const size = roles.body, pitch = Math.round(size * 1.4);
-  const name = (l: LaidOutBpmn['lanes'][number]): TableCell => ({lines: b.texts.filter(t => laneNameOf(l, t)).map(t => t.text), align: 'middle', valign: 'middle',
-    ink: 'text', bold: true, size, pitch, fill: {key: 'code'}, ...all});
-  const body = (l: LaidOutBpmn['lanes'][number]): TableCell => ({lines: [], align: 'middle', valign: 'middle', ink: 'text',
-    fill: {key: l.tone === 'plain' ? 'bg' : resolveBoxStyle(tones, l.tone, day).fill as `#${string}`}, ...all});
-  const first = b.lanes[0];
-  if (!first) return undefined;
-  if (b.dir === 'v') {
-    const head = first.labelH ?? 0;
-    return {x: first.x, y: first.y, colW: b.lanes.map(l => l.w), rowH: [head, first.h - head], cells: [b.lanes.map(name), b.lanes.map(body)], size, pitch};
-  }
-  return {x: first.x, y: first.y, colW: [first.labelW, first.w - first.labelW], rowH: b.lanes.map(l => l.h), cells: b.lanes.map(l => [name(l), body(l)]), size, pitch};
-}
-
-/** The BPMN figure as drawn over its table: no lanes, no lane names. */
-export const bpmnMarks = (b: LaidOutBpmn): LaidOutBpmn => ({...b, lanes: [], texts: b.texts.filter(t => !b.lanes.some(l => laneNameOf(l, t)))});

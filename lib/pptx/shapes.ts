@@ -1,4 +1,4 @@
-import {resolveBoxStyle} from '../emit-common.ts';
+import {resolveBoxStyle} from '../box-style.ts';
 import type {ToneEnv} from '../tokens.ts';
 import {BOX_PAD_X, BOX_PAD_Y} from '../layout-util.ts';
 import type {LaidOutDiagram} from '../types/index.ts';
@@ -11,8 +11,8 @@ import {paragraphsOf, pitchOf} from './text.ts';
 export type TextBox = Rect & Pick<LaidOutBox, 'tone' | 'dashed' | 'frame' | 'padX' | 'padY' | 'align' | 'wrappedRuns'> & {noWrap?: true};
 
 /** The text-only box of a badge or label the layout does not carry as a box: one centred run on one line, never wrapped. */
-export function plainBox(rect: Rect, text: string, o: {size: number; weight: FontWeight; tone: LaidOutBox['tone']; frame: boolean; padX: number; padY: number}): TextBox {
-  return {...rect, ...(o.frame ? {} : {frame: false as const}), padX: o.padX, padY: o.padY, tone: o.tone, align: 'center', noWrap: true, wrappedRuns: [{text, size: o.size, weight: o.weight, mono: false, lines: [text], lineYs: [o.size]}]};
+export function plainBox(rect: Rect, text: string, o: {size: number; weight: FontWeight; tone: LaidOutBox['tone']; frame: boolean; padX: number; padY: number}, lines: readonly string[] = [text]): TextBox {
+  return {...rect, ...(o.frame ? {} : {frame: false as const}), padX: o.padX, padY: o.padY, tone: o.tone, align: 'center', noWrap: true, wrappedRuns: [{text, size: o.size, weight: o.weight, mono: false, lines: [...lines], lineYs: lines.length === 1 ? [o.size] : lines.map((_, i) => (rect.h * (i + 0.5)) / lines.length + o.size * 0.35)}]};
 }
 
 /** A shape's fill and outline. */
@@ -36,8 +36,9 @@ export function boxXml(id: number, name: string, b: TextBox, day: LaidOutDiagram
 }
 
 /** The frame of a `group` band: an empty rounded rectangle the boxes inside sit on. */
-export function groupFrameXml(id: number, name: string, r: Rect, tone: LaidOutBox['tone'], dashed: boolean | undefined, day: LaidOutDiagram['day'], tones: ToneEnv): string {
+export function groupFrameXml(id: number, name: string, r: Rect, tone: LaidOutBox['tone'], dashed: boolean | undefined, day: LaidOutDiagram['day'], tones: ToneEnv, stroke?: string): string {
   const style = resolveBoxStyle(tones, tone, day, dashed);
+  if (stroke !== undefined) style.stroke = stroke;
   return sp(id, name, `${xfrm(r)}<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${roundRectAdj(r)}"/></a:avLst></a:prstGeom>${frameFill(style)}`, '<a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="ja-JP"/></a:p>');
 }
 

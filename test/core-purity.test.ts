@@ -18,7 +18,6 @@ const KNOWN: {file: string; rule: string; removedIn: number}[] = [
 const CACHES: {file: string; rule: string; why: string}[] = [
   {file: 'tokens', rule: 'top-level mutable Map', why: 'MAPS: the dark colour table per appearance, keyed by the whole appearance'},
   {file: 'tokens', rule: 'top-level mutable WeakMap', why: 'ENVS: the resolved tone overrides, keyed by the overrides object'},
-  {file: 'toc', rule: 'top-level mutable WeakSet', why: 'movedAside: marks route arrays already moved, keyed by identity'},
   {file: 'dsl/wireframe-numbering', rule: 'top-level mutable WeakSet', why: 'SHELLED: marks bands already numbered, keyed by identity'},
 ];
 
@@ -58,7 +57,7 @@ test('the rendering core reaches no I/O and holds no module-level state (everyth
 // Builders run before the layout and read the unscaled table on purpose. charts-lines.ts:136 is one that should not: the label lift of a
 // target line is computed from the 1x size, so in a fill figure (fonts scaled up) the label sits a little close to its line — a finding of
 // this check, left for its own change.
-const ROLES_AT_BUILD = ['dsl/text-bands', 'charts-lines'];
+const ROLES_AT_BUILD = ['dsl/fill-scale-limit', 'charts-lines'];
 test('nothing the rendering core reaches imports the global ROLES table', () => {
   const importsRoles = (name: string): boolean => {
     const src = fs.readFileSync(fileOf(name), 'utf8');

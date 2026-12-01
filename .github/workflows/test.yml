@@ -4,8 +4,25 @@ on:
     branches: [main]
   pull_request:
 jobs:
+  # the ECMA-376 transitional schemas (test/helpers/pptx/xsd.ts, SHA-256 pinned there), downloaded once per key and saved to the cache here,
+  # so the three test shards restore them instead of each downloading (only one job can save a key)
+  ooxml-xsd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/ooxml-xsd
+          key: ooxml-xsd-${{ hashFiles('test/helpers/pptx/xsd.ts') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: node -e "import('./test/helpers/pptx/xsd.ts').then(m => m.fetchXsd())"
   test:
     name: test (${{ matrix.shard }}/3)
+    needs: ooxml-xsd
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -19,8 +36,8 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - name: Japanese fonts (text widths are read from the font files; the browser comparisons need the same fonts)
-        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+      - name: Japanese fonts (text widths are read from the font files; the browser comparisons need the same fonts), and xmllint for the PPTX schema checks
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk libxml2-utils
       # the edge entries (spec/edge, pptx/edge) are tested with the font a Worker bundles, Noto Sans JP; it is kept out of fontconfig so the
       # browser comparisons above still see the same fonts (test/helpers/text-engine.ts reads SVG_DIAGRAM_JA_FONTS)
       - name: Noto Sans JP for the edge entries
@@ -36,11 +53,23 @@ jobs:
           )
           echo "SVG_DIAGRAM_JA_FONTS=$d" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
+      # the schemas the ooxml-xsd job cached: with them and xmllint the PPTX schema checks run; under CI they fail rather than skip without them
+      # (test/helpers/pptx/xsd.ts schemaCheckSkipped). Downloaded here only if the cache could not be restored.
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/ooxml-xsd
+          key: ooxml-xsd-${{ hashFiles('test/helpers/pptx/xsd.ts') }}
+      - name: OOXML schemas
+        run: node -e "import('./test/helpers/pptx/xsd.ts').then(m => m.hasXsd() || m.fetchXsd())"
       # the tests that compare with a real browser (lint --engine browser, --engine chromium, the Chromium measuring engine) need one
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm typecheck
         if: matrix.shard == 1
       - run: pnpm lint
+        if: matrix.shard == 1
+      - run: pnpm bundle-size
+        if: matrix.shard == 1
+      - run: pnpm build && node scripts/check-package-bundles.ts
         if: matrix.shard == 1
       # the test files are dealt out to three runners; every runner has the same fonts and browser, so a test that skips without one skips nowhere
       - run: node --test --test-shard=${{ matrix.shard }}/3 "test/*.test.ts"
@@ -48,3 +77,41 @@ jobs:
       - name: examples pass the rule check
         if: matrix.shard == 1
         run: node check-diagram.ts --strict examples/*.ts
+  # the goldens (examples/out/*.svg) are rebuilt and compared byte for byte (pnpm golden without writing anything).
+  # Text widths come from the font files fontconfig picks. The text is measured with the pinned Noto Sans JP (the font the Worker bundles),
+  # installed into fontconfig here (not in the test job, whose browser comparisons keep their fonts); the rest is the test job's fonts:
+  # fonts-noto-cjk and what `playwright install --with-deps chromium` installs (install-deps: the same apt packages, without the browser).
+  # scripts/golden-docker/Dockerfile has the same fonts for regenerating the goldens on any machine: change the two together.
+  # The release and Node are pinned (not ubuntu-latest / 22) so that this job and the Docker image are the same environment.
+  golden:
+    name: golden (examples/out)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.5
+          cache: pnpm
+      - name: Japanese fonts (as in the test job)
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+      - run: pnpm install --frozen-lockfile
+      - name: the browser's system packages and fonts (as in the test job)
+        run: pnpm exec playwright install-deps chromium
+      - name: Noto Sans JP (pinned) in fontconfig, so the text is measured with it (the script fails if it does not resolve)
+        run: sudo scripts/golden-docker/install-noto-sans-jp.sh
+      - name: which font files the widths are read from
+        run: |
+          for f in 'Hiragino Sans' 'Noto Sans JP' sans-serif 'Liberation Mono' monospace 'Noto Color Emoji'; do
+            for w in 80 200; do echo "$f:weight=$w -> $(fc-match -f '%{file} (%{family})' "$f:weight=$w")"; done
+          done
+      # about 5 seconds on a runner, so the drift cache (ADR 0038) is not used: every source is rebuilt each time
+      - name: the goldens match a rebuild
+        id: golden
+        run: pnpm golden --no-cache
+      - name: how to regenerate
+        if: failure() && steps.golden.outcome == 'failure'
+        run: |
+          msg="examples/out の golden が、CI のフォントでの再生成と一致しない。CI と同じフォントの Docker で作り直す: scripts/golden-docker.sh --write（変わった図を目で確かめてから examples/out をコミットする）。手元の pnpm golden はフォントが違うので正解にならない。README の「golden（examples/out）の検査と作り直し」を参照"
+          echo "::error title=golden drift::$msg"
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"

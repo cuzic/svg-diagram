@@ -32,3 +32,6 @@ export function textWidth(widthOf: WidthOf, text: string, size: number, weight: 
   for (const atom of splitAtoms(text)) w += widthOf(atom, size, weight, font);
   return w;
 }
+
+/** The characters a person sees (an emoji with its modifiers, or a joined family, is one). */
+export const graphemes = (text: string): string[] => Array.from(new Intl.Segmenter('ja', {granularity: 'grapheme'}).segment(text), x => x.segment);

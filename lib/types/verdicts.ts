@@ -1,4 +1,5 @@
 // Types: rules, verification, fit, budget.
+import type {SourceRef} from '../source-ref.ts';
 import type {LaidOutConnect} from './containers.ts';
 import type {DiagramData, Rect} from './core.ts';
 import type {LaidOutBand, LaidOutDiagram} from './index.ts';
@@ -7,7 +8,7 @@ export type Severity = 'warn' | 'info';
 /** One rule result (rules.ts). `rule` is a key of RULE_DOCS. */
 /** What a machine reads about a finding (`check --format json`): the measured number against the threshold it was judged by, and how to fix it. */
 export interface FindingData {band?: string; measured: number; threshold: number; fix?: string}
-export interface Finding {rule: string; severity: Severity; message: string; data?: FindingData}
+export interface Finding extends Issue {rule: string; severity: Severity; data?: FindingData}
 /** What the lint rules read: the diagram's bands plus (optionally) layout results. */
 export interface LintTarget extends DiagramData {
   laidOut?: LaidOutBand[];
@@ -16,9 +17,12 @@ export interface LintTarget extends DiagramData {
   contentHeight?: number;
   canvasHeight?: number;
 }
+/** One layout problem, with the source references of the parts involved when available. */
+export interface Issue {message: string; loc?: SourceRef; related?: SourceRef[]}
 /** verifyDiagram() result: `problems` fail the build, `warnings` never do. */
 export interface Verdict {
   ok: boolean;
+  issues?: Issue[];
   problems: string[];
   warnings: string[];
   findings: Finding[];
@@ -26,7 +30,8 @@ export interface Verdict {
 /** A checkable rect in verify.ts (id null when the band has none). */
 /** `holds`: ids of anchors drawn inside this rect (an image's marks): a connector that starts on one may cross the rect. `backdrop`: a picture with parts over it, not an obstacle or an overlap partner. */
 /** `life`: when it is on screen, if not always (a bar that another `replaces` shares its place with it). */
-export interface CheckRect extends Rect {id: string | null; label: string; life?: {reveal?: number; until?: number}; holds?: string[]; backdrop?: boolean}
+/** `title`: a group title's ink (ADR 0088): a line across it guides to an elbow, not a loop. */
+export interface CheckRect extends Rect {id: string | null; label: string; loc?: SourceRef; life?: {reveal?: number; until?: number}; holds?: string[]; backdrop?: boolean; title?: true}
 export interface FitReport {
   scale: number;
   effectiveFont: number;
@@ -49,6 +54,8 @@ export interface SlideBudget {
 /** build() result. */
 export interface BuildResult {
   outPath: string;
+  /** The layout used to write the SVG. Non-enumerable. */
+  readonly laidOut: LaidOutDiagram;
   /** The .html written beside the SVG (build(..., {html: true})). */
   htmlPath?: string;
   revealPaths: string[];

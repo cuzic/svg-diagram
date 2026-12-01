@@ -22,7 +22,7 @@ export type Predicate = (band: Band, path: readonly Band[]) => boolean;
 
 const SHOWN = ['reveal', 'until'] as const;
 // The bands whose constructor calls assertNoReveal: they are shown from the start (a row's children carry their own reveal). The rest take one.
-const NO_REVEAL: readonly string[] = ['spacer', 'row', 'grouprow', 'grid', 'legend', 'raw', 'wireframe', 'screens', 'people', 'dots', 'math', 'pyramid', 'curve'];
+const NO_REVEAL: readonly string[] = ['spacer', 'row', 'grouprow', 'grid', 'areas', 'legend', 'raw', 'wireframe', 'screens', 'people', 'dots', 'math', 'pyramid', 'curve'];
 const KEYS: Record<string, readonly string[]> = {
   box: ['tone', 'dashed', 'titleTone', 'bodyTone', 'noteTone', 'iconTone', 'align', ...SHOWN],
   group: ['tone', 'dashed', 'titleTone', ...SHOWN],
@@ -55,7 +55,8 @@ function patched(b: Band, patch: BandPatch): Band {
   if (b.type === 'caption' && b.spans && given.some(([k]) => k === 'bold')) throw new Error(`${what}: this caption has em.* parts, which decide their own weight — bold cannot be changed`);
   if (b.type === 'group' && b.frame === false && given.some(([k]) => k === 'tone' || k === 'dashed')) throw new Error(`${what}: a group({frame: false}) draws no frame, so it takes no tone or dashed`);
   const out = Object.assign(cloneBand(b), Object.fromEntries(given));
-  if (out.type === 'group' && patch.tone !== undefined && patch.dashed === undefined) { // group({tone: 'plain'}) is dashed unless told otherwise
+  // group({tone: 'plain'}) is dashed unless told otherwise; with an unresolved frameStyle the resolver applies the plain default itself (after the style)
+  if (out.type === 'group' && patch.tone !== undefined && patch.dashed === undefined && out.frameStyle === undefined) {
     if (patch.tone === 'plain' && out.dashed === undefined) out.dashed = true;
     else if (patch.tone !== 'plain' && (b as {tone?: string; dashed?: boolean}).tone === 'plain' && (b as {dashed?: boolean}).dashed === true) out.dashed = undefined; // leaving plain takes the derived dash with it
   }
@@ -87,7 +88,7 @@ function rewriteOne(orig: Band, fn: RewriteFn, path: readonly Band[], seen: Seen
   const patch = fn(orig, path);
   let cur = patch ? patched(orig, patch) : orig;
   const inner = [...path, cur]; // the patched band: a rule that reads an ancestor sees what it now is
-  if (cur.type === 'swimlane') {
+  if (cur.type === 'swimlane' && cur.arrange !== 'auto') {
     const steps = rewrite(cur.steps, fn, inner, seen);
     if (steps !== cur.steps) cur = Object.assign(cloneBand(cur), {steps});
   }

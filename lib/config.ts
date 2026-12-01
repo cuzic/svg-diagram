@@ -5,6 +5,7 @@ import path from 'node:path';
 import type {DiagramData} from './types/core.ts';
 import type {Config, FontSpecs} from './types/project.ts';
 import {DEFAULT_LEGEND_LABELS, RULE_DOCS} from './rules.ts';
+import {checkFrameStyles, mergeFrameStyles} from './frame-styles.ts';
 import {checkMinText, checkTones, MIN_FONT_SIZE, mergeTones} from './tokens.ts';
 import {checkToday, resolveToday} from './today.ts';
 import {measureSettingsOf} from './measure-settings.ts';
@@ -35,6 +36,7 @@ export function readConfigFile(f: string): Config {
   if (cfg.today !== undefined) { try { checkToday(cfg.today, '"today"'); } catch (e) { throw new Error(`${f}: ${(e as Error).message}`); } }
   delete cfg._today;
   if (cfg.tones !== undefined) { try { cfg.tones = checkTones(cfg.tones, '"tones"'); } catch (e) { throw new Error(`${f}: ${(e as Error).message}`); } }
+  if (cfg.frameStyles !== undefined) { try { cfg.frameStyles = checkFrameStyles(cfg.frameStyles, '"frameStyles"'); } catch (e) { throw new Error(`${f}: ${(e as Error).message}`); } }
   if (cfg.fonts !== undefined) cfg.fonts = resolveFonts(cfg.fonts, path.dirname(path.resolve(f)));
   return cfg;
 }
@@ -84,7 +86,7 @@ function checkFontFloor(cfg: Config, f: string): void {
 }
 
 // a diagram's own accept / maxWidth / legend / legendLabels win over the project's
-export function applyConfig<D extends Pick<DiagramData, 'today' | 'accept' | 'terms' | 'maxWidth' | 'legend' | 'legendLabels' | 'tones' | 'canvas' | 'keepWords' | 'wrap' | 'measure'>>(d: D, cfg: Config): D {
+export function applyConfig<D extends Pick<DiagramData, 'today' | 'accept' | 'terms' | 'maxWidth' | 'legend' | 'legendLabels' | 'tones' | 'frameStyles' | 'canvas' | 'keepWords' | 'wrap' | 'measure'>>(d: D, cfg: Config): D {
   const floor = cfg.fontFloor ?? MIN_FONT_SIZE;
   if (d.canvas && d.canvas.minText < floor) throw new Error(`canvas: {minText: ${d.canvas.minText}} is below the project's fontFloor (${floor}). Lower "fontFloor" in .svg-diagram.json (10 at the lowest) or raise minText`);
   d.measure ??= measureSettingsOf(cfg); // the diagram measures with its own project's settings, whatever else is loaded meanwhile (ADR 0031 §2)
@@ -96,6 +98,7 @@ export function applyConfig<D extends Pick<DiagramData, 'today' | 'accept' | 'te
   if (d.keepWords === undefined && cfg.keepWords !== undefined) d.keepWords = cfg.keepWords;
   if (d.wrap === undefined && cfg.wrap !== undefined) d.wrap = cfg.wrap;
   d.tones = mergeTones(cfg.tones, d.tones);
+  d.frameStyles = mergeFrameStyles(cfg.frameStyles, d.frameStyles);
   if (cfg.legendLabels) d.legendLabels = {...cfg.legendLabels, ...(d.legendLabels ?? {})};
   return d;
 }

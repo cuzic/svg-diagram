@@ -11,6 +11,7 @@ export const CANVAS_LIMITS = {width: [1280, 3840], height: [360, 2160], minText:
 
 /** All the text of a spec together, in characters. The per-field limits alone would allow a figure that takes seconds to lay out. */
 export const MAX_TOTAL_TEXT = 6000;
+export const MAX_SPEC_PARTS = 4;
 /** Emoji in a whole spec. They cost far more to draw than other characters: a colour glyph is a picture, and a few hundred take many seconds. */
 export const MAX_EMOJI = 30;
 /** The columns a swimlane has room for at the figure's width. */
@@ -58,6 +59,16 @@ export class SpecError extends Error {
   }
 }
 
+/**
+ * A file's JSON without the `$schema` an editor reads (ADR 0071): a spec, a figure file and a deck may start with it, and the checks
+ * never see it. Only a string is taken out: anything else is left for the checks to report as an unknown field, as site.json does.
+ */
+export const withoutSchemaField = (v: unknown): unknown => {
+  if (typeof v !== 'object' || v === null || Array.isArray(v) || typeof (v as Record<string, unknown>)['$schema'] !== 'string') return v;
+  const {$schema: _schema, ...rest} = v as Record<string, unknown>;
+  return rest;
+};
+
 export type Json = Record<string, unknown>;
 export type Check = (part: Json, at: string, issues: SpecIssue[]) => void;
 
@@ -100,15 +111,20 @@ export function checkFlowEnd(ref: unknown, steps: ReadonlySet<string>, path: str
   mustExist(m[1], steps, path, 'step id', issues);
 }
 
-export interface PartDef {
+export interface PartDef<Result = unknown> {
   type: string;
   description: string;
   schema: JsonSchema;
   example: Json;
   check: Check;
-  build: (part: Json, at: string) => unknown;
-  /** The list whose ids become anchors of the whole figure, so they must not repeat between parts. */
-  anchors?: string;
+  build: (part: Json, at: string) => Result;
+  /**
+   * The ids that become anchors of the whole figure, so they must not repeat between parts: the list whose items' ids they are, or a
+   * function that gathers them with their places (a part whose ids are nested, such as board's groups).
+   */
+  anchors?: string | ((part: Json, at: string) => {id: string; path: string}[]);
+  /** Said after a clash of this part's anchors with another part's, when the ids are fixed by the part (so the author cannot rename them). */
+  anchorsHint?: string;
   /** Options the part takes when the spec says `lang: 'en'` and the part does not give them. */
   en?: Json;
   /** English for the words this part puts in the legend (keys as in LEGEND_EN), for `lang: 'en'`. */
@@ -137,11 +153,13 @@ export const PART_EN: Record<string, Json> = {
   quadrant: {sizeLegend: 'Bubble area = size'},
 };
 
-export const treeItem = (levels: number): JsonSchema => object({
+/** `extra` (ADR 0081 D7): more fields of every item, which the mind map gives (`edge` and `tags`, by the levels left: none on the root); it lives in the mind map's file so other parts' bundles do not carry it. Other parts' trees are the same as before. */
+export const treeItem = (levels: number, extra?: (levels: number) => Record<string, JsonSchema>): JsonSchema => object({
   label: text('The text of the node.'),
   sub: text('A second, muted line.'),
   tone: EMPHASIS_TONE,
-  ...(levels > 0 ? {children: list(treeItem(levels - 1), 12)} : {}),
+  ...(extra ? extra(levels) : {}),
+  ...(levels > 0 ? {children: list(treeItem(levels - 1, extra), 12)} : {}),
 }, ['label']);
 export const flowSteps = (min: number, max: number): JsonSchema => list(object({label: text('The step.', 40), sub: text('A second, muted line.', 60), tone: EMPHASIS_TONE}, ['label']), max, min);
 export const pair = (items: JsonSchema, description: string): JsonSchema => ({type: 'array', items, minItems: 2, maxItems: 2, description});

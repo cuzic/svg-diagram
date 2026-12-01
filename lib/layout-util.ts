@@ -2,8 +2,9 @@
 // box padding, icon / step-badge sizes, the row() / grid() width distribution and the group title caption. No text metrics, no state.
 
 import {textWidth} from './atoms.ts';
+import {wrapAtoms, wrapText} from './wrap.ts';
 import type {GroupBand, RowBand, GridBand} from './types/containers.ts';
-import type {DiagramData, Roles, WidthOf, Rect} from './types/core.ts';
+import type {Roles, TextTone, WidthOf, Rect} from './types/core.ts';
 import type {CaptionBand} from './types/text-bands.ts';
 
 /** The chip that names a swimlane boundary: one line of `note` text, 3px above and below. */
@@ -40,6 +41,8 @@ export function stepBadgeGeom(roles: Roles): {r: number; offset: number; indent:
 export const stepIndent = (roles: Roles): number => stepBadgeGeom(roles).indent;
 
 // box({icon}): an SVG icon drawn ICON_SIZE px square at the box's top-left; every text run is pushed right to clear it.
+// group({icon}): a title-sized square left of the title's first line, TITLE_ICON_GAP from the text.
+export const TITLE_ICON_GAP = 6;
 export const ICON_SIZE = 32;
 export const ICON_INDENT = ICON_SIZE + 12;
 export const ICON_H = ICON_SIZE; // the icon is at least this tall, so a one-line box still holds it
@@ -61,11 +64,43 @@ export const CANVAS_MIN_REGION_W = 96;
 export const STAMP_H = 24, STAMP_GAP = 6;
 const STAMP_PAD_X = 6; // the stamp chip and the strip reserved for it under the content
 export const stampChipW = (widthOf: WidthOf, text: string, roles: Roles): number => textWidth(widthOf, text, roles.note, 400) + 2 * STAMP_PAD_X;
+/** The line pitch of a two-line stamp chip (the same 1.4 em as any wrapped text). */
+export const stampLineH = (roles: Roles): number => Math.round(roles.note * LINE_HEIGHT_EM);
+/** What a laid-out stamp carries beyond `stamp` / `stampW`, only when it is not the plain one-line chip (so a fitting stamp is unchanged). */
+export interface StampFit {w: number; h: number; lines?: string[]; over?: {width: number; avail: number; lines: number}}
+/**
+ * The chip for `text` in `avail` px (the frame's width less its 8px margins): one line when it fits (24px high, as ever); else wrapped into as many
+ * lines as it takes, the chip growing one line at a time (`note` is already the smallest text, so it is never shrunk). `over` is set (stamp-too-wide) when
+ * that is more than two lines, or when one unbreakable word is still wider than the chip. The figure is always drawn, every line kept.
+ */
+export function fitStamp(widthOf: WidthOf, text: string, roles: Roles, avail: number): StampFit {
+  const one = stampChipW(widthOf, text, roles);
+  if (one <= avail) return {w: one, h: STAMP_H};
+  const maxWidth = avail - 2 * STAMP_PAD_X;
+  const atomWidth = (a: string) => widthOf(a, roles.note, 400, 'sans');
+  let lines = wrapText(text, {maxWidth, atomWidth, mode: 'phrase'});
+  const lineW = (l: string) => textWidth(widthOf, l, roles.note, 400);
+  let widest = Math.max(...lines.map(lineW)); // measured per wrapped line: the atoms are the text's own
+  if (widest > maxWidth) { // one word wider than the chip (a URL): break it per character, as the wrapper does for a long CJK run
+    lines = wrapAtoms([...text], {maxWidth, atomWidth, mode: 'char'});
+    widest = Math.max(...lines.map(l => [...l].reduce((sum, ch) => sum + atomWidth(ch), 0)));
+  }
+  const h = STAMP_H + (lines.length - 1) * stampLineH(roles);
+  const wide = widest > maxWidth; // a single character wider than the chip: nothing left to break
+  return {w: wide ? avail : widest + 2 * STAMP_PAD_X, h, lines, ...(wide || lines.length > 2 ? {over: {width: widest, avail: maxWidth, lines: lines.length}} : {})};
+}
+/** The verify message for a stamp that needs more than two lines (or has a character wider than its chip). */
+export const stampTooWideMessage = (text: string, avail: number, over: {width: number; avail: number; lines: number}): string =>
+  over.width > over.avail
+    ? `stamp「${text}」の 1 文字が ${Math.ceil(over.width)}px あり、枠(幅 ${Math.round(avail + 16)}px)のチップ(${Math.floor(over.avail)}px)に入らない。stamp を短くするか、枠を広げる(span / flex / width)`
+    : `stamp「${text}」が 2 行に収まらない(折り返すと ${over.lines} 行になる。枠の幅は ${Math.round(avail + 16)}px)。stamp を短くするか、枠を広げる(span / flex / width)`;
 export const LEGEND_SWATCH_W = 36, LEGEND_ITEM_GAP = 28, LEGEND_ROW_H = 24;
 
+/** The ink a group title (and its icon) is drawn in: the written titleTone, else accent for an accent frame, else the text colour. */
+const groupTitleTone = (band: Pick<GroupBand, 'tone' | 'titleTone'>): TextTone => band.titleTone ?? (band.tone === 'accent' ? 'accent' : 'text');
 // group() title is laid out as a left-aligned bold caption inside the frame.
 export function groupTitleBand(band: GroupBand): CaptionBand {
-  return {type: 'caption', text: band.title as string, ...(band.spans?.title ? {spans: {text: band.spans.title}} : {}), align: band.titleAlign ?? 'left', role: 'title', bold: true, tone: band.titleTone ?? (band.tone === 'accent' ? 'accent' : 'text'), mono: false};
+  return {type: 'caption', text: band.title as string, ...(band.spans?.title ? {spans: {text: band.spans.title}} : {}), align: band.titleAlign ?? 'left', role: 'title', bold: true, tone: groupTitleTone(band), mono: false};
 }
 
 type SlotSizing = {span?: number; col?: number};
@@ -81,7 +116,7 @@ export function colSlots(children: SlotSizing[]): {col: number; span: number}[] 
 /** swimlane({fit: 'shrink'}) leaves the lane label / gap sizes alone while every column is at least this wide. */
 export const SWIMLANE_COMFY_COL = 112;
 
-/** The grid the emitter snaps box and group edges to (emit-boxes.ts snap4). */
+/** The grid the emitter snaps box and group edges to (snap4 in emit-common.ts). */
 export const GRID = 4;
 const ceilGrid = (n: number): number => Math.ceil(n / GRID - 1e-9) * GRID;
 const roundGrid = (n: number): number => Math.round(n / GRID) * GRID;
@@ -203,14 +238,7 @@ export function gridChildGeometry(band: GridBand, contentWidth: number) {
   return {xs: grid ? grid.x : Array.from({length: cols}, (_, j) => j * (cellWidth + gap)), ws: grid ? grid.w : new Array<number>(cols).fill(cellWidth)};
 }
 
-/**
- * diagram({sourceLine}) is always the last band: left-aligned, muted, note size, whatever was add()ed and in whatever order.
- * Returns a copy (the input is not changed); without a sourceLine, the input itself.
- */
-/** diagram({showTitle}) puts the title first, drawn like a group's title (bold, left, title size). A copy; without showTitle, the input itself. */
-export function withTitleLine(d: DiagramData): DiagramData {
-  return !d.showTitle || !d.title ? d : {...d, bands: [{type: 'caption', text: d.title, align: 'left', role: 'title', tone: 'text', bold: true, mono: false, titleLine: true}, ...d.bands]};
-}
-export function withSourceLine(d: DiagramData): DiagramData {
-  return d.sourceLine === undefined ? d : {...d, bands: [...d.bands, {type: 'caption', text: d.sourceLine, align: 'left', role: 'note', tone: 'muted', bold: false, mono: false, sourceLine: true}]};
-}
+/** decisionLadder() (ADR 0083 U4): the figure room of a 16:9 slide is about 0.47 to 0.5 of its width, so a figure whose diagram (the band and its 40px margins) is taller than that is drawn by its height:
+ *  a wider figure does not give larger text. The ladder packs its row gaps toward a floor until it is not, and the `ladder-height-bound` finding names what is left. */
+export const LADDER_SLIDE_ASPECT = 0.47;
+export const tooTall = (bandH: number, bandW: number): boolean => bandH + 40 > LADDER_SLIDE_ASPECT * (bandW + 40);

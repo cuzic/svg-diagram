@@ -175,11 +175,15 @@ export interface WrappedRun extends TextRun {
   /** Set only when a `fit` run was drawn smaller than asked: the size it was asked for (`size` is what it is drawn at). */
   shrunkFrom?: number;
 }
+/** A group title's icon (group({icon})): the glyph, where the layout put it (left of the title's first line), and the title's resolved ink. */
+export interface CaptionTitleIcon {name: string; glyph: IconGlyph; x: number; y: number; size: number; tone: TextTone}
 export interface LaidOutCaption extends CaptionBand, Rect, Dimmed {
   wrappedRuns: WrappedRun[];
   tagBox?: Rect;
   /** group() titles only: the rect the title's text really covers (the caption itself spans the whole frame width). */
   inkBox?: Rect;
+  /** group({icon}) titles only: set by layoutGroup, drawn by renderCaption. */
+  titleIcon?: CaptionTitleIcon;
 }
-export interface LaidOutBox extends BoxBand, Rect, Dimmed {/** ADR 0034: the name `data-node` carries on the frame (set by withNodeIds, only when asked for) */ dataNode?: string; wrappedRuns: WrappedRun[]; tagBox?: Rect; stampW?: number; nowrapOverflow?: {value: string; width: number; avail: number; min: number}[]; /** stat() values drawn smaller than their role's size so they fit (ADR 0024). */ statShrunk?: {value: string; from: number; to: number}[]; /** With `step` and a centred / right-aligned title: its first line's width (the badge sits just before it). */ titleW?: number}
-export interface LaidOutBanner extends BannerBand, Rect, Dimmed {wrappedRuns: WrappedRun[]; tagBox?: Rect; stampW?: number}
+export interface LaidOutBox extends BoxBand, Rect, Dimmed {/** ADR 0034: the name `data-node` carries on the frame (set by withNodeIds, only when asked for) */ dataNode?: string; wrappedRuns: WrappedRun[]; tagBox?: Rect; stampW?: number; /** A stamp that did not fit on one line: its lines, the chip's height, and (when even two lines do not fit) the width it needs. */ stampLines?: string[]; stampH?: number; stampOver?: {width: number; avail: number; lines: number}; nowrapOverflow?: {value: string; width: number; avail: number; min: number}[]; /** stat() values drawn smaller than their role's size so they fit (ADR 0024). */ statShrunk?: {value: string; from: number; to: number}[]; /** With `step` and a centred / right-aligned title: its first line's width (the badge sits just before it). */ titleW?: number; /** With `step`: the title does not fit its line beside the badge but would alone, so the badge sits on a line of its own above the title (no indent). */ stepAbove?: boolean}
+export interface LaidOutBanner extends BannerBand, Rect, Dimmed {wrappedRuns: WrappedRun[]; tagBox?: Rect; stampW?: number; /** A stamp that did not fit on one line: its lines, the chip's height, and (when even two lines do not fit) the width it needs. */ stampLines?: string[]; stampH?: number; stampOver?: {width: number; avail: number; lines: number}}

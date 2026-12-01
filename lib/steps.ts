@@ -1,5 +1,5 @@
 import {box} from './dsl/text-bands.ts';
-import {row} from './dsl/containers.ts';
+import {boxRow as row} from './dsl/box-row.ts';
 import {assertBoxTone} from './dsl/shared.ts';
 import type {LoopBack, RowBand} from './types/containers.ts';
 import type {Focus, TagTone} from './types/core.ts';
@@ -57,5 +57,6 @@ export function steps(items: StepItem[], opts: StepsOpts = {}): RowBand {
     const tone = focusTones ? focusTones[i] : hot ? opts.highlightTone ?? 'danger' : it.tone;
     return box({title: it.title, ...(it.body === undefined ? {} : {body: it.body}), ...(it.icon === undefined ? {} : {icon: it.icon}), ...(it.tag === undefined ? {} : {tag: it.tag, ...(it.tagTone ? {tagTone: it.tagTone} : {})}), ...(tone ? {tone} : {}), ...(opts.numbered ? {step: i + 1, ...(opts.stepWord === undefined ? {} : {stepWord: opts.stepWord})} : {})});
   });
+  if (opts.numbered) for (const b of boxes) Object.assign(b, {stepRow: true}); // for layoutRow: the badges of one steps row sit alike
   return row(boxes, {arrows: opts.arrows === false ? 'none' : 'between', ...(opts.gap === undefined ? {} : {gap: opts.gap}), ...(opts.id === undefined ? {} : {id: opts.id}), ...(opts.loopBack === undefined ? {} : {loopBack: opts.loopBack})});
 }

@@ -1,16 +1,20 @@
-// diagram() and the pure passes the renderers share: copying a tree before the passes write into it, and the fit-to-content layout loop.
+// diagram() and the pure preparation the renderers share.
 // Split from render.ts (which reads files and the slide budget) so the browser entry (lib/web.ts) draws a figure without any of that.
 import {mapOf, checkTones, NO_TONES, THEMES, SLIDE_CANVAS, checkMinText} from '../tokens.ts';
 import type {ConnectOpts} from '../types/containers.ts';
 import type {BandInput, Diagram, DiagramData, DiagramOpts, Theme, Medium} from '../types/core.ts';
-import type {LaidOutDiagram} from '../types/index.ts';
 import type {DiagramInput} from '../strict.ts';
 import {applyConnectDefaults, connectBand} from './defaults.ts';
-import {contentBox} from '../layout-metrics.ts';
 import {applyWireframeDefaults} from './wireframe-numbering.ts';
 import {fillAutoToday} from '../today-auto.ts';
-import {walkBands} from '../rules.ts';
+import {walkAnyBands as walkBands} from '../full-definitions.ts';
 import {rewrite} from './rewrite.ts';
+import {captureHere, sourceOf, withSource} from '../source-ref.ts';
+import type {SourceRef} from '../source-ref.ts';
+import {cloneData} from '../clone-data.ts';
+import {sourceCaptureEnabled} from '../source-capture.ts';
+
+export {layoutFitted} from '../layout-fit-width.ts';
 
 // Compile time (lib/strict.ts): the result remembers the anchor ids add() has seen, so a connect() ref to an id
 // that is declared neither in the same add() call (before OR after the connect) nor earlier in a chained
@@ -61,6 +65,7 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
     keepWords: opts.keepWords,
     ...(opts.density === undefined ? {} : {density: opts.density}),
     tones: opts.tones === undefined ? undefined : checkTones(opts.tones, 'diagram({tones})'),
+    frameStyles: opts.frameStyles, // stored raw; a used style is validated at resolve time (lib/frame-styles.ts)
     legend: opts.legend, legendLabels: opts.legendLabels, // legend: 'auto' adds entries for every notation used but not listed
     width: opts.width === 'fit' ? 940 : opts.width ?? canvas?.width ?? 940,
     ...(opts.width === 'fit' ? {fitWidth: true} : {}),
@@ -83,19 +88,27 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
     fill: !!opts.fill, // fit-figure slide: build to the measured width/height, growing fonts to use the slack (see build())
     bands: [],
   };
-  return {
+  return withSource({
     ...d,
-    add(this: Diagram, ...bands: BandInput[]) {
+    add: function add(this: Diagram, ...bands: BandInput[]) {
       let flat = bands.flat();
       if (d.connectDefaults) flat = applyConnectDefaults(flat, d.connectDefaults);
       if (d.wireframeDefaults) flat = applyWireframeDefaults(flat, d.wireframeDefaults);
       for (const rule of [opts.transform ?? []].flat()) flat = rewrite(flat, rule);
+      if (sourceCaptureEnabled()) {
+        let source: SourceRef | undefined;
+        for (const band of walkBands(flat)) {
+          if (sourceOf(band) === undefined) withSource(band, source ??= captureHere(add));
+        }
+      }
       d.bands.push(...flat);
       return this;
     },
-    connect(this: Diagram, from: string, to: string, opts: ConnectOpts = {}) { return this.add(connectBand(from, to, opts)); },
+    connect: function connect(this: Diagram, from: string, to: string, opts: ConnectOpts = {}) {
+      return this.add(withSource(connectBand(from, to, opts), captureHere(connect)));
+    },
     get bands() { return d.bands; },
-  } as Diagram;
+  }, captureHere(diagram)) as Diagram;
 }
 /** What the passes may write into: the bands are copied, so a band shared by two diagrams (or drawn twice) is never changed by a render. */
 export function detachData<D extends DiagramData>(d: D): D {
@@ -103,54 +116,4 @@ export function detachData<D extends DiagramData>(d: D): D {
   // gantt({today: 'auto'}) takes the day the caller gave (never the clock); only then does the day go in the metadata
   if (fillAutoToday(walkBands(out.bands), out.today) && out.source) out.source = {...out.source, today: out.today};
   return out;
-}
-/**
- * A deep copy of plain data: arrays and plain objects (Object.prototype or null prototype) are copied; everything else is
- * shared — a function (a raw() band's draw), a string, a Map / Set / Date / RegExp, a class instance. (structuredClone throws
- * on raw()'s function; copying a class instance by hand breaks private fields and internal slots.) The same object met twice
- * is copied once, so a band placed in two spots stays one band in the copy, and a cycle ends.
- * Known gap: a class instance handed in as plan data (a point of plane({points})) is shared, so a reveal written into it by
- * prepareReveal can still show in another figure. Not copied: non-enumerable properties (the .left / .right / .at handles,
- * withAnchors' anchors) and symbol keys (NUMBERING, GIVEN, RICH) — add() has used them up and nothing downstream reads them.
- */
-function cloneData<T>(v: T, seen = new WeakMap<object, unknown>()): T {
-  if (!v || typeof v !== 'object') return v;
-  if (seen.has(v)) return seen.get(v) as T;
-  if (Array.isArray(v)) {
-    const out: unknown[] = [];
-    seen.set(v, out);
-    for (const x of v) out.push(cloneData(x, seen));
-    return out as T;
-  }
-  const proto = Object.getPrototypeOf(v);
-  if (proto !== Object.prototype && proto !== null) return v;
-  const out = Object.create(proto);
-  seen.set(v, out);
-  for (const [k, x] of Object.entries(v)) out[k] = cloneData(x, seen);
-  return out;
-}
-
-/**
- * The layout, and for diagram({width: 'fit'}) once more at the width the content needs (`d.width` is set to it). The content may re-flow as it
- * narrows, so up to 3 rounds; a round that does not fit is dropped. check and build both come through here, so they judge the same figure.
- */
-export async function layoutFitted(d: DiagramData, layout: () => Promise<LaidOutDiagram>): Promise<LaidOutDiagram> {
-  let laidOut = await layout();
-  for (let i = 0; d.fitWidth && i < 3; i++) {
-    const next = fitWidthOf(laidOut.laidOut, d.pad);
-    if (next === undefined || next >= d.width) break;
-    const before = d.width;
-    d.width = next;
-    const again = await layout();
-    const need = fitWidthOf(again.laidOut, d.pad);
-    if (need !== undefined && need > next) { d.width = before; break; }
-    laidOut = again;
-  }
-  return laidOut;
-}
-
-/** The width a figure needs: its content (titles and legends aside) plus the padding on both sides, on the 4px grid; undefined for no content. */
-function fitWidthOf(bands: LaidOutDiagram['laidOut'], pad: number): number | undefined {
-  const box = contentBox(bands, true);
-  return box ? Math.max(320, Math.ceil((box.w + 2 * pad) / 4) * 4) : undefined;
 }

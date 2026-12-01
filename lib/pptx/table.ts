@@ -1,7 +1,7 @@
 import {PALETTE, colorOf, textColorOf, type ToneEnv} from '../tokens.ts';
-import type {ChartTable, TableCell, TableRule} from '../charts-base.ts';
 import type {Theme} from '../types/core.ts';
-import {resolveBoxStyle} from '../emit-common.ts';
+import {resolveBoxStyle} from '../box-style.ts';
+import type {ChartTable, TableCell, TableRule} from './chart-table.ts';
 import {LINE_HEIGHT_EM} from '../layout-util.ts';
 import type {LaidOutDiagram} from '../types/index.ts';
 import type {LaidOutTable} from '../types/sequence-table-swimlane.ts';
@@ -67,7 +67,7 @@ function ruleXml(tag: string, rule: TableRule | undefined, day: Theme): string {
 }
 
 /**
- * A chart that is a table (harvey, compare, heatmap: charts-base.ts ChartTable), or a swimlane's frame (./swimlane.ts), as a PowerPoint table: each cell's text, fill and rules as
+ * A chart that is a table (harvey, compare, heatmap: ./chart-table.ts), or a Gantt chart's frame (./frame-tables.ts), as a PowerPoint table: each cell's text, fill and rules as
  * the svg draws them. No table style: every cell says its own fill and sides. What the table does not hold (a Harvey ball, a legend) the
  * caller draws over it.
  */

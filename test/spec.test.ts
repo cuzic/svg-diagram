@@ -10,6 +10,8 @@ import {MEMO_LIMIT, currentMeasure, measureAtoms, measureMemoSize} from '../lib/
 import {xmlProblems} from '../lib/xml-check.ts';
 import {installResolveHook} from '../lib/resolve-hook.ts';
 import {CANVAS_LIMITS, MAX_CAUSE_LINKS, MAX_CAUSE_NODES, MAX_EMOJI, MAX_ISSUES, MAX_SWIMLANE_COLS, MAX_TOTAL_TEXT, MAX_TREE_DEPTH, SpecError, capped, cappedMessages, fieldsHolding, layoutIssue, locateMessage, locateVerdict, partCatalog, specSchema, specToDiagram, validateSpec} from '../lib/spec.ts';
+import {MAX_LANES_TO_ORDER} from '../lib/lane-order.ts';
+import {swimlaneAutoExample} from '../lib/spec-parts/swimlane.ts';
 import {MAX_PNG_PIXELS, lintMessages, lintRendering, renderSpec, svgToPng} from '../lib/spec-render.ts';
 import type {Diagram} from '../lib/types/index.ts';
 import {JA_FONTS} from './helpers/text-engine.ts';
@@ -143,6 +145,55 @@ test('a chevron current counts from 1, as its schema says: current k marks the k
     const dsl = diagram({theme: 'blue', title: '例'}).add(pure.chevron(steps, {current: k - 1}));
     assert.equal(await svgOf(specToDiagram(spec({type: 'chevron', steps, current: k}))), await svgOf(dsl as unknown as Diagram), `current: ${k}`);
   }
+});
+
+const chevronSteps = (n: number) => Array.from({length: n}, (_, i) => ({label: `工程${i + 1}`}));
+const chevronIssues = (extra: object, n = 4) => validateSpec(spec({type: 'chevron', steps: chevronSteps(n), ...extra}));
+
+test('a chevron spec takes rows (1-4 or auto) and perRow (1-8); bad values are issues (ADR 0082 D7)', () => {
+  assert.deepEqual(chevronIssues({rows: 'auto'}), []);
+  assert.deepEqual(chevronIssues({rows: 2}), []);
+  assert.deepEqual(chevronIssues({perRow: 2}), []);
+  for (const rows of ['foo', 9, 1.5, 0]) assert.deepEqual(pathsOf(spec({type: 'chevron', steps: chevronSteps(4), rows})), ['parts[0].rows'], `rows: ${String(rows)}`);
+  for (const perRow of [9, 0, 1.5]) assert.deepEqual(pathsOf(spec({type: 'chevron', steps: chevronSteps(4), perRow})), ['parts[0].perRow'], `perRow: ${perRow}`);
+  assert.deepEqual(pathsOf(spec({type: 'chevron', steps: chevronSteps(13)})), ['parts[0].steps']);
+  assert.deepEqual(chevronIssues({rows: 3, current: 12}, 12), [], 'current may reach 12');
+  assert.deepEqual(pathsOf(spec({type: 'chevron', steps: chevronSteps(12), rows: 3, current: 13})), ['parts[0].current']);
+});
+
+test('a chevron spec check table: rows with perRow, vertical with rows/perRow, 9+ steps (ADR 0082 D7)', () => {
+  const at = (extra: object, n: number) => chevronIssues(extra, n);
+  const both = at({rows: 2, perRow: 3}, 4);
+  assert.deepEqual(both.map(i => i.path), ['parts[0].perRow']);
+  assert.match(both[0]!.message, /rows.*perRow|perRow.*rows/);
+  assert.deepEqual(at({rows: 2, perRow: 3}, 10).map(i => i.path), ['parts[0].perRow'], 'n9: both given, no extra 9+ issue');
+  assert.deepEqual(at({direction: 'vertical', rows: 2}, 4).map(i => i.path), ['parts[0].rows']);
+  assert.deepEqual(at({direction: 'vertical', perRow: 2}, 4).map(i => i.path), ['parts[0].perRow']);
+  const v9 = at({direction: 'vertical'}, 9);
+  assert.deepEqual(v9.map(i => i.path), ['parts[0].steps']);
+  assert.match(v9[0]!.message, /vertical chevron takes at most 8/);
+  assert.doesNotMatch(v9[0]!.message, /more than 8 in one row/);
+  for (const extra of [{rows: 2}, {perRow: 2}]) assert.deepEqual(at({direction: 'vertical', ...extra}, 9).map(i => i.message), [v9[0]!.message], 'm2: one steps issue only');
+  assert.deepEqual(at({direction: 'vertical', rows: 2, perRow: 2}, 4).map(i => i.path), ['parts[0].perRow'], 'm1: both given stops further issues');
+  assert.deepEqual(at({direction: 'vertical'}, 8), []);
+  const h9 = at({}, 9);
+  assert.deepEqual(h9.map(i => i.path), ['parts[0].steps']);
+  assert.match(h9[0]!.message, /more than 8 in one row/);
+  assert.doesNotMatch(h9[0]!.message, /vertical/);
+  assert.deepEqual(at({rows: 1}, 9).map(i => i.path), ['parts[0].steps']);
+  assert.deepEqual(at({rows: 2}, 9), []);
+  assert.deepEqual(at({rows: 'auto'}, 9), []);
+  assert.deepEqual(at({perRow: 5}, 9), []);
+});
+
+test('a chevron spec with rows / perRow draws what the DSL draws; 12 steps on 3 rows render', async () => {
+  const steps = chevronSteps(12);
+  for (const opts of [{rows: 3}, {perRow: 4}, {rows: 'auto'}, {rows: 2, current: 5}] as const) {
+    const {current, ...dslOpts} = opts as {rows?: number | 'auto'; current?: number};
+    const dsl = diagram({theme: 'blue', title: '例'}).add(pure.chevron(steps, {...dslOpts, ...(current ? {current: current - 1} : {})}));
+    assert.equal(await svgOf(specToDiagram(spec({type: 'chevron', steps, ...opts}))), await svgOf(dsl as unknown as Diagram), JSON.stringify(opts));
+  }
+  assert.deepEqual(chevronIssues({rows: 3}, 12), []);
 });
 
 test('a swimlane row counts from 1, as its schema says: row 1 is the top sub-row of the lane', async () => {
@@ -336,6 +387,145 @@ test('a swimlane stays within the columns it has room for, and says so before la
   assert.match(validateSpec(lane(steps(12)))[0]?.message ?? '', /same col/);
 });
 
+test('a swimlane with cols: auto draws the same SVG as the DSL, horizontally and vertically', async () => {
+  assert.deepEqual(validateSpec(spec(swimlaneAutoExample)), []);
+  const ex = swimlaneAutoExample as {lanes: unknown; steps: unknown; flows: unknown};
+  for (const dir of [undefined, 'v'] as const) {
+    const part = dir === undefined ? swimlaneAutoExample : {...swimlaneAutoExample, dir};
+    assert.deepEqual(validateSpec(spec(part)), [], `dir ${dir ?? 'h'}`);
+    const dsl = diagram({theme: 'blue', title: '例'}).add(pure.swimlane(ex.lanes as never, ex.steps as never, {cols: 'auto', flows: ex.flows, ...(dir === undefined ? {} : {dir})} as never) as never);
+    assert.equal(await svgOf(specToDiagram(spec(part))), await svgOf(dsl as unknown as Diagram), `dir ${dir ?? 'h'}`);
+  }
+});
+
+test("a swimlane with cols: 'auto' refuses explicit-column fields, and explicit columns refuse a vertical dir", () => {
+  const auto = (extra: Record<string, unknown>, step: Record<string, unknown> = {}, flow: Record<string, unknown> = {}) => spec({type: 'swimlane', cols: 'auto', lanes: [{id: 'a', label: '人'}, {id: 'b', label: '人'}], steps: [{id: 's', lane: 'a', kind: 'start', title: '始', ...step}, {id: 't', lane: 'b', title: '終'}], flows: [{from: 's', to: 't', ...flow}], ...extra});
+  assert.deepEqual(pathsOf(auto({phases: [{label: '段', from: 1, to: 1}]})), ['parts[0].phases']);
+  assert.deepEqual(pathsOf(auto({boundaries: [{after: 'a'}]})), ['parts[0].boundaries']);
+  assert.deepEqual(pathsOf(auto({colGap: 48})), ['parts[0].colGap']);
+  assert.deepEqual(pathsOf(auto({}, {col: 1})), ['parts[0].steps[0].col']);
+  assert.deepEqual(pathsOf(auto({}, {span: 2})), ['parts[0].steps[0].span']);
+  assert.deepEqual(pathsOf(auto({}, {row: 1})), ['parts[0].steps[0].row']);
+  assert.deepEqual(pathsOf(auto({}, {note: '注'})), ['parts[0].steps[0].note']);
+  assert.deepEqual(pathsOf(auto({}, {tag: '札'})), ['parts[0].steps[0].tag']);
+  assert.deepEqual(pathsOf(auto({}, {}, {arrow: 'none'})), ['parts[0].flows[0].arrow']);
+  assert.deepEqual(pathsOf(auto({}, {}, {tone: 'muted'})), ['parts[0].flows[0].tone']);
+  assert.deepEqual(pathsOf(auto({}, {}, {line: 'dotted'})), ['parts[0].flows[0].line']);
+  assert.deepEqual(pathsOf(auto({}, {}, {from: 's:bottom'})), ['parts[0].flows[0].from']);
+  assert.deepEqual(pathsOf(auto({}, {}, {to: 't:top@0.5'})), ['parts[0].flows[0].to']);
+  const timed = (extra: Record<string, unknown>, step: Record<string, unknown> = {}) => spec({type: 'swimlane', lanes: [{id: 'a', label: '人'}], steps: [{id: 's', lane: 'a', title: '手順', ...step}], ...extra});
+  assert.deepEqual(pathsOf(timed({dir: 'v'})), ['parts[0].dir']);
+  assert.deepEqual(pathsOf(spec({type: 'swimlane', cols: 'sideways', lanes: [{id: 'a', label: '人'}], steps: [{id: 's', lane: 'a', title: '手順'}]})), ['parts[0].cols']);
+  assert.deepEqual(validateSpec(timed({dir: 'h'}, {kind: 'task'})), []);
+  assert.deepEqual(validateSpec(auto({dir: 'h'})), []);
+  assert.deepEqual(validateSpec(auto({})), []);
+});
+
+test('a swimlane with explicit columns takes kind (ADR 0089) within the mark keys, and renders', async () => {
+  const lanes = [{id: 'a', label: '顧客'}, {id: 'b', label: '店舗'}];
+  const part = (steps: Record<string, unknown>[], flows: Record<string, unknown>[] = []) => spec({type: 'swimlane', lanes, steps, flows});
+  const ok = [{id: 's', lane: 'a', kind: 'start', title: '注文'}, {id: 'c', lane: 'b', title: '在庫を確認'}, {id: 'g', lane: 'b', kind: 'xor'}, {id: 'e', lane: 'a', kind: 'end', title: '受け取り', col: 4}];
+  const flows = [{from: 's', to: 'c'}, {from: 'c', to: 'g'}, {from: 'g', to: 'e', label: 'あり'}];
+  assert.deepEqual(validateSpec(part(ok, flows)), []);
+  // the spec draws the same SVG as the DSL (the spec counts rows from 1, the DSL from 0), with a row on a mark
+  const rows = [{id: 'x', lane: 'a', title: 'X', col: 1}, {id: 'g', lane: 'a', kind: 'and', col: 2, row: 2}, {id: 'y', lane: 'b', title: 'Y', col: 3}, {id: 'e', lane: 'b', kind: 'end', col: 4, tone: 'danger'}];
+  const rowFlows = [{from: 'x', to: 'g'}, {from: 'g', to: 'y', label: 'L'}, {from: 'y', to: 'e:left@0.5'}];
+  assert.deepEqual(validateSpec(part(rows, rowFlows)), []);
+  const dsl = diagram({theme: 'blue', title: '例'}).add(pure.swimlane(lanes as never, rows.map(s => 'row' in s ? {...s, row: (s.row ?? 1) - 1} : s) as never, {flows: rowFlows} as never) as never);
+  assert.equal(await svgOf(specToDiagram(part(rows, rowFlows))), await svgOf(dsl as unknown as Diagram));
+  assert.deepEqual(pathsOf(part([{lane: 'a', kind: 'start', title: '注文'}])), ['parts[0].steps[0].id']);
+  assert.deepEqual(pathsOf(part([{id: 'g', lane: 'a', kind: 'xor', body: '本文'}])), ['parts[0].steps[0].body']);
+  assert.deepEqual(pathsOf(part([{id: 'g', lane: 'a', kind: 'xor', span: 2}])), ['parts[0].steps[0].span']);
+  assert.deepEqual(pathsOf(part([{id: 'g', lane: 'a', kind: 'xor', note: '注'}])), ['parts[0].steps[0].note']);
+  assert.deepEqual(pathsOf(part([{id: 'g', lane: 'a', kind: 'xor', tag: '札'}])), ['parts[0].steps[0].tag']);
+  assert.deepEqual(pathsOf(part([{id: 't', lane: 'a'}])), ['parts[0].steps[0].title']);
+  assert.deepEqual(pathsOf(part([{id: 't', lane: 'a', kind: 'task'}])), ['parts[0].steps[0].title']);
+  assert.deepEqual(pathsOf(spec({type: 'swimlane', cols: 'auto', lanes, steps: [{id: 's', lane: 'a', kind: 'start', title: '始'}, {id: 't', lane: 'b'}], flows: [{from: 's', to: 't'}]})), ['parts[0].steps[1].title']);
+  const back = [{id: 'x', lane: 'a', title: 'X', col: 3}, {id: 'g', lane: 'a', kind: 'xor', col: 1}, {id: 'y', lane: 'a', title: 'Y', col: 4}];
+  // two ways back into one mark's bottom: only the builder knows (the DSL throws), and it surfaces as an issue
+  assert.deepEqual(pathsOf(part(back, [{from: 'x', to: 'g:bottom'}, {from: 'y', to: 'g:bottom'}])), ['parts[0].steps[1].id']);
+  assert.deepEqual(validateSpec(part(back, [{from: 'x', to: 'g:bottom'}])), []);
+  // not ways back: two forward arrows out of one bottom are drawn, so check() must not refuse them
+  const fwd = [{id: 'g', lane: 'a', kind: 'xor', col: 1}, {id: 'x', lane: 'a', title: 'X', col: 2}, {id: 'y', lane: 'a', title: 'Y', col: 3}];
+  assert.deepEqual(validateSpec(part(fwd, [{from: 'g:bottom', to: 'x'}, {from: 'g:bottom', to: 'y'}])), []);
+  assert.deepEqual(pathsOf(part(ok, [{from: 'c', to: 's'}])), ['parts[0].flows[0].to']);
+  assert.deepEqual(pathsOf(part(ok, [{from: 'e', to: 'c'}])), ['parts[0].flows[0].from']);
+  assert.deepEqual(pathsOf(part(ok, [{from: 'c', to: 'g:left@0.25'}])), ['parts[0].flows[0].to']);
+});
+
+test("a swimlane with cols: 'auto' is not limited to 8 columns: the layers follow the flow", () => {
+  const n = MAX_SWIMLANE_COLS + 4;
+  const steps = Array.from({length: n}, (_, i) => ({id: `s${i}`, lane: 'a', title: '手順'}));
+  const flows = Array.from({length: n - 1}, (_, i) => ({from: `s${i}`, to: `s${i + 1}`}));
+  // validateSpec runs build() too, so a column limit applied to the auto band would fail here
+  assert.deepEqual(validateSpec(spec({type: 'swimlane', cols: 'auto', lanes: [{id: 'a', label: '人'}], steps, flows})), []);
+});
+
+test("a swimlane with cols: 'auto' checks its steps and flows like the bpmn part, at the field", () => {
+  const lanes = [{id: 'c', label: '顧客'}, {id: 's', label: '店舗'}];
+  const steps = [{id: 'st', lane: 'c', kind: 'start', title: '注文'}, {id: 'chk', lane: 's', title: '在庫を確認'}, {id: 'e', lane: 'c', kind: 'end', title: '受け取り'}];
+  const of = (s: unknown, f: unknown) => spec({type: 'swimlane', cols: 'auto', lanes, steps: s, flows: f});
+  assert.deepEqual(validateSpec(of(steps, [{from: 'st', to: 'chk'}, {from: 'chk', to: 'e'}])), []);
+  assert.deepEqual(pathsOf(of([{lane: 'c', kind: 'start', title: '注文'}, steps[1], steps[2]], [{from: 'chk', to: 'e'}])), ['parts[0].steps[0].id']);
+  assert.deepEqual(pathsOf(of(steps, [{from: 'chk', to: 'chk'}])), ['parts[0].flows[0].to']);
+  const endOut = validateSpec(of(steps, [{from: 'e', to: 'chk'}]));
+  assert.deepEqual(endOut.map(i => i.path), ['parts[0].flows[0].from']);
+  assert.match(endOut[0]?.message ?? '', /"e" is an end event/);
+  const startIn = validateSpec(of(steps, [{from: 'chk', to: 'st'}]));
+  assert.deepEqual(startIn.map(i => i.path), ['parts[0].flows[0].to']);
+  assert.match(startIn[0]?.message ?? '', /"st" is a start event/);
+});
+
+test("a swimlane with cols: 'auto' takes at most 8 lanes; explicit columns still take 12", () => {
+  const lanes = (n: number) => Array.from({length: n}, (_, i) => ({id: `l${i}`, label: '担当'}));
+  const auto = (n: number) => spec({type: 'swimlane', cols: 'auto', lanes: lanes(n), steps: [{id: 's', lane: 'l0', title: '手順'}]});
+  assert.deepEqual(validateSpec(auto(MAX_LANES_TO_ORDER)), []);
+  assert.deepEqual(pathsOf(auto(MAX_LANES_TO_ORDER + 1)), ['parts[0].lanes']);
+  assert.deepEqual(validateSpec(spec({type: 'swimlane', lanes: lanes(12), steps: [{id: 's', lane: 'l0', title: '手順'}]})), []);
+});
+
+test("a swimlane with cols: 'auto' lends its step ids to the figure: a second part cannot reuse one", () => {
+  const clash = validateSpec(spec(swimlaneAutoExample, {type: 'flowchart', nodes: [{id: 'chk', label: '確認'}, {id: 'z', label: '終'}], edges: []}));
+  assert.equal(clash.length, 1);
+  assert.equal(clash[0]?.path, 'parts[1].nodes[0].id');
+  assert.match(clash[0]?.message ?? '', /"chk" is already used in parts\[0\]/);
+});
+
+test("a swimlane with cols: 'auto' and fit: 'shrink' draws a process too wide to fit plain", async () => {
+  const lanes = [{id: 'c', label: '顧客'}, {id: 's', label: '店舗'}];
+  const steps: {id: string; lane: string; kind?: string; title: string}[] = [
+    {id: 's0', lane: 'c', kind: 'start', title: '注文'},
+    {id: 's1', lane: 's', title: '在庫を確認する'},
+    {id: 's2', lane: 's', title: '発送する'},
+    {id: 's3', lane: 's', title: '送り状を発行する'},
+    {id: 's4', lane: 's', title: '完了を通知する'},
+    {id: 's5', lane: 'c', kind: 'end', title: '受け取り'},
+  ];
+  const flows = [{from: 's0', to: 's1'}, {from: 's1', to: 's2'}, {from: 's2', to: 's3'}, {from: 's3', to: 's4'}, {from: 's4', to: 's5'}];
+  const part = {type: 'swimlane', cols: 'auto', lanes, steps, flows};
+  const plain = await renderSpec(spec(part));
+  assert.equal(plain.ok, false);
+  assert.match(plain.issues[0]?.message ?? '', /fit: 'shrink'/);
+  const nodes = steps.map(s => ({id: s.id, lane: s.lane, ...(s.kind === undefined ? {} : {kind: s.kind}), label: s.title}));
+  assert.equal((await renderSpec(spec({type: 'bpmn', lanes, nodes, flows}))).ok, true);
+  const fitted = {...part, fit: 'shrink'};
+  assert.deepEqual(validateSpec(spec(fitted)), []);
+  assert.equal((await renderSpec(spec(fitted))).ok, true);
+  const dsl = diagram({theme: 'blue', title: '例'}).add(pure.swimlane(lanes as never, steps as never, {cols: 'auto', flows, fit: 'shrink'} as never) as never);
+  assert.equal(await svgOf(specToDiagram(spec(fitted))), await svgOf(dsl as unknown as Diagram));
+  assert.deepEqual(pathsOf(spec({...fitted, dir: 'v'})), ['parts[0].fit']);
+  assert.deepEqual(pathsOf(spec({...part, fit: 'grow'})), ['parts[0].fit']);
+});
+
+test("a swimlane with explicit columns takes fit: 'shrink', and dir: 'v' without cols reports only dir", async () => {
+  const lanes = [{id: 'c', label: '顧客'}, {id: 's', label: '店舗'}];
+  const steps = [{id: 'a', lane: 'c', title: '問い合わせる'}, {id: 'b', lane: 's', title: '見積もりを出す', col: 2}];
+  const fitted = spec({type: 'swimlane', lanes, steps, flows: [{from: 'a', to: 'b'}], fit: 'shrink'});
+  assert.deepEqual(validateSpec(fitted), []);
+  assert.equal((await renderSpec(fitted)).ok, true);
+  assert.deepEqual(pathsOf(spec({type: 'swimlane', dir: 'v', fit: 'shrink', lanes, steps})), ['parts[0].dir']);
+});
+
 test('boundaries are checked against the lane order, at the boundary', () => {
   const lane = (boundaries: unknown[]) => spec({type: 'swimlane', lanes: [{id: 'a', label: '一'}, {id: 'b', label: '二'}, {id: 'c', label: '三'}], steps: [{id: 's', lane: 'a', title: '手順'}], boundaries});
   assert.deepEqual(pathsOf(lane([{between: ['a', 'c']}])), ['parts[0].boundaries[0].between']);
@@ -519,10 +709,14 @@ test('the spec entry reaches no node: module, directly or through what it import
 });
 
 // A new builder must be decided on: add it to lib/spec.ts, or say here that specs do not have it yet.
-const IN_NO_SPEC_YET = new Set(['analyzeCausalLoops', 'analyzeCriticalPath', 'arrowDiagram', 'banner', 'barplot', 'box', 'bracket', 'branch', 'callout', 'canvas', 'caption', 'catplot', 'cell', 'clustermap', 'connect', 'curve', 'diagram', 'displot', 'dots', 'ecdfplot', 'emblem', 'facet', 'fillScaleLimit', 'grid', 'group', 'hero', 'hist2d', 'histplot', 'iconRow', 'isIsNotTests', 'isType', 'jointplot', 'kde2d', 'kdeplot', 'legend', 'node', 'pairplot', 'people', 'plane', 'pointplot', 'raw', 'regplot', 'residplot', 'rewrite', 'row', 'rugplot', 'screens', 'spacer', 'stat', 'stateMatrix', 'stateRow', 'stripplot', 'styled', 'swarmplot', 'tally', 'transitionUnits', 'violinplot', 'when', 'wireframe', 'within', 'wordart', 'xbarR']);
+const IN_NO_SPEC_YET = new Set(['analyzeCausalLoops', 'analyzeCriticalPath', 'arrowDiagram', 'banner', 'barplot', 'bracket', 'branch', 'callout', 'canvas', 'catplot', 'cell', 'chat', 'clustermap', 'comic', 'curve', 'diagram', 'displot', 'dots', 'ecdfplot', 'emblem', 'facet', 'fillScaleLimit', 'grid', 'hero', 'hist2d', 'histplot', 'iconRow', 'isIsNotTests', 'isType', 'jointplot', 'kde2d', 'kdeplot', 'legend', 'node', 'pairplot', 'people', 'plane', 'pointplot', 'raw', 'regplot', 'residplot', 'rewrite', 'row', 'rugplot', 'screens', 'spacer', 'speechBubble', 'stat', 'stateMatrix', 'stateRow', 'stripplot', 'styled', 'swarmplot', 'tally', 'transitionUnits', 'violinplot', 'when', 'wireframe', 'within', 'wordart', 'xbarR']);
+/** Builders a spec reaches through a part of another name: board's nodes and links (ADR 0069 D4). */
+const THROUGH_A_PART: Readonly<Record<string, string>> = {areas: 'board', box: 'board', group: 'board', caption: 'board', connect: 'board'};
 
 test('every builder is either in the spec or listed as not in it yet', () => {
-  const inSpec = new Set(partCatalog().map(p => p.type));
+  const types = new Set(partCatalog().map(p => p.type));
+  for (const [b, part] of Object.entries(THROUGH_A_PART)) assert.ok(types.has(part), `${b} is reached through ${part}`);
+  const inSpec = new Set([...types, ...Object.keys(THROUGH_A_PART)]);
   const builders = Object.entries(pure).filter(([, v]) => typeof v === 'function').map(([k]) => k);
   assert.deepEqual(builders.filter(b => !inSpec.has(b) && !IN_NO_SPEC_YET.has(b)), [], 'decide these in lib/spec.ts or IN_NO_SPEC_YET');
   assert.deepEqual([...inSpec].filter(t => IN_NO_SPEC_YET.has(t)), []);

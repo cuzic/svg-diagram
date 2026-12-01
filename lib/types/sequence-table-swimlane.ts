@@ -2,6 +2,7 @@
 import type {IconGlyph} from '../icon-store.ts';
 import type {IconName} from '../icons.ts';
 import type {Align, Arrow, Bend, Dimmed, LineStyle, Rect, RevealOpts, RcaInfo, ScopeOpts, TextTone, FocusOpts} from './core.ts';
+import type {BpmnFlow, BpmnNode} from './diagrams.ts';
 import type {BoxBand, BoxOpts, BoxTone, LaidOutBox} from './text-bands.ts';
 
 export interface SequenceActor {
@@ -143,10 +144,16 @@ export interface SwimlaneLane {
   /** `svg-diagram check` never suggests moving this lane. */
   fixed?: boolean;
 }
+/** What a step of a `cols: 'auto'` figure is: 'task' (default) | 'start' / 'end' event | 'xor' exclusive, 'and' parallel, 'or' inclusive gateway. */
+export type SwimlaneStepKind = 'task' | 'start' | 'end' | 'xor' | 'and' | 'or';
+/** Where the title of an event (below / above / left / right of the circle) or a gateway (a corner of the diamond) sits. */
+type SwimlaneMarkLabel = 'below' | 'above' | 'left' | 'right' | 'above-right' | 'above-left' | 'below-right' | 'below-left';
 /** A step: any box() field, plus the lane it sits in. Columns are time; `row` stacks overlapping work of one lane. */
 export interface SwimlaneStep extends BoxOpts {
   lane: string;
   row?: number;
+  /** 'task' (default) draws the step as a box. A start / end event or a gateway (any other kind) is drawn as a circle / diamond in its cell, on explicit columns too (ADR 0089); it takes `id` / `lane` / `kind` / `title` / `col` / `row` / `tone` / `reveal` / `until` only. */
+  kind?: SwimlaneStepKind;
 }
 export interface SwimlaneFlow {
   /** Step id, or 'id:side[@t]'. */
@@ -177,17 +184,28 @@ export interface SwimlaneOpts extends RevealOpts, ScopeOpts, FocusOpts {
   fit?: 'shrink';
   /** 'auto': put the lanes in the order that makes the hand-offs shortest (the sum of the distances between the lanes each of `flows` joins). A lane with `fixed: true` keeps its place; a tie keeps the order given. Default: the order given. Up to 8 lanes. */
   laneOrder?: 'auto';
+  /** 'auto': the columns follow the flow (tasks, events and gateways joined by flows) instead of explicit time columns. Steps then take `id` / `lane` / `kind` / `title` / `body` / `icon` / `iconTone` / `tone` only, and flows stay in the band with `from` / `to` / `label` / `line` only. Without it the columns are explicit time. */
+  cols?: 'auto';
+  /** 'v' needs `cols: 'auto'`: the lanes are columns and the flow runs down (default 'h': the lanes are rows and the flow runs right). A vertical figure takes its column width from the lanes, so it has no `fit`. */
+  dir?: 'h' | 'v';
   id?: string;
 }
 /** A step after swimlane() placed it in a column. */
 export interface SwimlaneStepBand extends BoxBand {
   lane: string;
+  /** ADR 0089: an event / gateway step on explicit columns (drawn as a circle / diamond in its cell, not as a box). */
+  kind?: SwimlaneStepKind;
+  /** ADR 0089: where an event / gateway's title goes, decided by swimlane() from the flows (default: an event's below, a gateway's above-right). */
+  markLabel?: SwimlaneMarkLabel;
   row?: number;
   col: number;
   span: number;
 }
-export interface SwimlaneBand {
+export interface SwimlaneTimedBand {
   type: 'swimlane';
+  arrange?: undefined;
+  /** ADR 0089: the sides of an event / gateway ('id:side') that two or more arrows still share (set by swimlane(); the check warns). */
+  sharedEnds?: string[];
   lanes: SwimlaneLane[];
   steps: SwimlaneStepBand[];
   /** Number of columns used. */
@@ -195,6 +213,11 @@ export interface SwimlaneBand {
   phases?: SwimlanePhase[];
   /** As placed by swimlane(): the lane each line sits below. */
   boundaries?: {after: string; label?: string}[];
+  /** As placed by swimlane(): the flows that run back under the boxes of a row. The swimlane's layout works out the depth and the label place of each (`underFlows`; `underNeed`: the room (px) each such row needs below its boxes) and hands them to the connects that follow; the labels keep clear of the other flows (`otherFlows`). */
+  /** Each way back under the boxes of one row (its connect band follows the swimlane): `group` is 'lane|row', `off` how far below the row's lowest box the line runs; `moveLabel`: the chip may slide along the line to clear other flows. */
+  underFlows?: {from: string; to: string; label?: string; group: string; off: number; moveLabel: boolean}[];
+  otherFlows?: {from: string; to: string; label?: string}[];
+  underNeed?: {lane: string; row: number; need: number}[];
   labelW?: number | 'fit';
   colGap?: number;
   fit?: 'shrink';
@@ -202,6 +225,25 @@ export interface SwimlaneBand {
   reveal?: number;
   until?: number;
 }
+/** A node of a `cols: 'auto'` figure: the shape of a bpmn node, without a band `type`. */
+export type SwimlaneAutoNode = BpmnNode;
+/** A flow of a `cols: 'auto'` figure: from / to, an optional label, solid or dashed. */
+export type SwimlaneAutoFlow = BpmnFlow;
+/** A swimlane figure whose columns follow the flow (`cols: 'auto'`): the auto engine lays it out and the placed figure keeps the `bpmn` laid-out shape. It holds `nodes`, not `steps`, so the walkers that follow nested bands skip its content like a bpmn figure's. */
+export interface SwimlaneAutoBand extends RevealOpts, ScopeOpts {
+  type: 'swimlane';
+  arrange: 'auto';
+  lanes: SwimlaneLane[];
+  nodes: SwimlaneAutoNode[];
+  flows: SwimlaneAutoFlow[];
+  focused?: string[];
+  dir?: 'v';
+  fit?: 'shrink';
+  id?: string;
+  /** Set when built through the deprecated `bpmn()` alias: the figure is described and counted like a bpmn figure. */
+  via?: 'bpmn';
+}
+export type SwimlaneBand = SwimlaneTimedBand | SwimlaneAutoBand;
 /** The swimlane frame (lane backgrounds, labels, phases); its steps follow as separate LaidOutStep bands. */
 export interface LaidOutLane {
   y: number; h: number;
@@ -211,6 +253,8 @@ export interface LaidOutLane {
   /** Tallest step of this lane. */
   maxStep: number;
   blockTop: number;
+  /** Top of each row of steps, from `blockTop` (rows can have different gaps below them). */
+  rowTops?: number[];
 }
 export interface LaidOutPhase {x: number; w: number; lines: string[]}
 export interface LaidOutSwimlane extends Rect {
