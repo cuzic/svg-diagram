@@ -49,12 +49,12 @@ test('C2 without a label: the straight connect becomes an elbow and passes', asy
   assert.match(svg, /d="M[\d.]+,[\d.]+( L[\d.]+,[\d.]+){3}"/, 'one 4-point elbow path is drawn');
 });
 
-test('C2 with a label: the line switches but the label still errors, with the auto note (U5 moves it)', async () => {
+test('C2 with a label: the line switches and U5 slides the label clear', async () => {
   const {laidOut, verdict} = await checkDiagram(c2('UDP'));
   const c = conn(laidOut, 'b:right');
   assert.equal(c.autoRoute, 'elbow');
   assert.equal(c.route, 'elbow');
-  assert.ok(verdict.problems.some(p => /label "UDP" overlaps "group title/.test(p) && p.includes(' （見出しを避けるため自動で折れ線にした）')), verdict.problems.join(' / '));
+  assert.deepEqual(verdict.problems, []);
 });
 
 test('a switched line whose label lands on its own end keeps the auto note (m1, n2)', async () => {
