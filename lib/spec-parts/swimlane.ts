@@ -9,7 +9,7 @@ export function defineSwimlanePart<Result extends readonly {type: string; cols?:
   return {
     type: 'swimlane',
     anchors: 'steps',
-    description: 'A swimlane: who does what over time. Lanes are the actors, columns are time. A step without `col` goes in the column after the step written before it, in any lane, so give `col` to line steps up; at most 8 columns. A flow back to an earlier step of the same lane, to `id:bottom` or past a step in between, runs under the steps of that lane (the lane grows to hold them; `bend`, `bendOffset` or a start side other than bottom keeps the elbow). A label on a flow needs room: it fits on a flow that crosses both a lane and a column, but rarely between two touching steps. `cols: \'auto\'` draws a business process instead: the columns follow the flows, a step takes `kind` (task, a start / end event, xor / and / or gateway) with `title` / `body`, and a flow stays in the band (`from` / `to` / `label` / `line` only; `col` / `span` / `row`, `phases`, `boundaries` and `colGap` do not apply). `dir: \'v\'` (needs `cols: \'auto\'`) draws the lanes as columns with the flow running down. `fit: \'shrink\'` narrows a figure that is wider than its band until it fits (not with `dir: \'v\'`).',
+    description: 'A swimlane: who does what over time. Lanes are the actors, columns are time. A step without `col` goes in the column after the step written before it, in any lane, so give `col` to line steps up; at most 8 columns. A flow back to an earlier step of the same lane, to `id:bottom` or past a step in between, runs under the steps of that lane (the lane grows to hold them; `bend`, `bendOffset` or a start side other than bottom keeps the elbow). A label on a flow needs room: it fits on a flow that crosses both a lane and a column, but rarely between two touching steps. `cols: \'auto\'` draws a business process instead: the columns follow the flows, a step takes `kind` (task, a start / end event, xor / and / or gateway) with `title` / `body`, and a flow stays in the band (`from` / `to` / `label` / `line` only; `col` / `span` / `row`, `phases`, `boundaries` and `colGap` do not apply). `dir: \'v\'` (needs `cols: \'auto\'`) draws the lanes as columns with the flow running down. `fit: \'shrink\'` narrows a figure that is wider than its band until it fits (not with `dir: \'v\'`). With explicit columns `kind` works too: an event is a circle and a gateway a diamond in its cell (id / lane / kind / title / col / row / tone only; no span, body, note or tag; nothing flows into a start or out of an end).',
     schema: object({
       type: {const: 'swimlane'},
       lanes: list(object({
@@ -20,7 +20,7 @@ export function defineSwimlanePart<Result extends readonly {type: string; cols?:
       steps: list(object({
         id: id('Needed to be the end of a flow.'),
         lane: id('A lane id.'),
-        kind: {...oneOf('task', 'start', 'end', 'xor', 'and', 'or'), description: 'task (default), a start / end event, or a gateway: xor (exclusive), and (parallel), or (inclusive). A kind other than task needs cols: \'auto\'.'},
+        kind: {...oneOf('task', 'start', 'end', 'xor', 'and', 'or'), description: 'task (default), a start / end event, or a gateway: xor (exclusive), and (parallel), or (inclusive). Also with explicit columns: a circle / diamond in the cell (then only id / lane / kind / title / col / row / tone; id is needed, title is optional).'},
         title: text('The text of the step.'),
         body: text('A second, smaller text.'),
         note: text('A small note.'),
@@ -29,7 +29,7 @@ export function defineSwimlanePart<Result extends readonly {type: string; cols?:
         col: count('The column, from 1.', MAX_SWIMLANE_COLS),
         span: count('How many columns it covers.', MAX_SWIMLANE_COLS),
         row: count('Stacks overlapping work in one lane, from 1.', 8),
-      }, ['lane', 'title']), 50, 1),
+      }, ['lane']), 50, 1),
       flows: list(object({
         from: id("A step id, or 'id:side' (left, right, top, bottom, center)."),
         to: id("A step id, or 'id:side'."),
@@ -65,8 +65,13 @@ export function defineSwimlanePart<Result extends readonly {type: string; cols?:
             if (s[key] !== undefined) issues.push({path: `${at}.steps[${i}].${key}`, message: `needs explicit columns; drop ${key} or drop cols: 'auto'`});
           }
         } else if (s['kind'] !== undefined && s['kind'] !== 'task') {
-          issues.push({path: `${at}.steps[${i}].kind`, message: `"${String(s['kind'])}" needs cols: 'auto' (drop kind for explicit columns)`});
+          // ADR 0089: an event / gateway on explicit columns takes id, lane, kind, title, col, row, tone only
+          if (s['id'] === undefined) issues.push({path: `${at}.steps[${i}].id`, message: `is required on a ${String(s['kind'])} event/gateway (a flow names its steps by id)`});
+          for (const key of ['body', 'span', 'note', 'tag']) {
+            if (s[key] !== undefined) issues.push({path: `${at}.steps[${i}].${key}`, message: `is not drawn on a ${String(s['kind'])} event/gateway (it takes id, lane, kind, title, col, row, tone only)`});
+          }
         }
+        if (!auto && (s['kind'] === undefined || s['kind'] === 'task') && s['title'] === undefined) issues.push({path: `${at}.steps[${i}].title`, message: `is required on a task (an event/gateway may go without)`});
       });
       items(part, 'phases').forEach((p, i) => {
         if ((p['from'] as number) > (p['to'] as number)) issues.push({path: `${at}.phases[${i}].to`, message: `must not be before from (${String(p['from'])})`});
@@ -75,6 +80,15 @@ export function defineSwimlanePart<Result extends readonly {type: string; cols?:
       items(part, 'flows').forEach((f, i) => {
         checkFlowEnd(f['from'], steps, `${at}.flows[${i}].from`, issues);
         checkFlowEnd(f['to'], steps, `${at}.flows[${i}].to`, issues);
+        if (!auto) {
+          const end = (r: unknown): string => String(r).split(/[:@]/)[0] ?? '';
+          if (kinds.get(end(f['to'])) === 'start') issues.push({path: `${at}.flows[${i}].to`, message: `"${end(f['to'])}" is a start event: nothing flows into it`});
+          if (kinds.get(end(f['from'])) === 'end') issues.push({path: `${at}.flows[${i}].from`, message: `"${end(f['from'])}" is an end event: nothing flows out of it`});
+          for (const e of ['from', 'to']) {
+            const r = String(f[e]), pos = r.split('@')[1], k = kinds.get(end(r));
+            if (pos !== undefined && k !== undefined && k !== 'task' && Number(pos) !== 0.5) issues.push({path: `${at}.flows[${i}].${e}`, message: `"${r}" is on an event/gateway: only @0.5 (it is met at the middle of a side)`});
+          }
+        }
         if (auto) {
           for (const key of ['arrow', 'tone']) {
             if (f[key] !== undefined) issues.push({path: `${at}.flows[${i}].${key}`, message: `needs explicit columns (with cols: 'auto' a flow takes from, to, label, line only)`});

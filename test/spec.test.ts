@@ -398,7 +398,7 @@ test('a swimlane with cols: auto draws the same SVG as the DSL, horizontally and
   }
 });
 
-test("a swimlane with cols: 'auto' refuses explicit-column fields, and explicit columns refuse kind and a vertical dir", () => {
+test("a swimlane with cols: 'auto' refuses explicit-column fields, and explicit columns refuse a vertical dir", () => {
   const auto = (extra: Record<string, unknown>, step: Record<string, unknown> = {}, flow: Record<string, unknown> = {}) => spec({type: 'swimlane', cols: 'auto', lanes: [{id: 'a', label: '人'}, {id: 'b', label: '人'}], steps: [{id: 's', lane: 'a', kind: 'start', title: '始', ...step}, {id: 't', lane: 'b', title: '終'}], flows: [{from: 's', to: 't', ...flow}], ...extra});
   assert.deepEqual(pathsOf(auto({phases: [{label: '段', from: 1, to: 1}]})), ['parts[0].phases']);
   assert.deepEqual(pathsOf(auto({boundaries: [{after: 'a'}]})), ['parts[0].boundaries']);
@@ -414,12 +414,27 @@ test("a swimlane with cols: 'auto' refuses explicit-column fields, and explicit 
   assert.deepEqual(pathsOf(auto({}, {}, {from: 's:bottom'})), ['parts[0].flows[0].from']);
   assert.deepEqual(pathsOf(auto({}, {}, {to: 't:top@0.5'})), ['parts[0].flows[0].to']);
   const timed = (extra: Record<string, unknown>, step: Record<string, unknown> = {}) => spec({type: 'swimlane', lanes: [{id: 'a', label: '人'}], steps: [{id: 's', lane: 'a', title: '手順', ...step}], ...extra});
-  assert.deepEqual(pathsOf(timed({}, {kind: 'xor'})), ['parts[0].steps[0].kind']);
   assert.deepEqual(pathsOf(timed({dir: 'v'})), ['parts[0].dir']);
   assert.deepEqual(pathsOf(spec({type: 'swimlane', cols: 'sideways', lanes: [{id: 'a', label: '人'}], steps: [{id: 's', lane: 'a', title: '手順'}]})), ['parts[0].cols']);
   assert.deepEqual(validateSpec(timed({dir: 'h'}, {kind: 'task'})), []);
   assert.deepEqual(validateSpec(auto({dir: 'h'})), []);
   assert.deepEqual(validateSpec(auto({})), []);
+});
+
+test('a swimlane with explicit columns takes kind (ADR 0089) within the mark keys, and renders', async () => {
+  const lanes = [{id: 'a', label: '顧客'}, {id: 'b', label: '店舗'}];
+  const part = (steps: Record<string, unknown>[], flows: Record<string, unknown>[] = []) => spec({type: 'swimlane', lanes, steps, flows});
+  const ok = [{id: 's', lane: 'a', kind: 'start', title: '注文'}, {id: 'c', lane: 'b', title: '在庫を確認'}, {id: 'g', lane: 'b', kind: 'xor'}, {id: 'e', lane: 'a', kind: 'end', title: '受け取り', col: 4}];
+  const flows = [{from: 's', to: 'c'}, {from: 'c', to: 'g'}, {from: 'g', to: 'e', label: 'あり'}];
+  assert.deepEqual(validateSpec(part(ok, flows)), []);
+  assert.match(await svgOf(specToDiagram(part(ok, flows))), /<svg/);
+  assert.deepEqual(pathsOf(part([{lane: 'a', kind: 'start', title: '注文'}])), ['parts[0].steps[0].id']);
+  assert.deepEqual(pathsOf(part([{id: 'g', lane: 'a', kind: 'xor', body: '本文'}])), ['parts[0].steps[0].body']);
+  assert.deepEqual(pathsOf(part([{id: 'g', lane: 'a', kind: 'xor', span: 2}])), ['parts[0].steps[0].span']);
+  assert.deepEqual(pathsOf(part([{id: 't', lane: 'a'}])), ['parts[0].steps[0].title']);
+  assert.deepEqual(pathsOf(part(ok, [{from: 'c', to: 's'}])), ['parts[0].flows[0].to']);
+  assert.deepEqual(pathsOf(part(ok, [{from: 'e', to: 'c'}])), ['parts[0].flows[0].from']);
+  assert.deepEqual(pathsOf(part(ok, [{from: 'c', to: 'g:left@0.25'}])), ['parts[0].flows[0].to']);
 });
 
 test("a swimlane with cols: 'auto' is not limited to 8 columns: the layers follow the flow", () => {
