@@ -21,11 +21,11 @@ export interface Ctx {
    * How a band (or part of one) is drawn on its own as a picture, for what a native table leaves to shapes drawn over it: the slide
    * hands it in, so an adapter does not import the SVG renderer. Without it such an adapter returns undefined (the band falls back).
    */
-  overlay?: {
+  overlay: {
     picture(band: LaidOutBand, index: number): {picture: Picture; rect: Rect};
     /** Converts a picture's SVG to shapes (null: it cannot). */
-    shapes?: typeof svgShapesXml;
-  };
+    shapes: typeof svgShapesXml | undefined;
+  } | undefined;
 }
 export type BandXml<B> = (band: B, ctx: Ctx, index: number) => string;
 export type PptxAdapter<B> = (band: B, ctx: Ctx, index: number) => string | undefined;

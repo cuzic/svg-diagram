@@ -77,7 +77,7 @@ function bandsXml(ctx: Ctx, from: number, to: number, bandXml: BandXml<LaidOutBa
 export function planSlideWith(ld: LaidOutDiagram, fonts: Fonts, bandXml: BandXml<LaidOutBand>, {title = '', desc = '', stage, spans = {}, overlay}: {title?: string; desc?: string; stage?: number; spans?: PptxSpans; overlay?: Ctx['overlay']} = {}): SlidePlan {
   let last = 1;
   // the tone overrides are resolved here, from the diagram itself: the native shapes draw them as the svg does (ADR 0031 §2)
-  const ctx: Ctx = {ld, tones: strokeEnvDefOf(ld.bands)?.strokeEnv?.(ld.tones, ld.bands) ?? toneEnv(ld.tones), fonts, stage, next: () => ++last, glue: new Map(), pictures: [], count: new Map(), ...(overlay ? {overlay} : {})};
+  const ctx: Ctx = {ld, tones: strokeEnvDefOf(ld.bands)?.strokeEnv?.(ld.tones, ld.bands) ?? toneEnv(ld.tones), fonts, stage, next: () => ++last, glue: new Map(), pictures: [], count: new Map(), overlay};
   const shapes = bandsXml(ctx, 0, ld.laidOut.length, bandXml, spans);
   const lines = ld.connects.map(c => connectXml(c, ctx)); // after the shapes, so they sit on top as in the svg
   const labels = ld.connects.map(c => labelXml(c, ctx));

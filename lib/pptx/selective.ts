@@ -50,7 +50,7 @@ export function planPreparedPptx({placed, stage, emit}: Prepared, opts: Selectiv
     });
   }, {title: opts.title, stage, spans: opts.spans, overlay: {
     picture: (item, index) => bandPicture(ld, item, index, figure => emit(opts.svgShapes ? withParts(figure) : figure, true)),
-    ...(opts.svgShapes ? {shapes: opts.svgShapes} : {}),
+    shapes: opts.svgShapes,
   }});
   return {plan, fallbacks, width: ld.width, height: ld.canvasHeight, native: laidOut.length - plan.pictures.length};
 }
