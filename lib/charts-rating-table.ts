@@ -2,7 +2,7 @@
 // a note beside it behind a dashed line. A band says what a rating looks like (`RatingLook`); everything else is here.
 import {partStep} from './parts.ts';
 import {must} from './must.ts';
-import {Canvas, fail} from './charts-base.ts';
+import {Canvas, fail, putAt} from './charts-base.ts';
 import type {ChartGeom, LaidOutChartPart} from './charts-base.ts';
 
 /** A rated cell (the note is drawn only in a ruled table), or null for a cell that is not rated (drawn as a dash). A null rating (compare() only) is a note with no mark: no rating, no dashed line, the note across the whole cell. */
@@ -68,12 +68,12 @@ export function layoutRatingTable<T>(t: RatingTable<T>, look: RatingLook<T>, g: 
 
   if (t.ruled) c.rect(g.x, g.y, g.w, headH, {fill: 'accent', op: 0.1});
   // highlighted columns are boxed under everything else
-  c.putAt('under', () => t.cols.forEach((k, j) => { if (highlight.includes(k)) c.rect(r1(left + j * colW + 2), g.y, r1(colW - 4), r1(bodyB - g.y), {fill: 'accent', op: 0.08, stroke: 'accent', sw: 2}); }));
+  putAt(c, 'under', () => t.cols.forEach((k, j) => { if (highlight.includes(k)) c.rect(r1(left + j * colW + 2), g.y, r1(colW - 4), r1(bodyB - g.y), {fill: 'accent', op: 0.08, stroke: 'accent', sw: 2}); }));
   // ADR 0054: the column heads are a part, a row (its name, its ratings, notes and the rule under it) another
   c.withPart(partStep('columns', 0, ''), () => {
     if (corner.length) c.lines(corner, g.x + inset, headBase(corner.length), 'start', 'muted');
     t.cols.forEach((k, j) => { const hd = must(heads[j]); c.lines(hd, left + (j + 0.5) * colW, headBase(hd.length), 'middle', 'text', {bold: boldHead(k)}); });
-    if (badge !== undefined) c.putAt('over', () => t.cols.forEach((k, j) => {
+    if (badge !== undefined) putAt(c, 'over', () => t.cols.forEach((k, j) => {
       if (!highlight.includes(k)) return;
       const w = c.tw(badge, true) + 16;
       if (w > colW - 16) fail(who, 'highlightLabel が列の幅に入らない。短くする');
@@ -91,7 +91,7 @@ export function layoutRatingTable<T>(t: RatingTable<T>, look: RatingLook<T>, g: 
     must(t.cells[i]).forEach((cell, j) => {
       const cx = left + (j + 0.5) * colW;
       if (cell === null) { c.text('—', cx, c.mid(cy), 'middle', 'muted', {of: key}); return; }
-      const rating = (rated: T, x: number) => look.marks ? look.draw(c, x, cy, rated, key) : c.putAt('over', () => look.draw(c, x, cy, rated, key));
+      const rating = (rated: T, x: number) => look.marks ? look.draw(c, x, cy, rated, key) : putAt(c, 'over', () => look.draw(c, x, cy, rated, key));
       if (!t.ruled) { rating(cell.rating, cx); return; }
       const x = left + j * colW, note = must(must(notes[i])[j]);
       if (cell.rating === null) { c.lines(note, x + 8, centred(cy, note.length), 'start', 'text', {of: key}); return; }
@@ -103,7 +103,6 @@ export function layoutRatingTable<T>(t: RatingTable<T>, look: RatingLook<T>, g: 
     c.line(g.x, y, g.x + g.w, y, {stroke: i === t.rows.length - 1 ? 'text' : 'border'});
   }));
   if (t.ruled) t.cols.forEach((_k, j) => c.line(left + j * colW, g.y, left + j * colW, bodyB, {stroke: 'border'}));
-  c.tableSrc = ['rating', t as RatingTable<unknown>, [g.x, g.y, g.w, S], ratingW, !!look.marks, rowW, headH0, rowH, corner, heads, names, notes];
-  if (look.foot) c.putAt('over', () => look.foot?.draw(c, bodyB));
-  return c.done();
+  if (look.foot) putAt(c, 'over', () => look.foot?.draw(c, bodyB));
+  return {...c.done(), tableSrc: ['rating', t as RatingTable<unknown>, [g.x, g.y, g.w, S], ratingW, !!look.marks, rowW, headH0, rowH, corner, heads, names, notes]};
 }

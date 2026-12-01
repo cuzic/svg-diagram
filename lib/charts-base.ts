@@ -124,8 +124,6 @@ export class Canvas {
   readonly items: ChartItem[] = [];
   /** The part the items drawn now belong to (withPart), outside in, joined by `/`. */
   private part: string | undefined;
-  /** The chart as a table (place marks what of the drawing the table does not hold). */
-  tableSrc: ChartTableSource | undefined;
   readonly boxes: ChartBox[] = [];
   readonly solids: ChartSolid[] = [];
   readonly segs: ChartSeg[] = [];
@@ -158,12 +156,6 @@ export class Canvas {
    */
   partsByOf(byOf: ReadonlyMap<string, string>): void {
     for (const it of this.items) if (it.part === undefined && typeof it.of === 'string') { const p = byOf.get(it.of); if (p) it.part = p; }
-  }
-  /** Draws what a chart that is a table does not hold (see ChartItem.at): the items get `at`. */
-  putAt(at: 'over' | 'under', draw: () => void): void {
-    const n = this.items.length;
-    draw();
-    for (const it of this.items.slice(n)) it.at = at;
   }
   /** Draws one entry of the chart's legend: its sample and name are a part inside the legend's (ADR 0054). */
   legendEntry<T>(i: number, label: string, draw: () => T): T { return this.withPart(LEGEND, () => this.withPart(partStep('entry', i, label), draw)); }
@@ -226,8 +218,15 @@ export class Canvas {
   }
   lineH(): number { return Math.round(this.size * 1.25); }
   done(): LaidOutChartPart {
-    return {items: this.items, boxes: this.boxes, solids: this.solids, segs: this.segs, anchors: this.anchors, ...(this.edges.length ? {edges: this.edges} : {}), omitted: this.omitted, ...(this.tableSrc ? {tableSrc: this.tableSrc} : {}), h: this.h};
+    return {items: this.items, boxes: this.boxes, solids: this.solids, segs: this.segs, anchors: this.anchors, ...(this.edges.length ? {edges: this.edges} : {}), omitted: this.omitted, h: this.h};
   }
+}
+
+/** Draws what a chart that is a table does not hold (see ChartItem.at): the items `draw` adds get `at`. (A function, not a method: charts that are no table do not carry it.) */
+export function putAt(c: Canvas, at: 'over' | 'under', draw: () => void): void {
+  const n = c.items.length;
+  draw();
+  for (const it of c.items.slice(n)) it.at = at;
 }
 
 /** The label size of a chart: its role's size. */

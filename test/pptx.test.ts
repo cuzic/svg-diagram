@@ -557,6 +557,6 @@ test('the table adapters leave a band to the picture fallback when the slide can
   assert.equal(ganttPptx({type: 'gantt'} as never, ctx, 0), undefined);
   assert.equal(overXml({} as never, ctx, 0, 'marks'), undefined);
   assert.equal(bandAnchor({x: 0, y: 0, w: 1, h: 1} as never, ctx), '');
-  assert.match(bandAnchor({id: 'a', x: 0, y: 0, w: 1, h: 1}, ctx), /name="anchor-a"/);
+  assert.match(bandAnchor({id: 'a', x: 0, y: 0, w: 1, h: 1} as never, ctx), /name="anchor-a"/);
   assert.equal(bandName(ctx, 'chart'), 'chart'); assert.equal(bandName(ctx, 'chart'), 'chart 2');
 });
