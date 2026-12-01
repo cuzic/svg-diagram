@@ -3,11 +3,14 @@
 // whose legs clear every rect wins, and the line is recorded with autoRoute: 'elbow'. A written bend: 'auto'
 // whose path crosses a title is re-picked the same way (R2). Anything else is left for the checks.
 import type {BandDef} from './band-def.ts';
-import {across, connectSegmentHits, elbowPoints, endCells, labelRects, pathSegments, placeElbowLabel, sideOf} from './connect-geometry.ts';
+import {must} from './must.ts';
+import {across, connectSegmentHits, elbowLabelAt, elbowPoints, endCells, labelRects, pathSegments, placeElbowLabel, sideOf, straightLabelPoint} from './connect-geometry.ts';
+import {hidesArrow, labelCover} from './connect-rules.ts';
 import {CONNECT_LABEL_SIZE} from './tokens.ts';
 import type {LaidOutConnect} from './types/containers.ts';
 import type {Bend, Point, Rect, Roles} from './types/core.ts';
 import type {LaidOutBand} from './types/index.ts';
+import {rectOverlap} from './verify-base.ts';
 import type {CheckRect} from './types/verdicts.ts';
 
 // rect a strictly contains rect b (same 0.5px margins as within() in verify-connect-geometry.ts).
@@ -68,8 +71,10 @@ function labelWidthOf(c: LaidOutConnect): number | undefined {
 function relabelled(c: LaidOutConnect, points: Point[], roles: Roles, ends: {from: Rect; to: Rect}): Pick<LaidOutConnect, 'labelX' | 'labelY' | 'labelBox' | 'chipBox'> {
   const lw = labelWidthOf(c);
   if (lw === undefined) return {labelX: c.labelX, labelY: c.labelY, labelBox: c.labelBox, chipBox: c.chipBox};
-  // mirrors resolveConnect: a 4-point elbow rides placeElbowLabel, a 3-point one too, anything shorter the labelAt formula
-  const at = points.length === 4 || points.length === 3
+  // mirrors resolveConnect: a written labelAt on a 4-point elbow rides the path share (ADR 0088 U5); any other elbow rides placeElbowLabel (ADR 0089 D4-6: a 3-point L reads labelAt as the diagonal spot); anything shorter the straight formula
+  const at = c.written?.labelAt && points.length === 4
+    ? elbowLabelAt(points, c.labelAt, c.chip, lw, roles)
+    : points.length === 4 || points.length === 3
     ? placeElbowLabel(c.chip, points, lw, ends, c.labelAt, roles.connectLabel ?? CONNECT_LABEL_SIZE)
     : {labelX: Math.round(c.from.x + (c.to.x - c.from.x) * (c.labelAt ?? 0.5)), labelY: Math.round(c.from.y + (c.to.y - c.from.y) * (c.labelAt ?? 0.5) + (c.chip ? 5 : -6))};
   const {labelBox, chipBox} = labelRects(lw, roles, c.chip, at.labelX, at.labelY);
@@ -96,10 +101,65 @@ function repickAuto(c: LaidOutConnect, rects: CheckRect[], roles: Roles, ends: {
   return null;
 }
 
+/** Spots along a line to try for a failing label, nearest the middle first (same distance: the from side first). */
+const SHIFT_TS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9];
+
+/** D3 trigger: the label the layout left fails check (its box hits a solid rect, own ends included). */
+export function labelFails(c: LaidOutConnect, rects: CheckRect[]): boolean {
+  if (c.label === undefined || !c.labelBox) return false;
+  return rects.some(r => rectOverlap(c.labelBox as Rect, r) !== null);
+}
+
+function placedIfClear(c: LaidOutConnect, labelX: number, labelY: number, lw: number, roles: Roles, rects: CheckRect[]): Pick<LaidOutConnect, 'labelX' | 'labelY' | 'labelBox' | 'chipBox'> | null {
+  const {labelBox, chipBox} = labelRects(lw, roles, c.chip, labelX, labelY);
+  if (rects.some(r => rectOverlap(labelBox, r) !== null)) return null;
+  const cover = labelCover({points: c.points, labelBox, chipBox});
+  if (cover && hidesArrow(cover)) return null;
+  return {labelX, labelY, labelBox, chipBox};
+}
+
+/**
+ * D3: slide a failing label along the line to the first tried spot that clears every rect without hiding
+ * the arrow. Null keeps the current spot. Written labelAt, annots, loops and chips on elbows never move.
+ */
+export function shiftLabel(c: LaidOutConnect, rects: CheckRect[], roles: Roles): LaidOutConnect | null {
+  if (c.label === undefined || !c.labelBox || c.written?.labelAt || c.annot) return null;
+  if (!labelFails(c, rects)) return null;
+  const lw = labelWidthOf(c);
+  if (lw === undefined) return null;
+  if (c.route === 'straight') {
+    for (const t of SHIFT_TS) {
+      const at = straightLabelPoint(c.from, c.to, t, c.chip, lw, roles);
+      const placed = placedIfClear(c, at.labelX, at.labelY, lw, roles, rects);
+      if (placed) return {...c, ...placed, labelAt: t};
+    }
+    return null;
+  }
+  if (c.route !== 'elbow' || c.chip) return null;
+  const segs: {p0: Point; p1: Point; len: number; before: number}[] = [];
+  let run = 0;
+  for (let i = 0; i + 1 < c.points.length; i++) {
+    const p0 = must(c.points[i]), p1 = must(c.points[i + 1]);
+    const len = Math.abs(p1.x - p0.x) + Math.abs(p1.y - p0.y);
+    segs.push({p0, p1, len, before: run});
+    run += len;
+  }
+  if (run <= 0) return null;
+  const legs = segs.filter(s => s.p0.y === s.p1.y).sort((a, b) => b.len - a.len);
+  for (const leg of legs) {
+    for (const t of SHIFT_TS) {
+      const x = leg.p0.x + (leg.p1.x - leg.p0.x) * t;
+      const placed = placedIfClear(c, Math.round(x), Math.round(leg.p0.y - 6), lw, roles, rects);
+      if (placed) return {...c, ...placed, labelAt: (leg.before + t * leg.len) / run};
+    }
+  }
+  return null;
+}
+
 /**
  * Run after layout (once, on the final geometry), before verify: straight title-crossers become elbows (D2),
- * erroring bend-autos are re-picked (R2). Only figures that error today can change: anything already clear
- * keeps its path, and a switch only lands on legs clear of every rect.
+ * erroring bend-autos are re-picked (R2), failing labels slide along the line (D3). Only figures that error
+ * today can change: anything already clear keeps its path and its label spot.
  */
 export function retouchConnects(
   connects: readonly LaidOutConnect[],
@@ -116,17 +176,17 @@ export function retouchConnects(
   // like the check (verify-core.ts), a backdrop picture is not an obstacle: legs may cross it
   const solid = rects.filter(r => !r.backdrop);
   return connects.map(c => {
+    let out = c;
     if (canAutoElbow(c, solid)) {
       const bends: Bend[] = ['end', 'start', 0.5, 0.25, 0.75];
       const gap = gapBend(c, solid, frames);
       if (gap !== undefined) bends.push(gap);
       for (const bend of bends) {
         const switched = tryBend(c, bend, solid, roles, endsOf(c, solid), true);
-        if (switched) return switched;
+        if (switched) { out = switched; break; }
       }
-      return c;
-    }
-    return repickAuto(c, solid, roles, endsOf(c, solid)) ?? c;
+    } else out = repickAuto(c, solid, roles, endsOf(c, solid)) ?? c;
+    return shiftLabel(out, solid, roles) ?? out;
   });
 }
 

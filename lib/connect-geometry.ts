@@ -77,6 +77,47 @@ export function routePoints(band: Pick<ConnectBand, 'route' | 'bend' | 'bendOffs
 // The path's ink as a list of thin segment rects rather than one bounding
 // box — a loop-under/elbow path's bbox would cover empty space that other
 // boxes legitimately occupy.
+/** A label anchor on a line point: plain labels ride above it, chips on it; `beside` (a plain label on a vertical line) puts it to the right. */
+function labelAnchor(x: number, y: number, beside: boolean, chip: boolean, labelWidth: number, roles: Roles): {labelX: number; labelY: number} {
+  if (beside) return {labelX: Math.round(x + labelWidth / 2 + 8), labelY: Math.round(y + (roles.connectLabel ?? CONNECT_LABEL_SIZE) / 2 - 2)};
+  return {labelX: Math.round(x), labelY: Math.round(y + (chip ? 5 : -6))};
+}
+
+/** The label anchor for a straight connect at t (resolveConnect's formula, shared with the U5 shift search): plain labels ride above the point, chips on it; a plain label on a vertical line sits beside it. */
+export function straightLabelPoint(from: Point, to: Point, t: number, chip: boolean, labelWidth: number, roles: Roles): {labelX: number; labelY: number} {
+  const beside = !chip && Math.round(from.x) === Math.round(to.x);
+  return labelAnchor(beside ? from.x : from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, beside, chip, labelWidth, roles);
+}
+
+/** The point at share f of a polyline's length (past either end reads the endpoint). */
+export function pathPointAt(points: readonly Point[], f: number): {x: number; y: number; vertical: boolean} {
+  let total = 0;
+  const lens: number[] = [];
+  for (let i = 0; i + 1 < points.length; i++) {
+    const p = must(points[i]), q = must(points[i + 1]);
+    const len = Math.abs(q.x - p.x) + Math.abs(q.y - p.y); // elbow legs are axis-aligned
+    lens.push(len);
+    total += len;
+  }
+  let rest = total * f;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const len = must(lens[i]);
+    if (rest <= len) {
+      const p = must(points[i]), q = must(points[i + 1]), t = len === 0 ? 0 : rest / len;
+      return {x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, vertical: p.x === q.x && p.y !== q.y};
+    }
+    rest -= len;
+  }
+  const last = must(points[points.length - 1]);
+  return {x: last.x, y: last.y, vertical: false};
+}
+
+/** The label anchor at share f of an elbow's path length (a written labelAt, ADR 0088 U5): plain labels ride above the point, chips on it; on a vertical leg a plain label sits beside it, as on a vertical straight. */
+export function elbowLabelAt(points: readonly Point[], f: number, chip: boolean, labelWidth: number, roles: Roles): {labelX: number; labelY: number} {
+  const at = pathPointAt(points, f);
+  return labelAnchor(at.x, at.y, !chip && at.vertical, chip, labelWidth, roles);
+}
+
 /**
  * Where an elbow's label sits, shared by resolveConnect and the retouch pass (ADR 0088 D2).
  * 4 points: the middle of the first leg (the middle, horizontal leg for a vertical-first elbow); a chip goes to the first spot on the longest leg where the pill touches neither endpoint box.

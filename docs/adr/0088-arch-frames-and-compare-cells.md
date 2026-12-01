@@ -1,6 +1,6 @@
 # ADR 0088: 構成図の枠の見出し（アイコン・枠の色）、高さの違う箱をつなぐ線とそのラベル、比較表の説明だけのセル・推奨の列・行数、同じに見える凡例
 
-- 状態: 承認（Accepted。2026-11-30。Opus レビュー round 1 の M1〜M9・m1〜m8 を反映済み（持ち主の方針: 設計のレビューは 1 回、仮承認して試しの実装へ）。Q1〜Q11 は持ち主がすべて推奨どおりに決定。Q12 は持ち主の答えで、実装は herdr-cocla で立てる muse code のセッションが行う。U1 → U9 の順で実装する。U1（#519）・U2（#520）・U3（#521）は実装済み。U4 は実装中（本ブランチ。PR #523 でレビュー指摘対応中））
+- 状態: 承認（Accepted。2026-11-30。Opus レビュー round 1 の M1〜M9・m1〜m8 を反映済み（持ち主の方針: 設計のレビューは 1 回、仮承認して試しの実装へ）。Q1〜Q11 は持ち主がすべて推奨どおりに決定。Q12 は持ち主の答えで、実装は herdr-cocla で立てる muse code のセッションが行う。U1 → U9 の順で実装する。U1（#519）・U2（#520）・U3（#521）・U4（#523）・U6（#522）・U7（#524）は実装済み。U8（#526）・U9（#525）も実装済み。U5 は本 PR（#527））
 - 日付: 2026-11-30
 - 基点: `origin/main`（2a1a63d8。PR #516 まで）
 - 関連: ADR 0014（`group({valign})`、行が枠を伸ばすときの中身の位置）、ADR 0069（D1 ラベルの要る間隔 `labelRoom`、D2 `connect({via})`、D4 spec の `board`）、ADR 0080（tree shaking、Q22 `./browser` の予算）、ADR 0027 / 0054（PPTX。箱のアイコンはまだ描かない）、ADR 0071（JSON Schema）、ADR 0085（デッキの図の小さな文字の警告）、ADR 0087（直近の `./browser` の上限の引き上げ）
@@ -447,6 +447,21 @@ U8（A3 の行上限 20）を実装して、設計と実際のコードが違っ
 2. **README と skills は変えない**。どちらも比較表の行上限を書いていない（`12` の言及はレーダー軸・脚注など無関係な所だけ）ので、足す所がない。
 3. **予算は不変**（Q11）。`12` → `20` は束ねると同じバイト数で、`./browser` は 1,119,149、`Vite: Spec catalog: harvey` は 99,196、`Vite: Spec catalog: compare` は 99,827 のまま。上げた上限はない。
 4. **20 行の配置は健全**。10 行で h=370、20 行で h=710 と線形に伸び、`--strict` で findings なし。`highlight` の札も 20 行で描かれる。自動の分割と `maxRows` は作らない（D6 どおり）。
+
+## 実装との差（U5）
+
+U5（D3 のラベルずらし。C4 と C2 ラベルつき、書いた `labelAt` の折れ線対応、R5）を実装して、設計と実際のコードが違った所。
+
+1. **R5: `t` の 9 刻みで足りる**。依頼の形の作り話の図 10 通り（C4 の行で、すき間 32〜80px、ラベル `X` / `UDP` / `HTTPS` / `UDP payload checksum` / `HTTPS flow rate`）で、9 刻み・0.05 刻み・0.025 刻みの成否がすべて一致した。ずらせない例はずらせないまま（刻みを細かくしても通らない。ラベルがすき間より広く、空きがないのが理由）。刻みは設計のまま変えない。
+2. **置き場所**：ずらしは U4 と同じ手直しの段で、経路の決定の後に置く（`retouchConnects` の中で `shiftLabel` を呼ぶ。`core.ts` と帯の定義には触らないので、connect のない bundle に増分は入らない）。書いた `labelAt` の折れ線対応は配置（`resolveConnect`）でやる：`written.labelAt` のある 4 点折れ線だけ経路長の割合で置き、ほかは今どおり。切り替え・選び直しで置き直すとき（`relabelled`）も書いた `labelAt` を尊重する（U4 では無視して最初の区間に置いていた）。
+3. **共有の切り出し**：直線の `t` の置き方（縦線の横置きつき）を `straightLabelPoint` に、経路長の割合の歩きを `pathPointAt` に、書いた `labelAt` の置き方を `elbowLabelAt` に切り出して `lib/connect-geometry.ts` に置いた。配置の直線分岐は `straightLabelPoint` を呼ぶだけに直した（振る舞いは同じ。golden で確かめる）。縦の区間に落ちた書いた `labelAt` は横に置く（直線の縦線と同じ置き方）。
+4. **対象の絞り**：設計の「書いた `labelAt`・loop・折れ線の chip を除く」に加え、bracket / callout もずらさない（callout のラベルは線の上にない泡なので `t` で動かせない。bracket も保守的に外す）。fan・plumb・via は誤りのときだけずらす（形は変えないので害はない）。上下の直線も縦の置き方のまま `t` でずらす。
+5. **`hidesArrow` の注意**：横の直線の素のラベルは線の上にあるので線を覆わない（`cover.share` は 0）。`hidesArrow` の検査が効くのは chip・斜めの線・折れ線の置き方で、候補の判定には一律に入れてある。
+6. **U1 の文言の対応**：誤りが直った 3 つの U1 テスト（`test/adr0088-u1-messages.test.ts`。`labelAt` 案内・`id:side@t`・via の widen 案内）は書いた `labelAt` 版に直した（案内文自体は同じ）。C2 ラベルつきの U4 テスト（`test/connect-auto-elbow.test.ts`）は「切り替えて通り」に直した。つまり**受け入れ条件「既存のテストは変えずに通る」の例外**が 4 本ある（U5 で誤りでなくなったのが理由で、中身は同じ検査を書いた `labelAt` 版・切り替え版にしたもの）。
+7. **予算**（重複を削ってから測り直し。持ち主が 2026-12-01 に「まず削り、次に上げる」と決めた）：直線とずらしの共通の置き方（`labelAnchor`）・`relabelled` の分岐の重なり・`pathPointAt` の `hypot` を削った（振る舞いは同じ。約 -220 バイト）。それでも `./browser` は 1,134,636（main は 1,132,385、差 +2,251）で、上限 1,132,544 を超えるので、1,135,104 に上げた（実測を 512 バイトに切り上げ）。部品ごとは `check-package-bundles` の全 462 行を測り、main は超える行が 0、本 PR は 29 行が超えた。超えた行だけ、実測を 512 バイトに切り上げて上げた（Spec catalog の board・steps・versus・swimlane、Composer Versus、Selected steps spec（Vite のみ）、Connect、bracket・callout・branch、Row loop-back、`.`・`./render`・`./markdown`・`./remark` の Node 描画）。main との差は esbuild で +2,251〜2,261、Vite で +3,243〜3,246（Node 描画は +2,301〜2,306）で、4 KB を超える行はない。見込みの +0.4〜0.8 KB は外した。
+8. **golden は変わらない**。main を merge した最終版で `sg docker -c 'scripts/golden-docker.sh'` を回し、207 例すべて最新（差分 0）。`resolveConnect` の直線の枝を `straightLabelPoint` にしても、`examples/` に差は出ない。
+9. **書いた `labelAt` の意味は 4 点の折れ線だけ経路長の割合（B1 の決め）**。main の ADR 0089 D4-6 は 3 点の L 字に `placeElbowLabel(…, labelAt, size)` を使い、そこでの `labelAt` は「対角線上の点が線の上にあるときだけ効く」。そこで、経路長の割合（`elbowLabelAt`）は `written.labelAt` があり、かつ**ちょうど 4 点**の折れ線だけに使い、3 点の L 字は書いた `labelAt` があっても ADR 0089 D4-6 のままにした（`resolveConnect` と、切り替え・選び直しで置き直す `relabelled` の両方）。直線は `straightLabelPoint`。これで U4 が作り直した L 字（`bend: 'end'` / `'start'`）や `connect({route: 'elbow', bend: 1, labelAt})` の置き方が main と変わらない。
+10. **M2：ずらし済みの案内**。書いていない `labelAt` の直線・素の折れ線は、U5 が線に沿って試し終えている。それでも端のすき間が足りているのに重なるときは、U1 の案内を「`labelAt` で動かせ」ではなく「線に沿って全部試したが空きがない。ラベルを短くするか、ぶつかっている物を動かす」にした（書いた `labelAt`・注釈・chip の折れ線は、ずらしの対象外なので従来の案内のまま）。
 
 ## 実装との差（U9）
 
