@@ -886,6 +886,25 @@ swimlane(
 - **`bpmn()` からの移行**: 引数の型は同じだが、戻り値の型は `BpmnBand` ではなく `swimlane` の自動図の帯（`SwimlaneAutoBand` と id の宣言・ハンドル・アンカー）に変わった。生の `{type: 'bpmn'}` のデータ（JSON で読んだ図など）は描けず、`bpmn()` か `swimlane({cols: 'auto'})` で作り直す直し方を書いて throw する。
 - **数え方と説明**: `bpmn()` の別名で書いた図は、1 図 1 話（`one-story`）に数えず、読み上げの説明（`<desc>`）も出さない（別名の出力が 1 バイトも変わらないため）。`swimlane({cols: 'auto'})` で書いた図は数え、「レーン: …。手順: …」の説明を出す。
 
+### 列を自分で決める図にイベントとゲートウェイを置く（`swimlane` の明示列 + `kind`）
+
+```ts
+swimlane(
+  [{id: 'cust', label: '顧客'}, {id: 'shop', label: '店舗'}, {id: 'ware', label: '倉庫'}],
+  [{id: 's', lane: 'cust', kind: 'start', title: '注文'}, {id: 'chk', lane: 'shop', title: '在庫を確認'},
+   {id: 'g', lane: 'shop', kind: 'xor', title: '在庫'}, {id: 'ship', lane: 'ware', title: '出荷する'},
+   {id: 'sorry', lane: 'shop', title: '欠品を連絡', col: 4}, {id: 'e', lane: 'cust', kind: 'end', title: '受け取り', col: 5}],
+  {phases: [{label: '受付', from: 1, to: 3}, {label: '対応', from: 4, to: 5}],
+   flows: [{from: 's', to: 'chk'}, {from: 'chk', to: 'g'}, {from: 'g', to: 'ship', label: 'あり'},
+           {from: 'g', to: 'sorry', label: 'なし'}, {from: 'ship', to: 'e'}, {from: 'sorry', to: 'e'}]},
+)
+```
+
+- `cols: 'auto'` を付けなければ、列は `col`（付けなければ前の手順の次の列）で自分で決める。そのまま `kind` を書くと、円（開始・終了）やひし形（`xor` / `and` / `or`）がセルに入る。`phases`・`boundaries`・`span`・箱の手順との混在もそのまま使える。
+- 記号の手順に書ける項目は `id`（必須）/ `lane` / `kind` / `title`（省略可）/ `col` / `row` / `tone` だけ（DSL では `reveal` / `until` も）。`body` / `span` / `note` / `tag` などを書くと throw する（JSON spec は `check` の issue）。開始へ入る矢印・終了から出る矢印、記号の端の `@0.5` 以外の位置もエラー。
+- 矢印の辺は DSL が選ぶ（ゲートウェイの分岐は上下の頂点から、合流は遠いレーンの矢印が頂点へ）。記号の 1 つの辺に矢印が 2 本以上着いて重なると `check` が `swimlane-shared-end` の warn を出す。`'id:side'` で別の辺を書くか、列・行を変える。
+- JSON spec / MCP の部品 `swimlane` でも同じ: `{type: 'swimlane', lanes, steps: [{id: 's', lane: 'cust', kind: 'start', title: '注文'}, …], flows}`（`cols` を書かない）。ChatGPT / Copilot のプラグインは、core を更新するまでは今の版のまま動く。例は `examples/swimlane-kind-explicit.ts`。
+
 ### 自動配置の図の共通の注意（`tree` / `mindmap` / `stateDiagram` / `causeTree` / `cloud` / `gantt` / `classDiagram` / `swimlane`（`cols: 'auto'`） / `bpmn` / `relationDiagram` / `pdpc` / `arrowDiagram`）
 
 - 図の中の節（`id` を付けたもの）は、`connect()` の端点になり、`reveal` では図と一緒に出る。ただし spotlight は図ごと（図の `id`）で、節の `id` を指すと、そう書いて止まる。

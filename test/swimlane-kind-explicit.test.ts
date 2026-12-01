@@ -366,7 +366,7 @@ test('swimlane-shared-end: sides that still carry two ends are reported with the
   // r9: the author's bend keeps g -> x on the right vertex, where the same-lane flow g -> y also leaves
   const r9 = await checkDiagram(fig3([{id: 'g', lane: 'a', kind: 'xor', title: 'Q'}, {id: 'x', lane: 'c', title: 'X', col: 3}, {id: 'y', lane: 'a', title: 'Y', col: 3}], [{from: 'g', to: 'x', bend: 0.3}, {from: 'g', to: 'y'}]));
   assert.equal(rule(r9.verdict).length, 1);
-  assert.match(rule(r9.verdict)[0]!, /記号 "g" の right の辺に矢印が 2 本以上/);
+  assert.match(rule(r9.verdict)[0]!, /記号 "g" の 右（right）の辺に矢印が 2 本以上/);
   // r17: more flows than vertices
   const L = ['a', 'b', 'c', 'd', 'e'].map(id => ({id, label: `Lane ${id}`}));
   const steps = [{id: 's', lane: 'c', kind: 'start', title: 'Go'}, {id: 's2', lane: 'c', kind: 'start', title: 'Also', row: 1, col: 1}, {id: 'g', lane: 'c', kind: 'xor', title: 'Pick', col: 2},
