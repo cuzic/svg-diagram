@@ -442,8 +442,12 @@ test('a swimlane with explicit columns takes kind (ADR 0089) within the mark key
   assert.deepEqual(pathsOf(part([{id: 't', lane: 'a', kind: 'task'}])), ['parts[0].steps[0].title']);
   assert.deepEqual(pathsOf(spec({type: 'swimlane', cols: 'auto', lanes, steps: [{id: 's', lane: 'a', kind: 'start', title: '始'}, {id: 't', lane: 'b'}], flows: [{from: 's', to: 't'}]})), ['parts[0].steps[1].title']);
   const back = [{id: 'x', lane: 'a', title: 'X', col: 3}, {id: 'g', lane: 'a', kind: 'xor', col: 1}, {id: 'y', lane: 'a', title: 'Y', col: 4}];
-  assert.deepEqual(pathsOf(part(back, [{from: 'x', to: 'g:bottom'}, {from: 'y', to: 'g:bottom'}])), ['parts[0].flows[1].to']);
+  // two ways back into one mark's bottom: only the builder knows (the DSL throws), and it surfaces as an issue
+  assert.deepEqual(pathsOf(part(back, [{from: 'x', to: 'g:bottom'}, {from: 'y', to: 'g:bottom'}])), ['parts[0].steps[1].id']);
   assert.deepEqual(validateSpec(part(back, [{from: 'x', to: 'g:bottom'}])), []);
+  // not ways back: two forward arrows out of one bottom are drawn, so check() must not refuse them
+  const fwd = [{id: 'g', lane: 'a', kind: 'xor', col: 1}, {id: 'x', lane: 'a', title: 'X', col: 2}, {id: 'y', lane: 'a', title: 'Y', col: 3}];
+  assert.deepEqual(validateSpec(part(fwd, [{from: 'g:bottom', to: 'x'}, {from: 'g:bottom', to: 'y'}])), []);
   assert.deepEqual(pathsOf(part(ok, [{from: 'c', to: 's'}])), ['parts[0].flows[0].to']);
   assert.deepEqual(pathsOf(part(ok, [{from: 'e', to: 'c'}])), ['parts[0].flows[0].from']);
   assert.deepEqual(pathsOf(part(ok, [{from: 'c', to: 'g:left@0.25'}])), ['parts[0].flows[0].to']);

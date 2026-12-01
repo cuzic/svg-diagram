@@ -76,7 +76,6 @@ export function defineSwimlanePart<Result extends readonly {type: string; cols?:
       items(part, 'phases').forEach((p, i) => {
         if ((p['from'] as number) > (p['to'] as number)) issues.push({path: `${at}.phases[${i}].to`, message: `must not be before from (${String(p['from'])})`});
       });
-      const lane = new Map(items(part, 'steps').map(s => [s['id'], s['lane']])), bottoms = new Map<string, number>();
       const kinds = new Map(items(part, 'steps').map(s => [s['id'], s['kind'] ?? 'task']));
       items(part, 'flows').forEach((f, i) => {
         checkFlowEnd(f['from'], steps, `${at}.flows[${i}].from`, issues);
@@ -87,11 +86,6 @@ export function defineSwimlanePart<Result extends readonly {type: string; cols?:
           if (kinds.get(end(f['from'])) === 'end') issues.push({path: `${at}.flows[${i}].from`, message: `"${end(f['from'])}" is an end event: nothing flows out of it`});
           for (const e of ['from', 'to']) {
             const r = String(f[e]), pos = r.split('@')[1], k = kinds.get(end(r));
-            if (r.endsWith(':bottom') && k !== undefined && k !== 'task') {
-              const other = end(f[e === 'from' ? 'to' : 'from']);
-              if (lane.get(other) === lane.get(end(r)) && bottoms.get(end(r)) !== i && bottoms.has(end(r))) issues.push({path: `${at}.flows[${i}].${e}`, message: `"${end(r)}" is an event/gateway: only one way back can meet its bottom (write another side with 'id:side')`});
-              else if (!bottoms.has(end(r)) && lane.get(other) === lane.get(end(r))) bottoms.set(end(r), i);
-            }
             if (pos !== undefined && k !== undefined && k !== 'task' && Number(pos) !== 0.5) issues.push({path: `${at}.flows[${i}].${e}`, message: `"${r}" is on an event/gateway: only @0.5 (it is met at the middle of a side)`});
           }
         }
