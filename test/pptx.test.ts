@@ -28,13 +28,18 @@ import {crc32 as zlibCrc32} from 'node:zlib';
 import {emitPptx, fontFilesOf} from '../lib/pptx/emit.ts';
 import {BAND_HANDLERS} from '../lib/pptx/bands.ts';
 import {chartTableXml} from '../lib/pptx/table.ts';
+import {chartTableOf} from '../lib/pptx/chart-table.ts';
+import {chartPptx} from '../lib/pptx/chart-band.ts';
+import {ganttPptx} from '../lib/pptx/gantt-band.ts';
+import {bandAnchor, overXml} from '../lib/pptx/table-overlay.ts';
+import {bandName} from '../lib/pptx/band-fallback.ts';
 import {ganttMarks, ganttTable} from '../lib/pptx/frame-tables.ts';
 import {ROLES} from '../lib/tokens.ts';
 import {groupFrameXml} from '../lib/pptx/shapes.ts';
 import {NO_TONES} from '../lib/tokens.ts';
 import {loadConfig} from '../lib/config.ts';
 import {loadDiagram} from '../lib/load-source.ts';
-import {checkDiagram, diagram, harvey} from '../lib/dsl.ts';
+import {checkDiagram, compare, diagram, harvey} from '../lib/dsl.ts';
 import {renderDiagram} from '../lib/dsl/render.ts';
 import {closeMeasurer} from '../lib/measure.ts';
 import {xmlProblems} from '../lib/xml-check.ts';
@@ -520,10 +525,38 @@ test('the selective swimlane span preserves lane and step grouping in PPTX', asy
   assert.match(selected.plan.xml, /name="swimlane[^"]*"[\s\S]*name="lanes"[\s\S]*<a:t>レビュー<\/a:t>/);
 });
 
-test('a ruled harvey (with notes): the highlighted column\'s box is marked to go under the table, though its tinted header comes first', async () => {
+test('a ruled harvey (with notes): the highlighted column\'s box is marked to go under the table; its Harvey balls over it', async () => {
   const {laidOut} = await checkDiagram(diagram({theme: 'blue'}).add(harvey(['価格', '機能'], ['A 社', 'B 社'], [[[4, '安い'], 2], [2, [4, '多い']]], {highlight: ['A 社']})));
-  const chart = laidOut.laidOut.find(b => b.type === 'chart') as {items: {k: string; cell?: true; under?: true; stroke?: string; sw?: number}[]};
-  const first = chart.items.findIndex(it => it.cell), box = chart.items.findIndex(it => it.k === 'rect' && it.stroke === 'accent' && it.sw === 2);
-  assert.ok(first >= 0 && box > first, 'the box comes after the first cell item in the drawing');
-  assert.equal(chart.items[box]?.under, true);
+  const chart = laidOut.laidOut.find(b => b.type === 'chart') as {items: {k: string; at?: string; stroke?: string; sw?: number}[]};
+  const box = chart.items.find(it => it.k === 'rect' && it.stroke === 'accent' && it.sw === 2);
+  assert.equal(box?.at, 'under');
+  assert.ok(chart.items.some(it => it.at === 'over'), 'the balls');
+  assert.equal(chart.items.filter(it => it.at === 'under').length, 1);
+});
+
+test('chartTableOf: a compare table has a head row, the badge row, and a note with no rating across both columns of its cell', async () => {
+  const {laidOut} = await checkDiagram(diagram({theme: 'blue'}).add(compare(['価格', '機能'], ['A 社', 'B 社'], [[['◎', '安い'], ['-', '説明だけ']], [['△', '高い'], null]], {highlight: ['A 社']})));
+  const chart = laidOut.laidOut.find(b => b.type === 'chart') as {tableSrc?: Parameters<typeof chartTableOf>[0]};
+  assert.ok(chart.tableSrc);
+  const t = chartTableOf(chart.tableSrc);
+  // corner + 2 columns of (rating, note); head, badge, 2 rows
+  assert.equal(t.colW.length, 5);
+  assert.equal(t.cells.length, 4);
+  // the head row is as high as its text needs: the badge line is a row of its own, so the head text is not pushed down
+  assert.ok((t.rowH[0] ?? 0) > 0 && (t.rowH[1] ?? 0) > 0);
+  assert.deepEqual(t.cells[2]?.map(c => c?.lines.join('') ?? null), ['価格', '◎', '安い', '説明だけ', null]);
+  assert.equal(t.cells[2]?.[3]?.span, 2);
+  assert.equal(t.cells[2]?.[3]?.r, undefined);
+  // the table has no cell for the badge: it is a shape over it
+  assert.ok(!JSON.stringify(t).includes('推奨'));
+});
+
+test('the table adapters leave a band to the picture fallback when the slide cannot draw a band alone (no overlay)', () => {
+  const ctx = {next: () => 1, glue: new Map(), count: new Map()} as never;
+  assert.equal(chartPptx({tableSrc: ['heatmap'], items: [], type: 'chart'} as never, ctx, 0), undefined);
+  assert.equal(ganttPptx({type: 'gantt'} as never, ctx, 0), undefined);
+  assert.equal(overXml({} as never, ctx, 0, 'marks'), undefined);
+  assert.equal(bandAnchor({x: 0, y: 0, w: 1, h: 1} as never, ctx), '');
+  assert.match(bandAnchor({id: 'a', x: 0, y: 0, w: 1, h: 1}, ctx), /name="anchor-a"/);
+  assert.equal(bandName(ctx, 'chart'), 'chart'); assert.equal(bandName(ctx, 'chart'), 'chart 2');
 });
