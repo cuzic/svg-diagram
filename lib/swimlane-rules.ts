@@ -6,10 +6,11 @@ import type {LaidOutConnect} from './types/containers.ts';
 import type {SwimlaneTimedBand} from './types/sequence-table-swimlane.ts';
 import type {Finding} from './types/verdicts.ts';
 
+const SIDE_JA: Record<string, string> = {top: '上', bottom: '下', left: '左', right: '右'};
+
 export function swimlaneFindings(sl: SwimlaneTimedBand, connects: readonly Pick<LaidOutConnect, 'fromId' | 'toId'>[]): Finding[] {
   const out: Finding[] = [];
   const n = sl.lanes.length;
-  const SIDE_JA: Record<string, string> = {top: '上', bottom: '下', left: '左', right: '右'};
   if (n > 6) out.push({...at(sl), rule: 'swimlane-lanes', severity: 'warn', message: `レーンが ${n} 本ある（6 本までが目安）`});
   for (const end of sl.sharedEnds ?? []) out.push({...at(sl), rule: 'swimlane-shared-end', severity: 'warn', message: `記号 "${end.split(':')[0]}" の ${SIDE_JA[end.split(':')[1] as string] ?? ''}（${end.split(':')[1]}）の辺に矢印が 2 本以上着いて重なる（'id:side' で別の辺を書くか、手順の列・行を変える）`});
   const ids = new Map<string, number>(sl.steps.filter(s => s.id).map((s): [string, number] => [qualify(scopeOf(sl), s.id as string), sl.lanes.findIndex(l => l.id === s.lane)]));

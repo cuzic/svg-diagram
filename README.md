@@ -901,7 +901,7 @@ swimlane(
 ```
 
 - `cols: 'auto'` を付けなければ、列は `col`（付けなければ前の手順の次の列）で自分で決める。そのまま `kind` を書くと、円（開始・終了）やひし形（`xor` / `and` / `or`）がセルに入る。`phases`・`boundaries`・`span`・箱の手順との混在もそのまま使える。
-- 記号の手順に書ける項目は `id`（必須）/ `lane` / `kind` / `title`（省略可）/ `col` / `row` / `tone` だけ。`body` / `span` / `note` / `tag` などを書くと throw する（JSON spec は `check` の issue）。開始へ入る矢印・終了から出る矢印、記号の端の `@0.5` 以外の位置もエラー。
+- 記号の手順に書ける項目は `id`（必須）/ `lane` / `kind` / `title`（省略可）/ `col` / `row` / `tone` だけ（DSL では `reveal` / `until` も）。`body` / `span` / `note` / `tag` などを書くと throw する（JSON spec は `check` の issue）。開始へ入る矢印・終了から出る矢印、記号の端の `@0.5` 以外の位置もエラー。
 - 矢印の辺は DSL が選ぶ（ゲートウェイの分岐は上下の頂点から、合流は遠いレーンの矢印が頂点へ）。記号の 1 つの辺に矢印が 2 本以上着いて重なると `check` が `swimlane-shared-end` の warn を出す。`'id:side'` で別の辺を書くか、列・行を変える。
 - JSON spec / MCP の部品 `swimlane` でも同じ: `{type: 'swimlane', lanes, steps: [{id: 's', lane: 'cust', kind: 'start', title: '注文'}, …], flows}`（`cols` を書かない）。ChatGPT / Copilot のプラグインは、core を更新するまでは今の版のまま動く。例は `examples/swimlane-kind-explicit.ts`。
 

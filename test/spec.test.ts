@@ -427,11 +427,23 @@ test('a swimlane with explicit columns takes kind (ADR 0089) within the mark key
   const ok = [{id: 's', lane: 'a', kind: 'start', title: '注文'}, {id: 'c', lane: 'b', title: '在庫を確認'}, {id: 'g', lane: 'b', kind: 'xor'}, {id: 'e', lane: 'a', kind: 'end', title: '受け取り', col: 4}];
   const flows = [{from: 's', to: 'c'}, {from: 'c', to: 'g'}, {from: 'g', to: 'e', label: 'あり'}];
   assert.deepEqual(validateSpec(part(ok, flows)), []);
-  assert.match(await svgOf(specToDiagram(part(ok, flows))), /<svg/);
+  // the spec draws the same SVG as the DSL (the spec counts rows from 1, the DSL from 0), with a row on a mark
+  const rows = [{id: 'x', lane: 'a', title: 'X', col: 1}, {id: 'g', lane: 'a', kind: 'and', col: 2, row: 2}, {id: 'y', lane: 'b', title: 'Y', col: 3}, {id: 'e', lane: 'b', kind: 'end', col: 4, tone: 'danger'}];
+  const rowFlows = [{from: 'x', to: 'g'}, {from: 'g', to: 'y', label: 'L'}, {from: 'y', to: 'e:left@0.5'}];
+  assert.deepEqual(validateSpec(part(rows, rowFlows)), []);
+  const dsl = diagram({theme: 'blue', title: '例'}).add(pure.swimlane(lanes as never, rows.map(s => 'row' in s ? {...s, row: (s.row ?? 1) - 1} : s) as never, {flows: rowFlows} as never) as never);
+  assert.equal(await svgOf(specToDiagram(part(rows, rowFlows))), await svgOf(dsl as unknown as Diagram));
   assert.deepEqual(pathsOf(part([{lane: 'a', kind: 'start', title: '注文'}])), ['parts[0].steps[0].id']);
   assert.deepEqual(pathsOf(part([{id: 'g', lane: 'a', kind: 'xor', body: '本文'}])), ['parts[0].steps[0].body']);
   assert.deepEqual(pathsOf(part([{id: 'g', lane: 'a', kind: 'xor', span: 2}])), ['parts[0].steps[0].span']);
+  assert.deepEqual(pathsOf(part([{id: 'g', lane: 'a', kind: 'xor', note: '注'}])), ['parts[0].steps[0].note']);
+  assert.deepEqual(pathsOf(part([{id: 'g', lane: 'a', kind: 'xor', tag: '札'}])), ['parts[0].steps[0].tag']);
   assert.deepEqual(pathsOf(part([{id: 't', lane: 'a'}])), ['parts[0].steps[0].title']);
+  assert.deepEqual(pathsOf(part([{id: 't', lane: 'a', kind: 'task'}])), ['parts[0].steps[0].title']);
+  assert.deepEqual(pathsOf(spec({type: 'swimlane', cols: 'auto', lanes, steps: [{id: 's', lane: 'a', kind: 'start', title: '始'}, {id: 't', lane: 'b'}], flows: [{from: 's', to: 't'}]})), ['parts[0].steps[1].title']);
+  const back = [{id: 'x', lane: 'a', title: 'X', col: 3}, {id: 'g', lane: 'a', kind: 'xor', col: 1}, {id: 'y', lane: 'a', title: 'Y', col: 4}];
+  assert.deepEqual(pathsOf(part(back, [{from: 'x', to: 'g:bottom'}, {from: 'y', to: 'g:bottom'}])), ['parts[0].flows[1].to']);
+  assert.deepEqual(validateSpec(part(back, [{from: 'x', to: 'g:bottom'}])), []);
   assert.deepEqual(pathsOf(part(ok, [{from: 'c', to: 's'}])), ['parts[0].flows[0].to']);
   assert.deepEqual(pathsOf(part(ok, [{from: 'e', to: 'c'}])), ['parts[0].flows[0].from']);
   assert.deepEqual(pathsOf(part(ok, [{from: 'c', to: 'g:left@0.25'}])), ['parts[0].flows[0].to']);
