@@ -28,6 +28,7 @@ import {crc32 as zlibCrc32} from 'node:zlib';
 import {emitPptx, fontFilesOf} from '../lib/pptx/emit.ts';
 import {BAND_HANDLERS} from '../lib/pptx/bands.ts';
 import {chartTableXml} from '../lib/pptx/table.ts';
+import {putAt} from '../lib/charts-base.ts';
 import {chartTableOf} from '../lib/pptx/chart-table.ts';
 import {chartPptx} from '../lib/pptx/chart-band.ts';
 import {ganttPptx} from '../lib/pptx/gantt-band.ts';
@@ -559,4 +560,11 @@ test('the table adapters leave a band to the picture fallback when the slide can
   assert.equal(bandAnchor({x: 0, y: 0, w: 1, h: 1} as never, ctx), '');
   assert.match(bandAnchor({id: 'a', x: 0, y: 0, w: 1, h: 1} as never, ctx), /name="anchor-a"/);
   assert.equal(bandName(ctx, 'chart'), 'chart'); assert.equal(bandName(ctx, 'chart'), 'chart 2');
+});
+
+test('putAt marks only the items its draw adds', () => {
+  const items: {k: string; at?: string}[] = [{k: 'rect'}];
+  const c = {items} as never as Parameters<typeof putAt>[0];
+  putAt(c, 'under', () => { items.push({k: 'rect'}, {k: 'text'}); });
+  assert.deepEqual(items.map(i => i.at), [undefined, 'under', 'under']);
 });
