@@ -142,14 +142,14 @@ test('a wide-enough gap with every spot blocked says "no free spot", without lab
     d.add(connect('p:right', 'q:left', written === undefined ? {label} : {label, labelAt: written}));
     return d;
   };
-  const {laidOut, verdict} = await checkDiagram(build('HTTPS request body'));
+  const {laidOut, verdict} = await checkDiagram(build('HTTPS request'));
   assert.equal(laidOut.connects[0]!.labelAt, 0.5, 'nothing fit, so the label stays');
   const hit = verdict.problems.find(p => p.includes('overlaps its own end'));
   assert.ok(hit, verdict.problems.join('\n'));
   assert.ok(hit.includes('already tried along the whole line, with no free spot'), hit);
   assert.ok(!hit.includes('labelAt') && !hit.includes('widen'), hit);
   // the same figure with a written labelAt still gets the labelAt advice
-  const w = (await checkDiagram(build('HTTPS request body', 0.5))).verdict.problems.find(p => p.includes('overlaps its own end'));
+  const w = (await checkDiagram(build('HTTPS request', 0.5))).verdict.problems.find(p => p.includes('overlaps its own end'));
   assert.ok(w?.includes('labelAt'), String(w));
 });
 
