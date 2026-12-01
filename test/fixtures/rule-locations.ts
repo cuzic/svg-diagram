@@ -121,6 +121,11 @@ export function ruleLocationFixtures(): Case[] {
     swimlane([{id: 'a', label: '担当'}], [{lane: 'a', title: '別の作業'}]),
   ]);
   add(['bpmn-deprecated'], [bpmn([{id: 'a', label: '担当'}], [{id: 'n', lane: 'a', label: '作業'}], [])]);
+  add(['swimlane-shared-end'], [swimlane(
+    [{id: 'a', label: 'A'}, {id: 'c', label: 'C'}],
+    [{id: 'g', lane: 'a', kind: 'xor'}, {id: 'x', lane: 'c', title: 'X', col: 3}, {id: 'y', lane: 'a', title: 'Y', col: 3}],
+    {flows: [{from: 'g', to: 'x', bend: 0.3}, {from: 'g', to: 'y'}]},
+  )], {});
   add(['swimlane-lane-order'], [swimlane(
     [{id: 'x', label: 'X'}, {id: 'y', label: 'Y'}, {id: 'z', label: 'Z'}, {id: 'end', label: 'END', fixed: true}],
     [{id: 's1', lane: 'x', title: 's1'}, {id: 's2', lane: 'z', title: 's2'}, {id: 's3', lane: 'y', title: 's3'}, {id: 's4', lane: 'end', title: 's4'}],

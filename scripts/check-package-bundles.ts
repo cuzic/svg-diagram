@@ -1055,11 +1055,11 @@ try {
     {name: '.', source: `
       import {box, diagram, renderDiagram} from 'svg-diagram';
       export const draw = () => renderDiagram(diagram({theme: 'blue'}).add(box({title: 'Review'})), {name: 'plan.svg', budget: 'cacheOnly'});
-    `, budget: {esbuild: 1223680, Vite: 1166848}, check: reviewDrawing}, // esbuild 1215000 -> 1217344 (measured 1217313, ADR 0088 U9 + U4/U8 merged); Vite 1158000 -> 1160256 (measured 1160215, ADR 0088 U9 + U4/U8 merged); esbuild 1217344 -> 1218048 (measured 1217829, ADR 0089 U1); Vite 1160256 -> 1161216 (measured 1160713, ADR 0089 U1); esbuild 1218048 -> 1223680 (measured 1223521), Vite 1161216 -> 1166848 (measured 1166358), ADR 0089 U2, owner OK 2026-11-30
+    `, budget: {esbuild: 1224704, Vite: 1167360}, check: reviewDrawing}, // esbuild 1215000 -> 1217344 (measured 1217313, ADR 0088 U9 + U4/U8 merged); Vite 1158000 -> 1160256 (measured 1160215, ADR 0088 U9 + U4/U8 merged); esbuild 1217344 -> 1218048 (measured 1217829, ADR 0089 U1); Vite 1160256 -> 1161216 (measured 1160713, ADR 0089 U1); esbuild 1218048 -> 1223680 (measured 1223521), Vite 1161216 -> 1166848 (measured 1166358), ADR 0089 U2, owner OK 2026-11-30; esbuild 1223680 -> 1224704 (measured 1224629), Vite 1166848 -> 1167360 (measured 1167240), ADR 0089 U2 review round 2, owner OK 2026-11-30
     {name: './render', source: `
       import {renderSource} from 'svg-diagram/render';
       export const draw = () => renderSource(${JSON.stringify(diagramFile)});
-    `, budget: {esbuild: 955904, Vite: 905728}, // Vite 892000 -> 892160 (measured 892142, ADR 0088 U4 + U6 merged); Vite 892160 -> 892736 (measured 892708, ADR 0088 U4 + U7 merged); esbuild 949000 -> 952896 (measured 952835, ADR 0088 U9 + U4/U8 merged); Vite 892736 -> 902656 (measured 902599, ADR 0088 U9 + U4/U8 merged); esbuild 952896 -> 953856 (measured 953351, ADR 0089 U1); Vite 902656 -> 903168 (measured 903109, ADR 0089 U1); esbuild 953856 -> 955904 (measured 955600), Vite 903168 -> 905728 (measured 905355), ADR 0089 U2, owner OK 2026-11-30
+    `, budget: {esbuild: 956928, Vite: 906240}, // Vite 892000 -> 892160 (measured 892142, ADR 0088 U4 + U6 merged); Vite 892160 -> 892736 (measured 892708, ADR 0088 U4 + U7 merged); esbuild 949000 -> 952896 (measured 952835, ADR 0088 U9 + U4/U8 merged); Vite 892736 -> 902656 (measured 902599, ADR 0088 U9 + U4/U8 merged); esbuild 952896 -> 953856 (measured 953351, ADR 0089 U1); Vite 902656 -> 903168 (measured 903109, ADR 0089 U1); esbuild 953856 -> 955904 (measured 955600), Vite 903168 -> 905728 (measured 905355), ADR 0089 U2, owner OK 2026-11-30; esbuild 955904 -> 956928 (measured 956631), Vite 905728 -> 906240 (measured 906072), ADR 0089 U2 review round 2, owner OK 2026-11-30
     check: (result: {ok: boolean; svg: string; problems: string[]}, label: string) => {
       assert.deepEqual(result.problems, [], label);
       assert.equal(result.ok, true, label);
@@ -1084,7 +1084,7 @@ try {
       export const draw = () => expandMarkdown(${markdown}, {
         file: ${JSON.stringify(pageFile)}, root: ${JSON.stringify(consumer)}, mode: 'inline',
       });
-    `, budget: {esbuild: 962048, Vite: 911872}, // (measured 955387/905091, ADR 0088 U9); esbuild 956000 -> 959104 (measured 959054, ADR 0088 U9 + U4/U8 merged); Vite 905152 -> 908800 (measured 908754, ADR 0088 U9 + U4/U8 merged); esbuild 959104 -> 960000 (measured 959570, ADR 0089 U1); Vite 908800 -> 909312 (measured 909272, ADR 0089 U1); esbuild 960000 -> 962048 (measured 961819), Vite 909312 -> 911872 (measured 911518), ADR 0089 U2, owner OK 2026-11-30
+    `, budget: {esbuild: 963072, Vite: 912384}, // (measured 955387/905091, ADR 0088 U9); esbuild 956000 -> 959104 (measured 959054, ADR 0088 U9 + U4/U8 merged); Vite 905152 -> 908800 (measured 908754, ADR 0088 U9 + U4/U8 merged); esbuild 959104 -> 960000 (measured 959570, ADR 0089 U1); Vite 908800 -> 909312 (measured 909272, ADR 0089 U1); esbuild 960000 -> 962048 (measured 961819), Vite 909312 -> 911872 (measured 911518), ADR 0089 U2, owner OK 2026-11-30; esbuild 962048 -> 963072 (measured 962850), Vite 911872 -> 912384 (measured 912235), ADR 0089 U2 review round 2, owner OK 2026-11-30
     check: (result: {markdown: string; problems: string[]}, label: string) => {
       assert.deepEqual(result.problems, [], label);
       reviewSvg(result.markdown, label);
@@ -1102,7 +1102,7 @@ try {
       import svgDiagram from 'svg-diagram/remark';
       export const draw = async () => String(await unified()
         .use(remarkParse).use(svgDiagram, ${markdownOptions}).use(remarkRehype).use(rehypeStringify).process(${markdown}));
-    `, budget: {esbuild: 962560, Vite: 912384}, check: reviewSvg}, // (measured 955835/905793, ADR 0088 U9); esbuild 957000 -> 959552 (measured 959502, ADR 0088 U9 + U4/U8 merged); Vite 905856 -> 909504 (measured 909461, ADR 0088 U9 + U4/U8 merged); esbuild 959552 -> 960512 (measured 960018, ADR 0089 U1); Vite 909504 -> 910336 (measured 909979, ADR 0089 U1); esbuild 960512 -> 962560 (measured 962267), Vite 910336 -> 912384 (measured 912225), ADR 0089 U2, owner OK 2026-11-30
+    `, budget: {esbuild: 963584, Vite: 913408}, check: reviewSvg}, // (measured 955835/905793, ADR 0088 U9); esbuild 957000 -> 959552 (measured 959502, ADR 0088 U9 + U4/U8 merged); Vite 905856 -> 909504 (measured 909461, ADR 0088 U9 + U4/U8 merged); esbuild 959552 -> 960512 (measured 960018, ADR 0089 U1); Vite 909504 -> 910336 (measured 909979, ADR 0089 U1); esbuild 960512 -> 962560 (measured 962267), Vite 910336 -> 912384 (measured 912225), ADR 0089 U2, owner OK 2026-11-30; esbuild 962560 -> 963584 (measured 963298), Vite 912384 -> 913408 (measured 912942), ADR 0089 U2 review round 2, owner OK 2026-11-30
     {name: './vitepress', source: `
       import MarkdownIt from 'markdown-it';
       import svgDiagram from 'svg-diagram/vitepress';

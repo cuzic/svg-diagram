@@ -2,7 +2,7 @@
 import test from 'node:test';
 import './helpers/strict-width.ts';
 import assert from 'node:assert/strict';
-import {box, checkDiagram, closeMeasurer, diagram, em, renderDiagram, swimlane} from '../lib/dsl.ts';
+import {box, checkDiagram, closeMeasurer, connect, diagram, em, renderDiagram, row, spacer, swimlane} from '../lib/dsl.ts';
 import {describeSwimlane} from '../lib/diagram-description.ts';
 import {emitPptx} from '../lib/pptx/emit.ts';
 import {locationsMap} from '../lib/locations-map.ts';
@@ -345,4 +345,37 @@ test('D7: the PPTX shapes of an event / gateway are inside the swimlane group', 
   for (const m of slide.slice(start).matchAll(/<p:grpSp>|<\/p:grpSp>/g)) { depth += m[0] === '<p:grpSp>' ? 1 : -1; if (!depth) { at = start + m.index; break; } }
   const inside = slide.slice(start, at);
   for (const n of ['name="event: Order [s]"', 'name="gateway: In stock [g]"', 'name="event: Received [e]"', 'name="box: Check stock [chk]"']) assert.ok(inside.includes(n), `${n} is inside the swimlane group`);
+});
+
+// ---- PR #530 review round 2
+test('M4\': when both beside-spots would leave the end boxes\' span the label goes where main put it (the inner side), not on the diagonal over its own leg', async () => {
+  const d = diagram({theme: 'blue'})
+    .add(row([box({title: 'A', id: 'a', col: 5, span: 1})], {cols: 12}))
+    .add(spacer(90))
+    .add(row([box({title: 'B', id: 'b', col: 6, span: 1})], {cols: 12}))
+    .add(connect('a:bottom', 'b:left', {route: 'elbow', bend: 1, label: 'A rather long label here'}));
+  const {laidOut, verdict} = await checkDiagram(d);
+  const c = laidOut.connects[0]!, v = c.points[0]!, lb = c.labelBox!;
+  assert.ok(lb.x > v.x + 1 || lb.x + lb.w < v.x - 1, 'off its own vertical leg');
+  assert.ok(lb.x > v.x, 'on the inner side');
+  assert.deepEqual(verdict.problems, []);
+});
+
+test('swimlane-shared-end: sides that still carry two ends are reported with the step id and side (an author bend, more flows than vertices)', async () => {
+  const rule = (r: Awaited<ReturnType<typeof checkDiagram>>['verdict']) => r.findings.filter(f => f.rule === 'swimlane-shared-end').map(f => f.message);
+  // r9: the author's bend keeps g -> x on the right vertex, where the same-lane flow g -> y also leaves
+  const r9 = await checkDiagram(fig3([{id: 'g', lane: 'a', kind: 'xor', title: 'Q'}, {id: 'x', lane: 'c', title: 'X', col: 3}, {id: 'y', lane: 'a', title: 'Y', col: 3}], [{from: 'g', to: 'x', bend: 0.3}, {from: 'g', to: 'y'}]));
+  assert.equal(rule(r9.verdict).length, 1);
+  assert.match(rule(r9.verdict)[0]!, /記号 "g" の right の辺に矢印が 2 本以上/);
+  // r17: more flows than vertices
+  const L = ['a', 'b', 'c', 'd', 'e'].map(id => ({id, label: `Lane ${id}`}));
+  const steps = [{id: 's', lane: 'c', kind: 'start', title: 'Go'}, {id: 's2', lane: 'c', kind: 'start', title: 'Also', row: 1, col: 1}, {id: 'g', lane: 'c', kind: 'xor', title: 'Pick', col: 2},
+    {id: 'ta', lane: 'a', title: 'TA', col: 3}, {id: 'tb', lane: 'b', title: 'TB', col: 3}, {id: 'td', lane: 'd', title: 'TD', col: 3}, {id: 'te', lane: 'e', title: 'TE', col: 3},
+    {id: 'm', lane: 'c', kind: 'or', title: 'Merge', col: 4}, {id: 'end', lane: 'c', kind: 'end', title: 'Done', col: 5}];
+  const flows = [{from: 's', to: 'g'}, {from: 's2', to: 'g'}, {from: 'g', to: 'ta'}, {from: 'g', to: 'tb'}, {from: 'g', to: 'td'}, {from: 'g', to: 'te'}, {from: 'ta', to: 'm'}, {from: 'tb', to: 'm'}, {from: 'td', to: 'm'}, {from: 'te', to: 'm'}, {from: 'm', to: 'end'}];
+  const r17 = await checkDiagram(fig3(steps, flows, L));
+  const msgs = rule(r17.verdict);
+  assert.ok(msgs.length >= 1 && msgs.every(m => /記号 "(g|m)" の/.test(m)), `named: ${msgs}`);
+  // a figure with room for every end reports nothing
+  assert.deepEqual(rule((await checkDiagram(fig())).verdict), []);
 });

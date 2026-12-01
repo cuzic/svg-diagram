@@ -1670,6 +1670,7 @@ diagram({
 | 参照の書式（`id:side@t`）の誤り | 実行時は黙って中央扱い | side は `left｜right｜top｜bottom｜center`、`@t` は 0〜1 の数。`connect()` を書いた場所で、メッセージつきの型エラー | `@` の範囲は形だけ見る（`@0.5` ○、`@x` ×、`@7` ×） |
 | swimlane の step の `lane` が未宣言 | `swimlane(): step ... uses unknown lane` | `lane` は宣言したレーンの id だけ | レーンを `string[]` で渡すと検査されない |
 | swimlane の flow の `from` / `to` が step にない | `swimlane(): flow ... unknown step id` | step の id（`:side[@t]` つき可）だけ。step の id の重複も型エラー | |
+| イベント・ゲートウェイの同じ辺に矢印が 2 本以上着く（warn） | `swimlane-shared-end` | 空いた辺・脚の通れる L がなければ辺を分け合い、`check` が辺の名前で知らせる | 書いた `bend` の流れは動かさない（`'id:side'` で別の辺を書く） |
 | レーンが 7 本以上 | `swimlane-lanes` | レーンの個数が 1〜6 でないと型エラー | レーンを配列変数で渡すと検査されない |
 | `box({step})` に `title` がない | `box({step}) needs a title` | `step` を書くと `title` が必須 | |
 | `diagram({fill: true})` に `slide` がない | `diagram({fill: true}) needs diagram({slide})` | `fill: true` なら `slide` が必須。`theme` / `day` のどちらかも必須 | |

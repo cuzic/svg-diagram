@@ -155,7 +155,7 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
     }
     return {f, a, b, from, to, auto, under, shaped: false};
   });
-  if (placed.some(st => isMark(st.kind))) routeMarks(specs, placed, lanes.map(l => l.id));
+  const shared = placed.some(st => isMark(st.kind)) ? routeMarks(specs, placed, lanes.map(l => l.id)) : [];
   // each way back under a lane's boxes gets a depth of its own (the outer one of two that nest runs deeper; ones that only partly overlap differ too), so no two share a line or a label slot
   type Spec = typeof specs[number];
   const underAt = new Map<Spec, {group: string; level: number}>();
@@ -201,7 +201,7 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
   if (opts.fit !== undefined && opts.fit !== 'shrink') throw new Error(`swimlane(): fit must be 'shrink' (got ${String(opts.fit)})`);
   // the room each row of a lane needs below its boxes for the ways back that run there
   const underNeed = [...groups.values()].map(g => ({lane: g.lane, row: g.row, need: underOffset(g.label, g.levels - 1) + (g.label ? UNDER_CHIP_HALF : 0) + UNDER_MARGIN}));
-  const block: SwimlaneTimedBand = {type: 'swimlane', lanes, steps: placed, cols, ...(underNeed.length ? {underNeed, underFlows, otherFlows: flows.filter(c => !c.under).map(c => ({from: c.from, to: c.to, ...(c.label === undefined ? {} : {label: c.label})}))} : {}), phases: opts.phases, ...(boundaries?.length ? {boundaries} : {}), labelW: opts.labelW, colGap: opts.colGap, ...(opts.fit === undefined ? {} : {fit: opts.fit}), id: opts.id, ...scopeOpt(opts, 'swimlane()'), ...revealOf(opts)};
+  const block: SwimlaneTimedBand = {type: 'swimlane', lanes, steps: placed, cols, ...(shared.length ? {sharedEnds: shared} : {}), ...(underNeed.length ? {underNeed, underFlows, otherFlows: flows.filter(c => !c.under).map(c => ({from: c.from, to: c.to, ...(c.label === undefined ? {} : {label: c.label})}))} : {}), phases: opts.phases, ...(boundaries?.length ? {boundaries} : {}), labelW: opts.labelW, colGap: opts.colGap, ...(opts.fit === undefined ? {} : {fit: opts.fit}), id: opts.id, ...scopeOpt(opts, 'swimlane()'), ...revealOf(opts)};
   return withAnchors([block, ...flows], placed.map(st => st.id));
 }
 
@@ -233,7 +233,7 @@ const sideOfRef = (ref: string): string | undefined => ref.split(':')[1]?.split(
  * (iv) a merge (the nearest lane keeps the left side, the others turn into the vertex facing their lane), (v) the rest keep the usual side. Where the L's legs would run through
  * another step, or the side is taken, the flow keeps the usual side (`bend: 'auto'` finds its way round).
  */
-function routeMarks(specs: MarkSpec[], placed: SwimlaneStepBand[], laneIds: string[]): void {
+function routeMarks(specs: MarkSpec[], placed: SwimlaneStepBand[], laneIds: string[]): string[] {
   const key = (st: SwimlaneStepBand): number => laneIds.indexOf(st.lane) * 1e3 + (st.row ?? 0); // the order of the rows, top to bottom
   // the ends on a side of a shape (`except` this flow's own)
   const holders = (m: SwimlaneStepBand, side: string, except?: MarkSpec): {sp: MarkSpec; from: boolean}[] => specs.flatMap(sp => sp === except ? [] : [{sp, from: true}, {sp, from: false}].filter(e => (e.from ? sp.a : sp.b) === m && sideOfRef(e.from ? sp.from : sp.to) === side));
@@ -252,7 +252,7 @@ function routeMarks(specs: MarkSpec[], placed: SwimlaneStepBand[], laneIds: stri
   const marked = specs.filter(sp => isMark(sp.a.kind) || isMark(sp.b.kind));
   for (const sp of marked) if (sp.under) for (const st of [sp.a, sp.b]) if (isMark(st.kind) && holders(st, 'bottom', sp).some(h => !h.sp.auto)) throw new Error(`swimlane(): step "${st.id}" is an event/gateway: only one way back can meet its bottom; write another side with 'id:side'`);
   for (const sp of marked) if (sp.auto && isGate(sp.a.kind) && sp.a.lane !== sp.b.lane && sp.b.col > sp.a.col) via(sp, sp.a); // (iii) a gateway's branch into another lane
-  // (iv) one end per side: the author's (a way back, a written side) first, then the nearest row; the others turn into the vertex facing their row, or stay (the check reports an overlap)
+  // (iv) one end per side: the author's (a way back, a written side) first, then the nearest row; the others turn into the vertex facing their row, or stay (swimlane-shared-end reports the sides that still have two)
   for (const m of placed) if (isMark(m.kind)) for (const side of ['left', 'right', 'top', 'bottom']) {
     const rank = (h: {sp: MarkSpec; from: boolean}): number => (h.sp.auto ? 1e4 : 0) + Math.abs(key(h.from ? h.sp.b : h.sp.a) - key(m));
     for (const h of holders(m, side).sort((x, y) => rank(x) - rank(y)).slice(1)) via(h.sp, m);
@@ -271,6 +271,8 @@ function routeMarks(specs: MarkSpec[], placed: SwimlaneStepBand[], laneIds: stri
     const opts = title(m);
     m.markLabel = (opts.find(([, ok]) => ok) ?? must(opts[0]))[0];
   }
+  // the sides that two or more ends still share (an author's bend, or more flows than vertices): the check reports them (swimlane-shared-end)
+  return placed.flatMap(m => isMark(m.kind) ? ['left', 'right', 'top', 'bottom'].filter(side => holders(m, side).length > 1).map(side => `${m.id}:${side}`) : []);
 }
 
 /** `swimlane()` with `cols: 'auto'`: steps carry `kind` / `title` / `body`, the columns follow the flow, and the flows stay in the band. */

@@ -204,6 +204,8 @@ export interface SwimlaneStepBand extends BoxBand {
 export interface SwimlaneTimedBand {
   type: 'swimlane';
   arrange?: undefined;
+  /** ADR 0089: the sides of an event / gateway ('id:side') that two or more arrows still share (set by swimlane(); the check warns). */
+  sharedEnds?: string[];
   lanes: SwimlaneLane[];
   steps: SwimlaneStepBand[];
   /** Number of columns used. */
