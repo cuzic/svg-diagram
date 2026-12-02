@@ -48,7 +48,10 @@ export function planPreparedPptx({placed, stage, emit}: Prepared, opts: Selectiv
       fallbacks.push({type: item.type, ...(id ? {id} : {})});
       if (opts.strict) throw new Error(`renderBandsPptx: picture fallback for ${item.type}${id ? ` "${id}"` : ''}`);
     });
-  }, {title: opts.title, stage, spans: opts.spans});
+  }, {title: opts.title, stage, spans: opts.spans, overlay: {
+    picture: (item, index) => bandPicture(ld, item, index, figure => emit(opts.svgShapes ? withParts(figure) : figure, true)),
+    shapes: opts.svgShapes,
+  }});
   return {plan, fallbacks, width: ld.width, height: ld.canvasHeight, native: laidOut.length - plan.pictures.length};
 }
 

@@ -92,5 +92,6 @@ export function layoutCompare(s: CompareSpec, g: ChartGeom): LaidOutChartPart {
     who: 'compare', ratingW: Math.max(36, Math.ceil(g.size * 2.6)), ratingH: Math.round(g.size * 1.25) + 16,
     // A cell with no mark never reaches draw (the table writes its note across the whole cell).
     draw: (c, cx, cy, mark, of) => { const m = CELL_MARKS[mark as CellMark]; c.text(m.glyph, cx, c.mid(cy), 'middle', m.tone, {bold: m.bold, of}); },
+    marks: true,
   }, g);
 }

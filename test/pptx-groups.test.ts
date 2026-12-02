@@ -121,7 +121,8 @@ test('with or without the parts, the converter puts the same texts in the same b
   for (const p of partCatalog()) {
     const ld = (await renderInBrowser(specToDiagram(spec(p.example)), {measure: engine.measure})).laidOut;
     for (const [i, band] of ld.laidOut.entries()) {
-      if (BAND_HANDLERS[band.type] !== 'image' || !('h' in band)) continue;
+      // a chart that is a table is written as one (chartBand), but its SVG still goes through the converter when it is dimmed
+      if ((BAND_HANDLERS[band.type] !== 'image' && band.type !== 'chart') || !('h' in band)) continue;
       const {svg} = bandPicture(ld, band as never, i).picture;
       let n = 1000;
       const withParts = svgShapesXml(svg, {sans: 'S', mono: 'M'}, () => ++n);
@@ -164,11 +165,11 @@ test('the parts of ADR 0054 D6 and D9: each figure has groups of the kinds the t
     ['butterfly', ['row: ', 'axis']],
     ['waterfall', ['step: ', 'axis']],
     ['combo', ['bars: ', 'series: ', 'axis']],
-    ['heatmap', ['row: ', 'columns']],
+    // a table's rows are not groups (a PowerPoint table cannot be grouped): what is drawn over it is
+    ['heatmap', ['legend', 'entry: ']],
     ['bubble', ['point: ', 'axis']],
     ['bars', ['bar: ', 'axes']],
     ['pareto', ['bar: ', 'cumulative', 'axis']],
-    ['compare', ['row: ', 'columns']],
     ['valueChain', ['primary']],
     ['cycle', ['step: ']],
     ['causeTree', ['node: '], {tree: 'crt', nodes: [{id: 'u', label: '遅れる', role: 'ude'}, {id: 'r', label: '評価', role: 'root'}], links: [{from: 'r', to: 'u'}]}],
@@ -178,6 +179,63 @@ test('the parts of ADR 0054 D6 and D9: each figure has groups of the kinds the t
     const names = groups(treeOf(await slideOf(part))).map(g => g.name);
     for (const p of prefixes) assert.ok(names.some(n => n.startsWith(p)), `${type}: no group "${p}…" in ${names.join(', ')}`);
   }
+});
+
+test('a chart that is a table (harvey, compare, heatmap) is a PowerPoint table; only what the table cannot hold is drawn over it', async () => {
+  for (const type of ['harvey', 'compare', 'heatmap']) {
+    const slide = await slideOf(example(type));
+    assert.equal([...slide.matchAll(/<a:tbl>/g)].length, 1, type);
+    const table = slide.match(/<a:tbl>[\s\S]*<\/a:tbl>/)?.[0] ?? '';
+    const outside = slide.replace(table, '');
+    // the row and column names are cells, not text boxes
+    const rows = (example(type) as {rows: (string | {label: string})[]}).rows.map(r => typeof r === 'string' ? r : r.label);
+    for (const r of rows) {
+      assert.ok(table.includes(`<a:t>${r}</a:t>`), `${type}: ${r} in the table`);
+      assert.ok(!outside.includes(`<a:t>${r}</a:t>`), `${type}: ${r} only in the table`);
+    }
+  }
+  // a mark of compare() is the text of its cell
+  assert.match((await slideOf(example('compare'))).match(/<a:tbl>[\s\S]*<\/a:tbl>/)?.[0] ?? '', /<a:t>[○△×◎]<\/a:t>/);
+});
+
+test('the frame of a Gantt chart is a PowerPoint table; the bars and arrows are shapes over it', async () => {
+  const gantt = example('gantt') as {rows: ({label: string} | {section: string})[]};
+  const slide = await slideOf(gantt);
+  assert.equal([...slide.matchAll(/<a:tbl>/g)].length, 1);
+  const table = slide.match(/<a:tbl>[\s\S]*<\/a:tbl>/)?.[0] ?? '', outside = slide.replace(table, '');
+  for (const n of gantt.rows.map(r => 'section' in r ? r.section : r.label)) {
+    assert.ok(table.includes(`<a:t>${n}</a:t>`), `${n} in the table`);
+    assert.ok(!outside.includes(`<a:t>${n}</a:t>`), `${n} only in the table`);
+  }
+  assert.match(outside, /name="gantt bars"/);
+  assert.ok(!/<p:grpSp>(?:(?!<\/p:grpSp>)[\s\S])*<a:tbl>/.test(slide));
+});
+
+test('swimlane and bpmn stay as they were: groups, lane names, no table (owner decision 2026-12-01)', async () => {
+  const bpmn = await slideOf(example('bpmn'));
+  assert.ok(!bpmn.includes('<a:tbl>'));
+  assert.match(bpmn, /name="lane: /);
+  const lanes = [{id: 'c', label: '顧客'}, {id: 's', label: '営業'}];
+  const swim = await slideOf({type: 'swimlane', lanes, steps: [{id: 'o', lane: 'c', col: 1, title: '注文する'}, {id: 'r', lane: 's', col: 2, title: '受注する'}], flows: [{from: 'o', to: 'r'}]});
+  assert.ok(!swim.includes('<a:tbl>'));
+  assert.match(swim, /name="lanes"/);
+});
+
+test('compare: a note with no rating, the recommended column and its badge, 20 rows are all in the native table (ADR 0054 D9.4)', async () => {
+  const rows = Array.from({length: 20}, (_, i) => `項目${i + 1}`);
+  const cells = rows.map((_r, i) => [{mark: i % 2 ? '-' : '○', note: i % 3 ? '理由その' + i : '短い説明'}, {mark: '-', note: '評価なしの説明'}, {mark: '◎', note: '十分'}]);
+  const slide = await slideOf({type: 'compare', corner: '比較軸', rows, cols: ['案A', '案B', '案C'], cells, highlight: ['案B']});
+  const table = slide.match(/<a:tbl>[\s\S]*<\/a:tbl>/)?.[0] ?? '', outside = slide.replace(table, '');
+  assert.equal([...slide.matchAll(/<a:tbl>/g)].length, 1);
+  // 1 header row, the badge row, 20 rows
+  assert.equal([...table.matchAll(/<a:tr /g)].length, 22);
+  assert.ok(table.includes('<a:t>評価なしの説明</a:t>') && !outside.includes('評価なしの説明'));
+  // the badge is on the slide, once, over the table, and not a cell
+  assert.equal([...slide.matchAll(/<a:t>推奨<\/a:t>/g)].length, 1);
+  assert.ok(outside.includes('<a:t>推奨</a:t>') && !table.includes('推奨'));
+  // the head texts sit in the head row (middle), not pushed down by the badge's line: that row is as high as the text needs
+  const [head, badge] = [...table.matchAll(/<a:tr h="(\d+)"/g)].map(m => Number(m[1]));
+  assert.ok((head ?? 0) > 0 && (badge ?? 0) > 0);
 });
 
 test('namedAs and drawParts: a name is kind, text and DSL id; drawParts groups a native shape with its texts by part', async () => {

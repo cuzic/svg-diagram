@@ -2,6 +2,7 @@ import type {LaidOutOf, LaidOutType} from '../band-table.ts';
 import type {LaidOutBand, LaidOutDiagram} from '../types/index.ts';
 import type {ToneEnv} from '../tokens.ts';
 import type {Picture} from './image-band.ts';
+import type {svgShapesXml} from './svg-shapes.ts';
 import type {Fonts, Rect} from './xml.ts';
 
 /** What the bands of one slide share: ids, the shapes connectors can glue to, and the pictures to rasterize. */
@@ -16,6 +17,15 @@ export interface Ctx {
   pictures: Picture[];
   /** How many bands of each type have been named (bandName). */
   count: Map<string, number>;
+  /**
+   * How a band (or part of one) is drawn on its own as a picture, for what a native table leaves to shapes drawn over it: the slide
+   * hands it in, so an adapter does not import the SVG renderer. Without it such an adapter returns undefined (the band falls back).
+   */
+  overlay: {
+    picture(band: LaidOutBand, index: number): {picture: Picture; rect: Rect};
+    /** Converts a picture's SVG to shapes (null: it cannot). */
+    shapes: typeof svgShapesXml | undefined;
+  } | undefined;
 }
 export type BandXml<B> = (band: B, ctx: Ctx, index: number) => string;
 export type PptxAdapter<B> = (band: B, ctx: Ctx, index: number) => string | undefined;

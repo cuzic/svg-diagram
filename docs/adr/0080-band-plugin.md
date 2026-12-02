@@ -448,6 +448,8 @@ const rating = pluginBands(ratingDemo);   // コアが構築関数を作る(loca
   import {pptxRow} from 'svg-diagram/pptx/bands/row';
   const pptx = await toPptx(d, {bands: [pptxBox, pptxRow]});     // 使う adapter だけを渡す
   ```
+
+- (2026-12-01 追記)adapter が帯の一部だけを絵や図形にして表の上に重ねたいとき(ADR 0054 D9.4)、SVG の描画を import せず、スライドが `Ctx.overlay`(`picture`、`shapes`)で渡す。全部入りの経路は `emitSvg`、選択の経路(`./pptx`)は `prepared.emit` を渡すので、tree shaking は効いたまま。
   `adapter = {def: boxDef, toPptx(laid, ctx) → XML}`。出力の枠は、`Map<BandDef, adapter>` を呼び出しごとに作り、各帯で `band[DEF]` から引く。**adapter を import しなければ、その帯の PPTX のコードは束ねられない**。全部入りの入口(`./pptx/edge` ほか)は、**全部の adapter を渡す**(互換)。
 - **adapter が無い帯の既定(帯ごとに決める。黙って落とさない)**:
 
