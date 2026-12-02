@@ -342,3 +342,27 @@ test('a canvas figure becomes a slide of the canvas size, its boxes still native
   const fixed = await renderPptxEdge({...spec(flow), canvas: {width: 1920, height: 1080, minText: 20}}, realEngine(), {rasterize: () => PNG});
   assert.match(unzipEntry(Buffer.from(fixed.pptx as Uint8Array), 'ppt/presentation.xml').toString(), /<p:sldSz cx="18288000" cy="10287000"/, 'without fit: the whole 1920x1080');
 });
+
+test('a gantt with plan and actual rows (ADR 0090 D6): shapes, not a picture; the actual bars and the legend are parts', async () => {
+  const gantt = (actual: boolean) => ({type: 'gantt', today: '2026-10-28', ...(actual ? {actual: true} : {}), rows: [
+    {section: '設計'},
+    {id: 'req', label: '要件定義', start: '2026-10-05', end: '2026-10-16', ...(actual ? {actual: {start: '2026-10-05', end: '2026-10-20'}} : {})},
+    {id: 'ui', label: '画面設計', start: '2026-10-19', end: '2026-10-30', after: 'req', ...(actual ? {actual: {start: '2026-10-21'}} : {})},
+    {label: '結合テスト', start: '2026-11-02', days: 10, after: 'ui', ...(actual ? {} : {})},
+    {label: 'リリース', start: '2026-11-16', milestone: true, ...(actual ? {actual: {start: '2026-10-02'}} : {})},
+  ]});
+  const twoXml = await slideOf(gantt(true)), oneXml = await slideOf(gantt(false));
+  // the native table of ADR 0080 has equal rows and no legend: a plan-and-actual gantt is drawn as shapes, a one-lane gantt keeps its table
+  assert.doesNotMatch(twoXml, /<a:tbl>/);
+  assert.match(oneXml, /<a:tbl>/);
+  const two = groups(treeOf(twoXml)), one = groups(treeOf(oneXml));
+  const names = two.map(g => g.name);
+  for (const p of ['task: ', 'axis', 'legend', 'entry: ']) assert.ok(names.some(n => n.startsWith(p)), `no group "${p}…" in ${names.join(', ')}`);
+  assert.ok(names.some(n => n.startsWith('entry: ') && n.includes('予定')) && names.some(n => n.startsWith('entry: ') && n.includes('実績')));
+  assert.ok(!one.some(g => g.name.startsWith('legend')), 'a one-lane gantt has no legend');
+  // the task group holds the name and the plan bar; with an actual also the actual bar, and for one in progress its faded tip too (the bar crosses
+  // today's line and stays in the group): 画面設計 is the name + plan + bar + tip
+  const kids = (gs: Node[], label: string): number => (gs.find(g => g.name.startsWith('task: ') && g.name.includes(label))?.kids ?? []).length;
+  assert.equal(kids(two, '画面設計'), 4, 'in progress: name, plan, actual bar and its faded tip');
+  assert.equal(kids(two, '要件定義'), 3, 'done: name, plan and actual bar');
+});

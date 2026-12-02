@@ -214,7 +214,7 @@
               "Steps that repeat in a circle, such as PDCA: the last step leads back to the first. A word can sit in the centre. With links, the steps sit on a regular polygon joined pair by pair inside an optional named frame: the CBT five-part model. When the figure is wide, a `steps` part with `loopBack` reads better than a ring.",
               "Layers stacked from a wide base to a narrow top, such as a hierarchy of needs or of priorities. The first layer is the base, the last the top.",
               "A state diagram: the states something goes through and the events that move it, such as an order or a ticket. `initial` draws the start dot; a final state has a double outline.",
-              "A Gantt chart: tasks as bars on a calendar, grouped by sections, with milestones, progress and arrows from the tasks a task waits for. Dates are YYYY-MM-DD; give `today` to draw the line of today.",
+              "A Gantt chart: tasks as bars on a calendar, grouped by sections, with milestones, progress and arrows from the tasks a task waits for. Dates are YYYY-MM-DD; give `today` to draw the line of today. With `actual: true`, each task's `actual` dates are drawn under its plan (plan and actual rows).",
               "A Venn diagram of two or three sets: what each has, and what they share. Overlaps are named by the names of their sets.",
               "A funnel: stages that narrow, such as visits to orders. With values, the widths follow them and the rate between stages can be written.",
               "A table: columns with headings and rows of text or numbers, such as a comparison of options. A row can be an object with a tone to stand out.",
@@ -1625,7 +1625,7 @@
           },
           {
             "label": "gantt",
-            "description": "A Gantt chart: tasks as bars on a calendar, grouped by sections, with milestones, progress and arrows from the tasks a task waits for. Dates are YYYY-MM-DD; give `today` to draw the line of today.",
+            "description": "A Gantt chart: tasks as bars on a calendar, grouped by sections, with milestones, progress and arrows from the tasks a task waits for. Dates are YYYY-MM-DD; give `today` to draw the line of today. With `actual: true`, each task's `actual` dates are drawn under its plan (plan and actual rows).",
             "body": {
               "type": "gantt",
               "today": "2026-10-26",
@@ -6182,6 +6182,38 @@
                       "accent",
                       "muted"
                     ]
+                  },
+                  "actual": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "string",
+                        "minLength": 10,
+                        "maxLength": 10,
+                        "description": "YYYY-MM-DD.",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      "end": {
+                        "type": "string",
+                        "minLength": 10,
+                        "maxLength": 10,
+                        "description": "The last day it took (inclusive). Leave end and days out while it is in progress (drawn up to today).",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      "days": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 730,
+                        "description": "How many days it took, instead of end."
+                      }
+                    },
+                    "required": [
+                      "start"
+                    ],
+                    "additionalProperties": false,
+                    "description": "What actually happened (only with actual: true on the gantt). A milestone gives start only."
                   }
                 },
                 "required": [
@@ -6194,6 +6226,10 @@
           },
           "minItems": 1,
           "maxItems": 30
+        },
+        "actual": {
+          "type": "boolean",
+          "description": "true: two rows per task, the plan (pale) over the actual (solid, from each task's actual), with a legend; progress is not used then."
         },
         "today": {
           "type": "string",
@@ -6233,7 +6269,7 @@
         "rows"
       ],
       "additionalProperties": false,
-      "description": "A Gantt chart: tasks as bars on a calendar, grouped by sections, with milestones, progress and arrows from the tasks a task waits for. Dates are YYYY-MM-DD; give `today` to draw the line of today."
+      "description": "A Gantt chart: tasks as bars on a calendar, grouped by sections, with milestones, progress and arrows from the tasks a task waits for. Dates are YYYY-MM-DD; give `today` to draw the line of today. With `actual: true`, each task's `actual` dates are drawn under its plan (plan and actual rows)."
     },
     "part.venn": {
       "type": "object",
