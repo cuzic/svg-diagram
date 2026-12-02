@@ -5,7 +5,7 @@
 - 基点: `origin/main`(b82e557b。ADR 0089 まで)
 - 関連: ADR 0068(Excel への書き出し。PR #373、提案。予実のガントの Excel のシートは 0068 の D4 の側に残す)、ADR 0080(`BandDef`、出力形式の adapter、大きさの予算)、ADR 0054(部品の名前と PowerPoint のグループ)、ADR 0027(PowerPoint への書き出し)、ADR 0022(今日の線)、ADR 0007(結果が入力だけで決まること)、ADR 0071(JSON Schema)
 - 実装: PR #536(#374 を置き換える。元は 2026-11-20 に 0068 D4b に沿って作ったもの。この ADR に合わせる直しが要る。「PR #374 の直し」の節)
-- 範囲外: Excel の書き出し(ADR 0068)、PowerPoint のガントのネイティブの表(PR #372。下の D6)、遅れの自動の色付け(D7)
+- 範囲外: Excel の書き出し(ADR 0068)、PowerPoint の予実のガントをネイティブの表にすること(下の D6)、遅れの自動の色付け(D7)
 - 例のデータはすべてこの ADR のための作り話(「要件定義」「画面設計」「結合テスト」など、汎用の文言)
 
 ## 背景
@@ -32,7 +32,7 @@
 - PowerPoint:
   - 全部入りの表 `BAND_HANDLERS`(lib/pptx/bands.ts:23)で、`gantt` は `'image'`(:28)。`'image'` の帯は `drawBandFallback`(lib/pptx/band-fallback.ts:17-35)を通り、**まず `svgShapesXml` で帯の `emit` の SVG を編集できる図形に変換する**。変換できないときだけ、絵(SVG と PNG)を貼る。
   - 選択の入口(`svg-diagram/pptx`、lib/pptx/selective.ts)にも `pptx/bands/gantt` の adapter は無い。adapter の無い帯は同じ経路を通る。`svgShapes` を渡せば図形に変換し、絵になったときだけ `fallbacks` に載る(`strict` ならエラー。:43-50)。
-  - つまり今のガントは、PowerPoint では **SVG から変換した図形**で、ADR 0054 の部品(`task:`・`axis`)ごとにグループになる(ADR 0054、test/pptx-groups.test.ts:146)。PR #372(ネイティブの表。CONFLICTING)の `ganttTable` は main に無い。ADR 0080 D13 S3 で、全帯の表 `BAND_HANDLERS` は帯ごとの adapter にまとめて消す予定だが、adapter の無い帯を変換する既定(selective.ts:47)は残る。
+  - つまり今のガントは、PowerPoint では **SVG から変換した図形**で、ADR 0054 の部品(`task:`・`axis`)ごとにグループになる(ADR 0054、test/pptx-groups.test.ts:146)。(書いた時点の記録。その後 #372 が main に入り、予実でないガントはネイティブの表の枠になった。予実のガントの扱いは下の D6 の最後の項。)ADR 0080 D13 S3 で、全帯の表 `BAND_HANDLERS` は帯ごとの adapter にまとめて消す予定だが、adapter の無い帯を変換する既定(selective.ts:47)は残る。
 - 部品の名前(ADR 0054)の `LEGEND`(lib/parts.ts:23。項目は中の `entry:` の部品、:22 のコメント)と `GANTT_AXIS`(:29)がある。
 - 帯の文字の大きさ(`textSizes`)は `laid.texts` だけを読む(lib/bands/gantt.ts:18、lib/band-text-sizes.ts:11)。文字の重なりとはみ出しの検査(`ganttProblems`)は `labelBoxes` を読む(lib/verify-gantt.ts:14-20)。
 - SVG のバーの座標は `ganttBarGeometry`(lib/emit-gantt.ts:8、使う所は :28)で出し、`locations.itemRect` も同じ関数で矩形を返す(lib/bands/gantt.ts:29-31)。
@@ -105,7 +105,7 @@
   - `bars` の要素に `plan?: true`(予実のガントの予定のバー)。`bars` はタスクと 1 対 1 のまま(依存の矢印 `deps` と矢印の検査がタスクの番号で `bars` を引き、`locations.itemRect` は予定のバーの矩形を探すため)。予定のバーも、今のバーと同じく `ganttBarGeometry` で描く(位置の地図の矩形と描いた矩形を一致させるため)。
   - `actuals: (Rect & {task: number; tone: 'accent' | 'danger' | 'muted'; milestone?: true; open?: true; part?: string})[]`。`task` は `bars` の番号。実績の無いタスクには要素が無いので、タスクと 1 対 1 ではない。部品の名前は、予定のバーと同じタスクの名前。1 段のガントでは空の配列。
   - `legend?: {swatches: (Rect & {kind: 'plan' | 'actual'; part: string})[]; part: string}`(見本の色の矩形だけ)。凡例の「予定」「実績」の文字は、ほかの文字と同じく `texts` に入れ、`part` で凡例の項目と分かるようにする。こうすると、文字の大きさの検査と fit(`textSizes`)に凡例の文字も入る。文字の箱は `labelBoxes` に入れ、重なりとはみ出しの検査の対象にする。今後 PowerPoint の adapter が `texts` を行の名前として読むときは、`part` で凡例を除く。
-  - 行の位置の配列(0068 D4b の `rows: {y, h}[]`)は**足さない**。読むのは PR #372 の `ganttTable` だけで、main には無い(D6)。
+  - 行の位置の配列(0068 D4b の `rows: {y, h}[]`)は**足さない**。#372 の表の枠(`ganttPptx`)は予実のガントを扱わないので、要らない(D6)。
 - **検査**(`ganttProblems`、lib/verify-gantt.ts): 依存の矢印が、実績のバー(自分のタスクの実績を含む)を通るときも問題にする。矢印は予定どうしを結ぶので、実績を通る理由が無い。
 - `dim`(spotlight。`selfDimming`)のときは、凡例も含めて今の描き方と同じく弱める。
 
@@ -120,8 +120,8 @@
 - #372(ネイティブの表)が main に入った後の扱い: `ganttPptx`(lib/pptx/gantt-band.ts)の表の枠は行の高さが全部同じで凡例の帯も持たないため、予実のガント(`legend` がある)では adapter が `undefined` を返し、ほかの adapter の無い帯と同じく SVG からの図形変換の経路で書き出す(上のとおり)。予実でないガントは今までどおり表の枠。表の枠を予実に広げるのは別の作業。
 - ADR 0054 のグループ: 予定のバー・実績のバー・タスク名は同じタスクの部品(`task:`)のグループに、凡例は `legend` のグループ(中に `entry:`)になる。0054 の置き場所の規則で、今日の線と交わる進行中の実績がタスクのグループから外れないかを、実装の PR で確かめる。
 - 新しい例(`examples/gantt-actual.ts`)で PPTX の golden(`examples/out/pptx-golden.json`)が変わるので、`pptx-golden.yml` を回して取り込む(AGENTS.md)。
-- PR #372 の `ganttTable`(表の枠)と、ADR 0080 D13 S3 で消える `BAND_HANDLERS` は前提にしない。
-- ガントの PowerPoint をネイティブにする作業(#372 を、0080 の形の `pptx/bands/gantt` の adapter として作り直す)は、この ADR の外とする。その adapter は、予実のガントの行の高さ(D4)、`actuals`、`legend` を扱う必要がある。そのとき必要なら、`LaidOutGantt` に行の位置を足す。
+- 予実のガントは、#372 の表の枠(`ganttPptx`)に乗せない。ADR 0080 D13 S3 で消える `BAND_HANDLERS` も前提にしない。
+- ガントの PowerPoint をネイティブにする作業(#372 で入った `ganttPptx` の表の枠を予実のガントまで広げる)は、この ADR の外とする。その adapter は、予実のガントの行の高さ(D4)、`actuals`、`legend` を扱う必要がある。そのとき必要なら、`LaidOutGantt` に行の位置を足す。
 
 ### D7: 遅れは自動で色にしない
 
@@ -166,7 +166,7 @@
 - **予実のガントを新しい帯(`ganttActual` など)にする**: 2 段の描き方を今のガントのコードから切り離せる。しかし軸・セクション・今日の線・依存の矢印・Excel のモデルを共有するので、帯の定義・spec の部品・PowerPoint と Excel の adapter・部品の一覧が 2 つずつ要る。予定だけのガントに実績を書き足すときに、帯の種類を替えることにもなる。入力の `actual` を選ぶ(利用者の決定)。
 - **タスクに実績があるときだけ、その行を 2 段にする**: 入力が 1 つ減る。しかし行の高さがそろわず、全部が未着手のときに予実の形にならない。バンドの `actual: true` を選ぶ。
 - **凡例を見出しの行に置く**: 図の高さが変わらない。しかし目盛りと今日の文字にぶつかる(D4)。
-- **PowerPoint をネイティブの表にする(#372 の `ganttTable` を前提にする)**: 表の枠が編集できる。しかし #372 は main に入っておらず、0080 の後は adapter として作り直すことになる。この ADR は今の絵の経路に乗せ、ネイティブ化は別に扱う(D6)。
+- **PowerPoint をネイティブの表にする(#372 の `ganttTable` を前提にする)**: 表の枠が編集できる。しかし #372 の表の枠は行の高さが全部同じで凡例の帯も持たない。この ADR では予実のガントを図形変換の経路に乗せ、予実でないガントだけ表の枠にする。予実のネイティブ化は別に扱う(D6)。
 - **遅れを自動で色にする**: 一目で遅れが分かる。しかし「遅れ」の判定(終わりの比較、進行中の扱い、許容の日数)を決める必要があり、書く人が付けた `tone` とも競合する。オーナーの決定でしない(D7)。
 
 ## PR #374 の直し
