@@ -7,6 +7,7 @@ import {segHitsRect} from './bars.ts';
 import {splitAtoms, textWidth} from './atoms.ts';
 import {wrapAtoms} from './wrap.ts';
 import {niceNear} from './qc.ts';
+import type {ChartTableSource} from './chart-table-source.ts';
 import type {IconGlyph} from './icon-store.ts';
 import type {ColorKey, Rect, RevealOpts, ScopeOpts, Roles, WidthOf, LabelRole, WrapMode} from './types/core.ts';
 
@@ -32,7 +33,7 @@ export type ChartItem = (
   | {k: 'path'; d: string; fill: ColorKey | 'none'; op?: number; stroke?: ColorKey; sw?: number; dash?: string; of?: string | string[]; soft?: boolean}
   | {k: 'icon'; name: string; glyph: IconGlyph; x: number; y: number; size: number; fill: ColorKey; of?: string}
   | {k: 'text'; s: string; x: number; y: number; anchor: 'start' | 'middle' | 'end'; fill: ColorKey; size: number; bold?: boolean; of?: string}
-) & {part?: string};
+) & {part?: string; /** In a chart that is a table, what the table does not hold: drawn over it (a Harvey ball, a legend, a badge) or under it (a highlighted column's box) in the PowerPoint export. The rest is the table's. */ at?: 'over' | 'under'};
 export interface ChartBox extends Rect {label: string; on?: ChartBg; host?: number; of?: string; /** Drawn on a plate of the page colour: lines behind it are covered, not crossed. */ plate?: boolean}
 export interface ChartSolid extends Rect {label: string; id?: string}
 export interface ChartSeg {x1: number; y1: number; x2: number; y2: number}
@@ -50,6 +51,8 @@ export interface LaidOutChartPart {
   omitted: string[];
   /** Findings (severity info) the layout noticed, such as an interval cut at the axis's end; the band's verify reports them. */
   notes?: {rule: string; message: string}[];
+  /** What the PowerPoint export builds the chart's table from, when the chart is one (lib/pptx/chart-table.ts): the items it draws carry `cell`. */
+  tableSrc?: ChartTableSource;
   h: number;
 }
 
@@ -217,6 +220,13 @@ export class Canvas {
   done(): LaidOutChartPart {
     return {items: this.items, boxes: this.boxes, solids: this.solids, segs: this.segs, anchors: this.anchors, ...(this.edges.length ? {edges: this.edges} : {}), omitted: this.omitted, h: this.h};
   }
+}
+
+/** Draws what a chart that is a table does not hold (see ChartItem.at): the items `draw` adds get `at`. (A function, not a method: charts that are no table do not carry it.) */
+export function putAt(c: Canvas, at: 'over' | 'under', draw: () => void): void {
+  const n = c.items.length;
+  draw();
+  for (const it of c.items.slice(n)) it.at = at;
 }
 
 /** The label size of a chart: its role's size. */

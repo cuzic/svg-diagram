@@ -4,7 +4,7 @@
 import {partStep} from './parts.ts';
 import {LEGEND} from './parts.ts';
 import {niceNear, niceUp} from './qc.ts';
-import {Canvas, checkText, decimalsIn, fail, finiteNum, inkOnShade, numText, shadeOps} from './charts-base.ts';
+import {Canvas, checkText, decimalsIn, fail, finiteNum, inkOnShade, numText, putAt, shadeOps} from './charts-base.ts';
 import type {ChartGeom, ChartOpts, LaidOutChartPart} from './charts-base.ts';
 
 import {must} from './must.ts';
@@ -141,7 +141,7 @@ export function layoutHeatmap(s: HeatmapSpec, g: ChartGeom): LaidOutChartPart {
     });
   }));
   if (s.rowHeader) c.line(r1(plotL - 2), r1(bodyT), r1(plotL - 2), r1(bodyT + s.rows.length * cellH), {stroke: 'border'});
-  if (s.scale) {
+  if (s.scale) putAt(c, 'over', () => {
     const top = bodyT + s.rows.length * cellH + 14;
     c.withPart(LEGEND, () => c.text(s.legendTitle, g.x, c.mid(top + 7), 'start', 'muted', {}));
     for (const [i, l] of legend.entries()) c.legendEntry(i, l.text, () => {
@@ -149,7 +149,7 @@ export function layoutHeatmap(s: HeatmapSpec, g: ChartGeom): LaidOutChartPart {
       c.rect(r1(l.x), r1(y), 22, 14, {fill: 'accent', op: ops[l.level], stroke: 'accent', sw: 2});
       c.text(l.text, l.x + 28, c.mid(y + 7), 'start', 'text');
     });
-  }
+  });
   void Canvas;
-  return c.done();
+  return {...c.done(), tableSrc: ['heatmap', s, [g.x, g.y, g.w, S], rowW, cellH, headH, s.corner ? c.wrap(s.corner, rowW - 12, true) : [], heads, rowLs, texts, s.values.map(r => r.map(v => v === null ? null : must(ops[heatLevel(v, s)])))]};
 }

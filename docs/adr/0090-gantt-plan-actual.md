@@ -117,6 +117,7 @@
 ### D6: PowerPoint は今と同じく、SVG からの変換(読めなければ絵)で書き出す
 
 - main の PowerPoint は、ガントを帯の `emit` の SVG から `svgShapesXml` で図形に変換し、変換できないときだけ絵を貼る(帯の種類によらない既定の経路。全部入りの `BAND_HANDLERS` の `'image'` も、選択の入口の adapter の無い帯も、これを通る)。予実のガントも**同じ経路**で書き出す。実績のバー、進行中の薄い端(`fill-opacity`)、凡例は SVG に描かれ、どれも `svgShapesXml` が読む属性なので、図形になる見込み。PowerPoint のための変更は無い。
+- #372(ネイティブの表)が main に入った後の扱い: `ganttPptx`(lib/pptx/gantt-band.ts)の表の枠は行の高さが全部同じで凡例の帯も持たないため、予実のガント(`legend` がある)では adapter が `undefined` を返し、ほかの adapter の無い帯と同じく SVG からの図形変換の経路で書き出す(上のとおり)。予実でないガントは今までどおり表の枠。表の枠を予実に広げるのは別の作業。
 - ADR 0054 のグループ: 予定のバー・実績のバー・タスク名は同じタスクの部品(`task:`)のグループに、凡例は `legend` のグループ(中に `entry:`)になる。0054 の置き場所の規則で、今日の線と交わる進行中の実績がタスクのグループから外れないかを、実装の PR で確かめる。
 - 新しい例(`examples/gantt-actual.ts`)で PPTX の golden(`examples/out/pptx-golden.json`)が変わるので、`pptx-golden.yml` を回して取り込む(AGENTS.md)。
 - PR #372 の `ganttTable`(表の枠)と、ADR 0080 D13 S3 で消える `BAND_HANDLERS` は前提にしない。

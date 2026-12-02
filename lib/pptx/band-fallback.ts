@@ -8,7 +8,7 @@ import {anchorXml, groupXml, picXml} from './shapes.ts';
 import type {svgShapesXml} from './svg-shapes.ts';
 
 /** A band's group: its type, numbered from the second of that type on the slide (`chart`, `chart 2`), and its DSL id (ADR 0054 D7). */
-function bandName(ctx: Ctx, type: string, dslId?: string): string {
+export function bandName(ctx: Ctx, type: string, dslId?: string): string {
   const n = (ctx.count.get(type) ?? 0) + 1;
   ctx.count.set(type, n);
   return namedAs(n > 1 ? `${type} ${n}` : type, '', dslId);

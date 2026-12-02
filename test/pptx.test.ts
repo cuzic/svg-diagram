@@ -27,10 +27,20 @@ import {crc32, zipEntries} from '../lib/pptx/zip.ts';
 import {crc32 as zlibCrc32} from 'node:zlib';
 import {emitPptx, fontFilesOf} from '../lib/pptx/emit.ts';
 import {BAND_HANDLERS} from '../lib/pptx/bands.ts';
+import {chartTableXml} from '../lib/pptx/table.ts';
+import {putAt} from '../lib/charts-base.ts';
+import {chartTableOf} from '../lib/pptx/chart-table.ts';
+import {chartPptx} from '../lib/pptx/chart-band.ts';
+import {ganttPptx} from '../lib/pptx/gantt-band.ts';
+import {bandAnchor, overXml} from '../lib/pptx/table-overlay.ts';
+import {bandName} from '../lib/pptx/band-fallback.ts';
+import {ganttMarks, ganttTable} from '../lib/pptx/frame-tables.ts';
+import {ROLES} from '../lib/tokens.ts';
 import {groupFrameXml} from '../lib/pptx/shapes.ts';
 import {NO_TONES} from '../lib/tokens.ts';
 import {loadConfig} from '../lib/config.ts';
 import {loadDiagram} from '../lib/load-source.ts';
+import {checkDiagram, compare, diagram, harvey} from '../lib/dsl.ts';
 import {renderDiagram} from '../lib/dsl/render.ts';
 import {closeMeasurer} from '../lib/measure.ts';
 import {xmlProblems} from '../lib/xml-check.ts';
@@ -116,9 +126,65 @@ test('the schema download reports an HTTP error as one, after a second try', asy
 
 test('every band type is either native (a function) or an image', () => {
   assert.equal(typeof BAND_HANDLERS.table, 'function');
-  assert.equal(BAND_HANDLERS.chart, 'image');
+  // a chart is native when it is a table (harvey, compare, heatmap), else drawn from its SVG
+  assert.equal(typeof BAND_HANDLERS.chart, 'function');
   assert.ok(Object.keys(BAND_HANDLERS).length >= 30);
 });
+
+test('chartTableXml: a chart table as a PowerPoint table, each cell with its own fill, sides and anchor', () => {
+  const xml = chartTableXml(7, 'heatmap', {x: 10, y: 20, colW: [40, 30, 30], rowH: [20, 24], size: 14, pitch: 18, cells: [
+    [{lines: ['角'], align: 'start', valign: 'bottom', padX: 4, padY: 8, ink: 'muted'}, {lines: ['見出し'], align: 'middle', valign: 'middle', ink: 'text', bold: true, span: 2}, null],
+    [{lines: ['行', '2行目'], align: 'start', valign: 'middle', ink: 'text', r: {stroke: 'border', sw: 2}},
+      {lines: ['50%'], align: 'middle', valign: 'middle', ink: 'bg', fill: {key: 'accent', op: 0.5}, l: {stroke: 'bg', sw: 2}},
+      {lines: [], align: 'middle', valign: 'middle', ink: 'muted', t: {stroke: 'border', sw: 2, dash: '3,3'}}],
+  ]}, 1, {sans: 'S', mono: 'M'});
+  assert.deepEqual(xmlProblems(xml), []);
+  assert.match(xml, /^<p:graphicFrame>.*<p:cNvPr id="7" name="heatmap"\/>.*<a:off x="95250" y="190500"\/><a:ext cx="952500" cy="419100"\/>/);
+  assert.equal([...xml.matchAll(/<a:gridCol /g)].length, 3);
+  assert.match(xml, /<a:tc gridSpan="2">.*?<a:t>見出し<\/a:t>.*?<\/a:tc><a:tc hMerge="1">/);
+  // the bottom-anchored corner: its inset less the line's descent below the baseline (0.2 of the pitch)
+  assert.match(xml, /<a:t>角<\/a:t>.*?<a:tcPr marL="38100" marR="19050" marT="0" marB="41910" anchor="b">/);
+  assert.match(xml, /<a:t>行<\/a:t><\/a:r><a:br\/>.*?<a:t>2行目<\/a:t>/);
+  assert.match(xml, /<a:t>50%<\/a:t>.*?<a:srgbClr val="[0-9A-F]{6}"><a:alpha val="50000"\/><\/a:srgbClr><\/a:solidFill><\/a:tcPr>/);
+  assert.match(xml, /<a:lnT w="19050"[^>]*>.*?<a:prstDash val="dash"\/>/);
+  // a side with no rule and a cell with no fill say so, so no table style shows through
+  assert.match(xml, /<a:lnL w="0"><a:noFill\/><\/a:lnL>/);
+  assert.match(xml, /<a:noFill\/><\/a:tcPr>/);
+  // an empty cell (and a merged one) holds a 1pt line with no insets, so PowerPoint does not grow a short row
+  assert.match(xml, /<a:spcPts val="100"\/><\/a:lnSpc><\/a:pPr><a:endParaRPr lang="ja-JP" sz="100"\/><\/a:p><\/a:txBody><a:tcPr marL="0" marR="0" marT="0" marB="0"/);
+  assert.match(xml, /<a:tc hMerge="1">.*?sz="100".*?<a:tcPr marL="0" marR="0" marT="0" marB="0"\/><\/a:tc>/);
+  // a side two cells share: the rule only one of them asks for goes on both (the row name's right rule is the rating cell's left)
+  const cells = [...xml.matchAll(/<a:tc[ >].*?<\/a:tc>/g)].map(m => m[0]);
+  assert.match(cells[3] ?? '', /<a:lnR w="19050"/, 'the row name keeps its own right rule');
+  assert.match(cells[4] ?? '', /<a:lnL w="19050"/, 'the rating cell keeps its own left rule (own wins over the neighbour\'s)');
+  assert.match(cells[4] ?? '', /<a:lnR w="0"/, 'nothing to share on the right');
+  assert.match(cells[1] ?? '', /<a:lnB w="0"/);
+  const shared = chartTableXml(8, 't', {x: 0, y: 0, colW: [20, 20], rowH: [20, 20], size: 14, pitch: 18, cells: [
+    [{lines: ['a'], align: 'middle', valign: 'middle', ink: 'text'}, {lines: ['b'], align: 'middle', valign: 'middle', ink: 'text', l: {stroke: 'border', sw: 1}}],
+    [{lines: ['c'], align: 'middle', valign: 'middle', ink: 'text', t: {stroke: 'border', sw: 2, dash: '3,3'}}, {lines: ['d'], align: 'middle', valign: 'middle', ink: 'text'}],
+  ]}, 1, {sans: 'S', mono: 'M'});
+  const sc = [...shared.matchAll(/<a:tc[ >].*?<\/a:tc>/g)].map(m => m[0]);
+  assert.match(sc[0] ?? '', /<a:lnR w="9525"/, 'a gets b\'s left rule as its right');
+  assert.match(sc[0] ?? '', /<a:lnB w="19050"[^>]*>.*?<a:prstDash val="dash"\/>/, 'a gets c\'s dashed top as its bottom');
+});
+
+test('ganttTable: a column per stretch between ticks, a row per task or section; ganttMarks: the chart without its frame', () => {
+  const text = (t: string, x: number, y: number, anchor: 'start' | 'middle', bold = false) => ({text: t, x, y, size: 14, bold, muted: false, anchor});
+  const b = {type: 'gantt' as const, x: 0, y: 0, w: 400, h: 108, plot: {x1: 80, x2: 380, y1: 36, y2: 100}, ticks: [{x: 80}, {x: 230}],
+    sections: [{x: 0, y: 36, w: 400, h: 32}], bars: [{x: 90, y: 75, w: 100, h: 18, label: 'T', tone: 'accent' as const}], actuals: [], deps: [],
+    texts: [text('11/3', 80, 16, 'middle'), text('S', 8, 56, 'start', true), text('T', 8, 88, 'start')], anchors: [], labelBoxes: []};
+  const t = ganttTable(b, ROLES);
+  // edges 0 | 80 | 230 | 380 | 400: the tick at the plot's left is its edge, the one at 230 a rule
+  assert.deepEqual(t.colW, [80, 150, 150, 20]);
+  assert.deepEqual(t.rowH, [36, 32, 32, 8]);
+  const [head, sec, task] = t.cells;
+  assert.deepEqual(head?.map(c => !!c?.b), [false, true, true, false]);
+  assert.deepEqual([sec?.[0]?.lines, sec?.[0]?.bold, sec?.[3]?.fill], [['S'], true, {key: 'code'}]);
+  assert.deepEqual([task?.[0]?.lines, task?.[0]?.fill, task?.[2]?.l?.stroke, task?.[1]?.r?.stroke, task?.[3]?.l], [['T'], undefined, 'border', 'border', undefined]);
+  const m = ganttMarks(b);
+  assert.deepEqual([m.frame, m.sections, m.ticks, m.texts.map(x => x.text)], [false, [], [], ['11/3']]);
+});
+
 
 const has = (command: string): boolean => { try { execFileSync('sh', ['-c', `command -v ${command}`], {stdio: 'ignore'}); return true; } catch { return false; } };
 for (const judge of ['judge-geom.ts', 'judge-glue.ts']) test(`LibreOffice outside judge: ${judge}`, {skip: !(has('soffice') && has('pdftocairo')), timeout: 180_000}, () => {
@@ -477,4 +543,47 @@ test('the selective swimlane span preserves lane and step grouping in PPTX', asy
   assert.equal(selected.plan.xml, planSlide(prepared.placed, fontsOf()).xml);
   assert.deepEqual(selected.fallbacks, []);
   assert.match(selected.plan.xml, /name="swimlane[^"]*"[\s\S]*name="lanes"[\s\S]*<a:t>レビュー<\/a:t>/);
+});
+
+test('a ruled harvey (with notes): the highlighted column\'s box is marked to go under the table; its Harvey balls over it', async () => {
+  const {laidOut} = await checkDiagram(diagram({theme: 'blue'}).add(harvey(['価格', '機能'], ['A 社', 'B 社'], [[[4, '安い'], 2], [2, [4, '多い']]], {highlight: ['A 社']})));
+  const chart = laidOut.laidOut.find(b => b.type === 'chart') as {items: {k: string; at?: string; stroke?: string; sw?: number}[]};
+  const box = chart.items.find(it => it.k === 'rect' && it.stroke === 'accent' && it.sw === 2);
+  assert.equal(box?.at, 'under');
+  assert.ok(chart.items.some(it => it.at === 'over'), 'the balls');
+  assert.equal(chart.items.filter(it => it.at === 'under').length, 1);
+});
+
+test('chartTableOf: a compare table has a head row, the badge row, and a note with no rating across both columns of its cell', async () => {
+  const {laidOut} = await checkDiagram(diagram({theme: 'blue'}).add(compare(['価格', '機能'], ['A 社', 'B 社'], [[['◎', '安い'], ['-', '説明だけ']], [['△', '高い'], null]], {highlight: ['A 社']})));
+  const chart = laidOut.laidOut.find(b => b.type === 'chart') as {tableSrc?: Parameters<typeof chartTableOf>[0]};
+  assert.ok(chart.tableSrc);
+  const t = chartTableOf(chart.tableSrc);
+  // corner + 2 columns of (rating, note); head, badge, 2 rows
+  assert.equal(t.colW.length, 5);
+  assert.equal(t.cells.length, 4);
+  // the head row is as high as its text needs: the badge line is a row of its own, so the head text is not pushed down
+  assert.ok((t.rowH[0] ?? 0) > 0 && (t.rowH[1] ?? 0) > 0);
+  assert.deepEqual(t.cells[2]?.map(c => c?.lines.join('') ?? null), ['価格', '◎', '安い', '説明だけ', null]);
+  assert.equal(t.cells[2]?.[3]?.span, 2);
+  assert.equal(t.cells[2]?.[3]?.r, undefined);
+  // the table has no cell for the badge: it is a shape over it
+  assert.ok(!JSON.stringify(t).includes('推奨'));
+});
+
+test('the table adapters leave a band to the picture fallback when the slide cannot draw a band alone (no overlay)', () => {
+  const ctx = {next: () => 1, glue: new Map(), count: new Map()} as never;
+  assert.equal(chartPptx({tableSrc: ['heatmap'], items: [], type: 'chart'} as never, ctx, 0), undefined);
+  assert.equal(ganttPptx({type: 'gantt'} as never, ctx, 0), undefined);
+  assert.equal(overXml({} as never, ctx, 0, 'marks'), undefined);
+  assert.equal(bandAnchor({x: 0, y: 0, w: 1, h: 1} as never, ctx), '');
+  assert.match(bandAnchor({id: 'a', x: 0, y: 0, w: 1, h: 1} as never, ctx), /name="anchor-a"/);
+  assert.equal(bandName(ctx, 'chart'), 'chart'); assert.equal(bandName(ctx, 'chart'), 'chart 2');
+});
+
+test('putAt marks only the items its draw adds', () => {
+  const items: {k: string; at?: string}[] = [{k: 'rect'}];
+  const c = {items} as never as Parameters<typeof putAt>[0];
+  putAt(c, 'under', () => { items.push({k: 'rect'}, {k: 'text'}); });
+  assert.deepEqual(items.map(i => i.at), [undefined, 'under', 'under']);
 });
