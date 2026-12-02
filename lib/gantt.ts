@@ -226,10 +226,11 @@ export function layoutGantt(band: GanttBand, x: number, y: number, w: number, wi
     }
   });
   const rectOf = (t: GanttTask) => must(out.bars[tasks.indexOf(t)]);
+  const byId = taskIds(tasks);
   const rowOf = (t: GanttTask): number => band.rows.indexOf(t);
   const obstacles = [...out.bars, ...out.actuals];
   for (const t of tasks) for (const a of [t.after ?? []].flat()) {
-    const tail = must(ids(tasks).get(a)), p = rectOf(tail), q = rectOf(t);
+    const tail = must(byId.get(a)), p = rectOf(tail), q = rectOf(t);
     const x1 = p.x + p.w, y1 = p.y + p.h / 2, x2 = q.x, y2 = q.y + q.h / 2;
     const ends = new Set<object>([p, q]);
     const between = obstacles.filter(b => !ends.has(b) && b.y + b.h > Math.min(y1, y2) && b.y < Math.max(y1, y2));
@@ -291,4 +292,4 @@ export function layoutGantt(band: GanttBand, x: number, y: number, w: number, wi
   return out;
 }
 
-const ids = (tasks: GanttTask[]): Map<string, GanttTask> => new Map(tasks.flatMap(t => t.id === undefined ? [] : [[t.id, t] as const]));
+const taskIds = (tasks: GanttTask[]): Map<string, GanttTask> => new Map(tasks.flatMap(t => t.id === undefined ? [] : [[t.id, t] as const]));

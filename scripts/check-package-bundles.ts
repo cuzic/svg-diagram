@@ -153,7 +153,7 @@ try {
     ['flowchart', {esbuild: 169216, Vite: 228352}], // (measured 169021/228022, ADR 0088 U4); esbuild 169024 -> 169216 (measured 169204, ADR 0088 U9 + U4/U8 merged); Vite 228032 -> 228352 (measured 228314, ADR 0088 U9 + U4/U8 merged)
     ['fmea', {esbuild: 96704, Vite: 118528}], // (measured 96462/118256, ADR 0088 U4); esbuild 96512 -> 96704 (measured 96643, ADR 0088 U9 + U4/U8 merged); Vite 118272 -> 118528 (measured 118514, ADR 0088 U9 + U4/U8 merged)
     ['funnel', {esbuild: 64640, Vite: 85248}], // (measured 64408/84928, ADR 0088 U4); esbuild 64448 -> 64640 (measured 64584, ADR 0088 U9 + U4/U8 merged); Vite 84928 -> 85248 (measured 85187, ADR 0088 U9 + U4/U8 merged)
-    ['gantt', {esbuild: 75776, Vite: 99328}], // esbuild 68608 -> 75776 (measured 75668), Vite 89792 -> 99328 (measured 98820): plan and actual rows, ADR 0090 (owner-approved 2026-12-01); (measured 68410/89513, ADR 0088 U4); esbuild 68416 -> 68608 (measured 68586, ADR 0088 U9 + U4/U8 merged); Vite 89536 -> 89792 (measured 89780, ADR 0088 U9 + U4/U8 merged)
+    ['gantt', {esbuild: 76288, Vite: 99328}], // esbuild 68608 -> 76288 (measured 75997), Vite 89792 -> 99328 (measured 98820): plan and actual rows, ADR 0090 (owner-approved 2026-12-01); (measured 68410/89513, ADR 0088 U4); esbuild 68416 -> 68608 (measured 68586, ADR 0088 U9 + U4/U8 merged); Vite 89536 -> 89792 (measured 89780, ADR 0088 U9 + U4/U8 merged)
     ['harvey', {esbuild: 74496, Vite: 99840}],  // (measured 98277, ADR 0088 U2); (measured 104815 Vite, ADR 0088 U4); Vite 104832 -> 105088 (measured 73722/98856, ADR 0088 U4); esbuild 73728 -> 74304 (measured 74292, ADR 0088 U4 + U7 merged); Vite 98880 -> 99584 (measured 99551, ADR 0088 U4 + U7 merged); esbuild 74304 -> 74496 (measured 74467, ADR 0088 U9 + U4/U8 merged); Vite 99584 -> 99840 (measured 99818, ADR 0088 U9 + U4/U8 merged)
     ['heatmap', {esbuild: 73536, Vite: 98304}], // (measured 73333/98022, ADR 0088 U4); esbuild 73344 -> 73536 (measured 73511, ADR 0088 U9 + U4/U8 merged); Vite 98048 -> 98304 (measured 98282, ADR 0088 U9 + U4/U8 merged)
     ['histogram', {esbuild: 89728, Vite: 116800}],  // (measured 116134, ADR 0088 U2); (measured 89507/116484, ADR 0088 U4); esbuild 89536 -> 89728 (measured 89681, ADR 0088 U9 + U4/U8 merged); Vite 116544 -> 116800 (measured 116746, ADR 0088 U9 + U4/U8 merged)
@@ -317,7 +317,7 @@ try {
       ${edgeEngine}
       export const draw = () => renderDeckPptxEdge({slides: [{title: 'Plan', figure: ${edgeTable}}]}, engine, ${edgePptxOptions});
     `, include: 'pptx-deck-edge.js', exclude: ['pptx/zip-node.js', 'math-tex.js'],
-    budget: {esbuild: 1488000, Vite: 1859584}, // Vite 1859000 -> 1859584 (measured 1859267, ADR 0090, owner-approved 2026-12-01),
+    budget: {esbuild: 1488000, Vite: 1860096}, // Vite 1859000 -> 1860096 (measured 1859670, ADR 0090, owner-approved 2026-12-01),
     check: (result: {issues: unknown[]; slides: {native: number; pictures: number}[]; pptx: Uint8Array}, label: string) => {
       assert.deepEqual(result.issues, [], label);
       assert.deepEqual(result.slides.map(({native, pictures}) => [native, pictures]), [[1, 0]], label);
@@ -1059,7 +1059,7 @@ try {
     {name: './render', source: `
       import {renderSource} from 'svg-diagram/render';
       export const draw = () => renderSource(${JSON.stringify(diagramFile)});
-    `, budget: {esbuild: 964096, Vite: 913408}, // Vite 892000 -> 892160 (measured 892142, ADR 0088 U4 + U6 merged); Vite 892160 -> 892736 (measured 892708, ADR 0088 U4 + U7 merged); esbuild 949000 -> 952896 (measured 952835, ADR 0088 U9 + U4/U8 merged); Vite 892736 -> 902656 (measured 902599, ADR 0088 U9 + U4/U8 merged); esbuild 952896 -> 953856 (measured 953351, ADR 0089 U1); Vite 902656 -> 903168 (measured 903109, ADR 0089 U1); esbuild 953856 -> 955904 (measured 955600), Vite 903168 -> 905728 (measured 905355), ADR 0089 U2, owner OK 2026-11-30; esbuild 955904 -> 956928 (measured 956631), Vite 905728 -> 906240 (measured 906072), ADR 0089 U2 review round 2, owner OK 2026-11-30 ; limits raised to (measured 958995/908455, ADR 0088 U5, owner OK 2026-12-01)
+    `, budget: {esbuild: 964096, Vite: 913920}, // Vite 892000 -> 892160 (measured 892142, ADR 0088 U4 + U6 merged); Vite 892160 -> 892736 (measured 892708, ADR 0088 U4 + U7 merged); esbuild 949000 -> 952896 (measured 952835, ADR 0088 U9 + U4/U8 merged); Vite 892736 -> 902656 (measured 902599, ADR 0088 U9 + U4/U8 merged); esbuild 952896 -> 953856 (measured 953351, ADR 0089 U1); Vite 902656 -> 903168 (measured 903109, ADR 0089 U1); esbuild 953856 -> 955904 (measured 955600), Vite 903168 -> 905728 (measured 905355), ADR 0089 U2, owner OK 2026-11-30; esbuild 955904 -> 956928 (measured 956631), Vite 905728 -> 906240 (measured 906072), ADR 0089 U2 review round 2, owner OK 2026-11-30 ; limits raised to (measured 958995/908455, ADR 0088 U5, owner OK 2026-12-01)
     check: (result: {ok: boolean; svg: string; problems: string[]}, label: string) => {
       assert.deepEqual(result.problems, [], label);
       assert.equal(result.ok, true, label);

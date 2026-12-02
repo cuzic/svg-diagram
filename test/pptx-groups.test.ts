@@ -298,7 +298,10 @@ test('a gantt with plan and actual rows (ADR 0090 D6): shapes, not a picture; th
   for (const p of ['task: ', 'axis', 'legend', 'entry: ']) assert.ok(names.some(n => n.startsWith(p)), `no group "${p}…" in ${names.join(', ')}`);
   assert.ok(names.some(n => n.startsWith('entry: ') && n.includes('予定')) && names.some(n => n.startsWith('entry: ') && n.includes('実績')));
   assert.ok(!one.some(g => g.name.startsWith('legend')), 'a one-lane gantt has no legend');
-  // the task group holds the plan bar, the actual bar and the name: more than the one-lane task group (the in-progress bar crosses today's line and stays in it)
-  const size = (gs: Node[], label: string): number => (gs.find(g => g.name.startsWith('task: ') && g.name.includes(label))?.kids ?? []).length;
-  for (const label of ['要件定義', '画面設計']) assert.ok(size(two, label) > size(one, label), `${label}: the actual bar is in the task's group`);
+  // the task group holds the name and the plan bar; with an actual also the actual bar, and for one in progress its faded tip too (the bar crosses
+  // today's line and stays in the group): 画面設計 is the name + plan + bar + tip, and the same task without an actual is the name + plan
+  const kids = (gs: Node[], label: string): number => (gs.find(g => g.name.startsWith('task: ') && g.name.includes(label))?.kids ?? []).length;
+  assert.equal(kids(two, '画面設計'), 4, 'in progress: name, plan, actual bar and its faded tip');
+  assert.equal(kids(two, '要件定義'), 3, 'done: name, plan and actual bar');
+  assert.equal(kids(one, '画面設計'), 2, 'without an actual: name and plan');
 });

@@ -64,8 +64,17 @@ export function defineGanttPart<Result>(builder: (rows: never, opts: never) => R
         (Array.isArray(after) ? after : after === undefined ? [] : [after]).forEach((a, j) => mustExist(a, ids, Array.isArray(after) ? `${at}.rows[${i}].after[${j}]` : `${at}.rows[${i}].after`, 'task id', issues));
       });
       for (const k of ['today', 'from', 'to']) if (part[k] !== undefined && !isDay(part[k])) issues.push({path: `${at}.${k}`, message: `"${String(part[k])}" is not a day written YYYY-MM-DD`});
-      const actualOf = (t: Record<string, unknown>): unknown[] => { const a = t['actual']; return a !== null && typeof a === 'object' ? [(a as Record<string, unknown>)['start'], (a as Record<string, unknown>)['end']] : []; };
-      const days = tasks.flatMap(t => [t['start'], t['end'], ...actualOf(t)]).filter(isDay).map(v => dayOf(v as string));
+      // the days of a task's actual, for the three-year limit: its start and end, the last day `days` gives, and today for one in progress
+      const todayDay = isDay(part['today']) ? dayOf(part['today'] as string) : undefined;
+      const actualOf = (t: Record<string, unknown>): number[] => {
+        const a = t['actual'];
+        if (a === null || typeof a !== 'object' || Array.isArray(a)) return [];
+        const r = a as Record<string, unknown>, out = [r['start'], r['end']].filter(isDay).map(v => dayOf(v as string));
+        if (isDay(r['start']) && typeof r['days'] === 'number' && Number.isInteger(r['days']) && r['days'] >= 1) out.push(dayOf(r['start'] as string) + r['days'] - 1);
+        else if (isDay(r['start']) && r['end'] === undefined && r['days'] === undefined && t['milestone'] !== true && todayDay !== undefined) out.push(todayDay);
+        return out;
+      };
+      const days = [...tasks.flatMap(t => [t['start'], t['end']]).filter(isDay).map(v => dayOf(v as string)), ...tasks.flatMap(actualOf)];
       if (days.length && Math.max(...days) - Math.min(...days) > 1100) issues.push({path: `${at}.rows`, message: 'span more than three years: split the plan, or give it in larger steps'});
     },
     build(part) {

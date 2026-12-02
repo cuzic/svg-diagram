@@ -274,3 +274,25 @@ test('gantt() actual: a today outside the axis is reported before an actual outs
   await assert.rejects(laid(gantt(rows as never, {today: '2026-10-12', to: '2026-10-09', actual: true})), /today \(2026-10-12\) is outside the axis/);
   await assert.rejects(laid(gantt([{...rows[0]!, actual: {start: '2026-10-01', end: '2026-10-02'}}] as never, {from: '2026-10-05', today: '2026-10-08', actual: true})), /"A" actual \(2026-10-01 - 2026-10-02\) is outside the axis/);
 });
+
+test('gantt({actual: true}): an arrow that would run through an actual bar is a problem (ADR 0090 D10)', async () => {
+  // a long in-progress actual and a late actual close the way of an arrow going up; no route leaves a bar unpassed
+  const {verdict} = await laid(gantt([
+    {id: 'b', label: '後工程', start: '2026-09-20', end: '2026-09-30', after: 'a', actual: {start: '2026-09-01', end: '2026-09-28'}},
+    {id: 'x', label: '中', start: '2026-09-02', end: '2026-10-20', actual: {start: '2026-09-01'}},
+    {id: 'a', label: '前工程', start: '2026-09-05', end: '2026-09-15', actual: {start: '2026-09-05', end: '2026-10-25'}},
+  ], {today: '2026-10-28', actual: true}));
+  assert.ok(verdict.problems.some(m => /runs through the actual bar of "中"/.test(m)), verdict.problems.join('\n'));
+});
+
+test('gantt({actual: true}): an arrow past an actual that ends at the right edge stays inside the figure', async () => {
+  // a milestone's actual on the last day of a long axis (under 2px a day) sticks out of the plot; the arrow's way out of its row is pushed past it (the plan one day or two before the actual, so the way out is under the actual)
+  const {t} = await laid(gantt([
+    {id: 'first', label: '最初', start: '2026-10-05', end: '2026-10-09', actual: {start: '2026-10-05', end: '2026-10-09'}},
+    {id: 'ms', label: '節目', start: '2027-08-29', milestone: true, actual: {start: '2027-09-01'}},
+    {id: 'last', label: '最後', start: '2027-08-20', end: '2027-09-01', after: 'ms', actual: {start: '2027-08-20', end: '2027-09-01'}},
+  ], {today: '2027-09-01', actual: true}));
+  const right = Math.max(...t.deps.flatMap(d => d.points.map(p => p.x)));
+  assert.ok(right <= t.x + t.w - 10, `an arrow reaches ${right}, past the figure's right edge ${t.x + t.w} less its margin`);
+  assert.ok(right > t.plot.x2, 'the arrow is pushed out past the plot (else the case does not test the clamp)');
+});
