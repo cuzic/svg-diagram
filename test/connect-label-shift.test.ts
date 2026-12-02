@@ -131,6 +131,28 @@ test('with no free spot the label stays and keeps the U1 message', async () => {
   assert.ok(verdict.problems.some(p => p.includes('overlaps') && /no free spot|widen/.test(p)), verdict.problems.join(' / '));
 });
 
+test('a wide-enough gap with every spot blocked says "no free spot", without labelAt advice', async () => {
+  // a block between the ends: the gap (152px) clears the label's room, yet the label hits the block, or an end, at all 9 spots
+  const build = (label: string, written?: number) => {
+    const d = diagram({theme: 'blue'}).add(row([
+      node({id: 'p', icon: 'monitor', label: 'P'}),
+      box({title: 'Middle obstacle block', id: 'm'}),
+      group([node({id: 'q', icon: 'monitor', label: 'Q'})], {title: 'Group'}),
+    ], {cols: [2, 1, 4], gap: 8}));
+    d.add(connect('p:right', 'q:left', written === undefined ? {label} : {label, labelAt: written}));
+    return d;
+  };
+  const {laidOut, verdict} = await checkDiagram(build('HTTPS request'));
+  assert.equal(laidOut.connects[0]!.labelAt, 0.5, 'nothing fit, so the label stays');
+  const hit = verdict.problems.find(p => p.includes('overlaps its own end'));
+  assert.ok(hit, verdict.problems.join('\n'));
+  assert.ok(hit.includes('already tried along the whole line, with no free spot'), hit);
+  assert.ok(!hit.includes('labelAt') && !hit.includes('widen'), hit);
+  // the same figure with a written labelAt still gets the labelAt advice
+  const w = (await checkDiagram(build('HTTPS request', 0.5))).verdict.problems.find(p => p.includes('overlaps its own end'));
+  assert.ok(w?.includes('labelAt'), String(w));
+});
+
 test('a label that already passes does not move', async () => {
   const d = diagram({theme: 'blue'}).add(c4bands(64));
   d.add(connect('r:right', 's:left', {label: 'OK'}));
@@ -339,7 +361,7 @@ test('a switched line keeps its written labelAt on the elbow', async () => {
   assert.ok(Math.abs(c.labelX! - spot.x) <= 1 && Math.abs((c.labelY! + 6) - spot.y) <= 1, `label at the written 0.25 point (${c.labelX}, ${c.labelY})`);
 });
 
-test('a written labelAt on a 3-point L keeps ADR 0089 D4-6 (not a path share), and the no-free-spot message does not offer labelAt', async () => {
+test('a written labelAt on a 3-point L keeps ADR 0089 D4-6 (not a path share)', async () => {
   // A above B on two rows: a:bottom -> b:left is a vertical-first L
   const build = (labelAt?: number) => diagram({theme: 'blue'})
     .add(row([box({title: 'A', id: 'a', col: 1, span: 3})], {cols: 12}))
