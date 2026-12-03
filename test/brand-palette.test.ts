@@ -76,6 +76,12 @@ test('accent keeps a readable main and adjusts #5eead4 on white', () => {
   assert.equal(dark.accent, '#5eead4');
 });
 
+test('orange soft and danger colours on white are fixed on both sides', () => {
+  const {light, dark} = generatePalette({main: '#f97316'});
+  assert.deepEqual([light.soft, light.danger], ['#fde2d4', '#b91c1c']);
+  assert.deepEqual([dark.soft, dark.danger], ['#482b1c', '#ff6764']);
+});
+
 test('accent follows the OKLCH hue of a chromatic main on both sides', () => {
   for (const main of ['#5eead4', '#f97316', '#9142e5']) {
     for (const [side, {accent}] of Object.entries(generatePalette({main}))) {

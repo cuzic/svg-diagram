@@ -1,5 +1,6 @@
 // Types: Tokens, tones, geometry, the diagram() input and text measuring.
 import type {BandValue} from '../band-def.ts';
+import type {BrandPaletteInput, ResolvedPalette} from '../brand-palette.ts';
 import type {DEFAULT_LEGEND_LABELS, RULE_DOCS} from '../rules.ts';
 import type {ConnectInput, DeclaredIds, RefIn, ValidateBands} from '../strict.ts';
 import type {ToneOverrides} from '../tokens.ts';
@@ -105,11 +106,13 @@ export interface ConnectDefaults {
   dip?: number;
 }
 export interface DiagramOpts {
-  /** Theme name (or 1 | 2). One of `theme` / `day` is required. */
+  /** Theme name (or 1 | 2). Supply a theme, legacy day, or brand palette. */
   theme?: Theme;
   /** Legacy spelling of `theme` for the training deck (1 | 2). */
   day?: 1 | 2;
-  /** Defaults to 'slide' when built from `day`, 'doc' when from `theme`. */
+  /** Brand colours as #rrggbb. Replaces theme/day, and supports light and dark appearances. */
+  palette?: BrandPaletteInput | false;
+  /** Defaults to 'slide' when built from `day`, 'doc' when from `theme` or `palette`. */
   medium?: Medium;
   /** 'dark' draws with the dark token set (light text on a dark page). Contrast checks use the dark colours. */
   appearance?: Appearance;
@@ -213,6 +216,7 @@ export interface DiagramData {
   sourceDir?: string;
   /** Theme key. (Named `day` for historical reasons; it holds any Theme.) */
   day: Theme;
+  palette?: ResolvedPalette;
   medium: Medium;
   appearance?: Appearance;
   transparent?: boolean;

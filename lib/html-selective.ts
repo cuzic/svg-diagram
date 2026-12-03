@@ -23,7 +23,7 @@ export async function renderBandsHtml(bands: Parameters<typeof prepareBands>[0],
   const adapters = opts.adapters ?? {};
   const {placed, stage, verdict, emit} = await prepareBands(bands, opts);
   // a band kind's own colours (group({stroke})) join through its definition, as in the SVG core
-  const tones = strokeEnvDefOf(placed.bands)?.strokeEnv?.(placed.tones, placed.bands) ?? toneEnv(placed.tones);
+  const tones = strokeEnvDefOf(placed.bands)?.strokeEnv?.(placed.tones, placed.bands, placed.palette) ?? toneEnv(placed.tones, placed.palette);
   const fallbacks: {type: string; id?: string}[] = [];
   const visible = placed.laidOut.filter(band => visibleAt(band, stage));
   const parts: string[] = [];

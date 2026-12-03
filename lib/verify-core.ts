@@ -71,7 +71,7 @@ export interface VerifyServices {
 
 // `problems` fail the build; `warnings` (text volume, and the rules of rules.ts) never do.
 export function verifyWithServices(services: VerifyServices, d: LaidOutDiagram): Verdict {
-  const tones = toneEnv(d.tones);
+  const tones = toneEnv(d.tones, d.palette);
   const verified = d.appearance === 'auto' ? verifyAuto(services, d, tones) : verifyWith(services, d, tones);
   return {ok: verified.issues.length === 0, problems: verified.issues.map(i => i.message), ...verified};
 }

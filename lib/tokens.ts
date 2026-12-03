@@ -8,6 +8,7 @@
 // See docs/diagram-tone-and-manner.md for the narrative rules this encodes.
 
 import type {ColorKey, PlainColorKey, Palette, Role, Roles, Theme, TextTone, Appearance} from './types/core.ts';
+import type {ResolvedPalette} from './brand-palette.ts';
 
 import {must} from './must.ts';
 export const PALETTE: Palette = {
@@ -46,13 +47,41 @@ const DARK_OF: Record<string, string> = {
 /** Every light token hex (the keys of the light→dark map). */
 export const LIGHT_COLORS: ReadonlySet<string> = new Set(Object.keys(DARK_OF));
 const HEX6 = /^#[0-9a-fA-F]{6}$/;
-/** The light→dark map of an appearance (null: light). An object appearance replaces the named tokens of the built-in dark set. */
+export const PALETTE_TOKEN_KEYS = ['bg', 'text', 'muted', 'border', 'code', 'danger', 'accent', 'soft'] as const;
+
+/** Whether an appearance draws on the dark page. */
+export const isDarkAppearance = (appearance: Appearance | undefined): boolean => appearance === 'dark' || typeof appearance === 'object';
+
+/** The one-pass recolouring table (null: no recolouring). */
 const MAPS = new Map<string, Record<string, string>>();
 export function mapOf(env: ToneEnv, appearance: Appearance | undefined): Record<string, string> | null {
+  if (env.palette) return paletteMapOf(env, env.palette, appearance === 'dark');
   const m = baseMapOf(appearance);
   if (!m || !Object.keys(env.pairs).length) return m;
   let out = env.merged.get(m); // a tone override's dark colour joins the dark set
   if (!out) { out = {...m, ...env.pairs}; env.merged.set(m, out); }
+  return out;
+}
+function paletteMapOf(env: ToneEnv, {light, dark}: ResolvedPalette, isDark: boolean): Record<string, string> {
+  const key = isDark ? dark : light;
+  let out = env.merged.get(key);
+  if (out) return out;
+
+  const l: Record<string, string> = {};
+  for (const k of PALETTE_TOKEN_KEYS) {
+    if (k === 'accent' || k === 'soft') {
+      for (const theme of ['amber', 'teal', 'blue'] as const) l[PALETTE[theme][k]] = light[k];
+    } else l[PALETTE[k]] = light[k];
+  }
+  out = l;
+  if (isDark) {
+    const t: Record<string, string> = {...env.pairs};
+    for (const k of PALETTE_TOKEN_KEYS) t[light[k]] = dark[k];
+    // T also handles authored literals. For built-in keys, compose T(L(hex)) even if the key occurs in T.
+    out = {...t};
+    for (const [from, to] of Object.entries(l)) out[from] = must(t[to]);
+  }
+  env.merged.set(key, out);
   return out;
 }
 function baseMapOf(appearance: Appearance | undefined): Record<string, string> | null {
@@ -75,7 +104,7 @@ function baseMapOf(appearance: Appearance | undefined): Record<string, string> |
 export const customColors = (appearance: Appearance | undefined): string[] => typeof appearance === 'object' ? Object.values(appearance.dark).map(h => h.toLowerCase()) : [];
 /** A light token hex in the appearance's built-in set (a tone override's dark pair is not in it: see mapOf; anything that is not a token, such as a raw() colour, stays as it is). */
 export const darkOf = (hex: string, appearance: Appearance = 'dark'): string => baseMapOf(appearance)?.[hex.toLowerCase()] ?? hex;
-/** The colour mapper of an appearance: dark recolours, light (or none) leaves colours alone. */
+/** The colour mapper for the selected side and its tone overrides. */
 export const paintOf = (env: ToneEnv, appearance: Appearance | undefined): ((hex: string) => string) => { const m = mapOf(env, appearance); return m ? (h => m[h.toLowerCase()] ?? h) : (h => h); };
 /** Recolour the colours of emitted SVG / HTML with the appearance's token set. Only colour-bearing places are rewritten: the <style> CSS,
  *  and the fill / stroke / stop-color / flood-color / color / style / data-assumed-bg attributes of a tag. Text content, <title>, <desc>,
@@ -145,6 +174,7 @@ export interface ToneEnv {
   readonly styles: Readonly<Partial<Record<ToneName, ToneStyle>>>;
   readonly pairs: Readonly<Record<string, string>>;
   readonly colors: readonly string[];
+  readonly palette?: ResolvedPalette;
   readonly merged: Map<Record<string, string>, Record<string, string>>;
 }
 /** No overrides: the built-in tones. */
@@ -202,13 +232,34 @@ function resolveTones(ov: ToneOverrides): ToneEnv {
   }
   return {styles, pairs, colors, merged: new Map()};
 }
-const ENVS = new WeakMap<object, ToneEnv>(); // keyed by the overrides object itself: the copies a pass makes of a diagram share its `tones`
-/** The resolved tone overrides of a diagram (an empty or missing set is NO_TONES). The same object gives the same env. */
-export function toneEnv(ov: ToneOverrides | undefined): ToneEnv {
-  if (!ov || !Object.keys(ov).length) return NO_TONES;
-  let env = ENVS.get(ov);
-  if (!env) { env = resolveTones(ov); ENVS.set(ov, env); }
+const ENVS = new WeakMap<ToneOverrides, ToneEnv>();
+const PALETTE_ENVS = new WeakMap<ResolvedPalette, WeakMap<ToneEnv, ToneEnv>>();
+/** Resolve a diagram's overrides and palette, sharing the result with its layout and render passes. */
+export function toneEnv(ov: ToneOverrides | undefined, palette?: ResolvedPalette): ToneEnv {
+  let base = NO_TONES;
+  if (ov && Object.keys(ov).length) {
+    const known = ENVS.get(ov);
+    base = known ?? resolveTones(ov);
+    if (!known) ENVS.set(ov, base);
+  }
+  if (!palette) return base;
+  let envs = PALETTE_ENVS.get(palette);
+  if (!envs) { envs = new WeakMap(); PALETTE_ENVS.set(palette, envs); }
+  let env = envs.get(base);
+  if (!env) {
+    for (const light of Object.keys(base.pairs)) checkPalettePair(palette, light, 'tones');
+    env = {...base, palette, merged: new Map()};
+    envs.set(base, env);
+  }
   return env;
+}
+
+/** Built-in and generated light tokens already have a dark colour. */
+export function checkPalettePair(palette: ResolvedPalette | undefined, light: string, where: string): void {
+  if (!palette) return;
+  const key = PALETTE_TOKEN_KEYS.find(k => palette.light[k] === light);
+  if (key) throw new Error(`${where} の ${light} は palette の ${key} です。dark を外してください。`);
+  if (LIGHT_COLORS.has(light)) throw new Error(`${where} の ${light} は組み込み色です。dark を外すか、別の明色を指定してください。`);
 }
 /** Every colour the overrides use, light and dark (lint-svg reads them from the root's data-tone-colors). */
 export const toneColors = (env: ToneEnv): readonly string[] => env.colors;

@@ -1,6 +1,7 @@
 // diagram() and the pure preparation the renderers share.
 // Split from render.ts (which reads files and the slide budget) so the browser entry (lib/web.ts) draws a figure without any of that.
 import {mapOf, checkTones, NO_TONES, THEMES, SLIDE_CANVAS, checkMinText} from '../tokens.ts';
+import {resolvePalette} from '../brand-palette.ts';
 import type {ConnectOpts} from '../types/containers.ts';
 import type {BandInput, Diagram, DiagramData, DiagramOpts, Theme, Medium} from '../types/core.ts';
 import type {DiagramInput} from '../strict.ts';
@@ -21,12 +22,15 @@ export {layoutFitted} from '../layout-fit-width.ts';
 // `.add().add()` is a type error. Forward refs across separate add() calls are therefore rejected by the types
 // although the runtime allows them; and in the statement style `d.add(x); d.add(connect(...))` (the result is not
 // assigned back) the type cannot see the earlier ids, so a call that declares nothing is not checked.
-// diagram({theme | day}) is required; fill: true requires `slide`. The runtime checks below are unchanged.
+// diagram({theme | day | palette}) is required; fill: true requires `slide`.
 export function diagram(opts: DiagramInput): Diagram<never>;
 export function diagram(opts: DiagramOpts = {}): Diagram {
   // `theme` (name from tokens.ts PALETTE) is the general form; `day` (1|2) is the
   // training deck's legacy spelling of the same thing. Stored as d.day internally.
-  const theme = opts.theme ?? opts.day;
+  const palette = resolvePalette(opts.palette, opts.appearance, opts.theme ?? opts.day);
+  const theme = opts.theme ?? opts.day ?? (palette && 'blue');
+  const medium: Medium = opts.medium ?? (opts.theme !== undefined || palette ? 'doc' : 'slide');
+  if (theme === undefined) throw new Error('diagram() に theme、day、または palette を指定してください。');
   if (!THEMES.map(String).includes(String(theme))) throw new Error(`diagram({theme}) must be one of ${THEMES.join(', ')} (or legacy day: 1|2)`);
   if (typeof opts.spotlight === 'object' && opts.spotlight.mutedOk !== undefined && typeof opts.spotlight.mutedOk !== 'boolean') throw new Error(`diagram({spotlight: {mutedOk}}) must be true or false (got ${String(opts.spotlight.mutedOk)})`);
   if (typeof opts.spotlight === 'object' && opts.spotlight.dim !== undefined && !['outline', 'fill'].includes(opts.spotlight.dim)) throw new Error(`diagram({spotlight: {dim}}) must be 'outline' or 'fill' (got ${String(opts.spotlight.dim)})`);
@@ -40,7 +44,7 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
   if (opts.showTitle && (typeof opts.title !== 'string' || !opts.title.trim())) throw new Error('diagram({showTitle: true}) needs a title: diagram({title: "...", showTitle: true})');
   if (opts.status !== undefined && opts.status !== 'draft') throw new Error(`diagram({status}) must be 'draft' (got ${JSON.stringify(opts.status)})`);
   if (opts.statusLabel !== undefined && (opts.status === undefined || typeof opts.statusLabel !== 'string' || !opts.statusLabel.trim() || /[\r\n]/.test(opts.statusLabel))) throw new Error('diagram({statusLabel}) must be a non-empty single-line string and goes with diagram({status}) (e.g. "仮説")');
-  if (opts.layoutCheck === 'strict' && (opts.medium ?? (opts.theme === undefined ? 'slide' : 'doc')) === 'slide') throw new Error("diagram({layoutCheck: 'strict'}) needs a document figure (theme: ...): slide figures (day: ...) are not given the layout-* checks, so it would never warn");
+  if (opts.layoutCheck === 'strict' && medium === 'slide') throw new Error("diagram({layoutCheck: 'strict'}) needs a document figure (theme: ...): slide figures (day: ...) are not given the layout-* checks, so it would never warn");
   if (opts.layoutCheck !== undefined && opts.layoutCheck !== 'info' && opts.layoutCheck !== 'strict') throw new Error(`diagram({layoutCheck}) must be 'info' or 'strict' (got ${JSON.stringify(opts.layoutCheck)})`);
   if (opts.tocCheck !== undefined && opts.tocCheck !== 'info' && opts.tocCheck !== 'strict') throw new Error(`diagram({tocCheck}) must be 'info' or 'strict' (got ${JSON.stringify(opts.tocCheck)})`);
   if (opts.rcaCheck !== undefined && opts.rcaCheck !== 'info' && opts.rcaCheck !== 'strict') throw new Error(`diagram({rcaCheck}) must be 'info' or 'strict' (got ${JSON.stringify(opts.rcaCheck)})`);
@@ -55,9 +59,10 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
   const canvas = opts.canvas === undefined ? undefined : {...SLIDE_CANVAS, ...(opts.canvas === 'slide' ? {} : opts.canvas)};
   const d: DiagramData = {
     day: theme as Theme,
+    ...(palette ? {palette} : {}),
     appearance: opts.appearance, transparent: opts.transparent,
     // 'slide' (legacy day: 1|2 diagrams) gets slide-fit warnings; 'doc' (theme: ...) does not.
-    medium: (opts.medium ?? (opts.theme === undefined ? 'slide' : 'doc')) as Medium,
+    medium,
     title: opts.title, desc: opts.desc,            // exposed as the SVG's <title> / <desc> (doc medium)
     terms: opts.terms,
     accept: opts.accept, // {'rule-id': 'why this finding is fine'} — shown as info instead of a warning
