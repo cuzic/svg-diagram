@@ -296,8 +296,7 @@
             "light",
             "dark",
             "auto"
-          ],
-          "description": "Default light. With 'auto', the SVG follows the viewer's prefers-color-scheme; PNG and PPTX use the light colors."
+          ]
         },
         "density": {
           "type": "string",
