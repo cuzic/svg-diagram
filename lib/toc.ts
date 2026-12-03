@@ -398,7 +398,8 @@ function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, 
   const padOf = (vertical: boolean): {x: number; y: number} => hasCore ? (vertical ? {x: 0, y: CORE_BADGE_H + CORE_BADGE_GAP} : {x: CORE_BADGE_W + CORE_BADGE_GAP, y: 0}) : {x: 0, y: 0};
   const build = (dir: CauseDir, maxW: number, floor: boolean, fold?: number) => {
     const vertical = dir === 'up' || dir === 'down', flip = dir === 'up' || dir === 'left';
-    const iw = w - 2 * padOf(vertical).x; // the width the figure itself has: the badge room at both ends of the arrows' axis is kept free
+    const pad = padOf(vertical);
+    const iw = w - 2 * pad.x; // the width the figure itself has: the badge room at both ends of the arrows' axis is kept free
     const lines = new Map(band.nodes.map(n => [n.id, measureNode(n.label, n.sub, maxW, widthOf, roles, env.wrap, floor)]));
     // the causes of one AND are written next to each other, so that sharing a layer they stay neighbours (an OR cause between them would cross their arrows)
     const ranked = rankedIds(prep, band, anotherOrder).map(id => must(band.nodes.find(n => n.id === id)));
@@ -428,7 +429,7 @@ function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, 
     const placeIn = (total: {w: number; h: number}) => (p: Pt): Pt => {
       const q = vertical ? swap(p) : {...p};
       if (flip) { if (vertical) q.y = total.h - q.y; else q.x = total.w - q.x; }
-      return {x: q.x + x + padOf(vertical).x + (iw - total.w) / 2, y: q.y + y + padOf(vertical).y};
+      return {x: q.x + x + pad.x + (iw - total.w) / 2, y: q.y + y + pad.y};
     };
     const declared = arrows.flatMap((a, k) => a.back ? [k] : []); // the returns the author named: laid out as the way back (index into `arrows`)
     // the returns that skip layers run in an outer lane: all of them when `returns: 'outer'` (or pdpc's default), the declared ones (`back`) when nothing is written
@@ -436,8 +437,9 @@ function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, 
     // ADR 0070 D7: the gap between the boxes of a layer holds the dummies of the long arrows, so it is never under one lane step of the scaled lines
     // (U5: the ADR's `2 x LANE x unit` made the real CRT wider than its canvas at s = 1.29 and the straightened layout lost; see the PR)
     const boxGap = Math.max(Math.round(GAP * (env.space ?? 1)), laneStepOf((env.space ?? 1) * s));
+    const straighten = band.straighten !== false;
     const attemptWith = (returns: 'all' | 'declared' | undefined) => layeredAttempt(nodes, arrows.map(a => ({from: a.from, to: a.to})), {dir: 'right', gap: boxGap, levelGap: Math.max(Math.round(LEVEL * (env.space ?? 1)), gapFor(degree, 0, env.space, s)), ...(declared.length ? {back: declared} : {}), ...(alap ? {alap} : {}), ...(fold === undefined ? {} : {fold}), ...(rows?.search ? {rowSearch: rows.search} : {}), ...(rows?.force ? {forceRows: rows.force} : {})}, {
-      portStep: PORT_S, ...(env.space === undefined || env.space === 1 ? {} : {space: env.space}), ...(s > 1 ? {scale: s} : {}), groupOf: k => groupIndex.get(k), round: id => hexIds.has(id), transpose: vertical, maxAcross: iw + 0.5, place: placeIn, ...(returns ? {returns} : {}), ...(heads ? {heads, heightKey: true, pairsKey: true} : {}), ...(heads && band.straighten !== false ? {tracks: true} : {}), ...(band.straighten === false ? {straighten: false} : {}), ...(band.straighten === false || noDetour ? {} : {detour: true}), ...(plainRoutes ? {aside: false} : band.straighten === false ? {} : {apart: true}),
+      portStep: PORT_S, space: env.space ?? 1, ...(s > 1 ? {scale: s} : {}), groupOf: k => groupIndex.get(k), round: id => hexIds.has(id), transpose: vertical, maxAcross: iw + 0.5, place: placeIn, ...(returns ? {returns} : {}), ...(heads ? {heads, heightKey: true, pairsKey: true} : {}), tracks: !!heads && straighten, straighten, detour: straighten && !noDetour, aside: !plainRoutes, apart: !plainRoutes && straighten,
       looseOf: (rts, ly) => {
         const route = new Map<number, Pt[]>();
         ly.edges.forEach((e, i) => { if (!e.self) route.set(e.index, must(rts.get(i))); });
@@ -451,7 +453,7 @@ function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, 
       if (!attempt.fits || attempt.loose.length > inline.loose.length) attempt = inline;
     }
     // the attempt's size for the fit includes the badge room at both ends; the figure's own size is taken back out below
-    return {...attempt, size: {w: attempt.size.w + 2 * padOf(vertical).x, h: attempt.size.h + 2 * padOf(vertical).y}, dir, vertical, flip, lines};
+    return {attempt, lay: attempt.lay, size: {w: attempt.size.w + 2 * pad.x, h: attempt.size.h + 2 * pad.y}, get score() { return attempt.score; }, dir, vertical, flip, lines};
   };
 
   // What may change to make the figure fit (ADR 0010 D1): only what the author left out (`dir`, `maxNodeW`) or gave as 'auto'. A figure
@@ -469,7 +471,7 @@ function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, 
   });
   if (!fitted.ok) return {noFit: true, failure: fitted.failure};
   const attempt = fitted.result, {lines, vertical, flip} = attempt, fitApplied = fitted.applied;
-  const {lay, routes} = attempt;
+  const {lay, routes, loose} = attempt.attempt;
   const pad = padOf(vertical), total = {w: attempt.size.w - 2 * pad.x, h: attempt.size.h - 2 * pad.y};
   const dx = x + pad.x + (w - 2 * pad.x - total.w) / 2, dy = y + pad.y;
   const rectOf = (id: string) => {
@@ -480,7 +482,7 @@ function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, 
 
   const out: LaidOutCause = {
     type: 'cause', ...(band.coreBadge === undefined ? {} : {coreBadge: band.coreBadge}), id: band.id, reveal: band.reveal, ...(band.unanchored ? {unanchored: band.unanchored} : {}), ...(band.origin ? {origin: band.origin} : {}), ...(band.until === undefined ? {} : {until: band.until}), x, y, w, h: total.h + 2 * pad.y,
-    nodes: [], edges: [], ands: [], loose: attempt.loose, texts: [], anchors: [], labelBoxes: [],
+    nodes: [], edges: [], ands: [], loose, texts: [], anchors: [], labelBoxes: [],
     ...(fitApplied.length ? {fitApplied} : {}), ...(band.tree === 'nbr' ? {nbr: {vertical}} : {}), ...(band.focused ? {focused: band.focused} : {}),
   };
   for (const n of band.nodes) {

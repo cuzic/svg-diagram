@@ -1096,13 +1096,19 @@ export interface Attempt {
   loose: string[];
 }
 
-/** How many arrows run through the inside of a box that is not one of their two ends (the boxes and routes are in the placed figure). */
-function piercings(a: Attempt, place: (p: Pt) => Pt): number {
+/** The interiors of the boxes in the placed figure. */
+function placedInteriors(lay: LayeredLayout, place: (p: Pt) => Pt) {
   const rects = new Map<string, {x0: number; x1: number; y0: number; y1: number}>();
-  for (const [id, n] of a.lay.nodes) {
+  for (const [id, n] of lay.nodes) {
     const p = place({x: n.x, y: n.y}), q = place({x: n.x + n.w, y: n.y + n.h});
     rects.set(id, {x0: Math.min(p.x, q.x) + 1, x1: Math.max(p.x, q.x) - 1, y0: Math.min(p.y, q.y) + 1, y1: Math.max(p.y, q.y) - 1});
   }
+  return rects;
+}
+
+/** How many arrows run through the inside of a box that is not one of their two ends (the boxes and routes are in the placed figure). */
+function piercings(a: Attempt, place: (p: Pt) => Pt): number {
+  const rects = placedInteriors(a.lay, place);
   let count = 0;
   for (const [i, pts] of a.routes) {
     const e = at(a.lay.edges, i);
@@ -1124,29 +1130,42 @@ function piercings(a: Attempt, place: (p: Pt) => Pt): number {
  */
 export function layeredAttempt(nodes: LayeredNode[], edges: LayeredEdge[], layoutOpts: LayeredOpts & {start?: string[]; back?: readonly number[]}, o: AttemptOpts): Attempt {
   const unit = (o.space ?? 1) * (o.scale ?? 1); // ADR 0070 D7
-  const scoreP = (routes: ReadonlyMap<number, Pt[]>): Attempt['score'] => { const pts = [...routes.values()], sc = scoreOf(pts); return o.pairsKey ? {...sc, pairs: pairsOf(pts, laneStepOf(unit))} : sc; };
-  const keyOf = (a: Attempt): number[] => attemptKey(a, o.heightKey);
-  // ADR 0073 D2: one attempt is better than another when the selection of the two (window and all) is the first: the list is [b, a], so that a tie keeps b
-  const better = (a: Attempt, b: Attempt): boolean => selectIndex([keyOf(b), keyOf(a)]) === 1;
+  const {pairsKey} = o;
+  const scoreP = (routes: ReadonlyMap<number, Pt[]>): Attempt['score'] => { const pts = [...routes.values()], sc = scoreOf(pts); return pairsKey ? {...sc, pairs: pairsOf(pts, laneStepOf(unit))} : sc; };
   type Side = 'far' | 'near' | 'low';
   let laneHeads = false; // the returns end on the face of their head that looks at the lane (routeLayered's `laneHeads`); set only for the last try below
   const optsOf = new WeakMap<Attempt, {opts: typeof layoutOpts; laneShare: boolean; near: Side}>();
   const build = (opts: typeof layoutOpts, laneShare = false, aside = false, near: Side = 'far'): Attempt => {
     const lay = layoutWithLanes(nodes, edges, o.returns ? {...opts, outer: {which: o.returns, gap: stubOf(unit), step: laneStepOf(unit), ...(near === 'far' ? {} : {side: near})}} : opts, 0, o.space, o.scale);
-    const sizeOf = (l: LayeredLayout): {w: number; h: number} => ({w: o.transpose ? l.h : l.w, h: o.transpose ? l.w : l.h});
-    const size = sizeOf(lay);
-    const groupOf = o.groupOf;
-    const routes = routeLayered(lay, o.place(size), o.portStep, groupOf && (i => groupOf(at(lay.edges, i).index)), o.round, o.straighten !== false, laneShare, aside, o.detour === true && opts.coord === 'bk', o.detour === true, o.space, laneHeads, o.heads, o.tracks === true, o.scale); // the search for a way around the boxes only in the straightened candidate (it competes with the plain one on bends); a lone port is straightened in both
-    const made = {lay, routes, score: scoreP(routes), size, fits: o.maxAcross === undefined || size.w <= o.maxAcross, loose: o.looseOf ? o.looseOf(routes, lay) : []};
+    const size = o.transpose ? {w: lay.h, h: lay.w} : {w: lay.w, h: lay.h};
+    const groupOf = o.groupOf, place = o.place(size), face = laneHeads;
+    const {portStep, round, straighten, detour, space, heads, tracks, scale, looseOf} = o;
+    const search = detour === true && opts.coord === 'bk'; // only the straightened candidate searches around boxes; both may straighten lone ports
+    let routed: Pick<Attempt, 'routes' | 'score' | 'loose'> | undefined;
+    const read = () => {
+      if (routed) return routed;
+      const routes = routeLayered(lay, place, portStep, groupOf && (i => groupOf(at(lay.edges, i).index)), round, straighten !== false, laneShare, aside, search, detour === true, space, face, heads, tracks === true, scale);
+      return routed = {routes, score: scoreP(routes), loose: looseOf?.(routes, lay) ?? []};
+    };
+    const made: Attempt = {
+      lay, size, fits: o.maxAcross === undefined || size.w <= o.maxAcross,
+      get routes() { return read().routes; },
+      get score() { return read().score; },
+      get loose() { return read().loose; },
+    };
     optsOf.set(made, {opts, laneShare, near});
     return made;
+  };
+  const groupedHeads = (lay: LayeredLayout): Set<string> => {
+    const heads = new Set<string>(), groupOf = must(o.groupOf);
+    for (const e of lay.edges) if (!e.self && groupOf(e.index) !== undefined) heads.add(e.to);
+    return heads;
   };
   // ADR 0016 D11: arrows into a grouped head that run side by side. A candidate that shares the gap's lanes between the long and the direct arrows replaces the figure only
   // when it has strictly fewer of them and is no worse in (crossings, bends), loose groups, piercings and width: a figure with none is never touched.
   const parallels = (a: Attempt): number => {
-    const heads = new Set<string>(), groupOf = must(o.groupOf);
-    a.lay.edges.forEach(e => { if (!e.self && groupOf(e.index) !== undefined) heads.add(e.to); });
-    const segs = [...a.routes].filter(([i]) => heads.has(at(a.lay.edges, i).to)).map(([i, pts]) => ({i, to: at(a.lay.edges, i).to, s: pts.slice(1).map((q, m) => ({p: at(pts, m), q}))}));
+    const heads = groupedHeads(a.lay);
+    const segs = [...a.routes].filter(([i]) => heads.has(at(a.lay.edges, i).to)).map(([i, pts]) => ({to: at(a.lay.edges, i).to, s: pts.slice(1).map((q, m) => ({p: at(pts, m), q}))}));
     let n = 0;
     for (const [x, sx] of segs.entries()) for (const sy of segs.slice(x + 1)) if (sx.to === sy.to && sx.s.some(p => sy.s.some(q => runsTogether(p, q)))) n++;
     return n;
@@ -1154,8 +1173,7 @@ export function layeredAttempt(nodes: LayeredNode[], edges: LayeredEdge[], layou
   const worse = (a: Attempt, b: Attempt): boolean => worseThan(a, b, x => piercings(x, o.place(x.size)), o.heightKey);
   // the AND-bound arrows that cross each other
   const andCrossings = (a: Attempt): number => {
-    const heads = new Set<string>(), groupOf = must(o.groupOf);
-    a.lay.edges.forEach(e => { if (!e.self && groupOf(e.index) !== undefined) heads.add(e.to); });
+    const heads = groupedHeads(a.lay);
     return crossingsOf([...a.routes].filter(([i]) => heads.has(at(a.lay.edges, i).to)).map(([, pts]) => pts));
   };
   // ADR 0016 D12: what is chosen then gets its remaining side-by-side runs moved aside, once; kept only when nothing else gets worse
@@ -1179,15 +1197,10 @@ export function layeredAttempt(nodes: LayeredNode[], edges: LayeredEdge[], layou
   // ADR 0016 D14: what is chosen gets the runs of arrows with no end in common that lie along each other moved apart, once; kept only when nothing else gets worse
   const apartOf = (a: Attempt): Attempt => {
     if (!o.apart) return a;
-    const place = o.place(a.size), rects = new Map<string, {x0: number; x1: number; y0: number; y1: number}>();
-    for (const [id, n] of a.lay.nodes) {
-      const p = place({x: n.x, y: n.y}), q = place({x: n.x + n.w, y: n.y + n.h});
-      rects.set(id, {x0: Math.min(p.x, q.x) + 1, x1: Math.max(p.x, q.x) - 1, y0: Math.min(p.y, q.y) + 1, y1: Math.max(p.y, q.y) - 1});
-    }
+    const rects = placedInteriors(a.lay, o.place(a.size));
     // the heads an AND arrives at keep the room its arc needs (ADR 0070 D8, `heads`); the others the old 22
-    const andHeads = new Set<string>(), groupOf = o.groupOf, run = o.heads?.headRun;
-    if (groupOf && run !== undefined) a.lay.edges.forEach(e => { if (!e.self && groupOf(e.index) !== undefined) andHeads.add(e.to); });
-    const routes = moveApart({routes: a.routes, edges: new Map(a.lay.edges.map((e, i) => [i, {from: e.from, to: e.to, self: e.self, outer: e.outer}])), rects, ...(run === undefined ? {} : {headRun: (i: number) => andHeads.has(at(a.lay.edges, i).to) ? run : 22}), ...(o.scale === undefined ? {} : {scale: o.scale}), ...(o.tracks ? {sep: laneStepOf(unit)} : {})});
+    const run = o.heads?.headRun, andHeads = o.groupOf && run !== undefined ? groupedHeads(a.lay) : undefined;
+    const routes = moveApart({routes: a.routes, edges: new Map(a.lay.edges.map((e, i) => [i, {from: e.from, to: e.to, self: e.self, outer: e.outer}])), rects, ...(run === undefined ? {} : {headRun: (i: number) => andHeads?.has(at(a.lay.edges, i).to) ? run : 22}), ...(o.scale === undefined ? {} : {scale: o.scale}), ...(o.tracks ? {sep: laneStepOf(unit)} : {})});
     if ([...routes].every(([i, r]) => r === a.routes.get(i))) return a;
     const b: Attempt = {...a, routes, score: scoreP(routes), loose: o.looseOf ? o.looseOf(routes, a.lay) : []};
     optsOf.set(b, must(optsOf.get(a)));
@@ -1199,14 +1212,15 @@ export function layeredAttempt(nodes: LayeredNode[], edges: LayeredEdge[], layou
   // an attempt that does not fit is set aside by the fitting (only its width and its layers are read, for the message): the work that only moves its routes is not done (ADR 0053)
   const pick = (near: Side): Attempt => { const a = pick0(near); return a.fits ? apartOf(a) : a; };
   const pick0 = (near: Side): Attempt => {
-  const plain = build(layoutOpts, false, false, near);
-  if (o.straighten === false || !edges.some(e => e.from !== e.to)) return sharing(plain);
-  const cand = build({...layoutOpts, coord: 'bk', transpose: true, ...(o.tighten ? {tighten: true} : {})}, false, false, near);
-  if (cand.loose.length > plain.loose.length) return sharing(plain);
-  if (piercings(cand, o.place(cand.size)) > piercings(plain, o.place(plain.size))) return sharing(plain);
-  if (!plain.fits) return sharing(cand.fits || cand.size.w < plain.size.w && better(cand, plain) ? cand : plain);
-  if (!cand.fits) return sharing(plain);
-  return sharing(selectAttempt([plain, cand], o.heightKey));
+    const plain = build(layoutOpts, false, false, near);
+    if (o.straighten === false || !edges.some(e => e.from !== e.to)) return sharing(plain);
+    const cand = build({...layoutOpts, coord: 'bk', transpose: true, ...(o.tighten ? {tighten: true} : {})}, false, false, near);
+    const narrower = cand.size.w < plain.size.w;
+    // For two misses only a narrower candidate can win, and sharing skips a miss.
+    if (!plain.fits && !cand.fits && !narrower) return plain;
+    if (cand.loose.length > plain.loose.length) return sharing(plain);
+    if (piercings(cand, o.place(cand.size)) > piercings(plain, o.place(plain.size))) return sharing(plain);
+    return sharing(plain.fits === cand.fits ? selectAttempt([plain, cand], o.heightKey) : plain.fits ? plain : cand);
   };
   // a return's lane goes to the side its ends are nearer to, only when that is strictly better in (crossings, bends) and nothing else gets worse (the far side is the way it always was)
   const far = pick('far');

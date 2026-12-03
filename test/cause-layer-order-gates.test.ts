@@ -40,10 +40,15 @@ for (const [name, g, extra, hash] of [
 type ForcedRows = NonNullable<Parameters<typeof layeredAttempt>[2]['forceRows']>;
 let forcedAttempt: ((attempt: Attempt, force: ForcedRows) => void) | undefined;
 let forcedDetour: typeof layeredAttempt | undefined;
+let countRoute: (() => void) | undefined;
 
 export const layeredAttemptForTest: typeof layeredAttempt = (nodes, edges, opts, routeOpts) => {
   if (opts.forceRows && routeOpts.detour && forcedDetour) return forcedDetour(nodes, edges, opts, routeOpts);
-  const attempt = layeredAttempt(nodes, edges, opts, routeOpts);
+  const count = countRoute, looseOf = routeOpts.looseOf;
+  const attempt = layeredAttempt(nodes, edges, opts, count ? {...routeOpts, looseOf: (routes, lay) => {
+    count();
+    return looseOf?.(routes, lay) ?? [];
+  }} : routeOpts);
   // The tryRows tests alter only the forced pool attempt.
   if (opts.forceRows && !routeOpts.detour) {
     assert.equal(opts.forceRows.took, true, 'the original forced layout accepts the rows');
@@ -71,6 +76,20 @@ export {layeredAttemptForTest as layeredAttempt} from ${JSON.stringify(import.me
     hook.deregister();
   }
 }
+
+test('causeTree reports a width failure without reading routes from the rejected layouts', async () => {
+  const toc = await loadTocWithAttemptHook();
+  const band = causeTree([{id: 'a', label: 'Cause'}, {id: 'b', label: 'Effect'}], [{from: 'a', to: 'b'}], {dir: 'right', fold: false});
+  const [x, y, , widthOf, roles, env] = args;
+  let routed = 0;
+  countRoute = () => { routed++; };
+  try {
+    assert.throws(() => toc.layoutCauseBand(band, x, y, 100, widthOf, roles, env), /does not fit 100px/);
+    assert.equal(routed, 0);
+  } finally {
+    countRoute = undefined;
+  }
+});
 
 test('tryRows only admits a forced layout that meets the pool guards', async t => {
   const toc = await loadTocWithAttemptHook();
