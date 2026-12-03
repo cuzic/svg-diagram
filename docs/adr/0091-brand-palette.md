@@ -2,8 +2,9 @@
 
 - 状態: 提案(Proposed。オーナーは 2026-12-03 に方向と、下の「オーナーの決定」の 3 点を了承。レビューの収束後に「決定」にする)
 - 日付: 2026-12-03
-- 基点: `origin/main`(d5b0df59。ADR 0090 まで)
-- 関連: ADR 0023(`appearance: 'auto'`。D2 で CSS 変数を却下)、ADR 0008 #1(`appearance: {dark}`)、ADR 0012 D2(`idPrefix`)、ADR 0027 D6(PPTX の色は `srgbClr`)、ADR 0045(ブラウザの入口)、Issue #538(spec の `appearance: 'auto'`)
+- 基点: `origin/main`(c315257c。PR #539 を含む。spike は d5b0df59 で実行)
+- レビュー: `0091-opus-review-round1.md`(Major 5 件・Minor 5 件を、下の D1〜D5 に反映)
+- 関連: ADR 0023(`appearance: 'auto'`。D2 で CSS 変数を却下)、ADR 0008 #1(`appearance: {dark}`)、ADR 0012 D2(`idPrefix`)、ADR 0027 D6(PPTX の色は `srgbClr`)、ADR 0045(ブラウザの入口)、Issue #538 と PR #539(spec の `appearance: 'auto'`。マージ済み)
 - spike: `spikes/brand-palette/`
 - 範囲外: CSS 変数、2 色目以降のメインの色(`sub`)、漫画の部品の色
 
@@ -18,8 +19,10 @@
 - 図の色のトークンは `bg` `text` `muted` `border` `code` `danger` と、テーマごとの `accent` `soft`(lib/tokens.ts の `PALETTE`)。トーン(`TONES`)はトークンの名前を指す。
 - ダークモードは、明るいトークンで描き、最後に `recolor()` が `#rrggbb` を 1 対 1 で置き換える。対応表は `mapOf()` が返す。
 - 暗い側の一式は `appearance: {dark: {...}}` で差し替えられる。明るい側を一式差し替える手段はない。`tones` の上書きは、グラフやガントなど、テーマの色をそのまま使う所には効かない(README「トーンの色を上書きする」)。
+- `mapOf()` は、対応表があれば必ず `env.pairs`(`tones` と `group({stroke})` の暗い色)を混ぜる。明るい側に対応表を作ると、明るい図に暗い色が出る(round 1 の M1)。
+- `diagram()` は `theme` か `day` を必須にし、`theme` が無いと `medium` が `slide` になる。spec の入口は `theme: 'blue'` を必ず足す。`applyConfig` の時点では、書き手が `theme` を書いたかは分からない(M2)。
 - 「対応表がある = 暗い図」とみなす所がある: lib/emit-svg-core.ts:94(`data-appearance="dark"`)、lib/pptx/slide-core.ts:85(`dark`)。ルートの `data-appearance="dark"` は lib/deck-html.ts:81・lib/present/slide-svg.ts:59・lint-svg.ts:164 が読む。
-- `auto` の規則のセレクタは `svg[data-appearance="auto"] [fill="#ffffff" i]`(lib/appearance-auto.ts)。SVG の `<style>` はページ全体に効く。今はどの図も同じ対応表なので、同じページの図どうしで衝突しない。
+- `auto` の規則のセレクタは `svg[data-appearance="auto"] [fill="#ffffff" i]`(lib/appearance-auto.ts)。SVG の `<style>` はページ全体に効く。`tones` の暗い色が違う `auto` の図を同じページに置くと、今でも後の規則が前の図に効く(round 1 の m1)。
 
 ## spike の結果
 
@@ -37,43 +40,81 @@
 
 `accent` と `danger` の OKLab の距離(明 / 暗): 赤 `#dc2626` 0.04 / 0.01、`#9f1239` 0.07 / 0.04、橙 `#f97316` 0.08 / 0.08、桃 `#ec4899` 0.12 / 0.10、茶 `#78350f` 0.13 / 0.10、黄 0.17 / 0.25、青緑 0.27 / 0.26。
 
-**確かめていないこと**: 明るい側の `recolor`(spike は暗い側の仕組みを借りた)、`auto`、PPTX、HTML 形式、lint-svg のコマンド、バンドルサイズ、`tones` や `raw()` との組み合わせ。見た目は `flowchart` と棒グラフの一覧だけを見た。
+**確かめていないこと**: 明るい側の `recolor`(spike は暗い側の仕組みを借りた)、`auto`、PPTX、HTML 形式、lint-svg のコマンド、バンドルサイズ、`tones` や `raw()` との組み合わせ。D3 の 2 段の表、側ごとの属性、D4 の「使っている色」の判定も、まだ書いて試していない。見た目は `flowchart` と棒グラフの一覧だけを見た。
 
 ## 決定(案)
 
-### D1: 入力
+### D1: 入力と優先順位
 
-- `diagram({palette: {main: '#0f766e', base: '#faf6ee'}})` と、spec の `palette`(同じ形)。`main` は必須、`base`(明るい側のページの背景)は任意で、既定は白。値は `#rrggbb` だけ。
-- `theme` と一緒に書いたら誤り。`appearance` は `'light'`・`'dark'`・`'auto'` と組み合わせる。`appearance: {dark: {...}}` との併用は誤り(どちらの暗い側か曖昧になる)。
-- `tones` は今どおり上書きとして効く。
+- `diagram({palette: {main: '#0f766e', base: '#faf6ee'}})` と、spec の `palette`(同じ形)、`.svg-diagram.json` の `palette`。`main` は必須、`base`(明るい側のページの背景)は任意で、既定は白。値は `#rrggbb` だけ。
+- **`palette` は `theme` の代わりになる**。`diagram({palette})` だけで書け、内部の `day` は `'blue'`、`medium` の既定は `'doc'`(`<title>`・`role="img"`・文書の検査は `theme` を書いた図と同じ)。`layoutCheck: 'strict'` も `theme` があるときと同じに扱う。
+- **同じ図に `palette` と、`theme` か `day` を書いたら誤り**。spec の入口は、`palette` があれば `theme: 'blue'` を足さない。これで、書き手が書いた `theme` だけを断れる。
+- **設定ファイルの `palette` は、図の `theme` や `day` より優先する**。サイトの図をまとめて揃えるのが目的で、ほぼすべての図に `theme` があるため。誤りにも警告にもしない。`medium` は図のまま。
+- 優先順位は、図の `palette` > 設定の `palette` > 図の `theme` / `day`。図で `palette: false` と書けば、設定の `palette` を使わない。
+- `appearance: {dark: {...}}` との併用は誤り。`palette` が設定から来た場合も誤りにし、`palette: false` を案内する(黙ってどちらかを捨てない)。
+- `tones`・`group({stroke})`・`raw()` の色の扱いは D3。
 
 ### D2: 生成は純粋な関数
 
 - OKLCH で、`main` の色相と彩度から `accent` と `soft`、`base` の色相から `bg` `text` `muted` `border` `code` を、明暗の両方で作る。同じ入力から必ず同じ値が出る。
 - `bg` `code` `soft` のすべての上で、`text` は 7:1、`muted` `accent` `danger` は 4.5:1 以上。足りなければ、色相を保って明度を最小限動かす(sRGB に収まらないときは彩度を下げる)。
-- `base` が濃くて作れないときは誤りにし、「明るい色にするか、`appearance: 'dark'` を使う」と案内する。
-- 同じ側のトークンは必ず互いに違う色にする。同じになったら片方の明度を 1 段ずらし、コントラストを確かめ直す。1 対 1 の対応が崩れると、`auto` の暗い側が決まらないため。
+- `danger` は `main` に合わせて変えない。色相を保ち、コントラストが足りないときだけ明度を動かす(`base` が `#d1d5db` なら `#a1000b`)。
+- `base` が濃くて作れないときは誤りにし、「`base` を外して `appearance: 'dark'` を使う。ページの背景に重ねるなら `transparent: true` も使う」と案内する。`base` を残したまま `appearance: 'dark'` を足しても直らないことも言う。
+- 同じ側のトークンは必ず互いに違う色にする。同じになったら、`bg` 以外の片方の明度を 1 段ずらし、コントラストを確かめ直す(`bg` は `base` そのもの)。これは対応表を 1 対 1 に保つためで、見分けやすさは D4 で扱う。
 
-### D3: 塗り方は、今の置き換えに乗せる
+### D3: 塗り方は、2 段の置き換え
 
-- 今までどおり明るいトークンで描き、最後に置き換える。`light` は生成した明るい側へ、`dark` は生成した暗い側へ。
-- `auto` は明るい側へ置き換えた後、`@media` の規則で「生成した明るい色 → 生成した暗い色」にする。
-- **セレクタは配色ごとに分ける**。同じページに配色の違う `auto` の図が 2 つあると、今のセレクタでは片方の規則がもう片方に効く。ルートに配色のハッシュの属性を付け、セレクタに含める。`palette` の無い図の出力は 1 バイトも変えない。
-- 「対応表がある = 暗い図」とみなす 2 か所は、`appearance` を見るように直す。
-- 生成した色はルートの `data-palette` に書き、lint-svg がその側の色として許す。
-- 検査(`paintOf` を通るもの)は、明るい側でも生成した色で比べる。
+置き換えを 2 つの表に分ける。
+
+- **L**: 組み込みの明るいトークン → 生成した明るい色。`env.pairs` は混ぜない。
+- **T**: 生成した明るい色 → 生成した暗い色。`env.pairs` はここにだけ加わる。
+
+| `appearance` | 塗る色 |
+|---|---|
+| `light` | `L(色)` |
+| `dark` | `T(L(色))` |
+| `auto` | `L(色)` を書き、`@media` の規則は T から作る |
+
+- `dark` と `auto` の暗い側は同じ L と T を通るので、色がずれない。`dark` は `T(L(色))` を 1 つの表にまとめ、1 回だけ置き換える(2 回の文字列置換はしない)。`palette` の無い図は今の表のままで、出力は 1 バイトも変えない。
+- **書き手の色**:
+  - 組み込みの明るいトークンと同じ値は、明るい側でもトークンとして置き換わる(今も `dark` ではそうなる)。`raw()` と固定色のアイコンも同じ。README に書く。
+  - 生成した明るい色と同じ値は、`dark` でも `auto` でもそのトークンとして扱う。
+  - `tones` と `group({stroke})` で暗い色を別に書けるのは、組み込みの明るい色でも、生成した明るい色でもない値だけ。重なったら「この色は `palette` の `accent` と同じで、暗い色は決まっている。`dark` を外す」と誤りにする。生成した色との照合は、設定と図の `tones` と `palette` がそろった後(`toneEnv()` を作る所)で行う。
+- **運び方**: 解決した `{light, dark}` を `ToneEnv` に載せる。`mapOf` `paintOf` `recolor` は `env` を受け取っているので、引数は増やさない。`appearance` の型は変えない。
+- **呼び出し側の直し**:
+  - lib/emit-svg-core.ts:94 は、対応表の有無ではなく `appearance` で `data-appearance="dark"` を決める。
+  - lib/pptx/slide-core.ts:85-88 は、対応表があれば明るい図でも図形を塗り替え、`<p:bg>` を書く。
+  - lib/bands/wordart.ts:26 は `appearance` に `undefined` を渡し、明るい側を見ている。`env` から L が効くことをテストで確かめる。
+  - `env` を受け取らない `darkOf` と、`mapOf(NO_TONES, …)` の 2 か所(lib/appearance-auto.ts:72 と lib/dsl/diagram.ts:37)は、`palette` の図で組み込みの色に戻らないかを 1 つずつ確かめる。
+- **SVG に書く属性**: 側ごとに分け、8 色を決まった順(`bg text muted border code danger accent soft`)で並べる。
+  - `light` と `auto` は `data-palette-light`、`dark` と `auto` は `data-palette-dark`。今の `data-palette` は `appearance: {dark}` のものとして残す。
+  - lint-svg は、それぞれの側で、その側の色だけを許す。
+  - `autoSides` は、`data-assumed-bg` の暗い側を `data-palette-dark` の `bg` から取る(無ければ今の組み込みの色)。spec の描画後の検査(lib/spec-render-checks.ts)も `autoSides` を通るので、同じになる。
+  - `lightSideOf` は `data-palette-dark` と下のハッシュの属性も外す。結果は `light` の図の属性と同じ形になる。
+- **セレクタ**: `svg[data-appearance="auto"]` は残し、`[data-colors="<ハッシュ>"]` を足す。ハッシュは、`palette` だけでなく、最終的な明 → 暗の表(T と `env.pairs`)から作る。`palette` の無い図の規則は `palette` の図にも当たるが、属性が 1 つ多いほうが勝つ。`palette` の無い `auto` の図どうしの衝突(m1)は今もある問題で、出力を変えないため、この ADR では直さない。
 
 ### D4: 書き手に知らせる
 
-- `main` を動かしたら `info` で「`#5eead4` は白地で読めないので `#047769` にした(暗い側は `#5eead4` のまま)」と言う。
-- `accent` と `danger` の距離が 0.1 未満なら警告する。`danger` の色は変えない(意味が赤に結び付いているため)。しきい値は、明・暗の見た目を並べて実装の前に決める。
+どれも規則の id を持ち、`accept`(設定ファイルのものも)で受け入れられる。
+
+| id | 重さ | 条件 |
+|---|---|---|
+| `palette-main-adjusted` | info | その図で塗る側の `accent` が `main` と違い、その図が `accent` を使っている |
+| `palette-accent-danger` | 警告 | `accent` と `danger` の両方を使う図で、塗る側の OKLab の距離がしきい値未満 |
+| `palette-accent-neutral` | 警告 | `accent` と、`muted` か `text` の両方を使う図で、塗る側の距離がしきい値未満 |
+
+- `palette-accent-neutral` は、灰色や黒に近い `main` で強調が見えなくなるのを防ぐ(`#6b7280` は `muted` との距離が 0.024 / 0.025、組み込みの青は 0.160)。色を勝手に離すことはしない。灰色の `main` を離すと、`text` か背景に近づくため。案内は「彩度のある色を `main` にする。強調を使わない図なら `accept` に入れる」。
+- `text` は、ほぼすべての図で文字に使う。`accent` と `text` の距離は、どちらも線か塗りに使う図だけで比べる。
+- しきい値は U1 で、明・暗の見た目を並べて決め、この ADR に書く。出発点は、`danger` が 0.1、`muted` と `text` が 0.05。決めるまで U2 に進まない。
 
 ### D5: 段階
 
-1. U1: 生成の関数と性質のテスト(4096 色で、コントラスト・トークンの相違・決定性)。
-2. U2: DSL・spec・`.svg-diagram.json` の `palette`、`light` / `dark`、検査、lint-svg、PPTX、`schema`、README。
-3. U3: `auto` とセレクタの分離、HTML 形式の扱い。
+1. U1: 生成の関数と性質のテスト、しきい値の決定。4096 色の `main` × `base`(白、白に近い色、クリーム、淡くて彩度の高い色、作れる限界の `#d1d5db`)で、コントラスト・トークンの相違・決定性を確かめる。濃い `base` の誤りも見る。
+2. U2: DSL・spec・`.svg-diagram.json` の `palette`、`light` / `dark`、検査、lint-svg、PPTX、HTML 形式の明暗、`schema`、README。**`palette` と `auto` の併用は、U3 まで誤りにする**。
+3. U3: `auto`、セレクタ、`autoSides` と `lightSideOf`。`tones`・`group({stroke})`・`raw()` を含む図で、`auto` の暗い側と `appearance: 'dark'` の色が一致するテストを置く。透明な図も含める。
 4. U4: MCP(別リポジトリ)。ベンダーを上げ、説明に 1 文足す。
+
+各段階の受け入れ条件に、バンドルの大きさ(`scripts/check-package-bundles.ts`)を入れる。超えたら上限を変えずに止め、実測をオーナーに見せる。PR #539 では、もっと小さい変更で `table` の選択描画の 3 件が超えた。
 
 ## 代替案
 
