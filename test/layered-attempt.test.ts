@@ -43,6 +43,31 @@ test('layeredAttempt: the place callback gets the size, fits follows maxAcross, 
   assert.equal(layeredAttempt(nodes, edges, opts, {maxAcross: a.size.w, place: () => p => p}).fits, true);
 });
 
+test('layeredAttempt: equal-width misses stay unrouted until read and route once', () => {
+  const {nodes: ids, edges: pairs} = graphs['chain']!;
+  const nodes = ids.map(box), edges = pairs.map(([from, to]) => ({from, to}));
+  const plain = layoutWithLanes(nodes, edges, opts);
+  assert.equal(layoutWithLanes(nodes, edges, {...opts, coord: 'bk', transpose: true}).w, plain.w);
+  let placed = 0, checked = 0;
+  const a = layeredAttempt(nodes, edges, opts, {
+    maxAcross: plain.w - 1,
+    place: () => p => { placed++; return p; },
+    looseOf: () => { checked++; return ['x']; },
+  });
+  assert.equal(a.fits, false);
+  assert.deepEqual(a.lay, plain);
+  assert.equal(placed, 0);
+  assert.equal(checked, 0);
+
+  let expected = 0;
+  const want = routeLayered(plain, p => { expected++; return p; });
+  assert.deepEqual(a.score, scoreOf([...want.values()]));
+  assert.deepEqual(a.routes, want);
+  assert.deepEqual(a.loose, ['x']);
+  assert.equal(placed, expected);
+  assert.equal(checked, 1);
+});
+
 test('layeredAttempt: groupOf is asked with the index of the input edge', () => {
   const nodes = graphs['diamond']!.nodes.map(box), edges = graphs['diamond']!.edges.map(([from, to]) => ({from: from!, to: to!}));
   const asked = new Set<number>();
@@ -109,12 +134,16 @@ test('layeredAttempt: a return in an outer lane enters its head from the lane si
   const nodes = ids.map(box);
   const pairs: [string, string][] = [['root', 'a1'], ['root', 'a2'], ['root', 'a3'], ['root', 'a4'], ['a1', 'b1'], ['a2', 'b1'], ['a3', 'b2'], ['a4', 'b3'], ['b1', 'c1'], ['b2', 'c1'], ['b3', 'c1'], ['c1', 'u1'], ['c1', 'u2'], ['u2', 'root']];
   const edges = pairs.map(([from, to]) => ({from: from!, to: to!}));
-  const a = layeredAttempt(nodes, edges, {...opts, back: [13]}, {portStep: 14, returns: 'all', transpose: true, place: () => p => p});
-  const back = a.routes.get(a.lay.edges.findIndex(e => e.from === 'u2' && e.to === 'root'))!;
-  const root = a.lay.nodes.get('root')!, last = back[back.length - 1], prev = back[back.length - 2];
-  assert.equal(crossingsWith(back, [...a.routes].filter(([, r]) => r !== back).map(([, r]) => r)), 0, 'the return crosses nothing');
-  assert.equal(last!.x, prev!.x, 'the last run is along the lane axis');
-  assert.ok(last!.y === root.y || last!.y === root.y + root.h, 'it ends on the top or the bottom of the root');
+  // Lane-side selection still needs routes from some width misses.
+  for (const maxAcross of [1, Infinity]) {
+    const a = layeredAttempt(nodes, edges, {...opts, back: [13]}, {portStep: 14, returns: 'all', transpose: true, maxAcross, place: () => p => p});
+    assert.equal(a.fits, maxAcross === Infinity);
+    const back = a.routes.get(a.lay.edges.findIndex(e => e.from === 'u2' && e.to === 'root'))!;
+    const root = a.lay.nodes.get('root')!, last = back[back.length - 1], prev = back[back.length - 2];
+    assert.equal(crossingsWith(back, [...a.routes].filter(([, r]) => r !== back).map(([, r]) => r)), 0, 'the return crosses nothing');
+    assert.equal(last!.x, prev!.x, 'the last run is along the lane axis');
+    assert.ok(last!.y === root.y || last!.y === root.y + root.h, 'it ends on the top or the bottom of the root');
+  }
 });
 
 test('routeLayered: the lanes of a wide gap spread over it, up to twice the step; a tight gap keeps the step', () => {
