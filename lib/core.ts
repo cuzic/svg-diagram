@@ -29,6 +29,7 @@ import {checked, visibleAt} from './reveal-visibility.ts';
 import type {RevealAnchor, RevealElements, RevealWarningCheck} from './reveal-warnings.ts';
 import {checkToday} from './today-auto.ts';
 import {canvasFontScale, checkMinText, checkTones, colorOf, rolesAt, SLIDE_CANVAS, THEMES, toneEnv} from './tokens.ts';
+import {resolvePalette} from './brand-palette.ts';
 import type {Appearance, FontFamily, Measured, MeasureRequest, DiagramData, RevealOpts, SlideCanvas, Theme, WidthOf} from './types/core.ts';
 import type {Band, LaidOutBand, LaidOutDiagram} from './types/index.ts';
 import type {Finding, Issue} from './types/verdicts.ts';
@@ -58,6 +59,7 @@ type DrawOptions = {
   pad?: number;
   gap?: number;
   theme?: Theme;
+  palette?: Parameters<typeof resolvePalette>[0];
   tones?: Parameters<typeof toneEnv>[0];
   frameStyles?: DiagramData['frameStyles'];
   wrap?: DiagramData['wrap'];
@@ -129,6 +131,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
   const gap = size('gap', opts.gap ?? 16, 0);
   const contentWidth = width - 2 * pad * geometryScale;
   size('content width', contentWidth, 1);
+  const palette = opts.diagramData?.palette ?? resolvePalette(opts.palette, opts.appearance, opts.theme);
   const theme = opts.theme ?? 'blue';
   if (!THEMES.includes(String(theme))) throw new Error(`renderBands: unknown theme "${theme}"`);
   const tones = opts.tones === undefined ? undefined : checkTones(opts.tones, 'renderBands');
@@ -153,6 +156,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
   const data: DiagramData = {
     ...authored,
     day: theme, medium: authored?.medium ?? (slide ? 'slide' : 'doc'), width, maxWidth: opts.maxWidth, accept: opts.accept, legend: opts.legend, pad, gap,
+    ...(palette ? {palette} : {}),
     maxDisplayHeight: slide?.maxHeight ?? authored?.maxDisplayHeight, usableWidth: slide?.contentWidth ?? authored?.usableWidth, minEffectiveFont: opts.minEffectiveFont,
     fill: authored?.fill ?? (fill === true), spotlight: opts.spotlight, bands: source, title: opts.title, desc: opts.desc, wrap: opts.wrap, keepWords: opts.keepWords, tones, canvas,
     appearance: opts.appearance, transparent: opts.transparent, density: opts.density, ...(fitWidth ? {fitWidth: true} : {}),
@@ -348,7 +352,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
   if (placed.spotlight) spotlighter?.apply(placed, placedDefinition, scopeTable);
   const stage = opts.stage ?? last;
   const reveal = authored && opts.stage === undefined && stage === 0 ? undefined : stage;
-  const ink = toneEnv(tones);
+  const ink = toneEnv(tones, palette);
   const ctx = {theme, tones: ink, dimFill: spotlighter?.dim(placed) === 'fill', appearance: placed.appearance, rcaCheck: placed.rcaCheck, connects: placed.connects.map(c => ({fromId: c.fromId, toId: c.toId, segments: c.pathSegments}))};
   const leaves = (figure: LaidOutDiagram) => figure.laidOut.flatMap(band => placedDefinition(band)?.verify?.targets?.(band as never) ?? ('h' in band ? [band] : []));
   const bandFindings = inputChecks.flatMap(check => check(ctx));

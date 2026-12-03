@@ -61,7 +61,7 @@ export function createLayoutWith(services: LayoutServices) {
   return function layoutWith(data: DiagramData, roles: Roles, widthOf: WidthOf): LaidOutDiagram {
     const lay = (mode: WrapMode): LayoutResult => {
       const place = (lines?: LayoutCtx['lines']) => layoutBands(
-        services, data, roles, widthOf, toneEnv(data.tones), mode, data.keepWords === true, spaceOf(data.density), lines);
+        services, data, roles, widthOf, toneEnv(data.tones, data.palette), mode, data.keepWords === true, spaceOf(data.density), lines);
       return services.fitLineScale ? services.fitLineScale(data, place) : place();
     };
     const setting = data.wrap ?? 'phrase';

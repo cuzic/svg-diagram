@@ -160,11 +160,12 @@ for (const f of files) {
 
   const usedColors = new Set<string>();
   for (const m of stripFixedIcons(stripAutoBlock(src)).matchAll(/(?:fill|stroke)\s*[:=]\s*"?#([0-9a-fA-F]{6})/g)) usedColors.add('#' + must(m[1]).toLowerCase());
-  // a diagram that says it is dark (data-appearance) may also use the dark tokens and its own dark set (data-palette); a light one may not
+  // A brand figure carries its own allowed token set for the side actually drawn.
   const dark = /<svg[^>]*\sdata-appearance="dark"/.test(src);
+  const brand = (dark ? /<svg[^>]*\sdata-palette-dark="([^"]*)"/ : /<svg[^>]*\sdata-palette-light="([^"]*)"/).exec(src)?.[1];
   // data-tone-colors: the colours diagram({tones}) / the config's tones put in (light or dark), allowed in either appearance
-  const custom = new Set([...(dark ? (/<svg[^>]*\sdata-palette="([^"]*)"/.exec(src)?.[1] ?? '').split(' ') : []), ...(/<svg[^>]*\sdata-tone-colors="([^"]*)"/.exec(src)?.[1] ?? '').split(' ')]);
-  const offToken = [...usedColors].filter(c => !ALLOWED_COLORS.has(c) && !(dark && DARK_COLORS.has(c)) && !custom.has(c));
+  const custom = new Set([...(brand ?? (dark ? /<svg[^>]*\sdata-palette="([^"]*)"/.exec(src)?.[1] ?? '' : '')).split(' '), ...(/<svg[^>]*\sdata-tone-colors="([^"]*)"/.exec(src)?.[1] ?? '').split(' ')]);
+  const offToken = [...usedColors].filter(c => !custom.has(c) && (brand !== undefined || (!ALLOWED_COLORS.has(c) && !(dark && DARK_COLORS.has(c)))));
   if (offToken.length) {
     advisoryFindings.push({file: f, check: 'off-token-color', detail: `uses color(s) outside the token set: ${offToken.join(', ')}`});
   }

@@ -10,7 +10,7 @@ import {connectorXml, freeformXml, type Glue} from './connectors.ts';
 import type {BandXml, Ctx, PlanSpan, PptxSpans} from './adapter.ts';
 import type {LaidOutBand} from '../types/index.ts';
 import type {SlidePlan} from './package.ts';
-import {PALETTE, mapOf, paintOf, toneEnv} from '../tokens.ts';
+import {PALETTE, isDarkAppearance, mapOf, paintOf, toneEnv} from '../tokens.ts';
 import {strokeEnvDefOf} from '../band-def.ts';
 
 // The font measured by the project and written here must match (ADR 0027); BIZ UDPGothic is the PPTX default.
@@ -77,15 +77,16 @@ function bandsXml(ctx: Ctx, from: number, to: number, bandXml: BandXml<LaidOutBa
 export function planSlideWith(ld: LaidOutDiagram, fonts: Fonts, bandXml: BandXml<LaidOutBand>, {title = '', desc = '', stage, spans = {}, overlay}: {title?: string; desc?: string; stage?: number; spans?: PptxSpans; overlay?: Ctx['overlay']} = {}): SlidePlan {
   let last = 1;
   // the tone overrides are resolved here, from the diagram itself: the native shapes draw them as the svg does (ADR 0031 §2)
-  const ctx: Ctx = {ld, tones: strokeEnvDefOf(ld.bands)?.strokeEnv?.(ld.tones, ld.bands) ?? toneEnv(ld.tones), fonts, stage, next: () => ++last, glue: new Map(), pictures: [], count: new Map(), overlay};
+  const {bands, tones, palette, appearance} = ld;
+  const ctx: Ctx = {ld, tones: strokeEnvDefOf(bands)?.strokeEnv?.(tones, bands, palette) ?? toneEnv(tones, palette), fonts, stage, next: () => ++last, glue: new Map(), pictures: [], count: new Map(), overlay};
   const shapes = bandsXml(ctx, 0, ld.laidOut.length, bandXml, spans);
   const lines = ld.connects.map(c => connectXml(c, ctx)); // after the shapes, so they sit on top as in the svg
   const labels = ld.connects.map(c => labelXml(c, ctx));
-  // a dark figure: every colour the shapes were given is a light token, recoloured here as the svg is (tokens.ts recolor), on a dark background
-  const dark = mapOf(ctx.tones, ld.appearance) !== null, paint = paintOf(ctx.tones, ld.appearance);
+  // Recolour native shapes from the same table as the SVG. A transparent dark figure still needs a panel on the slide.
+  const recoloured = mapOf(ctx.tones, appearance) !== null, paint = paintOf(ctx.tones, appearance);
   let body = [...shapes, ...lines, ...labels].join('');
-  if (dark) body = body.replace(/<a:srgbClr val="([0-9A-Fa-f]{6})"/g, (_m, h: string) => `<a:srgbClr val="${hex(paint(`#${h.toLowerCase()}`))}"`);
-  const bg = dark ? `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${hex(paint(PALETTE.bg))}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>` : '';
+  if (recoloured) body = body.replace(/<a:srgbClr val="([0-9A-Fa-f]{6})"/g, (_m, h: string) => `<a:srgbClr val="${hex(paint(`#${h.toLowerCase()}`))}"`);
+  const bg = recoloured && (!ld.transparent || isDarkAppearance(appearance)) ? `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${hex(paint(PALETTE.bg))}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>` : '';
   const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sld ${NS}><p:cSld${title ? ` name="${attr(title)}"` : ''}>${bg}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${body}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
   return {xml, cx: emu(Math.max(96, ld.width)), cy: emu(Math.max(96, ld.canvasHeight)), pictures: ctx.pictures, ...(title ? {title} : {}), ...(desc ? {desc} : {})};
 }

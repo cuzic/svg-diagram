@@ -253,7 +253,7 @@ const legacyDiagramFindings: CoreFindings = (diagram, _stage, definitionOf) => {
   ];
   const marks = new Map(bands.flatMap(data => { const m = defOf(data)?.verify?.toneMarks?.(data); return m ? [[data, m] as const] : []; }));
   const strokes = collectGroupStrokes(diagram.bands);
-  const tones = toneEnvWithStrokes(toneEnv(diagram.tones), strokes);
+  const tones = toneEnvWithStrokes(toneEnv(diagram.tones, diagram.palette), strokes);
   const colorFindings = (side: LaidOutDiagram) => {
     const out: Finding[] = [];
     textContrast(side, tones, out);
