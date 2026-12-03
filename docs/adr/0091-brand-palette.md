@@ -1,9 +1,9 @@
 # ADR 0091: メインの色から、図の配色を作る(`palette: {main, base?}`)
 
-- 状態: 提案(Proposed。オーナーは 2026-12-03 に方向と、下の「オーナーの決定」の 3 点を了承。レビューの収束後に「決定」にする)
+- 状態: 決定(Accepted、2026-12-03。オーナーの決定 3 点は末尾。レビューは round 4 で収束。実装は未着手)
 - 日付: 2026-12-03
 - 基点: `origin/main`(c315257c。PR #539 を含む。spike は d5b0df59 で実行)
-- レビュー: `0091-opus-review-round1.md`、`0091-opus-review-round2.md`、`0091-opus-review-round3.md`(どれの指摘も下の D1〜D5 に反映)
+- レビュー: `0091-opus-review-round1.md`、`0091-opus-review-round2.md`、`0091-opus-review-round3.md`、`0091-opus-review-round4.md`(どれの指摘も下の D1〜D5 に反映)
 - 関連: ADR 0023(`appearance: 'auto'`。D2 で CSS 変数を却下)、ADR 0008 #1(`appearance: {dark}`)、ADR 0012 D2(`idPrefix`)、ADR 0027 D6(PPTX の色は `srgbClr`)、ADR 0045(ブラウザの入口)、Issue #538 と PR #539(spec の `appearance: 'auto'`。マージ済み)
 - spike: `spikes/brand-palette/`
 - 範囲外: CSS 変数、2 色目以降のメインの色(`sub`)、漫画の部品の色
@@ -87,7 +87,7 @@
   - lib/bands/wordart.ts:26 は `appearance` に `undefined` を渡し、明るい側を見ている。`env` から L が効くことをテストで確かめる。
   - `env` を受け取らない `darkOf` と、`mapOf(NO_TONES, …)` の 2 か所(lib/appearance-auto.ts:72 と lib/dsl/diagram.ts:37)は、`palette` の図で組み込みの色に戻らないかを 1 つずつ確かめる。
 - **配置のときに選ぶ色**: `pyramid` は、段の色に合わせて文字のトークン(`bg` か `text`)を配置のときに選ぶ(`bestTextColor()`。呼ぶのは `pyramid` だけ)。
-  - **選び方(U2)**: `palette` の図では、輝度の差(BT.601。描画後の検査と同じ尺度)が 70 以上のトークンのうち、WCAG の比が大きいほうを選ぶ。`light`・`dark`・`auto` で同じ規則にする。該当が無ければ、比が大きいほうを選び、verdict に指摘を出す(測った範囲では 0 件)。`palette` の無い図は `bestTextColor()` のままで、出力は変えない。
+  - **選び方(U2)**: `palette` の図では、輝度の差(BT.601。描画後の検査と同じ尺度)が 70 以上のトークンのうち、WCAG の比が大きいほうを選ぶ。`light`・`dark`・`auto` で同じ規則にする。該当が無ければ、比が大きいほうを選ぶ。選んだ比が 3:1 未満か、該当が無ければ、`palette-pyramid-label`(D4)で警告する。`palette` の無い図は `bestTextColor()` のままで、出力は変えない。
   - **側ごとに選ぶ(U3)**: `auto` では明暗それぞれで選ぶ。2 つの側の選択が違う文字だけに、`data-dark-fill="<暗い側の色>"` を付け、`svg[data-appearance="auto"][data-colors="<ハッシュ>"] [data-dark-fill="<色>" i] { fill: <色> }` を、`fill` の規則より後に置く(同じルートの指定を付けるので、詳細度が同じになる)。
   - `autoSides` は、この属性がある要素の暗い側の `fill` をその値にする。`lightSideOf` は属性を外す。`outlineText()`(lib/svg-outline.ts)は決まった属性だけを `<g>` に写すので、`data-dark-fill` も写す。写さないと、MCP のように文字を図形にした図で、暗い側が読めなくなる。
   - 測定(`spikes/brand-palette/pyramid.ts`。`main` 216 × `base` 3、6 段階の不透明度、明暗):
@@ -98,7 +98,7 @@
     | 両側で同じトークン(WCAG の比) | 2.63 | 166 / 648 |
     | **この ADR の規則(側ごと)** | 3.30 | 0 / 648 |
 
-    4.5:1 に届かない段は残る(半透明の `accent` の上に、2 つのトークンのどちらかを置くため)。組み込みの配色は、同じ例で最悪 3.29:1(round 3 の測定)。
+    上の表は 216 色の標本で、4096 色で測ると、まれに 3:1 を少し下回る(`base` ごとに 49152 通り中 2〜4 件、最悪 2.90:1。round 4 の測定)。4.5:1 に届かない段も残る(半透明の `accent` の上に、2 つのトークンのどちらかを置くため)。組み込みの配色は、同じ例で最悪 3.29:1(round 3 の測定)。
   - U2 で、緑(`#06c755`、`#00cc33`)と水色(`#38bdf8`)を含む `main` で、`pyramid` の全段の比が 3:1 以上であることをテストする。U3 では、文字を図形にした図でも `auto` の暗い側を確かめる。
 - **表が黙って失われる所**(U2 で直し、テストする):
   - `toneEnv()` は `tones` のオブジェクトごとに結果を使い回し、`tones` が無ければ共有の `NO_TONES` を返す。使い回しの鍵に `palette` を入れる。設定の同じ `tones` を使う 2 つの図で、`palette` が混ざらないことを確かめる。
@@ -122,11 +122,12 @@
 |---|---|---|
 | `palette-main-adjusted` | info | その図で塗る側の `accent` が `main` と違い、その図が `accent` を使っている |
 | `palette-accent-danger` | 警告 | `accent` と `danger` の両方を使う図で、塗る側の OKLab の距離がしきい値未満 |
+| `palette-pyramid-label` | 警告 | `pyramid` の文字の比が、塗る側(`auto` は両側)のどれかの段で 3:1 未満、または輝度の差が 70 以上のトークンが無い |
 | `palette-accent-neutral` | 警告 | `accent` と、`muted` か `text` の両方を使う図で、塗る側の距離がしきい値未満 |
 
 - `palette-accent-neutral` は、灰色や黒に近い `main` で強調が見えなくなるのを防ぐ(`#6b7280` は `muted` との距離が 0.024 / 0.025、組み込みの青は 0.160)。色を勝手に離すことはしない。灰色の `main` を離すと、`text` か背景に近づくため。案内は「彩度のある色を `main` にする。強調を使わない図なら `accept` に入れる」。
 - `accent` と `text` の距離は、両方を線か塗りに使う図と、`accent` を文字の強調(`em.accent()` や文字の色)に使う図で比べる。`text` が本文にしか無く、`accent` を文字に使わない図では比べない。
-- 3 つの id は、スライドの図(`medium: 'slide'`)でも残す規則(lib/verify-core.ts の一覧)に加える。設定の `palette` は `day` の図にも当たるため。
+- 4 つの id は、スライドの図(`medium: 'slide'`)でも残す規則(lib/verify-core.ts の一覧)に加える。設定の `palette` は `day` の図にも当たるため。
 - しきい値は U1 で、明・暗の見た目を並べて決め、この ADR に書く。出発点は、`danger` が 0.1、`muted` と `text` が 0.05。決めるまで U2 に進まない。
 
 ### D5: 段階
