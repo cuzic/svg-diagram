@@ -30,6 +30,7 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
   const palette = resolvePalette(opts.palette, opts.appearance, opts.theme ?? opts.day);
   const theme = opts.theme ?? opts.day ?? (palette && 'blue');
   const medium: Medium = opts.medium ?? (opts.theme !== undefined || palette ? 'doc' : 'slide');
+  if (theme === undefined) throw new Error('diagram() に theme、day、または palette を指定してください。');
   if (!THEMES.map(String).includes(String(theme))) throw new Error(`diagram({theme}) must be one of ${THEMES.join(', ')} (or legacy day: 1|2)`);
   if (typeof opts.spotlight === 'object' && opts.spotlight.mutedOk !== undefined && typeof opts.spotlight.mutedOk !== 'boolean') throw new Error(`diagram({spotlight: {mutedOk}}) must be true or false (got ${String(opts.spotlight.mutedOk)})`);
   if (typeof opts.spotlight === 'object' && opts.spotlight.dim !== undefined && !['outline', 'fill'].includes(opts.spotlight.dim)) throw new Error(`diagram({spotlight: {dim}}) must be 'outline' or 'fill' (got ${String(opts.spotlight.dim)})`);

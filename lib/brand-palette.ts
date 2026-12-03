@@ -72,12 +72,16 @@ function shiftLightness(hex: string, step: number, accepts: (colour: string) => 
 
 function normalizeHex(key: 'main' | 'base', value: string): string {
   if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) {
-    throw new Error(`palette の ${key} に ${String(value)} が指定されています。#rrggbb 形式の色を指定してください。`);
+    throw new Error(`palette.${key} の ${String(value)} を #rrggbb 形式で指定してください。`);
   }
   return value.toLowerCase();
 }
 
-export function generatePalette({main, base = '#ffffff'}: BrandPaletteInput): ResolvedPalette {
+export function generatePalette(input: BrandPaletteInput): ResolvedPalette {
+  for (const key of Object.keys(input)) {
+    if (key !== 'main' && key !== 'base') throw new Error(`palette のキー ${JSON.stringify(key)} は無効です。main と base を使ってください。`);
+  }
+  let {main, base = '#ffffff'} = input;
   main = normalizeHex('main', main);
   base = normalizeHex('base', base);
   const [bl, bc, bh] = toLch(base);
@@ -94,7 +98,7 @@ export function generatePalette({main, base = '#ffffff'}: BrandPaletteInput): Re
       // A collision at the end of the scale may have room on the other side.
       if (colour === undefined && used.has(hex) && contrasts(hex)) colour = shiftLightness(hex, -step, accepts);
       if (colour === undefined) {
-        throw new Error(`palette の base ${base} では必要なコントラストを確保できません。base を外して appearance: 'dark' を使い、ページの背景に重ねる場合は transparent: true も使ってください。base を残したまま appearance: 'dark' を足しても直りません。`);
+        throw new Error(`palette.base ${base} では配色を作れません。base を外し appearance: 'dark' を指定してください。背景に重ねるなら transparent: true。base を残したままでは直りません。`);
       }
       used.add(colour);
       return colour;
@@ -126,9 +130,9 @@ export function generatePalette({main, base = '#ffffff'}: BrandPaletteInput): Re
 /** Resolve a palette at an authored entry point, before the figure's theme defaults are applied. */
 export function resolvePalette(input: BrandPaletteInput | false | undefined, appearance: Appearance | undefined, theme: Theme | undefined): ResolvedPalette | undefined {
   if (input === undefined || input === false) return undefined;
-  if (theme !== undefined) throw new Error('palette は theme や day と併用できません。theme と day を外してください。');
-  if (appearance === 'auto') throw new Error("palette では auto はまだ使えないため、appearance に 'light' または 'dark' を指定してください。");
-  if (typeof appearance === 'object') throw new Error("palette は appearance: {dark: {...}} と併用できません。appearance に 'dark' を指定してください。");
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error("palette に {main: '#rrggbb'} の形で色を指定してください。");
+  if (theme !== undefined) throw new Error('palette 指定時は theme と day を外してください。');
+  if (appearance === 'auto') throw new Error("palette では auto は未対応です。'light' か 'dark' を指定してください。");
+  if (typeof appearance === 'object') throw new Error("palette では appearance: {dark} の代わりに 'dark' を指定してください。");
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error("palette に {main: '#rrggbb'} を指定してください。");
   return generatePalette(input);
 }

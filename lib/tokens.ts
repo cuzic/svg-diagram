@@ -254,12 +254,12 @@ export function toneEnv(ov: ToneOverrides | undefined, palette?: ResolvedPalette
   return env;
 }
 
-/** A generated light token has exactly one dark colour. */
+/** Built-in and generated light tokens already have a dark colour. */
 export function checkPalettePair(palette: ResolvedPalette | undefined, light: string, where: string): void {
   if (!palette) return;
   const key = PALETTE_TOKEN_KEYS.find(k => palette.light[k] === light);
-  if (key) throw new Error(`${where} の ${light} は palette の ${key} と同じで、暗い色は決まっています。dark を外してください。`);
-  if (LIGHT_COLORS.has(light)) throw new Error(`${where} の ${light} は組み込みの色で、暗い色は決まっています。dark を外すか、別の明るい色を指定してください。`);
+  if (key) throw new Error(`${where} の ${light} は palette の ${key} です。dark を外してください。`);
+  if (LIGHT_COLORS.has(light)) throw new Error(`${where} の ${light} は組み込み色です。dark を外すか、別の明色を指定してください。`);
 }
 /** Every colour the overrides use, light and dark (lint-svg reads them from the root's data-tone-colors). */
 export const toneColors = (env: ToneEnv): readonly string[] => env.colors;
