@@ -79,7 +79,7 @@ Measured with esbuild (minified, ESM, metafile) from the TypeScript sources, bas
 | Box | 77146 → 82337 (+5191) | 3718 | +1275 | `core` 87, `emit-svg-core` 84 |
 | Pyramid | 43106 → 48911 (+5805) | 3715 | +1555 | `layout-pyramid` 324, `core` 96, `emit-svg-core` 84 |
 
-(`./markdown` here keeps MathJax and similar packages inside, so its total is higher than in the check.)
+(`./markdown` here keeps `harfbuzzjs` inside, about 43 KB, so its total is higher than in the check.)
 
 **What a figure without a palette never needs, and whether it can be left out.** All trials were uncommitted.
 
@@ -87,10 +87,10 @@ Measured with esbuild (minified, ESM, metafile) from the TypeScript sources, bas
 |---|---:|---:|---:|---:|---|
 | Head | +5239 | +5392 | +5713 | +5662 | – |
 | A: the generator is not imported by `core.ts` | +1553 | +1499 | +1981 | +5696 | see below |
-| B: A, and the palette parts of `toneEnv` and `mapOf` leave `tokens.ts` too (size only, does not run) | +428 | +421 for the bare HTML entry, +376 for Core | +1453 | +5171 | see below |
+| B: A, and the palette parts of `toneEnv` and `mapOf` leave `tokens.ts` too (size only, does not run) | +428 | +376 | +1453 | +5171 | see below |
 | C: `core.ts` loads the generator with `await import()`, one output file | +5957 | +5989 | +5991 | +7513 | same; the 21 render tests pass |
 
-- **`./markdown`**: its code never calls `diagram()` (the source file brings its own), and `prepareLegacyDiagramWithCore` passes a palette that is already resolved. So the generator is there only because `prepareBands` resolves `opts.palette`. Resolving it in the direct entries instead (`renderBands`, `renderBandsHtml`, `renderBandsPptx` and the others that take options) should remove it without changing behaviour: about 3.7 KB, as in trial A. Trial A measured the size of that split and did not implement it. `./render` and `./remark` draw through the same code, but were not measured. Two limits apply: +1981 is still far above the 29 bytes of room, and U2b will need the generator again if the config's `palette` is resolved in this path.
+- **`./markdown`**: its bundle does not contain `diagram()` (only 134 bytes of `lib/dsl/diagram.ts` remain; the source file brings its own), and `prepareLegacyDiagramWithCore` passes a palette that is already resolved. So the generator is there only because `prepareBands` resolves `opts.palette`. Resolving it in the direct entries instead (`renderBands`, `renderBandsHtml`, `renderBandsPptx` and the others that take options) should remove it without changing behaviour: about 3.7 KB, as in trial A. Trial A measured the size of that split and did not implement it. `./render` and `./remark` draw through the same code, but were not measured. Two limits apply: +1981 is still far above the 29 bytes of room, and U2b will need the generator again if the config's `palette` is resolved in this path.
 - **Selective bundles** (Core, Box, `./html/bands` and so on): these entries must accept `palette: {main}` (D1), so one output file has to hold the generator. Leaving it out needs the caller to pass the code in, as `spotlighter` and `fitter` do. That changes the public form, so it needs an ADR decision. Trials A and B are the sizes it would give.
 - **`await import()`** (trial C) only helps consumers whose bundler splits code. With esbuild `splitting`, Core loads 40070 bytes at first (base 38060) and a separate 3869-byte chunk on demand. The esbuild check writes one file, so its figure gets worse.
 - **`./browser`** and the other DSL bundles: `diagram()` is synchronous and validates the palette, so the generator stays.
