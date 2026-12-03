@@ -1,0 +1,153 @@
+# ADR 0091: メインの色から、図の配色を作る(`palette: {main, base?}`)
+
+- 状態: 決定(Accepted、2026-12-03。オーナーの決定 3 点は末尾。レビューは round 4 で収束。実装は未着手)
+- 日付: 2026-12-03
+- 基点: `origin/main`(c315257c。PR #539 を含む。spike は d5b0df59 で実行)
+- レビュー: `0091-opus-review-round1.md`、`0091-opus-review-round2.md`、`0091-opus-review-round3.md`、`0091-opus-review-round4.md`(どれの指摘も下の D1〜D5 に反映)
+- 関連: ADR 0023(`appearance: 'auto'`。D2 で CSS 変数を却下)、ADR 0008 #1(`appearance: {dark}`)、ADR 0012 D2(`idPrefix`)、ADR 0027 D6(PPTX の色は `srgbClr`)、ADR 0045(ブラウザの入口)、Issue #538 と PR #539(spec の `appearance: 'auto'`。マージ済み)
+- spike: `spikes/brand-palette/`
+- 範囲外: CSS 変数、2 色目以降のメインの色(`sub`)、漫画の部品の色
+
+## 背景
+
+図を Web ページに貼るとき、サイトの配色に合わせたい。最初の要望は「ページの CSS 変数で塗る」だったが、ADR 0023 D2 が却下した方式で、ページの色が分からないとコントラストも保証できない。
+
+そこで、書き手がメインの色を `#rrggbb` で渡し、描くときに図の配色一式を作る。出力の色はすべて `#rrggbb` に決まるので、今の検査がそのまま使える。
+
+## コードで確かめたこと(d5b0df59)
+
+- 図の色のトークンは `bg` `text` `muted` `border` `code` `danger` と、テーマごとの `accent` `soft`(lib/tokens.ts の `PALETTE`)。トーン(`TONES`)はトークンの名前を指す。
+- ダークモードは、明るいトークンで描き、最後に `recolor()` が `#rrggbb` を 1 対 1 で置き換える。対応表は `mapOf()` が返す。
+- 暗い側の一式は `appearance: {dark: {...}}` で差し替えられる。明るい側を一式差し替える手段はない。`tones` の上書きは、グラフやガントなど、テーマの色をそのまま使う所には効かない(README「トーンの色を上書きする」)。
+- `mapOf()` は、対応表があれば必ず `env.pairs`(`tones` と `group({stroke})` の暗い色)を混ぜる。明るい側に対応表を作ると、明るい図に暗い色が出る(round 1 の M1)。
+- `diagram()` は `theme` か `day` を必須にし、`theme` が無いと `medium` が `slide` になる。spec の入口は `theme: 'blue'` を必ず足す。`applyConfig` の時点では、書き手が `theme` を書いたかは分からない(M2)。
+- 「対応表がある = 暗い図」とみなす所がある: lib/emit-svg-core.ts:94(`data-appearance="dark"`)、lib/pptx/slide-core.ts:85(`dark`)。ルートの `data-appearance="dark"` は lib/deck-html.ts:81・lib/present/slide-svg.ts:59・lint-svg.ts:164 が読む。
+- `auto` の規則のセレクタは `svg[data-appearance="auto"] [fill="#ffffff" i]`(lib/appearance-auto.ts)。SVG の `<style>` はページ全体に効く。`tones` の暗い色が違う `auto` の図を同じページに置くと、今でも後の規則が前の図に効く(round 1 の m1)。
+
+## spike の結果
+
+`appearance: {dark: 一式}` に生成した一式を渡し、明・暗それぞれで spec の全 67 部品の例を描いて、`verdict` と `lintGeometry` を組み込みの配色と比べた。18 通り(メインの色 16 色 + 背景つき 2 通り)。
+
+| 確かめたこと | 結果 |
+|---|---|
+| 組み込みの配色に無かった指摘 | 各配色で `combo` の暗い側の 1 件だけ。中身は、指摘が消えた差(空の結果)か、組み込みの暗い配色にも出る「8%」「10%」のコントラスト(数字だけ違う) |
+| 検査が効いているかの対照 | 調整しない `#5eead4` を白地の `accent` にすると、67 部品中 38 部品に指摘が出る。調整後は 2 部品 |
+| 生成の失敗(4096 色、`base` は白) | 0 件 |
+| 同じ側で 2 つのトークンが同じ色になる | 4096 色 × 明暗のうち 6 件。すべて無彩色で、明るい側(`#222222`、`#888888`、`#999999`、`#aaaaaa`、`#bbbbbb`、`#dddddd`) |
+| 濃い `base` | `#d1d5db` までは作れる。`#9ca3af`、`#4b5563`、`#111111` は読める文字色が作れずに失敗 |
+
+明るい色は白地で大きく暗くなる: `#5eead4 → #047769`、`#facc15 → #7f6604`、`#f97316 → #ac4b01`。暗い側では、この 3 色はそのまま使える。
+
+`accent` と `danger` の OKLab の距離(明 / 暗): 赤 `#dc2626` 0.04 / 0.01、`#9f1239` 0.07 / 0.04、橙 `#f97316` 0.08 / 0.08、桃 `#ec4899` 0.12 / 0.10、茶 `#78350f` 0.13 / 0.10、黄 0.17 / 0.25、青緑 0.27 / 0.26。
+
+**確かめていないこと**: 明るい側の `recolor`(spike は暗い側の仕組みを借りた)、`auto`、PPTX、HTML 形式、lint-svg のコマンド、バンドルサイズ、`tones` や `raw()` との組み合わせ。D3 の 2 段の表は、round 2 のレビュアーが未コミットの試作で全 67 部品を描き、`pyramid` 以外で `auto` の暗い側と `dark` が一致した。`data-dark-fill` も round 3 の試作で確かめ、全 67 部品が一致した。文字を図形にした図と、側ごとの属性を使った lint-svg、D4 の「使っている色」の判定は、まだ書いて試していない。見た目は `flowchart` と棒グラフの一覧だけを見た。
+
+## 決定(案)
+
+### D1: 入力と優先順位
+
+- `diagram({palette: {main: '#0f766e', base: '#faf6ee'}})` と、spec の `palette`(同じ形)、`.svg-diagram.json` の `palette`。`main` は必須、`base`(明るい側のページの背景)は任意で、既定は白。値は `#rrggbb` だけ。
+- **`palette` は `theme` の代わりになる**。`diagram({palette})` だけで書け、内部の `day` は `'blue'`、`medium` の既定は `'doc'`(`<title>`・`role="img"`・文書の検査は `theme` を書いた図と同じ)。`layoutCheck: 'strict'` も `theme` があるときと同じに扱う。
+- **同じ図に `palette` と、`theme` か `day` を書いたら誤り**。spec の入口は、`palette` が色の指定のとき(`false` でないとき)は `theme: 'blue'` を足さない。これで、書き手が書いた `theme` だけを断れる。
+- **設定ファイルの `palette` は、図の `theme` や `day` より優先する**。サイトの図をまとめて揃えるのが目的で、ほぼすべての図に `theme` があるため。誤りにも警告にもしない。`medium` は図のまま。
+- 優先順位は、図の `palette` > 設定の `palette` > 図の `theme` / `day`。図で `palette: false` と書けば、設定の `palette` を使わない。`renderBands()` など、帯を直接渡す入口も、`tones` を受け取るものは同じ形で `palette` を受け取る。
+- `appearance: {dark: {...}}` との併用は誤り。`palette` が設定から来た場合も誤りにし、`palette: false` を案内する(黙ってどちらかを捨てない)。
+- `tones`・`group({stroke})`・`raw()` の色の扱いは D3。
+
+### D2: 生成は純粋な関数
+
+- OKLCH で、`main` の色相と彩度から `accent` と `soft`、`base` の色相から `bg` `text` `muted` `border` `code` を、明暗の両方で作る。同じ入力から必ず同じ値が出る。
+- `bg` `code` `soft` のすべての上で、`text` は 7:1、`muted` `accent` `danger` は 4.5:1 以上。足りなければ、色相を保って明度を最小限動かす(sRGB に収まらないときは彩度を下げる)。
+- `danger` は `main` に合わせて変えない。色相を保ち、コントラストが足りないときだけ明度を動かす(`base` が `#d1d5db` なら `#a1000b`)。
+- `base` が濃くて作れないときは誤りにし、「`base` を外して `appearance: 'dark'` を使う。ページの背景に重ねるなら `transparent: true` も使う」と案内する。`base` を残したまま `appearance: 'dark'` を足しても直らないことも言う。
+- 同じ側のトークンは必ず互いに違う色にする。同じになったら、`bg` 以外の片方の明度を 1 段ずらし、コントラストを確かめ直す(`bg` は `base` そのもの)。これは対応表を 1 対 1 に保つためで、見分けやすさは D4 で扱う。
+
+### D3: 塗り方は、2 段の置き換え
+
+置き換えを 2 つの表に分ける。
+
+- **L**: 組み込みの明るいトークン → 生成した明るい色。`env.pairs` は混ぜない。
+- **T**: 生成した明るい色 → 生成した暗い色。`env.pairs` はここにだけ加わる。
+
+| `appearance` | 塗る色 |
+|---|---|
+| `light` | `L(色)` |
+| `dark` | `T(L(色))` |
+| `auto` | `L(色)` を書き、`@media` の規則は T から作る |
+
+- `dark` と `auto` の暗い側は同じ L と T を通るので、トークンの色はずれない。配置のときに色を**選ぶ**部品は別で、下の「配置のときに選ぶ色」で扱う。`dark` は `T(L(色))` を 1 つの表にまとめ、1 回だけ置き換える(2 回の文字列置換はしない)。`palette` の無い図は今の表のままで、出力は 1 バイトも変えない。
+- **書き手の色**:
+  - 組み込みの明るいトークンと同じ値は、明るい側でもトークンとして置き換わる(今も `dark` ではそうなる)。`raw()` と固定色のアイコンも同じ。README に書く。
+  - 生成した明るい色と同じ値は、`dark` でも `auto` でもそのトークンとして扱う。
+  - `tones` と `group({stroke})` で暗い色を別に書けるのは、組み込みの明るい色でも、生成した明るい色でもない値だけ。重なったら「この色は `palette` の `accent` と同じで、暗い色は決まっている。`dark` を外す」と誤りにする。生成した色との照合は、設定と図の `tones` と `palette` がそろった後(`toneEnv()` を作る所)で行う。
+- **運び方**: 解決した `{light, dark}` を `ToneEnv` に載せる。`mapOf` `paintOf` `recolor` は `env` を受け取っているので、引数は増やさない。`appearance` の型は変えない。
+- **呼び出し側の直し**:
+  - lib/emit-svg-core.ts:94 は、対応表の有無ではなく `appearance` で `data-appearance="dark"` を決める。
+  - lib/pptx/slide-core.ts:85-88 は、対応表があれば明るい図でも図形を塗り替え、`<p:bg>` を書く(明るくて透明な図には書かない)。
+  - lib/bands/wordart.ts:26 は `appearance` に `undefined` を渡し、明るい側を見ている。`env` から L が効くことをテストで確かめる。
+  - `env` を受け取らない `darkOf` と、`mapOf(NO_TONES, …)` の 2 か所(lib/appearance-auto.ts:72 と lib/dsl/diagram.ts:37)は、`palette` の図で組み込みの色に戻らないかを 1 つずつ確かめる。
+- **配置のときに選ぶ色**: `pyramid` は、段の色に合わせて文字のトークン(`bg` か `text`)を配置のときに選ぶ(`bestTextColor()`。呼ぶのは `pyramid` だけ)。
+  - **選び方(U2)**: `palette` の図では、輝度の差(BT.601。描画後の検査と同じ尺度)が 70 以上のトークンのうち、WCAG の比が大きいほうを選ぶ。`light`・`dark`・`auto` で同じ規則にする。該当が無ければ、比が大きいほうを選ぶ。選んだ比が 3:1 未満か、該当が無ければ、`palette-pyramid-label`(D4)で警告する。`palette` の無い図は `bestTextColor()` のままで、出力は変えない。
+  - **側ごとに選ぶ(U3)**: `auto` では明暗それぞれで選ぶ。2 つの側の選択が違う文字だけに、`data-dark-fill="<暗い側の色>"` を付け、`svg[data-appearance="auto"][data-colors="<ハッシュ>"] [data-dark-fill="<色>" i] { fill: <色> }` を、`fill` の規則より後に置く(同じルートの指定を付けるので、詳細度が同じになる)。
+  - `autoSides` は、この属性がある要素の暗い側の `fill` をその値にする。`lightSideOf` は属性を外す。`outlineText()`(lib/svg-outline.ts)は決まった属性だけを `<g>` に写すので、`data-dark-fill` も写す。写さないと、MCP のように文字を図形にした図で、暗い側が読めなくなる。
+  - 測定(`spikes/brand-palette/pyramid.ts`。`main` 216 × `base` 3、6 段階の不透明度、明暗):
+
+    | 選び方 | 最悪の比 | 3:1 未満の段がある組 |
+    |---|---|---|
+    | 今の `bestTextColor()` を側ごとに | 1.63 | 232 / 648 |
+    | 両側で同じトークン(WCAG の比) | 2.63 | 166 / 648 |
+    | **この ADR の規則(側ごと)** | 3.30 | 0 / 648 |
+
+    上の表は 216 色の標本で、4096 色で測ると、まれに 3:1 を少し下回る(`base` ごとに 49152 通り中 2〜4 件、最悪 2.90:1。round 4 の測定)。4.5:1 に届かない段も残る(半透明の `accent` の上に、2 つのトークンのどちらかを置くため)。組み込みの配色は、同じ例で最悪 3.29:1(round 3 の測定)。
+  - U2 で、緑(`#06c755`、`#00cc33`)と水色(`#38bdf8`)を含む `main` で、`pyramid` の全段の比が 3:1 以上であることをテストする。U3 では、文字を図形にした図でも `auto` の暗い側を確かめる。
+- **表が黙って失われる所**(U2 で直し、テストする):
+  - `toneEnv()` は `tones` のオブジェクトごとに結果を使い回し、`tones` が無ければ共有の `NO_TONES` を返す。使い回しの鍵に `palette` を入れる。設定の同じ `tones` を使う 2 つの図で、`palette` が混ざらないことを確かめる。
+  - `toneEnvWithStrokes()`(lib/group-strokes.ts)は決まった項目だけを写す。`palette` も写す。`group({stroke})` のある図で確かめる。
+  - `toneEnv(d.tones)` の呼び出しと `strokeEnv(tones, bands)` には `palette` を渡す: lib/core.ts、lib/layout-core.ts、lib/verify-core.ts、lib/legacy-core.ts、lib/emit-svg-core.ts、lib/html-selective.ts、lib/pptx/slide-core.ts、lib/emit-html.ts。
+  - 選択描画(lib/spec-selective.ts の `prepareSpec` と `SpecProject`)とデッキ(lib/deck-render-spec.ts。設定が検査の後に当たる)でも効くようにし、spec と設定の `palette` それぞれで、デッキの図を確かめる。
+- **透明な図**: 明るい `palette` の図が透明なら、PPTX の `<p:bg>` も、スライドの画像の背景の板も付けない(今の明るい透明な図と同じ)。暗い図は今どおり板を付ける。
+- **HTML 形式の既定の id**: ハッシュの元に、`palette` があるときだけ加える(`palette` の無い図の id は変えない)。
+- **SVG に書く属性**: 側ごとに分け、8 色を決まった順(`bg text muted border code danger accent soft`)で並べる。
+  - `light` と `auto` は `data-palette-light`、`dark` と `auto` は `data-palette-dark`。今の `data-palette` は `appearance: {dark}` のものとして残す。
+  - lint-svg は、それぞれの側で、その側の色だけを許す。
+  - `autoSides` は、`data-assumed-bg` の暗い側を `data-palette-dark` の `bg` から取る(無ければ今の組み込みの色)。spec の描画後の検査(lib/spec-render-checks.ts)も `autoSides` を通るので、同じになる。
+  - `lightSideOf` は `data-palette-dark` と下のハッシュの属性も外す。結果は `light` の図の属性と同じ形になる。
+- **セレクタ**: `svg[data-appearance="auto"]` は残し、`[data-colors="<ハッシュ>"]` を足す。ハッシュは、`palette` だけでなく、最終的な明 → 暗の表(T と `env.pairs`)から作る。`palette` の無い図の規則は `palette` の図にも当たるが、属性が 1 つ多いほうが勝つ。`palette` の無い `auto` の図どうしの衝突(m1)は今もある問題で、出力を変えないため、この ADR では直さない。
+
+### D4: 書き手に知らせる
+
+どれも規則の id を持ち、`accept`(設定ファイルのものも)で受け入れられる。
+
+| id | 重さ | 条件 |
+|---|---|---|
+| `palette-main-adjusted` | info | その図で塗る側の `accent` が `main` と違い、その図が `accent` を使っている |
+| `palette-accent-danger` | 警告 | `accent` と `danger` の両方を使う図で、塗る側の OKLab の距離がしきい値未満 |
+| `palette-pyramid-label` | 警告 | `pyramid` の文字の比が、塗る側(`auto` は両側)のどれかの段で 3:1 未満、または輝度の差が 70 以上のトークンが無い |
+| `palette-accent-neutral` | 警告 | `accent` と、`muted` か `text` の両方を使う図で、塗る側の距離がしきい値未満 |
+
+- `palette-accent-neutral` は、灰色や黒に近い `main` で強調が見えなくなるのを防ぐ(`#6b7280` は `muted` との距離が 0.024 / 0.025、組み込みの青は 0.160)。色を勝手に離すことはしない。灰色の `main` を離すと、`text` か背景に近づくため。案内は「彩度のある色を `main` にする。強調を使わない図なら `accept` に入れる」。
+- `accent` と `text` の距離は、両方を線か塗りに使う図と、`accent` を文字の強調(`em.accent()` や文字の色)に使う図で比べる。`text` が本文にしか無く、`accent` を文字に使わない図では比べない。
+- 4 つの id は、スライドの図(`medium: 'slide'`)でも残す規則(lib/verify-core.ts の一覧)に加える。設定の `palette` は `day` の図にも当たるため。
+- しきい値は U1 で、明・暗の見た目を並べて決め、この ADR に書く。出発点は、`danger` が 0.1、`muted` と `text` が 0.05。決めるまで U2 に進まない。
+
+### D5: 段階
+
+1. U1: 生成の関数と性質のテスト、しきい値の決定。4096 色の `main` × `base`(白、白に近い色、クリーム、淡くて彩度の高い色、作れる限界の `#d1d5db`)で、コントラスト・トークンの相違・決定性を確かめる。濃い `base` の誤りも見る。
+2. U2: DSL・spec・`.svg-diagram.json` の `palette`、`light` / `dark`、検査、lint-svg、PPTX、HTML 形式の明暗、`schema`、README。**`palette` と `auto` の併用は、U3 まで誤りにする**。
+3. U3: `auto`、セレクタ、`autoSides` と `lightSideOf`。**spec の全部品**と、`tones`・`group({stroke})`・`raw()` を含む図で、`auto` の暗い側と `appearance: 'dark'` の色が一致するテストを置く。`main` に紺(`#0b2545`)と黒に近い色(`#111111`)を含め、透明な図も見る。
+4. U4: MCP(別リポジトリ)。ベンダーを上げ、説明に 1 文足す。
+
+各段階の受け入れ条件に、バンドルの大きさ(`scripts/check-package-bundles.ts`)を入れる。超えたら上限を変えずに止め、実測をオーナーに見せる。PR #539 では、もっと小さい変更で `table` の選択描画の 3 件が超えた。
+
+## 代替案
+
+- **CSS 変数で塗る**: ADR 0023 D2 のとおり却下。
+- **8 トークンを全部書かせる**: 一式の調整とコントラストの確保が書き手の仕事になる。必要になれば、生成した一式への上書きとして後で足せる。
+- **`theme` の値を増やす**: サイトの色に合わない。
+- **`main` をそのまま塗りに使い、文字だけ濃くする**: `accent` を塗り用と文字用に分けることになり、全部の帯とトーンに触れる。「オーナーの決定」の 1。
+
+## オーナーの決定(2026-12-03)
+
+1. 明るいメインの色(黄・ミントなど)が白地で暗くなることを受け入れ、`info` で知らせる。塗りと文字を分ける案は、要望が出てから。
+2. `.svg-diagram.json` にも `palette` を書けるようにする(U2)。サイトの図をまとめて揃えるのが主な使い道のため。
+3. 濃い `base`(常に暗いサイト)は最初は対象外。誤りにして、`appearance: 'dark'` を案内する。
