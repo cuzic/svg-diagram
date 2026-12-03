@@ -89,6 +89,17 @@ test('layeredAttempt: keeps a better, narrower straightened candidate when both 
   assert.ok(lexBetter(picked.score, plain.score));
 });
 
+test('layeredAttempt: keeps the fitting straightened candidate when drop is true for both', () => {
+  const nodes = ['a', 'b', 'c', 'd'].map(id => ({id, size: {w: 80, h: id === 'a' ? 20 : 40}}));
+  const edges = [{from: 'a', to: 'b'}, {from: 'a', to: 'd'}, {from: 'c', to: 'd'}];
+  const o = {transpose: true, maxAcross: 104, place: () => (p: Pt) => p, drop: () => true};
+  const plain = layeredAttempt(nodes, edges, opts, {...o, straighten: false});
+  const picked = layeredAttempt(nodes, edges, opts, o);
+  assert.equal(plain.fits, false);
+  assert.equal(picked.fits, true);
+  assert.equal(picked.size.w, 104);
+});
+
 test('layeredAttempt: skips routing when either layout would be discarded', () => {
   const nodes = ['a', 'b', 'c', 'd'].map(box);
   const edges = [{from: 'a', to: 'b'}, {from: 'b', to: 'c'}, {from: 'c', to: 'd'}, {from: 'd', to: 'b'}];

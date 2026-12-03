@@ -212,6 +212,12 @@ const segsOf = (a: Arrow): Segment[] => a.segs ??= a.st.flatMap(r => r.slice(1).
 const crosses = (h: Segment, v: Segment): boolean =>
   h.level && v.plumb && v.x > h.x0 && v.x < h.x1 && h.y > v.y0 && h.y < v.y1;
 
+/**
+ * cross: crossings plus arrow pairs with runs under 4px apart and over 4px together, counted once per pair because they read as one line.
+ * par: arrow pairs with runs under a lane step apart and over 4px together, counted once per pair (ADR 0070 D2).
+ * real: the crossings alone.
+ * touch: arrow pairs with runs on one line (under 0.5px apart) that overlap or have ends under a lane step apart, excluding pairs counted as one line in cross.
+ */
 type Score = {cross: number; par: number; real: number; touch: number};
 /** @internal Score each arrow pair involving the cluster once. A pair whose runs read as one line counts like a crossing. */
 export function scoreOf2(mine: Arrow[], rest: Arrow[], lane: number): Score {
