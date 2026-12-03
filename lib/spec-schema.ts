@@ -15,7 +15,7 @@ export function schemaForParts(parts: readonly PartDef[], autoLegend = true): Js
     desc: text('A one-sentence description for screen readers.', 400),
     sourceLine: text('Where the content comes from, printed under the figure.', 120),
     theme: {...oneOf('blue', 'teal', 'amber'), description: 'Default blue.'},
-    appearance: oneOf('light', 'dark'),
+    appearance: {...oneOf('light', 'dark', 'auto'), description: "Default light. With 'auto', the SVG follows the viewer's prefers-color-scheme; PNG and PPTX use the light colors."},
     density: oneOf('normal', 'compact'),
     width: {type: 'integer', minimum: SPEC_WIDTH.min, maximum: SPEC_WIDTH.max, description: `The width the figure is laid out at, in px (${SPEC_WIDTH.min} to ${SPEC_WIDTH.max}, default ${SPEC_WIDTH.max}): narrower makes boxes and tables wrap their text instead of the figure being shrunk later (a column of a slide). Text sizes do not change.`},
     legend: autoLegend ? {enum: ['auto', false], description: "'auto' lists the notation used; false shows no legend."} : {enum: [false], description: 'No automatic legend.'},

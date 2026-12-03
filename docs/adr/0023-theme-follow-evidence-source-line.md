@@ -1,6 +1,6 @@
 # ADR 0023: ダークモードへの追従(F2)・数字の根拠の強さ(F3)・`--no-source-line`
 
-- 状態: 実装済み(F2: #236・#238、F3: #243・#244、`--no-source-line`: #235)
+- 状態: 実装済み(F2: #236・#238、JSON spec 対応: #538、F3: #243・#244、`--no-source-line`: #235)
 - 日付: 2026-10-15
 - 基点: `origin/main`(ADR 0020 までと、#226 の TOC 修正を含む `4f70b45`)
 - 関連: ADR 0002(`stat()`)、ADR 0008 #1(`appearance`・`transparent`)・#8(`sourceLine`)、ADR 0013(古い出力・`<metadata>` のハッシュ)、ADR 0017(文字の下限 14px)、ADR 0018(deck ビューア。F2 は「別件」とされていた)、ADR 0020(H10 取り下げ後の代替案として `--no-source-line` を将来の候補にした)
@@ -201,6 +201,7 @@ U1 と U2 は `lib/tokens.ts` と `build-diagram.ts` で、U3〜U4 は `lib/type
 - **`lint-svg` は暗い側の `@media` の色を `off-token-color` の対象から外した**(U1): 明側の色だけを読む。暗い側の検査は U2 で入った。
 - **resvg は `@media (prefers-color-scheme)` を評価しない**(U1。未決事項の 3 つめの確認結果): PNG は明るい側で描かれる。`[fill="#ffffff" i]` の `i` フラグも resvg は未対応で、規則ごと無視される。どちらも明るい図に戻るだけで壊れない(`test/appearance-auto.test.ts`)。
 - **`--html` との併用は `renderDiagram` で throw**(U1): `build --html` と `renderSource({html})` が対象。deck の `--render html` は未提供で、入れるときに同じ関数を通る。
+- **JSON spec の `appearance` でも `'auto'` を選べる**(#538、D1・D2・D4・D5)。既存の SVG 描画と明暗の検査を使い、`svg-diagram/spec/edge` の `lightSideOf(svg)` で明るい側を取り出せる。spec の描画入口は SVG を返し、PNG と PPTX は明るい側で描く。
 - **`stat` の 3 行目(出典行)は muted で、`tone` を付けない**(F3 U3): 値の `tone` は引き継がない。`solid` / `accent` の箱では、ラベルと同じく `tone` なしで箱の文字色になる。縮小(ADR 0024)の対象は値(1 行目)だけで、3 行目は縮めない。
 - **`.svg-diagram.json` の `evidenceCheck` は未実装**(F3 U4。未決事項)。
 - **`--no-source-line` の範囲**(U5): `preview` / `show` と環境変数にフラグは無い(D12)。`deck` は `.ts` にだけ効き、`.svg` が入力にあれば警告する。使ったときだけ `<metadata>` に `noSourceLine: true` が残る。

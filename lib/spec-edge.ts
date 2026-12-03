@@ -10,6 +10,7 @@ import type {EmbedOptions} from './svg-ids.ts';
 import type {Diagram} from './types/core.ts';
 
 export {guardedEngine, MAX_EDGE_HEIGHT, missingIssues, TextEngineError} from './spec-edge-core.ts';
+export {lightSideOf} from './appearance-auto.ts';
 export type {TextEngine} from './spec-edge-core.ts';
 export type {OutlineFont} from './svg-outline.ts';
 export type {RenderSpecResult} from './spec-result.ts';

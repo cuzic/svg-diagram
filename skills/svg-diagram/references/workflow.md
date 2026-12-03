@@ -16,6 +16,7 @@
    - `gantt({today: 'auto'})` の日付は呼び出し側が渡す: `SVG_DIAGRAM_TODAY=$(date +%F) svg-diagram build x.ts`（`--today YYYY-MM-DD` が優先。`build` と `check` の両方で同じ日付にする）。限界: `--stale` は日付を見ないので、日付が変わっても fresh と出る。
    - 下書きの図は `diagram({status: 'draft', statusLabel?: '仮説'})`（最上段に 1 段、右端に破線の札。`<desc>` の先頭に「(下書き)」、`<metadata>` に status。`check` は info の `draft-status`、公開ジョブでは `check --forbid-draft` で warn にして止める）。
    - ダーク設定に追従する 1 枚の SVG は `diagram({appearance: 'auto'})`（SVG だけ。`--html` との併用は throw。PNG・`preview` は明るい側。`check` / `lint-svg` は明暗の 2 回検査し、暗い側だけの指摘に `(暗い配色)` が付く。`<img>` では OS 設定に従い、`html.dark` には従わない）。
+   - JSON spec では `"appearance": "auto"`（既定は `"light"`）。PNG と PPTX は明るい側で描く。`<style>` を受け付けない表示先には、`svg-diagram/spec/edge` の `lightSideOf(svg)` で輪郭化した SVG の明るい側を取り出す。
    - PNG も要るとき（Word・チャット・PNG しか貼れない所）は `--png <dir> [--scale N]` を足す。同じビルドの SVG から `<dir>/<名前>.png` を書く（既定の倍率 2。段階表示の各段の SVG も PNG になる）。`--stale` と併用すると、PNG がない・SVG より古いときは作り直す。
 3. **ルール検査**: `svg-diagram check --strict src.ts`（コントラスト、凡例、線の交差、幅、密度、題名）
    - `shrink-narrow-text`（警告）: `bpmn` / `swimlane` を `fit: 'shrink'` で詰めた結果、task / step の本文が 1 行 2〜3 字ずつ折れている。文言を短くする・図を 2 つに分ける・縦向きにする・`maxWidth` を広げる。

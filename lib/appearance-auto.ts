@@ -41,6 +41,17 @@ export function stripAutoBlock(svg: string): string {
   return r ? svg.slice(0, r[0]) + svg.slice(r[1]) : svg;
 }
 
+/** Freeze an auto SVG to its light colors, keeping any CSS outside the generated media block. */
+export function lightSideOf(svg: string): string {
+  const light = svg.replace(/^(\s*(?:<\?xml[^>]*\?>\s*)?<svg\b[^>]*?)\sdata-appearance="auto"(?=\s|\/?>)/, '$1');
+  if (light === svg) return svg;
+  return light.replace(/(\s*<style\b[^>]*>)([\s\S]*?)<\/style>/g, (all, open: string, css: string) => {
+    const stripped = stripAutoBlock(css);
+    if (stripped === css) return all;
+    return stripped.trim() ? `${open}${stripped}</style>` : '';
+  });
+}
+
 /** What marks a finding as the dark side's. */
 export const DARK_NOTE = '暗い配色';
 export const isAuto = (svg: string): boolean => /^<svg\b[^>]*\sdata-appearance="auto"/.test(svg.trimStart());
