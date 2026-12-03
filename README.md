@@ -1368,6 +1368,7 @@ svg-diagram icons list aws                       # 入った名前（aws-lambda,
 `diagram({theme: 'teal', appearance: 'dark'})` で、暗い配色（文字は明るく、背景は暗い）で描く。トークンは明るい版と 1 対 1 に対応し（`DARK_PALETTE`）、レイアウト・トーン・文字の大きさは変わらない。明るい版の色（`#ffffff` など）を暗い版の色に置き換えるだけなので、新しいトーンに暗い版を別に書く必要はない。`raw()` の中の色はトークンでなければそのまま。
 **ダークモードに追従する（`appearance: 'auto'`）**: 1 枚の SVG が、埋め込み先の `prefers-color-scheme` に追従する。図は明るい色で描かれ（背景の矩形も）、`<style>` の末尾に `@media (prefers-color-scheme: dark)` を 1 ブロック足して、**図が実際に使っている色だけ**を暗い版に替える（`svg[data-appearance="auto"] [fill="#ffffff" i] { fill: … }` の形。CSS 変数は使わない）。ルートは `data-appearance="auto"`。`transparent: true` なら背景の矩形が無く、埋め込み先の色に重なる。deck や `inlineSvg` に入れても、規則は自分の図に閉じる。`auto` を使わない図の出力は変わらない。
 - JSON spec でも `"appearance": "auto"` を指定できる（既定は `"light"`）。PNG と PPTX は明るい配色で描く。`svg-diagram/spec/edge` の `lightSideOf(svg)` は `auto` の SVG から暗い配色の規則とルートの `data-appearance="auto"` を外し、空になった `<style>` を取り除く。
+- Node の `renderSpec` と `renderSpecEdge` は、`auto` の SVG を両方の配色で検査する。`ok` は両方が検査を通ったときに `true` になる。同じ指摘は 1 回だけ返し、暗い配色だけの指摘には ` (暗い配色)` を付ける。
 - SVG だけ。`--html` / `html: true` との併用は throw（`'dark'` を使う）。`build --dark` は `'auto'` も `'dark'` に上書きする。
 - `<img src>` の追従は、ページの `class="dark"` ではなく OS / ブラウザの設定に従う。Slidev の `html.dark` に追従させたいときは `<object>` かインライン SVG にする（それでも判定は `prefers-color-scheme`）。
 - `preview` / `show` / PNG（resvg）は明るい側で描かれる（resvg は `@media (prefers-color-scheme)` を評価しない）。

@@ -7,7 +7,8 @@ import {outlineText, type OutlineFont} from './svg-outline.ts';
 import {emojiMeasurer, emojiTextBox} from './emoji-edge.ts';
 import type {SpecIssue} from './spec-kit.ts';
 import {capped} from './spec-validation.ts';
-import {cappedMessages, fieldsHolding, layoutIssue, lintMessages, locateMessage, locateVerdict, messageOf} from './spec-result.ts';
+import {checkSpecRendering} from './spec-render-checks.ts';
+import {cappedMessages, fieldsHolding, layoutIssue, locateMessage, locateVerdict, messageOf} from './spec-result.ts';
 import type {RenderSpecResult} from './spec-result.ts';
 
 export interface TextEngine {measure: WebMeasurer; textBox: TextBoxFn; font: OutlineFont}
@@ -65,12 +66,7 @@ export async function renderEdgeResult(spec: unknown, engine: TextEngine, maxHei
   if (r.xml.length) return {ok: false, svg: null, width: r.width, height: r.height, issues: [], problems: cappedMessages(problems), findings: cappedMessages(findings)};
   let svg: string;
   try {
-    const checks = lintGeometry(r.svg, engine.textBox);
-    if (checks) {
-      const {errors, advisories} = lintMessages(checks);
-      for (const message of errors) problems.push({path: locateMessage(spec, message), message, severity: 'problem', rule: 'render-check'});
-      for (const message of advisories) findings.push({path: locateMessage(spec, message), message, severity: 'warn', rule: 'render-check'});
-    }
+    checkSpecRendering(spec, r.svg, svg => lintGeometry(svg, engine.textBox), problems, findings);
     const outlined = outlineText(r.svg, engine.font, engine.textBox, {liveEmoji: true});
     if (outlined.missing.length) return nothing(missingIssues(spec, outlined.missing));
     if (outlined.unsupported.length) problems.push({path: null, message: `the figure uses text features that outlines do not reproduce: ${outlined.unsupported.join(', ')}`, severity: 'problem', rule: 'outline'});
