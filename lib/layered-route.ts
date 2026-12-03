@@ -3,7 +3,7 @@
 // it for a 'down' diagram).
 import {layoutLayered} from './graph-layout.ts';
 import type {LayeredEdge, LayeredEdgeOut, LayeredLayout, LayeredNode, LayeredOpts, Placed, Pt} from './graph-layout.ts';
-import {bendsOf, crossingsOf, crossingsOfRuns, crossingsWith, gainsRunPairs, pairsOf, runPairGain, rescore, runsOfPath, runsTogether, scoreOf, simplify} from './polyline-metrics.ts';
+import {bendsOf, crossingsOf, crossingsWith, gainsRunPairs, pairsOf, runPairGain, rescore, runsTogether, scoreOf, simplify} from './polyline-metrics.ts';
 import type {RoutedRuns, Runs} from './polyline-metrics.ts';
 import {headCrossings, searchRoute} from './route-search.ts';
 import {moveApart} from './route-apart.ts';
@@ -190,6 +190,59 @@ export function routeLayered(lay: LayeredLayout, place: (p: Pt) => Pt, portStep 
     return cb < ca || (cb === ca && b.bends <= a.bends) ? spread : fixed;
   }
   return b.crossings <= a.crossings && b.bends <= a.bends && alongEach(spread) <= alongEach(fixed) ? spread : fixed;
+}
+
+type Segment = {level: boolean; plumb: boolean; x: number; y: number; x0: number; x1: number; y0: number; y1: number};
+type Arrow = {st: Pt[][]; x0: number; x1: number; y0: number; y1: number; segs?: Segment[]};
+
+/** @internal An arrow's stretches near a track cluster, with their box padded by 4px. */
+export function arrowOf(st: Pt[][]): Arrow {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const r of st) for (const p of r) {
+    x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x);
+    y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+  }
+  return {st, x0: x0 - 4, x1: x1 + 4, y0: y0 - 4, y1: y1 + 4};
+}
+
+const segsOf = (a: Arrow): Segment[] => a.segs ??= a.st.flatMap(r => r.slice(1).map((q, k) => {
+  const p = at(r, k);
+  return {level: p.y === q.y, plumb: p.x === q.x, x: p.x, y: p.y, x0: Math.min(p.x, q.x), x1: Math.max(p.x, q.x), y0: Math.min(p.y, q.y), y1: Math.max(p.y, q.y)};
+}));
+const crosses = (h: Segment, v: Segment): boolean =>
+  h.level && v.plumb && v.x > h.x0 && v.x < h.x1 && h.y > v.y0 && h.y < v.y1;
+
+/**
+ * cross: crossings plus arrow pairs with runs under 4px apart and over 4px together, counted once per pair because they read as one line.
+ * par: arrow pairs with runs under a lane step apart and over 4px together, counted once per pair (ADR 0070 D2).
+ * real: the crossings alone.
+ * touch: arrow pairs with runs on one line (under 0.5px apart) that overlap or have ends under a lane step apart, excluding pairs counted as one line in cross.
+ */
+type Score = {cross: number; par: number; real: number; touch: number};
+/** @internal Score each arrow pair involving the cluster once. A pair whose runs read as one line counts like a crossing. */
+export function scoreOf2(mine: Arrow[], rest: Arrow[], lane: number): Score {
+  let together = 0, par = 0, real = 0, touch = 0;
+  const arrows = mine.concat(rest);
+  for (const [k, x] of mine.entries()) for (let j = k + 1; j < arrows.length; j++) {
+    const y = at(arrows, j);
+    if (!(x.x0 <= y.x1 && y.x0 <= x.x1 && x.y0 <= y.y1 && y.y0 <= x.y1)) continue;
+    let one = false, ends = false, side = false;
+    const ys = segsOf(y);
+    for (const u of segsOf(x)) for (const v of ys) {
+      if (crosses(u, v) || crosses(v, u)) real++;
+      if (u.level !== v.level) continue;
+      const gap = Math.abs(u.level ? u.y - v.y : u.x - v.x);
+      const overlap = u.level ? Math.min(u.x1, v.x1) - Math.max(u.x0, v.x0) : Math.min(u.y1, v.y1) - Math.max(u.y0, v.y0);
+      if (gap < 4 && overlap > 4) one = true;
+      if (u.level && u.plumb) continue; // The first segment must extend beyond a point.
+      if (gap < 0.5 && -overlap < lane) ends = true;
+      if (gap < lane && overlap > 4) side = true;
+    }
+    if (one) together++;
+    else if (ends) touch++;
+    if (side) par++;
+  }
+  return {cross: real + together, par, real, touch};
 }
 
 /**
@@ -406,55 +459,6 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
   const detours = new Map<number, Pt[]>(); // a long arrow's route found by searching around the boxes (`detour`): kept when the routes are built again
   /** homes: where main put a turn that placeTracks may move (a long arrow's last turn into an AND, `lastTurn`): the place to beat. */
   type Pending = {i: number; pts: Pt[]; turns: (number | undefined)[]; homes: (number | undefined)[]; mark: number};
-  /** One arrow's stretches of runs near a cluster, with their box (4px wider) and their runs. */
-  type Arrow = {st: Pt[][]; box: {x0: number; x1: number; y0: number; y1: number}; segs?: {p: Pt; q: Pt}[]; runs?: Runs[]};
-  const segsOf = (st: Pt[][]): {p: Pt; q: Pt}[] => st.flatMap(r => r.slice(1).map((q, k) => ({p: at(r, k), q})));
-  const arrowOf = (st: Pt[][]): Arrow => {
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const r of st) for (const p of r) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
-    return {st, box: {x0: x0 - 4, x1: x1 + 4, y0: y0 - 4, y1: y1 + 4}};
-  };
-  /** cross: the crossings of a cluster's arrows with each other and the rest, plus the pairs of arrows that lie on one line (under 4px apart,
-   *  once per pair): such a pair hides how the two pass each other, so it weighs as one crossing and may be traded for one.
-   *  par: the pairs of arrows with runs side by side under a lane step (ADR 0070 D2's measure, once per pair).
-   *  real: the crossings alone.
-   *  touch: the pairs of arrows with two runs on one line whose ends are under a lane step apart (they read as one line too; not counted in cross). */
-  type Score = {cross: number; par: number; real: number; touch: number};
-  /** Two runs on one axis under a lane step apart and over 4px together (`parallelRuns`' pair, for one run of each). */
-  const beside = (u: {p: Pt; q: Pt}, v: {p: Pt; q: Pt}): boolean => {
-    const lu = u.p.y === u.q.y, lv = v.p.y === v.q.y;
-    if (lu !== lv || (lu ? u.p.x === u.q.x : u.p.y === u.q.y)) return false;
-    const gap = lu ? Math.abs(u.p.y - v.p.y) : Math.abs(u.p.x - v.p.x);
-    const a0 = lu ? Math.min(u.p.x, u.q.x) : Math.min(u.p.y, u.q.y), a1 = lu ? Math.max(u.p.x, u.q.x) : Math.max(u.p.y, u.q.y);
-    const b0 = lu ? Math.min(v.p.x, v.q.x) : Math.min(v.p.y, v.q.y), b1 = lu ? Math.max(v.p.x, v.q.x) : Math.max(v.p.y, v.q.y);
-    return gap < LANE && Math.min(a1, b1) - Math.max(a0, b0) > 4;
-  };
-  /** Two runs on one line (under 0.5px apart) whose ends are under a lane step apart, or overlap. */
-  const endToEnd = (u: {p: Pt; q: Pt}, v: {p: Pt; q: Pt}): boolean => {
-    const lu = u.p.y === u.q.y, lv = v.p.y === v.q.y;
-    if (lu !== lv || (lu ? u.p.x === u.q.x : u.p.y === u.q.y)) return false;
-    if ((lu ? Math.abs(u.p.y - v.p.y) : Math.abs(u.p.x - v.p.x)) >= 0.5) return false;
-    const a0 = lu ? Math.min(u.p.x, u.q.x) : Math.min(u.p.y, u.q.y), a1 = lu ? Math.max(u.p.x, u.q.x) : Math.max(u.p.y, u.q.y);
-    const b0 = lu ? Math.min(v.p.x, v.q.x) : Math.min(v.p.y, v.q.y), b1 = lu ? Math.max(v.p.x, v.q.x) : Math.max(v.p.y, v.q.y);
-    return Math.max(a0, b0) - Math.min(a1, b1) < LANE;
-  };
-  const scoreOf2 = (mine: Arrow[], rest: Arrow[]): Score => {
-    let cross = 0, par = 0, real = 0, touch = 0;
-    mine.forEach((x, k) => {
-      for (const y of mine.slice(k + 1).concat(rest)) {
-        if (!(x.box.x0 <= y.box.x1 && y.box.x0 <= x.box.x1 && x.box.y0 <= y.box.y1 && y.box.y0 <= x.box.y1)) continue;
-        let c = 0;
-        const xr = x.runs ??= x.st.map(r => runsOfPath(r)), yr = y.runs ??= y.st.map(r => runsOfPath(r)); // worked out when first compared
-        for (const rx of xr) for (const ry of yr) c += crossingsOfRuns(rx, ry);
-        cross += c; real += c;
-        const xs = x.segs ??= segsOf(x.st), ys = y.segs ??= segsOf(y.st); // worked out when first compared
-        if (xs.some(u => ys.some(v => runsTogether(u, v)))) cross++;
-        else if (xs.some(u => ys.some(v => endToEnd(u, v)))) touch++;
-        if (xs.some(u => ys.some(v => beside(u, v)))) par++;
-      }
-    });
-    return {cross, par, real, touch};
-  };
   const lastInit = new Map<number, {pts: Pt[]; turns: (number | undefined)[]; route: Pt[]; sg: {x0: number; x1: number; h: number}}>(); // each pending arrow's route as it was made at the start of the last placing
   const crossCache = new WeakMap<Pt[], Runs>(); // the runs of the routes by their arrays, for the crossings of one route against the others (the same routes try after try)
   const stageMemo = new Map<string, {raw: (number | undefined)[]; touched: number[]; input: Float64Array}>(); // a gap's turns after one stage, by everything the stage reads (a gap with the same inputs is placed the same: the figure is routed again for every trial)
@@ -645,7 +649,7 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
       let picked = trackMemo.get(key);
       if (picked === undefined) {
         const others = near0.map(([o]) => within(must(routeNow.get(o)))).filter(x => x.length).map(arrowOf);
-        const score = (): Score => scoreOf2([...mine].map(o => arrowOf(within(elbows(o.pts, o.turns)))), others);
+        const score = (): Score => scoreOf2([...mine].map(o => arrowOf(within(elbows(o.pts, o.turns)))), others, LANE);
         // U4a's turns are judged against where main put them: half-way, or a long arrow's last turn into an AND at `lastTurn` (its home)
         if (!strict) order.forEach(a => a.set(a.home));
         // against main's last turns into an AND, a pair on one line is not traded for a crossing either (an AND's arrows must not cross)
@@ -1030,13 +1034,10 @@ export function corridorLoad(lay: LayeredLayout): number {
 }
 
 /**
- * layoutLayered, with the gap between layers wide enough for the arrows that share it: laid out once to see how many arrows go
- * through each gap (layers do not depend on the gap), then again with a gap that gives each its own lane.
+ * Lay out once to see how many arrows share a gap, then adjust the along-axis coordinates to give each its own lane.
  */
 export function layoutWithLanes(nodes: LayeredNode[], edges: LayeredEdge[], opts: LayeredOpts & {start?: string[]; back?: readonly number[]}, chip = 0, space = 1, scale = 1): LayeredLayout {
-  const first = layoutLayered(nodes, edges, opts);
-  const need = gapFor(corridorLoad(first), chip, space, scale);
-  return need > (opts.levelGap ?? 0) ? layoutLayered(nodes, edges, {...opts, levelGap: need}) : first;
+  return layoutLayered(nodes, edges, {...opts, regap: lay => gapFor(corridorLoad(lay), chip, space, scale)});
 }
 
 // ---- one attempt ------------------------------------------------------------------------------------------------------------
@@ -1057,6 +1058,8 @@ export interface AttemptOpts {
   round?: (id: string) => boolean;
   /** Ids of the ANDs (or other groups) the routes leave undrawable. */
   looseOf?: (routes: Map<number, Pt[]>, lay: LayeredLayout) => string[];
+  /** @internal A fitting placement that the caller will discard regardless of its routes. */
+  drop?: (a: Pick<Attempt, 'lay' | 'size'>) => boolean;
   /** false: the plain layout only, no second candidate (the way back to the old figure). Default true. */
   straighten?: boolean;
   /** The second candidate also pulls source nodes toward their targets (graph-layout.ts `tighten`). Default false: a cause tree reads its causes at the first layer. */
@@ -1210,17 +1213,23 @@ export function layeredAttempt(nodes: LayeredNode[], edges: LayeredEdge[], layou
     return b;
   };
   // an attempt that does not fit is set aside by the fitting (only its width and its layers are read, for the message): the work that only moves its routes is not done (ADR 0053)
-  const pick = (near: Side): Attempt => { const a = pick0(near); return a.fits ? apartOf(a) : a; };
+  const pick = (near: Side): Attempt => {
+    const a = pick0(near);
+    return a.fits && !o.drop?.(a) ? apartOf(sharing(a)) : a;
+  };
   const pick0 = (near: Side): Attempt => {
     const plain = build(layoutOpts, false, false, near);
-    if (o.straighten === false || !edges.some(e => e.from !== e.to)) return sharing(plain);
+    if (o.straighten === false || !edges.some(e => e.from !== e.to)) return plain;
     const cand = build({...layoutOpts, coord: 'bk', transpose: true, ...(o.tighten ? {tighten: true} : {})}, false, false, near);
     const narrower = cand.size.w < plain.size.w;
     // For two misses only a narrower candidate can win, and sharing skips a miss.
     if (!plain.fits && !cand.fits && !narrower) return plain;
-    if (cand.loose.length > plain.loose.length) return sharing(plain);
-    if (piercings(cand, o.place(cand.size)) > piercings(plain, o.place(plain.size))) return sharing(plain);
-    return sharing(plain.fits === cand.fits ? selectAttempt([plain, cand], o.heightKey) : plain.fits ? plain : cand);
+    // Keep the fit result when every eligible winner will be discarded. A miss
+    // still needs its normal score when the plain layout misses and could win.
+    if (plain.fits && o.drop?.(plain) && (!cand.fits || o.drop(cand))) return plain;
+    if (cand.loose.length > plain.loose.length) return plain;
+    if (piercings(cand, o.place(cand.size)) > piercings(plain, o.place(plain.size))) return plain;
+    return plain.fits === cand.fits ? selectAttempt([plain, cand], o.heightKey) : plain.fits ? plain : cand;
   };
   // a return's lane goes to the side its ends are nearer to, only when that is strictly better in (crossings, bends) and nothing else gets worse (the far side is the way it always was)
   const far = pick('far');

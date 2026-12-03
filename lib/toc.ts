@@ -14,6 +14,7 @@ import {ARROW_L, causeCrossings} from './cause-hop.ts';
 import {fitOrThrow, isNoFit, type NoFit, planFit, NARROWING} from './fit-width.ts';
 import {pairsOf, parallelRuns, scoreOf} from './polyline-metrics.ts';
 import {gapFor, laneStepOf, layeredAttempt, lexLess, selectIndex, windowOf} from './layered-route.ts';
+import type {Attempt} from './layered-route.ts';
 import type {Pt} from './graph-layout.ts';
 import {measureNode, nodeRuns} from './tree.ts';
 import type {FontFamily, Roles, WidthOf, WrapEnv} from './types/core.ts';
@@ -114,7 +115,7 @@ function layoutCauseBandAt(band: CauseBand, x: number, y: number, w: number, wid
   // ADR 0075 D2/D3: a candidate is the figure laid out with the rows the search found forced in. It joins the pool like any order: the same frame, the same height rule, the same score; and never with more sub-4px overlaps than the pick so far.
   const overlapsOf = (t: LaidOutCause): number => parallelRuns(t.edges.map(e => e.points), 4).length;
   const tryRows = (rows: string[][], seedOrder?: readonly string[]): void => {
-    const force: NonNullable<LayeredOpts['forceRows']> = {rows}, t = once(seedOrder, false, true, sameFit, true, {force});
+    const force: NonNullable<LayeredOpts['forceRows']> = {rows}, t = once(seedOrder, false, true, sameFit, true, {force, layers: baseRank});
     searchStats.rowCandidates++;
     if (!force.took || isNoFit(t)) return; // the last layoutLayered call did not take the rows (other layers or nodes): not a candidate
     if (!inFrame({layers: layerRank(axisOf(t)), loose: t.loose.length, fits: t.fitApplied?.length}, baseFrame)) return;
@@ -147,8 +148,8 @@ function layoutCauseBandAt(band: CauseBand, x: number, y: number, w: number, wid
     // the forecast does not see the arrows of an AND, which only the routes show: while some of them cross, every order is laid out
     if (bestScore[0] === 0 && proxy > bestProxy) continue;
     searchStats.laid++;
-    const t = once(order, false, true, sameFit, true);
-    if (isNoFit(t)) continue; // another order widens a layer: it does not fit where the written one does
+    const t = once(order, false, true, sameFit, true, {layers: baseRank});
+    if (isNoFit(t)) continue; // this order misses the fit or has already been rejected for its layers
     // the same layers (a different order must not change which edge of a cycle is cut, or fold the figure), the same size limits, no AND the first drew left undrawn (ADR 0073 D1 (a)-(c))
     if (!inFrame({layers: layerRank(axisOf(t)), loose: t.loose.length, fits: t.fitApplied?.length}, baseFrame)) continue;
     const score = scoreOfCause(t, own, sep);
@@ -163,8 +164,10 @@ function layoutCauseBandAt(band: CauseBand, x: number, y: number, w: number, wid
   if (rowSearchOn && found0) { searchStats.rowSearches++; searchStats.moves += found0.moves; if (forecastOk(found0)) tryRows(found0.rows); }
   // the second search: the rows the sweeps leave for the best order the search found are its start (one more placement)
   if (rowSearchOn && found0 && bestOrder) {
-    const search2: RowsCtl['search'] = {andTo: search1.andTo}, again = once(bestOrder, false, true, sameFit, true, {search: search2}), found1 = search2.result;
-    if (!isNoFit(again) && found1) { searchStats.rowSearches++; searchStats.moves += found1.moves; if (forecastOk(found1)) tryRows(found1.rows, bestOrder); }
+    const read: RowsCtl = {search: {andTo: search1.andTo}, layers: []};
+    once(bestOrder, false, true, sameFit, true, read); // Only the rows of this fitting placement are read.
+    const found1 = read.search?.result;
+    if (read.fitted && found1) { searchStats.rowSearches++; searchStats.moves += found1.moves; if (forecastOk(found1)) tryRows(found1.rows, bestOrder); }
   }
   const best = must(pool.best.item).t;
   if (band.straighten === false) { if (best.h > base.h + 0.5) env.tallerSeen?.(); return best; }
@@ -202,9 +205,10 @@ export function pickTwoStage<T>(first: T, main: readonly (T | undefined)[], rows
 
 /** What the final pick reads of a figure: its height, its score, the ranks of its layers, how many ANDs were left undrawn and how many size limits were applied. */
 export interface Judged {h: number; score: readonly number[]; layers: readonly number[]; loose: number; fits: number | undefined}
+const sameLayers = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((r, i) => r === b[i]);
 /** Whether a figure is in the frame of the figures the search compares (D1 (a), (e)): the same layers by rank, no more ANDs left undrawn, the same number of size limits applied. The search loop and the final pick both ask it. */
 export const inFrame = (v: {layers: readonly number[]; loose: number; fits: number | undefined}, base: {layers: readonly number[]; loose: number; fits: number | undefined}): boolean =>
-  v.layers.length === base.layers.length && v.layers.every((r, i) => r === base.layers[i]) && v.loose <= base.loose && v.fits === base.fits;
+  sameLayers(v.layers, base.layers) && v.loose <= base.loose && v.fits === base.fits;
 /**
  * The final pick (ADR 0073 D1 (d), D2): of the first figure (with the detours), the best order with the detours and the best figure without them, the one the selection of the list chooses (window and all).
  * A figure joins the list only when it is in the frame of the figures the search compared (the same layers by rank, no more ANDs left undrawn, the same number of size limits) and passes the height gate
@@ -252,10 +256,17 @@ export function windowPool<T>(first: T, score: readonly number[]): {readonly bes
 export const searchStats = {laid: 0,
   /** Every placement `layoutCauseBandAt` made (the cost of ADR 0075 D5: it does not depend on the load of the machine). */ layouts: 0,
   /** The row searches run, the candidates laid out, the ones that won the pool, the figures a rows candidate replaced main's pick in, and the annealing moves tried. */ rowSearches: 0, rowCandidates: 0, rowsWon: 0, replaced: 0, moves: 0};
-/** For the tests (ADR 0075 U1): called with the score and the sub-4px overlaps of main's pick M and of the rows candidate R each time R replaces M. */
-export const searchHooks: {onReplace?: (m: {score: readonly number[]; overlaps: number}, r: {score: readonly number[]; overlaps: number}) => void} = {};
+/** @internal Tests of the search's final pick and early rejection. */
+export const searchHooks: {
+  onReplace?: (m: {score: readonly number[]; overlaps: number}, r: {score: readonly number[]; overlaps: number}) => void;
+  keepDropped?: (a: Pick<Attempt, 'lay' | 'size'>) => boolean;
+} = {};
 /** What a placement is given for the row search (ADR 0075): to search (the result lands in `search.result`) or to force rows in (`force.took` says whether the last layout call took them). */
-type RowsCtl = {search?: NonNullable<LayeredOpts['rowSearch']>; force?: NonNullable<LayeredOpts['forceRows']>};
+type RowsCtl = {search?: NonNullable<LayeredOpts['rowSearch']>; force?: NonNullable<LayeredOpts['forceRows']>;
+  /** Only these layer ranks can enter the pool. An empty array means that only the row search result is needed. */
+  layers?: readonly number[];
+  fitted?: boolean;
+};
 /** The most orders the search tries for one figure. */
 const MAX_ORDERS = 60;
 /** How many orders in a row may fail to get better before the search stops (with and without AND arrows crossing). */
@@ -396,6 +407,16 @@ function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, 
   // above / below a box the badge is CORE_BADGE_H high; beside it, CORE_BADGE_W wide
   const hasCore = band.nodes.some(n => n.core);
   const padOf = (vertical: boolean): {x: number; y: number} => hasCore ? (vertical ? {x: 0, y: CORE_BADGE_H + CORE_BADGE_GAP} : {x: CORE_BADGE_W + CORE_BADGE_GAP, y: 0}) : {x: 0, y: 0};
+  const budget = heightBudget === undefined ? Infinity : heightBudget - (band.maxNodeW === 'auto' && canvasBound ? y : 0);
+  const rectsOf = (size: Attempt['size'], lay: Attempt['lay'], vertical: boolean, flip: boolean) => {
+    const pad = padOf(vertical), total = {w: size.w - 2 * pad.x, h: size.h - 2 * pad.y};
+    const dx = x + pad.x + (w - 2 * pad.x - total.w) / 2, dy = y + pad.y;
+    return (id: string) => {
+      const p = must(lay.nodes.get(id)), q = vertical ? {x: p.y, y: p.x, w: p.h, h: p.w} : {x: p.x, y: p.y, w: p.w, h: p.h};
+      if (flip) { if (vertical) q.y = total.h - (q.y + q.h); else q.x = total.w - (q.x + q.w); }
+      return {x: q.x + dx, y: q.y + dy, w: q.w, h: q.h};
+    };
+  };
   const build = (dir: CauseDir, maxW: number, floor: boolean, fold?: number) => {
     const vertical = dir === 'up' || dir === 'down', flip = dir === 'up' || dir === 'left';
     const pad = padOf(vertical);
@@ -434,12 +455,21 @@ function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, 
     const declared = arrows.flatMap((a, k) => a.back ? [k] : []); // the returns the author named: laid out as the way back (index into `arrows`)
     // the returns that skip layers run in an outer lane: all of them when `returns: 'outer'` (or pdpc's default), the declared ones (`back`) when nothing is written
     const wanted: 'all' | 'declared' | undefined = band.returns === 'inline' ? undefined : (band.returns ?? band.returnsDefault) === 'outer' ? 'all' : declared.length ? 'declared' : undefined;
+    const layers = rows?.layers;
+    const padded = (size: Attempt['size']) => ({w: size.w + 2 * pad.x, h: size.h + 2 * pad.y});
+    // Preserve retries when a layout is too tall and route-based decisions when there are outer returns.
+    const drop = layers && !wanted ? (a: Pick<Attempt, 'lay' | 'size'>) => {
+      const size = padded(a.size);
+      if (size.h > budget + 0.5) return false;
+      const rect = rectsOf(size, a.lay, vertical, flip);
+      return !sameLayers(layerRank(band.nodes.map(n => rect(n.id)[vertical ? 'y' : 'x'])), layers) && !searchHooks.keepDropped?.(a);
+    } : undefined;
     // ADR 0070 D7: the gap between the boxes of a layer holds the dummies of the long arrows, so it is never under one lane step of the scaled lines
     // (U5: the ADR's `2 x LANE x unit` made the real CRT wider than its canvas at s = 1.29 and the straightened layout lost; see the PR)
     const boxGap = Math.max(Math.round(GAP * (env.space ?? 1)), laneStepOf((env.space ?? 1) * s));
     const straighten = band.straighten !== false;
     const attemptWith = (returns: 'all' | 'declared' | undefined) => layeredAttempt(nodes, arrows.map(a => ({from: a.from, to: a.to})), {dir: 'right', gap: boxGap, levelGap: Math.max(Math.round(LEVEL * (env.space ?? 1)), gapFor(degree, 0, env.space, s)), ...(declared.length ? {back: declared} : {}), ...(alap ? {alap} : {}), ...(fold === undefined ? {} : {fold}), ...(rows?.search ? {rowSearch: rows.search} : {}), ...(rows?.force ? {forceRows: rows.force} : {})}, {
-      portStep: PORT_S, space: env.space ?? 1, ...(s > 1 ? {scale: s} : {}), groupOf: k => groupIndex.get(k), round: id => hexIds.has(id), transpose: vertical, maxAcross: iw + 0.5, place: placeIn, ...(returns ? {returns} : {}), ...(heads ? {heads, heightKey: true, pairsKey: true} : {}), tracks: !!heads && straighten, straighten, detour: straighten && !noDetour, aside: !plainRoutes, apart: !plainRoutes && straighten,
+      portStep: PORT_S, space: env.space ?? 1, ...(s > 1 ? {scale: s} : {}), groupOf: k => groupIndex.get(k), round: id => hexIds.has(id), transpose: vertical, maxAcross: iw + 0.5, place: placeIn, ...(returns ? {returns} : {}), ...(heads ? {heads, heightKey: true, pairsKey: true} : {}), tracks: !!heads && straighten, straighten, detour: straighten && !noDetour, aside: !plainRoutes, apart: !plainRoutes && straighten, ...(drop ? {drop} : {}),
       looseOf: (rts, ly) => {
         const route = new Map<number, Pt[]>();
         ly.edges.forEach((e, i) => { if (!e.self) route.set(e.index, must(rts.get(i))); });
@@ -453,7 +483,7 @@ function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, 
       if (!attempt.fits || attempt.loose.length > inline.loose.length) attempt = inline;
     }
     // the attempt's size for the fit includes the badge room at both ends; the figure's own size is taken back out below
-    return {attempt, lay: attempt.lay, size: {w: attempt.size.w + 2 * pad.x, h: attempt.size.h + 2 * pad.y}, get score() { return attempt.score; }, dir, vertical, flip, lines};
+    return {attempt, lay: attempt.lay, size: padded(attempt.size), drop, get score() { return attempt.score; }, dir, vertical, flip, lines};
   };
 
   // What may change to make the figure fit (ADR 0010 D1): only what the author left out (`dir`, `maxNodeW`) or gave as 'auto'. A figure
@@ -466,19 +496,16 @@ function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, 
     ...(sameFit === undefined ? {} : {sameFit}),
     who: band.layerFrom === 'effect' ? 'whyWhyTree()' : 'causeTree()', w, start, keepWords: env.keepWords, ...(band.base !== undefined ? {alt: 'right' as const} : {axisKept: `another axis (a cause tree keeps its direction: ${start})`}),
     explicitDir, mode: band.dir === 'auto' ? 'auto' : 'omitted', ...(band.maxNodeW === undefined || band.maxNodeW === 'auto' ? {} : {maxNodeW: band.maxNodeW}), ...(band.maxNodeW === 'auto' ? {autoWidth: true} : {}),
-    build, layoutOf: r => ({lay: r.lay, vertical: r.vertical}), ...(band.base === undefined && band.layerFrom !== 'effect' ? {foldable: true, ...(band.fold === undefined ? {} : {fold: band.fold})} : {}), best: band.base !== undefined && band.dir === 'auto', ...(heightBudget === undefined ? {} : {heightBudget: heightBudget - (band.maxNodeW === 'auto' && canvasBound ? y : 0)}), // an attempt's size already holds the badge room (see build)
+    build, layoutOf: r => ({lay: r.lay, vertical: r.vertical}), ...(band.base === undefined && band.layerFrom !== 'effect' ? {foldable: true, ...(band.fold === undefined ? {} : {fold: band.fold})} : {}), best: band.base !== undefined && band.dir === 'auto', ...(heightBudget === undefined ? {} : {heightBudget: budget}), // an attempt's size already holds the badge room (see build)
     ...(band.returns === 'outer' ? {notTried: ["returns: 'inline' (returns is written: 'outer')"]} : {}),
   });
   if (!fitted.ok) return {noFit: true, failure: fitted.failure};
   const attempt = fitted.result, {lines, vertical, flip} = attempt, fitApplied = fitted.applied;
+  if (rows) rows.fitted = true;
+  if (attempt.drop?.(attempt.attempt)) return {noFit: true, failure: () => ''}; // The search discards this candidate.
   const {lay, routes, loose} = attempt.attempt;
   const pad = padOf(vertical), total = {w: attempt.size.w - 2 * pad.x, h: attempt.size.h - 2 * pad.y};
-  const dx = x + pad.x + (w - 2 * pad.x - total.w) / 2, dy = y + pad.y;
-  const rectOf = (id: string) => {
-    const p = must(lay.nodes.get(id)), q = vertical ? {x: p.y, y: p.x, w: p.h, h: p.w} : {x: p.x, y: p.y, w: p.w, h: p.h};
-    if (flip) { if (vertical) q.y = total.h - (q.y + q.h); else q.x = total.w - (q.x + q.w); }
-    return {x: q.x + dx, y: q.y + dy, w: q.w, h: q.h};
-  };
+  const rectOf = rectsOf(attempt.size, lay, vertical, flip);
 
   const out: LaidOutCause = {
     type: 'cause', ...(band.coreBadge === undefined ? {} : {coreBadge: band.coreBadge}), id: band.id, reveal: band.reveal, ...(band.unanchored ? {unanchored: band.unanchored} : {}), ...(band.origin ? {origin: band.origin} : {}), ...(band.until === undefined ? {} : {until: band.until}), x, y, w, h: total.h + 2 * pad.y,
