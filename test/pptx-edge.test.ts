@@ -470,6 +470,19 @@ test('a dark figure: the slide has the dark background, and its shapes, lines an
   assert.deepEqual(xmlProblems(dark), []);
 });
 
+test('renderPptxEdge draws auto appearance as the same light shapes', async () => {
+  const input = spec(example('flowchart'), example('bars'));
+  const engine = realEngine(), opts = {rasterize: () => PNG};
+  const light = await renderPptxEdge({...input, appearance: 'light'}, engine, opts);
+  const auto = await renderPptxEdge({...input, appearance: 'auto'}, engine, opts);
+  assert.ok(light.pptx, JSON.stringify(light.issues));
+  assert.ok(auto.pptx, JSON.stringify(auto.issues));
+  assert.equal(auto.pictures, 0);
+  const slide = 'ppt/slides/slide1.xml';
+  assert.match(entry(light.pptx, slide), /<a:srgbClr val="22201B"\/>/);
+  assert.equal(entry(auto.pptx, slide), entry(light.pptx, slide));
+});
+
 test('a table is drawn as the svg draws it: a white title on the accent, dark frame and row-heading line, thin lines inside, each cell its colour', async () => {
   const raci = entry((await renderPptxEdge(spec(example('raci')), realEngine(), {rasterize: () => PNG})).pptx!, 'ppt/slides/slide1.xml');
   const cells = raci.split(/<a:tc[ >]/).slice(1);

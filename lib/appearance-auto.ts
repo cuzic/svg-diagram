@@ -24,8 +24,8 @@ export function autoBlock(svgText: string, tones: ToneEnv): string {
 }
 
 /** Where the @media block of an `auto` figure is: [from the line break before it, past its closing brace], or null. */
-function blockRange(svg: string): [number, number] | null {
-  const start = svg.indexOf(OPEN);
+function blockRange(svg: string, from = 0): [number, number] | null {
+  const start = svg.indexOf(OPEN, from);
   if (start === -1) return null;
   let depth = 0, i = start;
   for (; i < svg.length; i++) {
@@ -41,6 +41,17 @@ export function stripAutoBlock(svg: string): string {
   return r ? svg.slice(0, r[0]) + svg.slice(r[1]) : svg;
 }
 
+/** Freeze an auto SVG to its light colors, keeping any CSS outside the generated media block. */
+export function lightSideOf(svg: string): string {
+  const light = svg.replace(/^(\s*(?:<\?xml[^>]*\?>\s*)?<svg\b[^>]*?)\sdata-appearance="auto"(?=\s|\/?>)/, '$1');
+  if (light === svg) return svg;
+  return light.replace(/(\s*<style\b[^>]*>)([\s\S]*?)<\/style>/g, (all, open: string, css: string) => {
+    const stripped = stripAutoBlock(css);
+    if (stripped === css) return all;
+    return stripped.trim() ? `${open}${stripped}</style>` : '';
+  });
+}
+
 /** What marks a finding as the dark side's. */
 export const DARK_NOTE = '暗い配色';
 export const isAuto = (svg: string): boolean => /^<svg\b[^>]*\sdata-appearance="auto"/.test(svg.trimStart());
@@ -49,13 +60,14 @@ export const isAuto = (svg: string): boolean => /^<svg\b[^>]*\sdata-appearance="
  * The two SVG strings an `auto` figure is checked as (ADR 0023 D4). light: the figure with its @media block taken out. dark: the same with
  * every (attribute, colour) the block names replaced by the colour the block gives it, i.e. what a browser in the dark scheme paints, so the
  * checks need no media query. (Read from the block, not from the token table: a tone override's dark colour is in the block and not in the table.)
+ * The caller can start the search at the stylesheet to skip lookalikes in the SVG's title or description.
  */
-export function autoSides(svg: string): {light: string; dark: string} {
-  const light = stripAutoBlock(svg);
-  const r = blockRange(svg);
+export function autoSides(svg: string, from?: number): {light: string; dark: string} {
+  const r = blockRange(svg, from);
+  const light = r ? svg.slice(0, r[0]) + svg.slice(r[1]) : svg;
   const to = new Map<string, string>();
   for (const m of (r ? svg.slice(r[0], r[1]) : '').matchAll(/\[([a-z-]+)="(#[0-9a-f]{6})" i\] \{ [a-z-]+: (#[0-9a-f]{6}) \}/g)) to.set(`${m[1]}:${m[2]}`, m[3] ?? '');
-  // the svg alone, no diagram (lint-svg is its only caller): the built-in dark set, in which only the assumed page colour is looked up.
+  // The SVG alone supplies the colour pairs. Use the built-in dark set only for the assumed page colour.
   // A tone override's dark pair is read from the block above; it cannot sit on the page colour (checkTones refuses a pair on a built-in colour).
   const page = mapOf(NO_TONES, 'dark') as Record<string, string>;
   const dark = light.replace(/<[^!?/][^>]*>/g, tag => tag.replace(/\s(fill|stroke|stop-color|flood-color|color|data-assumed-bg)="(#[0-9a-fA-F]{6})"/g, (all, attr: string, hex: string) => {

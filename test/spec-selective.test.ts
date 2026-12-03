@@ -95,6 +95,16 @@ test('selected parts reuse legacy schemas and draw without the full spec registr
   assert.equal(dup[0]!.path, 'parts[1].nodes[0].id');
 });
 
+test('renderSpec (selective) draws auto appearance with its dark media block', async () => {
+  const parts = [flowchartPart];
+  const input = {version: 1, title: 'Plan', appearance: 'auto', parts: [flowchartPart.example]};
+  const measure = ({text, size}: {text: string; size: number}) => ({w: [...text].length * size * 0.6, h: size});
+  const r = await renderSpec(input, {parts, measure});
+  assert.deepEqual(r.xml, []);
+  assert.match(r.svg, /<svg\b[^>]* data-appearance="auto"/);
+  assert.match(r.svg, /@media \(prefers-color-scheme: dark\)/);
+});
+
 test('the selected schema rejects duplicates and validation keywords it cannot enforce', () => {
   assert.throws(() => specSchemaFor({parts: [funnelPart, funnelPart]}), /duplicate part "funnel"/);
   const properties = {...pyramidPart.schema.properties, caption: {type: 'string' as const, pattern: '^a$'}};

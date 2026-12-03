@@ -6,11 +6,14 @@ import {build as bundle} from 'esbuild';
 import {closeMeasurer} from '../lib/dsl.ts';
 import {partCatalog} from '../lib/spec.ts';
 import {loadSpecPartsFor} from '../lib/spec-cli-parts.ts';
-import {TextEngineError, guardedEngine, renderSpecEdge, type OutlineFont} from '../lib/spec-edge.ts';
+import {TextEngineError, guardedEngine, lightSideOf, renderSpecEdge, type OutlineFont} from '../lib/spec-edge.ts';
+import {checkSpecRendering} from '../lib/spec-render-checks.ts';
+import type {LocatedMessage} from '../lib/spec-result.ts';
 import {JA_FONTS, realEngine} from './helpers/text-engine.ts';
 import {renderSpec, svgToPng} from '../lib/spec-render.ts';
 import {rasterizeWithResvg} from '../lib/raster.ts';
 import {outlineText} from '../lib/svg-outline.ts';
+import {lintGeometry} from '../lib/svg-lint.ts';
 import {xmlProblems} from '../lib/xml-check.ts';
 
 test.after(() => closeMeasurer());
@@ -122,6 +125,75 @@ test('every example of the catalog draws with no text element left, and at the s
     const node = await renderSpec(spec(example), {config: {measure: 'font', fonts: JA_FONTS}});
     assert.deepEqual([r.width, r.height], [node.width, node.height], type);
   }
+});
+
+test('every catalog example with auto appearance checks both sides and yields its light SVG byte for byte', async () => {
+  const engine = realEngine();
+  for (const {type, example} of partCatalog()) {
+    const light = await renderSpecEdge({...spec(example), appearance: 'light'}, engine);
+    const dark = await renderSpecEdge({...spec(example), appearance: 'dark'}, engine);
+    const auto = await renderSpecEdge({...spec(example), appearance: 'auto'}, engine);
+    assert.ok(light.ok && light.svg, `${type}: ${JSON.stringify([light.issues, light.problems])}`);
+    assert.ok(auto.svg, type);
+    assert.match(auto.svg, /<svg\b[^>]* data-appearance="auto"/, type);
+    assert.equal(auto.svg.match(/@media \(prefers-color-scheme: dark\)/g)?.length, 1, type);
+    assert.equal(lightSideOf(auto.svg), light.svg, type);
+    assert.equal(auto.ok, light.ok && dark.ok, type);
+  }
+});
+
+for (const [entry, render] of [
+  ['Edge', (input: unknown) => renderSpecEdge(input, realEngine())],
+  ['Node', (input: unknown) => renderSpec(input, {config: {measure: 'font', fonts: JA_FONTS}})],
+] as const) {
+  test(`${entry} reports the combo example's dark-only rendering problems in auto`, async () => {
+    const input = {...spec(partCatalog().find(p => p.type === 'combo')?.example), title: '@media (prefers-color-scheme: dark) { example }'};
+    const light = await render({...input, appearance: 'light'});
+    const dark = await render({...input, appearance: 'dark'});
+    const auto = await render({...input, appearance: 'auto'});
+    assert.equal(light.ok, true);
+    assert.equal(auto.ok, false);
+    const darkProblems = dark.problems.filter(p => p.rule === 'render-check');
+    assert.ok(darkProblems.length > 0);
+    assert.deepEqual(auto.problems, darkProblems.map(p => ({...p, message: `${p.message} (暗い配色)`})));
+  });
+}
+
+test('an auto render-check problem shared by light and dark appears once', () => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" data-appearance="auto" data-assumed-bg="#ffffff">
+    <style>
+      @media (prefers-color-scheme: dark) {
+        svg[data-appearance="auto"] [fill="#101010" i] { fill: #eeeeee }
+      }
+    </style>
+    <text x="30" y="70" font-size="10" fill="#101010">Outside</text>
+  </svg>`;
+  const problems: LocatedMessage[] = [];
+  checkSpecRendering(spec(), svg, source => lintGeometry(source, fakeBox), problems, []);
+  assert.deepEqual(problems, [{path: null, rule: 'render-check', severity: 'problem', message: 'content runs past the canvas by 0px horizontally and 20px vertically'}]);
+});
+
+test('lightSideOf keeps prefixed ids and removes the auto marker and empty style', async () => {
+  const engine = realEngine(), opts = {idPrefix: 'fig1'};
+  const input = {...spec(partCatalog().find(p => p.type === 'flowchart')?.example), title: '@media (prefers-color-scheme: dark) { example }'};
+  const light = await renderSpecEdge({...input, appearance: 'light'}, engine, opts);
+  const auto = await renderSpecEdge({...input, appearance: 'auto'}, engine, opts);
+  assert.ok(light.ok && light.svg);
+  assert.ok(auto.ok && auto.svg);
+  const svg = lightSideOf(auto.svg);
+  assert.match(svg, /<use href="#fig1-sd-glyph-/);
+  assert.doesNotMatch(svg, /<style\b/);
+  assert.doesNotMatch(svg, /<svg\b[^>]* data-appearance="auto"/);
+  assert.equal(svg, light.svg);
+});
+
+test('lightSideOf leaves non-auto SVGs and unrelated CSS and attributes alone', () => {
+  const rest = '\n  <style>\n    rect { stroke: red }';
+  const media = '\n    @media (prefers-color-scheme: dark) {\n      rect { fill: black }\n    }';
+  const end = '\n  </style>\n  <g data-appearance="auto"><rect/></g>\n</svg>';
+  const dark = `<svg data-appearance="dark">${rest}${media}${end}`;
+  assert.equal(lightSideOf(dark), dark);
+  assert.equal(lightSideOf(`<svg data-appearance="auto">${rest}${media}${end}`), `<svg>${rest}${end}`);
 });
 
 /** The elements the plugin's widget keeps (svg-diagram-mcp-plugin widget/widget.html ALLOWED): a figure needing more is not shown there. */

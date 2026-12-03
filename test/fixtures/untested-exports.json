@@ -583,7 +583,6 @@
   "status:withStatus",
   "svg-dom:colourGroups",
   "svg-geom:placeRuns",
-  "svg-lint:lintGeometry",
   "swimlane-rules:swimlaneFindings",
   "table-rules:rowHeaderFindings",
   "table-rules:semanticTableFindings",
