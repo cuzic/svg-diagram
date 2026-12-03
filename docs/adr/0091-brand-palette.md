@@ -3,7 +3,7 @@
 - 状態: 提案(Proposed。オーナーは 2026-12-03 に方向と、下の「オーナーの決定」の 3 点を了承。レビューの収束後に「決定」にする)
 - 日付: 2026-12-03
 - 基点: `origin/main`(c315257c。PR #539 を含む。spike は d5b0df59 で実行)
-- レビュー: `0091-opus-review-round1.md`、`0091-opus-review-round2.md`(どちらの指摘も下の D1〜D5 に反映)
+- レビュー: `0091-opus-review-round1.md`、`0091-opus-review-round2.md`、`0091-opus-review-round3.md`(どれの指摘も下の D1〜D5 に反映)
 - 関連: ADR 0023(`appearance: 'auto'`。D2 で CSS 変数を却下)、ADR 0008 #1(`appearance: {dark}`)、ADR 0012 D2(`idPrefix`)、ADR 0027 D6(PPTX の色は `srgbClr`)、ADR 0045(ブラウザの入口)、Issue #538 と PR #539(spec の `appearance: 'auto'`。マージ済み)
 - spike: `spikes/brand-palette/`
 - 範囲外: CSS 変数、2 色目以降のメインの色(`sub`)、漫画の部品の色
@@ -40,7 +40,7 @@
 
 `accent` と `danger` の OKLab の距離(明 / 暗): 赤 `#dc2626` 0.04 / 0.01、`#9f1239` 0.07 / 0.04、橙 `#f97316` 0.08 / 0.08、桃 `#ec4899` 0.12 / 0.10、茶 `#78350f` 0.13 / 0.10、黄 0.17 / 0.25、青緑 0.27 / 0.26。
 
-**確かめていないこと**: 明るい側の `recolor`(spike は暗い側の仕組みを借りた)、`auto`、PPTX、HTML 形式、lint-svg のコマンド、バンドルサイズ、`tones` や `raw()` との組み合わせ。D3 の 2 段の表は、round 2 のレビュアーが未コミットの試作で全 67 部品を描き、`pyramid` 以外で `auto` の暗い側と `dark` が一致した。`data-dark-fill`、側ごとの属性を使った lint-svg、D4 の「使っている色」の判定は、まだ書いて試していない。見た目は `flowchart` と棒グラフの一覧だけを見た。
+**確かめていないこと**: 明るい側の `recolor`(spike は暗い側の仕組みを借りた)、`auto`、PPTX、HTML 形式、lint-svg のコマンド、バンドルサイズ、`tones` や `raw()` との組み合わせ。D3 の 2 段の表は、round 2 のレビュアーが未コミットの試作で全 67 部品を描き、`pyramid` 以外で `auto` の暗い側と `dark` が一致した。`data-dark-fill` も round 3 の試作で確かめ、全 67 部品が一致した。文字を図形にした図と、側ごとの属性を使った lint-svg、D4 の「使っている色」の判定は、まだ書いて試していない。見た目は `flowchart` と棒グラフの一覧だけを見た。
 
 ## 決定(案)
 
@@ -86,11 +86,20 @@
   - lib/pptx/slide-core.ts:85-88 は、対応表があれば明るい図でも図形を塗り替え、`<p:bg>` を書く(明るくて透明な図には書かない)。
   - lib/bands/wordart.ts:26 は `appearance` に `undefined` を渡し、明るい側を見ている。`env` から L が効くことをテストで確かめる。
   - `env` を受け取らない `darkOf` と、`mapOf(NO_TONES, …)` の 2 か所(lib/appearance-auto.ts:72 と lib/dsl/diagram.ts:37)は、`palette` の図で組み込みの色に戻らないかを 1 つずつ確かめる。
-- **配置のときに選ぶ色**: `pyramid` は、段の色に合わせて文字のトークン(`bg` か `text`)を配置のときに選ぶ。`auto` で明るい側だけを見て選ぶと、紺などの `main` で、暗い側の文字が 2.5:1 ほどになる(round 2 の M1)。`palette` の図の `auto` では、**明暗それぞれで選ぶ**。
-  - 2 つの側の選択が違う文字だけに、`data-dark-fill="<暗い側の色>"` を付け、`@media` に `[data-dark-fill="<色>" i] { fill: <色> }` を足す。`fill` の規則より後に置く(詳細度は同じ)。
-  - `autoSides` は、この属性がある要素の暗い側の `fill` をその値にする。`lightSideOf` は属性を外す。
-  - 同じトークンを両側に使う案は採らない。648 通り(`main` 216 × `base` 3)で測ると、最悪 2.63:1 になる。側ごとに選べば 3.30:1 以上(`spikes/brand-palette/pyramid.ts`)。どちらも、不透明度が中間の段では 4.5:1 に届かない組があり、これは今の `light` / `dark` と同じ選び方の限界である。
-  - U3 で、配置のときに `paintOf` の色から選ぶ部品がほかにないかを確かめる。`palette` の無い図は変えない。
+- **配置のときに選ぶ色**: `pyramid` は、段の色に合わせて文字のトークン(`bg` か `text`)を配置のときに選ぶ(`bestTextColor()`。呼ぶのは `pyramid` だけ)。
+  - **選び方(U2)**: `palette` の図では、輝度の差(BT.601。描画後の検査と同じ尺度)が 70 以上のトークンのうち、WCAG の比が大きいほうを選ぶ。`light`・`dark`・`auto` で同じ規則にする。該当が無ければ、比が大きいほうを選び、verdict に指摘を出す(測った範囲では 0 件)。`palette` の無い図は `bestTextColor()` のままで、出力は変えない。
+  - **側ごとに選ぶ(U3)**: `auto` では明暗それぞれで選ぶ。2 つの側の選択が違う文字だけに、`data-dark-fill="<暗い側の色>"` を付け、`svg[data-appearance="auto"][data-colors="<ハッシュ>"] [data-dark-fill="<色>" i] { fill: <色> }` を、`fill` の規則より後に置く(同じルートの指定を付けるので、詳細度が同じになる)。
+  - `autoSides` は、この属性がある要素の暗い側の `fill` をその値にする。`lightSideOf` は属性を外す。`outlineText()`(lib/svg-outline.ts)は決まった属性だけを `<g>` に写すので、`data-dark-fill` も写す。写さないと、MCP のように文字を図形にした図で、暗い側が読めなくなる。
+  - 測定(`spikes/brand-palette/pyramid.ts`。`main` 216 × `base` 3、6 段階の不透明度、明暗):
+
+    | 選び方 | 最悪の比 | 3:1 未満の段がある組 |
+    |---|---|---|
+    | 今の `bestTextColor()` を側ごとに | 1.63 | 232 / 648 |
+    | 両側で同じトークン(WCAG の比) | 2.63 | 166 / 648 |
+    | **この ADR の規則(側ごと)** | 3.30 | 0 / 648 |
+
+    4.5:1 に届かない段は残る(半透明の `accent` の上に、2 つのトークンのどちらかを置くため)。組み込みの配色は、同じ例で最悪 3.29:1(round 3 の測定)。
+  - U2 で、緑(`#06c755`、`#00cc33`)と水色(`#38bdf8`)を含む `main` で、`pyramid` の全段の比が 3:1 以上であることをテストする。U3 では、文字を図形にした図でも `auto` の暗い側を確かめる。
 - **表が黙って失われる所**(U2 で直し、テストする):
   - `toneEnv()` は `tones` のオブジェクトごとに結果を使い回し、`tones` が無ければ共有の `NO_TONES` を返す。使い回しの鍵に `palette` を入れる。設定の同じ `tones` を使う 2 つの図で、`palette` が混ざらないことを確かめる。
   - `toneEnvWithStrokes()`(lib/group-strokes.ts)は決まった項目だけを写す。`palette` も写す。`group({stroke})` のある図で確かめる。
