@@ -4,7 +4,7 @@ import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import {generatePalette} from '../lib/brand-palette.ts';
+import {generatePalette, resolvePalette} from '../lib/brand-palette.ts';
 import {renderBands} from '../lib/core.ts';
 import {box as selectedBox} from '../lib/bands/box.ts';
 import {box, caption, closeMeasurer, diagram, group, pyramid, raw, renderDiagram, wordart} from '../lib/dsl.ts';
@@ -12,7 +12,7 @@ import {emitSvg} from '../lib/emit.ts';
 import {placedFigure} from '../lib/present/slide-svg.ts';
 import {emitPptx} from '../lib/pptx/emit.ts';
 import type {DiagramOpts} from '../lib/types/core.ts';
-import {LIGHT_COLORS, luminance, wcagRatio} from '../lib/tokens.ts';
+import {checkPalettePair, isDarkAppearance, LIGHT_COLORS, luminance, wcagRatio} from '../lib/tokens.ts';
 import {unzipEntry} from './helpers/pptx/unzip.ts';
 
 test.after(() => closeMeasurer());
@@ -24,6 +24,13 @@ const sides = ['light', 'dark'] as const;
 const boxFigure = (extra: Pick<DiagramOpts, 'appearance' | 'tones' | 'transparent'> & {palette?: typeof palette | {main: string}} = {}) => diagram({palette, title: 'Review', ...extra})
   .add(box({title: 'Review', tone: 'accent'}));
 const fill = (hex: string) => new RegExp(`fill="${hex}"`);
+
+test('palette resolution and appearance selection distinguish the existing dark form', () => {
+  assert.deepEqual(resolvePalette(palette, undefined, undefined), {light, dark});
+  assert.equal(resolvePalette(false, 'auto', 'blue'), undefined);
+  const appearances = [undefined, 'light', 'dark', 'auto', {dark: {}}] as const;
+  assert.deepEqual(appearances.map(isDarkAppearance), [false, false, true, false, true]);
+});
 
 test('palette is a document theme, and false is equivalent to omitting palette', async () => {
   const d = diagram({palette, title: 'Review', layoutCheck: 'strict'}).add(caption('Review'));
@@ -77,6 +84,8 @@ test('dark maps generated literals and composes through an overlapping built-in 
 test('a dark override on a generated light token is rejected for tones and group strokes', async () => {
   const stroke = {light: light.accent, dark: '#567876'};
   const message = /palette.*accent.*dark.*外/;
+  assert.throws(() => checkPalettePair({light, dark}, stroke.light, 'tones'), message);
+  assert.doesNotThrow(() => checkPalettePair({light, dark}, '#765432', 'tones'));
   await assert.rejects(async () => renderDiagram(boxFigure({tones: {accent: {fill: stroke.light, dark: {fill: stroke.dark}}}}), opts), message);
   await assert.rejects(renderDiagram(boxFigure().add(group(box({title: 'Group'}), {stroke})), opts), message);
 });
