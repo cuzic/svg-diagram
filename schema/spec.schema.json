@@ -17,7 +17,7 @@
         "ja",
         "en"
       ],
-      "description": "The language of the words the figure writes by itself (legends, headings such as 'Today'): ja (default) or en. Write your own text in the same language."
+      "description": "Language of generated text (legends, headings like 'Today'): ja (default) or en. Match it in your own text."
     },
     "title": {
       "type": "string",
@@ -60,8 +60,10 @@
       "type": "string",
       "enum": [
         "light",
-        "dark"
-      ]
+        "dark",
+        "auto"
+      ],
+      "description": "'auto' follows the color scheme."
     },
     "density": {
       "type": "string",
@@ -74,7 +76,7 @@
       "type": "integer",
       "minimum": 320,
       "maximum": 940,
-      "description": "The width the figure is laid out at, in px (320 to 940, default 940): narrower makes boxes and tables wrap their text instead of the figure being shrunk later (a column of a slide). Text sizes do not change."
+      "description": "Layout width in px (320 to 940, default 940): narrower widths (e.g. a slide column) wrap box and table text instead of shrinking the figure later. Text sizes stay the same."
     },
     "legend": {
       "enum": [

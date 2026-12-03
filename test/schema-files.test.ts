@@ -38,6 +38,11 @@ test('schema/ holds exactly the files lib/schema-files.ts makes (run `pnpm schem
   for (const [name, schema] of Object.entries(files)) assert.equal(fs.readFileSync(path.join(dir, name), 'utf8'), schemaText(schema), `schema/${name} is stale`);
 });
 
+test('spec schema explains how auto appearance chooses the color scheme', () => {
+  const spec = files['spec.schema.json'] as {properties: {appearance: {description?: string}}};
+  assert.equal(spec.properties.appearance.description, "'auto' follows the color scheme.");
+});
+
 test('the package ships schema/ and exports its files', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as {files: string[]; exports: Record<string, unknown>};
   assert.ok(pkg.files.includes('schema'));

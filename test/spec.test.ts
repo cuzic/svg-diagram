@@ -24,6 +24,18 @@ const spec = (...parts: unknown[]) => ({version: 1, title: '例', parts});
 const flow = {type: 'flowchart', nodes: [{id: 'a', label: '開始'}, {id: 'b', label: '終了'}], edges: [{from: 'a', to: 'b'}]};
 const pathsOf = (input: unknown) => validateSpec(input).map(i => i.path);
 
+test('validateSpec accepts auto appearance and rejects night', () => {
+  assert.deepEqual(validateSpec({...spec(flow), appearance: 'auto'}), []);
+  assert.deepEqual(pathsOf({...spec(flow), appearance: 'night'}), ['appearance']);
+});
+
+test('renderSpec (Node) draws auto appearance with its dark media block', async () => {
+  const r = await renderSpec({...spec(flow), appearance: 'auto'}, {config: {measure: 'font', fonts: JA_FONTS}});
+  assert.ok(r.ok && r.svg, JSON.stringify(r.issues));
+  assert.match(r.svg, /<svg\b[^>]* data-appearance="auto"/);
+  assert.match(r.svg, /@media \(prefers-color-scheme: dark\)/);
+});
+
 test('a flowchart spec draws the same SVG as the DSL', async () => {
   const nodes = [{id: 's', kind: 'terminator', label: '受付'}, {id: 'q', kind: 'decision', label: '在庫はある？'}, {id: 'a', label: '発送する', sub: '当日'}] as const;
   const edges = [{from: 's', to: 'q'}, {from: 'q', to: 'a', label: 'Yes'}];

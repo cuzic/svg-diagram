@@ -1,5 +1,6 @@
 import {geometryChecks, type RenderChecks} from './geometry-checks.ts';
-import {cappedMessages, lintMessages, locateMessage, locateVerdict, messageOf} from './spec-result.ts';
+import {checkSpecRendering} from './spec-render-checks.ts';
+import {cappedMessages, locateMessage, locateVerdict, messageOf} from './spec-result.ts';
 import type {RenderSpecResult} from './spec-result.ts';
 import type {SpecIssue} from './spec-kit.ts';
 import type {FontSpecs} from './types/project.ts';
@@ -27,12 +28,7 @@ export function finishNodeSpec(spec: unknown, r: Pick<RenderResult, 'width' | 'h
   for (const message of r.xml) problems.push({path: locateMessage(spec, message), message, severity: 'problem'});
   if (r.xml.length === 0) {
     try {
-      const checks = lintRendering(r.svg, {fonts: fonts});
-      if (checks) {
-        const {errors, advisories} = lintMessages(checks);
-        for (const message of errors) problems.push({path: locateMessage(spec, message), message, severity: 'problem', rule: 'render-check'});
-        for (const message of advisories) findings.push({path: locateMessage(spec, message), message, severity: 'warn', rule: 'render-check'});
-      }
+      checkSpecRendering(spec, r.svg, svg => geometryChecks(svg, fonts), problems, findings);
     } catch (e) {
       if (isInfrastructure(e)) throw e;
       problems.push({path: null, message: `the drawing could not be checked: ${messageOf(e)}`, severity: 'problem', rule: 'render-check'});

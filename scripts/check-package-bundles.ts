@@ -757,7 +757,7 @@ try {
       export const draw = () => renderSpecEdge({version: 1, title: 'Plan', parts: [
         {type: 'table', columns: [{label: 'Review'}], rows: [['Done']]},
       ]}, engine, {parts: [tablePart]});
-    `, include: 'spec-selective-edge.js', budget: {esbuild: 123648, Vite: 157696}, bands: ['table.js'], // 122040 -> 122100 esbuild (measured 122057): the shared rule catalog grows (ADR 0086's bpmn-deprecated); 122100 -> 123100 (measured 123047): text-narrow-wrap (narrow-wrap-findings.ts) joins the spec findings; (measured 123163, ADR 0088 U2); (measured 123426/157401, ADR 0088 U4); esbuild 123456 -> 123648 (measured 123622, ADR 0088 U9 + U4/U8 merged); Vite 157440 -> 157696 (measured 157683, ADR 0088 U9 + U4/U8 merged)
+    `, include: 'spec-selective-edge.js', budget: {esbuild: 124544, Vite: 158912}, bands: ['table.js'], // 122040 -> 122100 esbuild (measured 122057): the shared rule catalog grows (ADR 0086's bpmn-deprecated); 122100 -> 123100 (measured 123047): text-narrow-wrap (narrow-wrap-findings.ts) joins the spec findings; (measured 123163, ADR 0088 U2); (measured 123426/157401, ADR 0088 U4); esbuild 123456 -> 123648 (measured 123622, ADR 0088 U9 + U4/U8 merged); Vite 157440 -> 157696 (measured 157683, ADR 0088 U9 + U4/U8 merged); esbuild 123648 -> 124544 (measured 124531), Vite 157696 -> 158912 (measured 158889): check both color schemes after rendering auto specs (ADR 0023 D4, PR #539 M1, owner-approved 2026-12-03)
       exclude: [...legacy, 'lib/spec.js', 'spec-edge.js', 'dsl-pure.js', 'bands/gantt.js', 'bands/box.js'], draw: true},
     {name: 'Selected table spec', source: `
       import {renderSpec} from 'svg-diagram/spec/selective';
@@ -1538,7 +1538,8 @@ try {
     // (measured 121075/115886, ADR 0088 U4)
     // 121088 -> 121152 (measured 121101): U4 and U6 together
     // 121152 -> 121280 (measured 121271): ADR 0088 U9 + U4/U8 merged
-    assert.ok(bytes <= 121280, `${label}: ${bytes} bytes exceeds 121280`);
+    // 121280 -> 122176 (measured 122130): check both color schemes after rendering auto specs (ADR 0023 D4, PR #539 M1, owner-approved 2026-12-03)
+    assert.ok(bytes <= 122176, `${label}: ${bytes} bytes exceeds 122176`);
     console.log(`${label}: ${bytes} bytes`);
   }
 
