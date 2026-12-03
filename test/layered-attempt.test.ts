@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {layeredAttempt, layoutWithLanes, routeLayered} from '../lib/layered-route.ts';
 import {crossingsWith, scoreOf} from '../lib/polyline-metrics.ts';
+import {inFrame, layerRank} from '../lib/toc.ts';
 import type {Pt} from '../lib/graph-layout.ts';
 
 // Fixed sizes: nothing here depends on a font.
@@ -73,6 +74,44 @@ test('layeredAttempt: groupOf is asked with the index of the input edge', () => 
   const asked = new Set<number>();
   layeredAttempt(nodes, edges, opts, {place: () => p => p, groupOf: k => { asked.add(k); return undefined; }});
   assert.ok(asked.size > 0 && [...asked].every(k => k >= 0 && k < edges.length));
+});
+
+test('layeredAttempt: keeps a better, narrower straightened candidate when both miss', () => {
+  const nodes = ['a', 'b', 'c', 'd'].map(id => ({id, size: {w: 80, h: id === 'a' ? 20 : 40}}));
+  const edges = [{from: 'a', to: 'b'}, {from: 'a', to: 'd'}, {from: 'c', to: 'd'}];
+  const o = {transpose: true, maxAcross: 103, place: () => (p: Pt) => p};
+  const plain = layeredAttempt(nodes, edges, opts, {...o, straighten: false});
+  const picked = layeredAttempt(nodes, edges, opts, o);
+  assert.equal(plain.fits, false);
+  assert.equal(picked.fits, false);
+  assert.ok(plain.size.w > picked.size.w);
+  assert.equal(picked.size.w, 104);
+  assert.ok(lexBetter(picked.score, plain.score));
+});
+
+test('layeredAttempt: skips routing when either layout would be discarded', () => {
+  const nodes = ['a', 'b', 'c', 'd'].map(box);
+  const edges = [{from: 'a', to: 'b'}, {from: 'b', to: 'c'}, {from: 'c', to: 'd'}, {from: 'd', to: 'b'}];
+  const place = () => (p: Pt) => p;
+  const ranks = (a: Pick<ReturnType<typeof layeredAttempt>, 'lay'>) => layerRank(nodes.map(n => a.lay.nodes.get(n.id)!.x));
+  const base = {layers: ranks(layeredAttempt(nodes, edges, opts, {place})), loose: 0, fits: undefined};
+  const reversed = nodes.toReversed();
+  for (const straighten of [true, false]) {
+    let calls = 0;
+    const o = {
+      straighten, place, apart: true, groupOf: () => undefined,
+      // This callback runs exactly once after each actual routeLayered call.
+      looseOf: () => { calls++; return []; },
+    };
+    const inBaseFrame = (a: Pick<ReturnType<typeof layeredAttempt>, 'lay'>) => inFrame({...base, layers: ranks(a)}, base);
+    const dropped = layeredAttempt(reversed, edges, opts, {...o, drop: a => !inBaseFrame(a)});
+    assert.equal(calls, 0);
+    assert.equal(dropped.routes.size, edges.length);
+    assert.equal(calls, 1);
+    const routed = layeredAttempt(reversed, edges, opts, o);
+    assert.equal(inBaseFrame(routed), false);
+    assert.ok(calls > 1);
+  }
 });
 
 // ---- the candidate selection (ADR 0016 D1) ----
