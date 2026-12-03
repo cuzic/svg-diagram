@@ -91,7 +91,8 @@
 | 選択描画(Node・ブラウザ・edge)に `imagePart` を登録し、`{images}` を渡す | 描く |
 | CLI の `svg-diagram spec fig.json --part image --image settings=./settings.png` | 描く |
 | `renderSpec`・`renderSpecEdge`・`specToDiagram`・`validateSpec`・デッキ・`pptx-edge` | 断る。`parts[i].type` で、上の 2 つの使い方を案内する |
-| 選択描画のデッキと PPTX(`pptx/selective/edge`、`pptx/deck/selective/edge`、`loadDeckSelective`、`renderDeckSpec`)に `imagePart` を登録する | 断る。`images` を渡す口が無いため。CLI の部品の一覧 `loadSpecPartsFor` は、デッキ用には `image` を含めない |
+| 選択描画のデッキと PPTX(`pptx/selective/edge`、`pptx/deck/selective/edge`)に `imagePart` を登録する | 断る。`images` を渡す口が無いため |
+| `loadDeckSelective`・`renderDeckSpec`(部品を CLI の一覧から読む) | 断る。`loadSpecPartsFor` は、デッキ用には `image` を含めない |
 
 - 案内のために、知らない `type` の誤りに `image` のときの 1 文を足す。デッキと全部入りの入口で使いたい実例が出たら、`images` を渡す口とともに考える。
 - 選択描画の検証(`validate`)も `images` を受け取る。**渡されなければ、検証でも描画でも断る。** 検証だけ通って、描くときに失敗する入口を作らない。
@@ -141,7 +142,7 @@
 ## 確かめていないこと
 
 - D1 の一覧、D2 の入口、D4 の検査・縁・板の置き場所は、書いて試していない。番号と枠の下に説明を置く形は、spike の `ok-01` で似た配置を描いただけ。
-- EXIF の向き、隠れる板、`dark` の線の見え方は、レビュアーが実行した結果(レビューの M2〜M4)。
+- EXIF の向き、隠れる板、`dark` の線の見え方は、レビュアーが実行した結果(レビューの M2〜M4、M7、M8)。
 - HTML 形式、文字を図形にした図、`canvas`、`appearance: 'dark'` での画像、バンドルの大きさの実測。
 - MCP の上限・ログ・`parseSafe` は、コードを読んだだけで、動かしていない。
 - 実際のスクリーンショットでの注釈(公開されていない素材なので使っていない。大きさだけを数えた)。
