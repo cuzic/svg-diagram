@@ -9,15 +9,15 @@ const DOC_WIDTH = 940;
 export function schemaForParts(parts: readonly PartDef[], autoLegend = true): JsonSchema {
   return object({
     version: {const: SPEC_VERSION, description: 'Always 1.'},
-    lang: {...oneOf('ja', 'en'), description: "The language of the words the figure writes by itself (legends, headings such as 'Today'): ja (default) or en. Write your own text in the same language."},
+    lang: {...oneOf('ja', 'en'), description: "Language of generated text (legends, headings like 'Today'): ja (default) or en. Match it in your own text."},
     title: text('The accessible name of the figure. Drawn above it only with showTitle.', 120),
     showTitle: {type: 'boolean', description: 'true: draw the title above the figure.'},
     desc: text('A one-sentence description for screen readers.', 400),
     sourceLine: text('Where the content comes from, printed under the figure.', 120),
     theme: {...oneOf('blue', 'teal', 'amber'), description: 'Default blue.'},
-    appearance: oneOf('light', 'dark', 'auto'),
+    appearance: {...oneOf('light', 'dark', 'auto'), description: "'auto' follows the color scheme."},
     density: oneOf('normal', 'compact'),
-    width: {type: 'integer', minimum: SPEC_WIDTH.min, maximum: SPEC_WIDTH.max, description: `The width the figure is laid out at, in px (${SPEC_WIDTH.min} to ${SPEC_WIDTH.max}, default ${SPEC_WIDTH.max}): narrower makes boxes and tables wrap their text instead of the figure being shrunk later (a column of a slide). Text sizes do not change.`},
+    width: {type: 'integer', minimum: SPEC_WIDTH.min, maximum: SPEC_WIDTH.max, description: `Layout width in px (${SPEC_WIDTH.min} to ${SPEC_WIDTH.max}, default ${SPEC_WIDTH.max}): narrower widths (e.g. a slide column) wrap box and table text instead of shrinking the figure later. Text sizes stay the same.`},
     legend: autoLegend ? {enum: ['auto', false], description: "'auto' lists the notation used; false shows no legend."} : {enum: [false], description: 'No automatic legend.'},
     canvas: object({
       width: {type: 'integer', minimum: CANVAS_LIMITS.width[0], maximum: CANVAS_LIMITS.width[1], description: `The width of the canvas in px (default ${SLIDE_CANVAS.width}).`},
