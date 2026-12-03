@@ -7,11 +7,13 @@ import {closeMeasurer} from '../lib/dsl.ts';
 import {partCatalog} from '../lib/spec.ts';
 import {loadSpecPartsFor} from '../lib/spec-cli-parts.ts';
 import {TextEngineError, guardedEngine, lightSideOf, renderSpecEdge, type OutlineFont} from '../lib/spec-edge.ts';
-import {renderEdgeResult} from '../lib/spec-edge-core.ts';
+import {checkSpecRendering} from '../lib/spec-render-checks.ts';
+import type {LocatedMessage} from '../lib/spec-result.ts';
 import {JA_FONTS, realEngine} from './helpers/text-engine.ts';
 import {renderSpec, svgToPng} from '../lib/spec-render.ts';
 import {rasterizeWithResvg} from '../lib/raster.ts';
 import {outlineText} from '../lib/svg-outline.ts';
+import {lintGeometry} from '../lib/svg-lint.ts';
 import {xmlProblems} from '../lib/xml-check.ts';
 
 test.after(() => closeMeasurer());
@@ -157,7 +159,7 @@ for (const [entry, render] of [
   });
 }
 
-test('an auto render-check problem shared by light and dark appears once', async () => {
+test('an auto render-check problem shared by light and dark appears once', () => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" data-appearance="auto" data-assumed-bg="#ffffff">
     <style>
       @media (prefers-color-scheme: dark) {
@@ -166,12 +168,9 @@ test('an auto render-check problem shared by light and dark appears once', async
     </style>
     <text x="30" y="70" font-size="10" fill="#101010">Outside</text>
   </svg>`;
-  const r = await renderEdgeResult(spec(), {font: fake, textBox: fakeBox, measure: () => ({w: 0, h: 0})}, 100, async () => ({
-    svg, width: 100, height: 50, verdict: {ok: true, problems: [], warnings: [], findings: []}, xml: [],
-  }));
-  assert.deepEqual(r.problems.filter(p => p.rule === 'render-check').map(p => p.message), [
-    'content runs past the canvas by 0px horizontally and 20px vertically',
-  ]);
+  const problems: LocatedMessage[] = [];
+  checkSpecRendering(spec(), svg, source => lintGeometry(source, fakeBox), problems, []);
+  assert.deepEqual(problems, [{path: null, rule: 'render-check', severity: 'problem', message: 'content runs past the canvas by 0px horizontally and 20px vertically'}]);
 });
 
 test('lightSideOf keeps prefixed ids and removes the auto marker and empty style', async () => {

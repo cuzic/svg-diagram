@@ -7,7 +7,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {bars, box, caption, checkDiagram, closeMeasurer, connect, diagram, renderDiagram, row} from '../lib/dsl.ts';
 import {DARK_COLORS, LIGHT_COLORS, darkOf, recolor, wcagRatio, NO_TONES} from '../lib/tokens.ts';
-import {autoBlock, autoSides, stripAutoBlock} from '../lib/appearance-auto.ts';
+import {autoBlock, autoSides, isAuto, stripAutoBlock} from '../lib/appearance-auto.ts';
 import {scopeRules} from '../lib/scope-style.ts';
 import {inlineSvg} from '../lib/markdown-target.ts';
 import {buildDeck} from '../lib/deck-html.ts';
@@ -25,6 +25,7 @@ const draw = async (appearance: Look, extra: {transparent?: boolean} = {}) => (a
 test('auto minus its @media block and its root attribute is the light figure; the other appearances are unchanged', async () => {
   const [light, auto, none, dark] = [await draw('light'), await draw('auto'), await draw(undefined), await draw('dark')];
   assert.equal(none, light);
+  assert.deepEqual([light, auto, none, dark].map(isAuto), [false, true, false, false]);
   assert.match(auto, /^<svg data-appearance="auto" /);
   assert.ok(auto.includes('@media (prefers-color-scheme: dark)'));
   assert.equal(stripAutoBlock(auto).replace(' data-appearance="auto"', ''), light);
