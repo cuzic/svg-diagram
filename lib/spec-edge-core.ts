@@ -59,9 +59,9 @@ export function missingIssues(spec: unknown, missing: readonly {char: string}[])
   return capped(issues);
 }
 
-export async function renderEdgeResult(spec: unknown, engine: TextEngine, maxHeight: number, draw: () => Promise<Pick<WebRender, 'svg' | 'height' | 'width' | 'verdict' | 'xml'>>): Promise<RenderSpecResult> {
+export async function renderEdgeResult(spec: unknown, engine: TextEngine, maxHeight: number, draw: (measure: WebMeasurer, maxHeight: number) => Promise<Pick<WebRender, 'svg' | 'height' | 'width' | 'verdict' | 'xml'>>): Promise<RenderSpecResult> {
   let r: Awaited<ReturnType<typeof draw>>;
-  try { r = await draw(); }
+  try { r = await draw(engine.measure, maxHeight); }
   catch (e) {
     if (e instanceof TextEngineError) throw e;
     return nothing([layoutIssue(spec, e)]);

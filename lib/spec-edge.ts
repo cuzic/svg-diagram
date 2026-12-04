@@ -29,7 +29,6 @@ export async function renderSpecEdge(spec: unknown, givenEngine: TextEngine, opt
     if (e instanceof SpecError) return nothing([...e.issues]);
     throw e;
   }
-  const maxHeight = opts.maxHeight ?? MAX_EDGE_HEIGHT;
-  const r = await renderEdgeResult(spec, engine, maxHeight, () => renderInBrowser(d, {measure: engine.measure, maxHeight}));
+  const r = await renderEdgeResult(spec, engine, opts.maxHeight ?? MAX_EDGE_HEIGHT, (measure, maxHeight) => renderInBrowser(d, {measure, maxHeight}));
   return r.svg === null ? r : {...r, svg: prepareForEmbedding(r.svg, opts)};
 }
