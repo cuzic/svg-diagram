@@ -172,13 +172,32 @@ export interface HeadRoom {
   stageHashBits?: number;
 }
 
+// Limit retained keys on wide layouts with many trials. A flush only causes recomputation.
+const ROUTE_MEMO_LIMIT = 4096;
+type StageResult = {raw: (number | undefined)[]; touched: number[]; input: Float64Array};
+
+/** @internal Numeric keys and placement results for a single layout request. */
+export type RouteMemo = {stage: Map<string, StageResult>; track: Map<string, number[] | null>};
+
+/** @internal Tests can supply empty or observing maps through this factory. */
+export const routeMemos = {create: (): RouteMemo => ({stage: new Map(), track: new Map()})};
+
+/** @internal The numbered segments a gap's scoring can see, in route order. */
+export function gapSegments(r: Pt[], x0: number, x1: number, num: (v: number) => void): void {
+  for (let k = 1; k < r.length; k++) {
+    const p = at(r, k - 1), q = at(r, k);
+    if (Math.max(p.x, q.x) < x0 - 1 || Math.min(p.x, q.x) > x1 + 1) continue;
+    num(k); num(p.x); num(p.y); num(q.x); num(q.y);
+  }
+}
+
 /**
  * routeOnce twice: with the lanes of a gap at the fixed step, and spread over the room the gap has (`laneIn`). The spread routes are kept
  * only when (crossings, bends) is no worse: the order of the lanes is the same, but where they sit decides which runs cross.
  */
-export function routeLayered(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, groupOf?: (edge: number) => number | undefined, round?: (id: string) => boolean, straighten = true, laneShare = false, aside = false, detour = false, lonePorts = detour, space = 1, laneHeads = false, heads: HeadRoom = {}, tracks = false, scale = 1): Map<number, Pt[]> {
-  const fixed = routeOnce(lay, place, portStep, groupOf, round, straighten, laneShare, aside, detour, lonePorts, space, laneHeads, false, heads, tracks, scale);
-  const spread = routeOnce(lay, place, portStep, groupOf, round, straighten, laneShare, aside, detour, lonePorts, space, laneHeads, true, heads, tracks, scale);
+export function routeLayered(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, groupOf?: (edge: number) => number | undefined, round?: (id: string) => boolean, straighten = true, laneShare = false, aside = false, detour = false, lonePorts = detour, space = 1, laneHeads = false, heads: HeadRoom = {}, tracks = false, scale = 1, memo = tracks ? routeMemos.create() : undefined): Map<number, Pt[]> {
+  const fixed = routeOnce(lay, place, portStep, groupOf, round, straighten, laneShare, aside, detour, lonePorts, space, laneHeads, false, heads, tracks, scale, memo);
+  const spread = routeOnce(lay, place, portStep, groupOf, round, straighten, laneShare, aside, detour, lonePorts, space, laneHeads, true, heads, tracks, scale, memo);
   const a = scoreOf([...fixed.values()]), b = scoreOf([...spread.values()]);
   // with tracks (ADR 0070 D4), by the placing's own measure: a pair of arrows on one line weighs as one crossing, then the bends. Without, as
   // it always was (the overlaps decide alone, before the crossings)
@@ -252,7 +271,7 @@ export function scoreOf2(mine: Arrow[], rest: Arrow[], lane: number): Score {
  * straightening (ADR 0016 D3): a direct arrow whose two boxes overlap across the layer axis becomes one straight line when that does not make
  * the drawing worse; `round` names the nodes that are not rectangles (a circle, a hexagon), whose arrows keep to the middle of the side.
  */
-function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, groupOf?: (edge: number) => number | undefined, round?: (id: string) => boolean, straighten = true, laneShare = false, aside = false, detour = false, lonePorts = detour, space = 1, laneHeads = false, spread = true, heads: HeadRoom = {}, tracks = false, scale = 1): Map<number, Pt[]> {
+function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, groupOf?: (edge: number) => number | undefined, round?: (id: string) => boolean, straighten = true, laneShare = false, aside = false, detour = false, lonePorts = detour, space = 1, laneHeads = false, spread = true, heads: HeadRoom = {}, tracks = false, scale = 1, memo?: RouteMemo): Map<number, Pt[]> {
   // ADR 0070 D7: `unit` is the scale of every distance between lines (the gaps' scale `space` times the lines' `scale`, a cause tree on a canvas:
   // 1 elsewhere). The stub, the lane step and the 16 beside the lanes already had `space`; the bare numbers below (`sc`) take `scale` alone, so
   // that a figure with no canvas keeps its old numbers under `density: 'compact'` too
@@ -459,10 +478,8 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
   const detours = new Map<number, Pt[]>(); // a long arrow's route found by searching around the boxes (`detour`): kept when the routes are built again
   /** homes: where main put a turn that placeTracks may move (a long arrow's last turn into an AND, `lastTurn`): the place to beat. */
   type Pending = {i: number; pts: Pt[]; turns: (number | undefined)[]; homes: (number | undefined)[]; mark: number};
-  const lastInit = new Map<number, {pts: Pt[]; turns: (number | undefined)[]; route: Pt[]; sg: {x0: number; x1: number; h: number}}>(); // each pending arrow's route as it was made at the start of the last placing
+  const lastInit = new Map<number, {pts: Pt[]; turns: (number | undefined)[]; route: Pt[]; x0: number; x1: number}>(); // each pending arrow's route as it was made at the start of the last placing
   const crossCache = new WeakMap<Pt[], Runs>(); // the runs of the routes by their arrays, for the crossings of one route against the others (the same routes try after try)
-  const stageMemo = new Map<string, {raw: (number | undefined)[]; touched: number[]; input: Float64Array}>(); // a gap's turns after one stage, by everything the stage reads (a gap with the same inputs is placed the same: the figure is routed again for every trial)
-  const trackMemo = new Map<string, number[] | null>(); // a cluster's place, by everything it was chosen from (build() runs again and again)
   /**
    * ADR 0070 D4 (`tracks`): the turns of each gap get tracks, in two passes over the same placing.
    * U4a: the turns of the long arrows that no one placed (they turned half-way across their gap, so long arrows through one gap turned on
@@ -483,7 +500,8 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
    */
   const placeTracks = (pending: Pending[], out: Map<number, Pt[]>): ((o: Pending) => Pt[]) => {
     type Run = {x: number; lo: number; hi: number};
-    type Ask = {own: Pending; p: Pt; q: Pt; lo: number; hi: number; min: number; max: number; home: number | undefined; cur: () => number; raw: () => number | undefined; set: (x: number | undefined) => void};
+    type Ask = {own: Pending; k: number; p: Pt; q: Pt; lo: number; hi: number; min: number; max: number; home: number | undefined; cur: () => number; raw: () => number | undefined; set: (x: number | undefined) => void};
+    const {stage: stageMemo, track: trackMemo} = must(memo);
     const madeRuns = new Map<number, Run[]>(), given = new Map<number, Run[]>(), held = new Map<number, Run[]>();
     const asks = new Map<number, Ask[]>(), all = new Map<number, Ask[]>();
     const add = <T>(m: Map<number, T[]>, g: number, v: T): void => { const l = m.get(g); if (l) l.push(v); else m.set(g, [v]); };
@@ -512,45 +530,38 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
         // the AND's arc, ADR 0070 D8)
         const last = k + 2 === pts.length, room = last ? Math.max(STUB, headRunOf(e.to)) : STUB;
         const min = gl + (last && sgn < 0 ? room : STUB), max = gr - (last && sgn > 0 ? room : STUB);
-        const ask: Ask = {own, p, q, lo, hi, min, max, home: own.homes[k], cur: () => turns[k] ?? (p.x + q.x) / 2, raw: () => turns[k], set: v => { turns[k] = v; }};
+        const ask: Ask = {own, k, p, q, lo, hi, min, max, home: own.homes[k], cur: () => turns[k] ?? (p.x + q.x) / 2, raw: () => turns[k], set: v => { turns[k] = v; }};
         add(all, g, ask);
         if (x === undefined && long) add(asks, g, ask);
       }
     }
     const near = (a: {lo: number; hi: number}, b: {lo: number; hi: number}): boolean => a.lo - LANE < b.hi + LANE && b.lo - LANE < a.hi + LANE;
     // every route as it stands, the pending ones at their turns so far (made once, and again for the arrows of each cluster placed)
-    // each route's extent along the layers and a hash of its points: what a cluster's memo is keyed by (cheap to test, many times a figure)
-    const signOf = (r: Pt[]): {x0: number; x1: number; h: number} => {
-      let h = 2166136261, x0 = Infinity, x1 = -Infinity;
-      for (const p of r) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); h = Math.imul(h ^ Math.round(p.x * 100), 16777619) >>> 0; h = Math.imul(h ^ Math.round(p.y * 100), 16777619) >>> 0; }
-      return {x0, x1, h};
+    // Keep exact extents with the current routes. A pending route is often unchanged between trials.
+    const extent = (route: Pt[]) => {
+      let x0 = Infinity, x1 = -Infinity;
+      for (const p of route) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); }
+      return {route, x0, x1};
     };
-    // a pending route made again for every trial is the same as the last time (and its hash) when its points and turns are
-    const initial = pending.map((o): {turns: (number | undefined)[]; route: Pt[]; sg: {x0: number; x1: number; h: number}} => {
-      const prev = lastInit.get(o.i);
-      if (prev && prev.pts.length === o.pts.length && prev.turns.length === o.turns.length && prev.turns.every((x, k) => x === o.turns[k]) && prev.pts.every((p, k) => p.x === at(o.pts, k).x && p.y === at(o.pts, k).y)) return prev;
-      const route = elbows(o.pts, o.turns), made1 = {pts: o.pts, turns: [...o.turns], route, sg: signOf(route)};
-      lastInit.set(o.i, made1);
-      return made1;
-    });
-    const routeNow = new Map<Pending | number, Pt[]>();
-    made.forEach((r, k) => routeNow.set(k, r));
-    pending.forEach((o, k) => routeNow.set(o, at(initial, k).route));
-    const signs = new Map<Pending | number, {x0: number; x1: number; h: number}>();
-    made.forEach((r, k) => signs.set(k, signOf(r)));
-    pending.forEach((o, k) => signs.set(o, at(initial, k).sg));
+    const routeNow = new Map<Pending | number, ReturnType<typeof extent>>();
+    made.forEach((r, k) => routeNow.set(k, extent(r)));
     const turnsSeen = new Map<Pending, (number | undefined)[]>();
-    pending.forEach((o, k) => turnsSeen.set(o, at(initial, k).turns)); // the turns each pending route in `routeNow` was made from (never changed: a route made again takes a copy)
-    // each route's extent along the layers by its place in `routeNow`'s order, so that a cluster finds the routes near it by a pass over two number arrays (a route that is not finite is never near)
-    const seqOf = new Map<Pending | number, number>(), routeAt: (Pending | number)[] = [], ext0 = new Float64Array(signs.size), ext1 = new Float64Array(signs.size), extH = new Float64Array(signs.size);
-    for (const [o, sg] of signs) { const k = seqOf.size; seqOf.set(o, k); routeAt.push(o); ext0[k] = sg.x0; ext1[k] = sg.x1; extH[k] = sg.h; }
+    const fresh = (o: Pending, seen: (number | undefined)[]): boolean => seen.length === o.turns.length && seen.every((x, k) => x === o.turns[k]);
+    for (const o of pending) {
+      let prev = lastInit.get(o.i);
+      if (!prev || !fresh(o, prev.turns) || prev.pts.length !== o.pts.length || !prev.pts.every((p, k) => p.x === at(o.pts, k).x && p.y === at(o.pts, k).y)) {
+        prev = {...extent(elbows(o.pts, o.turns)), pts: o.pts, turns: [...o.turns]};
+        lastInit.set(o.i, prev);
+      }
+      routeNow.set(o, prev);
+      turnsSeen.set(o, prev.turns);
+    }
+    const coordinates = (pts: Pt[]): number[] => pts.flatMap(p => [p.x, p.y]);
     const legs = (a: Ask): Legs => a.p.x <= a.q.x ? {left: a.p.y, right: a.q.y} : {left: a.q.y, right: a.p.y};
-    /** A place that moved nothing (most: the memo's answer is the turns as they were) leaves a route as it was made; else it is made again from the turns. */
     const refresh = (o: Pending): void => {
-      const seen = must(turnsSeen.get(o));
-      if (seen.length === o.turns.length && seen.every((x, k) => x === o.turns[k])) return;
-      const r = elbows(o.pts, o.turns), sg = signOf(r);
-      routeNow.set(o, r); signs.set(o, sg); const k = must(seqOf.get(o)); ext0[k] = sg.x0; ext1[k] = sg.x1; extH[k] = sg.h; turnsSeen.set(o, [...o.turns]);
+      if (fresh(o, must(turnsSeen.get(o)))) return;
+      routeNow.set(o, extent(elbows(o.pts, o.turns)));
+      turnsSeen.set(o, [...o.turns]);
     };
     const f64 = new Float64Array(1), u32 = new Uint32Array(f64.buffer);
     let stamps = 0;
@@ -562,18 +573,41 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
      */
     const stage = (name: string, g: number, list: Ask[], runs: Run[], body: () => void): void => {
       let x0 = Infinity, x1 = -Infinity;
-      for (const a of list) { x0 = Math.min(x0, a.p.x, a.q.x); x1 = Math.max(x1, a.p.x, a.q.x); }
       const stamp = ++stamps;
-      for (const a of list) a.own.mark = stamp; // its arrows: the routes of them in the key are told apart from the others'
+      for (const a of list) {
+        const lo = Math.min(a.p.x, a.q.x), hi = Math.max(a.p.x, a.q.x);
+        const cur = a.cur(), home = a.home ?? cur;
+        // Local replay can move one unambiguous vertical segment per arrow. Its two corners stay
+        // distinct from its waypoints (including the placement tolerance), so simplify cannot
+        // change which points survive. A stale route or an exceptional bend is placed afresh.
+        if (a.own.mark === stamp || !fresh(a.own, must(turnsSeen.get(a.own))) ||
+          Math.abs(a.p.y - a.q.y) < 0.01 || Math.min(a.min, a.max, cur, home) < lo + 1 || Math.max(a.min, a.max, cur, home) > hi - 1) {
+          body();
+          return;
+        }
+        const {route} = must(routeNow.get(a.own));
+        let matches = 0;
+        for (let k = 1; k < route.length; k++) {
+          const p = at(route, k - 1), q = at(route, k);
+          if (p.x === cur && q.x === cur && p.y === a.p.y && q.y === a.q.y) matches++;
+        }
+        if (matches !== 1) { body(); return; }
+        a.own.mark = stamp;
+        x0 = Math.min(x0, lo);
+        x1 = Math.max(x1, hi);
+      }
       // the key is two 32-bit hashes of the doubles' bits; a hit is checked against the numbers themselves (`input`), so a collision plays back nothing
       let h1 = 2166136261, h2 = 5381;
       const input: number[] = [];
       const num = (v: number): void => { input.push(v); f64[0] = v; const lo = u32[0] as number, hi = u32[1] as number; h1 = Math.imul(h1 ^ lo, 16777619); h1 = Math.imul(h1 ^ hi, 16777619); h2 = Math.imul(h2 ^ lo, 33) + hi | 0; };
-      num(name === 'a' ? 1 : 2); num(g); num(laneIn(g)); num(list.length);
-      for (const a of list) { num(a.p.x); num(a.p.y); num(a.q.x); num(a.q.y); num(a.lo); num(a.hi); num(a.min); num(a.max); num(a.home ?? NaN); num(a.cur()); }
+      num(name === 'a' ? 1 : 2); num(g); num(LANE); num(laneIn(g)); num(list.length);
+      for (const a of list) { num(a.p.x); num(a.p.y); num(a.q.x); num(a.q.y); num(a.lo); num(a.hi); num(a.min); num(a.max); num(a.home ?? NaN); num(a.raw() ?? NaN); }
       num(runs.length);
       for (const r of runs) { num(r.x); num(r.lo); num(r.hi); }
-      for (let k = 0; k < routeAt.length; k++) if ((ext1[k] as number) >= x0 - 1 && (ext0[k] as number) <= x1 + 1) { const o = at(routeAt, k); num(extH[k] as number); num(typeof o !== 'number' && o.mark === stamp ? 1 : 0); }
+      for (const [o, r] of routeNow) if (r.x1 >= x0 - 1 && r.x0 <= x1 + 1) {
+        num(typeof o !== 'number' && o.mark === stamp ? -1 : -2);
+        gapSegments(r.route, x0, x1, num);
+      }
       const key = heads.stageHashBits === undefined ? `${h1}:${h2}` : String(((h1 ^ h2) >>> 0) % 2 ** heads.stageHashBits);
       let hit = stageMemo.get(key);
       if (hit && !(hit.input.length === input.length && hit.input.every((v, k) => Object.is(v, input[k])))) hit = undefined; // a collision: placed afresh (and kept in its place)
@@ -581,7 +615,10 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
       const outer = touchedNow;
       touchedNow = new Set();
       body();
-      if (!stageMemo.has(key)) stageMemo.set(key, {raw: list.map(a => a.raw()), touched: list.flatMap((a, k) => touchedNow?.has(a.own) ? [k] : []), input: Float64Array.from(input)});
+      if (!stageMemo.has(key)) {
+        if (stageMemo.size >= ROUTE_MEMO_LIMIT) stageMemo.clear();
+        stageMemo.set(key, {raw: list.map(a => a.raw()), touched: list.flatMap((a, k) => touchedNow?.has(a.own) ? [k] : []), input: Float64Array.from(input)});
+      }
       touchedNow = outer;
     };
     /** The clusters of a gap's turns: those whose spans (a lane step longer at both ends) overlap, directly or through others. */
@@ -643,13 +680,23 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
         if (cur.length) out.push(cur);
         return out;
       };
-      const near0: [Pending | number, {x0: number; x1: number; h: number}][] = [];
-      for (let k = 0; k < routeAt.length; k++) { if (!(ext1[k] as number >= x0 && ext0[k] as number <= x1)) continue; const o = at(routeAt, k); if (typeof o === 'number' || !mine.has(o)) near0.push([o, must(signs.get(o))]); }
-      const key = JSON.stringify([strict, step, order.map(a => [a.p.x, a.p.y, a.q.x, a.q.y, a.min, a.max, a.home ?? null]), strict ? was : [], track, runs.map(r => [r.x, r.lo, r.hi]), near0.map(([, sg]) => sg.h)]);
+      const near0: Pt[][][] = [];
+      for (const [o, r] of routeNow) if (r.x1 >= x0 && r.x0 <= x1 && (typeof o === 'number' || !mine.has(o))) {
+        const st = within(r.route);
+        if (st.length) near0.push(st);
+      }
+      const own = [...mine];
+      // The scorer rebuilds these arrows with candidate bends, so key their waypoints and the
+      // turns the cluster leaves alone. The other arrows only enter scoring via their local runs.
+      const otherTurns = (o: Pending) => o.turns.map((x, k) => order.some(a => a.own === o && a.k === k) ? undefined : x);
+      const key = JSON.stringify([
+        LANE, strict, step, order.map(a => [own.indexOf(a.own), a.k, a.min, a.max, a.home]), was, track, runs,
+        near0.map(st => st.map(coordinates)), own.map(o => [coordinates(o.pts), otherTurns(o)]),
+      ]);
       let picked = trackMemo.get(key);
       if (picked === undefined) {
-        const others = near0.map(([o]) => within(must(routeNow.get(o)))).filter(x => x.length).map(arrowOf);
-        const score = (): Score => scoreOf2([...mine].map(o => arrowOf(within(elbows(o.pts, o.turns)))), others, LANE);
+        const others = near0.map(arrowOf);
+        const score = (): Score => scoreOf2(own.map(o => arrowOf(within(elbows(o.pts, o.turns)))), others, LANE);
         // U4a's turns are judged against where main put them: half-way, or a long arrow's last turn into an AND at `lastTurn` (its home)
         if (!strict) order.forEach(a => a.set(a.home));
         // against main's last turns into an AND, a pair on one line is not traded for a crossing either (an AND's arrows must not cross)
@@ -670,13 +717,16 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
             if (fits && (!best || sc.cross < best.s.cross || (sc.cross === best.s.cross && (sc.par < best.s.par || (sc.par === best.s.par && (rank < best.rank || (rank === best.rank && moved < best.moved))))))) best = {xs, s: sc, rank, moved};
           }
         });
-        order.forEach((a, k) => a.set(strict ? at(was, k) : a.home));
         picked = best ? best.xs : null;
+        if (trackMemo.size >= ROUTE_MEMO_LIMIT) trackMemo.clear();
         trackMemo.set(key, picked);
       }
       const chosen = picked;
-      if (chosen) order.forEach((a, k) => { const x = at(chosen, k); a.set(Number.isNaN(x) ? undefined : x); });
-      else if (!strict) order.forEach(a => a.set(a.home));
+      // Restore the same turns on a hit and on a miss, even when no candidate won.
+      order.forEach((a, k) => {
+        const x = chosen ? at(chosen, k) : strict ? at(was, k) : a.home;
+        a.set(Number.isNaN(x) ? undefined : x);
+      });
       for (const o of mine) { touchedNow?.add(o); refresh(o); }
       // false: nothing placed (none fits, or the homes won: the turns with none stay half-way)
       return chosen !== null && !chosen.every((x, k) => Number.isNaN(x) || x === at(order, k).home);
@@ -724,8 +774,7 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
     }
     // each arrow's route from its turns now: as `routeNow` has it when no turn moved since it was made, else made again
     return (o: Pending): Pt[] => {
-      const seen = must(turnsSeen.get(o));
-      return seen.length === o.turns.length && seen.every((x, k) => x === o.turns[k]) ? must(routeNow.get(o)) : elbows(o.pts, o.turns);
+      return fresh(o, must(turnsSeen.get(o))) ? must(routeNow.get(o)).route : elbows(o.pts, o.turns);
     };
   };
   const build = (): Map<number, Pt[]> => {
@@ -1081,6 +1130,8 @@ export interface AttemptOpts {
   heads?: HeadRoom;
   /** ADR 0070 D4 (U4a): each turn of a long arrow across a gap gets a track of its own (routeLayered's `tracks`; a cause tree's own band only). Default false: half-way across the gap. */
   tracks?: boolean;
+  /** @internal Shared by a layout and its retries. */
+  routeMemo?: RouteMemo;
   /** ADR 0073 D1-2: the figure's height (`Attempt.size.h`, rounded) is the last key when two attempts are compared. A cause tree's own band only. */
   heightKey?: boolean;
   /** ADR 0073 D2: the run pairs under one lane step of the figure's lines (`laneStepOf(space x scale)`) are a key of `better()` (crossings, pairs, bends, height), with the window of D1-4 on the bends. A cause tree's own band only. */
@@ -1134,6 +1185,7 @@ function piercings(a: Attempt, place: (p: Pt) => Pt): number {
 export function layeredAttempt(nodes: LayeredNode[], edges: LayeredEdge[], layoutOpts: LayeredOpts & {start?: string[]; back?: readonly number[]}, o: AttemptOpts): Attempt {
   const unit = (o.space ?? 1) * (o.scale ?? 1); // ADR 0070 D7
   const {pairsKey} = o;
+  const memo = o.routeMemo ?? (o.tracks ? routeMemos.create() : undefined);
   const scoreP = (routes: ReadonlyMap<number, Pt[]>): Attempt['score'] => { const pts = [...routes.values()], sc = scoreOf(pts); return pairsKey ? {...sc, pairs: pairsOf(pts, laneStepOf(unit))} : sc; };
   type Side = 'far' | 'near' | 'low';
   let laneHeads = false; // the returns end on the face of their head that looks at the lane (routeLayered's `laneHeads`); set only for the last try below
@@ -1147,7 +1199,7 @@ export function layeredAttempt(nodes: LayeredNode[], edges: LayeredEdge[], layou
     let routed: Pick<Attempt, 'routes' | 'score' | 'loose'> | undefined;
     const read = () => {
       if (routed) return routed;
-      const routes = routeLayered(lay, place, portStep, groupOf && (i => groupOf(at(lay.edges, i).index)), round, straighten !== false, laneShare, aside, search, detour === true, space, face, heads, tracks === true, scale);
+      const routes = routeLayered(lay, place, portStep, groupOf && (i => groupOf(at(lay.edges, i).index)), round, straighten !== false, laneShare, aside, search, detour === true, space, face, heads, tracks === true, scale, memo);
       return routed = {routes, score: scoreP(routes), loose: looseOf?.(routes, lay) ?? []};
     };
     const made: Attempt = {

@@ -13,8 +13,8 @@ import {routesThroughNodes} from './verify-base.ts';
 import {ARROW_L, causeCrossings} from './cause-hop.ts';
 import {fitOrThrow, isNoFit, type NoFit, planFit, NARROWING} from './fit-width.ts';
 import {pairsOf, parallelRuns, scoreOf} from './polyline-metrics.ts';
-import {gapFor, laneStepOf, layeredAttempt, lexLess, selectIndex, windowOf} from './layered-route.ts';
-import type {Attempt} from './layered-route.ts';
+import {gapFor, laneStepOf, layeredAttempt, lexLess, routeMemos, selectIndex, windowOf} from './layered-route.ts';
+import type {Attempt, RouteMemo} from './layered-route.ts';
 import type {Pt} from './graph-layout.ts';
 import {measureNode, nodeRuns} from './tree.ts';
 import type {FontFamily, Roles, WidthOf, WrapEnv} from './types/core.ts';
@@ -46,12 +46,14 @@ const swap = (p: Pt): Pt => ({x: p.y, y: p.x});
 export const causesOf = (l: {from: string | readonly string[]}): string[] => typeof l.from === 'string' ? [l.from] : [...l.from];
 
 type CauseDir = 'up' | 'down' | 'right' | 'left';
+type CauseEnv = WrapEnv & {routeMemo?: RouteMemo};
 
 /**
  * A cause tree. When the arrows into an effect with an AND cross each other, or any two arrows cross, the order the entities are written in is tried again
  * in a few fixed ways (ADR 0019 D4); a figure with no crossing is never touched. Only a cause tree (not pdpc() / relationDiagram()).
  */
-export function layoutCauseBand(band: CauseBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, heightBudget?: number, canvasBound = false): LaidOutCause {
+export function layoutCauseBand(band: CauseBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: CauseEnv, heightBudget?: number, canvasBound = false): LaidOutCause {
+  if (!env.routeMemo) env = {...env, routeMemo: routeMemos.create()};
   // ADR 0070 D7: the scaled lines make a figure taller; one that then fits no way the old lines fit is drawn with the old lines (the scale never turns a figure that was drawn into an error)
   let laid = layoutCauseBandAt(band, x, y, w, widthOf, roles, env, heightBudget, canvasBound);
   // (a figure that fits this budget can still overflow the canvas with the bands around it: layoutWith retries the whole diagram then, see `fitLineScale`)
@@ -74,7 +76,7 @@ export function layoutCauseBand(band: CauseBand, x: number, y: number, w: number
 }
 
 
-function layoutCauseBandAt(band: CauseBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, heightBudget?: number, canvasBound = false): LaidOutCause | NoFit {
+function layoutCauseBandAt(band: CauseBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: CauseEnv, heightBudget?: number, canvasBound = false): LaidOutCause | NoFit {
   const once = (order?: readonly string[], plainRoutes = false, noDetour = false, sameFit?: {width: number; folded: boolean}, tailOff = false, rows?: RowsCtl) => (searchStats.layouts++, tryLayoutCause(prep, band, x, y, w, widthOf, roles, env, heightBudget, canvasBound, order, plainRoutes, noDetour, sameFit, tailOff, rows));
   const prep = prepareCause(band);
   const sep = bandSep(band, env); // one lane step for the search's score and for `better()` (ADR 0073 D2)
@@ -305,7 +307,7 @@ export const passesHeight = (h: number, score: readonly number[], base: {h: numb
 export {lexLess};
 
 export function layoutCauseBandOnce(band: CauseBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, heightBudget?: number, canvasBound = false, anotherOrder?: readonly string[], plainRoutes = false, noDetour = false): LaidOutCause {
-  return fitOrThrow(tryLayoutCause(prepareCause(band), band, x, y, w, widthOf, roles, env, heightBudget, canvasBound, anotherOrder, plainRoutes, noDetour));
+  return fitOrThrow(tryLayoutCause(prepareCause(band), band, x, y, w, widthOf, roles, {...env, routeMemo: routeMemos.create()}, heightBudget, canvasBound, anotherOrder, plainRoutes, noDetour));
 }
 
 /** What a cause tree's links are, checked once: the same for every order and every width the search lays it out in, and where the mistakes in the entities and links are thrown (a `back` that closes no cycle is thrown by the layout, graph-layout.ts). */
@@ -378,7 +380,7 @@ function alapOf(band: CauseBand): {keep: string[]} | undefined {
 }
 
 /** One whole layout of a cause tree; the figure that fits none of the ways is returned as `NoFit`; a mistake of the author's or a broken invariant still throws. */
-function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, heightBudget?: number, canvasBound = false, anotherOrder?: readonly string[], plainRoutes = false, noDetour = false, sameFit?: {width: number; folded: boolean}, tailOff = false, rows?: RowsCtl): LaidOutCause | NoFit {
+function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: CauseEnv, heightBudget?: number, canvasBound = false, anotherOrder?: readonly string[], plainRoutes = false, noDetour = false, sameFit?: {width: number; folded: boolean}, tailOff = false, rows?: RowsCtl): LaidOutCause | NoFit {
   const {arrows, groups} = prep;
   // a cause tree's own band (not pdpc / relationDiagram / whyWhyTree, ADR 0070 D1/M1): the AND arc of D8, the room before the heads that it
   // needs (`headRun` = AND_END + 1, and the old 4px more for a last turn), and the ports of D3
@@ -469,7 +471,7 @@ function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, 
     const boxGap = Math.max(Math.round(GAP * (env.space ?? 1)), laneStepOf((env.space ?? 1) * s));
     const straighten = band.straighten !== false;
     const attemptWith = (returns: 'all' | 'declared' | undefined) => layeredAttempt(nodes, arrows.map(a => ({from: a.from, to: a.to})), {dir: 'right', gap: boxGap, levelGap: Math.max(Math.round(LEVEL * (env.space ?? 1)), gapFor(degree, 0, env.space, s)), ...(declared.length ? {back: declared} : {}), ...(alap ? {alap} : {}), ...(fold === undefined ? {} : {fold}), ...(rows?.search ? {rowSearch: rows.search} : {}), ...(rows?.force ? {forceRows: rows.force} : {})}, {
-      portStep: PORT_S, space: env.space ?? 1, ...(s > 1 ? {scale: s} : {}), groupOf: k => groupIndex.get(k), round: id => hexIds.has(id), transpose: vertical, maxAcross: iw + 0.5, place: placeIn, ...(returns ? {returns} : {}), ...(heads ? {heads, heightKey: true, pairsKey: true} : {}), tracks: !!heads && straighten, straighten, detour: straighten && !noDetour, aside: !plainRoutes, apart: !plainRoutes && straighten, ...(drop ? {drop} : {}),
+      portStep: PORT_S, space: env.space ?? 1, ...(s > 1 ? {scale: s} : {}), groupOf: k => groupIndex.get(k), round: id => hexIds.has(id), transpose: vertical, maxAcross: iw + 0.5, place: placeIn, ...(returns ? {returns} : {}), ...(heads ? {heads, heightKey: true, pairsKey: true} : {}), tracks: !!heads && straighten, ...(env.routeMemo && {routeMemo: env.routeMemo}), straighten, detour: straighten && !noDetour, aside: !plainRoutes, apart: !plainRoutes && straighten, ...(drop ? {drop} : {}),
       looseOf: (rts, ly) => {
         const route = new Map<number, Pt[]>();
         ly.edges.forEach((e, i) => { if (!e.self) route.set(e.index, must(rts.get(i))); });

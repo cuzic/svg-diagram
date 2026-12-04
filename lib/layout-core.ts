@@ -59,9 +59,10 @@ export interface LayoutServices {
 /** Pass 2, synchronous: lay the diagram out with the widths already measured. */
 export function createLayoutWith(services: LayoutServices) {
   return function layoutWith(data: DiagramData, roles: Roles, widthOf: WidthOf): LaidOutDiagram {
+    const routing: LayoutCtx['routing'] = {};
     const lay = (mode: WrapMode): LayoutResult => {
       const place = (lines?: LayoutCtx['lines']) => layoutBands(
-        services, data, roles, widthOf, toneEnv(data.tones), mode, data.keepWords === true, spaceOf(data.density), lines);
+        services, data, roles, widthOf, toneEnv(data.tones), mode, data.keepWords === true, spaceOf(data.density), routing, lines);
       return services.fitLineScale ? services.fitLineScale(data, place) : place();
     };
     const setting = data.wrap ?? 'phrase';
@@ -80,7 +81,7 @@ export function createLayoutWith(services: LayoutServices) {
 /** The scale of the gaps of the layered figures (`WrapEnv.space`): 'compact' closes them by a quarter. */
 const spaceOf = (density: 'normal' | 'compact' | undefined): number => density === 'compact' ? 0.75 : 1;
 
-function layoutBands(services: LayoutServices, data: DiagramData, roles: Roles, widthOf: WidthOf, tones: ToneEnv, wrap: WrapMode, keepWords: boolean, space = 1, lines = {seen: 0, drop: 0, exchange: true, taller: false}): LayoutResult {
+function layoutBands(services: LayoutServices, data: DiagramData, roles: Roles, widthOf: WidthOf, tones: ToneEnv, wrap: WrapMode, keepWords: boolean, space: number, routing: LayoutCtx['routing'], lines = {seen: 0, drop: 0, exchange: true, taller: false}): LayoutResult {
   const {resolve, hasChildrenHandler, childrenOf, scopesOf} = services;
   const d = services.decorate?.(data) ?? data;
   const contentWidth = d.width - 2 * d.pad;
@@ -137,7 +138,7 @@ function layoutBands(services: LayoutServices, data: DiagramData, roles: Roles, 
     if (scope) addScoped(scopes, scope, id);
   };
   const ctx: LayoutCtx = {
-    d, roles, widthOf, tones, wrap, keepWords, space, lines, y: d.pad, laidOut, anchors, nodeBottoms, areaIds, connects, deferred, scopes,
+    d, roles, widthOf, tones, wrap, keepWords, space, lines, routing, y: d.pad, laidOut, anchors, nodeBottoms, areaIds, connects, deferred, scopes,
     setBox, claimed, register, placeBoxLike,
     originOf: (band, y) => services.offGrid?.(band) ? y : snapGrid(y),
     gapForLabels: (band, width) => gaps?.gapForLabels(band, width) ?? band.gap,
