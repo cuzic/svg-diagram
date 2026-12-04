@@ -72,6 +72,7 @@ export function attachDefinitions(d: DiagramData): DefinedBand[] {
 type DrawOptions = Parameters<typeof prepareBands>[1];
 type LegacyOptions = (Pick<Extract<DrawOptions, {measure: unknown}>, 'measure'> | BatchMeasurement) & {
   budget?: DrawOptions['slide'] | null;
+  maxHeight?: number;
   nodeIds?: boolean;
   html?: boolean;
 };

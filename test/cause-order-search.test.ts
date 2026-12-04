@@ -209,6 +209,28 @@ test('fitLineScale (旗の単体): はみ出す配置に対して、交換あり
   assert.deepEqual(calls, ['x'], '倍率を受ける帯が無い図は、再配置しない');
 });
 
+test('fitLineScale (0070 U7): canvas に収まらないときは高さの上限内で最初の再配置を採る', () => {
+  const data = {canvas: {width: 100, height: 100}} as unknown as DiagramData;
+  const maxHeight = 150;
+  const run = (first: number, retries: (number | 'throw')[], withoutExchange?: number) =>
+    fitLineScale(data, lines => {
+      lines.seen = retries.length;
+      lines.taller = lines.exchange && withoutExchange !== undefined;
+      const contentHeight = lines.exchange ? first : lines.drop === 0 ? withoutExchange : retries[lines.drop - 1];
+      if (contentHeight === 'throw') throw new Error('cannot be laid out');
+      return {contentHeight, drop: lines.drop, exchange: lines.exchange};
+    }, maxHeight);
+
+  assert.equal(run(200, [180, 150, 130]).drop, 2, '上限ちょうどの再配置を、後の低い候補より優先する');
+  assert.equal(run(200, [180, 140, 170]).drop, 2, '全部外すと上限を超えても、中間の候補を採る');
+  assert.deepEqual(run(200, [130, 120], 145), {contentHeight: 145, drop: 0, exchange: false}, '交換なしの図を上限と比べる');
+  assert.equal(run(200, [130, 120], 160).drop, 1, '交換なしの図も超えたら再配置を採る');
+  assert.equal(run(150, [140, 130]).drop, 0, '残す図が上限ちょうどならそのまま');
+  assert.equal(run(200, [170, 160]).drop, 0, 'すべて上限を超えたらそのまま');
+  assert.deepEqual(run(200, [130, 'throw'], 160), {contentHeight: 160, drop: 0, exchange: false}, '後の再配置が投げたら上限内の候補は使わない');
+  assert.equal(run(200, [140, 100]).drop, 2, 'canvas に収まる候補を優先する');
+});
+
 // ADR 0073 U1 round 2 (Minor): the layer check of the search loop and the pick are one function, `inFrame`; `straighten: false` tells the layout it took a taller order too
 test('inFrame: 層の順位・描けない AND・当てはめの数が、最初の並びと合うときだけ枠の中 (探索の中と最終の選びが同じ関数)', () => {
   const base = {layers: [0, 1, 2], loose: 1, fits: 0};

@@ -17,5 +17,6 @@ export async function renderSpecEdge(spec: unknown, givenEngine: TextEngine, opt
     if (error instanceof SpecError) return nothing([...error.issues]);
     throw error;
   }
-  return renderEdgeResult(spec, engine, options.maxHeight ?? MAX_EDGE_HEIGHT, () => draw(engine.measure));
+  const maxHeight = options.maxHeight ?? MAX_EDGE_HEIGHT;
+  return renderEdgeResult(spec, engine, maxHeight, () => draw(engine.measure, maxHeight));
 }

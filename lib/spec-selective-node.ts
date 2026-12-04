@@ -17,11 +17,12 @@ export async function renderSpec(spec: unknown, options: Parameters<typeof prepa
     if (error instanceof SpecError) return nothing([...error.issues]);
     throw error;
   }
+  const maxHeight = options.maxHeight ?? MAX_FIGURE_HEIGHT;
   let result: Awaited<ReturnType<typeof draw>>;
-  try { result = await draw(fontMeasurer(options.fonts)); }
+  try { result = await draw(fontMeasurer(options.fonts), maxHeight); }
   catch (error) {
     if (isInfrastructure(error)) throw error;
     return nothing([layoutIssue(spec, error)]);
   }
-  return finishNodeSpec(spec, result, options.maxHeight ?? MAX_FIGURE_HEIGHT, options.fonts, {idPrefix: options.idPrefix, inline: options.inline});
+  return finishNodeSpec(spec, result, maxHeight, options.fonts, {idPrefix: options.idPrefix, inline: options.inline});
 }

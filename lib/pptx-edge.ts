@@ -6,6 +6,7 @@
 import {renderInBrowser, type WebRender} from './web.ts';
 import {SpecError, layoutIssue, specToDiagram, type SpecIssue} from './spec.ts';
 import {MAX_EDGE_HEIGHT, TextEngineError, guardedEngine, type TextEngine} from './spec-edge.ts';
+import {heightFitFindings} from './spec-edge-core.ts';
 import {planSlide, fontsOf} from './pptx/slide.ts';
 import {packageEntries} from './pptx/package.ts';
 import {noPptx, outlinePptxPictures, zipPackage, type PptxEdgeOptions, type PptxEdgeResult, type FigurePlan} from './pptx-edge-core.ts';
@@ -27,18 +28,18 @@ export async function planFigureEdge(spec: unknown, engine: TextEngine, opts: {f
     if (e instanceof SpecError) return {issues: [...e.issues]};
     throw e;
   }
+  const maxHeight = opts.maxHeight ?? MAX_EDGE_HEIGHT;
   let r: WebRender;
-  try { r = await renderInBrowser(d, {measure: engine.measure}); }
+  try { r = await renderInBrowser(d, {measure: engine.measure, maxHeight}); }
   catch (e) {
     if (e instanceof TextEngineError) throw e;
     return {issues: [layoutIssue(spec, e)]};
   }
-  const maxHeight = opts.maxHeight ?? MAX_EDGE_HEIGHT;
   if (r.height > maxHeight) return {issues: [{path: '', message: `the figure is ${r.height}px tall; the limit is ${maxHeight}px`}]};
   const plan = planSlide(r.laidOut, fontsOf(opts.font));
   const missing = outlinePptxPictures(spec, plan, engine);
   if (missing.length) return {issues: missing};
-  return {plan, width: Math.max(96, r.laidOut.width), height: Math.max(96, r.laidOut.canvasHeight), native: r.laidOut.laidOut.length - plan.pictures.length, findings: [...r.verdict.warnings, ...r.verdict.problems], problems: r.verdict.problems};
+  return {plan, width: Math.max(96, r.laidOut.width), height: Math.max(96, r.laidOut.canvasHeight), native: r.laidOut.laidOut.length - plan.pictures.length, findings: [...r.verdict.warnings, ...r.verdict.problems, ...heightFitFindings(r.laidOut, r.verdict)], problems: r.verdict.problems};
 }
 
 /**

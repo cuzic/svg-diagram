@@ -50,14 +50,20 @@ export const image = unsupported('image()', 'pictures are read from files by the
  * failed verification or a malformed SVG: both are in the result. A layout or build error still throws.
  * `today` ('YYYY-MM-DD'): the day a gantt({today: 'auto'}) draws; the library never reads the clock, so the page says which day it is.
  */
-export async function renderInBrowser(input: Diagram | DiagramData, opts: {measure: WebMeasurer; today?: string; nodeIds?: boolean} & EmbedOptions): Promise<WebRender> {
+export async function renderInBrowser(input: Diagram | DiagramData, opts: {
+  measure: WebMeasurer;
+  today?: string;
+  nodeIds?: boolean;
+  /** @internal Hard output height limit for single-figure spec renderers. */
+  maxHeight?: number;
+} & EmbedOptions): Promise<WebRender> {
   if (opts.idPrefix !== undefined) normalizeIdPrefix(opts.idPrefix);
   const d = detachData(opts.today === undefined ? input : {...input, today: checkToday(opts.today, 'renderInBrowser({today})')});
   if (d.slide || d.fill) throw new Error('renderInBrowser: diagram({slide, fill}) needs a measured slide, which the browser entry has not got');
   // The supplied engine runs in the page, without launching a separate browser.
   d.measure ??= {backend: 'font', explicit: false};
   const {svg, verdict, xml, width, height, fit, fontScale, laidOut} = await renderLegacyDiagramWithCore(
-    d, {measure: opts.measure, nodeIds: opts.nodeIds},
+    d, {measure: opts.measure, nodeIds: opts.nodeIds, maxHeight: opts.maxHeight},
     {spotlighter: legacySpotlighter, fitter: slideFitter, connectors: connectDefinition, captions: captionDefinition, autoLegend},
   );
   return {svg: prepareForEmbedding(svg, opts), verdict, xml, width, height, fit, fontScale, laidOut};

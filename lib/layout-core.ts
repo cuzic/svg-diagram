@@ -58,11 +58,11 @@ export interface LayoutServices {
 
 /** Pass 2, synchronous: lay the diagram out with the widths already measured. */
 export function createLayoutWith(services: LayoutServices) {
-  return function layoutWith(data: DiagramData, roles: Roles, widthOf: WidthOf): LaidOutDiagram {
+  return function layoutWith(data: DiagramData, roles: Roles, widthOf: WidthOf, maxHeight?: number): LaidOutDiagram {
     const lay = (mode: WrapMode): LayoutResult => {
       const place = (lines?: LayoutCtx['lines']) => layoutBands(
         services, data, roles, widthOf, toneEnv(data.tones), mode, data.keepWords === true, spaceOf(data.density), lines);
-      return services.fitLineScale ? services.fitLineScale(data, place) : place();
+      return services.fitLineScale ? services.fitLineScale(data, place, maxHeight) : place();
     };
     const setting = data.wrap ?? 'phrase';
     const layWithFallback = (): LayoutResult => {

@@ -43,6 +43,8 @@ export type BatchMeasurement = {measureBatch: (requests: Map<string, Required<Me
 type Options = {measure: Measure} & DrawOptions;
 type DrawOptions = {
   width?: number | 'fit';
+  /** @internal Hard output height limit for single-figure spec renderers. */
+  maxHeight?: number;
   slide?: {maxHeight: number; contentWidth: number};
   fill?: boolean;
   fitter?: typeof slideFitter;
@@ -307,7 +309,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     const widthOf: WidthOf = (text, size, weight, font) =>
       must(measured.get(keyOf(text, size, weight, font))?.w, `renderBands: width was not measured for "${text}"`);
     const spacing = canvas || slide ? {pad: Math.round(pad * scale), gap: Math.round(gap * scale)} : {pad, gap};
-    return () => layout({...data, ...spacing}, roles, widthOf);
+    return () => layout({...data, ...spacing}, roles, widthOf, opts.maxHeight);
   }
   const fontScale = fill && slide && fitter
     ? await fitter.fontScale(slide.maxHeight, largestFillText, async s => {

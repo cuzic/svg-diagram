@@ -73,6 +73,8 @@ export interface LaidOutDiagram extends DiagramData {
   canvasHeight: number;
   /** The height the bands need, before diagram({canvas}) pads the canvas up to its fixed height. */
   contentHeight?: number;
+  /** @internal A line-scale retry rescued a figure that would exceed the caller's hard height limit. */
+  lineScaleHeightFit?: true;
   connects: LaidOutConnect[];
   /** Set by build() when fill: true scaled the fonts. */
   fontScale?: number;
