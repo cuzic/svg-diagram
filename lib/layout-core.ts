@@ -44,7 +44,6 @@ export interface LayoutServices {
   layoutBoxLike?: typeof layoutBoxLike;
   fitLineScale?: typeof fitLineScale;
   offGrid?: (band: Band) => boolean;
-  decorate?: (data: DiagramData) => DiagramData;
   resolveConnect: typeof resolveConnect;
   resolve: (band: Band) => BandLayoutHandler<never>;
   hasChildrenHandler: (band: Band) => boolean;
@@ -80,9 +79,8 @@ export function createLayoutWith(services: LayoutServices) {
 /** The scale of the gaps of the layered figures (`WrapEnv.space`): 'compact' closes them by a quarter. */
 const spaceOf = (density: 'normal' | 'compact' | undefined): number => density === 'compact' ? 0.75 : 1;
 
-function layoutBands(services: LayoutServices, data: DiagramData, roles: Roles, widthOf: WidthOf, tones: ToneEnv, wrap: WrapMode, keepWords: boolean, space = 1, lines = {seen: 0, drop: 0, exchange: true, taller: false}): LayoutResult {
+function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, widthOf: WidthOf, tones: ToneEnv, wrap: WrapMode, keepWords: boolean, space = 1, lines = {seen: 0, drop: 0, exchange: true, taller: false}): LayoutResult {
   const {resolve, hasChildrenHandler, childrenOf, scopesOf} = services;
-  const d = services.decorate?.(data) ?? data;
   const contentWidth = d.width - 2 * d.pad;
 
   // A labelled straight connector between two side-by-side children (right side -> left side) needs room in the gap
@@ -164,5 +162,5 @@ function layoutBands(services: LayoutServices, data: DiagramData, roles: Roles, 
   // canvas: at least its height, unless fit: 'content' (then as tall as the content; an overflow is still drawn and warned)
   const canvasHeight = d.canvas && d.canvas.fit !== 'content' ? Math.max(contentHeight, d.canvas.height) : contentHeight;
 
-  return {...data, laidOut, canvasHeight, ...(data.canvas ? {contentHeight} : {}), connects, roles};
+  return {...d, laidOut, canvasHeight, ...(d.canvas ? {contentHeight} : {}), connects, roles};
 }
