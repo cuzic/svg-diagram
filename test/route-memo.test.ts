@@ -151,9 +151,10 @@ test('a rejected placement leaves the same gap turns with a cold or warm cluster
   const edges = pairs.map(([from, to]) => ({from: `n${from}`, to: `n${to}`}));
   const lay = layoutWithLanes(nodes, edges, {dir: 'right', gap: 28, levelGap: 64, alap: {keep: []}});
   const groups = new Map<number, number>();
-  const byHead = Map.groupBy(lay.edges.entries(), ([, e]) => e.to);
+  const byHead = new Map<string, number[]>();
+  lay.edges.forEach((edge, i) => byHead.set(edge.to, [...byHead.get(edge.to) ?? [], i]));
   for (const [head, cohort] of byHead) {
-    if (cohort.length >= 2) for (const [i] of cohort.slice(0, 2)) groups.set(i, Number(head.slice(1)));
+    if (cohort.length >= 2) for (const i of cohort.slice(0, 2)) groups.set(i, Number(head.slice(1)));
   }
   const stage = new CheckedStages('check');
   const track = new ObservedMap<string, number[] | null>('check');
