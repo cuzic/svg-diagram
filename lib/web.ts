@@ -4,13 +4,8 @@
 //
 // Out of this entry: build() / renderDiagram() / checkDiagram() (they read files and the slide budget), diagram({slide, fill}) (the budget is
 // measured in a real slide), math() and image() (they throw, saying so), and the HTML form. Path icons come only from icon.use(manifest).
-import {captionDefinition} from './bands/caption.ts';
-import {connectDefinition} from './bands/connect.ts';
-import {autoLegend} from './bands/legend.ts';
-import {detachData} from './dsl/diagram.ts';
 import type {analyzeFit} from './fit.ts';
-import {legacySpotlighter, renderLegacyDiagramWithCore} from './legacy-core.ts';
-import {slideFitter} from './slide-fill.ts';
+import {renderBrowserDiagramWithCore} from './legacy-core.ts';
 import {checkToday} from './today-auto.ts';
 import type {Diagram, DiagramData, MeasureRequest, Measured} from './types/core.ts';
 import type {LaidOutDiagram} from './types/index.ts';
@@ -58,13 +53,9 @@ export async function renderInBrowser(input: Diagram | DiagramData, opts: {
   maxHeight?: number;
 } & EmbedOptions): Promise<WebRender> {
   if (opts.idPrefix !== undefined) normalizeIdPrefix(opts.idPrefix);
-  const d = detachData(opts.today === undefined ? input : {...input, today: checkToday(opts.today, 'renderInBrowser({today})')});
-  if (d.slide || d.fill) throw new Error('renderInBrowser: diagram({slide, fill}) needs a measured slide, which the browser entry has not got');
-  // The supplied engine runs in the page, without launching a separate browser.
-  d.measure ??= {backend: 'font', explicit: false};
-  const {svg, verdict, xml, width, height, fit, fontScale, laidOut} = await renderLegacyDiagramWithCore(
+  const d = opts.today === undefined ? input : {...input, today: checkToday(opts.today, 'renderInBrowser({today})')};
+  const {svg, verdict, xml, width, height, fit, fontScale, laidOut} = await renderBrowserDiagramWithCore(
     d, {measure: opts.measure, nodeIds: opts.nodeIds, maxHeight: opts.maxHeight},
-    {spotlighter: legacySpotlighter, fitter: slideFitter, connectors: connectDefinition, captions: captionDefinition, autoLegend},
   );
   return {svg: prepareForEmbedding(svg, opts), verdict, xml, width, height, fit, fontScale, laidOut};
 }

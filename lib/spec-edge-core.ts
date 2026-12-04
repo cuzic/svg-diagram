@@ -14,11 +14,10 @@ import type {RenderSpecResult} from './spec-result.ts';
 export interface TextEngine {measure: WebMeasurer; textBox: TextBoxFn; font: OutlineFont}
 export const MAX_EDGE_HEIGHT = 6000;
 
-/** Report the line-scale adjustment in edge PPTX plans, which otherwise carry only warnings and problems. */
-export function heightFitFindings(figure: WebRender['laidOut'], verdict: WebRender['verdict']): string[] {
-  return figure.lineScaleHeightFit
-    ? verdict.findings.filter(f => f.rule === 'cause-line-scale-dropped').map(f => `[${f.rule}] ${f.message}`)
-    : [];
+/** Include the grouped line-scale finding when a height retry lets an edge PPTX plan be drawn. */
+export function planFindings({warnings, problems, findings}: WebRender['verdict'], heightFit?: true): string[] {
+  const dropped = heightFit && findings.find(f => f.rule === 'cause-line-scale-dropped');
+  return warnings.concat(problems, dropped ? `[${dropped.rule}] ${dropped.message}` : []);
 }
 
 export const nothing = (issues: SpecIssue[]): RenderSpecResult => ({ok: false, svg: null, width: 0, height: 0, issues, problems: [], findings: []});

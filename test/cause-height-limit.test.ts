@@ -7,6 +7,7 @@ import type {LayoutCtx} from '../lib/layout-ctx.ts';
 import {planFigureEdge} from '../lib/pptx-edge.ts';
 import {planSelectedFigureEdge} from '../lib/pptx-selective-edge.ts';
 import {MAX_EDGE_HEIGHT, renderSpecEdge} from '../lib/spec-edge.ts';
+import {planFindings} from '../lib/spec-edge-core.ts';
 import {causeTreePart} from '../lib/spec-parts/selective/cause-tree.ts';
 import {renderSpec} from '../lib/spec-render.ts';
 import {renderSpecEdge as renderSelectedEdge} from '../lib/spec-selective-edge.ts';
@@ -18,6 +19,18 @@ import {JA_FONTS, realEngine} from './helpers/text-engine.ts';
 test.after(() => closeMeasurer());
 
 const ruleOf = (finding: string | {rule?: string}) => typeof finding === 'string' ? /^\[([^\]]+)\]/.exec(finding)?.[1] : finding.rule;
+
+test('planFindings: 上限内への再配置で描いた PPTX プランに倍率の所見を足す', () => {
+  const verdict = {
+    ok: false, warnings: ['warn'], problems: ['problem'], issues: [],
+    findings: [
+      {rule: 'cause-line-scale-dropped', message: '線の倍率を外した', severity: 'info' as const},
+      {rule: 'edge-bends', message: '折れが多い', severity: 'info' as const},
+    ],
+  };
+  assert.deepEqual(planFindings(verdict), ['warn', 'problem']);
+  assert.deepEqual(planFindings(verdict, true), ['warn', 'problem', '[cause-line-scale-dropped] 線の倍率を外した']);
+});
 
 // Record the layouts made by the real hook, without re-running the heavy fixture or pinning any measured heights.
 function observeRetries(t: TestContext) {

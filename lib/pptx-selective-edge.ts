@@ -1,4 +1,4 @@
-import {guardedEngine, heightFitFindings, MAX_EDGE_HEIGHT, TextEngineError, type TextEngine} from './spec-edge-core.ts';
+import {guardedEngine, MAX_EDGE_HEIGHT, planFindings, TextEngineError, type TextEngine} from './spec-edge-core.ts';
 import {noPptx, outlinePptxPictures, zipPackage, type PptxEdgeOptions, type PptxEdgeResult, type FigurePlan} from './pptx-edge-core.ts';
 import {growParts} from './flow-grow.ts';
 import {prepareSpecLayout, SpecError} from './spec-selective.ts';
@@ -28,9 +28,8 @@ export async function planSelectedFigureEdge(spec: unknown, engine: TextEngine, 
   const {plan, native} = planPreparedPptx(prepared, {...opts, title: opts.title ?? prepared.placed.title});
   const issues = outlinePptxPictures(spec, plan, engine);
   if (issues.length) return {issues};
-  const {width, canvasHeight} = prepared.placed;
-  const {warnings, problems} = prepared.verdict;
-  return {plan, native, width: Math.max(96, width), height: Math.max(96, canvasHeight), findings: [...warnings, ...problems, ...heightFitFindings(prepared.placed, prepared.verdict)], problems};
+  const {width, canvasHeight, heightFit} = prepared.placed;
+  return {plan, native, width: Math.max(96, width), height: Math.max(96, canvasHeight), findings: planFindings(prepared.verdict, heightFit), problems: prepared.verdict.problems};
 }
 
 /** Draw a spec using only the selected parts and PPTX adapters in a portable runtime. */
