@@ -11,6 +11,7 @@ import {prepareBands} from './core.ts';
 import type {BatchMeasurement} from './core.ts';
 import {oneLine} from './diagram-description.ts';
 import {documentAcceptHint, documentFindings} from './document-findings.ts';
+import {detachData} from './dsl/diagram.ts';
 import {at, findingAcceptanceHint, fromSources} from './finding-rules.ts';
 import {resolveBoxStyle, resolveTextColor} from './emit-common.ts';
 import {withNodeIds} from './emit-node-ids.ts';
@@ -72,6 +73,7 @@ export function attachDefinitions(d: DiagramData): DefinedBand[] {
 type DrawOptions = Parameters<typeof prepareBands>[1];
 type LegacyOptions = (Pick<Extract<DrawOptions, {measure: unknown}>, 'measure'> | BatchMeasurement) & {
   budget?: DrawOptions['slide'] | null;
+  maxHeight?: number;
   nodeIds?: boolean;
   html?: boolean;
 };
@@ -338,4 +340,12 @@ export async function renderLegacyDiagramWithCore(d: DiagramData, options: Legac
   const notes = d.fill && options.budget == null ? [UNMEASURED_FILL_NOTE] : [];
   return {svg, width: laidOut.width, height: laidOut.canvasHeight, xml: xmlProblems(svg), laidOut, verdict, fit, fontScale,
     stage, emit, notes};
+}
+
+/** @internal Use the supplied text engine for both the browser SVG and edge PPTX paths. */
+export async function renderBrowserDiagramWithCore(input: DiagramData, options: LegacyOptions) {
+  const d = detachData(input);
+  if (d.slide || d.fill) throw new Error('renderInBrowser: diagram({slide, fill}) needs a measured slide, which the browser entry has not got');
+  d.measure ??= {backend: 'font', explicit: false};
+  return renderLegacyDiagramWithCore(d, options);
 }
