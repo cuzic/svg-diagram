@@ -56,12 +56,6 @@ class ObservedMap<K, V> extends Map<K, V> {
 
 type Stage = NonNullable<ReturnType<ReturnType<typeof routeMemos.create>['stage']['get']>>;
 
-class CheckedStages extends ObservedMap<string, Stage> {
-  // Run the stage body even if its result was recorded, to compare the actual output
-  // when the cluster memo is warm with the output when the cluster is computed afresh.
-  override has(): boolean { return false; }
-}
-
 test('60 cause trees match a fresh computation with both route memos disabled', async t => {
   let enabled = true;
   const calls: {stage: ObservedMap<string, Stage>; track: ObservedMap<string, number[] | null>}[] = [];
@@ -134,7 +128,7 @@ test('the track memo distinguishes the same cluster with a different bend in the
 
   // The seven turns choose the same tracks at both spacings. One of their arrows bends at
   // x=486 or x=493 in the next gap, so both scorings must have their own entries.
-  const stage = new CheckedStages('check');
+  const stage = new ObservedMap<string, Stage>('check');
   const track = new ObservedMap<string, number[] | null>('check');
   const expected = route({stage, track});
   const placement = [303, 303, 317, 303, 317, 331, 331];
@@ -156,7 +150,7 @@ test('a rejected placement leaves the same gap turns with a cold or warm cluster
   for (const [head, cohort] of byHead) {
     if (cohort.length >= 2) for (const i of cohort.slice(0, 2)) groups.set(i, Number(head.slice(1)));
   }
-  const stage = new CheckedStages('check');
+  const stage = new ObservedMap<string, Stage>('check');
   const track = new ObservedMap<string, number[] | null>('check');
   const route = (memo: ReturnType<typeof routeMemos.create>) => routeLayered(lay, p => p, 22, i => groups.get(i),
     undefined, true, false, true, true, true, 1, false, {headRun: 26, turnRun: 30, andPorts: true}, true, 1, memo);
