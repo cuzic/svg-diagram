@@ -35,7 +35,6 @@ import type {DiagramData, Roles, WidthOf, Rect, WrapMode} from './types/core.ts'
 import type {LaidOutDiagram, LaidOutBand, Band} from './types/index.ts';
 import type {CaptionBand, BoxBand, BannerBand, BoxChrome} from './types/text-bands.ts';
 import {toneEnv} from './tokens.ts';
-import type {ToneEnv} from './tokens.ts';
 
 
 type LayoutResult = Omit<LaidOutDiagram, 'inventory'>;
@@ -59,28 +58,26 @@ export interface LayoutServices {
 /** Pass 2, synchronous: lay the diagram out with the widths already measured. */
 export function createLayoutWith(services: LayoutServices) {
   return function layoutWith(data: DiagramData, roles: Roles, widthOf: WidthOf): LaidOutDiagram {
+    const routing: LayoutCtx['routing'] = {};
     const lay = (mode: WrapMode): LayoutResult => {
-      const place = (lines?: LayoutCtx['lines']) => layoutBands(
-        services, data, roles, widthOf, toneEnv(data.tones), mode, data.keepWords === true, spaceOf(data.density), lines);
-      return services.fitLineScale ? services.fitLineScale(data, place) : place();
+      const place = (lines?: LayoutCtx['lines']) => layoutBands(services, data, roles, widthOf, mode, routing, lines);
+      return services.fitLineScale?.(data, place) ?? place();
     };
     const setting = data.wrap ?? 'phrase';
-    const layWithFallback = (): LayoutResult => {
-      if (setting !== 'bunsetsu-soft') return lay(setting);
+    let out: LayoutResult;
+    if (setting === 'bunsetsu-soft') {
       // A figure that does not fit with bunsetsu wrapping is retried with phrase wrapping.
       // A real mistake of the author (a bad id ...) fails again in the second layout, with its own message.
-      try { return lay('bunsetsu'); } catch { return {...lay('phrase'), wrapFellBack: true}; }
-    };
-    const out = layWithFallback();
+      try { out = lay('bunsetsu'); } catch { out = {...lay('phrase'), wrapFellBack: true}; }
+    } else out = lay(setting);
     // Inventory errors propagate after layout has selected its final geometry.
     return {...out, inventory: services.buildInventory(out.laidOut, out.connects, widthOf, roles.connectLabel)};
   };
 }
 
-/** The scale of the gaps of the layered figures (`WrapEnv.space`): 'compact' closes them by a quarter. */
-const spaceOf = (density: 'normal' | 'compact' | undefined): number => density === 'compact' ? 0.75 : 1;
-
-function layoutBands(services: LayoutServices, data: DiagramData, roles: Roles, widthOf: WidthOf, tones: ToneEnv, wrap: WrapMode, keepWords: boolean, space = 1, lines = {seen: 0, drop: 0, exchange: true, taller: false}): LayoutResult {
+function layoutBands(services: LayoutServices, data: DiagramData, roles: Roles, widthOf: WidthOf, wrap: WrapMode, routing: LayoutCtx['routing'], lines = {seen: 0, drop: 0, exchange: true, taller: false}): LayoutResult {
+  const tones = toneEnv(data.tones), keepWords = data.keepWords === true;
+  const space = data.density === 'compact' ? 0.75 : 1; // Compact density closes the layered figures' gaps by a quarter.
   const {resolve, hasChildrenHandler, childrenOf, scopesOf} = services;
   const d = services.decorate?.(data) ?? data;
   const contentWidth = d.width - 2 * d.pad;
@@ -122,11 +119,13 @@ function layoutBands(services: LayoutServices, data: DiagramData, roles: Roles, 
     const place = services.layoutBoxLike;
     if (!place) throw new Error(`Missing box-like layout for "${band.type}"`);
     const placed = place(band, x, y0, w, isBoxLike, widthOf, roles, wrap);
-    const {y, h} = placed;
-    const chrome = band as BoxChrome;
-    const name = chrome.id ? qualify(scope, chrome.id) : undefined;
-    if (chrome.id && name !== undefined && (areaIds.has(name) || anchors.has(name))) claimed(name, 'a box takes an id that another box, group or row already has');
-    if (chrome.id && name !== undefined) { setBox(name, {...band, x, y, w, h} as never, h); if (scope) addScoped(scopes, scope, chrome.id); }
+    const id = (band as BoxChrome).id;
+    if (id) {
+      const {y, h} = placed, name = qualify(scope, id);
+      if (areaIds.has(name) || anchors.has(name)) claimed(name, 'a box takes an id that another box, group or row already has');
+      setBox(name, {...band, x, y, w, h} as never, h);
+      if (scope) addScoped(scopes, scope, id);
+    }
     return placed;
   };
 
@@ -137,7 +136,7 @@ function layoutBands(services: LayoutServices, data: DiagramData, roles: Roles, 
     if (scope) addScoped(scopes, scope, id);
   };
   const ctx: LayoutCtx = {
-    d, roles, widthOf, tones, wrap, keepWords, space, lines, y: d.pad, laidOut, anchors, nodeBottoms, areaIds, connects, deferred, scopes,
+    d, roles, widthOf, tones, wrap, keepWords, space, lines, routing, y: d.pad, laidOut, anchors, nodeBottoms, areaIds, connects, deferred, scopes,
     setBox, claimed, register, placeBoxLike,
     originOf: (band, y) => services.offGrid?.(band) ? y : snapGrid(y),
     gapForLabels: (band, width) => gaps?.gapForLabels(band, width) ?? band.gap,
