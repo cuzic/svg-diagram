@@ -34,11 +34,12 @@ const draw = (spec: ReturnType<typeof figure>) => renderInBrowser(spec, {measure
 class ObservedMap<K, V> extends Map<K, V> {
   misses = 0;
   hits = 0;
-  constructor(mode: 'use' | 'skip' | 'check') {
+  checks = 0;
+  constructor(mode: 'use' | 'check') {
     super();
     this.mode = mode;
   }
-  private readonly mode: 'use' | 'skip' | 'check';
+  private readonly mode: 'use' | 'check';
   override get(key: K): V | undefined {
     const value = super.get(key);
     if (this.mode !== 'use' || value === undefined) this.misses++;
@@ -46,9 +47,9 @@ class ObservedMap<K, V> extends Map<K, V> {
     return this.mode === 'use' ? value : undefined;
   }
   override set(key: K, value: V): this {
-    if (this.mode === 'skip') return this;
     if (this.mode === 'check' && super.has(key)) {
       assert.deepEqual(value, super.get(key), 'the same memo input yielded a different result when computed again');
+      this.checks++;
     }
     return super.set(key, value);
   }
@@ -60,7 +61,7 @@ test('60 cause trees match a fresh computation with both route memos disabled', 
   let enabled = true;
   const calls: {stage: ObservedMap<string, Stage>; track: ObservedMap<string, number[] | null>}[] = [];
   t.mock.method(routeMemos, 'create', () => {
-    const stage = new ObservedMap<string, Stage>(enabled ? 'use' : 'skip');
+    const stage = new ObservedMap<string, Stage>(enabled ? 'use' : 'check');
     const track = new ObservedMap<string, number[] | null>(enabled ? 'use' : 'check');
     const memo = {stage, track};
     calls.push(memo);
@@ -75,6 +76,7 @@ test('60 cause trees match a fresh computation with both route memos disabled', 
     assert.equal(cached.svg, fresh.svg, `seed ${seed}`);
   }
   assert.ok(calls.some(({track}) => track.hits > 0));
+  assert.ok(calls.some(({stage}) => stage.checks > 0), 'the fresh pass recomputes at least one repeated stage input');
 });
 
 test('the same band in one layout reuses work across routing attempts', async t => {
