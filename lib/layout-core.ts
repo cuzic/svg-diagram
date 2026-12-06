@@ -43,7 +43,6 @@ export interface LayoutServices {
   layoutBoxLike?: typeof layoutBoxLike;
   fitLineScale?: typeof fitLineScale;
   offGrid?: (band: Band) => boolean;
-  decorate?: (data: DiagramData) => DiagramData;
   resolveConnect: typeof resolveConnect;
   resolve: (band: Band) => BandLayoutHandler<never>;
   hasChildrenHandler: (band: Band) => boolean;
@@ -57,11 +56,11 @@ export interface LayoutServices {
 
 /** Pass 2, synchronous: lay the diagram out with the widths already measured. */
 export function createLayoutWith(services: LayoutServices) {
-  return function layoutWith(data: DiagramData, roles: Roles, widthOf: WidthOf): LaidOutDiagram {
+  return function layoutWith(data: DiagramData, roles: Roles, widthOf: WidthOf, maxHeight?: number): LaidOutDiagram {
     const routing: LayoutCtx['routing'] = {};
     const lay = (mode: WrapMode): LayoutResult => {
       const place = (lines?: LayoutCtx['lines']) => layoutBands(services, data, roles, widthOf, mode, routing, lines);
-      return services.fitLineScale?.(data, place) ?? place();
+      return services.fitLineScale?.(data, place, maxHeight) ?? place();
     };
     const setting = data.wrap ?? 'phrase';
     let out: LayoutResult;
@@ -75,11 +74,10 @@ export function createLayoutWith(services: LayoutServices) {
   };
 }
 
-function layoutBands(services: LayoutServices, data: DiagramData, roles: Roles, widthOf: WidthOf, wrap: WrapMode, routing: LayoutCtx['routing'], lines = {seen: 0, drop: 0, exchange: true, taller: false}): LayoutResult {
-  const tones = toneEnv(data.tones), keepWords = data.keepWords === true;
-  const space = data.density === 'compact' ? 0.75 : 1; // Compact density closes the layered figures' gaps by a quarter.
+function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, widthOf: WidthOf, wrap: WrapMode, routing: LayoutCtx['routing'], lines = {seen: 0, drop: 0, exchange: true, taller: false}): LayoutResult {
+  const tones = toneEnv(d.tones), keepWords = d.keepWords === true;
+  const space = d.density === 'compact' ? 0.75 : 1; // Compact density closes the layered figures' gaps by a quarter.
   const {resolve, hasChildrenHandler, childrenOf, scopesOf} = services;
-  const d = services.decorate?.(data) ?? data;
   const contentWidth = d.width - 2 * d.pad;
 
   // A labelled straight connector between two side-by-side children (right side -> left side) needs room in the gap
@@ -163,5 +161,5 @@ function layoutBands(services: LayoutServices, data: DiagramData, roles: Roles, 
   // canvas: at least its height, unless fit: 'content' (then as tall as the content; an overflow is still drawn and warned)
   const canvasHeight = d.canvas && d.canvas.fit !== 'content' ? Math.max(contentHeight, d.canvas.height) : contentHeight;
 
-  return {...data, laidOut, canvasHeight, ...(data.canvas ? {contentHeight} : {}), connects, roles};
+  return {...d, laidOut, canvasHeight, ...(d.canvas ? {contentHeight} : {}), connects, roles};
 }
