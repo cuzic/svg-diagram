@@ -1,4 +1,4 @@
-import {guardedEngine, MAX_EDGE_HEIGHT, TextEngineError, type TextEngine} from './spec-edge-core.ts';
+import {guardedEngine, MAX_EDGE_HEIGHT, planFindings, TextEngineError, type TextEngine} from './spec-edge-core.ts';
 import {noPptx, outlinePptxPictures, zipPackage, type PptxEdgeOptions, type PptxEdgeResult, type FigurePlan} from './pptx-edge-core.ts';
 import {growParts} from './flow-grow.ts';
 import {prepareSpecLayout, SpecError} from './spec-selective.ts';
@@ -14,23 +14,22 @@ type Options = SelectedFigureOptions & PptxEdgeOptions;
 
 /** `width`: the deck's layout width past the spec's 940 (a wide slide room, B6); not an option, so a caller's or a figure's own width is never overridden. */
 export async function planSelectedFigureEdge(spec: unknown, engine: TextEngine, opts: SelectedFigureOptions, wide?: number, textSize?: number): Promise<FigurePlan | {issues: SpecIssue[]}> {
+  const maxHeight = opts.maxHeight ?? MAX_EDGE_HEIGHT;
   let prepared: Awaited<ReturnType<ReturnType<typeof prepareSpecLayout>>>;
-  try { prepared = await prepareSpecLayout(spec, textSize === undefined ? opts : {...opts, parts: growParts(opts.parts, textSize)}, wide)(engine.measure); }
+  try { prepared = await prepareSpecLayout(spec, textSize === undefined ? opts : {...opts, parts: growParts(opts.parts, textSize)}, wide)(engine.measure, maxHeight); }
   catch (error) {
     if (error instanceof SpecError) return {issues: [...error.issues]};
     if (error instanceof TextEngineError) throw error;
     return {issues: [layoutIssue(spec, error)]};
   }
-  const maxHeight = opts.maxHeight ?? MAX_EDGE_HEIGHT;
   if (prepared.placed.canvasHeight > maxHeight) {
     return {issues: [{path: '', message: `the figure is ${prepared.placed.canvasHeight}px tall; the limit is ${maxHeight}px`}]};
   }
   const {plan, native} = planPreparedPptx(prepared, {...opts, title: opts.title ?? prepared.placed.title});
   const issues = outlinePptxPictures(spec, plan, engine);
   if (issues.length) return {issues};
-  const {width, canvasHeight} = prepared.placed;
-  const {warnings, problems} = prepared.verdict;
-  return {plan, native, width: Math.max(96, width), height: Math.max(96, canvasHeight), findings: [...warnings, ...problems], problems};
+  const {width, canvasHeight, heightFit} = prepared.placed;
+  return {plan, native, width: Math.max(96, width), height: Math.max(96, canvasHeight), findings: planFindings(prepared.verdict, heightFit), problems: prepared.verdict.problems};
 }
 
 /** Draw a spec using only the selected parts and PPTX adapters in a portable runtime. */

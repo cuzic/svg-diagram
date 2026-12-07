@@ -29,12 +29,12 @@ export async function renderDiagram(input: Diagram, opts: RenderOptions): Promis
   return (await renderWithStages(input, opts)).result;
 }
 
-/** @internal Keep the prepared SVG emitter for build's reveal files. */
-export function renderWithStages(input: Diagram, opts: RenderOptions) {
-  return render(input, opts).catch(e => throwAtDiagram(e, input));
+/** @internal Keep the prepared SVG emitter and allow the spec renderer to pass its hard height limit. */
+export function renderWithStages(input: Diagram, opts: RenderOptions, maxHeight?: number) {
+  return render(input, opts, maxHeight).catch(e => throwAtDiagram(e, input));
 }
 
-async function render(input: Diagram, opts: RenderOptions) {
+async function render(input: Diagram, opts: RenderOptions, maxHeight?: number) {
   if (opts.idPrefix !== undefined) normalizeIdPrefix(opts.idPrefix); // before the layout, not after it
   const d = detach(input);
   const notes: string[] = [];
@@ -57,7 +57,7 @@ async function render(input: Diagram, opts: RenderOptions) {
   }
   const result = await renderLegacyDiagramWithCore(d, {
     measureBatch: requests => measureAll(requests, d.measure),
-    budget, nodeIds: opts.nodeIds, html: opts.html,
+    budget, maxHeight, nodeIds: opts.nodeIds, html: opts.html,
   });
   const {svg, laidOut, verdict, xml, width, height, fit, fontScale} = result;
   let html: string | undefined;

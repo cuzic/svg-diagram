@@ -145,7 +145,7 @@ export function specFindings(terms?: SpecProject['terms']): Pick<RenderOptions, 
 function prepareSpecRender(input: unknown, options: PrepareOptions, findings?: ReturnType<typeof specFindings>) {
   const {doc, bands, drawOptions} = prepareSpec(input, options);
   addLegend(bands, doc, options);
-  return (measure: RenderOptions['measure']) => renderBands(bands, {...drawOptions, ...findings, measure});
+  return (measure: RenderOptions['measure'], maxHeight?: number) => renderBands(bands, {...drawOptions, ...findings, measure, maxHeight});
 }
 
 /** @internal Include document diagnostics in the Node and Edge spec results. */
@@ -162,9 +162,9 @@ export function prepareSpecLayout(input: unknown, options: PrepareOptions & {pro
   // a layout the deck widened is not "wider than the text column" (doc-width): the slide has the room
   const maxWidth = wideWidth === undefined ? options.project?.maxWidth : Math.max(wideWidth, options.project?.maxWidth ?? 0);
   addLegend(bands, doc, options, options.project);
-  return async (measurement: RenderOptions['measure'] | BatchMeasurement) => {
+  return async (measurement: RenderOptions['measure'] | BatchMeasurement, maxHeight?: number) => {
     const prepared = await prepareBands(bands, {
-      ...drawOptions, wrap, keepWords, tones, maxWidth, accept, legend: doc.legend ?? options.project?.legend,
+      ...drawOptions, wrap, keepWords, tones, maxWidth, maxHeight, accept, legend: doc.legend ?? options.project?.legend,
       ...specFindings(terms),
       ...(typeof measurement === 'function' ? {measure: measurement} : measurement),
     });
