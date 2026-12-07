@@ -1,5 +1,6 @@
 import type {LayoutCtx} from './layout-ctx.ts';
 import type {DiagramData} from './types/core.ts';
+import {LayoutBudgetReached} from './layout-work-budget.ts';
 
 /**
  * ADR 0070 D7 (U5): on a canvas, the cause bands' lines scale with the text and make the figure taller. When that is what pushes the whole figure (the bands above and below
@@ -18,7 +19,10 @@ export function fitLineScale<T extends {contentHeight?: number}>(data: DiagramDa
   let withinLimit: T | undefined;
   for (let drop = first.taller ? 0 : 1; drop <= first.seen; drop++) {
     let again: T;
-    try { again = layout({seen: 0, drop, exchange: false, taller: false}); } catch { return fallback; }
+    try { again = layout({seen: 0, drop, exchange: false, taller: false}); } catch (e) {
+      if (e instanceof LayoutBudgetReached) throw e;
+      return fallback;
+    }
     if (drop === 0) fallback = again;
     const height = again.contentHeight;
     if (height === undefined) continue;

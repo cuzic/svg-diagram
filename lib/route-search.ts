@@ -1,3 +1,4 @@
+import type {LayoutWorkBudget} from './layout-work-budget.ts';
 // The way around the boxes with the fewest bends, for one long arrow of a layered layout (layered-route.ts). Pure geometry in the layout's own
 // axes (layers run along x): a search over the grid of lines that run beside the boxes, so a long arrow turns where there is room, not half-way
 // between the way points of the layering.
@@ -50,7 +51,7 @@ const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
  * A polyline from `start` to `end` (both on box sides; the arrow runs toward larger x) that keeps `margin` off every box in `boxes`, stays in `bounds`, and costs least in
  * length, bends, crossings of `others` and runs along them. Undefined when there is none.
  */
-export function searchRoute(start: P, end: P, boxes: readonly Rect[], others: readonly P[][], bounds: Rect, o: SearchOpts = {}): P[] | undefined {
+export function searchRoute(start: P, end: P, boxes: readonly Rect[], others: readonly P[][], bounds: Rect, o: SearchOpts = {}, budget?: LayoutWorkBudget): P[] | undefined {
   const m = o.margin ?? 8, stub = o.stub ?? 18, tail = o.tail ?? 26, BEND = o.bend ?? 30, CROSS = o.cross ?? 25, ALONG = o.along ?? 200, HEAD = o.head ?? 300, BUDGET = o.budget ?? 60000;
   const r2 = (v: number): number => Math.round(v * 64) / 64; // grid lines a hair apart are one line
   const s = {x: r2(start.x + stub), y: start.y}, g = {x: r2(end.x - tail), y: end.y};
@@ -129,7 +130,7 @@ export function searchRoute(start: P, end: P, boxes: readonly Rect[], others: re
       if (nd === (d ^ 1)) continue; // no turning back
       const dir = must(DIRS[nd]), ni = i + dir[0], nj = j + dir[1];
       if (ni < 0 || nj < 0 || ni >= nx || nj >= ny) continue;
-      if (++steps > BUDGET) { if (goal < 0) return undefined; over = true; break; } // over the budget: the way found so far (not proved the best), or none
+      if (++steps > BUDGET) { over = true; break; } // over the budget: the way found so far (not proved the best), or none
       if (blockedPt[nj * nx + ni] || stepBlocked(i, j, nd)) continue;
       const ck = key(i, j, nd);
       let sc = must(cached[ck]);
@@ -139,6 +140,7 @@ export function searchRoute(start: P, end: P, boxes: readonly Rect[], others: re
     }
     if (over) break;
   }
+  budget?.add(steps * 4);
   if (goal < 0) return undefined;
   const pts: P[] = [];
   for (let k = goal; k >= 0; k = prev[k] ?? -1) { const cell = (k - (k % 4)) / 4, i = cell % nx; pts.push({x: must(X[i]), y: must(Y[(cell - i) / nx])}); }

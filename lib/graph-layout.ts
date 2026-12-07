@@ -1,3 +1,4 @@
+import type {LayoutWorkBudget} from './layout-work-budget.ts';
 import {must} from './must.ts';
 import {searchLayerRows, type RowSearchResult} from './layer-order-search.ts';
 // Pure graph layout for the diagram parts that place themselves: org charts and trees (layoutTree), mind maps (layoutBalanced),
@@ -181,7 +182,7 @@ export interface LayeredOpts {
    * ADR 0075 (a cause tree's search for the order of the rows): once the sweeps have ordered the rows, search a better order and leave it in `result` (the first call that has no `result` yet; the layout itself is not changed).
    * `andTo` are the AND effects (their links weigh more). Not with `orderOnly`.
    */
-  rowSearch?: {andTo: ReadonlySet<string>; result?: RowSearchResult};
+  rowSearch?: {andTo: ReadonlySet<string>; result?: RowSearchResult; budget?: LayoutWorkBudget};
   /**
    * ADR 0075: put these rows in place of the sweeps' order. They are taken only when they hold the same nodes and dummies in every layer; `took` says whether this call took them (a call that does not, lays out the sweeps' order).
    * Not with `orderOnly`.
@@ -540,7 +541,13 @@ export function layoutLayered(nodes: LayeredNode[], edges: LayeredEdge[], opts: 
     opts.forceRows.took = same;
     if (same) { f.forEach((r, l) => rowAt(l).splice(0, rowAt(l).length, ...r)); reindex(); }
   } else if (!opts.orderOnly && opts.rowSearch && !opts.rowSearch.result) {
-    opts.rowSearch.result = searchLayerRows(rows, succ, id => must(compIdx.get(id)), opts.rowSearch.andTo);
+    const search = opts.rowSearch;
+    const run = () => searchLayerRows(rows, succ, id => must(compIdx.get(id)), search.andTo);
+    search.result = search.budget ? search.budget.trial(() => {
+      const result = run();
+      search.budget?.add(result.moves);
+      return result;
+    }) : run();
   }
   if (opts.orderOnly) return {nodes: new Map(), edges: [], layers: new Map(), w: 0, h: 0, orderCrossings: allCrossings()} as unknown as LayeredLayout;
 

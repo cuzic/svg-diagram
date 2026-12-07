@@ -35,6 +35,7 @@ import type {DiagramData, Roles, WidthOf, Rect, WrapMode} from './types/core.ts'
 import type {LaidOutDiagram, LaidOutBand, Band} from './types/index.ts';
 import type {CaptionBand, BoxBand, BannerBand, BoxChrome} from './types/text-bands.ts';
 import {toneEnv} from './tokens.ts';
+import {LayoutBudgetReached, type LayoutWork} from './layout-work-budget.ts';
 
 
 type LayoutResult = Omit<LaidOutDiagram, 'inventory'>;
@@ -56,8 +57,8 @@ export interface LayoutServices {
 
 /** Pass 2, synchronous: lay the diagram out with the widths already measured. */
 export function createLayoutWith(services: LayoutServices) {
-  return function layoutWith(data: DiagramData, roles: Roles, widthOf: WidthOf, maxHeight?: number): LaidOutDiagram {
-    const routing: LayoutCtx['routing'] = {};
+  return function layoutWith(data: DiagramData, roles: Roles, widthOf: WidthOf, maxHeight?: number, work?: LayoutWork): LaidOutDiagram {
+    const routing: LayoutCtx['routing'] = {work};
     const lay = (mode: WrapMode): LayoutResult => {
       const place = (lines?: LayoutCtx['lines']) => layoutBands(services, data, roles, widthOf, mode, routing, lines);
       return services.fitLineScale?.(data, place, maxHeight) ?? place();
@@ -67,7 +68,10 @@ export function createLayoutWith(services: LayoutServices) {
     if (setting === 'bunsetsu-soft') {
       // A figure that does not fit with bunsetsu wrapping is retried with phrase wrapping.
       // A real mistake of the author (a bad id ...) fails again in the second layout, with its own message.
-      try { out = lay('bunsetsu'); } catch { out = {...lay('phrase'), wrapFellBack: true}; }
+      try { out = lay('bunsetsu'); } catch (e) {
+        if (e instanceof LayoutBudgetReached) throw e;
+        out = {...lay('phrase'), wrapFellBack: true};
+      }
     } else out = lay(setting);
     // Inventory errors propagate after layout has selected its final geometry.
     return {...out, inventory: services.buildInventory(out.laidOut, out.connects, widthOf, roles.connectLabel)};
