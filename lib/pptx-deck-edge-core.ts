@@ -56,10 +56,10 @@ function figureReserve(spec: unknown, fit: FigureFit, columns: number): number {
   const slot = (fit === 'fill' && !hasWidth(spec) ? 2 : 0) + Number(columns > 1);
   let units = 0;
   for (const part of parts) {
-    const factors = reserveFactors[part.type];
-    if (!Array.isArray(factors)) { units += (basicReserveFactors[slot] ?? 1) * LAYOUT_PART_WORK; continue; }
+    const factor = reserveFactors[part.type]?.[slot];
+    if (factor === undefined) { units += (basicReserveFactors[slot] ?? 1) * LAYOUT_PART_WORK; continue; }
     const edges = (part.links ?? part.edges ?? []).reduce((n, edge) => n + (Array.isArray(edge.from) ? edge.from.length : 1), 0);
-    units += (factors[slot] ?? 1) * (LAYOUT_PART_WORK + placementWork(part.nodes?.length ?? 0, edges));
+    units += factor * (LAYOUT_PART_WORK + placementWork(part.nodes?.length ?? 0, edges));
   }
   return units * (growsText(spec) ? 2 : 1);
 }
@@ -178,35 +178,36 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
     let units = 0;
     for (const slide of deck.slides.toReversed()) {
       future.push(units);
-      const fit = fitOf(deck, slide), columns = slide.columns ?? [];
-      units += LAYOUT_SLIDE_WORK + figureReserve(slide.figure, fit, 0);
-      for (const column of columns) units += figureReserve(column.figure, fit, columns.length);
+      units += LAYOUT_SLIDE_WORK;
+      const fit = fitOf(deck, slide), rooms = slide.columns ?? [slide];
+      for (const {figure} of rooms) units += figureReserve(figure, fit, rooms.length);
     }
     future.reverse();
   }
   try {
     for (const [i, slide] of deck.slides.entries()) {
-      if (!work) { await drawSlide(i, slide); continue; }
-      work.future = future[i] ?? 0;
-      work.beginFigure(0);
-      work.add(LAYOUT_SLIDE_WORK);
-      const issueCount = issues.length, fallbackCount = fallbacks.length;
-      try {
-        await drawSlide(i, slide);
-        work.check();
+      if (work) {
+        work.future = future[i] ?? 0;
+        work.beginFigure(0);
+        work.add(LAYOUT_SLIDE_WORK);
       }
-      catch (error) {
-        if (!(error instanceof LayoutBudgetReached) || error instanceof LayoutTooHeavy || work.simplified || !work.exceeded) throw error;
-        issues.length = issueCount;
-        fallbacks.length = fallbackCount;
-        simplifiedFrom = i;
-        work.simplified = true;
-        await drawSlide(i, slide);
-        work.check();
+      const issueCount = issues.length, fallbackCount = fallbacks.length;
+      for (;;) {
+        try {
+          await drawSlide(i, slide);
+          work?.check();
+          break;
+        } catch (error) {
+          if (!work || !(error instanceof LayoutBudgetReached) || error instanceof LayoutTooHeavy || work.simplified || !work.exceeded) throw error;
+          issues.length = issueCount;
+          fallbacks.length = fallbackCount;
+          simplifiedFrom = i;
+          work.simplified = true;
+        }
       }
     }
   } catch (error) {
-    if (!(error instanceof LayoutTooHeavy) && !(work && work.tooHeavy)) throw error;
+    if (!(error instanceof LayoutTooHeavy) && !work?.tooHeavy) throw error;
     return none([{path: '', message: 'デッキが重すぎて、時間内に描けない。デッキを分ける'}]);
   }
   const budgetWarnings = simplifiedFrom === undefined ? [] : [layoutBudgetWarning(simplifiedFrom, deck.slides.length - 1)];

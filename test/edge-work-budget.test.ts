@@ -6,7 +6,7 @@ import {causeTree} from '../lib/bands/cause.ts';
 import {validateDeck} from '../lib/deck-spec.ts';
 import {fitLineScale} from '../lib/layout-cause-fit.ts';
 import {createLayoutWith} from '../lib/layout-core.ts';
-import {edgeBudget, layoutTooHeavyIssue, LAYOUT_BUDGET_MESSAGE, LAYOUT_BUDGET_RULE, LAYOUT_SLIDE_WORK, LayoutTooHeavy, LayoutBudgetReached, LayoutWorkBudget, type LayoutWork} from '../lib/layout-work-budget.ts';
+import {edgeBudget, layoutTooHeavyIssue, LAYOUT_BUDGET_MESSAGE, LAYOUT_BUDGET_RULE, LAYOUT_SLIDE_WORK, LayoutTooHeavy, LayoutBudgetReached, LayoutWorkBudget, placementWork, type LayoutWork} from '../lib/layout-work-budget.ts';
 import {renderBrowserDiagramWithCore} from '../lib/legacy-core.ts';
 import {renderDeckPptxEdge} from '../lib/pptx-deck-edge.ts';
 import {renderDeckPptxEdgeWith} from '../lib/pptx-deck-edge-core.ts';
@@ -431,6 +431,13 @@ test('0094 A1-2: 予備は今の図に限り、まだ配置していない帯に
   assert.throws(() => budget.add(20), LayoutBudgetReached);
   assert.equal(budget.used, 0);
   assert.equal(budget.total, 50);
+});
+
+test('0094 A1-7: 配置の計数と予備の見積もりは同じ配置単位を使う', () => {
+  const budget = new LayoutWorkBudget(Infinity);
+  budget.place(20, 32);
+  assert.equal(placementWork(20, 32), 5568);
+  assert.equal(budget.total, placementWork(20, 32));
 });
 
 test('0094 A1-4: 単体の簡易描画も同じ全部の上限で断る', async () => {
