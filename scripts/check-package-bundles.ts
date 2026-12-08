@@ -305,7 +305,7 @@ try {
       ${edgeEngine}
       export const draw = () => renderPptxEdge(${edgeTable}, engine, ${edgePptxOptions});
     `, include: 'pptx-edge.js', exclude: ['pptx/zip-node.js', 'math-tex.js'],
-    budget: {esbuild: 1458000, Vite: 1824462}, // Vite 1820000 -> 1823232 (measured 1822812, ADR 0090, owner-approved 2026-12-01)
+    budget: {esbuild: 1458000, Vite: 1824754}, // Vite 1823232 -> 1824754 (measured 1824454, ADR 0094, owner-approved 2026-12-08)
     check: (result: {issues: unknown[]; native: number; pictures: number; pptx: Uint8Array}, label: string) => {
       assert.deepEqual(result.issues, [], label);
       assert.equal(result.native, 1, label);
@@ -317,7 +317,7 @@ try {
       ${edgeEngine}
       export const draw = () => renderDeckPptxEdge({slides: [{title: 'Plan', figure: ${edgeTable}}]}, engine, ${edgePptxOptions});
     `, include: 'pptx-deck-edge.js', exclude: ['pptx/zip-node.js', 'math-tex.js'],
-    budget: {esbuild: 1488000, Vite: 1873024}, // Vite 1861632 -> 1871360 (measured 1871023, ADR 0090, owner-approved 2026-12-01)
+    budget: {esbuild: 1488000, Vite: 1873297}, // Vite 1871360 -> 1873297 (measured 1872997, ADR 0094, owner-approved 2026-12-08)
     check: (result: {issues: unknown[]; slides: {native: number; pictures: number}[]; pptx: Uint8Array}, label: string) => {
       assert.deepEqual(result.issues, [], label);
       assert.deepEqual(result.slides.map(({native, pictures}) => [native, pictures]), [[1, 0]], label);

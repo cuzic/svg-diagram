@@ -59,7 +59,7 @@ export async function planSelectedFigureWithWork(spec: unknown, engine: TextEngi
 /** A stand-alone plan reports the fallback in the same format as its other findings. */
 export async function planEdgeWithBudget(draw: (work?: LayoutWork) => Promise<FigurePlan | {issues: SpecIssue[]}>) {
   const {result, simplified} = await withEdgeBudget(draw);
-  if (simplified && !('issues' in result)) result.findings.push(`[${LAYOUT_BUDGET_RULE}] ${LAYOUT_BUDGET_MESSAGE}`);
+  if (simplified && !('issues' in result)) result.findings.unshift(`[${LAYOUT_BUDGET_RULE}] ${LAYOUT_BUDGET_MESSAGE}`);
   return result;
 }
 

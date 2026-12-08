@@ -150,6 +150,7 @@ for (const selected of [false, true]) {
 
     const simple = await draw(SIMPLIFIED_LAYOUT);
     assert.ok(!('issues' in simple));
+    assert.ok(simple.findings.length > 0);
     let requestLimit = meter.used;
     t.mock.getter(LayoutWorkBudget.prototype, 'exceeded', function (this: LayoutWorkBudget) { return this.used > requestLimit; });
     assert.deepEqual(await plan(), normal);
@@ -164,7 +165,7 @@ for (const selected of [false, true]) {
     assert.deepEqual(exported, expectedPptx);
     const planned = await plan();
     assert.ok(!('issues' in planned));
-    assert.deepEqual(planned.findings, [...simple.findings, `[${LAYOUT_BUDGET_RULE}] ${LAYOUT_BUDGET_MESSAGE}`]);
+    assert.deepEqual(planned.findings, [`[${LAYOUT_BUDGET_RULE}] ${LAYOUT_BUDGET_MESSAGE}`, ...simple.findings]);
     assert.deepEqual(planned, {...simple, findings: planned.findings});
   });
 }
@@ -309,7 +310,8 @@ for (const selected of [false, true]) {
     assert.deepEqual(await render(new LayoutWorkBudget(meter.used)), normal);
     const simplified = await render(SIMPLIFIED_LAYOUT);
     assert.ok(simplified.svg);
-    const finding = simplified.findings.find(f => f.rule === LAYOUT_BUDGET_RULE);
+    const [finding] = simplified.findings;
+    assert.equal(finding?.rule, LAYOUT_BUDGET_RULE);
     assert.equal(finding?.severity, 'info');
     assert.equal(finding?.path, null);
     assert.ok(simplified.problems.length <= normal.problems.length);
