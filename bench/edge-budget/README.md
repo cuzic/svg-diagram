@@ -41,3 +41,17 @@ node bench/edge-budget/calibrate.ts parity decks 3
 `sample` は探索の上限を外し、確認点ごとにその時点のスレッド CPU 時間と加算直前の `total` を記録する。全部の上限も外す場合は `EDGE_TOTAL_SAMPLE=Infinity` を指定する。`EDGE_BUDGET_LINEAR=1` で配置・経路の 2 乗項を外した値を比較できる。`EDGE_BUDGET_CASE` に名前の正規表現を渡すと対象を絞れる。個々の要求を冷えた状態で測るには、1 件に絞って新しい Node プロセスで実行する。
 
 `parity` は暫定の上限を両方掛け、簡易描画に移らず描けた要求を同じテキストエンジンで計数なしの結果と比較する。乱数は 4 群 150 本ずつ。テキストの長短と通常幅・1920 canvas を組み合わせ、6〜30 節を 5 節ごとに 30 本ずつ生成する。デッキの終了時間は検査、アウトライン、PNG 変換、zip の終了まで取る。
+
+## A1-7 のデッキの予備
+
+```sh
+EDGE_TOTAL_SAMPLE=Infinity node bench/edge-budget/calibrate.ts simple reserve > reserve.jsonl
+node bench/edge-budget/calibrate.ts parity decks
+node bench/edge-budget/calibrate.ts parity heavy
+```
+
+`simple reserve` は PR #562 の測定入力と部品カタログから重複なしで部品を取り出し、1 枚のデッキで測る。`width`・`fill` それぞれで、単独の図、2 列、3 列を試す。列では残りを本文にして計測する。`mandatory` は枚の仕上げ分を引いた簡易描画の単位。配置の試しで収まらなかった図も、その時点までに数えた量を使う。
+
+部品ごとに `mandatory / (1000 + 80 × 節数 + 60 × 辺数 + 2 × 辺数²)` の中央値を丸めて係数にする。AND は入力元ごとに辺を数える。係数は `width` の単独と列、`fill` の単独と列の順で、列の値には 2 列と 3 列の測定を合わせる。その他の部品は表の測定値を使い、文字を大きくする描き直しができる図は 1 回分を追加する。
+
+`parity decks` は原因ツリー、4 部品の PDPC、本文、これらを順に繰り返す混合のデッキを測る。`reserveOnly` は探索の上限に届く前に予備で簡易描画になった要求。`simpleRetry` は作業量で断られたデッキを、同じ全部の上限で最初から簡易描画した結果。

@@ -42,10 +42,11 @@ function guarded<A extends unknown[], R>(f: (...a: A) => R): (...a: A) => R {
 /** The engine with each of its failures turned into a TextEngineError (also used by ./pptx-edge.ts). */
 export function guardedEngine({measure, textBox, font}: TextEngine): TextEngine {
   // an emoji is measured as the viewer's emoji font draws it (./emoji-edge.ts): the engine's font has none
+  const covers = guarded(font.covers.bind(font));
   return {
-    measure: emojiMeasurer(guarded(measure), guarded(font.covers.bind(font))),
-    textBox: emojiTextBox(guarded(textBox), guarded(font.covers.bind(font))),
-    font: {shape: guarded(font.shape.bind(font)), path: guarded(font.path.bind(font)), covers: guarded(font.covers.bind(font))},
+    measure: emojiMeasurer(guarded(measure), covers),
+    textBox: emojiTextBox(guarded(textBox), covers),
+    font: {shape: guarded(font.shape.bind(font)), path: guarded(font.path.bind(font)), covers},
   };
 }
 

@@ -205,8 +205,8 @@ export function gapSegments(r: Pt[], x0: number, x1: number, num: (v: number) =>
  * only when (crossings, bends) is no worse: the order of the lanes is the same, but where they sit decides which runs cross.
  */
 export function routeLayered(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, groupOf?: (edge: number) => number | undefined, round?: (id: string) => boolean, straighten = true, laneShare = false, aside = false, detour = false, lonePorts = detour, space = 1, laneHeads = false, heads: HeadRoom = {}, tracks = false, scale = 1, memo = tracks ? routeMemos.create() : undefined, budget?: LayoutWorkBudget): Map<number, Pt[]> {
-  const fixed = routeOnce(lay, place, portStep, groupOf, round, straighten, laneShare, aside, detour, lonePorts, space, laneHeads, false, heads, tracks, scale, memo, budget);
-  const spread = routeOnce(lay, place, portStep, groupOf, round, straighten, laneShare, aside, detour, lonePorts, space, laneHeads, true, heads, tracks, scale, memo, budget);
+  const route = (spread: boolean) => routeOnce(lay, place, portStep, groupOf, round, straighten, laneShare, aside, detour, lonePorts, space, laneHeads, spread, heads, tracks, scale, memo, budget);
+  const fixed = route(false), spread = route(true);
   const a = scoreOf([...fixed.values()]), b = scoreOf([...spread.values()]);
   // with tracks (ADR 0070 D4), by the placing's own measure: a pair of arrows on one line weighs as one crossing, then the bends. Without, as
   // it always was (the overlaps decide alone, before the crossings)
@@ -280,7 +280,7 @@ export function scoreOf2(mine: Arrow[], rest: Arrow[], lane: number): Score {
  * straightening (ADR 0016 D3): a direct arrow whose two boxes overlap across the layer axis becomes one straight line when that does not make
  * the drawing worse; `round` names the nodes that are not rectangles (a circle, a hexagon), whose arrows keep to the middle of the side.
  */
-function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, groupOf?: (edge: number) => number | undefined, round?: (id: string) => boolean, straighten = true, laneShare = false, aside = false, detour = false, lonePorts = detour, space = 1, laneHeads = false, spread = true, heads: HeadRoom = {}, tracks = false, scale = 1, memo?: RouteMemo, budget?: LayoutWorkBudget): Map<number, Pt[]> {
+function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep: number, groupOf: ((edge: number) => number | undefined) | undefined, round: ((id: string) => boolean) | undefined, straighten: boolean, laneShare: boolean, aside: boolean, detour: boolean, lonePorts: boolean, space: number, laneHeads: boolean, spread: boolean, heads: HeadRoom, tracks: boolean, scale: number, memo?: RouteMemo, budget?: LayoutWorkBudget): Map<number, Pt[]> {
   // ADR 0070 D7: `unit` is the scale of every distance between lines (the gaps' scale `space` times the lines' `scale`, a cause tree on a canvas:
   // 1 elsewhere). The stub, the lane step and the 16 beside the lanes already had `space`; the bare numbers below (`sc`) take `scale` alone, so
   // that a figure with no canvas keeps its old numbers under `density: 'compact'` too
@@ -1212,7 +1212,9 @@ export function layeredAttempt(nodes: LayeredNode[], edges: LayeredEdge[], layou
   let laneHeads = false; // the returns end on the face of their head that looks at the lane (routeLayered's `laneHeads`); set only for the last try below
   const optsOf = new WeakMap<Attempt, {opts: typeof layoutOpts; laneShare: boolean; near: Side}>();
   const build = (opts: typeof layoutOpts, laneShare = false, aside = false, near: Side = 'far'): Attempt => {
-    const lay = layoutWithLanes(nodes, edges, o.returns ? {...opts, budget, outer: {which: o.returns, gap: stubOf(unit), step: laneStepOf(unit), ...(near === 'far' ? {} : {side: near})}} : budget ? {...opts, budget} : opts, 0, o.space, o.scale);
+    const lay = layoutWithLanes(nodes, edges, {...opts, budget: o.returns ? budget : budget ?? opts.budget, ...(o.returns ? {
+      outer: {which: o.returns, gap: stubOf(unit), step: laneStepOf(unit), ...(near === 'far' ? {} : {side: near})},
+    } : {})}, 0, o.space, o.scale);
     const size = o.transpose ? {w: lay.h, h: lay.w} : {w: lay.w, h: lay.h};
     const groupOf = o.groupOf, place = o.place(size), face = laneHeads;
     const {portStep, round, straighten, detour, space, heads, tracks, scale, looseOf} = o;
@@ -1260,7 +1262,8 @@ export function layeredAttempt(nodes: LayeredNode[], edges: LayeredEdge[], layou
     if (rejectsAside(a, b, {before, parallels, andCrossings, worse})) return a;
     return b;
   };
-  const aside = (a: Attempt): Attempt => budget && o.optionalMoves ? budget.trial(() => moveAside(a)) : moveAside(a);
+  const trial = (move: (a: Attempt) => Attempt, a: Attempt): Attempt => budget && o.optionalMoves ? budget.trial(() => move(a)) : move(a);
+  const aside = (a: Attempt): Attempt => trial(moveAside, a);
   const sharing = (a: Attempt): Attempt => {
     if (!o.groupOf || !a.fits) return a;
     const before = parallels(a);
@@ -1285,7 +1288,7 @@ export function layeredAttempt(nodes: LayeredNode[], edges: LayeredEdge[], layou
     if (a.score.crossings > 0 && b.score.crossings === 0) return a;
     return b;
   };
-  const apartOf = (a: Attempt): Attempt => !o.apart ? a : budget && o.optionalMoves ? budget.trial(() => moveApartOf(a)) : moveApartOf(a);
+  const apartOf = (a: Attempt): Attempt => o.apart ? trial(moveApartOf, a) : a;
   // an attempt that does not fit is set aside by the fitting (only its width and its layers are read, for the message): the work that only moves its routes is not done (ADR 0053)
   const pick = (near: Side): Attempt => {
     const a = pick0(near);

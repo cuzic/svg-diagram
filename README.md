@@ -1458,7 +1458,7 @@ versus(
 
 Node・Edge で単体の JSON spec を描くとき、canvas の原因ツリーが出力の高さ上限を超える場合は、上の帯から線の倍率を外して上限に収まる最初の配置を採る。倍率を外すと `cause-line-scale-dropped` が出る。
 
-Edge では、原因ツリー・なぜなぜ分析の探索が要求ごとの作業量の上限を超えると、並びや経路の改善を省いた簡易描画で描き直す。SVG は `layout-budget-reached` の情報を返す。`planFigureEdge` と `planSelectedFigureEdge` は `findings` に `[layout-budget-reached]` の所見を返し、PPTX とデッキは `warnings` に簡易描画した枚の番号を返す。デッキでは探索を打ち切った枚から簡易描画になる。通常描画と簡易描画を合わせた作業量が要求全体の上限を超えると、図やデッキ全体の描画を断り、理由を `issues` に返す。
+Edge では、原因ツリー・なぜなぜ分析の探索が要求ごとの作業量の上限を超えると、並びや経路の改善を省いた簡易描画で描き直す。SVG は `layout-budget-reached` の情報を返す。`planFigureEdge` と `planSelectedFigureEdge` は `findings` に `[layout-budget-reached]` の所見を返し、PPTX とデッキは `warnings` に簡易描画した枚の番号を返す。デッキは全体で 1 つの上限を使い、後続の枚の図（列の図を含む）の必須作業を予備に取る。探索を打ち切った枚から簡易描画になる。通常描画と簡易描画を合わせた作業量が要求全体の上限を超えると、図やデッキ全体の描画を断り、理由を `issues` に返す。デッキの断りは「デッキが重すぎて、時間内に描けない。デッキを分ける」。
 
 `slide`（Slidev のスライドの空き寸法を実測して、`<img>` の枠に合わせる）とは別の用途で、**同時には使えない**（`slide` / `fill` と併用すると throw）。`slide` は「本文のあるスライドの中の図」、`canvas` は「図がスライド 1 枚そのもの」。`canvas` の図は表示倍率が 1 なので、`slide` 向けの縮小警告（`on-slide text is ~Npx`）は出さず、`doc-width` も見ない。例: `examples/slide-canvas.ts`。
 

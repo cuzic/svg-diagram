@@ -5,8 +5,8 @@ import {capped} from './spec-validation.ts';
 import type {SpecIssue} from './spec-kit.ts';
 import {autoColumns, columnFallbackWarning, columnFigurePath, columnSpec, figurePath, figureProblemMessages, fitOf, sharedColumns, withCalloutObjects, type DeckSpec} from './deck-spec-core.ts';
 import {DOC_LAYOUT_WIDTH, chooseColumns, columnWidths, figureRooms, fillSearch, maxScale, ruleIds, type FigureFit} from './deck-layout.ts';
-import {growFigure} from './deck-grow.ts';
-import {edgeBudget, LAYOUT_SLIDE_WORK, LayoutBudgetReached, LayoutTooHeavy, layoutTooHeavyIssue, type LayoutWork} from './layout-work-budget.ts';
+import {growFigure, growsText} from './deck-grow.ts';
+import {edgeBudget, LAYOUT_PART_WORK, LAYOUT_SLIDE_WORK, LayoutBudgetReached, LayoutTooHeavy, placementWork, type LayoutWork} from './layout-work-budget.ts';
 import {guardedEngine, type TextEngine} from './spec-edge-core.ts';
 import {layoutBudgetWarning, zipPackage, type FigurePlan, type PptxEdgeOptions} from './pptx-edge-core.ts';
 import {figurePartTypes, deckEntries, minTextPt, placeShapes, planDeckSlide, slideIssues, type DeckFigure, type PlannedSlide, type TextWidth} from './pptx/deck.ts';
@@ -34,6 +34,35 @@ export interface DeckEdgeResult {
 }
 
 const none = (issues: SpecIssue[], warnings: SpecIssue[] = []): DeckEdgeResult => ({pptx: null, issues: capped(issues), warnings, slides: []});
+const deckFigure = ({plan, width: w, height: h, native}: FigurePlan) => ({plan, w, h, native});
+const hasWidth = (spec: unknown) => (spec as {width?: number} | undefined)?.width !== undefined;
+const drawn = (f: FigurePlan) => ({ok: true as const, w: f.width, h: f.height, value: f, flags: ruleIds(f.findings)});
+
+// Medians of simplified deck layouts, normalized by the placement charge (bench/edge-budget).
+// For each fit, the median is grouped by whether rooms share the slide. The two- and three-column medians
+// round to the same factor. Count each column separately when adding the reserves.
+const reserveFactors: Record<string, readonly number[]> = {
+  causeTree: [54, 69, 145, 89],
+  pdpc: [3, 5, 54, 3],
+  flowchart: [51, 103, 184, 51],
+  whyWhyTree: [5, 5, 14, 43],
+  relationDiagram: [4, 4, 7, 32],
+  classDiagram: [2, 2, 6, 19],
+};
+const basicReserveFactors = [1, 1, 3, 5];
+
+function figureReserve(spec: unknown, fit: FigureFit, columns: number): number {
+  const {parts = []} = (spec ?? {}) as {parts?: {type: string; nodes?: unknown[]; links?: {from?: unknown}[]; edges?: {from?: unknown}[]}[]};
+  const slot = (fit === 'fill' && !hasWidth(spec) ? 2 : 0) + Number(columns > 1);
+  let units = 0;
+  for (const part of parts) {
+    const factors = reserveFactors[part.type];
+    if (!Array.isArray(factors)) { units += (basicReserveFactors[slot] ?? 1) * LAYOUT_PART_WORK; continue; }
+    const edges = (part.links ?? part.edges ?? []).reduce((n, edge) => n + (Array.isArray(edge.from) ? edge.from.length : 1), 0);
+    units += (factors[slot] ?? 1) * (LAYOUT_PART_WORK + placementWork(part.nodes?.length ?? 0, edges));
+  }
+  return units * (growsText(spec) ? 2 : 1);
+}
 
 /**
  * The deck as a .pptx. A bad deck, a figure that cannot be laid out or a slide with no room for its figure comes back as issues; a failure of
@@ -56,48 +85,47 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
   const work = mode ?? undefined;
   let simplifiedFrom = work?.simplified ? 0 : undefined;
   const draw = (spec: unknown, at?: number, size?: number) => services.plan(spec, engine, at, size, work);
+  const drawAt = (spec: unknown, at: number | null = null, size?: number) => at === null ? draw(spec, undefined, size)
+    : at > DOC_LAYOUT_WIDTH ? draw(spec, at, size) : draw({...spec as object, width: at}, undefined, size);
+  const report = (xs: SpecIssue[], path: (p: string) => string) => issues.push(...xs.map(x => ({path: path(x.path), message: x.message})));
   const width: TextWidth = (text, size, bold) => engine.textBox(text, 'sans', size, bold ? 700 : 400).w;
   /** ADR 0085 D2: `f` (laid out at layout width `at`, or the spec's own) planned again with larger labels when that comes out larger on the slide. */
   const grownPlan = async (spec: unknown, f: FigurePlan, room: {w: number; h: number} | null, cap: number, at?: number): Promise<FigurePlan> => {
-    const sized = (p: FigurePlan) => ({w: p.width, h: p.height, flags: ruleIds(p.findings), clean: p.problems.length === 0, f: p});
+    const sized = (p: FigurePlan) => ({...drawn(p), clean: p.problems.length === 0});
     const out = await growFigure(spec, sized(f), room, cap, async size => {
-      const again = await (at === undefined ? draw(spec, undefined, size) : at > DOC_LAYOUT_WIDTH ? draw(spec, at, size) : draw({...(spec as object), width: at}, undefined, size));
+      const again = await drawAt(spec, at, size);
       return 'issues' in again ? null : sized(again);
     });
-    return out.f;
+    return out.value;
   };
   const plan = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number): Promise<DeckFigure & {native: number} | undefined> => {
     if (spec === undefined) return undefined;
     const place = (p: string | null) => j === undefined ? figurePath(i, p) : columnFigurePath(i, j, p);
+    let f: FigurePlan | {issues: SpecIssue[]};
     // 'fill' (ADR 0060): a spec that gives no width of its own is laid out at the width that draws it largest in its room
-    if (fit === 'fill' && room && typeof spec === 'object' && spec !== null && !Array.isArray(spec) && (spec as {width?: unknown}).width === undefined) {
+    if (fit === 'fill' && room && !hasWidth(spec)) {
       let firstIssues: SpecIssue[] = [];
       const found = await fillSearch(room, maxScale(fit), async w => {
-        const f = await (w === null ? draw(spec) : w > DOC_LAYOUT_WIDTH ? draw(spec, w) : draw({...spec, width: w}));
+        const f = await drawAt(spec, w);
         if ('issues' in f) { if (w === null || w > DOC_LAYOUT_WIDTH) firstIssues = f.issues; return {ok: false, why: f.issues[0]?.message ?? ''}; }
-        return {ok: true, w: f.width, h: f.height, value: f, flags: ruleIds(f.findings)};
+        return drawn(f);
       });
-      if (!found.ok) { issues.push(...firstIssues.map(x => ({path: place(x.path), message: x.message}))); return undefined; }
+      if (!found.ok) { report(firstIssues, place); return undefined; }
       if (j !== undefined && found.width === null && found.narrower) fallbacks.push({path: place(''), message: columnFallbackWarning(found.narrower.width, found.narrower.why)});
-      const f = await grownPlan(spec, found.value, room, maxScale(fit), found.width ?? undefined);
-      if (f.problems.length) { issues.push(...figureProblemMessages(f.problems).map(message => ({path: place(''), message}))); return undefined; }
-      return {plan: f.plan, w: f.width, h: f.height, native: f.native};
+      f = await grownPlan(spec, found.value, room, maxScale(fit), found.width ?? undefined);
+    } else {
+      // A column's figure without its own width is tried at the column's width (ADR 0059).
+      const narrow = columnPx === undefined ? {spec, auto: null} : columnSpec(spec, columnPx);
+      f = await draw(narrow.spec);
+      if (narrow.auto !== null && ('issues' in f || f.problems.length)) {
+        const why = 'issues' in f ? f.issues[0]?.message ?? '' : f.problems[0] ?? '';
+        f = await draw(spec);
+        if (!('issues' in f) && !f.problems.length) fallbacks.push({path: place(''), message: columnFallbackWarning(narrow.auto, why)});
+      } else if (!('issues' in f) && !f.problems.length) f = await grownPlan(narrow.spec, f, room, maxScale(fit));
     }
-    // a column's figure is laid out at the column's width when it gives none; when it does not fit there, at the document's (ADR 0059)
-    const narrow = j !== undefined && columnPx !== undefined ? columnSpec(spec, columnPx) : {spec, auto: null};
-    let f = await draw(narrow.spec);
-    let drewNarrow = true;
-    // a problem that only the deck's own choice of width brings is like a spec error at that width (ADR 0059 D3: draw at the document's width and warn, never an error)
-    if (narrow.auto !== null && ('issues' in f || f.problems.length)) {
-      const why = 'issues' in f ? f.issues[0]?.message ?? '' : f.problems[0] ?? '', wide = await draw(spec);
-      if (!('issues' in wide) && !wide.problems.length) fallbacks.push({path: columnFigurePath(i, j as number, ''), message: columnFallbackWarning(narrow.auto, why)});
-      f = wide;
-      drewNarrow = false;
-    }
-    if (drewNarrow && !('issues' in f) && !f.problems.length) f = await grownPlan(narrow.spec, f, room, maxScale(fit));
-    if ('issues' in f) { issues.push(...f.issues.map(x => ({path: j === undefined ? figurePath(i, x.path) : columnFigurePath(i, j, x.path), message: x.message}))); return undefined; }
+    if ('issues' in f) { report(f.issues, place); return undefined; }
     if (f.problems.length) { issues.push(...figureProblemMessages(f.problems).map(message => ({path: place(''), message}))); return undefined; }
-    return {plan: f.plan, w: f.width, h: f.height, native: f.native};
+    return deckFigure(f);
   };
   const figures: (DeckFigure & {native: number} | undefined)[] = [], columnFigures: (DeckFigure & {native: number} | undefined)[][] = [], shares: (number[] | undefined)[] = [];
   const drawSlide = async (i: number, s: DeckSpec['slides'][number]): Promise<void> => {
@@ -107,17 +135,15 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
       const columns = s.columns;
       const chosen = await chooseColumns({...s, columns}, width, maxScale(fit), async (j, w) => {
         const spec = columns[j]?.figure;
-        const searchable = typeof spec === 'object' && spec !== null && !Array.isArray(spec) && (spec as {width?: unknown}).width === undefined;
-        if (w !== null && !searchable) return {ok: false, why: 'the figure has a width of its own'};
-        const f = await draw(w === null ? spec : {...(spec as object), width: w});
-        if ('issues' in f) { if (w === null) issues.push(...f.issues.map(x => ({path: columnFigurePath(i, j, x.path), message: x.message}))); return {ok: false, why: f.issues[0]?.message ?? ''}; }
+        if (w !== null && hasWidth(spec)) return {ok: false, why: 'the figure has a width of its own'};
+        const f = await drawAt(spec, w);
+        if ('issues' in f) { if (w === null) report(f.issues, p => columnFigurePath(i, j, p)); return {ok: false, why: f.issues[0]?.message ?? ''}; }
         const inner = /<\/p:grpSpPr>([\s\S]*)<\/p:spTree>/.exec(f.plan.xml)?.[1] ?? '';
-        return {ok: true, w: f.width, h: f.height, value: f, flags: ruleIds(f.findings), minPt: minTextPt(placeShapes(inner, 1, 0, 0))};
+        return {...drawn(f), minPt: minTextPt(placeShapes(inner, 1, 0, 0))};
       });
-      if (!chosen.ok) { if (!issues.length) issues.push({path: `slides[${i}].columns`, message: chosen.why}); figures.push(undefined); columnFigures.push([]); shares.push(undefined); return; }
+      if (!chosen.ok) { if (!issues.length) issues.push({path: `slides[${i}].columns`, message: chosen.why}); return; }
       const bad = chosen.figures.flatMap((f, j) => f ? figureProblemMessages(f.value.problems).map(message => ({path: columnFigurePath(i, j, ''), message})) : []);
-      if (bad.length) { issues.push(...bad); figures.push(undefined); columnFigures.push([]); shares.push(undefined); return; }
-      figures.push(undefined);
+      if (bad.length) { issues.push(...bad); return; }
       // ADR 0085 D2: each column's figure planned again with larger labels where its room (now the shares are chosen) makes that worthwhile
       const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
       // A shared counter and line-scale state must see the columns in deck order, even with an asynchronous text engine.
@@ -133,44 +159,55 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
       // Finish all columns before changing the shared mode. An engine failure still takes precedence over the budget signal.
       const failure = grownColumns.find(r => r.status === 'rejected' && !(r.reason instanceof LayoutBudgetReached));
       if (failure?.status === 'rejected') throw failure.reason;
-      columnFigures.push(grownColumns.map(r => {
+      columnFigures[i] = grownColumns.map(r => {
         if (r.status === 'rejected') throw r.reason;
-        const f = r.value;
-        return f ? {plan: f.plan, w: f.width, h: f.height, native: f.native} : undefined;
-      }));
-      shares.push(chosen.shares);
+        return r.value && deckFigure(r.value);
+      });
+      shares[i] = chosen.shares;
       return;
     }
     const cols0 = s.columns ? sharedColumns(s.columns) : undefined, rooms = figureRooms({...s, columns: cols0}, width);
-    figures.push(await plan(i, s.figure, fit, rooms.figure));
+    figures[i] = await plan(i, s.figure, fit, rooms.figure);
     const cols: (DeckFigure & {native: number} | undefined)[] = [];
     const px = columnWidths(cols0 ?? []);
     for (const [j, c] of (s.columns ?? []).entries()) cols.push(await plan(i, c.figure, fit, rooms.columns[j] ?? null, j, px[j]));
-    columnFigures.push(cols);
-    shares.push(undefined);
+    columnFigures[i] = cols;
   };
-  const lists = [issues, fallbacks, figures, columnFigures, shares];
+  const future: number[] = [];
+  if (work && !work.simplified) {
+    let units = 0;
+    for (const slide of deck.slides.toReversed()) {
+      future.push(units);
+      const fit = fitOf(deck, slide), columns = slide.columns ?? [];
+      units += LAYOUT_SLIDE_WORK + figureReserve(slide.figure, fit, 0);
+      for (const column of columns) units += figureReserve(column.figure, fit, columns.length);
+    }
+    future.reverse();
+  }
   try {
     for (const [i, slide] of deck.slides.entries()) {
       if (!work) { await drawSlide(i, slide); continue; }
+      work.future = future[i] ?? 0;
       work.beginFigure(0);
       work.add(LAYOUT_SLIDE_WORK);
-      const snapshot = lists.map(list => [list, list.length] as const);
-      try { await drawSlide(i, slide); }
-      catch (error) {
-        if (error instanceof LayoutTooHeavy || !(error instanceof LayoutBudgetReached) || !work.exceeded) throw error;
+      const issueCount = issues.length, fallbackCount = fallbacks.length;
+      try {
+        await drawSlide(i, slide);
+        work.check();
       }
-      if (!work.simplified && work.exceeded && !work.tooHeavy) {
-        for (const [list, length] of snapshot) list.length = length;
+      catch (error) {
+        if (!(error instanceof LayoutBudgetReached) || error instanceof LayoutTooHeavy || work.simplified || !work.exceeded) throw error;
+        issues.length = issueCount;
+        fallbacks.length = fallbackCount;
         simplifiedFrom = i;
         work.simplified = true;
         await drawSlide(i, slide);
+        work.check();
       }
-      work.check();
     }
   } catch (error) {
     if (!(error instanceof LayoutTooHeavy) && !(work && work.tooHeavy)) throw error;
-    return none([layoutTooHeavyIssue()]);
+    return none([{path: '', message: 'デッキが重すぎて、時間内に描けない。デッキを分ける'}]);
   }
   const budgetWarnings = simplifiedFrom === undefined ? [] : [layoutBudgetWarning(simplifiedFrom, deck.slides.length - 1)];
   if (issues.length) return none(issues, budgetWarnings);
@@ -181,7 +218,8 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
   });
   const warnings: SpecIssue[] = [...budgetWarnings, ...fallbacks];
   planned.forEach((p, i) => {
-    const r = slideIssues(p, i, figures[i] !== undefined, (deck.slides[i]?.columns ?? []).map(c => c.text === undefined ? 'figure' : 'text'), {figure: figurePartTypes(deck.slides[i]?.figure), columns: (deck.slides[i]?.columns ?? []).map(c => figurePartTypes(c.figure))});
+    const slide = deck.slides[i], columns = slide?.columns ?? [];
+    const r = slideIssues(p, i, figures[i] !== undefined, columns.map(c => c.text === undefined ? 'figure' : 'text'), {figure: figurePartTypes(slide?.figure), columns: columns.map(c => figurePartTypes(c.figure))});
     issues.push(...r.errors);
     warnings.push(...r.warnings);
   });

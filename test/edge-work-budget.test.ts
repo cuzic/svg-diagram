@@ -475,8 +475,40 @@ test('0094 A1-4: デッキの仕上げは各枚の描画前に計上し、超え
   assert.deepEqual([...new Set(draws)], [LAYOUT_SLIDE_WORK]);
   assert.equal(deck.pptx, null);
   assert.deepEqual(deck.slides, []);
-  assert.equal(deck.issues[0]?.message, '図が大きすぎて、時間内に描けない。図を分けるか、帯や節を減らす');
+  assert.deepEqual(deck.issues, [{path: '', message: 'デッキが重すぎて、時間内に描けない。デッキを分ける'}]);
 });
+
+for (const columns of [false, true]) {
+  test(`0094 A1-7: 後の枚の必須作業を予備に取る (列の図=${columns})`, async () => {
+    const engine = realEngine();
+    const planned = await planFigureEdge(emptySpec, engine);
+    assert.ok(!('issues' in planned));
+    const first = {...emptySpec, title: 'First'};
+    const last = columns ? {columns: [{figure: emptySpec}, {figure: emptySpec}]} : {figure: emptySpec};
+    const budget = new LayoutWorkBudget(Infinity, 2 * LAYOUT_SLIDE_WORK + (columns ? 4900 : 3900));
+    const calls: boolean[] = [];
+    const result = await renderDeckPptxEdgeWith({fit: 'width', slides: [{figure: first}, last]}, engine, pptxOptions, {
+      validate: validateDeck,
+      async plan(spec, _engine, _width, _size, work) {
+        assert.ok(work);
+        work.beginFigure(1);
+        work.beginBand();
+        if ((spec as typeof first).title === first.title) {
+          calls.push(work.simplified);
+          work.add(1000);
+          if (!work.simplified) work.trial(() => work.add(1000), 1000);
+        } else {
+          work.add(900);
+        }
+        return planned;
+      },
+    }, budget);
+    assert.ok(result.pptx, JSON.stringify(result.issues));
+    assert.deepEqual(calls, [false, true]);
+    assert.equal(budget.used, 1000);
+    assert.deepEqual(result.warnings[0], layoutBudgetWarning(0, 1));
+  });
+}
 
 test('0094 A1-4: 配置し直しと bunsetsu-soft は全部の上限の合図を投げ直す', () => {
   const data = specToDiagram({...emptySpec, canvas: {width: 1280, height: 360}});
@@ -531,7 +563,7 @@ test('0094 A1-4: 2 つの PPTX plan とデッキは全部の上限の合図を�
     async plan() { throw new LayoutTooHeavy(); },
   }, new LayoutWorkBudget(Infinity));
   assert.equal(outcome.pptx, null);
-  assert.equal(outcome.issues[0]?.message, '図が大きすぎて、時間内に描けない。図を分けるか、帯や節を減らす');
+  assert.equal(outcome.issues[0]?.message, 'デッキが重すぎて、時間内に描けない。デッキを分ける');
 });
 
 test('0094 A1: 共有の計数器で列を並べ直す順は計測の完了順に依存しない', async () => {

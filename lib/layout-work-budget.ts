@@ -2,9 +2,13 @@
 export class LayoutBudgetReached extends Error {}
 export class LayoutTooHeavy extends LayoutBudgetReached {}
 
+export const placementWork = (nodes: number, edges: number) => 80 * nodes + 60 * edges + 2 * edges ** 2;
+
 export class LayoutWorkBudget {
   used = 0;
   total = 0;
+  /** Estimated mandatory work for the slides after the current one (ADR 0094 A1-7). */
+  future = 0;
   simplified = false;
   unscaled = false;
   private stopped = false;
@@ -52,7 +56,7 @@ export class LayoutWorkBudget {
     finally { this.depth--; }
   }
 
-  place(nodes: number, edges: number): void { this.add(80 * nodes + 60 * edges + 2 * edges ** 2); }
+  place(nodes: number, edges: number): void { this.add(placementWork(nodes, edges)); }
 
   route(edges: number): void { this.add(12 * edges + Math.ceil(edges ** 2 / 3)); }
 
@@ -62,7 +66,7 @@ export class LayoutWorkBudget {
     if (!this.simplified && this.seen) {
       // Exclude saved slides and other figures. Extrapolate this figure's mandatory work over bands not yet placed.
       const reserve = (this.total - this.used - this.beforeFigure) * Math.max(1, this.bands / this.seen);
-      if (this.total + reserve > this.totalLimit) this.stopped = true;
+      if (this.total + reserve + this.future > this.totalLimit) this.stopped = true;
     }
     this.check();
   }
