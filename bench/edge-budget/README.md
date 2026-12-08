@@ -17,4 +17,6 @@ node bench/edge-budget/parity.ts --examples
 
 `EDGE_BUDGET_SAMPLE` で `edge` の上限を変えられる。`EDGE_BUDGET_EDGE_ONLY=1` はその条件だけを測る。回数に `0` を渡すと配置の比較だけ出す。MCP が使用するパッケージの `dist/lib` を `EDGE_BUDGET_MCP_LIB` に渡すと、その core での配置も同じ表に出す。
 
+Node の暫定上限は 60,000 単位。探索入力の 1 枚デッキは 100,000 単位で最大 4.43 秒、60,000 単位で最大 3.38 秒だった。上限の確定には workerd で要求全体の CPU 時間を測る。
+
 `parity.ts` は種 4711 の CRT ピンと重複しない追加 200 件について、計数器の有無で SVG・所見・PPTX のスライド計画を比較する。`--examples` は同じ比較を `examples/` で行う。

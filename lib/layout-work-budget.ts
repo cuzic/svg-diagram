@@ -32,7 +32,7 @@ export const SIMPLIFIED_LAYOUT = false;
 export type LayoutWork = LayoutWorkBudget | typeof SIMPLIFIED_LAYOUT;
 
 // Provisional Node calibration (ADR 0094 D4). The Worker measurement uses the same corpus in bench/edge-budget.
-export const EDGE_WORK_BUDGET = 100_000;
+export const EDGE_WORK_BUDGET = 60_000;
 export const LAYOUT_BUDGET_RULE = 'layout-budget-reached';
 export const LAYOUT_BUDGET_MESSAGE = '重い図なので、交差の少ない並びを探さずに描いた。図を分けると探せる';
 
