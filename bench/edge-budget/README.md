@@ -18,6 +18,26 @@ node bench/edge-budget/parity.ts --examples
 
 `EDGE_BUDGET_SAMPLE` で `edge` の上限を変えられる。`EDGE_BUDGET_EDGE_ONLY=1` はその条件だけを測る。回数に `0` を渡すと配置の比較だけ出す。MCP が使用するパッケージの `dist/lib` を `EDGE_BUDGET_MCP_LIB` に渡すと、その core での配置も同じ表に出す。
 
-Node の暫定上限は 60,000 単位。探索入力の 1 枚デッキは 100,000 単位で最大 4.43 秒、60,000 単位で最大 3.38 秒だった。上限の確定には workerd で要求全体の CPU 時間を測る。
+上限は追記 A1 の測定で更新した。Node の暫定値を確定するには workerd で要求全体の CPU 時間を測る。
 
 `parity.ts` は種 4711 の CRT ピンと重複しない追加 200 件について、計数器の有無で SVG・所見・PPTX のスライド計画を比較する。`--examples` は同じ比較を `examples/` で行う。
+
+## 追記 A1 の Node での較正
+
+`a1-table.jsonl` は PR #562 の 47 件の入力と、その測定で b3351ee6 が描けたかどうかを収める。`found39b` はそのうち `found2 ` で始まる行と `found39b-extra.jsonl` の 1 件。デッキの最大は A1 のレビューにある 300 枚で測る。
+
+```sh
+EDGE_TOTAL_SAMPLE=Infinity node bench/edge-budget/calibrate.ts sample random > random.jsonl
+EDGE_TOTAL_SAMPLE=26000000 node bench/edge-budget/calibrate.ts sample heavy > heavy.jsonl
+EDGE_TOTAL_SAMPLE=26000000 node bench/edge-budget/calibrate.ts sample examples > examples.jsonl
+EDGE_TOTAL_SAMPLE=26000000 node bench/edge-budget/calibrate.ts sample decks > decks.jsonl
+node bench/edge-budget/summarize.ts 320 random.jsonl heavy.jsonl examples.jsonl decks.jsonl
+node bench/edge-budget/calibrate.ts parity random
+node bench/edge-budget/calibrate.ts parity examples
+node bench/edge-budget/calibrate.ts parity heavy 3
+node bench/edge-budget/calibrate.ts parity decks 3
+```
+
+`sample` は探索の上限を外し、確認点ごとにその時点のスレッド CPU 時間と加算直前の `total` を記録する。全部の上限も外す場合は `EDGE_TOTAL_SAMPLE=Infinity` を指定する。`EDGE_BUDGET_LINEAR=1` で配置・経路の 2 乗項を外した値を比較できる。`EDGE_BUDGET_CASE` に名前の正規表現を渡すと対象を絞れる。個々の要求を冷えた状態で測るには、1 件に絞って新しい Node プロセスで実行する。
+
+`parity` は暫定の上限を両方掛け、簡易描画に移らず描けた要求を同じテキストエンジンで計数なしの結果と比較する。乱数は 4 群 150 本ずつ。テキストの長短と通常幅・1920 canvas を組み合わせ、6〜30 節を 5 節ごとに 30 本ずつ生成する。デッキの終了時間は検査、アウトライン、PNG 変換、zip の終了まで取る。

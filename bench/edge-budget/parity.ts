@@ -3,7 +3,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {loadConfig} from '../../lib/config.ts';
 import {installResolveHook} from '../../lib/resolve-hook.ts';
-import {LayoutWorkBudget, SIMPLIFIED_LAYOUT, type LayoutWork} from '../../lib/layout-work-budget.ts';
+import {LayoutWorkBudget, type LayoutWork} from '../../lib/layout-work-budget.ts';
 import {renderLegacyDiagramWithCore} from '../../lib/legacy-core.ts';
 import {loadDiagram} from '../../lib/load-source.ts';
 import {causeTree, diagram} from '../../lib/dsl-pure.ts';
@@ -71,7 +71,7 @@ for (const [kind, ids] of Object.entries(corpus)) {
     if (!normal || !counted || typeof normal !== 'object' || typeof counted !== 'object' || !('laidOut' in normal) || !('laidOut' in counted)) throw new Error(label);
     const a = normal as Awaited<ReturnType<typeof layout>>, b = counted as Awaited<ReturnType<typeof layout>>;
     equal(a, b, label);
-    const simplified = await layout(SIMPLIFIED_LAYOUT);
+    const simplified = await layout(new LayoutWorkBudget(Infinity, Infinity, true));
     const before = a.verdict.issues?.length ?? 0;
     const after = simplified.verdict.issues ?? [];
     if (after.length > before) {

@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 import {Resvg} from '@resvg/resvg-js';
 import {andClashes} from '../../lib/cause-clash.ts';
 import {validateDeck, type DeckSpec} from '../../lib/deck-spec.ts';
-import {EDGE_WORK_BUDGET, LayoutWorkBudget, SIMPLIFIED_LAYOUT, type LayoutWork} from '../../lib/layout-work-budget.ts';
+import {EDGE_WORK_BUDGET, LayoutWorkBudget, type LayoutWork} from '../../lib/layout-work-budget.ts';
 import {renderBrowserDiagramWithCore} from '../../lib/legacy-core.ts';
 import {renderDeckPptxEdgeWith} from '../../lib/pptx-deck-edge-core.ts';
 import {planSelectedFigureWithWork, renderPptxEdgeWith} from '../../lib/pptx-edge-core.ts';
@@ -19,8 +19,8 @@ import {realEngine} from '../../test/helpers/text-engine.ts';
 
 type Call = ['render_diagram' | 'render_deck' | 'export_pptx' | 'export_deck_pptx', unknown];
 type Project = Pick<Config, 'keepWords' | 'wrap'> & {autoCauseWidth?: boolean};
-interface Example {name: string; call: Call; project?: Project}
-const inputs = (file: string): Example[] => readFileSync(new URL(file, import.meta.url), 'utf8').trim().split('\n').map(line => JSON.parse(line) as Example);
+export interface Example {name: string; call: Call; project?: Project; baselineDrawn?: boolean}
+export const inputs = (file: string): Example[] => readFileSync(new URL(file, import.meta.url), 'utf8').trim().split('\n').map(line => JSON.parse(line) as Example);
 const background: Record<number, string> = {
   0: '1 枚のデッキ(27 / 15 / 13)',
   2: '1280 の canvas に原因ツリー 1 つ(21 / 24 / 15)',
@@ -28,13 +28,15 @@ const background: Record<number, string> = {
   4: '3840 の canvas に原因ツリー 4 つ(18 / 13 / 8)',
   7: '3840 の canvas に原因ツリー 4 つ(21 / 31 / 3)',
 };
-const fixtures = {
+export const fixtures = {
   found39: inputs('found39.jsonl').map((example, i) => ({...example, name: background[i] ?? example.name})),
   mcp40: inputs('mcp40.jsonl'),
   stress: inputs('stress.jsonl'),
+  a1: inputs('a1-table.jsonl'),
+  found39bExtra: inputs('found39b-extra.jsonl'),
 };
 const engine = realEngine();
-const guarded = guardedEngine(engine);
+export const guarded = guardedEngine(engine);
 const options = {rasterize: (svg: string, scale: number) => new Resvg(svg, {fitTo: {mode: 'zoom', value: scale}}).render().asPng()};
 type Drawing = Pick<Awaited<ReturnType<typeof renderBrowserDiagramWithCore>>, 'laidOut' | 'height' | 'verdict'>;
 const mcpRoot = process.env['EDGE_BUDGET_MCP_LIB'];
@@ -48,7 +50,7 @@ function figureSpec(input: unknown) {
   return spec;
 }
 
-function diagramFor(input: unknown, project?: Project) {
+export function diagramFor(input: unknown, project?: Project) {
   const diagram = specToDiagram(figureSpec(input));
   if (!project) return diagram;
   const bands = diagram.bands.slice();
@@ -58,21 +60,19 @@ function diagramFor(input: unknown, project?: Project) {
   return {...diagram, keepWords: project.keepWords, wrap: project.wrap, bands};
 }
 
-async function svg(input: unknown, mode: LayoutWork, project?: Project) {
+async function svg(input: unknown, mode: LayoutWork | null, project?: Project) {
   const diagram = diagramFor(input, project);
   return renderEdgeResult(input, guarded, MAX_EDGE_HEIGHT, (measure, maxHeight, work) => renderBrowserDiagramWithCore(diagram, {measure, maxHeight}, work), mode);
 }
 
-async function run({call: [tool, input], project}: Example, mode: LayoutWork, limit: number) {
+export async function run({call: [tool, input], project}: Example, mode: LayoutWork | null) {
   switch (tool) {
     case 'render_diagram': return svg(input, mode, project);
     case 'render_deck': {
       const drawn = [];
       for (const slide of (input as DeckSpec).slides) {
         if (!slide.figure) continue;
-        const perFigure = mode ? new LayoutWorkBudget(limit) : SIMPLIFIED_LAYOUT;
-        drawn.push(await svg(slide.figure, perFigure, project));
-        if (mode && perFigure) mode.used = Math.max(mode.used, perFigure.used);
+        drawn.push(await svg(slide.figure, mode, project));
       }
       return {issues: drawn.flatMap(r => r.issues), problems: drawn.flatMap(r => r.problems), svg: drawn.every(r => r.svg) ? drawn.map(r => r.svg).join('\n') : null};
     }
@@ -105,46 +105,48 @@ async function geometry(draw: () => Promise<Drawing>) {
   }
 }
 
-const [name = 'found39', count = '3', ...indices] = process.argv.slice(2);
-const cases = fixtures[name as keyof typeof fixtures];
-const edgeLimit = Number(process.env['EDGE_BUDGET_SAMPLE'] ?? EDGE_WORK_BUDGET);
-const edgeOnly = process.env['EDGE_BUDGET_EDGE_ONLY'] === '1';
-if (!cases || !Number.isInteger(Number(count)) || Number(count) < 0 || !Number.isSafeInteger(edgeLimit) || edgeLimit < 0) throw new Error('usage: node bench/edge-budget/measure.ts [found39|mcp40|stress] [runs] [indices…]');
-const chosen = indices.length ? indices.map(Number) : cases.map((_, i) => i);
-for (const index of chosen) {
-  const example = cases[index];
-  if (!example) throw new Error(`unknown case ${index}`);
-  const [tool, input] = example.call;
-  const layoutInputs = tool === 'export_deck_pptx' || tool === 'render_deck'
-    ? (input as DeckSpec).slides.flatMap(s => s.figure ? [s.figure] : s.columns?.flatMap(c => c.figure ? [c.figure] : []) ?? [])
-    : [input];
-  if (!edgeOnly) {
-    const comparison = [];
-    for (const figure of layoutInputs) {
-      const draw = (work?: LayoutWork) => renderBrowserDiagramWithCore(diagramFor(figure, example.project), {measure: guarded.measure, maxHeight: MAX_EDGE_HEIGHT}, work);
-      const previous = mcp ? await geometry(() => mcp.browser.renderInBrowser(mcp.spec.specToDiagram(figureSpec(figure)), {measure: guarded.measure, maxHeight: MAX_EDGE_HEIGHT})) : undefined;
-      comparison.push({normal: await geometry(draw), simple: await geometry(() => draw(SIMPLIFIED_LAYOUT)), mcp: previous});
+if (import.meta.main) {
+  const [name = 'found39', count = '3', ...indices] = process.argv.slice(2);
+  const cases = fixtures[name as keyof typeof fixtures];
+  const edgeLimit = Number(process.env['EDGE_BUDGET_SAMPLE'] ?? EDGE_WORK_BUDGET);
+  const edgeOnly = process.env['EDGE_BUDGET_EDGE_ONLY'] === '1';
+  if (!cases || !Number.isInteger(Number(count)) || Number(count) < 0 || !Number.isSafeInteger(edgeLimit) || edgeLimit < 0) throw new Error('usage: node bench/edge-budget/measure.ts [found39|mcp40|stress|a1|found39bExtra] [runs] [indices…]');
+  const chosen = indices.length ? indices.map(Number) : cases.map((_, i) => i);
+  for (const index of chosen) {
+    const example = cases[index];
+    if (!example) throw new Error(`unknown case ${index}`);
+    const [tool, input] = example.call;
+    const layoutInputs = tool === 'export_deck_pptx' || tool === 'render_deck'
+      ? (input as DeckSpec).slides.flatMap(s => s.figure ? [s.figure] : s.columns?.flatMap(c => c.figure ? [c.figure] : []) ?? [])
+      : [input];
+    if (!edgeOnly) {
+      const comparison = [];
+      for (const figure of layoutInputs) {
+        const draw = (work?: LayoutWork) => renderBrowserDiagramWithCore(diagramFor(figure, example.project), {measure: guarded.measure, maxHeight: MAX_EDGE_HEIGHT}, work);
+        const previous = mcp ? await geometry(() => mcp.browser.renderInBrowser(mcp.spec.specToDiagram(figureSpec(figure)), {measure: guarded.measure, maxHeight: MAX_EDGE_HEIGHT})) : undefined;
+        comparison.push({normal: await geometry(draw), simple: await geometry(() => draw(new LayoutWorkBudget(Infinity, Infinity, true))), mcp: previous});
+      }
+      console.log(JSON.stringify({index, name: example.name, comparison}));
     }
-    console.log(JSON.stringify({index, name: example.name, comparison}));
-  }
-  if (Number(count) === 0) continue;
-  let used = 0;
-  const limits = {normal: Infinity, simple: 0, edge: edgeLimit, early: 0};
-  const phases = ['normal', 'simple', 'edge', 'early', 'late'] as const;
-  for (const phase of edgeOnly ? ['edge'] as const : phases) {
-    const cpu = [];
-    for (let i = 0; i < Number(count); i++) {
-      const limit = phase === 'late' ? Math.max(0, used - 1) : limits[phase];
-      const budget = new LayoutWorkBudget(limit);
-      const before = process.cpuUsage();
-      const result = await run(example, phase === 'simple' ? SIMPLIFIED_LAYOUT : budget, limit);
-      const elapsed = process.cpuUsage(before);
-      cpu.push((elapsed.user + elapsed.system) / 1000);
-      if (phase === 'normal') used = budget.used;
-      if (!i) console.log(JSON.stringify({index, phase, used: budget.used, crossed: budget.exceeded, issues: result.issues, problems: 'problems' in result ? result.problems.length : undefined}));
+    if (Number(count) === 0) continue;
+    let used = 0;
+    const limits = {normal: Infinity, simple: 0, edge: edgeLimit, early: 0};
+    const phases = ['normal', 'simple', 'edge', 'early', 'late'] as const;
+    for (const phase of edgeOnly ? ['edge'] as const : phases) {
+      const cpu = [];
+      for (let i = 0; i < Number(count); i++) {
+        const limit = phase === 'late' ? Math.max(0, used - 1) : limits[phase];
+        const budget = new LayoutWorkBudget(limit);
+        const before = process.cpuUsage();
+        const result = await run(example, phase === 'simple' ? new LayoutWorkBudget(Infinity, Infinity, true) : budget);
+        const elapsed = process.cpuUsage(before);
+        cpu.push((elapsed.user + elapsed.system) / 1000);
+        if (phase === 'normal') used = budget.used;
+        if (!i) console.log(JSON.stringify({index, phase, used: budget.used, crossed: budget.exceeded, issues: result.issues, problems: 'problems' in result ? result.problems.length : undefined}));
+      }
+      cpu.sort((a, b) => a - b);
+      const mid = Math.floor(cpu.length / 2);
+      console.log(JSON.stringify({index, phase, runs: cpu.length, medianMs: cpu.length % 2 ? cpu[mid] : ((cpu[mid - 1] ?? 0) + (cpu[mid] ?? 0)) / 2, maxMs: cpu.at(-1)}));
     }
-    cpu.sort((a, b) => a - b);
-    const mid = Math.floor(cpu.length / 2);
-    console.log(JSON.stringify({index, phase, runs: cpu.length, medianMs: cpu.length % 2 ? cpu[mid] : ((cpu[mid - 1] ?? 0) + (cpu[mid] ?? 0)) / 2, maxMs: cpu.at(-1)}));
   }
 }
