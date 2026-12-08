@@ -1,6 +1,6 @@
 # ADR 0094 の作業量を測る
 
-`found39.jsonl` は MCP の探索で得た 9 件。ADR の背景にある 5 図は、このファイルの 0、2、3、4、7 行目（0 始まり）を使う。`mcp40.jsonl` は MCP PR #40 の比較に使った入力。`stress.jsonl` は D6 用で、30 節・45 リンクの原因ツリーを 4 帯置いた canvas と、合計 30 節の原因ツリーを 3 列に置いた 5 枚のデッキを収める。3 列の枚が最初と最後に来る並びを測る。
+`found39.jsonl` は MCP の探索で得た 9 件。ADR の背景にある 5 図は、このファイルの 0、2、3、4、7 行目（0 始まり）を使う。`mcp40.jsonl` は MCP PR #40 の比較に使った入力。`stress.jsonl` は D6 用で、30 節・45 リンクの原因ツリーを 4 帯置いた canvas と、合計 30 節の原因ツリーを 3 列に置いた 5 枚のデッキを収める。3 列の枚が最初と最後に来る並びを測る。2560×1440 の canvas に鎖 3 帯（各 30 節・29 リンク）と AND を含む 1 帯（18 節・29 リンク）を置いた第 1 巡のレビュー入力は、暫定上限で遅く超える例として 3 行目（0 始まり）に置く。
 
 `stress.jsonl` の `project` はベンチ用のレイアウト設定。`bunsetsu-soft`、`keepWords`、原因ツリーの `maxNodeW: 'auto'` を、spec の検証後に適用する。canvas では最初の原因ツリーにだけ `maxNodeW: 'auto'` を適用し、残る帯も描ける入力にした。デッキの `fill` は core の幅・列の探索を測るために使う。
 
@@ -9,6 +9,7 @@
 node bench/edge-budget/measure.ts found39 3
 node bench/edge-budget/measure.ts mcp40 3
 node bench/edge-budget/measure.ts stress 3
+EDGE_BUDGET_EDGE_ONLY=1 node bench/edge-budget/measure.ts stress 3 3
 node bench/edge-budget/parity.ts
 node bench/edge-budget/parity.ts --examples
 ```
