@@ -1,8 +1,7 @@
 import {renderDeckPptxEdgeWith, type DeckEdgeResult} from './pptx-deck-edge-core.ts';
 import {validateDeckWith} from './deck-spec-core.ts';
-import {planSelectedFigureWithWork, type SelectedFigureOptions} from './pptx-selective-edge.ts';
+import {planSelectedFigureWithWork, type SelectedFigureOptions, type PptxEdgeOptions} from './pptx-edge-core.ts';
 import {validateSpec} from './spec-selective.ts';
-import type {PptxEdgeOptions} from './pptx-edge-core.ts';
 import type {TextEngine} from './spec-edge-core.ts';
 
 export {TextEngineError, type TextEngine} from './spec-edge-core.ts';

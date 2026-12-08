@@ -95,7 +95,8 @@ function layoutCauseBandAt(band: CauseBand, x: number, y: number, w: number, wid
   // finds is laid out once more with them, and replaces the first figure only if it is strictly better in the same score.
   // ADR 0075: a cause tree's own band that searches (not whyWhyTree, not `straighten: false`) also searches the order of the rows, once, in this first placement
   const rowSearchOn = band.straighten !== false && band.layerFrom === undefined && env.work !== SIMPLIFIED_LAYOUT;
-  const search1: RowsCtl['search'] = {budget, andTo: new Set(prep.groups.map(g => must(prep.arrows[must(g.arrows[0])]).to))};
+  const onSearch = () => { searchStats.rowSearchCalls++; };
+  const search1: RowsCtl['search'] = {budget, onSearch, andTo: new Set(prep.groups.map(g => must(prep.arrows[must(g.arrows[0])]).to))};
   const base = band.straighten === false ? first : once(undefined, false, true, undefined, true, rowSearchOn ? {search: search1} : undefined);
   if (isNoFit(base)) return base;
   const axisOf = (t: LaidOutCause): number[] => t.nodes.map(n => band.dir === 'left' || band.dir === 'right' ? n.x : n.y);
@@ -180,7 +181,7 @@ function layoutCauseBandAt(band: CauseBand, x: number, y: number, w: number, wid
   if (rowSearchOn && found0) { searchStats.rowSearches++; searchStats.moves += found0.moves; if (forecastOk(found0)) tryRows(found0.rows); }
   // the second search: the rows the sweeps leave for the best order the search found are its start (one more placement)
   if (rowSearchOn && found0 && bestOrder) {
-    const read: RowsCtl = {search: {budget, andTo: search1.andTo}, layers: []};
+    const read: RowsCtl = {search: {budget, onSearch, andTo: search1.andTo}, layers: []};
     trial(() => once(bestOrder, false, true, sameFit, true, read)); // Only the rows of this fitting placement are read.
     const found1 = read.search?.result;
     if (read.fitted && found1) { searchStats.rowSearches++; searchStats.moves += found1.moves; if (forecastOk(found1)) tryRows(found1.rows, bestOrder); }
@@ -270,7 +271,8 @@ export function windowPool<T>(first: T, score: readonly number[]): {readonly bes
 /** A count of the orders the search laid out (a measure of its cost that does not depend on the load of the machine; read by the tests and by scripts/crt-u6-measure). */
 export const searchStats = {laid: 0,
   /** Every placement `layoutCauseBandAt` made (the cost of ADR 0075 D5: it does not depend on the load of the machine). */ layouts: 0,
-  /** The row searches run, the candidates laid out, the ones that won the pool, the figures a rows candidate replaced main's pick in, and the annealing moves tried. */ rowSearches: 0, rowCandidates: 0, rowsWon: 0, replaced: 0, moves: 0};
+  /** Calls to the row search, including ones whose result is never laid out. */ rowSearchCalls: 0,
+  /** The row searches considered for a candidate, the candidates laid out, the ones that won the pool, the figures a rows candidate replaced main's pick in, and the annealing moves tried. */ rowSearches: 0, rowCandidates: 0, rowsWon: 0, replaced: 0, moves: 0};
 /** @internal Tests of the search's final pick and early rejection. */
 export const searchHooks: {
   onReplace?: (m: {score: readonly number[]; overlaps: number}, r: {score: readonly number[]; overlaps: number}) => void;

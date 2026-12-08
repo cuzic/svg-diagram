@@ -6,15 +6,19 @@ import {causeTree} from '../lib/bands/cause.ts';
 import {validateDeck} from '../lib/deck-spec.ts';
 import {fitLineScale} from '../lib/layout-cause-fit.ts';
 import {createLayoutWith} from '../lib/layout-core.ts';
-import {LAYOUT_BUDGET_RULE, LayoutBudgetReached, LayoutWorkBudget, SIMPLIFIED_LAYOUT, type LayoutWork} from '../lib/layout-work-budget.ts';
+import {LAYOUT_BUDGET_MESSAGE, LAYOUT_BUDGET_RULE, LayoutBudgetReached, LayoutWorkBudget, SIMPLIFIED_LAYOUT, type LayoutWork} from '../lib/layout-work-budget.ts';
 import {renderBrowserDiagramWithCore} from '../lib/legacy-core.ts';
 import {renderDeckPptxEdge} from '../lib/pptx-deck-edge.ts';
 import {renderDeckPptxEdgeWith} from '../lib/pptx-deck-edge-core.ts';
 import {renderDeckPptxEdge as renderSelectedDeck} from '../lib/pptx-deck-selective-edge.ts';
-import {layoutBudgetWarning, renderPptxEdgeWith} from '../lib/pptx-edge-core.ts';
-import {planFigureEdge, planFigureWithWork, renderPptxEdge} from '../lib/pptx-edge.ts';
-import {planSelectedFigureWithWork, renderPptxEdge as renderSelectedPptx} from '../lib/pptx-selective-edge.ts';
+import {layoutBudgetWarning, planSelectedFigureWithWork, renderPptxEdgeWith} from '../lib/pptx-edge-core.ts';
+import * as pptxEdge from '../lib/pptx-edge.ts';
+import {planFigureEdge, renderPptxEdge} from '../lib/pptx-edge.ts';
+import * as selectedPptxEdge from '../lib/pptx-selective-edge.ts';
+import {planSelectedFigureEdge, renderPptxEdge as renderSelectedPptx} from '../lib/pptx-selective-edge.ts';
+import {planFigureWithWork} from '../lib/pptx-edge-plan.ts';
 import {causePptx} from '../lib/pptx/cause-band.ts';
+import {searchRoute} from '../lib/route-search.ts';
 import {guardedEngine, renderEdgeResult} from '../lib/spec-edge-core.ts';
 import {renderSpecEdge} from '../lib/spec-edge.ts';
 import {causeTreePart} from '../lib/spec-parts/selective/cause-tree.ts';
@@ -65,12 +69,40 @@ test('0094 D1: 計数を加えても図は同じで、上限を超えた後は�
   assert.equal(searchStats.layouts, layouts);
 });
 
+test('0094 D1: 行の探索の手数を数える', () => {
+  const budget = new LayoutWorkBudget(Infinity);
+  const {rowSearchCalls} = searchStats;
+  layoutCauseBand(band, 0, 0, 1800, widthOf, roles, {...env, work: budget});
+  assert.ok(searchStats.rowSearchCalls > rowSearchCalls);
+  assert.equal(budget.used, 282_145);
+});
+
+test('0094 D1: D12/D13 の試行は矢印数に応じて数える', t => {
+  const {nodes, links, dir} = randomCrts(43)[42]!;
+  const aside = causeTree(nodes, links, {tree: 'crt', dir});
+  const budget = new LayoutWorkBudget(Infinity);
+  const trial = t.mock.method(budget, 'trial');
+  layoutCauseBand(aside, 0, 0, 1800, widthOf, roles, {...env, work: budget});
+  // This tree has 19 arrows and tries moving them aside twice.
+  assert.equal(trial.mock.calls.filter(call => call.arguments[1] === 19).length, 2);
+});
+
+test('0094 D1: A* の歩数を数える', () => {
+  const budget = new LayoutWorkBudget(Infinity);
+  const box = {x: 250, y: 150, w: 100, h: 100};
+  const bounds = {x: 0, y: 0, w: 600, h: 400};
+  const route = budget.trial(() => searchRoute({x: 100, y: 200}, {x: 500, y: 200}, [box], [], bounds, {}, budget));
+  assert.ok(route);
+  assert.equal(budget.used, 193);
+});
+
 test('0094 D2: 簡易の描画は順序と行を探索しない', () => {
   const simplified = {wrap: 'phrase', keepWords: false, work: SIMPLIFIED_LAYOUT} as const;
-  const {laid, rowSearches} = searchStats;
+  const {laid} = searchStats;
+  const {rowSearchCalls} = searchStats;
   const figure = layoutCauseBand(band, 0, 0, 1800, widthOf, roles, simplified);
   assert.equal(searchStats.laid - laid, 0);
-  assert.equal(searchStats.rowSearches - rowSearches, 0);
+  assert.equal(searchStats.rowSearchCalls, rowSearchCalls);
   // Pin the route with the required box detours still enabled.
   assert.equal(createHash('sha256').update(JSON.stringify(figure.edges.map(e => e.points))).digest('hex').slice(0, 16), '4794e6039c562b1c');
 });
@@ -80,6 +112,62 @@ const pptxOptions = {rasterize: () => new Uint8Array([0])};
 const selectOptions = {...pptxOptions, parts: [causeTreePart], bands: {cause: causePptx}};
 const specFigure = randomCrts(2)[1]!;
 const crt = {...emptySpec, title: 'Cause tree', parts: [{type: 'causeTree', dir: 'auto', nodes: specFigure.nodes.map(n => ({...n, label: n.id})), links: specFigure.links}]};
+
+for (const [index, hash] of [[79, '9620b2b4176546c0'], [104, 'e87bb45177e90a12']] as const) {
+  test(`0094 D2: 1920 canvas の簡易描画は base を比較に入れる (CRT #${index})`, async () => {
+    const {nodes, links} = randomCrts(index + 1)[index]!;
+    const spec = {version: 1, title: 't', canvas: {width: 1920, height: 1080, minText: 18}, parts: [{type: 'causeTree', nodes, links}]};
+    const engine = guardedEngine(realEngine());
+    const result = await renderEdgeResult(spec, engine, 6000, (measure, maxHeight, work) =>
+      renderBrowserDiagramWithCore(specToDiagram(spec), {measure, maxHeight}, work), SIMPLIFIED_LAYOUT);
+    assert.ok(result.svg, JSON.stringify(result.issues));
+    assert.equal(createHash('sha256').update(result.svg).digest('hex').slice(0, 16), hash);
+  });
+}
+
+test('0094 D3: PPTX Edge の公開入口は計数器を取る計画関数を公開しない', () => {
+  assert.equal('planFigureWithWork' in pptxEdge, false);
+  assert.equal('planSelectedFigureWithWork' in selectedPptxEdge, false);
+});
+
+for (const selected of [false, true]) {
+  test(`0094 D1/D2: 中断せず上限を超えた単体 PPTX と plan は簡易描画を返す (selective=${selected})`, async t => {
+    const {nodes, links} = specFigure;
+    const spec = {version: 1, title: 't', parts: [{type: 'causeTree', dir: 'auto', nodes, links}]};
+    const engine = realEngine(), guarded = guardedEngine(engine);
+    const draw = (work?: LayoutWork) => selected
+      ? planSelectedFigureWithWork(spec, guarded, selectOptions, undefined, undefined, work)
+      : planFigureWithWork(spec, guarded, {}, undefined, undefined, work);
+    const pptx = () => selected ? renderSelectedPptx(spec, engine, selectOptions) : renderPptxEdge(spec, engine, pptxOptions);
+    const plan = () => selected ? planSelectedFigureEdge(spec, guarded, selectOptions) : planFigureEdge(spec, guarded);
+    const meter = new LayoutWorkBudget(Infinity);
+    const normal = await draw(meter);
+    assert.ok(!('issues' in normal));
+    const limit = meter.used - 1;
+    const short = new LayoutWorkBudget(limit);
+    assert.deepEqual(await draw(short), normal);
+    assert.equal(short.exceeded, true);
+
+    const simple = await draw(SIMPLIFIED_LAYOUT);
+    assert.ok(!('issues' in simple));
+    let requestLimit = meter.used;
+    t.mock.getter(LayoutWorkBudget.prototype, 'exceeded', function (this: LayoutWorkBudget) { return this.used > requestLimit; });
+    assert.deepEqual(await plan(), normal);
+    assert.deepEqual((await pptx()).warnings, []);
+
+    requestLimit = limit;
+    const expectedPptx = await renderPptxEdgeWith(pptxOptions, draw, SIMPLIFIED_LAYOUT);
+    assert.ok(expectedPptx.pptx, JSON.stringify(expectedPptx.issues));
+    assert.deepEqual(expectedPptx.warnings, [layoutBudgetWarning(0)]);
+    const exported = await pptx();
+    assert.deepEqual(exported.warnings, expectedPptx.warnings);
+    assert.deepEqual(exported, expectedPptx);
+    const planned = await plan();
+    assert.ok(!('issues' in planned));
+    assert.deepEqual(planned.findings, [...simple.findings, `[${LAYOUT_BUDGET_RULE}] ${LAYOUT_BUDGET_MESSAGE}`]);
+    assert.deepEqual(planned, {...simple, findings: planned.findings});
+  });
+}
 
 test('0094 D2: 単体 PPTX は警告欄を返す', async () => {
   const result = await renderPptxEdge(emptySpec, realEngine(), pptxOptions);

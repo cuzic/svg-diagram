@@ -182,7 +182,7 @@ export interface LayeredOpts {
    * ADR 0075 (a cause tree's search for the order of the rows): once the sweeps have ordered the rows, search a better order and leave it in `result` (the first call that has no `result` yet; the layout itself is not changed).
    * `andTo` are the AND effects (their links weigh more). Not with `orderOnly`.
    */
-  rowSearch?: {andTo: ReadonlySet<string>; result?: RowSearchResult; budget?: LayoutWorkBudget};
+  rowSearch?: {andTo: ReadonlySet<string>; result?: RowSearchResult; budget?: LayoutWorkBudget; onSearch?: () => void};
   /**
    * ADR 0075: put these rows in place of the sweeps' order. They are taken only when they hold the same nodes and dummies in every layer; `took` says whether this call took them (a call that does not, lays out the sweeps' order).
    * Not with `orderOnly`.
@@ -542,7 +542,10 @@ export function layoutLayered(nodes: LayeredNode[], edges: LayeredEdge[], opts: 
     if (same) { f.forEach((r, l) => rowAt(l).splice(0, rowAt(l).length, ...r)); reindex(); }
   } else if (!opts.orderOnly && opts.rowSearch && !opts.rowSearch.result) {
     const search = opts.rowSearch;
-    const run = () => searchLayerRows(rows, succ, id => must(compIdx.get(id)), search.andTo);
+    const run = () => {
+      search.onSearch?.();
+      return searchLayerRows(rows, succ, id => must(compIdx.get(id)), search.andTo);
+    };
     search.result = search.budget ? search.budget.trial(() => {
       const result = run();
       search.budget?.add(result.moves);

@@ -1,6 +1,6 @@
 # ADR 0094: 描画 1 回の作業量に上限を設ける(原因ツリーの探索と配置し直し)
 
-- 状態: 実装中(2026-12-08。U1 の計数・簡易描画・Edge の入口を PR #562 で実装。Node で較正し、workerd の検証は同 PR のレビューで行う)
+- 状態: 実装中(2026-12-08。U1 の計数・簡易描画・Edge の入口を PR #562 で実装。レビュー第 1 巡で単体 PPTX の plan の所見と回帰テストを追加。Node で較正し、workerd の検証は同 PR のレビューで行う)
 - 日付: 2026-12-07
 - 基点: `origin/main`(b3351ee6。PR #552・#558・#559 を含む)
 - レビュー: `0094-opus-review-round1.md`(取り下げた最初の案へのもの。測定の事実は背景に使った)、`0094-opus-review-round2.md`(途中で打ち切る版へのもの。M1〜M4 はこの版の D1〜D4 で解いた)、`0094-opus-review-round3.md`(M1〜M3 は D1・D4・D6 で解いた)、`0094-opus-review-round4.md`(M1・M2 は D3・D6 で解いた)、`0094-opus-review-round5.md`(収束。Minor と nit は反映した)
@@ -84,7 +84,8 @@ MCP のサーバー(Cloudflare Workers、要求ごとの CPU 時間の上限 5 �
 - どれを簡易の描画で切るかは、U1 で費用を測って見直してよい。ただし、上の「する」を切るのは、正しさに関わらないと示せたときだけにする。
 - 簡易の描画には計数器を掛けない。重さは、要求の大きさ(MCP の予算: 節の数・デッキの枚数)と、上の表の試行の数で決まる。U1 で、受け付ける大きさの範囲での最大を測る(D4・D6)。
 - 簡易の描画にした図は、info `layout-budget-reached` を出す。メッセージは「重い図なので、交差の少ない並びを探さずに描いた。図を分けると探せる」。info なので、デッキの「problem があれば断る」には当たらない。
-- PPTX とデッキの結果は、所見を返さないので、結果の警告(warnings)に同じ文と、簡易の描画にした枚の番号を入れる。MCP の利用者が、デッキが簡易になったことを分かるようにする。単体の図の PPTX の結果(`PptxEdgeResult`、`lib/pptx-edge-core.ts`)には警告の欄が無いので、足す。これは `svg-diagram/pptx/edge` と `svg-diagram/pptx/selective/edge` の公開の型の変更で、MCP は U2 でこれを読む。
+- 単体の `planFigureEdge` と `planSelectedFigureEdge` は、簡易の描画で作った計画の `findings` に同じ文を `[layout-budget-reached] …` の形で足す。
+- PPTX とデッキの出力結果は、所見を返さないので、結果の警告(warnings)に同じ文と、簡易の描画にした枚の番号を入れる。MCP の利用者が、デッキが簡易になったことを分かるようにする。単体の図の PPTX の結果(`PptxEdgeResult`、`lib/pptx-edge-core.ts`)には警告の欄が無いので、足す。これは `svg-diagram/pptx/edge` と `svg-diagram/pptx/selective/edge` の公開の型の変更で、MCP は U2 でこれを読む。
 
 ### D3: 上限を渡すのは edge の入口だけ。既定は上限なし
 

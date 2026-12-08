@@ -1,7 +1,7 @@
 import {validateDeck} from './deck-spec.ts';
 import {renderDeckPptxEdgeWith} from './pptx-deck-edge-core.ts';
 import type {DeckEdgeResult} from './pptx-deck-edge-core.ts';
-import {planFigureWithWork} from './pptx-edge.ts';
+import {planFigureWithWork} from './pptx-edge-plan.ts';
 import type {PptxEdgeOptions} from './pptx-edge-core.ts';
 import type {TextEngine} from './spec-edge-core.ts';
 
