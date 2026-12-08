@@ -32,6 +32,7 @@ export {DEFAULT_LEGEND_LABELS, legendKeys, usedNotation, walkBands} from './lege
 export {edgeStats} from './verify-connect-crossings.ts';
 
 export const RULE_DOCS = {
+  'layout-budget-reached': '重い図なので、交差の少ない並びを探さずに描いた。図を分けると探せる',
   'a11y-text-contrast': 'テキストと背景のコントラスト比が WCAG の 4.5:1 未満',
   'a11y-color-only-emphasis': '色だけで強調した語がある（太字も併用する。色が見えない読者にも伝わるように）',
   'a11y-nontext-contrast': '意味を持つ枠線・線のコントラスト比が 3:1 未満（色以外の手がかりも併用する）',
@@ -268,6 +269,7 @@ export const RULE_LOCATION = {
   'forest-weight-partial': forestRules['forest-weight-partial'].scope,
   'auto-fit-applied': layoutFitRules['auto-fit-applied'].scope,
   'cause-line-scale-dropped': densityRules['cause-line-scale-dropped'].scope,
+  'layout-budget-reached': 'diagram',
   'density-compact-restored': densityRules['density-compact-restored'].scope,
   'density': 'diagram',
   'concentric-label-crossing': concentricRules['concentric-label-crossing'].scope,

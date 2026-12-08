@@ -7,8 +7,8 @@ import {renderBrowserDiagramWithCore} from './legacy-core.ts';
 import {SpecError, layoutIssue, specToDiagram, type SpecIssue} from './spec.ts';
 import {MAX_EDGE_HEIGHT, TextEngineError, guardedEngine, planFindings, type TextEngine} from './spec-edge-core.ts';
 import {planSlide, fontsOf} from './pptx/slide.ts';
-import {packageEntries} from './pptx/package.ts';
-import {noPptx, outlinePptxPictures, zipPackage, type PptxEdgeOptions, type PptxEdgeResult, type FigurePlan} from './pptx-edge-core.ts';
+import {outlinePptxPictures, renderPptxEdgeWith, type PptxEdgeOptions, type PptxEdgeResult, type FigurePlan} from './pptx-edge-core.ts';
+import {LayoutBudgetReached, withEdgeBudget, type LayoutWork} from './layout-work-budget.ts';
 import type {Diagram} from './types/core.ts';
 import {widenDiagram} from './deck-layout.ts';
 import {askTextSize} from './flow-grow.ts';
@@ -18,8 +18,16 @@ export {zipPackage, type PptxEdgeOptions, type PptxEdgeResult, type FigurePlan} 
 
 export {TextEngineError, type TextEngine} from './spec-edge-core.ts';
 
+type FigureOptions = Pick<PptxEdgeOptions, 'font' | 'maxHeight'>;
+
 /** The spec as a slide plan, or the issues that stop it (with their places in the spec). Throws TextEngineError as renderPptxEdge does. */
-export async function planFigureEdge(spec: unknown, engine: TextEngine, opts: {font?: string; maxHeight?: number} = {}, width?: number, textSize?: number): Promise<FigurePlan | {issues: SpecIssue[]}> {
+export async function planFigureEdge(spec: unknown, engine: TextEngine, opts: FigureOptions = {}, width?: number, textSize?: number) {
+  return (await withEdgeBudget(work => planFigureWithWork(spec, engine, opts, width, textSize, work))).result;
+}
+
+/** @internal The deck owns the budget and handles the signal for the entire slide. */
+export async function planFigureWithWork(spec: unknown, engine: TextEngine, opts: FigureOptions, width?: number, textSize?: number, work?: LayoutWork): Promise<FigurePlan | {issues: SpecIssue[]}> {
+  if (work) work.check();
   let d: Diagram;
   try { d = widenDiagram(specToDiagram(spec), width); askTextSize(d.bands, textSize, definitionFor); }
   catch (e) {
@@ -28,9 +36,9 @@ export async function planFigureEdge(spec: unknown, engine: TextEngine, opts: {f
   }
   const maxHeight = opts.maxHeight ?? MAX_EDGE_HEIGHT;
   let r: Awaited<ReturnType<typeof renderBrowserDiagramWithCore>>;
-  try { r = await renderBrowserDiagramWithCore(d, {measure: engine.measure, maxHeight}); }
+  try { r = await renderBrowserDiagramWithCore(d, {measure: engine.measure, maxHeight}, work); }
   catch (e) {
-    if (e instanceof TextEngineError) throw e;
+    if (e instanceof TextEngineError || e instanceof LayoutBudgetReached) throw e;
     return {issues: [layoutIssue(spec, e)]};
   }
   if (r.height > maxHeight) return {issues: [{path: '', message: `the figure is ${r.height}px tall; the limit is ${maxHeight}px`}]};
@@ -47,11 +55,5 @@ export async function planFigureEdge(spec: unknown, engine: TextEngine, opts: {f
  */
 export async function renderPptxEdge(spec: unknown, givenEngine: TextEngine, opts: PptxEdgeOptions): Promise<PptxEdgeResult> {
   const engine = guardedEngine(givenEngine);
-  const pngScale = opts.pngScale ?? 2;
-  if (!(Number.isFinite(pngScale) && pngScale > 0)) throw new Error(`pngScale must be a positive number (got ${String(pngScale)})`);
-  const f = await planFigureEdge(spec, engine, opts);
-  if ('issues' in f) return noPptx(f.issues);
-  const pngs: Uint8Array[] = [];
-  for (const p of f.plan.pictures) pngs.push(await opts.rasterize(p.pngSvg, pngScale));
-  return {pptx: await zipPackage(packageEntries(f.plan, pngs)), issues: [], native: f.native, pictures: f.plan.pictures.length};
+  return renderPptxEdgeWith(opts, work => planFigureWithWork(spec, engine, opts, undefined, undefined, work));
 }

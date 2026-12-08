@@ -10,6 +10,7 @@ import {capped} from './spec-validation.ts';
 import {checkSpecRendering} from './spec-render-checks.ts';
 import {cappedMessages, fieldsHolding, layoutIssue, locateMessage, locateVerdict, messageOf} from './spec-result.ts';
 import type {RenderSpecResult} from './spec-result.ts';
+import {LAYOUT_BUDGET_MESSAGE, LAYOUT_BUDGET_RULE, LayoutBudgetReached, SIMPLIFIED_LAYOUT, withEdgeBudget, type LayoutWork} from './layout-work-budget.ts';
 
 export interface TextEngine {measure: WebMeasurer; textBox: TextBoxFn; font: OutlineFont}
 export const MAX_EDGE_HEIGHT = 6000;
@@ -59,15 +60,26 @@ export function missingIssues(spec: unknown, missing: readonly {char: string}[])
   return capped(issues);
 }
 
-export async function renderEdgeResult(spec: unknown, engine: TextEngine, maxHeight: number, draw: (measure: WebMeasurer, maxHeight: number) => Promise<Pick<WebRender, 'svg' | 'height' | 'width' | 'verdict' | 'xml'>>): Promise<RenderSpecResult> {
+type DrawEdge = (measure: WebMeasurer, maxHeight: number, work?: LayoutWork) => Promise<Pick<WebRender, 'svg' | 'height' | 'width' | 'verdict' | 'xml'>>;
+
+export async function renderEdgeResult(spec: unknown, engine: TextEngine, maxHeight: number, draw: DrawEdge, work?: LayoutWork | null): Promise<RenderSpecResult> {
+  const {result} = await withEdgeBudget(mode => drawEdgeResult(spec, engine, maxHeight, draw, mode), work);
+  return result;
+}
+
+async function drawEdgeResult(spec: unknown, engine: TextEngine, maxHeight: number, draw: DrawEdge, work?: LayoutWork): Promise<RenderSpecResult> {
   let r: Awaited<ReturnType<typeof draw>>;
-  try { r = await draw(engine.measure, maxHeight); }
+  try {
+    r = await draw(engine.measure, maxHeight, work);
+    if (work) work.check();
+  }
   catch (e) {
-    if (e instanceof TextEngineError) throw e;
+    if (e instanceof TextEngineError || e instanceof LayoutBudgetReached) throw e;
     return nothing([layoutIssue(spec, e)]);
   }
   if (r.height > maxHeight) return nothing([{path: '', message: `the figure is ${r.height}px tall; the limit is ${maxHeight}px. Use fewer steps or parts, or shorter text`}]);
   const {problems, findings} = locateVerdict(spec, r.verdict);
+  if (work === SIMPLIFIED_LAYOUT) findings.unshift({path: null, rule: LAYOUT_BUDGET_RULE, severity: 'info', message: LAYOUT_BUDGET_MESSAGE});
   for (const message of r.xml) problems.push({path: locateMessage(spec, message), message, severity: 'problem'});
   if (r.xml.length) return {ok: false, svg: null, width: r.width, height: r.height, issues: [], problems: cappedMessages(problems), findings: cappedMessages(findings)};
   let svg: string;

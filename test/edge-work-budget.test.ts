@@ -1,10 +1,31 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {setImmediate} from 'node:timers/promises';
 import {test} from 'node:test';
 import {causeTree} from '../lib/bands/cause.ts';
-import {LayoutBudgetReached, LayoutWorkBudget} from '../lib/layout-work-budget.ts';
+import {validateDeck} from '../lib/deck-spec.ts';
+import {fitLineScale} from '../lib/layout-cause-fit.ts';
+import {createLayoutWith} from '../lib/layout-core.ts';
+import {LAYOUT_BUDGET_RULE, LayoutBudgetReached, LayoutWorkBudget, SIMPLIFIED_LAYOUT, type LayoutWork} from '../lib/layout-work-budget.ts';
+import {renderBrowserDiagramWithCore} from '../lib/legacy-core.ts';
+import {renderDeckPptxEdge} from '../lib/pptx-deck-edge.ts';
+import {renderDeckPptxEdgeWith} from '../lib/pptx-deck-edge-core.ts';
+import {renderDeckPptxEdge as renderSelectedDeck} from '../lib/pptx-deck-selective-edge.ts';
+import {layoutBudgetWarning, renderPptxEdgeWith} from '../lib/pptx-edge-core.ts';
+import {planFigureEdge, planFigureWithWork, renderPptxEdge} from '../lib/pptx-edge.ts';
+import {planSelectedFigureWithWork, renderPptxEdge as renderSelectedPptx} from '../lib/pptx-selective-edge.ts';
+import {causePptx} from '../lib/pptx/cause-band.ts';
+import {guardedEngine, renderEdgeResult} from '../lib/spec-edge-core.ts';
+import {renderSpecEdge} from '../lib/spec-edge.ts';
+import {causeTreePart} from '../lib/spec-parts/selective/cause-tree.ts';
+import {prepareVerifiedSpecRender} from '../lib/spec-selective.ts';
+import {renderSpecEdge as renderSelectedSpec} from '../lib/spec-selective-edge.ts';
+import {partCatalog, specToDiagram} from '../lib/spec.ts';
 import {layoutCauseBand, searchStats} from '../lib/toc.ts';
 import type {Roles} from '../lib/types/core.ts';
 import {randomCrts} from './helpers/random-crt.ts';
+import {realEngine} from './helpers/text-engine.ts';
+import {unzipEntry} from './helpers/pptx/unzip.ts';
 
 const figure = randomCrts(102)[101]!;
 const band = causeTree(figure.nodes, figure.links, {tree: 'crt', dir: figure.dir});
@@ -45,9 +66,241 @@ test('0094 D1: 計数を加えても図は同じで、上限を超えた後は�
 });
 
 test('0094 D2: 簡易の描画は順序と行を探索しない', () => {
-  const simplified = {wrap: 'phrase', keepWords: false, work: 'simplified'} as const;
+  const simplified = {wrap: 'phrase', keepWords: false, work: SIMPLIFIED_LAYOUT} as const;
   const {laid, rowSearches} = searchStats;
-  layoutCauseBand(band, 0, 0, 1800, widthOf, roles, simplified);
+  const figure = layoutCauseBand(band, 0, 0, 1800, widthOf, roles, simplified);
   assert.equal(searchStats.laid - laid, 0);
   assert.equal(searchStats.rowSearches - rowSearches, 0);
+  // Pin the route with the required box detours still enabled.
+  assert.equal(createHash('sha256').update(JSON.stringify(figure.edges.map(e => e.points))).digest('hex').slice(0, 16), '4794e6039c562b1c');
+});
+
+const emptySpec = {version: 1, title: 'Table', parts: [partCatalog().find(p => p.type === 'table')?.example]};
+const pptxOptions = {rasterize: () => new Uint8Array([0])};
+const selectOptions = {...pptxOptions, parts: [causeTreePart], bands: {cause: causePptx}};
+const specFigure = randomCrts(2)[1]!;
+const crt = {...emptySpec, title: 'Cause tree', parts: [{type: 'causeTree', dir: 'auto', nodes: specFigure.nodes.map(n => ({...n, label: n.id})), links: specFigure.links}]};
+
+test('0094 D2: 単体 PPTX は警告欄を返す', async () => {
+  const result = await renderPptxEdge(emptySpec, realEngine(), pptxOptions);
+  assert.ok(result.pptx, JSON.stringify(result.issues));
+  assert.deepEqual(result.warnings, []);
+});
+
+test('0094 D3: デッキは合図が issues に変わっても枚を巻き戻す', async () => {
+  const engine = realEngine();
+  const planned = await planFigureEdge(emptySpec, engine);
+  assert.ok(!('issues' in planned));
+  const slides = ['first', 'second', 'third'].map(title => ({title, figure: {...emptySpec, title}}));
+  const calls: string[] = [];
+  const result = await renderDeckPptxEdgeWith({fit: 'width', slides}, engine, pptxOptions, {
+    validate: () => [],
+    async plan(spec, _engine, _width, _size, work?: LayoutWork) {
+      const {title} = spec as {title: string};
+      calls.push(`${title}:${work === SIMPLIFIED_LAYOUT ? 'simple' : 'normal'}`);
+      if (title === 'second' && work !== SIMPLIFIED_LAYOUT) {
+        assert.ok(work);
+        assert.throws(() => work.trial(() => {}, 1e12), LayoutBudgetReached);
+        return {issues: [{path: '', message: 'abandoned plan'}]};
+      }
+      return planned;
+    },
+  });
+  assert.ok(result.pptx, JSON.stringify(result.issues));
+  assert.deepEqual(calls, ['first:normal', 'second:normal', 'second:simple', 'third:simple']);
+  const warning = result.warnings.find(w => w.path === 'slides[1]');
+  assert.deepEqual(warning, layoutBudgetWarning(1, 2));
+  assert.match(warning?.message ?? '', /交差の少ない並び.*2〜3 枚目/);
+});
+
+test('0094 D1: 配置し直しと bunsetsu-soft の catch は中断を投げ直す', () => {
+  const exhausted = new LayoutWorkBudget(0);
+  const data = specToDiagram({...emptySpec, canvas: {width: 1280, height: 360}});
+  const trials: number[] = [];
+  assert.throws(() => fitLineScale(data, lines => {
+    trials.push(lines.drop);
+    if (lines.exchange) {
+      lines.taller = true;
+      return {contentHeight: 400};
+    }
+    exhausted.trial(() => {});
+    return {contentHeight: 350};
+  }), LayoutBudgetReached);
+  assert.deepEqual(trials, [0, 0]);
+  assert.equal(fitLineScale(data, lines => {
+    if (lines.exchange) { lines.taller = true; return {contentHeight: 400}; }
+    assert.equal(lines.drop, 0);
+    return {contentHeight: 350};
+  }).contentHeight, 350);
+
+  let attempts = 0;
+  const unexpected = (): never => { throw new Error('layout ran past the interruption'); };
+  const layout = createLayoutWith({
+    fitLineScale() { attempts++; exhausted.check(); return unexpected(); },
+    resolveConnect: unexpected, resolve: unexpected, childrenOf: unexpected, hasChildrenHandler: unexpected,
+    stackWidthOf: unexpected, scopesOf: unexpected, buildInventory: unexpected,
+  });
+  assert.throws(() => layout({...data, wrap: 'bunsetsu-soft'}, roles, widthOf, undefined, exhausted), LayoutBudgetReached);
+  assert.equal(attempts, 1);
+});
+
+test('0094 D1: PPTX の両方の計画処理は上限を超えた後に検証を始めない', async () => {
+  const engine = realEngine(), exhausted = new LayoutWorkBudget(0);
+  assert.throws(() => exhausted.trial(() => {}), LayoutBudgetReached);
+  await assert.rejects(planFigureWithWork({}, engine, {}, undefined, undefined, exhausted), LayoutBudgetReached);
+  await assert.rejects(planSelectedFigureWithWork({}, engine, selectOptions, undefined, undefined, exhausted), LayoutBudgetReached);
+});
+
+for (const path of ['fill', 'auto columns', 'document width']) {
+  test(`0094 D3: ${path} の途中で生じた issues と警告を捨てる`, async () => {
+    const engine = realEngine();
+    const planned = await planFigureEdge(emptySpec, engine);
+    assert.ok(!('issues' in planned));
+    const figure = {...emptySpec, title: 'stop'};
+    const slide = path === 'fill' ? {figure} : {columns: [{figure: emptySpec}, {figure}]};
+    const input = {fit: path === 'document width' ? 'width' : 'fill', slides: [slide]};
+    const failure = {issues: [{path: '', message: 'abandoned attempt'}]};
+    const services: Parameters<typeof renderDeckPptxEdgeWith>[3] = {
+      validate: validateDeck,
+      async plan(spec, _engine, _width, _size, work) {
+        if (!work) return planned;
+        const {title, width} = spec as typeof emptySpec & {width?: number};
+        if (title === 'stop') {
+          if (!work.exceeded) assert.throws(() => work.trial(() => {}), LayoutBudgetReached);
+          return failure;
+        }
+        return path === 'document width' && width !== undefined ? failure : planned;
+      },
+    };
+    const render = (work: LayoutWork) => renderDeckPptxEdgeWith(input, engine, pptxOptions, services, work);
+    const result = await render(new LayoutWorkBudget(0));
+    assert.ok(result.pptx, JSON.stringify(result.issues));
+    assert.deepEqual(result, await render(SIMPLIFIED_LAYOUT));
+    assert.ok(result.warnings.every(w => !w.message.includes('abandoned attempt')));
+  });
+}
+
+test('0094 D3: 並行の列すべての終了を待ってから枚を描き直す', async () => {
+  const engine = realEngine();
+  const planned = await planFigureEdge(emptySpec, engine);
+  assert.ok(!('issues' in planned));
+  const cycle = {version: 1, title: 'Cycle', parts: [partCatalog().find(p => p.type === 'cycle')?.example]};
+  const input = {slides: [{columns: [{figure: cycle}, {figure: {...cycle, title: 'Second'}}]}]};
+  const failure = new Error('second column failed');
+  for (const fail of [false, true]) {
+    let completed = false;
+    const result = renderDeckPptxEdgeWith(input, engine, pptxOptions, {
+      validate: validateDeck,
+      async plan(spec, _engine, _width, size, work) {
+        if (!work) { assert.equal(completed, true); return planned; }
+        if (size === undefined) return planned;
+        if ((spec as typeof cycle).title === 'Cycle') work.trial(() => {});
+        await setImmediate();
+        completed = true;
+        if (fail) throw failure;
+        return planned;
+      },
+    }, new LayoutWorkBudget(0));
+    if (fail) await assert.rejects(result, failure);
+    else assert.deepEqual((await result).issues, []);
+    assert.equal(completed, true);
+  }
+});
+
+for (const selected of [false, true]) {
+  test(`0094 D5: SVG の境目と同じ isolate での簡易描画 (selective=${selected})`, async () => {
+    const engine = guardedEngine(realEngine());
+    const draw = selected ? prepareVerifiedSpecRender(crt, selectOptions)
+      : (measure: typeof engine.measure, maxHeight: number, work?: LayoutWork) => renderBrowserDiagramWithCore(specToDiagram(crt), {measure, maxHeight}, work);
+    const render = (work: LayoutWork | null) => renderEdgeResult(crt, engine, 6000, draw, work);
+    const meter = new LayoutWorkBudget(Infinity);
+    const normal = await render(null);
+    assert.ok(normal.svg);
+    assert.deepEqual(await render(meter), normal);
+    assert.ok(meter.used > 0);
+    assert.deepEqual(await render(new LayoutWorkBudget(meter.used)), normal);
+    const simplified = await render(SIMPLIFIED_LAYOUT);
+    assert.ok(simplified.svg);
+    const finding = simplified.findings.find(f => f.rule === LAYOUT_BUDGET_RULE);
+    assert.equal(finding?.severity, 'info');
+    assert.equal(finding?.path, null);
+    assert.ok(simplified.problems.length <= normal.problems.length);
+    assert.deepEqual(await render(new LayoutWorkBudget(meter.used - 1)), simplified);
+    await renderSpecEdge(emptySpec, engine);
+    assert.deepEqual(await render(new LayoutWorkBudget(meter.used - 1)), simplified);
+  });
+
+  test(`0094 D3: PPTX とデッキは SVG と同じ境目を守る (selective=${selected})`, async () => {
+    const engine = realEngine(), guarded = guardedEngine(engine);
+    const plan: Parameters<typeof renderDeckPptxEdgeWith>[3]['plan'] = (spec, text, width, size, work) => selected
+      ? planSelectedFigureWithWork(spec, text, selectOptions, width, size, work)
+      : planFigureWithWork(spec, text, {}, width, size, work);
+    const single = (work: LayoutWork | null) => renderPptxEdgeWith(pptxOptions, w => plan(crt, guarded, undefined, undefined, w), work);
+    const input = {fit: 'width', slides: [{figure: crt}, {figure: crt}, {figure: crt}]};
+    const deck = (work: LayoutWork | null) => renderDeckPptxEdgeWith(input, engine, pptxOptions, {validate: validateDeck, plan}, work);
+    const meter = new LayoutWorkBudget(Infinity);
+    const standard = await single(meter);
+    assert.ok(standard.pptx);
+    assert.ok(meter.used > 0);
+    assert.deepEqual(standard, await single(null));
+    assert.deepEqual(standard, await single(new LayoutWorkBudget(meter.used)));
+    const short = await single(new LayoutWorkBudget(meter.used - 1));
+    assert.ok(short.pptx);
+    assert.deepEqual(short, await single(SIMPLIFIED_LAYOUT));
+    assert.match(short.warnings[0]?.message ?? '', /交差の少ない並び.*1 枚目/);
+
+    const request = new LayoutWorkBudget(Infinity);
+    const standardDeck = await deck(request);
+    assert.ok(standardDeck.pptx, JSON.stringify(standardDeck.issues));
+    assert.equal(request.used, meter.used * 3);
+    assert.deepEqual(standardDeck, await deck(null));
+    assert.deepEqual(standardDeck, await deck(new LayoutWorkBudget(request.used)));
+    const late = await deck(new LayoutWorkBudget(request.used - 1));
+    assert.ok(late.pptx);
+    for (const i of [1, 2]) {
+      const file = `ppt/slides/slide${i}.xml`;
+      assert.deepEqual(unzipEntry(Buffer.from(late.pptx), file), unzipEntry(Buffer.from(standardDeck.pptx), file));
+    }
+    assert.match(late.warnings.find(w => w.path === 'slides[2]')?.message ?? '', /交差の少ない並び.*3 枚目/);
+    assert.deepEqual(await deck(new LayoutWorkBudget(0)), await deck(SIMPLIFIED_LAYOUT));
+  });
+
+  test(`0094 D3: 全公開入口が要求ごとに計数する (selective=${selected})`, async () => {
+    const engine = realEngine();
+    const part = crt.parts[0]!;
+    const rename = (id: string) => `other-${id}`;
+    const other = {...part, nodes: part.nodes.map(n => ({...n, id: rename(n.id)})), links: part.links.map(({from, to}) => ({from: typeof from === 'string' ? rename(from) : from.map(rename), to: rename(to)}))};
+    const heavy = {...crt, parts: [part, other]};
+    const svg = () => selected ? renderSelectedSpec(heavy, engine, selectOptions) : renderSpecEdge(heavy, engine);
+    const pptx = () => selected ? renderSelectedPptx(heavy, engine, selectOptions) : renderPptxEdge(heavy, engine, pptxOptions);
+    const deck = () => {
+      const input = {fit: 'width', slides: Array.from({length: 4}, () => ({figure: heavy}))};
+      return selected ? renderSelectedDeck(input, engine, selectOptions) : renderDeckPptxEdge(input, engine, pptxOptions);
+    };
+    assert.ok((await svg()).findings.some(f => f.rule === LAYOUT_BUDGET_RULE));
+    assert.ok((await pptx()).warnings.some(f => f.message.includes('交差の少ない並び')));
+    const exported = await deck();
+    assert.ok(exported.warnings.some(f => f.message.includes('交差の少ない並び')));
+    assert.deepEqual(await deck(), exported);
+    const light = {...crt, parts: [{...part, nodes: part.nodes.slice(0, 1), links: []}]};
+    const clean = selected ? await renderSelectedSpec(light, engine, selectOptions) : await renderSpecEdge(light, engine);
+    assert.ok(clean.svg);
+    assert.equal(clean.findings.some(f => f.rule === LAYOUT_BUDGET_RULE), false);
+  });
+}
+
+test('0094 D1: 状態遷移図・PDPC・関連図は数えず、なぜなぜ分析は数える', async () => {
+  const engine = guardedEngine(realEngine());
+  for (const type of ['stateDiagram', 'pdpc', 'relationDiagram', 'whyWhyTree']) {
+    const spec = {...emptySpec, parts: [partCatalog().find(p => p.type === type)?.example]};
+    const diagram = specToDiagram(spec);
+    const meter = new LayoutWorkBudget(Infinity);
+    const normal = await renderBrowserDiagramWithCore(diagram, {measure: engine.measure}, meter);
+    assert.equal(meter.used > 0, type === 'whyWhyTree', type);
+    if (type !== 'whyWhyTree') {
+      const simple = await renderBrowserDiagramWithCore(diagram, {measure: engine.measure}, SIMPLIFIED_LAYOUT);
+      assert.equal(simple.svg, normal.svg, type);
+      assert.deepEqual(simple.verdict, normal.verdict, type);
+    }
+  }
 });

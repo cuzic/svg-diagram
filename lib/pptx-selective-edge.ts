@@ -1,10 +1,10 @@
 import {guardedEngine, MAX_EDGE_HEIGHT, planFindings, TextEngineError, type TextEngine} from './spec-edge-core.ts';
-import {noPptx, outlinePptxPictures, zipPackage, type PptxEdgeOptions, type PptxEdgeResult, type FigurePlan} from './pptx-edge-core.ts';
+import {outlinePptxPictures, renderPptxEdgeWith, type PptxEdgeOptions, type PptxEdgeResult, type FigurePlan} from './pptx-edge-core.ts';
+import {LayoutBudgetReached, withEdgeBudget, type LayoutWork} from './layout-work-budget.ts';
 import {growParts} from './flow-grow.ts';
 import {prepareSpecLayout, SpecError} from './spec-selective.ts';
 import type {SpecIssue} from './spec-kit.ts';
 import {layoutIssue} from './spec-result.ts';
-import {packageEntries} from './pptx/package.ts';
 import {planPreparedPptx, type SelectiveSlideOptions} from './pptx/selective.ts';
 
 export {TextEngineError, type TextEngine} from './spec-edge-core.ts';
@@ -13,13 +13,19 @@ export type SelectedFigureOptions = Parameters<typeof prepareSpecLayout>[1] & Se
 type Options = SelectedFigureOptions & PptxEdgeOptions;
 
 /** `width`: the deck's layout width past the spec's 940 (a wide slide room, B6); not an option, so a caller's or a figure's own width is never overridden. */
-export async function planSelectedFigureEdge(spec: unknown, engine: TextEngine, opts: SelectedFigureOptions, wide?: number, textSize?: number): Promise<FigurePlan | {issues: SpecIssue[]}> {
+export async function planSelectedFigureEdge(spec: unknown, engine: TextEngine, opts: SelectedFigureOptions, wide?: number, textSize?: number) {
+  return (await withEdgeBudget(work => planSelectedFigureWithWork(spec, engine, opts, wide, textSize, work))).result;
+}
+
+/** @internal The deck owns the budget and handles the signal for the entire slide. */
+export async function planSelectedFigureWithWork(spec: unknown, engine: TextEngine, opts: SelectedFigureOptions, wide?: number, textSize?: number, work?: LayoutWork): Promise<FigurePlan | {issues: SpecIssue[]}> {
+  if (work) work.check();
   const maxHeight = opts.maxHeight ?? MAX_EDGE_HEIGHT;
   let prepared: Awaited<ReturnType<ReturnType<typeof prepareSpecLayout>>>;
-  try { prepared = await prepareSpecLayout(spec, textSize === undefined ? opts : {...opts, parts: growParts(opts.parts, textSize)}, wide)(engine.measure, maxHeight); }
+  try { prepared = await prepareSpecLayout(spec, textSize === undefined ? opts : {...opts, parts: growParts(opts.parts, textSize)}, wide)(engine.measure, maxHeight, work); }
   catch (error) {
     if (error instanceof SpecError) return {issues: [...error.issues]};
-    if (error instanceof TextEngineError) throw error;
+    if (error instanceof TextEngineError || error instanceof LayoutBudgetReached) throw error;
     return {issues: [layoutIssue(spec, error)]};
   }
   if (prepared.placed.canvasHeight > maxHeight) {
@@ -35,12 +41,5 @@ export async function planSelectedFigureEdge(spec: unknown, engine: TextEngine, 
 /** Draw a spec using only the selected parts and PPTX adapters in a portable runtime. */
 export async function renderPptxEdge(spec: unknown, givenEngine: TextEngine, opts: Options): Promise<PptxEdgeResult> {
   const engine = guardedEngine(givenEngine);
-  const pngScale = opts.pngScale ?? 2;
-  if (!(Number.isFinite(pngScale) && pngScale > 0)) throw new Error(`pngScale must be a positive number (got ${String(pngScale)})`);
-  const figure = await planSelectedFigureEdge(spec, engine, opts);
-  if ('issues' in figure) return noPptx(figure.issues);
-  const {plan, native} = figure;
-  const pngs: Uint8Array[] = [];
-  for (const picture of plan.pictures) pngs.push(await opts.rasterize(picture.pngSvg, pngScale));
-  return {pptx: await zipPackage(packageEntries(plan, pngs)), issues: [], native, pictures: plan.pictures.length};
+  return renderPptxEdgeWith(opts, work => planSelectedFigureWithWork(spec, engine, opts, undefined, undefined, work));
 }
