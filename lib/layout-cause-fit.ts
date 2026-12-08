@@ -1,6 +1,6 @@
 import type {LayoutCtx} from './layout-ctx.ts';
 import type {DiagramData} from './types/core.ts';
-import {LayoutBudgetReached} from './layout-work-budget.ts';
+import {LayoutBudgetReached, type LayoutWork} from './layout-work-budget.ts';
 
 /**
  * ADR 0070 D7 (U5): on a canvas, the cause bands' lines scale with the text and make the figure taller. When that is what pushes the whole figure (the bands above and below
@@ -9,7 +9,7 @@ import {LayoutBudgetReached} from './layout-work-budget.ts';
  * orders unless it exceeds the caller's hard height limit (U7). In that case take the first retry within the limit, if any.
  * A dropped band is `lineScaleDropped` (the `cause-line-scale-dropped` finding).
  */
-export function fitLineScale<T extends {contentHeight?: number}>(data: DiagramData, layout: (lines: LayoutCtx['lines']) => T, maxHeight = Infinity): T {
+export function fitLineScale<T extends {contentHeight?: number}>(data: DiagramData, layout: (lines: LayoutCtx['lines']) => T, maxHeight = Infinity, work?: LayoutWork): T {
   const first = {seen: 0, drop: 0, exchange: true, taller: false}, out = layout(first);
   if (!data.canvas || out.contentHeight === undefined || out.contentHeight <= data.canvas.height) return out;
   // ADR 0073 D1 (g): when a band took a taller order (they cross less), the figure that overflows is laid out again without that, with the scaled lines, before any line scale is dropped
@@ -17,7 +17,7 @@ export function fitLineScale<T extends {contentHeight?: number}>(data: DiagramDa
   // If nothing fits, the figure is the first one laid without taller orders (the one main keeps), not the taller one.
   let fallback = out;
   let withinLimit: T | undefined;
-  for (let drop = first.taller ? 0 : 1; drop <= first.seen; drop++) {
+  for (let drop = work?.simplified ? first.seen || 1 : first.taller ? 0 : 1; drop <= first.seen; drop++) {
     let again: T;
     try { again = layout({seen: 0, drop, exchange: false, taller: false}); } catch (e) {
       if (e instanceof LayoutBudgetReached) throw e;

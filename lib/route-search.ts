@@ -131,6 +131,7 @@ export function searchRoute(start: P, end: P, boxes: readonly Rect[], others: re
       const dir = must(DIRS[nd]), ni = i + dir[0], nj = j + dir[1];
       if (ni < 0 || nj < 0 || ni >= nx || nj >= ny) continue;
       if (++steps > BUDGET) { over = true; break; } // over the budget: the way found so far (not proved the best), or none
+      if (budget && steps % 256 === 0) budget.add(256 * 4);
       if (blockedPt[nj * nx + ni] || stepBlocked(i, j, nd)) continue;
       const ck = key(i, j, nd);
       let sc = must(cached[ck]);
@@ -140,7 +141,7 @@ export function searchRoute(start: P, end: P, boxes: readonly Rect[], others: re
     }
     if (over) break;
   }
-  budget?.add(steps * 4);
+  budget?.add((Math.min(steps, BUDGET) % 256) * 4);
   if (goal < 0) return undefined;
   const pts: P[] = [];
   for (let k = goal; k >= 0; k = prev[k] ?? -1) { const cell = (k - (k % 4)) / 4, i = cell % nx; pts.push({x: must(X[i]), y: must(Y[(cell - i) / nx])}); }

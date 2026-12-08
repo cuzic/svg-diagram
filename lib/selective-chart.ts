@@ -21,8 +21,8 @@ export function measureChart(data: ChartBand, {atoms, roles}: MeasureEnv, texts:
   for (const [text, weight] of texts) atoms(text, size, weight);
 }
 
-export function layoutSelectiveChart(data: ChartBand, {x, y, w, widthOf, roles, wrap, geometryScale = 1}: PublicEnv, layout: (g: ChartGeom) => LaidOutChartPart) {
-  const placed = placeChart(data, x, snapGrid(y), w, widthOf, roles, wrap, geometryScale, layout);
+export function layoutSelectiveChart(data: ChartBand, {x, y, w, widthOf, roles, wrap, budget, geometryScale = 1}: PublicEnv, layout: (g: ChartGeom) => LaidOutChartPart) {
+  const placed = placeChart(data, x, snapGrid(y), w, widthOf, roles, wrap, geometryScale, geom => layout({...geom, budget}));
   const scope = scopeOf(data);
   const laid = scope ? {...placed, scope} : placed;
   return {laid, h: laid.h, anchors: laid.anchors};

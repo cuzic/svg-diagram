@@ -288,7 +288,7 @@ try {
       import {renderInBrowser} from 'svg-diagram/browser';
       export const draw = () => renderInBrowser(specToDiagram(${edgeTable}), {measure: ${measure}});
     `, include: 'lib/spec.js', exclude: ['emit-html.js', 'math-tex.js'],
-    budget: {esbuild: 1326000, Vite: 1659437}, check: reviewDrawing},
+    budget: {esbuild: 1326000, Vite: 1660700}, check: reviewDrawing},
     {name: './spec/edge', source: `
       import {renderSpecEdge} from 'svg-diagram/spec/edge';
       ${edgeEngine}

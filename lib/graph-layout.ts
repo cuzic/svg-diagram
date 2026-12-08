@@ -152,6 +152,7 @@ export function layoutBalanced(root: TreeNode, opts: Omit<TreeOpts, 'dir'> & {si
 export interface LayeredNode {id: string; size: Size}
 export interface LayeredEdge {from: string; to: string}
 export interface LayeredOpts {
+  budget?: LayoutWorkBudget | undefined;
   dir?: Dir; gap?: number; levelGap?: number; /** crossing-reduction sweeps (default 4) */ sweeps?: number;
   /** @internal The gap needed by the first placement. Reuse its rows and across-axis positions when it changes. */
   regap?: (lay: LayeredLayout) => number;
@@ -362,6 +363,7 @@ export function orderCrossings(nodes: LayeredNode[], edges: LayeredEdge[], opts:
  * dummy slot per layer so it does not run over the nodes in between. `start` ids (the entry states) are pinned to layer 0.
  */
 export function layoutLayered(nodes: LayeredNode[], edges: LayeredEdge[], opts: LayeredOpts & {start?: string[]; back?: readonly number[]} = {}): LayeredLayout {
+  opts.budget?.place(nodes.length, edges.length);
   const dir = opts.dir ?? 'right', gap = opts.gap ?? GAP, levelGap = opts.levelGap ?? LEVEL_GAP * 1.5, sweeps = opts.sweeps ?? 4;
   const ids = new Set<string>();
   for (const n of nodes) dupCheck(ids, n.id);

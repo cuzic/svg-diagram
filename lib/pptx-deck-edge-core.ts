@@ -6,7 +6,7 @@ import type {SpecIssue} from './spec-kit.ts';
 import {autoColumns, columnFallbackWarning, columnFigurePath, columnSpec, figurePath, figureProblemMessages, fitOf, sharedColumns, withCalloutObjects, type DeckSpec} from './deck-spec-core.ts';
 import {DOC_LAYOUT_WIDTH, chooseColumns, columnWidths, figureRooms, fillSearch, maxScale, ruleIds, type FigureFit} from './deck-layout.ts';
 import {growFigure} from './deck-grow.ts';
-import {EDGE_WORK_BUDGET, LayoutBudgetReached, LayoutWorkBudget, SIMPLIFIED_LAYOUT, type LayoutWork} from './layout-work-budget.ts';
+import {edgeBudget, LAYOUT_SLIDE_WORK, LayoutBudgetReached, LayoutTooHeavy, layoutTooHeavyIssue, type LayoutWork} from './layout-work-budget.ts';
 import {guardedEngine, type TextEngine} from './spec-edge-core.ts';
 import {layoutBudgetWarning, zipPackage, type FigurePlan, type PptxEdgeOptions} from './pptx-edge-core.ts';
 import {figurePartTypes, deckEntries, minTextPt, placeShapes, planDeckSlide, slideIssues, type DeckFigure, type PlannedSlide, type TextWidth} from './pptx/deck.ts';
@@ -44,7 +44,7 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
   /** `width`: a layout width past the spec's own 940 (a wide room, B6). */
   /** `textSize`: larger labels asked of the parts that can use them (the second drawing, ADR 0085 D2). */
   plan(spec: unknown, engine: TextEngine, width?: number, textSize?: number, work?: LayoutWork): Promise<FigurePlan | {issues: SpecIssue[]}>;
-}, mode: LayoutWork | null = new LayoutWorkBudget(EDGE_WORK_BUDGET)): Promise<DeckEdgeResult> {
+}, mode: LayoutWork | null = edgeBudget()): Promise<DeckEdgeResult> {
   const pngScale = opts.pngScale ?? 2;
   if (!(Number.isFinite(pngScale) && pngScale > 0)) throw new Error(`pngScale must be a positive number (got ${String(pngScale)})`);
   const invalid = services.validate(input);
@@ -53,8 +53,8 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
   const issues: SpecIssue[] = [];
   /** A figure planned as PowerPoint shapes: slide i's own, or its column j's (ADR 0058). */
   const fallbacks: SpecIssue[] = [];
-  let work = mode ?? undefined;
-  let simplifiedFrom = work === SIMPLIFIED_LAYOUT ? 0 : undefined;
+  const work = mode ?? undefined;
+  let simplifiedFrom = work?.simplified ? 0 : undefined;
   const draw = (spec: unknown, at?: number, size?: number) => services.plan(spec, engine, at, size, work);
   const width: TextWidth = (text, size, bold) => engine.textBox(text, 'sans', size, bold ? 700 : 400).w;
   /** ADR 0085 D2: `f` (laid out at layout width `at`, or the spec's own) planned again with larger labels when that comes out larger on the slide. */
@@ -120,7 +120,16 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
       figures.push(undefined);
       // ADR 0085 D2: each column's figure planned again with larger labels where its room (now the shares are chosen) makes that worthwhile
       const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
-      const grownColumns = await Promise.allSettled(chosen.figures.map((f, j) => f ? grownPlan(columns[j]?.figure, f.value, room.columns[j] ?? null, maxScale(fit), f.value.width) : undefined));
+      // A shared counter and line-scale state must see the columns in deck order, even with an asynchronous text engine.
+      let previous = Promise.resolve();
+      const grownColumns = await Promise.allSettled(chosen.figures.map((f, j) => {
+        if (!f) return;
+        const grow = () => grownPlan(columns[j]?.figure, f.value, room.columns[j] ?? null, maxScale(fit), f.value.width);
+        if (!work) return grow();
+        const next = previous.then(grow);
+        previous = next.then(() => {}, () => {});
+        return next;
+      }));
       // Finish all columns before changing the shared mode. An engine failure still takes precedence over the budget signal.
       const failure = grownColumns.find(r => r.status === 'rejected' && !(r.reason instanceof LayoutBudgetReached));
       if (failure?.status === 'rejected') throw failure.reason;
@@ -141,19 +150,27 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
     shares.push(undefined);
   };
   const lists = [issues, fallbacks, figures, columnFigures, shares];
-  for (const [i, slide] of deck.slides.entries()) {
-    if (!work) { await drawSlide(i, slide); continue; }
-    const snapshot = lists.map(list => [list, list.length] as const);
-    try { await drawSlide(i, slide); }
-    catch (error) {
-      if (!(error instanceof LayoutBudgetReached) || !work.exceeded) throw error;
+  try {
+    for (const [i, slide] of deck.slides.entries()) {
+      if (!work) { await drawSlide(i, slide); continue; }
+      work.beginFigure(0);
+      work.add(LAYOUT_SLIDE_WORK);
+      const snapshot = lists.map(list => [list, list.length] as const);
+      try { await drawSlide(i, slide); }
+      catch (error) {
+        if (error instanceof LayoutTooHeavy || !(error instanceof LayoutBudgetReached) || !work.exceeded) throw error;
+      }
+      if (!work.simplified && work.exceeded && !work.tooHeavy) {
+        for (const [list, length] of snapshot) list.length = length;
+        simplifiedFrom = i;
+        work.simplified = true;
+        await drawSlide(i, slide);
+      }
+      work.check();
     }
-    if (work.exceeded) {
-      for (const [list, length] of snapshot) list.length = length;
-      simplifiedFrom = i;
-      work = SIMPLIFIED_LAYOUT;
-      await drawSlide(i, slide);
-    }
+  } catch (error) {
+    if (!(error instanceof LayoutTooHeavy) && !(work && work.tooHeavy)) throw error;
+    return none([layoutTooHeavyIssue()]);
   }
   const budgetWarnings = simplifiedFrom === undefined ? [] : [layoutBudgetWarning(simplifiedFrom, deck.slides.length - 1)];
   if (issues.length) return none(issues, budgetWarnings);
