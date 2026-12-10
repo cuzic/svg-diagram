@@ -20,9 +20,11 @@ function resvgMarkers(svg: string): string {
 
 /** The picture of a band and the rectangle it covers on the slide. */
 export function bandPicture(ld: LaidOutDiagram, band: LaidOutBand, index: number, emit: (figure: LaidOutDiagram) => string): {picture: Picture; rect: Rect} {
-  const bottom = band.type === 'grid' ? Math.max(band.y, ...band.children.map(child => child.y + child.h)) : band.y + band.h;
-  const x = Math.max(0, band.x - INK_PAD), y = Math.max(0, band.y - INK_PAD);
-  const w = Math.min(ld.width, band.x + band.w + INK_PAD) - x, bh = Math.min(ld.canvasHeight, bottom + INK_PAD) - y;
+  // a picture with its notes' column beside it covers its outer box
+  const box: {x: number; y: number; w: number} = band.type === 'image' && band.outer ? band.outer : band;
+  const bottom = band.type === 'grid' ? Math.max(band.y, ...band.children.map(child => child.y + child.h)) : band.type === 'image' && band.outer ? band.outer.y + band.outer.h : band.y + band.h;
+  const x = Math.max(0, box.x - INK_PAD), y = Math.max(0, box.y - INK_PAD);
+  const w = Math.min(ld.width, box.x + box.w + INK_PAD) - x, bh = Math.min(ld.canvasHeight, bottom + INK_PAD) - y;
   // drawn light: the slide recolours its shapes and pictures together (slide.ts), so a dark figure is not recoloured twice
   // with parts: the converter groups the shapes of one part (ADR 0054); a picture draws the same with or without the attributes
   let svg = emit({...ld, transparent: true, laidOut: [band], connects: []});

@@ -42,7 +42,7 @@ export function image(src: string | URL, opts: ImageOpts = {}): ImageBand {
   oneOf(opts.notes, ['over', 'right', 'left'], 'notes');
   if (opts.notesWidth !== undefined && !(opts.notesWidth >= 80 && Number.isFinite(opts.notesWidth))) throw new Error(`image(): notesWidth must be a number >= 80 (got ${opts.notesWidth})`);
   if (opts.notesWidth !== undefined && opts.notes !== 'right' && opts.notes !== 'left') throw new Error("image(): notesWidth is the width of the notes' column — give notes: 'right' or 'left' too");
-  if (opts.scale !== undefined && !(opts.scale > 0 && opts.scale <= 8)) throw new Error(`image(): scale must be a number > 0 (px of the drawing per pixel of the file; got ${opts.scale})`);
+  if (opts.scale !== undefined && !(opts.scale > 0 && opts.scale <= 8)) throw new Error(`image(): scale must be more than 0 and at most 8 (px of the drawing per pixel of the file; got ${opts.scale})`);
   if (opts.scale !== undefined && (opts.width !== undefined || opts.height !== undefined)) throw new Error('image(): give scale, or width / height, not both (scale sets the size from the file\'s pixels)');
   if (opts.clamp !== undefined && typeof opts.clamp !== 'boolean') throw new Error(`image(): clamp must be true or false (got ${String(opts.clamp)})`);
   if (opts.textPx !== undefined && !(opts.textPx > 0 && Number.isFinite(opts.textPx))) throw new Error(`image(): textPx must be a number > 0 (got ${opts.textPx})`);

@@ -208,3 +208,20 @@ test('a note with a side tries the others when that side has no room; with notes
   assert.ok(over!.x + over!.w <= col.img.x + col.img.w, 'the note with a side is over the picture');
   assert.ok(inCol!.x >= col.img.x + col.img.w, 'the other is in the column');
 });
+
+test('prepareImage leaves alone what resvg cannot read (WebP), and a picture with nothing over it', async () => {
+  const {prepareImage} = await import('../lib/image-file.ts');
+  const webp = {type: 'image', src: 'x.webp', href: 'data:image/webp;base64,UklGRg==', naturalW: 400, naturalH: 300, bytes: 25000, alt: 'x', crop: [0, 0, 0.5, 0.5], marks: [{rect: [0, 0, 0.1, 0.1]}]} as never as Parameters<typeof prepareImage>[0];
+  prepareImage(webp);
+  assert.equal(webp.cut, undefined); assert.equal(webp.content, undefined); assert.match(webp.href!, /^data:image\/webp/);
+  const plain = {type: 'image', src: 'k.png', href: `data:image/png;base64,${fs.readFileSync(kitchen).toString('base64')}`, naturalW: 240, naturalH: 160, bytes: 1000, alt: 'x'} as never as Parameters<typeof prepareImage>[0];
+  prepareImage(plain);
+  assert.equal(plain.content, undefined, 'no map without marks, zooms or a crop');
+});
+
+test('the default label inside the outline is not reported as covering the picture: it sits on what it marks by design', async () => {
+  const page = path.join(dir, 'busy.png');
+  fs.writeFileSync(page, makePng(320, 160, (x, y) => ((y % 4 < 2) && x % 3 < 2 ? [0, 0, 0] : [255, 255, 255])));
+  const r = await checkDiagram(diagram({theme: 'blue', title: 't'}).add(image(page, {alt: 'x', width: 320, marks: [{rect: [0.3, 0.3, 0.3, 0.3], label: '1'}]})));
+  assert.ok(!r.verdict.findings.some(f => f.rule === 'image-note-covers-content'));
+});

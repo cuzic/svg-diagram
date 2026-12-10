@@ -58,6 +58,9 @@ const EDGE = 60;
  */
 export function prepareImage(band: ImageBand): void {
   if (band.content || band.cut || !band.href) return;
+  // only what resvg reads (not WebP: it would draw a blank page), and only when something needs it: a crop, or what is laid over the picture
+  if (!/^data:image\/(png|jpeg|gif);/.test(band.href)) return;
+  if (!band.crop && !band.marks?.length && !band.zooms?.length && !band.clicks?.length) return;
   const lib = loadResvg();
   if (!lib) return;
   const W = band.naturalW, H = band.naturalH;
@@ -68,10 +71,15 @@ export function prepareImage(band: ImageBand): void {
     if (px.x < -0.5 || px.y < -0.5 || px.x + px.w > W + 0.5 || px.y + px.h > H + 0.5) return; // layout says what is wrong with it
     r = {x: Math.round(px.x), y: Math.round(px.y), w: Math.max(1, Math.round(px.w)), h: Math.max(1, Math.round(px.h))};
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${r.w}" height="${r.h}" viewBox="0 0 ${r.w} ${r.h}"><rect width="${r.w}" height="${r.h}" fill="#fff"/><image href="${band.href}" x="${-r.x}" y="${-r.y}" width="${W}" height="${H}" preserveAspectRatio="none"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${r.w}" height="${r.h}" viewBox="0 0 ${r.w} ${r.h}"><image href="${band.href}" x="${-r.x}" y="${-r.y}" width="${W}" height="${H}" preserveAspectRatio="none"/></svg>`;
   let drawn: ReturnType<InstanceType<Resvg['Resvg']>['render']>;
   try { drawn = new lib.Resvg(svg, {fitTo: {mode: 'original'}, font: {loadSystemFonts: false}}).render(); } catch { return; }
-  band.content = contentMap(drawn.pixels, r.w, r.h);
+  const px = drawn.pixels;
+  // nothing drawn (a file resvg could not read): neither a map nor a cut
+  let any = false;
+  for (let i = 3; i < px.length; i += 4) if (px[i]) { any = true; break; }
+  if (!any) return;
+  band.content = contentMap(px, r.w, r.h);
   if (band.crop) {
     const png = Buffer.from(drawn.asPng());
     if (png.length < band.bytes) {
@@ -85,7 +93,8 @@ export function prepareImage(band: ImageBand): void {
 /** The share of each CONTENT_CELL square's pixels that sit on a sharp edge (RGBA pixels, w x h). */
 export function contentMap(rgba: Uint8Array | Buffer, w: number, h: number): {cell: number; cols: number; rows: number; cells: number[]} {
   const C = CONTENT_CELL, cols = Math.ceil(w / C), rows = Math.ceil(h / C), counts = new Array<number>(cols * rows).fill(0), sizes = new Array<number>(cols * rows).fill(0);
-  const lum = (i: number) => 0.299 * (rgba[i] ?? 0) + 0.587 * (rgba[i + 1] ?? 0) + 0.114 * (rgba[i + 2] ?? 0);
+  // seen over white: a transparent pixel is white (resvg's pixels are premultiplied by alpha)
+  const lum = (i: number) => { const a = (rgba[i + 3] ?? 255) / 255; return 0.299 * (rgba[i] ?? 0) + 0.587 * (rgba[i + 1] ?? 0) + 0.114 * (rgba[i + 2] ?? 0) + 255 * (1 - a); };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = (y * w + x) * 4, l = lum(i), k = Math.floor(y / C) * cols + Math.floor(x / C);
     sizes[k] = (sizes[k] ?? 0) + 1;

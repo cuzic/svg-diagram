@@ -350,11 +350,11 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
       obstacles.push({...box, what: `zoom ${i + 1}`});
       lines.push(line);
     };
-    if (col) column.push({target: r, w: zw, h: zh, put});
+    if (col && !z.at && (z.side ?? 'auto') === 'auto') column.push({target: r, w: zw, h: zh, put});
     else if (z.at) { const [ax, ay] = point(z.at, `zoom ${i + 1} at`), box = {x: ax, y: ay, w: zw, h: zh}; put(box, linkBoxes(box, r)); }
     else { const own = must(obstacles.find(o => o.x === r.x && o.y === r.y && o.w === r.w && o.h === r.h && o.what === 'a zoomed region')); const p = placeNear(r, zw, zh, pic, z.side ?? 'auto', obstacles, lines, own, content, along); put(p.box, p.line, p.clash); }
   });
-  // the notes: their sizes first; those over the picture without `at` are placed in the order that costs least in all (up to 5 of them: every order)
+  // the notes: their sizes first; those over the picture without `at` are placed in the order that costs least in all (up to 4 of them: every order)
   type Pending = {i: number; r: Box; bw: number; bh: number; side: ImageSide; put: (box: Box, line: Seg, clash?: string) => void};
   const pending: Pending[] = [];
   marks.forEach((m, i) => {
@@ -411,7 +411,7 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
       });
       return {placed, cost: placed.reduce((n, x) => n + x.p.cost, 0)};
     };
-    const orders = pending.length <= 5 ? permutations(pending) : [pending];
+    const orders = pending.length <= 4 ? permutations(pending) : [pending];
     let best = run(must(orders[0]));
     for (const o of orders.slice(1)) { if (best.cost < 1) break; const r = run(o); if (r.cost < best.cost - 0.5) best = r; }
     for (const {q, p} of [...best.placed].sort((a, b) => a.q.i - b.q.i)) q.put(p.box, p.line, p.clash);
@@ -419,7 +419,8 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
   for (const [i, rd] of (band.redact ?? []).entries()) out.redact.push({...where(rd.rect, `redact ${i + 1} rect`, true), style: rd.style ?? 'fill', tone: rd.tone ?? 'muted'});
   if (clamped.length) out.clamped = clamped;
   // a badge that hides content (the picture's own text or a button)
-  const hidden = out.plates.filter(p => p.mark !== undefined && content(p, true) >= COVERS_WARN).map(p => p.text);
+  // only labels placed for the reader (badge 'auto' or outside): the default tab inside the outline sits on what it marks by design
+  const hidden = out.plates.filter(p => p.mark !== undefined && (marks[p.mark]?.badge ?? band.badge ?? 'inside') !== 'inside' && content(p, true) >= COVERS_WARN).map(p => p.text);
   if (hidden.length) out.badgesCover = hidden;
   if (col || bottom > y + h) out.outer = {x: x0, y, w: total, h: Math.round(bottom - y)};
   return out;
