@@ -192,6 +192,14 @@ function placeOf(n: Node, containers: Map<Node | null, Container>): TrackPlace |
   return place === null ? {row: n.index, col: 0, rs: 1, cs: 1} : place?.get(n.node['id'] as string);
 }
 
+const LOOP_SIDES = ['bottom', 'right', 'left'] as const;
+
+function loopSpans(a: Node, b: Node, containers: Map<Node | null, Container>): ((side: LoopSide) => LoopSpan | undefined) | undefined {
+  const p = placeOf(a, containers), q = placeOf(b, containers);
+  if (!p || !q) return undefined;
+  return side => a.parent === b.parent ? loopSpan(side, p, q) : undefined;
+}
+
 function planLoop(l: Json, i: number, route: LoopRoute, a: Node, b: Node, containers: Map<Node | null, Container>, at: string, issues: SpecIssue[]): Loop | undefined {
   const path = `${at}.links[${i}]`;
   if (l['via'] !== undefined) {
@@ -205,12 +213,11 @@ function planLoop(l: Json, i: number, route: LoopRoute, a: Node, b: Node, contai
     for (const k of bad) issues.push({path: `${path}.${k}`, message: `does not fit ${route}: set both ends to ${route === 'loop-under' ? 'bottom' : 'the same left or right side'}`});
     return undefined;
   }
-  const p = placeOf(a, containers), q = placeOf(b, containers);
-  if (!p || !q) return undefined;
-  const spanAt = (s: LoopSide) => a.parent === b.parent ? loopSpan(s, p, q) : undefined;
+  const spanAt = loopSpans(a, b, containers);
+  if (!spanAt) return undefined;
   const span = spanAt(side), opposite = side === 'bottom' ? undefined : otherSide(side);
   if (!span) {
-    const alternate = (['bottom', 'right', 'left'] as const).find(s => s !== side && spanAt(s));
+    const alternate = LOOP_SIDES.find(s => s !== side && spanAt(s));
     const fix = alternate === undefined ? 'omit fromSide, toSide and route'
       : alternate === 'bottom' ? 'use loop-under and omit fromSide and toSide'
       : route === 'loop-side' ? `set both ends to ${alternate}` : `use loop-side with both ends on ${alternate}`;
@@ -268,6 +275,32 @@ function groupLoops(loops: Loop[], at: string, issues: SpecIssue[]): void {
   }
 }
 
+function sameSideFix(side: Side, a: Node, b: Node, containers: Map<Node | null, Container>): string {
+  const spanAt = loopSpans(a, b, containers);
+  const loopSide = side !== 'top' && spanAt?.(side) ? side : LOOP_SIDES.find(s => spanAt?.(s));
+  if (loopSide === undefined) return 'omit fromSide and toSide, or choose different sides';
+  const route = loopSide === 'bottom' ? 'loop-under' : 'loop-side';
+  if (loopSide === side) return `use ${route}`;
+  return `use ${route} and omit fromSide and toSide${loopSide === 'left' ? ', then set fromSide to left' : ''}`;
+}
+
+function checkVia(l: Json, a: Node, b: Node, containers: Map<Node | null, Container>, path: string, issues: SpecIssue[]): void {
+  const via = l['via'];
+  if (via === undefined) return;
+  // an end stops on a frame round it that does not hold the other end (D2)
+  const framed = (n: Node, other: Node) => chain(n).slice(0, -1).some(g => !chain(other).includes(g));
+  const fits = (n: Node, other: Node, which: string): string | null => n.kind === 'group'
+    ? `${which} ("${String(n.node['id'])}") is a group: a link to a group already stops on its frame — drop via`
+    : framed(n, other) ? null : `${which} ("${String(n.node['id'])}") is not inside a group that leaves out the other end — drop via, or put the box in a group`;
+  const why = via === 'from' ? fits(a, b, 'from') : via === 'to' ? fits(b, a, 'to') : framed(a, b) || framed(b, a) ? null : 'neither end is inside a group that leaves out the other end — drop via, or put a box in a group';
+  if (why) { issues.push({path: `${path}.via`, message: why}); return; }
+  // a written side of an end that stops on a frame must face the other end, or the line crosses the frame
+  for (const [k, n, other] of [['fromSide', a, b], ['toSide', b, a]] as const) {
+    const side = l[k] as Side | undefined, stops = n.kind === 'box' && (via === 'both' || via === (k === 'fromSide' ? 'from' : 'to')) && framed(n, other);
+    if (side && stops && facing(n, other, side, containers) === false) issues.push({path: `${path}.${k}`, message: `"${side}" does not face the other end: via stops this end on the ${side} edge of the frame round it, so the line would cross the frame. Write the side that faces the other end, or leave the sides out`});
+  }
+}
+
 function checkLinks(part: Json, at: string, byId: Map<string, Node>, containers: Map<Node | null, Container>, issues: SpecIssue[]): Loop[] {
   const loops: Loop[] = [];
   const linkable = [...byId.entries()].filter(([, n]) => n.kind !== 'caption').map(([k]) => k);
@@ -290,24 +323,18 @@ function checkLinks(part: Json, at: string, byId: Map<string, Node>, containers:
       if (loop) loops.push(loop);
       return;
     }
-    if (l['fromSide'] === undefined || l['toSide'] === undefined) {
-      const sides = sidesOf(a, b, containers);
-      if (typeof sides === 'string') issues.push({path: `${path}.${l['fromSide'] === undefined ? 'fromSide' : 'toSide'}`, message: `is needed: ${sides}. Write fromSide and toSide (left, right, top, bottom)`});
-    }
+    const from = l['fromSide'] as Side | undefined, to = l['toSide'] as Side | undefined;
+    const sides = from === undefined || to === undefined ? sidesOf(a, b, containers) : null;
+    if (typeof sides === 'string') issues.push({path: `${path}.${from === undefined ? 'fromSide' : 'toSide'}`, message: `is needed: ${sides}. Write fromSide and toSide (left, right, top, bottom)`});
     if (seen < i) issues.push({path, message: `is the same link as links[${seen}]: keep one`});
-    const via = l['via'];
-    if (via === undefined) return;
-    // an end stops on a frame round it that does not hold the other end (D2)
-    const framed = (n: Node, other: Node) => chain(n).slice(0, -1).some(g => !chain(other).includes(g));
-    const fits = (n: Node, other: Node, which: string): string | null => n.kind === 'group'
-      ? `${which} ("${String(n.node['id'])}") is a group: a link to a group already stops on its frame — drop via`
-      : framed(n, other) ? null : `${which} ("${String(n.node['id'])}") is not inside a group that leaves out the other end — drop via, or put the box in a group`;
-    const why = via === 'from' ? fits(a, b, 'from') : via === 'to' ? fits(b, a, 'to') : framed(a, b) || framed(b, a) ? null : 'neither end is inside a group that leaves out the other end — drop via, or put a box in a group';
-    if (why) { issues.push({path: `${path}.via`, message: why}); return; }
-    // a written side of an end that stops on a frame must face the other end, or the line crosses the frame
-    for (const [k, n, other] of [['fromSide', a, b], ['toSide', b, a]] as const) {
-      const side = l[k] as Side | undefined, stops = n.kind === 'box' && (via === 'both' || via === (k === 'fromSide' ? 'from' : 'to')) && framed(n, other);
-      if (side && stops && facing(n, other, side, containers) === false) issues.push({path: `${path}.${k}`, message: `"${side}" does not face the other end: via stops this end on the ${side} edge of the frame round it, so the line would cross the frame. Write the side that faces the other end, or leave the sides out`});
+    const beforeVia = issues.length;
+    checkVia(l, a, b, containers, path, issues);
+    if (issues.length !== beforeVia) return;
+
+    const inferred = Array.isArray(sides) ? sides : undefined;
+    const fromSide = from ?? inferred?.[0], toSide = to ?? inferred?.[1];
+    if (fromSide && fromSide === toSide && !chain(a).includes(b) && !chain(b).includes(a)) {
+      issues.push({path: `${path}.route`, message: `both ends use the same side (${fromSide}): ${sameSideFix(fromSide, a, b, containers)}`});
     }
   });
   groupLoops(loops, at, issues);
@@ -373,7 +400,7 @@ export function defineBoardPart<Result extends object>({areas, box, caption, con
   return {
     type: 'board',
     anchors: boardIds,
-    description: `A free layout: boxes and framed groups placed by named areas, joined by arrows. Use it when the figure is a few blocks and the arrows between them, and no typed part names that shape (a memo that feeds several conversations, a trace across stages, layers with what slips through). Prefer a typed part when one fits: a comparison is compare or versus, a process is flowchart or steps. Each node is a box (default), a group (a named frame round up to ${BOARD_MAX_CHILDREN} children, stacked, or placed by the group's own areas) or a caption; a group in a group holds no further group. \`areas\` places the top-level nodes by their ids, one string per row like CSS grid-template-areas (left out: all in one row, in the order written; about 8 short boxes fit in one row of a document figure, so write areas for more); \`cols\` gives the column ratios. A node inside a group needs an id only when a link names it, or when its group has areas. A link joins two boxes or groups of this board; its sides follow from where the nodes sit, so write fromSide / toSide only for nodes that sit diagonally or one inside the other. \`via\` stops an end on a group frame. Use loop-under below a row or loop-side beside a column of siblings, with matching edges and no via. At most ${BOARD_MAX_NODES} nodes (nested ones included) and ${BOARD_MAX_LINKS} links.`,
+    description: `A free layout: boxes and framed groups placed by named areas, joined by arrows. Use it when the figure is a few blocks and the arrows between them, and no typed part names that shape (a memo that feeds several conversations, a trace across stages, layers with what slips through). Prefer a typed part when one fits: a comparison is compare or versus, a process is flowchart or steps. Each node is a box (default), a group (a named frame round up to ${BOARD_MAX_CHILDREN} children, stacked, or placed by the group's own areas) or a caption; a group in a group holds no further group. \`areas\` places the top-level nodes by their ids, one string per row like CSS grid-template-areas (left out: all in one row, in the order written; about 8 short boxes fit in one row of a document figure, so write areas for more); \`cols\` gives the column ratios. A node inside a group needs an id only when a link names it, or when its group has areas. A link joins two boxes or groups of this board; its sides follow from where the nodes sit, so write fromSide / toSide only for nodes that sit diagonally or one inside the other. \`via\` stops an end on a group frame. Use loop-under below a row or loop-side beside a column of siblings, with matching edges and no via. Use a loop route for matching sides unless one end contains the other. At most ${BOARD_MAX_NODES} nodes (nested ones included) and ${BOARD_MAX_LINKS} links.`,
     schema: object({
       type: {const: 'board'},
       areas: AREAS('the top-level nodes'),
