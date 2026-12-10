@@ -21,6 +21,7 @@
 //       no SVG is left unreferenced (--svg-dir), a referenced SVG still has its source (doc-svg-no-source: --src-dir, ./diagrams, or the source recorded in the SVG), and the numbered notes under a figure match the figure's own notes (--src-dir).
 //       --only GLOB (repeatable, e.g. 'docs/03-*.md') keeps just the matching pages. Whenever the pages are narrowed (a .md file or --only),
 //       the orphan-SVG check is skipped (it needs every page to know what is unreferenced) and a note says so.
+//       Text output shows warnings and other info by default; --verbose also shows accepted findings with their locations.
 //       --map prints the figure <-> document table (Markdown) on stdout instead; the findings go to stderr.
 //   svg-diagram check --docs ... --fidelity [--base REF]
 //       The other way round: a number (two digits or more) or a Latin word in a figure's text that the page never writes (doc-fidelity-missing).
@@ -105,6 +106,7 @@ if (flag('--help') || flag('-h')) {
 警告を許容するとき（accept）:
   どの警告にも、許容するための書き方が → の行で出る。理由が要る。許容した指摘は info に下がり、理由が添えられる。
   図や --docs のページごとに受け入れ済みの件数を表示する。--verbose では警告・参考・受け入れ済み（◦ と理由）の順に指摘を表示する。
+  --docs では既定で警告と参考の詳細を表示し、--verbose を付けると受け入れ済みの詳細も場所つきで表示する。
     その図だけ:  diagram({accept: {'toc-ude-count': 'CRT の第 1 章分だけの部分図のため'}})
     案件全体:    .svg-diagram.json の {"accept": {"toc-ude-count": "…"}}
   使える規則の一覧は check --rules、ひとつの意味と書き方は check --explain RULE。`);
@@ -180,8 +182,8 @@ function textLocation(f: CheckFinding): string {
   const {file, line, column} = f.location ?? f;
   return line === undefined ? '' : `${file}:${line}:${column}: `;
 }
-function sayAccepted({rule, accepted}: CheckFinding): void {
-  if (accepted !== undefined) say(`   ◦ [${rule}] 受け入れ済み: ${accepted.replace(/\r\n|[\r\n\u2028\u2029]/g, ' ')}`);
+function sayAccepted({rule, accepted}: CheckFinding, location = ''): void {
+  if (accepted !== undefined) say(`   ◦ ${location}[${rule}] 受け入れ済み: ${accepted.replace(/\r\n|[\r\n\u2028\u2029]/g, ' ')}`);
 }
 const findings: CheckFinding[] = [];
 let bad = 0, warned = 0;
@@ -365,13 +367,12 @@ try {
     }
     if (mapMode) console.log(formatMap(mapRows));
     const {fix, note, accepted} = groupFindings(findings.filter((f): f is CheckRuleFinding => f.severity !== 'error'));
-    const detail = (f: CheckFinding) => `${f.file}${f.line ? `:${f.line}` : ''} [${f.rule}] ${f.message}`;
+    const location = (f: CheckFinding) => `${f.file}${f.line === undefined ? '' : `:${f.line}`} `;
+    const detail = (f: CheckFinding) => `${location(f)}[${f.rule}] ${f.message}`;
     for (const f of findings) if (f.severity === 'error') say(`   ✗ ${detail(f)}`);
     for (const f of fix) say(`   ⚠ ${detail(f)}`);
-    if (verbose) {
-      for (const f of note) say(`   ℹ ${detail(f)}`);
-      for (const f of accepted) sayAccepted(f);
-    }
+    for (const f of note) say(`   ℹ ${detail(f)}`);
+    if (verbose) for (const f of accepted) sayAccepted(f, location(f));
   }
 
   // ---- per-diagram checks -----------------------------------------------------------------------

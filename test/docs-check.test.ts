@@ -121,12 +121,16 @@ test('check --docs text separates warnings, notes and accepted findings, includi
 
   const plain = run(root);
   assert.match(plain.stdout, /^△ docs\/page\.md（図 1、受け入れ済み 1）$/m);
-  assert.deepEqual(details(plain.stdout), ['   ⚠ docs/page.md:3 [doc-alt-empty] fig: 代替テキストが空']);
+  const plainDetails = details(plain.stdout);
+  assert.equal(plainDetails.length, 2);
+  assert.equal(plainDetails[0], '   ⚠ docs/page.md:3 [doc-alt-empty] fig: 代替テキストが空');
+  assert.match(plainDetails[1] ?? '', /^ {3}ℹ docs\/page\.md:5 \[doc-png-has-svg\]/);
+  assert.doesNotMatch(plain.stdout, /doc-svg-no-source/);
   const verbose = details(run(root, '--verbose').stdout);
   assert.equal(verbose.length, 3);
   assert.match(verbose[0] ?? '', /^ {3}⚠ docs\/page\.md:3 \[doc-alt-empty\]/);
   assert.match(verbose[1] ?? '', /^ {3}ℹ docs\/page\.md:5 \[doc-png-has-svg\]/);
-  assert.equal(verbose[2], `   ◦ [doc-svg-no-source] 受け入れ済み: ${reason}`);
+  assert.equal(verbose[2], `   ◦ docs/page.md:3 [doc-svg-no-source] 受け入れ済み: ${reason}`);
 
   assert.equal(run(root, '--write-baseline', 'baseline.json').status, 0);
   const baselined = run(root, '--baseline', 'baseline.json', '--strict', '--verbose');
@@ -135,8 +139,24 @@ test('check --docs text separates warnings, notes and accepted findings, includi
   const [note, ...accepted] = details(baselined.stdout);
   assert.match(note ?? '', /^ {3}ℹ docs\/page\.md:5 \[doc-png-has-svg\]/);
   assert.deepEqual(accepted, [
-    '   ◦ [doc-alt-empty] 受け入れ済み: ベースライン済み',
-    `   ◦ [doc-svg-no-source] 受け入れ済み: ${reason}`,
+    '   ◦ docs/page.md:3 [doc-alt-empty] 受け入れ済み: ベースライン済み',
+    `   ◦ docs/page.md:3 [doc-svg-no-source] 受け入れ済み: ${reason}`,
+  ]);
+});
+
+test('check --docs --verbose locates accepted findings with the same reason on different pages', t => {
+  const root = project('# P\n\n![最初の図](../svg/fig.svg)\n');
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+  fs.unlinkSync(path.join(root, 'src', 'fig.mjs'));
+  fs.copyFileSync(path.join(root, 'svg', 'fig.svg'), path.join(root, 'svg', 'other.svg'));
+  fs.writeFileSync(path.join(root, 'docs', 'second.md'), '# P\n\n本文\n\n![次の図](../svg/other.svg)\n');
+  fs.writeFileSync(path.join(root, '.svg-diagram.json'), JSON.stringify({accept: {'doc-svg-no-source': '手描きの図'}}));
+
+  const r = run(root, '--strict', '--verbose');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(r.stdout.split('\n').filter(line => line.startsWith('   ◦')), [
+    '   ◦ docs/page.md:3 [doc-svg-no-source] 受け入れ済み: 手描きの図',
+    '   ◦ docs/second.md:5 [doc-svg-no-source] 受け入れ済み: 手描きの図',
   ]);
 });
 

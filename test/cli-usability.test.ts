@@ -58,7 +58,7 @@ test('check --docs: a referenced SVG whose source was removed is a warning (erro
   assert.equal(details.length, 3, details.join('\n'));
   assert.equal(details[0], '   ⚠ docs/p.md:5 [doc-alt-empty] foo.png: 代替テキストが空');
   assert.match(details[1] ?? '', /^ {3}ℹ docs\/p\.md:5 \[doc-png-has-svg\]/);
-  assert.equal(details[2], '   ◦ [doc-svg-no-source] 受け入れ済み: 手描きの写真');
+  assert.equal(details[2], '   ◦ docs/p.md:3 [doc-svg-no-source] 受け入れ済み: 手描きの写真');
 
   put(root, 'docs/p.md', page);
   fs.rmSync(path.join(root, '.svg-diagram.json'));
