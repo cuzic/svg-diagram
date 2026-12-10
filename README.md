@@ -119,6 +119,7 @@ CI で「SVG が最新か」だけ見るなら `svg-diagram check --drift diagra
 - `areas` は `areas()` のテンプレートを 1 行 1 文字列で書いたもの。最上位の node の `id` が領域の名前になる(ASCII の英字で始まる英数字・`_`・`-`)。省略すると、書いた順に 1 行に並べる(13 個以上なら `areas` が要る。文書の幅では、短い箱でも 1 行に並ぶのは 8 個ほどで、領域が 96px より細くなると「`areas` で行を分ける」と知らせる)。`areas` のある group の children も `id` が要る。`areas` のない group は children を縦に積む。group の中の group は 1 段まで(board → group → group → box)。
 - `links` は同じ board の box か group だけをつなぐ(caption とほかの部品の id は誤り)。`fromSide` / `toSide` を省くと、テンプレートの位置から辺を決める: 両端を含むいちばん内側の容れ物で、左右に並ぶなら右 → 左、上下に並ぶなら下 → 上、縦に積む group では先に書いた方が上。斜めに並ぶときと、group とその中の箱をつなぐときは、辺を書く(書かないと `links[i].fromSide` で知らせる)。`via`(`from` / `to` / `both`)は `connect({via})` と同じく、端を group の枠で止める。枠で止まる端に書いた辺が相手を向いていなければ、配置の前に `links[i].fromSide` で知らせる。同じ link を 2 度書くと誤り。配置で出る `connect(a:… -> b:…)` の誤りは、その link(`parts[0].links[i]`)の場所で返る。
 - 矢印を箱の外へ回すには、下端の行が同じ箱に `route: "loop-under"`、左端か右端の列が同じ箱に `route: "loop-side"` を使う。両端は board の直下か同じ group の直下に置き、回り込む方向の範囲が離れていること(`loop-under` は列、`loop-side` は行)。前者は両端が `bottom`、後者は同じ `left` / `right`(既定は `right`)。片方の辺だけ書けば両端に使う。端は相手の方へずれ、入れ子の矢印は自動で外側の段へ回る。`via` は併用できない。
+  PPTX では、回り込む矢印の端をずらした位置に保つため、箱への接続を外す。箱を動かすときは矢印も個別に動かす。
 - 右端や左端で回り込む余地が足りなければ、`areas` のその側に空の列(`.`)を足す。隣の列に当たるときは `gap`、次の行に当たるときは `rowGap` を広げる。同じ board の矢印が長く重なるときや、線が回り込む矢印のラベルを通るときは、該当の `links[i].route` / `links[i].label` に誤りが出る。
 - 上限は node 24(入れ子を含む)、link 40。デッキ(deck.json)の図も spec なので、`board` を書ける。
 

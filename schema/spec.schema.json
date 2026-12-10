@@ -14608,7 +14608,7 @@
                   "loop-under",
                   "loop-side"
                 ],
-                "description": "straight (default), elbow, loop-under (same bottom row), or loop-side (same left or right column). Loops join direct siblings on disjoint tracks and take no via."
+                "description": "straight (default), elbow, loop-under (same bottom row) or loop-side (same left or right column)."
               },
               "via": {
                 "type": "string",

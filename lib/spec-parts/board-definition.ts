@@ -1,4 +1,3 @@
-import {checkBoardLinks} from '../verify-board-links.ts';
 // The spec part without a type (ADR 0069 D4): `board`, boxes and framed groups placed by named areas and joined by links. It builds the
 // same DSL calls a source writes (areas() with box / group / caption in its cells, group([areas(…)]) inside, connect({via})), so the
 // figure is the same SVG from TS and from JSON. Nothing here places anything: the layout is areas()'s.
@@ -13,6 +12,7 @@ import type {AreaTemplate} from '../areas.ts';
 import {ARROW, LINE, TEXT_TONE, id, items, list, object, oneOf, text} from '../spec-kit.ts';
 import type {Json, JsonSchema, PartDef, SpecIssue} from '../spec-kit.ts';
 import type {TrackPlace} from '../types/containers.ts';
+import {checkBoardLinks} from '../verify-board-links.ts';
 
 /** Nodes of a board, the nested ones included. */
 export const BOARD_MAX_NODES = 24;
@@ -88,7 +88,7 @@ const LINK: JsonSchema = object({
   line: LINE,
   tone: TEXT_TONE,
   arrow: ARROW,
-  route: {...oneOf('straight', 'elbow', 'loop-under', 'loop-side'), description: 'straight (default), elbow, loop-under (same bottom row), or loop-side (same left or right column). Loops join direct siblings on disjoint tracks and take no via.'},
+  route: {...oneOf('straight', 'elbow', 'loop-under', 'loop-side'), description: 'straight (default), elbow, loop-under (same bottom row) or loop-side (same left or right column).'},
   via: {...oneOf('from', 'to', 'both'), description: "Stop that end on the frame of the group around its box, instead of on the box: the outermost group round it that does not hold the other end ('both': every end that sits in a group). The end must be a box inside a group."},
 }, ['from', 'to']);
 
@@ -195,14 +195,14 @@ function placeOf(n: Node, containers: Map<Node | null, Container>): TrackPlace |
 function planLoop(l: Json, i: number, route: LoopRoute, a: Node, b: Node, containers: Map<Node | null, Container>, at: string, issues: SpecIssue[]): Loop | undefined {
   const path = `${at}.links[${i}]`;
   if (l['via'] !== undefined) {
-    issues.push({path: `${path}.via`, message: `${route} と via は併用できません。via を省いてください`});
+    issues.push({path: `${path}.via`, message: `does not go with ${route}: omit via`});
     return undefined;
   }
   const side = (l['fromSide'] ?? l['toSide'] ?? (route === 'loop-under' ? 'bottom' : 'right')) as Side;
   const fits = (s: Side): s is LoopSide => route === 'loop-under' ? s === 'bottom' : s === 'left' || s === 'right';
   const bad = (['fromSide', 'toSide'] as const).filter(k => l[k] !== undefined && (!fits(l[k] as Side) || (fits(side) && l[k] !== side)));
   if (!fits(side) || bad.length) {
-    for (const k of bad) issues.push({path: `${path}.${k}`, message: `${route} の両端は${route === 'loop-under' ? ' bottom' : '同じ left または right'}にしてください`});
+    for (const k of bad) issues.push({path: `${path}.${k}`, message: `does not fit ${route}: set both ends to ${route === 'loop-under' ? 'bottom' : 'the same left or right side'}`});
     return undefined;
   }
   const p = placeOf(a, containers), q = placeOf(b, containers);
@@ -211,11 +211,11 @@ function planLoop(l: Json, i: number, route: LoopRoute, a: Node, b: Node, contai
   const span = spanAt(side), opposite = side === 'bottom' ? undefined : otherSide(side);
   if (!span) {
     const alternate = (['bottom', 'right', 'left'] as const).find(s => s !== side && spanAt(s));
-    const fix = alternate === undefined ? 'fromSide・toSide と route を省いて普通の矢印にしてください'
-      : alternate === 'bottom' ? "route を loop-under にして fromSide・toSide を省いてください"
-      : `route を loop-side にして両端を ${alternate} にしてください`;
+    const fix = alternate === undefined ? 'omit fromSide, toSide and route'
+      : alternate === 'bottom' ? 'use loop-under and omit fromSide and toSide'
+      : route === 'loop-side' ? `set both ends to ${alternate}` : `use loop-side with both ends on ${alternate}`;
     const field = l['fromSide'] !== undefined ? 'fromSide' : l['toSide'] !== undefined ? 'toSide' : 'route';
-    issues.push({path: `${path}.${field}`, message: `${route} の両端は、同じ容れ物の直下で${route === 'loop-under' ? '下端の行が同じで、列の範囲が離れている' : '指定した側の列が同じで、行の範囲が離れている'}必要があります。${fix}`});
+    issues.push({path: `${path}.${field}`, message: `${route} needs direct siblings in ${route === 'loop-under' ? 'the same bottom row and disjoint columns' : 'the same column on the chosen side and disjoint rows'}: ${fix}`});
     return undefined;
   }
   const between = new Set<string>();
@@ -234,16 +234,16 @@ const contains = (a: LoopSpan, b: LoopSpan): boolean => a.lo <= b.lo && a.hi >= 
 
 function checkLoopPair(first: Loop, later: Loop, path: string, issues: SpecIssue[]): void {
   const a = first.span, b = later.span;
-  const fix = b.opposite ? `この矢印の両端を反対側 (${b.opposite}) にするか、矢印を減らすか、箱を並べ替えてください`
-    : a.opposite ? `links[${first.index}] を反対側 (${a.opposite}) にするか、矢印を減らすか、箱を並べ替えてください`
-    : '矢印を減らすか、箱を並べ替えてください';
+  const opposite = b.opposite ? `set both ends to the opposite side (${b.opposite}), `
+    : a.opposite ? `move links[${first.index}] to the opposite side (${a.opposite}), ` : '';
+  const fix = `${opposite}remove a link, or rearrange the nodes`;
   if (overlaps(a, b) && !contains(a, b) && !contains(b, a)) {
-    issues.push({path, message: `links[${first.index}] と回り込む範囲が半端に重なります。${fix}`});
+    issues.push({path, message: `partly overlaps the span of links[${first.index}]: ${fix}`});
   }
   for (const x of ['from', 'to'] as const) {
     const y = a.forward === b.forward ? x : x === 'from' ? 'to' : 'from';
     if (first.link[x] === later.link[y] && headAt(first.link['arrow'] as Arrow | undefined, x) !== headAt(later.link['arrow'] as Arrow | undefined, y)) {
-      issues.push({path, message: `links[${first.index}] と同じ端から延びる線の片方だけに矢じりがあり、1 本に見えます。${fix}`});
+      issues.push({path, message: `shares an end with links[${first.index}] with only one arrowhead and reads as one line: ${fix}`});
       break;
     }
   }

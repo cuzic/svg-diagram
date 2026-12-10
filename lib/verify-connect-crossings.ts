@@ -72,7 +72,6 @@ function loopUnderHints(connects: LaidOutConnect[]): string[] {
   const out: string[] = [];
   for (const [i, j] of overlaps) {
     const a = must(connects[i]), b = must(connects[j]);
-    if (a.boardLink?.loop || b.boardLink?.loop) continue;
     if (a.route !== 'loop-under' && b.route !== 'loop-under') continue;
     const [sa, sb] = [span(a), span(b)], nested = (sa[0] <= sb[0] && sb[1] <= sa[1]) || (sb[0] <= sa[0] && sa[1] <= sb[1]);
     out.push(nested ? `戻り ${name(a)} と ${name(b)} が同じ高さで重なる。外側の戻りに dip を書く（例: dip: 56）`
@@ -80,7 +79,6 @@ function loopUnderHints(connects: LaidOutConnect[]): string[] {
   }
   for (const [i, j] of crossings) {
     const a = must(connects[i]), b = must(connects[j]);
-    if (a.boardLink?.loop || b.boardLink?.loop) continue;
     if (a.route === 'loop-under' || b.route === 'loop-under') out.push(`戻り ${name(a)} と ${name(b)} が交差する（dip では消えない）。戻り先か戻り元を変えるか、1 本にまとめる`);
   }
   return out;
@@ -92,7 +90,7 @@ export function connectorFindings(d: Partial<Pick<LaidOutDiagram, 'connects'>>):
   if (connects.length) {
     const {crossings, overlaps} = edgeStats(connects);
     if (crossings || overlaps) {
-      const hints = loopUnderHints(connects);
+      const hints = loopUnderHints(connects.filter(c => !c.boardLink?.loop));
       const pairs = connects.some(c => sourceOf(c)) ? edgePairs(connects) : undefined;
       const refs = pairs ? [...pairs.crossings, ...pairs.overlaps].flatMap(pair => pair.map(i => sourceOf(must(connects[i])))) : [];
       out.push({...fromSources(refs), rule: 'edge-crossings', severity: 'warn', message: `線の交差 ${crossings} 箇所、重なり ${overlaps} 箇所。${hints.length ? hints.slice(0, 3).join('。') : '箱や線の配置・レーンの順を見直す'}`});

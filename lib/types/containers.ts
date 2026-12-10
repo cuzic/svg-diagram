@@ -1,5 +1,5 @@
-import type {BoardLink} from '../board-link.ts';
 // Types: group / legend / spacer / raw, row / grid / connect.
+import type {BoardLink} from '../board-link.ts';
 import type {IconGlyph} from '../icon-store.ts';
 import type {IconName} from '../icons.ts';
 import type {Align, Arrow, DiagramStatus, ArrowWeight, Bend, Dimmed, EmphasisTone, LineStyle, PlainColorKey, Point, Rect, RevealOpts, Route, TextTone, Theme} from './core.ts';

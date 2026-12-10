@@ -1,4 +1,3 @@
-import {headAt} from './board-link.ts';
 import {connectSegmentHits} from './connect-geometry.ts';
 import type {LaidOutDiagram} from './types/index.ts';
 import type {BoardLink, BoardLoop} from './board-link.ts';
@@ -17,17 +16,17 @@ const PARALLEL_LENGTH = 8;
 const boardLinkSource = ({part, index}: BoardLink, field: 'route' | 'label'): SourceRef =>
   new SourceRef(undefined, `${part}.links[${index}].${field}`);
 
-const BOARD_LABEL_FIX = 'ラベルを短くするか省くか、箱の body に書いてください';
+const BOARD_LABEL_FIX = "shorten or omit the label, or put it in the box's body";
 
 function oppositeFix({opposite}: BoardLoop): string {
-  return opposite ? `両端を反対側 (${opposite}) にするか、` : '';
+  return opposite ? `set both ends to the opposite side (${opposite}) or ` : '';
 }
 
 function boardObstacleFix(loop: BoardLoop, rect: CheckRect): string {
   if ((rect.id !== null && loop.between.has(rect.id)) || rect.holds?.some(id => loop.between.has(id))) {
-    return `${oppositeFix(loop)}箱を並べ替えてください`;
+    return `${oppositeFix(loop)}rearrange the nodes`;
   }
-  return loop.side === 'bottom' ? 'rowGap を広げてください' : 'gap を広げてください';
+  return loop.side === 'bottom' ? 'widen rowGap' : 'widen gap';
 }
 
 /** Clip the centreline to the interior of the label or box, including diagonal lines. */
@@ -60,39 +59,40 @@ function sharedLoopLeg(a: Entry, b: Entry, i: number, j: number): boolean {
   const s = atEnd(a, i), t = atEnd(b, j);
   if (!s || !t || (s === t) !== (x.forward === y.forward)) return false;
   const idOf = (c: LaidOutConnect, end: 'from' | 'to') => end === 'from' ? c.fromId : c.toId;
-  return idOf(a.link, s) === idOf(b.link, t) && headAt(a.link.arrow, s) === headAt(b.link.arrow, t);
+  // Spec validation has already rejected conflicting arrowheads at a shared end.
+  return idOf(a.link, s) === idOf(b.link, t);
 }
 
 function overlapFix(a: Entry, b: Entry, loop: BoardLoop, rects: readonly CheckRect[]): string {
   const opposite = oppositeFix(loop);
   const other = [a, b].find(e => e.link.route === 'elbow' && !e.link.fromVia && !e.link.toVia);
-  const gap = loop.side === 'bottom' ? 'rowGap' : 'gap や rowGap';
+  const gap = loop.side === 'bottom' ? 'rowGap' : 'gap or rowGap';
   let straight = '';
   if (other) {
     const line: Segment = [other.link.from, other.link.to];
     const looping = other === a ? b : a;
     if (!rects.some(r => throughRect(line, r)) && !looping.legs.some(leg => parallel(line, leg))) {
-      straight = `links[${other.meta.index}] の route を straight にするか、`;
+      straight = `set links[${other.meta.index}].route to straight, or `;
     }
   }
-  return `${opposite}${gap} を変えて曲がり角をずらすか、${straight}矢印を減らしてください`;
+  return `${opposite}change ${gap} to move the bends, ${straight || 'or '}remove a link`;
 }
 
 function checkLoopRoom({link, meta}: Entry, loop: BoardLoop, canvas: Rect, rects: readonly CheckRect[], issues: Issue[]): void {
   const routeLoc = boardLinkSource(meta, 'route'), labelLoc = boardLinkSource(meta, 'label');
   for (const rect of rects) {
     if (link.pathSegments.some(segment => connectSegmentHits(link, segment, rect))) {
-      issues.push(issueAt(`回り込む矢印の線が「${rect.label}」に重なります。${boardObstacleFix(loop, rect)}`, routeLoc, rect.loc));
+      issues.push(issueAt(`loop line overlaps "${rect.label}": ${boardObstacleFix(loop, rect)}`, routeLoc, rect.loc));
     }
     if (link.labelBox && rectOverlap(link.labelBox, rect)) {
-      issues.push(issueAt(`回り込む矢印のラベルが「${rect.label}」に重なります。${BOARD_LABEL_FIX}`, labelLoc, rect.loc));
+      issues.push(issueAt(`loop label overlaps "${rect.label}": ${BOARD_LABEL_FIX}`, labelLoc, rect.loc));
     }
   }
-  const fix = '回り込む側の areas の端に空の列 (.) を足してください';
+  const fix = 'add an empty column (.) at the loop side of areas';
   if (link.pathSegments.some(segment => outsideBox(segment, canvas))) {
-    issues.push(issueAt(`回り込む矢印の線が図の外にはみ出します。${fix}`, routeLoc));
+    issues.push(issueAt(`loop line runs outside the canvas: ${fix}`, routeLoc));
   } else if (link.labelBox && outsideBox(link.labelBox, canvas)) {
-    issues.push(issueAt(`回り込む矢印のラベルが図の外にはみ出します。${fix}`, labelLoc));
+    issues.push(issueAt(`loop label runs outside the canvas: ${fix}`, labelLoc));
   }
 }
 
@@ -117,14 +117,14 @@ export function checkBoardLinks(diagram: LaidOutDiagram, rects: readonly CheckRe
         checkLoopRoom(b, b.meta.loop, canvas, rects, issues);
         if (label) {
           const crosses = board.find(a => (a !== b || !b.link.chip) && a.legs.some(leg => throughRect(leg, label)));
-          if (crosses) issues.push(issueAt(`links[${crosses.meta.index}] の線が回り込む矢印のラベルを通ります。${BOARD_LABEL_FIX}`, boardLinkSource(b.meta, 'label')));
+          if (crosses) issues.push(issueAt(`links[${crosses.meta.index}] crosses the loop label: ${BOARD_LABEL_FIX}`, boardLinkSource(b.meta, 'label')));
         }
       }
       for (const a of board.slice(0, j)) {
         const target = b.meta.loop ? b : a, loop = target.meta.loop;
         if (!loop || !a.legs.some((s, i) => b.legs.some((t, k) => parallel(s, t) && !sharedLoopLeg(a, b, i, k)))) continue;
         const other = target === b ? a : b;
-        issues.push(issueAt(`links[${other.meta.index}] の線と近い間隔で平行に走り、1 本に見えます。${overlapFix(a, b, loop, rects)}`, boardLinkSource(target.meta, 'route')));
+        issues.push(issueAt(`runs close and parallel to links[${other.meta.index}] and reads as one line: ${overlapFix(a, b, loop, rects)}`, boardLinkSource(target.meta, 'route')));
       }
     }
   }
