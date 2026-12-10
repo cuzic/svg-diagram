@@ -1,6 +1,6 @@
 # ADR 0091: メインの色から、図の配色を作る(`palette: {main, base?}`)
 
-- 状態: 決定(Accepted、2026-12-03。オーナーの決定 3 点は末尾。レビューは round 4 で収束)。追補 A1(2026-12-10、配色を作る部分の置き場所と、グラフの文字色)は提案(Proposed)
+- 状態: 決定(Accepted、2026-12-03。オーナーの決定 3 点は末尾。レビューは round 4 で収束)。追補 A1(2026-12-10、配色を作る部分の置き場所と、グラフの文字色)も決定(レビューは round 4 で収束)。U1 は実装済み
 - 日付: 2026-12-03
 - 基点: `origin/main`(c315257c。PR #539 を含む。spike は d5b0df59 で実行)
 - レビュー: `0091-opus-review-round1.md`、`0091-opus-review-round2.md`、`0091-opus-review-round3.md`、`0091-opus-review-round4.md`(どれの指摘も下の D1〜D5 に反映)
@@ -159,9 +159,9 @@
 
 ## 追補 A1(2026-12-10): 配色を作る部分を、帯を直接渡す入口では別に読み込む。グラフの文字色も選ぶ
 
-- 状態: 提案(Proposed。A1-1 の方向はオーナーの決定 4。レビューの収束後に「決定」にする)
+- 状態: 決定(Accepted、2026-12-10。A1-1 の方向はオーナーの決定 4。レビューは round 4 で収束)
 - 基点: `origin/main`(0e067213)と PR #546(U2a、`feat/palette-u2a`)
-- レビュー: `0091-a1-opus-review-round1.md`〜`round3.md`
+- レビュー: `0091-a1-opus-review-round1.md`〜`round4.md`
 - 根拠の測定: PR #546 のブランチの `docs/reviews/pr546-round1.md`「Bundle facts」と `pr546-round2.md`。下の数字は、断りが無ければ round 2 の head(367e97f9)のもの
 
 ### 背景
@@ -192,7 +192,7 @@ U2a(PR #546)は、配色を作る関数(`lib/brand-palette.ts`、minify 後 3,57
 **誤りの条件と順序**:
 
 - **帯を直接渡す入口**: `palette !== undefined && palette !== false` なら、値の形にかかわらず、**最初に** `paletteMaker` が要る。無ければ誤りにし、形・`theme` との併用などの検査はその後(作る関数の中)で行う。文は `spotlighter` と `fitter` に合わせ、「renderBands: palette には svg-diagram/palette の paletteMaker を paletteMaker に指定してください」(入口の名前はそれぞれ)。
-- **spec の選択描画**: `assemble()`(lib/spec-selective.ts)は段ごとに、問題があればその場で返す。`paletteMaker` が無いこと(`/palette` を指し、「この入口では、svg-diagram/palette の paletteMaker を選択肢に渡す」)と、図の `palette` と `theme` / `day` の併用(D1。作る関数を使わずに判定できる)は、**schema の検査と同じ段**で issue にし、schema の誤りと並べて出す。形の検査(`#rrggbb`、未知のキー)はスキーマが行う。`paletteMaker` は **`PartOptions`** に置く(`PrepareOptions` と `SelectedFigureOptions` はこれを含む)。これで、`validateSpec` を呼ぶ MCP の `check_diagram` とデッキの検査も、渡された作る関数を見られる。
+- **spec の選択描画**: `assemble()`(lib/spec-selective.ts)は段ごとに、問題があればその場で返す。`paletteMaker` が無いこと(`/palette` を指し、「この入口では、svg-diagram/palette の paletteMaker を選択肢に渡す」)と、図の `palette` と `theme` の併用(D1。spec に `day` は無い。作る関数を使わずに判定できる)は、**schema の検査と同じ段**で issue にし、schema の誤りと並べて出す。形の検査(`#rrggbb`、未知のキー)はスキーマが行う。`paletteMaker` は **`PartOptions`** に置く(`PrepareOptions` と `SelectedFigureOptions` はこれを含む)。これで、`validateSpec` を呼ぶ MCP の `check_diagram` とデッキの検査も、渡された作る関数を見られる。
 - **設定ファイルの `palette`(U2b)と spec の選択描画**: 設定は `options.project` で後から来て `assemble()` を通らないので、作る関数が無ければ `prepareSpecLayout` が誤り(`SpecError` ではなく、「設定の palette には svg-diagram/palette の paletteMaker を選択肢に渡す」)を投げる。U2b で `SpecProject` に `palette` を足す。
 - 型では強制しない(`spotlighter` と同じく、実行時の誤りで知らせる)。`palette` を変数で渡すと、型の分け方が効かないことが多いため。
 - `lib/core.ts` と `lib/spec-selective.ts` は `lib/brand-palette.ts` を値として読み込まない(型だけはよい)。
@@ -203,8 +203,8 @@ U2a(PR #546)は、配色を作る関数(`lib/brand-palette.ts`、minify 後 3,57
 - `inkOnShade(op)`(lib/charts-base.ts:257。`op >= 0.6 ? 'bg' : 'text'`)は、配色に関わらず文字のトークンを決める。`heatmap` は、白の `base`・`appearance: 'dark'` で、`main` 216 色中 19 色(`#06c755` など)のとき、文字が薄いとして断られる(`delta=62, want >= 70`。PR #546 レビュー round 1 の m1)。白の `base` の明るい側は 0 色だが、`base: '#d1d5db'` では明るい側でも 216 色中 3 色(4096 色中 19 色)で断られる。
 - **対象**: `inkOnShade` を呼ぶ所(`heatmap`、`treemap`、積み上げ、`charts-multi`、`charts-cluster`、PPTX のグラフの表)。`treemap` のトーンで塗ったタイルは対象外で、今のまま `bg`。
 - **規則**: `palette` の図では、塗りの色(その側の `accent` を `op` で `bg` に重ねた色)に対し、`bg` / `text` のうち、**丸める前の色と、`#rrggbb` に丸めた色の両方で** BT.601 の輝度の差が 70 以上のものを候補にし、WCAG の比(丸めた色で測る)が大きいほうを選ぶ。同じなら `bg`。候補が無ければ、2 つの測り方の小さいほうの差が大きいトークンを選ぶ(検査で断られる。下の受け入れで 0 件を確かめる)。`palette` の無い図は `inkOnShade` のままで、出力は 1 バイトも変えない。
-  - 両方で測るのは、検査が 2 つあるため。グラフの検査(`charts-verify`)は丸めた色で、描いた SVG の検査(`lib/svg-lint.ts` の `geometryChecks`。`svg-diagram lint` と spec の検査)は丸める前の色で測る。片方だけで選ぶと、もう片方で断られる(丸める前だけ: 368,640 通り中 11 件。例は `#33bb00`・白の `base`・`levels: 5` の `heatmap` の暗い側、不透明度 0.7 で `bg` が 69.78。丸めた色だけ: 52 件。例は `#00dd66`・白・暗い側・0.6 で 70.02 / 69.81。A1 の round 1・2 のレビュー)。両方で 70 以上になるトークンが無い組は、総当たりで 0 件だった。
-  - **D3 の `pyramid` の選び方も、同じ関数に揃える**(今の `pyramid` は丸める前だけで測り、`pyramid` を調べる検査(`svg-lint`、丸めない)では 0 件。揃えると、丸めた色で 70 に届かなかった 14 件だけ選ぶトークンが変わる)。
+  - 両方で測るのは、検査が 2 つあるため。グラフの検査(`charts-verify`)は丸めた色で、描いた SVG の検査(`lib/geometry-checks.ts` の `geometryChecks`。`svg-diagram lint` と spec の検査)は丸める前の色で測る。片方だけで選ぶと、もう片方で断られる(丸める前だけ: 368,640 通り中 11 件。例は `#33bb00`・白の `base`・`levels: 5` の `heatmap` の暗い側、不透明度 0.7 で `bg` が 69.78。丸めた色だけ: 52 件。例は `#00dd66`・白・暗い側・0.6 で 70.02 / 69.81。A1 の round 1・2 のレビュー)。両方で 70 以上になるトークンが無い組は、総当たりで 0 件だった。
+  - **D3 の `pyramid` の選び方も、同じ関数に揃える**(今の `pyramid` は丸める前だけで測り、`pyramid` を調べる検査(`svg-lint`、丸めない)では 0 件。揃えると、丸めた色で 70 に届かなかった組だけ(グラフの不透明度も含めて 14 件、`pyramid` の不透明度では 1 件)選ぶトークンが変わる)。
 
 - **運び方**: `ChartGeom` と `PublicEnv` には、配色の側の情報が無い。配色の図では、配置のときに、その側の解決済みのトークン(`accent` `bg` `text`)をグラフの配置に渡し、選んだ文字のトークンを幾何に記録する。PPTX のグラフの表(`heatGrid`)は、不透明度から計算し直さず、記録した値を使う(計算し直すと、SVG と PPTX で文字色が食い違う)。
 - **知らせ方**: グラフでは、輝度の差が 70 未満なら今までどおり `chart` の誤りになる。新しい警告の id は作らない。誤りの文に「`main` を変えるか、`accept` に入れる」を添えるかは今の文のままとし、変えない。
