@@ -12,6 +12,8 @@ import type {LaidOutChart} from '../lib/charts.ts';
 import {renderDiagram} from '../lib/dsl.ts';
 import type {Diagram} from '../lib/types/index.ts';
 import {specToDiagram, validateSpec} from '../lib/spec.ts';
+import {chartTableOf} from '../lib/pptx/chart-table.ts';
+import {must} from '../lib/must.ts';
 
 test.after(() => closeMeasurer());
 
@@ -356,4 +358,79 @@ test('compare(): a spec highlight draws the same SVG, and bad highlights are iss
   assert.deepEqual(validateSpec({version: 1, title: 't', parts: [nolight]}).map(i => `${i.path}: ${i.message}`), ['parts[0].highlightLabel: needs highlight (name a recommended column)']);
   assert.ok(validateSpec({version: 1, title: 't', parts: [{...part, highlightLabel: 'ABCDEFG'}]}).length > 0);
   assert.ok(validateSpec({version: 1, title: 't', parts: [{...part, highlight: ['X', 'Y', 'X', 'Y']}]}).length > 0);
+});
+
+test('compare(): transpose draws the options down the side and the criteria across the top; the cells are written the same way', async () => {
+  const cells = [[['○', '既存設備'], ['×', '初期投資']], [['-', '一部のみ'], null]] as const;
+  const s = resolveCompare(['コスト', '拡張性'], ['案A', '案B'], cells, {transpose: true, corner: '案'});
+  assert.deepEqual([s.rows, s.cols, s.corner], [['案A', '案B'], ['コスト', '拡張性'], '案']);
+  assert.deepEqual(s.cells, [[{mark: 'ok', note: '既存設備'}, {mark: null, note: '一部のみ'}], [{mark: 'ng', note: '初期投資'}, null]]);
+  assert.equal(compareAlt(s), '比較表: 案A: コスト ○ 既存設備、拡張性 一部のみ / 案B: コスト × 初期投資、拡張性 未評価');
+  const {chart, problems} = await chartOf(compare(['コスト', '拡張性'], ['案A', '案B'], cells, {transpose: true}));
+  assert.deepEqual(problems, []);
+  assert.ok(textOf(chart, '案A').y > textOf(chart, 'コスト').y + 1, 'an option is a row name, under the criteria heads');
+  assert.ok(textOf(chart, '案B').y > textOf(chart, '案A').y + 1, 'the options are stacked');
+  assert.ok(Math.abs(textOf(chart, 'コスト').y - textOf(chart, '拡張性').y) < 1 && textOf(chart, '拡張性').x > textOf(chart, 'コスト').x, 'the criteria run across the top');
+});
+
+test('compare(): transposed, the limits count the table as drawn (6 criteria, 20 options), and highlight is refused', () => {
+  const opts = Array.from({length: 10}, (_, i) => `o${i}`), crit = ['a', 'b', 'c'];
+  assert.equal(resolveCompare(crit, opts, crit.map(() => opts.map(() => null)), {transpose: true}).rows.length, 10, '10 options pass as rows');
+  const crit7 = ['1', '2', '3', '4', '5', '6', '7'];
+  assert.throws(() => resolveCompare(crit7, ['X'], crit7.map(() => [null]), {transpose: true}), /7 criteria are over the limit of 6 columns when transposed.*drop transpose/);
+  const opts21 = Array.from({length: 21}, (_, i) => `o${i}`);
+  assert.throws(() => resolveCompare(['a'], opts21, [opts21.map(() => null)], {transpose: true}), /21 options are over the limit of 20 rows/);
+  assert.throws(() => resolveCompare(['a'], ['X', 'Y'], [[null, null]], {transpose: true, highlight: ['X']}), /cannot be used with transpose/);
+});
+
+test('compare(): a spec with transpose draws the same SVG as the DSL, and its limits are checked at their place', async () => {
+  const opts = Array.from({length: 8}, (_, i) => `o${i}`), rows = ['a', 'b'];
+  const cells = rows.map(() => opts.map(() => ({mark: '○', note: 'ok'})));
+  const spec = {version: 1, title: 't', parts: [{type: 'compare', rows, cols: opts, cells, transpose: true}]};
+  assert.deepEqual(validateSpec(spec), []);
+  const svgOf = async (d: Diagram) => (await renderDiagram(d, {name: 'x.svg', budget: 'cacheOnly'})).svg;
+  const dsl = diagram({theme: 'blue', title: 't'}).add(compare(rows, opts, rows.map(() => opts.map(() => ['○', 'ok'] as const)), {transpose: true}));
+  assert.equal(await svgOf(specToDiagram(spec)), await svgOf(dsl));
+  const msgs = (part: object) => validateSpec({version: 1, title: 't', parts: [{type: 'compare', ...part}]}).map(i => `${i.path}: ${i.message}`);
+  assert.deepEqual(msgs({rows, cols: opts, cells}), ['parts[0].cols: has 8 options; at most 6 (set transpose when there are at most 6 criteria)']);
+  const r7 = ['1', '2', '3', '4', '5', '6', '7'];
+  assert.deepEqual(msgs({rows: r7, cols: ['X'], cells: r7.map(() => [{mark: '○', note: 'ok'}]), transpose: true}), ['parts[0].rows: has 7 criteria; transposed they are the columns, at most 6 (or drop transpose)']);
+  assert.deepEqual(msgs({rows: ['a'], cols: ['X'], cells: [[{mark: '○', note: 'ok'}]], transpose: true, highlight: ['X']}), ['parts[0].highlight: marks a column, so it cannot be used with transpose']);
+});
+
+test('compare(): transposing a table that is not square moves every cell to the place of its option and criterion (review m3a)', () => {
+  const cells = [[['◎', 'a1'], ['○', 'a2'], null], [['×', 'b1'], ['-', 'b2'], ['△', 'b3']]] as const;
+  const s = resolveCompare(['a', 'b'], ['X', 'Y', 'Z'], cells, {transpose: true});
+  assert.deepEqual([s.rows, s.cols, s.transposed], [['X', 'Y', 'Z'], ['a', 'b'], true]);
+  assert.deepEqual(s.cells, [
+    [{mark: 'best', note: 'a1'}, {mark: 'ng', note: 'b1'}],
+    [{mark: 'ok', note: 'a2'}, {mark: null, note: 'b2'}],
+    [null, {mark: 'mid', note: 'b3'}],
+  ]);
+  assert.equal(resolveCompare(['a', 'b'], ['X', 'Y', 'Z'], cells).transposed, undefined, 'only a transposed spec says so');
+});
+
+test('chartTableOf: a transposed compare table has the options as its rows and the criteria as its head (review m3b)', async () => {
+  const {laidOut} = await checkDiagram(diagram({theme: 'blue'}).add(compare(['価格', '機能'], ['A 社', 'B 社', 'C 社'], [[['◎', '安い'], ['○', '普通'], ['×', '高い']], [['△', '少ない'], null, ['-', '説明だけ']]], {transpose: true, corner: '会社'})));
+  const chart = laidOut.laidOut.find(b => b.type === 'chart') as {tableSrc?: Parameters<typeof chartTableOf>[0]};
+  const t = chartTableOf(must(chart.tableSrc));
+  // corner + 2 criteria of (rating, note); head and 3 option rows
+  assert.equal(t.colW.length, 5);
+  assert.equal(t.cells.length, 4);
+  assert.deepEqual(t.cells.map(r => r[0]?.lines.join('') ?? null), ['会社', 'A 社', 'B 社', 'C 社']);
+  assert.deepEqual(t.cells[2]?.map(c => c?.lines.join('') ?? null), ['B 社', '○', '普通', '—', null]);
+  assert.deepEqual(t.cells[3]?.map(c => c?.lines.join('') ?? null), ['C 社', '×', '高い', '説明だけ', null]);
+});
+
+test('compare(): the messages point at what to change: transpose for too many options, drop transpose or criteria when transposed (review m3c, n4, n5, n6)', async () => {
+  const cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+  assert.throws(() => resolveCompare(['r'], cols, [cols.map(() => null)]), /7 columns is over the limit of 6.*transpose: true \(the options as rows and the criteria as columns\), or split into two figures/);
+  assert.throws(() => resolveCompare(['a'], ['X'], [[null]], {transpose: true, highlightLabel: 'おすすめ'}), /needs highlight \(which cannot be used with transpose: drop highlightLabel\)/);
+  const msgs = (part: object) => validateSpec({version: 1, title: 't', parts: [{type: 'compare', ...part}]}).map(i => `${i.path}: ${i.message}`);
+  assert.deepEqual(msgs({rows: ['a'], cols: ['X'], cells: [[{mark: '○', note: 'ok'}]], transpose: true, highlightLabel: 'おすすめ'}), ['parts[0].highlightLabel: needs highlight, which cannot be used with transpose (drop highlightLabel)']);
+  const r7 = ['1', '2', '3', '4', '5', '6', '7'], c7 = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+  assert.deepEqual(msgs({rows: r7, cols: c7, cells: r7.map(() => c7.map(() => ({mark: '-'}))), transpose: true}).filter(m => m.startsWith('parts[0].rows')), ['parts[0].rows: has 7 criteria; transposed they are the columns, at most 6'], 'no advice to drop transpose when the options would not fit either');
+  const crit = ['a', 'b', 'c', 'd', 'e', 'f'];
+  await assert.rejects(chartOf(compare(crit, ['X'], crit.map(() => [['○', 'ok'] as const]), {transpose: true}), 300), /6 columns do not fit in \d+px \(raise width, or use fewer criteria, or drop transpose\)/);
+  await assert.rejects(chartOf(compare(['r'], crit, [crit.map(() => ['○', 'ok'] as const)]), 300), /use fewer columns\)/);
 });
