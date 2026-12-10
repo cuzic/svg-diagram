@@ -45,7 +45,7 @@ test('loop sides default, infer from one written side, and reject incompatible s
   assert.match(left.laidOut.connects[0]?.fromLabel ?? '', /:left@0.75$/);
   assert.match(left.laidOut.connects[0]?.toLabel ?? '', /:left@0.25$/);
   const errors = (link: Link) => validateSpec(spec(stacked, [link])).map(i => i.path);
-  assert.deepEqual(errors(side('a', 'b', {fromSide: 'top'})), ['parts[0].links[0].fromSide']);
+  assert.deepEqual(errors(side('a', 'b', {fromSide: 'top', toSide: 'right'})), ['parts[0].links[0].fromSide']);
   assert.deepEqual(errors(side('a', 'b', {fromSide: 'left', toSide: 'right'})), ['parts[0].links[0].toSide']);
   assert.deepEqual(errors(side('a', 'b', {via: 'from'})), ['parts[0].links[0].via']);
 });

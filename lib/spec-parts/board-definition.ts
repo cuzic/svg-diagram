@@ -200,7 +200,7 @@ function planLoop(l: Json, i: number, route: LoopRoute, a: Node, b: Node, contai
   }
   const side = (l['fromSide'] ?? l['toSide'] ?? (route === 'loop-under' ? 'bottom' : 'right')) as Side;
   const fits = (s: Side): s is LoopSide => route === 'loop-under' ? s === 'bottom' : s === 'left' || s === 'right';
-  const bad = (['fromSide', 'toSide'] as const).filter(k => l[k] !== undefined && (!fits(l[k] as Side) || l[k] !== side));
+  const bad = (['fromSide', 'toSide'] as const).filter(k => l[k] !== undefined && (!fits(l[k] as Side) || (fits(side) && l[k] !== side)));
   if (!fits(side) || bad.length) {
     for (const k of bad) issues.push({path: `${path}.${k}`, message: `${route} の両端は${route === 'loop-under' ? ' bottom' : '同じ left または right'}にしてください`});
     return undefined;
@@ -234,7 +234,7 @@ const contains = (a: LoopSpan, b: LoopSpan): boolean => a.lo <= b.lo && a.hi >= 
 
 function checkLoopPair(first: Loop, later: Loop, path: string, issues: SpecIssue[]): void {
   const a = first.span, b = later.span;
-  const fix = b.opposite ? `片方を反対側 (${b.opposite}) にするか、矢印を減らすか、箱を並べ替えてください`
+  const fix = b.opposite ? `この矢印の両端を反対側 (${b.opposite}) にするか、矢印を減らすか、箱を並べ替えてください`
     : a.opposite ? `links[${first.index}] を反対側 (${a.opposite}) にするか、矢印を減らすか、箱を並べ替えてください`
     : '矢印を減らすか、箱を並べ替えてください';
   if (overlaps(a, b) && !contains(a, b) && !contains(b, a)) {
