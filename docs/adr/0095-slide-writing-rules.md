@@ -159,7 +159,8 @@ svg-diagram には次の検査がすでにある。
 - D24. **埋めていない仮の文字**(`text-placeholder`、warn):
   - 図とデッキの文字のうち、次の仮の文字を知らせる: `TBD`・`TODO`・`XXX`・`xx%`・`○○`・`◯◯`・`???`・`lorem ipsum`。
   - 「要確認」は含めない。svg-diagram では、確認が要るという状態を示す正規の語として、タグ・前提の印・スタンプに使われている(`examples/mindmap-tags.ts:12`・`examples/cloud-inferred-marks.ts:16`・`examples/small-constraints.ts:15` など。実装の仕様を書くときに確かめた)。
-  - 当てるのは、仮の文字が文字列の全体であるか、後ろが文字列の終わり・句読点・括弧・「:」のときだけにする(「XXL」「TODO リスト」は当てない)。「(仮)」は、正式な名前に付くことがある(「(仮称)」「プロジェクト名(仮)」)ので含めない。
+  - `TBD`・`TODO`・`XXX`・`xx%`・`???` は、後ろが文字列の終わり・改行・句読点・括弧(開きも閉じも)・「:」・「?」「!」・矢印のときだけ当てる(「XXL」「TODO リスト」は当てない)。改行は行の終わりとして扱う(この部品では `\n` が段落を分けるので、行末に残った仮の文字は読み手にも行末に見える。PR #578 のレビュー第 1 巡 M2・m1)。
+  - `○○`・`◯◯`・`lorem ipsum` は、正当な語に当たる心配がほぼ無いので、後ろの条件を付けずにどこに出ても当てる(「○○様」「○○円」「Lorem ipsum dolor sit amet」も当てる。同 m2)。「(仮)」は、正式な名前に付くことがある(「(仮称)」「プロジェクト名(仮)」)ので含めない。
   - 仮の文字の一覧は [J] の検査と語が重なりうるので、語ごとに [J] 以外の出どころ(一般の組版・編集の慣習、svg-diagram の例で実際に残っていた語)を記録する(クリーンルームの手順 2)。
   - [M client-deliverables「Do not invent a number, source, owner, date … to fill a design」の裏返し: 作らずに仮の文字を置いたなら、出す前に気づけるように]
 - D25. **コストのウォーターフォールの色**: `waterfall` に `polarity: 'revenue' | 'cost'`(既定 `'revenue'`)を足す。`'cost'` では、増加を赤・減少をアクセントで描く。始点・小計・総計の色は変えない。今は棒ごとの `tone` でしか変えられない(`lib/spec-parts/waterfall.ts:15`)。[M pptx-generation「reverse their business meaning for measures such as costs where an increase is unfavorable」]
