@@ -230,6 +230,7 @@ export function canvasBand(template: string, content: Record<string, string | re
     const single = typeof raw === 'string';
     const box: BoxBand = {
       type: 'box', title: title?.trim() ?? r.title,
+      ...(title === undefined ? {templateText: 'title'} : {}),
       ...(single ? {body: items[0]} : items.length ? {lines: items.map((s, i) => {
         const bare = s.replace(BULLET, '');
         if (!bare.trim() || /^[-*]$/.test(s)) throw new Error(`canvas(): ${r.id}[${i}] is only a bullet mark (${JSON.stringify(s)}): write the point after it`);
@@ -249,7 +250,8 @@ export function canvasBand(template: string, content: Record<string, string | re
   // the label cells (a header that names a side, no content)
   for (const l of t.labels ?? []) {
     if (!l.title) continue;
-    children.push({type: 'box', title: l.title, tone: l.tone ?? 'muted', ...(l.tag ? {tag: l.tag, tagTone: 'muted' as const} : {})});
+    const label: BoxBand & {templateText: 'title'} = {type: 'box', title: l.title, templateText: 'title', tone: l.tone ?? 'muted', ...(l.tag ? {tag: l.tag, tagTone: 'muted' as const} : {})};
+    children.push(label);
     worded.push(!!l.tag);
     floor.push(false);
     place.push({col: l.col, row: l.row, cs: l.cs ?? 1, rs: l.rs ?? 1});

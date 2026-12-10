@@ -31,6 +31,7 @@ import {atBand, sourceOf, withSource} from './source-ref.ts';
 import type {SourceRef} from './source-ref.ts';
 import {statusText, withStatus} from './status.ts';
 import {termFindings} from './term-rules.ts';
+import {markDefaultLegendLabels, stockPhraseFindings} from './stock-phrase-rules.ts';
 import {colorOf, paintOf, PALETTE, rolesAt, runColorOf, toneEnv, toneStyle, wcagRatio} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import {collectGroupStrokes, toneEnvWithStrokes} from './group-strokes.ts';
@@ -278,13 +279,14 @@ const legacyDiagramFindings: CoreFindings = (diagram, _stage, definitionOf) => {
   const length: Finding[] = [];
   headlineLength(diagram, length);
   return [...colors, ...legendFindings(notation, worded, diagram.legendLabels, dimmedBands(diagram)),
-    ...termFindings(diagram.bands, diagram.terms), ...documentFindings(diagram), ...evidence, ...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...length,
+    ...termFindings(diagram.bands, diagram.terms), ...stockPhraseFindings(diagram.bands, diagram.lang), ...documentFindings(diagram),
+    ...evidence, ...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...length,
     ...(diagram.status && diagram.accept?.['draft-status'] ? [draftStatusFinding(diagram.status)] : [])];
 };
 
 function legacyDiagramAcceptHint(rule: string): string | undefined {
   if (rule === 'gray-tone-collision' || rule === 'legend-missing' || rule === 'legend-incomplete' || rule === 'concentric-label-crossing'
-    || rule === 'stat-no-source' || rule === 'term-variant' || rule === 'term-avoid'
+    || rule === 'stat-no-source' || rule === 'term-variant' || rule === 'term-avoid' || rule === 'text-stock-phrase'
     || rule === 'cjk-line-long' || rule === 'text-mid-word-break' || rule === 'text-narrow-wrap'
     || /^(?:a11y-|toc-|fta-|isisnot-|whywhy-|bowtie-|layout-|edge-)/.test(rule)) return findingAcceptanceHint(rule);
   return documentAcceptHint(rule);
@@ -314,6 +316,8 @@ export async function prepareLegacyDiagramWithCore(d: DiagramData, options: Lega
       const source = diagram.bands;
       const automatic = services.autoLegend(source, diagram.legendLabels, dimmedBands(diagram));
       if (!automatic) return;
+      const labels = diagram.legendLabels ?? {};
+      markDefaultLegendLabels(automatic.items, key => Object.hasOwn(labels, key) && !d.templateLegendKeys?.includes(key));
       const existing = source.find(data => data.type === 'legend');
       if (existing) existing.items.push(...automatic.items);
       else source.push(withSource(automatic, sourceOf(d)));
