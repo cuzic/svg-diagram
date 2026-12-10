@@ -53,6 +53,7 @@ test('the catalog example of board is valid and draws without a problem or a fin
   const ex = partCatalog().find(p => p.type === 'board');
   assert.ok(ex);
   assert.ok(ex.description.includes('Prefer a typed part when one fits'));
+  assert.match(ex.description, /Use a loop route for matching sides/);
   const r = await renderSpec(spec(ex.example));
   assert.equal(r.ok, true);
   assert.deepEqual([r.issues, r.problems, r.findings], [[], [], []]);
@@ -160,7 +161,7 @@ test('board links: ends of this board that are boxes or groups, sides that can b
     {id: 'n', kind: 'caption', text: '注記'},
   ];
   const at = (links: unknown[], areasOf: string[] = ['a b', 'g n']) => pathsOf(spec(board({areas: areasOf, nodes, links})));
-  assert.deepEqual(at([{from: 'a', to: 'b'}, {from: 'a', to: 'x', via: 'to'}, {from: 'x', to: 'y'}, {from: 'b', to: 'a', fromSide: 'bottom', toSide: 'bottom', route: 'elbow'}]), []);
+  assert.deepEqual(at([{from: 'a', to: 'b'}, {from: 'a', to: 'x', via: 'to'}, {from: 'x', to: 'y'}, {from: 'b', to: 'a', fromSide: 'bottom', toSide: 'bottom', route: 'elbow'}]), ['parts[0].links[3].route']);
   assert.deepEqual(at([{from: 'a', to: 'zz'}]), ['parts[0].links[0].to']);
   assert.deepEqual(at([{from: 'a', to: 'n'}]), ['parts[0].links[0].to']);
   assert.deepEqual(at([{from: 'a', to: 'a'}]), ['parts[0].links[0].to']);
@@ -217,8 +218,50 @@ test('a written side that a via end cannot stop on is reported at the side, befo
   assert.deepEqual(pathsOf(mk({from: 'x', to: 'z', fromSide: 'right', toSide: 'left', via: 'from'})), []);
   assert.deepEqual(pathsOf(mk({from: 'x', to: 'z', fromSide: 'bottom', toSide: 'top', via: 'from'}, ['g', 'z'])), []);
   assert.deepEqual(pathsOf(mk({from: 'x', to: 'z', fromSide: 'right', toSide: 'top', via: 'from'}, ['g', 'z'])), ['parts[0].links[0].fromSide']);
-  // a side without via is the author's to choose
-  assert.deepEqual(pathsOf(mk({from: 'x', to: 'z', fromSide: 'left', toSide: 'left'})), []);
+  assert.deepEqual(pathsOf(mk({from: 'x', to: 'z', fromSide: 'left', toSide: 'left'})), ['parts[0].links[0].route']);
+});
+
+test('a board straight link with matching sides recommends a loop that fits', () => {
+  const input = spec(board({
+    areas: ['a .', 'b .'],
+    nodes: [{id: 'a', title: 'A'}, {id: 'b', title: 'B'}],
+    links: [{from: 'b', to: 'a', fromSide: 'right', toSide: 'right', route: 'straight'}],
+  }));
+  const [issue, ...others] = validateSpec(input);
+  assert.deepEqual(others, []);
+  assert.equal(issue?.path, 'parts[0].links[0].route');
+  assert.match(issue.message, /same side.*use loop-side$/);
+});
+
+test('a board same-side link offers a loop and side changes only when the areas allow it', () => {
+  const check = (areasOf: string[], link: Record<string, unknown>, hint: RegExp) => {
+    const nodes = [{id: 'a', title: 'A'}, {id: 'b', title: 'B'}];
+    const [issue, ...others] = validateSpec(spec(board({areas: areasOf, nodes, links: [{from: 'a', to: 'b', ...link}]})));
+    assert.deepEqual(others, []);
+    assert.equal(issue?.path, 'parts[0].links[0].route');
+    assert.match(issue.message, hint);
+  };
+  check(['a b'], {fromSide: 'top', toSide: 'top', route: 'elbow'}, /use loop-under and omit fromSide and toSide$/);
+  check(['a b'], {fromSide: 'left'}, /use loop-under and omit fromSide and toSide$/);
+  check(['a a', 'b .'], {fromSide: 'right', toSide: 'right'}, /use loop-side and omit fromSide and toSide, then set fromSide to left$/);
+  check(['a a a', '. b .'], {fromSide: 'right', toSide: 'right'}, /omit fromSide and toSide, or choose different sides$/);
+});
+
+test('a same-side board link may join a group and a box it contains', () => {
+  const nodes = [{id: 'g', kind: 'group', children: [{id: 'inner', kind: 'group', children: [{id: 'a', title: 'A'}]}]}];
+  const sides = {fromSide: 'top', toSide: 'top'};
+  const links = [{from: 'g', to: 'a', ...sides}, {from: 'a', to: 'g', ...sides, route: 'elbow'}];
+  assert.deepEqual(validateSpec(spec(board({nodes, links}))), []);
+});
+
+test('a board same-side via link reports D3 only if its via is valid', () => {
+  const nodes = [{id: 'g', kind: 'group', children: [{id: 'a', title: 'A'}]}, {id: 'b', title: 'B'}];
+  const issues = (side: string, via: string) => validateSpec(spec(board({
+    areas: ['g b'], nodes, links: [{from: 'b', to: 'a', fromSide: side, toSide: side, via, route: 'elbow'}],
+  })));
+  assert.deepEqual(issues('right', 'to').map(i => i.path), ['parts[0].links[0].route']);
+  assert.deepEqual(issues('left', 'to').map(i => i.path), ['parts[0].links[0].toSide']);
+  assert.deepEqual(issues('right', 'from').map(i => i.path), ['parts[0].links[0].via']);
 });
 
 test('a link written twice is reported; a layout message about a connect points at its link; a narrow area gets advice a spec can follow', () => {
