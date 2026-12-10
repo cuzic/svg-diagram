@@ -1443,6 +1443,7 @@ try {
         }
         if (name === 'Box') assert.ok(result.verdict.findings.some((finding: {rule: string}) => finding.rule === 'box-size-ignored'), label);
         if (name === 'Spotlight') assert.deepEqual(result.laidOut.laidOut.map((band: {dim?: boolean}) => band.dim), [false, true], label);
+        if (name === 'Palette') assert.match(result.svg, /<rect\b[^>]*fill="#d6eeea"/, label);
         if (name === 'Slide fill') {
           assert.equal(result.width, 640, label);
           assert.ok(result.fontScale > 1 && result.height <= 200, label);

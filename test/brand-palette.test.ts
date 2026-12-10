@@ -202,3 +202,12 @@ test('shade ink uses the greater WCAG ratio, breaks ties toward bg, and falls ba
   assert.equal(pickShadeInk({bg: '#000000', text: '#000000', accent: '#808080'}, 1), 'bg');
   assert.equal(pickShadeInk({bg: '#444444', text: '#999999', accent: '#555555'}, 1), 'text');
 });
+
+test('shade ink compares WCAG ratios on the rounded fill when both inks qualify', () => {
+  // Both inks qualify. The rounded #686868 favours bg, while truncating to #676767 favours text.
+  assert.equal(pickShadeInk({bg: '#000000', text: '#d2d2d2', accent: '#cfcfcf'}, 0.5), 'bg');
+});
+
+test('shade ink falls back to bg when both inks fall short by the same amount', () => {
+  assert.equal(pickShadeInk({bg: '#000000', text: '#222222', accent: '#111111'}, 1), 'bg');
+});

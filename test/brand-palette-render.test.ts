@@ -54,6 +54,7 @@ const paletteHeatmaps = [
     [[62, 48, 40], [58, 45, 37], [66, 52, 44]], {unit: '%', corner: '登録月 ＼ 経過月'})],
   ['#33bb00', '70%', 0.7, heatmap(['Cohort'], ['Month'], [[70]], {min: 0, max: 100, levels: 5, unit: '%'})],
   ['#00dd66', '60%', 0.6, heatmap(['Cohort'], ['Month'], [[60]], {min: 0, max: 100, levels: 4, unit: '%'})],
+  ['#000066', '3', 0.55, heatmap(['r'], ['c'], [[3]], {min: 0, max: 5, levels: 6})],
 ] as const;
 
 for (const [main, label, opacity, band] of paletteHeatmaps) {
@@ -66,6 +67,14 @@ for (const [main, label, opacity, band] of paletteHeatmaps) {
     assert.deepEqual(chart?.boxes.find(item => item.label === label)?.on, {fill: 'accent', op: opacity, ink: 'text'});
   });
 }
+
+test('light heatmap #99ffcc chooses ink from the light palette at opacity 0.5', async () => {
+  const band = heatmap(['r'], ['c'], [[1]], {min: 0, max: 2, levels: 3});
+  const d = diagram({palette: {main: '#99ffcc', base: '#ffffff'}, appearance: 'light'}).add(band);
+  const {laidOut} = await renderDiagram(d, opts);
+  const chart = laidOut.laidOut.find(item => item.type === 'chart');
+  assert.deepEqual(chart?.boxes.find(item => item.label === '1')?.on, {fill: 'accent', op: 0.5, ink: 'text'});
+});
 
 test('the dark heatmap PPTX table uses the same ink as SVG for 58%', async () => {
   const [main, , , band] = paletteHeatmaps[0];
@@ -297,11 +306,15 @@ test('selective rendering skips paletteMaker when palette is disabled', async ()
   assert.equal(off.svg, (await renderBands(bands, renderOpts)).svg);
 });
 
-test('selective heatmap preserves palette ink in dark appearance', async () => {
-  const band = selectedHeatmap(['Cohort'], ['Month'], [[70]], {min: 0, max: 100, levels: 5, unit: '%'});
-  const {svg, verdict} = await renderBands([band], {palette: {main: '#33bb00'}, paletteMaker, appearance: 'dark', measure});
+test('selective dark heatmap #000066 chooses ink from the dark palette at opacity 0.55', async () => {
+  const band = selectedHeatmap(['r'], ['c'], [[3]], {min: 0, max: 5, levels: 6});
+  const {svg, verdict, laidOut} = await renderBands([band], {
+    palette: {main: '#000066', base: '#ffffff'}, paletteMaker, appearance: 'dark', measure,
+  });
   assert.deepEqual(verdict.problems, []);
   assert.deepEqual(geometryChecks(svg)?.contrast, []);
+  const chart = laidOut.laidOut.find(item => item.type === 'chart');
+  assert.deepEqual(chart?.boxes.find(item => item.label === '3')?.on, {fill: 'accent', op: 0.55, ink: 'text'});
 });
 
 test('selective HTML paints native boxes with the palette', async () => {
