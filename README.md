@@ -238,6 +238,8 @@ try {
 
 `renderBands` でスライドの予算 `slide: {maxHeight, contentWidth}` や予算に合わせて文字を拡大する `fill: true` を使う場合は、`svg-diagram/slide-fill` の `slideFitter` を `fitter` に渡します。
 
+`renderBands`、`renderBandsHtml`、`renderBandsPptx` で配色を指定する場合は、`svg-diagram/palette` から `paletteMaker` を読み込み、選択肢に `{palette: {main: '#0f766e'}, paletteMaker}` を渡します。`palette` では `base` も指定でき、`appearance` は `'light'` または `'dark'` を使えます。
+
 `renderBands` に `width: 'fit'` を指定すると、`canvas` を使わない図の幅を内容に合わせて最小 320px まで縮めます。描画結果には `fit`（表示倍率と推奨の高さなど）、`fontScale`（描画時の文字倍率）、`laidOut`（配置結果）も含まれます。
 
 スライドの空き寸法をピクセル単位で `slide: {maxHeight, contentWidth}` に渡すと、`fit` がスライド上の縮尺と警告を返します。`fill: true` を併用すると、幅を `contentWidth` に合わせ、空きの高さに収まるように文字を拡大します。

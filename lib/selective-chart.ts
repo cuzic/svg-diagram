@@ -9,6 +9,7 @@ import type {ChartBand, LaidOutChart} from './charts.ts';
 import {emojiSpan} from './emit-common.ts';
 import {snapGrid} from './layout-util.ts';
 import {scopeOf} from './scope-name.ts';
+import {isDarkAppearance} from './tokens.ts';
 import {anchorRects} from './verify-rects.ts';
 
 type ChartDefinition = BandDef<ChartBand, LaidOutChart>;
@@ -21,8 +22,9 @@ export function measureChart(data: ChartBand, {atoms, roles}: MeasureEnv, texts:
   for (const [text, weight] of texts) atoms(text, size, weight);
 }
 
-export function layoutSelectiveChart(data: ChartBand, {x, y, w, widthOf, roles, wrap, geometryScale = 1}: PublicEnv, layout: (g: ChartGeom) => LaidOutChartPart) {
-  const placed = placeChart(data, x, snapGrid(y), w, widthOf, roles, wrap, geometryScale, layout);
+export function layoutSelectiveChart(data: ChartBand, {x, y, w, widthOf, roles, wrap, tones, appearance, geometryScale = 1}: PublicEnv, layout: (g: ChartGeom) => LaidOutChartPart) {
+  const colors = tones.palette?.[isDarkAppearance(appearance) ? 'dark' : 'light'];
+  const placed = placeChart(data, x, snapGrid(y), w, widthOf, roles, wrap, geometryScale, layout, colors);
   const scope = scopeOf(data);
   const laid = scope ? {...placed, scope} : placed;
   return {laid, h: laid.h, anchors: laid.anchors};

@@ -2,7 +2,6 @@
 // `LaidOutChartPart.tableSrc` (lib/chart-table-source.ts): the same places, colours and rules as the svg draws (ADR 0054 D9.4, ADR 0080 D6).
 // The layout does not build it, so the svg, html and MCP output do not carry this code.
 import {must} from '../must.ts';
-import {inkOnShade} from '../charts-base.ts';
 import {CELL_MARKS} from '../tokens.ts';
 import type {ColorKey} from '../types/core.ts';
 import type {ChartTableSource, HeatmapSource, RatingTableSource} from '../chart-table-source.ts';
@@ -82,10 +81,10 @@ function ratingGrid(src: RatingTableSource): ChartTable {
  * rule after the row labels.
  */
 function heatGrid(src: HeatmapSource): ChartTable {
-  const [, spec, [x, y, w, size], rowW, cellH, headH, corner, heads, rowLs, texts, ops] = src;
-  const m = {rowHeader: spec.rowHeader, x, y, rowW, cellW: (w - rowW) / spec.cols.length, cellH, headH, size, pitch: Math.round(size * 1.25), corner, heads, rowLs, texts, ops, rows: ops.length, cols: spec.cols.length};
+  const [, spec, [x, y, w, size], rowW, cellH, headH, corner, heads, rowLs, texts, shades] = src;
+  const m = {rowHeader: spec.rowHeader, x, y, rowW, cellW: (w - rowW) / spec.cols.length, cellH, headH, size, pitch: Math.round(size * 1.25), corner, heads, rowLs, texts, shades, rows: shades.length, cols: spec.cols.length};
   const GAP: TableRule = {stroke: 'bg', sw: 2}, DASH: TableRule = {stroke: 'border', sw: 2, dash: '3,3'}, RULE: TableRule = {stroke: 'border', sw: 2};
-  const empty = (i: number, j: number): boolean => j >= 0 && j < m.cols && i >= 0 && i < m.rows && must(m.ops[i])[j] === null;
+  const empty = (i: number, j: number): boolean => j >= 0 && j < m.cols && i >= 0 && i < m.rows && must(m.shades[i])[j] === null;
   // a side two cells share is dashed when either of them is empty (PowerPoint draws one line there)
   const side = (i: number, j: number, di: number, dj: number): TableRule => empty(i, j) || empty(i + di, j + dj) ? DASH : GAP;
   const header: TableCell[] = [
@@ -94,11 +93,12 @@ function heatGrid(src: HeatmapSource): ChartTable {
   ];
   const body = Array.from({length: m.rows}, (_r, i): TableCell[] => [
     {lines: must(m.rowLs[i]), align: 'start', valign: 'middle', padX: 4, ink: 'text', ...(m.rowHeader ? {bold: true, r: RULE} : {})},
-    ...must(m.ops[i]).map((op, j): TableCell => {
+    ...must(m.shades[i]).map((shade, j): TableCell => {
       const sides = {l: j === 0 && m.rowHeader ? RULE : side(i, j, 0, -1), r: side(i, j, 0, 1), t: side(i, j, -1, 0), b: side(i, j, 1, 0)};
       const text = must(must(m.texts[i])[j]);
-      if (op === null) return {lines: [text], align: 'middle', valign: 'middle', ink: 'muted', ...sides};
-      return {lines: [text], align: 'middle', valign: 'middle', ink: inkOnShade(op), bold: true, fill: {key: 'accent', op}, ...sides};
+      if (shade === null) return {lines: [text], align: 'middle', valign: 'middle', ink: 'muted', ...sides};
+      const [op, ink] = shade;
+      return {lines: [text], align: 'middle', valign: 'middle', ink, bold: true, fill: {key: 'accent', op}, ...sides};
     }),
   ]);
   return {x: m.x, y: m.y, colW: [m.rowW, ...Array.from({length: m.cols}, () => m.cellW)], rowH: [m.headH, ...Array.from({length: m.rows}, () => m.cellH)], cells: [header, ...body], size: m.size, pitch: m.pitch};

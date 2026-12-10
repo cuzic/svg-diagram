@@ -1,7 +1,7 @@
 // diagram() and the pure preparation the renderers share.
 // Split from render.ts (which reads files and the slide budget) so the browser entry (lib/web.ts) draws a figure without any of that.
 import {mapOf, checkTones, NO_TONES, THEMES, SLIDE_CANVAS, checkMinText} from '../tokens.ts';
-import {resolvePalette} from '../brand-palette.ts';
+import {paletteMaker} from '../brand-palette.ts';
 import type {ConnectOpts} from '../types/containers.ts';
 import type {BandInput, Diagram, DiagramData, DiagramOpts, Theme, Medium} from '../types/core.ts';
 import type {DiagramInput} from '../strict.ts';
@@ -27,7 +27,7 @@ export function diagram(opts: DiagramInput): Diagram<never>;
 export function diagram(opts: DiagramOpts = {}): Diagram {
   // `theme` (name from tokens.ts PALETTE) is the general form; `day` (1|2) is the
   // training deck's legacy spelling of the same thing. Stored as d.day internally.
-  const palette = resolvePalette(opts.palette, opts.appearance, opts.theme ?? opts.day);
+  const palette = opts.palette === undefined || opts.palette === false ? undefined : paletteMaker(opts.palette, opts.appearance, opts.theme ?? opts.day);
   const theme = opts.theme ?? opts.day ?? (palette && 'blue');
   const medium: Medium = opts.medium ?? (opts.theme !== undefined || palette ? 'doc' : 'slide');
   if (theme === undefined) throw new Error('diagram() に theme、day、または palette を指定してください。');

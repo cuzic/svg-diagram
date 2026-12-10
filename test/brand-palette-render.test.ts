@@ -4,16 +4,21 @@ import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import {generatePalette, resolvePalette} from '../lib/brand-palette.ts';
+import {generatePalette} from '../lib/brand-palette.ts';
+import {paletteMaker} from '../lib/palette.ts';
 import {renderBands} from '../lib/core.ts';
 import {box as selectedBox} from '../lib/bands/box.ts';
-import {box, caption, closeMeasurer, diagram, group, pyramid, raw, renderDiagram, wordart} from '../lib/dsl.ts';
+import {heatmap as selectedHeatmap} from '../lib/bands/heatmap.ts';
+import {box, caption, closeMeasurer, diagram, group, heatmap, pyramid, raw, renderDiagram, wordart} from '../lib/dsl.ts';
 import {emitSvg} from '../lib/emit.ts';
 import {emitHtml} from '../lib/emit-html.ts';
+import {geometryChecks} from '../lib/geometry-checks.ts';
 import {boxHtml} from '../lib/html-box-band.ts';
 import {renderBandsHtml} from '../lib/html-selective.ts';
 import {placedFigure} from '../lib/present/slide-svg.ts';
 import {emitPptx} from '../lib/pptx/emit.ts';
+import {renderBandsPptx} from '../lib/pptx/selective.ts';
+import {boxPptx} from '../lib/pptx/box-band.ts';
 import type {DiagramOpts} from '../lib/types/core.ts';
 import {checkPalettePair, DARK_PALETTE, isDarkAppearance, LIGHT_COLORS, luminance, PALETTE, wcagRatio} from '../lib/tokens.ts';
 import {unzipEntry} from './helpers/pptx/unzip.ts';
@@ -30,9 +35,53 @@ const fill = (hex: string) => new RegExp(`fill="${hex}"`);
 const measure = ({text, size}: {text: string; size: number}) => ({w: text.length * size * 0.6, h: size});
 const fontBox = (size: number) => ({ascent: size, descent: 0});
 
+for (const [name, render] of [
+  ['renderBands', renderBands], ['renderBandsHtml', renderBandsHtml], ['renderBandsPptx', renderBandsPptx],
+] as const) {
+  test(`${name} requires paletteMaker before validating the palette or its conflicts`, async () => {
+    for (const theme of [undefined, 'blue'] as const) {
+      for (const input of [palette, null, true, 'blue']) {
+        await assert.rejects(render([], {palette: input as typeof palette, theme, measure, fontBox}), {
+          message: `${name}: palette には svg-diagram/palette の paletteMaker を paletteMaker に指定してください`,
+        });
+      }
+    }
+  });
+}
+
+const paletteHeatmaps = [
+  ['#06c755', '58%', 0.6, heatmap(['4月', '5月', '6月'], ['1か月', '2か月', '3か月'],
+    [[62, 48, 40], [58, 45, 37], [66, 52, 44]], {unit: '%', corner: '登録月 ＼ 経過月'})],
+  ['#33bb00', '70%', 0.7, heatmap(['Cohort'], ['Month'], [[70]], {min: 0, max: 100, levels: 5, unit: '%'})],
+  ['#00dd66', '60%', 0.6, heatmap(['Cohort'], ['Month'], [[60]], {min: 0, max: 100, levels: 4, unit: '%'})],
+] as const;
+
+for (const [main, label, opacity, band] of paletteHeatmaps) {
+  test(`dark heatmap ${main} passes both contrast checks at opacity ${opacity}`, async () => {
+    const d = diagram({palette: {main, base: '#ffffff'}, appearance: 'dark'}).add(band);
+    const {svg, verdict, laidOut} = await renderDiagram(d, opts);
+    assert.deepEqual(verdict.problems, []);
+    assert.deepEqual(geometryChecks(svg)?.contrast, []);
+    const chart = laidOut.laidOut.find(item => item.type === 'chart');
+    assert.deepEqual(chart?.boxes.find(item => item.label === label)?.on, {fill: 'accent', op: opacity, ink: 'text'});
+  });
+}
+
+test('the dark heatmap PPTX table uses the same ink as SVG for 58%', async () => {
+  const [main, , , band] = paletteHeatmaps[0];
+  const {svg, laidOut} = await renderDiagram(diagram({palette: {main}, appearance: 'dark'}).add(band), opts);
+  const ink = generatePalette({main}).dark.text;
+  assert.match(svg, new RegExp(`<text[^>]*fill="${ink}"[^>]*>58%<`));
+  const slide = unzipEntry(emitPptx(laidOut, {rasterFonts: []}), 'ppt/slides/slide1.xml').toString();
+  const cell = [...slide.matchAll(/<a:tc(?: [^>]*)?>.*?<\/a:tc>/gs)].find(([xml]) => xml.includes('<a:t>58%</a:t>'));
+  assert.match(cell?.[0] ?? '', new RegExp(`<a:rPr[^>]*><a:solidFill><a:srgbClr val="${ink.slice(1).toUpperCase()}"`));
+});
+
 test('palette resolution and appearance selection distinguish the existing dark form', () => {
-  assert.deepEqual(resolvePalette(palette, undefined, undefined), {light, dark});
-  assert.equal(resolvePalette(false, 'auto', 'blue'), undefined);
+  assert.deepEqual(paletteMaker(palette, undefined, undefined), {light, dark});
+  for (const invalid of [false, undefined, null, true, 'blue']) {
+    assert.throws(() => paletteMaker(invalid, undefined, undefined), /palette に \{main:/);
+  }
   const appearances = [undefined, 'light', 'dark', 'auto', {dark: {}}] as const;
   assert.deepEqual(appearances.map(isDarkAppearance), [false, false, true, false, true]);
 });
@@ -60,7 +109,7 @@ test('DSL rejects palette combined with a theme, day, custom dark set, or auto',
 
 for (const [name, other, message] of paletteConflicts) {
   test(`renderBands rejects palette combined with ${name}, for the same reason as the DSL`, async () => {
-    await assert.rejects(renderBands([selectedBox({title: 'Review'})], {palette, measure, ...other}), (error: Error) => {
+    await assert.rejects(renderBands([selectedBox({title: 'Review'})], {palette, paletteMaker, measure, ...other}), (error: Error) => {
       assert.match(error.message, message);
       assert.throws(() => diagram({palette, ...other}), {message: error.message});
       return true;
@@ -72,7 +121,7 @@ test('diagram and renderBands report unknown palette keys and the allowed keys',
   const palette = {main: '#f97316', bse: '#faf6ee'};
   const message = /palette.*bse.*main.*base/;
   assert.throws(() => diagram({palette}), message);
-  await assert.rejects(renderBands([selectedBox({title: 'Review'})], {palette, measure}), message);
+  await assert.rejects(renderBands([selectedBox({title: 'Review'})], {palette, paletteMaker, measure}), message);
 });
 
 test('a missing theme also offers palette, including when palette is disabled', () => {
@@ -237,13 +286,27 @@ test('wordart considers generated light colours when checking legibility', async
 });
 
 test('selective rendering also accepts palette', async () => {
-  const {svg} = await renderBands([selectedBox({title: 'Review', tone: 'accent'})], {palette, measure});
+  const {svg} = await renderBands([selectedBox({title: 'Review', tone: 'accent'})], {palette, paletteMaker, measure});
   assert.match(svg, fill(light.soft));
+});
+
+test('selective rendering skips paletteMaker when palette is disabled', async () => {
+  const bands = [selectedBox({title: 'Review'})];
+  const renderOpts = {measure, theme: 'blue'} as const;
+  const off = await renderBands(bands, {...renderOpts, palette: false, paletteMaker: () => assert.fail('called paletteMaker')});
+  assert.equal(off.svg, (await renderBands(bands, renderOpts)).svg);
+});
+
+test('selective heatmap preserves palette ink in dark appearance', async () => {
+  const band = selectedHeatmap(['Cohort'], ['Month'], [[70]], {min: 0, max: 100, levels: 5, unit: '%'});
+  const {svg, verdict} = await renderBands([band], {palette: {main: '#33bb00'}, paletteMaker, appearance: 'dark', measure});
+  assert.deepEqual(verdict.problems, []);
+  assert.deepEqual(geometryChecks(svg)?.contrast, []);
 });
 
 test('selective HTML paints native boxes with the palette', async () => {
   const {html} = await renderBandsHtml([selectedBox({title: 'Review', tone: 'accent'})], {
-    palette, measure, fontBox, adapters: {box: boxHtml}, strict: true,
+    palette, paletteMaker, measure, fontBox, adapters: {box: boxHtml}, strict: true,
   });
   assert.ok(html.includes(`background:${light.soft}`));
   assert.ok(html.includes(`color:${light.text}`));
@@ -256,6 +319,15 @@ test('pyramid layout chooses label tokens for a near-black main', async () => {
   assert.deepEqual(layers?.map(layer => layer.textColor), [
     PALETTE.text, PALETTE.text, PALETTE.text, PALETTE.bg, PALETTE.bg, PALETTE.bg,
   ]);
+});
+
+test('pyramid rejects ink that only passes the unrounded contrast measure', async () => {
+  const d = diagram({palette: {main: '#00bbcc', base: '#faf6ee'}, appearance: 'dark'})
+    .add(pyramid(['One', 'Two', 'Three', 'Four', 'Five', 'Six']));
+  const {laidOut, svg} = await renderDiagram(d, opts);
+  const pyramidBand = laidOut.laidOut.find(band => band.type === 'pyramid');
+  assert.equal(pyramidBand?.layers.find(layer => layer.opacity === 0.65)?.textColor, PALETTE.text);
+  assert.deepEqual(geometryChecks(svg)?.contrast, []);
 });
 
 for (const main of ['#06c755', '#00cc33', '#38bdf8', '#0b2545']) for (const appearance of sides) {
@@ -277,3 +349,11 @@ for (const main of ['#06c755', '#00cc33', '#38bdf8', '#0b2545']) for (const appe
     }
   });
 }
+
+test('selective PPTX paints native boxes with the palette', async () => {
+  const {pptx} = await renderBandsPptx([selectedBox({title: 'Review', tone: 'accent'})], {
+    palette, paletteMaker, measure, bands: {box: boxPptx}, strict: true,
+  });
+  const slide = unzipEntry(Buffer.from(pptx), 'ppt/slides/slide1.xml').toString();
+  assert.match(slide, new RegExp(`val="${light.soft.slice(1).toUpperCase()}"`));
+});

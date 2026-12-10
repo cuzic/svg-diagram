@@ -37,6 +37,7 @@ export interface PublicEnv extends Pick<Rect, 'x' | 'y' | 'w'> {
   roles: Roles;
   theme: Theme;
   tones: ToneEnv;
+  appearance?: Appearance;
   wrap: WrapMode;
   keepWords?: boolean;
   space?: number;

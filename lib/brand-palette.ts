@@ -4,6 +4,7 @@ import type {Appearance, PlainColorKey, Theme} from './types/core.ts';
 type PaletteTokens = Record<PlainColorKey | 'accent' | 'soft', string>;
 export type BrandPaletteInput = {main: string; base?: string};
 export type ResolvedPalette = {light: PaletteTokens; dark: PaletteTokens};
+export type PaletteMaker = (input: unknown, appearance: Appearance | undefined, theme: Theme | undefined) => ResolvedPalette;
 type Lab = [lightness: number, a: number, b: number];
 type Lch = [lightness: number, chroma: number, hue: number];
 
@@ -128,11 +129,10 @@ export function generatePalette(input: BrandPaletteInput): ResolvedPalette {
 }
 
 /** Resolve a palette at an authored entry point, before the figure's theme defaults are applied. */
-export function resolvePalette(input: BrandPaletteInput | false | undefined, appearance: Appearance | undefined, theme: Theme | undefined): ResolvedPalette | undefined {
-  if (input === undefined || input === false) return undefined;
+export const paletteMaker: PaletteMaker = (input, appearance, theme) => {
   if (theme !== undefined) throw new Error('palette 指定時は theme と day を外してください。');
   if (appearance === 'auto') throw new Error("palette では auto は未対応です。'light' か 'dark' を指定してください。");
   if (typeof appearance === 'object') throw new Error("palette では appearance: {dark} の代わりに 'dark' を指定してください。");
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error("palette に {main: '#rrggbb'} を指定してください。");
-  return generatePalette(input);
-}
+  return generatePalette(input as BrandPaletteInput);
+};

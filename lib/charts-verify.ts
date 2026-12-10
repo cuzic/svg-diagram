@@ -3,6 +3,7 @@
 // drawn in the page colour on a fill (a value inside a bar, a number in a dark cell) is readable on it.
 import {segHitsRect} from './bars.ts';
 import {overlaps} from './charts-base.ts';
+import {mixHex} from './shade-ink.ts';
 import {PALETTE, colorOf, luminance, paintOf} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {LaidOutChart} from './charts.ts';
@@ -10,11 +11,6 @@ import type {LaidOutDiagram} from './types/index.ts';
 
 import {must} from './must.ts';
 const CONTRAST = 70; // the threshold verify.ts and lint-svg.ts use
-const hexOf = (h: string): [number, number, number] => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const mix = (base: string, over: string, a: number): string => {
-  const [b, o] = [hexOf(base), hexOf(over)];
-  return `#${b.map((v, i) => Math.round(v * (1 - a) + must(o[i]) * a).toString(16).padStart(2, '0')).join('')}`;
-};
 
 export function checkChart(band: LaidOutChart, d: Pick<LaidOutDiagram, 'day' | 'appearance'>, tones: ToneEnv): string[] {
   const problems: string[] = [];
@@ -32,7 +28,7 @@ export function checkChart(band: LaidOutChart, d: Pick<LaidOutDiagram, 'day' | '
     });
     if (!b.plate && band.segs.some(sg => segHitsRect(sg, {x: b.x - 1, y: b.y, w: b.w + 2, h: b.h}))) problems.push(`${who}: a line runs through the label "${b.label}"`);
     if (b.on && !band.dim && !(b.of !== undefined && band.dimIds?.includes(b.of))) {
-      const bg = b.on.op === undefined ? paint(colorOf(b.on.fill, d.day)) : mix(paint(PALETTE.bg), paint(colorOf(b.on.fill, d.day)), b.on.op);
+      const bg = b.on.op === undefined ? paint(colorOf(b.on.fill, d.day)) : mixHex(paint(PALETTE.bg), paint(colorOf(b.on.fill, d.day)), b.on.op);
       const fg = paint(colorOf(b.on.ink ?? 'bg', d.day)), delta = Math.abs(luminance(fg) - luminance(bg));
       if (delta < CONTRAST) problems.push(`${who}: label "${b.label}" (${fg} on ${bg}) has low contrast (delta=${delta.toFixed(0)}, want >= ${CONTRAST})`);
     }

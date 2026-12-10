@@ -21,7 +21,7 @@ type HtmlOptions = Parameters<typeof prepareBands>[1] & {
 export async function renderBandsHtml(bands: Parameters<typeof prepareBands>[0], opts: HtmlOptions) {
   if (opts.id !== undefined && !/^[A-Za-z][A-Za-z0-9_-]*$/.test(opts.id)) throw new Error('renderBandsHtml: id must be a CSS identifier (letters, digits, underscores or hyphens, starting with a letter)');
   const adapters = opts.adapters ?? {};
-  const {placed, stage, verdict, emit} = await prepareBands(bands, opts);
+  const {placed, stage, verdict, emit} = await prepareBands(bands, opts, 'renderBandsHtml');
   // a band kind's own colours (group({stroke})) join through its definition, as in the SVG core
   const tones = strokeEnvDefOf(placed.bands)?.strokeEnv?.(placed.tones, placed.bands, placed.palette) ?? toneEnv(placed.tones, placed.palette);
   const fallbacks: {type: string; id?: string}[] = [];

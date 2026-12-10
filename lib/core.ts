@@ -29,7 +29,7 @@ import {checked, visibleAt} from './reveal-visibility.ts';
 import type {RevealAnchor, RevealElements, RevealWarningCheck} from './reveal-warnings.ts';
 import {checkToday} from './today-auto.ts';
 import {canvasFontScale, checkMinText, checkTones, colorOf, rolesAt, SLIDE_CANVAS, THEMES, toneEnv} from './tokens.ts';
-import {resolvePalette} from './brand-palette.ts';
+import type {BrandPaletteInput, PaletteMaker} from './brand-palette.ts';
 import type {Appearance, FontFamily, Measured, MeasureRequest, DiagramData, RevealOpts, SlideCanvas, Theme, WidthOf} from './types/core.ts';
 import type {Band, LaidOutBand, LaidOutDiagram} from './types/index.ts';
 import type {Finding, Issue} from './types/verdicts.ts';
@@ -61,7 +61,8 @@ type DrawOptions = {
   pad?: number;
   gap?: number;
   theme?: Theme;
-  palette?: Parameters<typeof resolvePalette>[0];
+  palette?: BrandPaletteInput | false;
+  paletteMaker?: PaletteMaker;
   tones?: Parameters<typeof toneEnv>[0];
   frameStyles?: DiagramData['frameStyles'];
   wrap?: DiagramData['wrap'];
@@ -105,7 +106,12 @@ function size(name: string, value: number, min: number): number {
 const keyOf = (text: string, size: number, weight: number, font: string): string => JSON.stringify([text, size, weight, font]);
 
 /** @internal Shared layout and SVG emission for selective output formats. */
-export async function prepareBands(bands: readonly DefinedBand[], opts: PreparationOptions) {
+export async function prepareBands(bands: readonly DefinedBand[], opts: PreparationOptions, entry = 'renderBands') {
+  let palette = opts.diagramData?.palette;
+  if (opts.palette !== undefined && opts.palette !== false) {
+    if (!opts.paletteMaker) throw new Error(`${entry}: palette には svg-diagram/palette の paletteMaker を paletteMaker に指定してください`);
+    palette ??= opts.paletteMaker(opts.palette, opts.appearance, opts.theme);
+  }
   const canvas = opts.canvas === undefined ? undefined : {...SLIDE_CANVAS, ...opts.canvas};
   const {slide, fill, fitter, spotlighter} = opts;
   if (opts.spotlight !== undefined && !spotlighter) {
@@ -133,7 +139,6 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
   const gap = size('gap', opts.gap ?? 16, 0);
   const contentWidth = width - 2 * pad * geometryScale;
   size('content width', contentWidth, 1);
-  const palette = opts.diagramData?.palette ?? resolvePalette(opts.palette, opts.appearance, opts.theme);
   const theme = opts.theme ?? 'blue';
   if (!THEMES.includes(String(theme))) throw new Error(`renderBands: unknown theme "${theme}"`);
   const tones = opts.tones === undefined ? undefined : checkTones(opts.tones, 'renderBands');
@@ -270,7 +275,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
       if (def.internal) return def.layout;
       const place = def.layout;
       return (_band, ctx, x, w) => {
-        const {laid, h, anchors} = place(input, {x, y: ctx.y, w, widthOf: ctx.widthOf, roles: ctx.roles, theme, tones: ctx.tones, wrap: ctx.wrap, keepWords: ctx.keepWords, space: ctx.space, today, canvas, geometryScale});
+        const {laid, h, anchors} = place(input, {x, y: ctx.y, w, widthOf: ctx.widthOf, roles: ctx.roles, theme, tones: ctx.tones, appearance: ctx.d.appearance, wrap: ctx.wrap, keepWords: ctx.keepWords, space: ctx.space, today, canvas, geometryScale});
         const scope = scopeOf(input);
         if ('id' in input && input.id) ctx.register(input.id, laid, 'each band needs a unique id');
         for (const anchor of anchors ?? []) {

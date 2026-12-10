@@ -281,19 +281,19 @@ try {
     {name: './browser', source: `
       import {box, diagram, renderInBrowser} from 'svg-diagram/browser';
       export const draw = () => renderInBrowser(diagram({theme: 'blue'}).add(box({title: 'Review'})), {measure: ${measure}});
-    `, include: 'web.js', exclude: ['emit-html.js', 'math-tex.js'],
+    `, include: 'web.js', alsoInclude: ['brand-palette.js'], exclude: ['emit-html.js', 'math-tex.js'],
     budget: {esbuild: 1148000, Vite: 1448000}, check: reviewDrawing},
     {name: './spec', source: `
       import {specToDiagram} from 'svg-diagram/spec';
       import {renderInBrowser} from 'svg-diagram/browser';
       export const draw = () => renderInBrowser(specToDiagram(${edgeTable}), {measure: ${measure}});
-    `, include: 'lib/spec.js', exclude: ['emit-html.js', 'math-tex.js'],
+    `, include: 'lib/spec.js', alsoInclude: ['brand-palette.js'], exclude: ['emit-html.js', 'math-tex.js'],
     budget: {esbuild: 1326000, Vite: 1659000}, check: reviewDrawing},
     {name: './spec/edge', source: `
       import {renderSpecEdge} from 'svg-diagram/spec/edge';
       ${edgeEngine}
       export const draw = () => renderSpecEdge(${edgeTable}, engine);
-    `, include: 'spec-edge.js', exclude: ['emit-html.js', 'math-tex.js'],
+    `, include: 'spec-edge.js', alsoInclude: ['brand-palette.js'], exclude: ['emit-html.js', 'math-tex.js'],
     budget: {esbuild: 1358000, Vite: 1703000},
     check: (result: {ok: boolean; svg: string}, label: string) => {
       assert.equal(result.ok, true, label);
@@ -304,7 +304,7 @@ try {
       import {renderPptxEdge} from 'svg-diagram/pptx/edge';
       ${edgeEngine}
       export const draw = () => renderPptxEdge(${edgeTable}, engine, ${edgePptxOptions});
-    `, include: 'pptx-edge.js', exclude: ['pptx/zip-node.js', 'math-tex.js'],
+    `, include: 'pptx-edge.js', alsoInclude: ['brand-palette.js'], exclude: ['pptx/zip-node.js', 'math-tex.js'],
     budget: {esbuild: 1458000, Vite: 1823232}, // Vite 1820000 -> 1823232 (measured 1822812, ADR 0090, owner-approved 2026-12-01)
     check: (result: {issues: unknown[]; native: number; pictures: number; pptx: Uint8Array}, label: string) => {
       assert.deepEqual(result.issues, [], label);
@@ -316,7 +316,7 @@ try {
       import {renderDeckPptxEdge} from 'svg-diagram/pptx/deck/edge';
       ${edgeEngine}
       export const draw = () => renderDeckPptxEdge({slides: [{title: 'Plan', figure: ${edgeTable}}]}, engine, ${edgePptxOptions});
-    `, include: 'pptx-deck-edge.js', exclude: ['pptx/zip-node.js', 'math-tex.js'],
+    `, include: 'pptx-deck-edge.js', alsoInclude: ['brand-palette.js'], exclude: ['pptx/zip-node.js', 'math-tex.js'],
     budget: {esbuild: 1488000, Vite: 1871360}, // Vite 1861632 -> 1871360 (measured 1871023, ADR 0090, owner-approved 2026-12-01)
     check: (result: {issues: unknown[]; slides: {native: number; pictures: number}[]; pptx: Uint8Array}, label: string) => {
       assert.deepEqual(result.issues, [], label);
@@ -341,7 +341,7 @@ try {
         measure: ${measure}, fontBox: size => ({ascent: size, descent: 0}),
         adapters: {box: boxHtml}, strict: true,
       });
-    `, include: 'html-box-band.js', exclude: [...legacy, 'html-table.js', 'emit-html.js'],
+    `, include: 'html-box-band.js', exclude: [...legacy, 'brand-palette.js', 'html-table.js', 'emit-html.js'],
     budget: {esbuild: 80256, Vite: 101760}, // (measured 79786/101145, ADR 0088 U2); (measured 80049/101500, ADR 0088 U4); esbuild 80064 -> 80256 (measured 80227, ADR 0088 U9 + U4/U8 merged); Vite 101504 -> 101760 (measured 101760, ADR 0088 U9 + U4/U8 merged)
     check: (result: {html: string; verdict: {ok: boolean}}, label: string) => {
       assert.equal(result.verdict.ok, true, label);
@@ -380,7 +380,7 @@ try {
         fontBox: size => ({ascent: size, descent: 0}),
         adapters: {box: boxHtml}, strict: true,
       });
-    `, include: 'html-selective.js', budget: {esbuild: 87000, Vite: 111000}, bands: ['box.js'], exclude: [...legacy, 'html-box.js', 'html-row.js', 'html-grid.js', 'html-group.js', 'emit-html.js', 'lib/emit.js', 'svg-to-css.js', 'html-overlay.js', 'html-native.js', 'html-table.js', 'image-file.js'], draw: true},
+    `, include: 'html-selective.js', budget: {esbuild: 87000, Vite: 111000}, bands: ['box.js'], exclude: [...legacy, 'brand-palette.js', 'html-box.js', 'html-row.js', 'html-grid.js', 'html-group.js', 'emit-html.js', 'lib/emit.js', 'svg-to-css.js', 'html-overlay.js', 'html-native.js', 'html-table.js', 'image-file.js'], draw: true},
     {name: 'Selective HTML caption', source: `
       import {renderBandsHtml} from 'svg-diagram/html/selective';
       import {captionHtml} from 'svg-diagram/html/bands/caption';
@@ -391,7 +391,7 @@ try {
         adapters: {caption: captionHtml}, strict: true,
       });
     `, include: 'html-caption.js', budget: {esbuild: 56192, Vite: 72640}, bands: ['caption.js'], // (measured 55692/72019, ADR 0088 U2); (measured 55955/72374, ADR 0088 U4); esbuild 56000 -> 56192 (measured 56132, ADR 0088 U9 + U4/U8 merged); Vite 72384 -> 72640 (measured 72634, ADR 0088 U9 + U4/U8 merged)
-      exclude: [...legacy, 'html-box.js', 'html-table.js', 'html-native.js', 'html-overlay.js', 'layout-connect.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'html-box.js', 'html-table.js', 'html-native.js', 'html-overlay.js', 'layout-connect.js'], draw: true},
     {name: 'Selective HTML banner', source: `
       import {renderBandsHtml} from 'svg-diagram/html/selective';
       import {bannerHtml} from 'svg-diagram/html/bands/banner';
@@ -402,7 +402,7 @@ try {
         adapters: {banner: bannerHtml}, strict: true,
       });
     `, include: 'html-banner.js', budget: {esbuild: 58752, Vite: 77824}, bands: ['banner.js'], // (measured 58289/77176, ADR 0088 U2); (measured 58552/77531, ADR 0088 U4); esbuild 58560 -> 58752 (measured 58728, ADR 0088 U9 + U4/U8 merged); Vite 77568 -> 77824 (measured 77791, ADR 0088 U9 + U4/U8 merged)
-      exclude: [...legacy, 'html-box.js', 'html-table.js', 'html-native.js', 'html-overlay.js', 'layout-connect.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'html-box.js', 'html-table.js', 'html-native.js', 'html-overlay.js', 'layout-connect.js'], draw: true},
     {name: 'Selective HTML image', source: `
       import {renderBandsHtml} from 'svg-diagram/html/selective';
       import {image} from 'svg-diagram/bands/image';
@@ -413,7 +413,7 @@ try {
         fontBox: size => ({ascent: size, descent: 0}),
       });
     `, include: 'emit-image.js', budget: {esbuild: 70000, Vite: 92500}, bands: ['image.js'],
-      exclude: [...legacy, 'image-file.js', 'html-native.js', 'html-overlay.js', 'html-box-band.js', 'html-table.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'image-file.js', 'html-native.js', 'html-overlay.js', 'html-box-band.js', 'html-table.js'], draw: true},
     {name: 'Selective HTML grid', source: `
       import {renderBandsHtml} from 'svg-diagram/html/selective';
       import {gridHtml} from 'svg-diagram/html/bands/grid';
@@ -425,7 +425,7 @@ try {
         adapters: {grid: gridHtml}, strict: true,
       });
     `, include: 'html-grid.js', budget: {esbuild: 92000, Vite: 119000}, bands: ['box.js', 'grid.js'],
-      exclude: [...legacy, 'html-box.js', 'html-row.js', 'html-group.js', 'html-table.js', 'layout-connect.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'html-box.js', 'html-row.js', 'html-group.js', 'html-table.js', 'layout-connect.js'], draw: true},
     {name: 'Selective HTML row', source: `
       import {renderBandsHtml} from 'svg-diagram/html/selective';
       import {rowHtml} from 'svg-diagram/html/bands/row';
@@ -437,7 +437,7 @@ try {
         adapters: {row: rowHtml}, strict: true,
       });
     `, include: 'html-row.js', budget: {esbuild: 90944, Vite: 115584}, bands: ['box.js', 'row.js'], // (measured 90755/115308, ADR 0088 U4); esbuild 90816 -> 90944 (measured 90934, ADR 0088 U9 + U4/U8 merged); Vite 115328 -> 115584 (measured 115568, ADR 0088 U9 + U4/U8 merged)
-      exclude: [...legacy, 'html-box.js', 'html-grid.js', 'html-group.js', 'html-table.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'html-box.js', 'html-grid.js', 'html-group.js', 'html-table.js'], draw: true},
     {name: 'Selective HTML group', source: `
       import {renderBandsHtml} from 'svg-diagram/html/selective';
       import {groupHtml} from 'svg-diagram/html/bands/group';
@@ -450,7 +450,7 @@ try {
         adapters: {group: groupHtml, box: boxHtml}, strict: true,
       });
     `, include: 'html-group.js', budget: {esbuild: 92160, Vite: 115904}, bands: ['box.js', 'caption.js', 'group.js'], // (measured 89480/112637, ADR 0088 U4); esbuild 89536 -> 92160 (measured 92148, ADR 0088 U9 + U4/U8 merged); Vite 112640 -> 115904 (measured 115869, ADR 0088 U9 + U4/U8 merged)
-      exclude: [...legacy, 'html-box.js', 'html-grid.js', 'html-row.js', 'html-table.js', 'layout-connect.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'html-box.js', 'html-grid.js', 'html-row.js', 'html-table.js', 'layout-connect.js'], draw: true},
     {name: 'Selective HTML table', source: `
       import {renderBandsHtml} from 'svg-diagram/html/selective';
       import {tableHtml} from 'svg-diagram/html/bands/table';
@@ -461,7 +461,7 @@ try {
         adapters: {table: tableHtml}, strict: true,
       });
     `, include: 'html-table.js', budget: {esbuild: 81500, Vite: 104500}, bands: ['table.js'],
-      exclude: [...legacy, 'html-box.js', 'html-native.js', 'emit-html.js', 'layout-connect.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'html-box.js', 'html-native.js', 'emit-html.js', 'layout-connect.js'], draw: true},
     {name: 'Selective HTML overlay', source: `
       import {renderBandsHtml} from 'svg-diagram/html/selective';
       import {renderHtmlOverlay} from 'svg-diagram/html/overlay';
@@ -472,7 +472,7 @@ try {
         overlay: renderHtmlOverlay,
       });
     `, include: 'html-overlay.js', budget: {esbuild: 71000, Vite: 95500}, bands: ['curve.js'],
-      exclude: [...legacy, 'html-native.js', 'html-box.js', 'html-table.js', 'emit-html.js', 'layout-connect.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'html-native.js', 'html-box.js', 'html-table.js', 'emit-html.js', 'layout-connect.js'], draw: true},
     {name: 'Selective PPTX', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
       import {rowPptx} from 'svg-diagram/pptx/bands/row';
@@ -483,7 +483,7 @@ try {
         bands: {row: rowPptx}, strict: true,
       });
     `, include: 'pptx/selective.js', budget: {esbuild: 149504, Vite: 178688}, bands: ['box.js', 'row.js'], // (measured 149202/178022, ADR 0088 U4); esbuild 149248 -> 149440 (measured 149377, ADR 0088 U9 + U4/U8 merged); Vite 178048 -> 178304 (measured 178283, ADR 0088 U9 + U4/U8 merged)
-      exclude: [...legacy, 'pptx/bands.js', 'pptx/box-bands.js', 'pptx/grid-band.js', 'pptx/group-band.js', 'pptx/slide.js', 'pptx/image-band.js', 'pptx/table.js', 'pptx/group-span.js', 'pptx/swimlane-span.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js', 'svg-outline.js', 'lib/emit.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'pptx/bands.js', 'pptx/box-bands.js', 'pptx/grid-band.js', 'pptx/group-band.js', 'pptx/slide.js', 'pptx/image-band.js', 'pptx/table.js', 'pptx/group-span.js', 'pptx/swimlane-span.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js', 'svg-outline.js', 'lib/emit.js'], draw: true},
     {name: 'PPTX flow adapter', source: "export {flowPptx} from 'svg-diagram/pptx/bands/flow';",
       include: 'pptx/line-shapes.js', budget: {esbuild: 30000, Vite: 38000},
       exclude: [...legacy, 'pptx/connectors.js', 'pptx/row-arrow.js', 'pptx/pyramid-band.js', 'pptx/timeline-band.js', 'pptx/svg-shapes.js']},
@@ -508,7 +508,7 @@ try {
         rasterize: () => Uint8Array.from(atob(png), char => char.charCodeAt(0)),
       });
     `, include: 'emit-image.js', budget: {esbuild: 109568, Vite: 130560}, bands: ['image.js'], // (measured 108868/129815, ADR 0088 U4); esbuild 108928 -> 109056 (measured 109046, ADR 0088 U9 + U4/U8 merged); Vite 129856 -> 130112 (measured 130074, ADR 0088 U9 + U4/U8 merged)
-      exclude: [...legacy, 'image-file.js', 'pptx/bands.js', 'pptx/image-band.js', 'pptx/box-band.js', 'pptx/table-band.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'image-file.js', 'pptx/bands.js', 'pptx/image-band.js', 'pptx/box-band.js', 'pptx/table-band.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js'], draw: true},
     {name: 'Selective PPTX Caption', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
       import {captionPptx} from 'svg-diagram/pptx/bands/caption';
@@ -518,7 +518,7 @@ try {
         bands: {caption: captionPptx}, strict: true,
       });
     `, include: 'pptx/caption-band.js', budget: {esbuild: 110080, Vite: 130560}, bands: ['caption.js'], // (measured 109626/129711, ADR 0088 U4); esbuild 109632 -> 109824 (measured 109805, ADR 0088 U9 + U4/U8 merged); Vite 129728 -> 129984 (measured 129970, ADR 0088 U9 + U4/U8 merged)
-      exclude: [...legacy, 'pptx/box-bands.js', 'pptx/bands.js', 'pptx/table-band.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'pptx/box-bands.js', 'pptx/bands.js', 'pptx/table-band.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js'], draw: true},
     {name: 'Selective PPTX Legend', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
       import {legendPptx} from 'svg-diagram/pptx/bands/legend';
@@ -528,7 +528,7 @@ try {
         bands: {legend: legendPptx}, strict: true,
       });
     `, include: 'pptx/legend-band.js', budget: {esbuild: 110080, Vite: 130560}, bands: ['legend.js'], // (measured 107954/127887, ADR 0088 U4); esbuild 107968 -> 109568 (measured 109542, ADR 0088 U4 + U6 merged); Vite 127936 -> 129728 (measured 129706, ADR 0088 U4 + U6 merged); esbuild 109568 -> 109760 (measured 109716, ADR 0088 U9 + U4/U8 merged); Vite 129728 -> 129984 (measured 129965, ADR 0088 U9 + U4/U8 merged)
-      exclude: [...legacy, 'pptx/bands.js', 'pptx/cause-band.js', 'pptx/box-band.js', 'pptx/table-band.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js', 'legend-notation.js', 'layout-connect.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'pptx/bands.js', 'pptx/cause-band.js', 'pptx/box-band.js', 'pptx/table-band.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js', 'legend-notation.js', 'layout-connect.js'], draw: true},
     {name: 'Selective PPTX Banner', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
       import {bannerPptx} from 'svg-diagram/pptx/bands/banner';
@@ -538,7 +538,7 @@ try {
         bands: {banner: bannerPptx}, strict: true,
       });
     `, include: 'pptx/banner-band.js', budget: {esbuild: 112640, Vite: 135168}, bands: ['banner.js'], // (measured 111789 esbuild, ADR 0088 U2); (measured 112052/134560, ADR 0088 U4); esbuild 112064 -> 112256 (measured 112231, ADR 0088 U9 + U4/U8 merged); Vite 134592 -> 134848 (measured 134818, ADR 0088 U9 + U4/U8 merged)
-      exclude: [...legacy, 'pptx/box-band.js', 'emit-box.js', 'pptx/box-bands.js', 'pptx/bands.js', 'pptx/table-band.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'pptx/box-band.js', 'emit-box.js', 'pptx/box-bands.js', 'pptx/bands.js', 'pptx/table-band.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js'], draw: true},
     {name: 'Selective PPTX Grid', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
       import {gridPptx} from 'svg-diagram/pptx/bands/grid';
@@ -549,7 +549,7 @@ try {
         bands: {grid: gridPptx}, strict: true,
       });
     `, include: 'pptx/grid-band.js', budget: {esbuild: 144896, Vite: 172544}, bands: ['box.js', 'grid.js'], // (measured 144339/172008, ADR 0088 U4); esbuild 144384 -> 144576 (measured 144514, ADR 0088 U9 + U4/U8 merged); Vite 172032 -> 172288 (measured 172269, ADR 0088 U9 + U4/U8 merged)
-      exclude: [...legacy, 'pptx/row-band.js', 'pptx/group-band.js', 'pptx/box-bands.js', 'pptx/bands.js', 'pptx/svg-shapes.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'pptx/row-band.js', 'pptx/group-band.js', 'pptx/box-bands.js', 'pptx/bands.js', 'pptx/svg-shapes.js'], draw: true},
     {name: 'Selective PPTX SVG shapes', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
       import {svgShapesXml} from 'svg-diagram/pptx/svg-shapes';
@@ -559,7 +559,7 @@ try {
         svgShapes: svgShapesXml, strict: true,
       });
     `, include: 'pptx/svg-shapes.js', budget: {esbuild: 162500, Vite: 198500}, bands: ['box.js'],
-      exclude: [...legacy, 'pptx/bands.js', 'pptx/slide.js', 'pptx/box-bands.js', 'pptx/table.js', 'pptx/zip-node.js', 'lib/emit.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'pptx/bands.js', 'pptx/slide.js', 'pptx/box-bands.js', 'pptx/table.js', 'pptx/zip-node.js', 'lib/emit.js'], draw: true},
     {name: 'Selective PPTX Table', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
       import {tablePptx} from 'svg-diagram/pptx/bands/table';
@@ -569,7 +569,7 @@ try {
         bands: {table: tablePptx}, strict: true,
       });
     `, include: 'pptx/table-band.js', budget: {esbuild: 140000, Vite: 166000}, bands: ['table.js'],
-      exclude: [...legacy, 'pptx/bands.js', 'pptx/slide.js', 'pptx/box-bands.js', 'pptx/tree-band.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js', 'lib/emit.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'pptx/bands.js', 'pptx/slide.js', 'pptx/box-bands.js', 'pptx/tree-band.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js', 'lib/emit.js'], draw: true},
     {name: 'Selective PPTX Group', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
       import {boxPptx} from 'svg-diagram/pptx/bands/box';
@@ -581,7 +581,7 @@ try {
         bands: {box: boxPptx, group: groupPptx}, spans: {group: groupSpan}, strict: true,
       });
     `, include: 'pptx/group-span.js', budget: {esbuild: 151552, Vite: 179712}, bands: ['box.js', 'caption.js', 'group.js'], // (measured 148486/175978, ADR 0088 U4); esbuild 148544 -> 151168 (measured 151155, ADR 0088 U9 + U4/U8 merged); Vite 176000 -> 179264 (measured 179220, ADR 0088 U9 + U4/U8 merged)
-      exclude: [...legacy, 'pptx/bands.js', 'pptx/swimlane-span.js', 'pptx/svg-shapes.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'pptx/bands.js', 'pptx/swimlane-span.js', 'pptx/svg-shapes.js'], draw: true},
     {name: 'Selective PPTX Flow', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
       import {flowPptx} from 'svg-diagram/pptx/bands/flow';
@@ -591,7 +591,7 @@ try {
         bands: {chevron: flowPptx}, strict: true,
       });
     `, include: 'pptx/flow.js', budget: {esbuild: 143000, Vite: 173000}, bands: ['chevron.js'],
-      exclude: [...legacy, 'pptx/bands.js', 'pptx/pyramid.js', 'pptx/timeline.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'pptx/bands.js', 'pptx/pyramid.js', 'pptx/timeline.js'], draw: true},
     {name: 'Selective PPTX Pyramid', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
       import {pyramidPptx} from 'svg-diagram/pptx/bands/pyramid';
@@ -601,7 +601,7 @@ try {
         bands: {pyramid: pyramidPptx}, strict: true,
       });
     `, include: 'pptx/pyramid.js', budget: {esbuild: 123000, Vite: 148000}, bands: ['pyramid.js'],
-      exclude: [...legacy, 'pptx/bands.js', 'pptx/flow.js', 'pptx/timeline.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'pptx/bands.js', 'pptx/flow.js', 'pptx/timeline.js'], draw: true},
     {name: 'Selective PPTX Quadrant', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
       import {quadrantPptx} from 'svg-diagram/pptx/bands/quadrant';
@@ -611,7 +611,7 @@ try {
         bands: {quadrant: quadrantPptx}, strict: true,
       });
     `, include: 'pptx/quadrant-band.js', budget: {esbuild: 167000, Vite: 199000}, bands: ['quadrant.js'],
-      exclude: [...legacy, 'pptx/bands.js', 'pptx/cause.js', 'pptx/states.js', 'pptx/svg-shapes.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'pptx/bands.js', 'pptx/cause.js', 'pptx/states.js', 'pptx/svg-shapes.js'], draw: true},
     {name: 'Selective PPTX Swimlane', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
       import {swimlaneSpan} from 'svg-diagram/pptx/bands/swimlane';
@@ -623,7 +623,7 @@ try {
         bands: {box: boxPptx}, spans: {swimlane: swimlaneSpan}, svgShapes: svgShapesXml, strict: true,
       });
     `, include: 'pptx/swimlane-span.js', budget: {esbuild: 256000, Vite: 322000}, bands: ['box.js', 'swimlane.js'], // 185000/224000 -> 256000/322000 (measured 232562/292748): the auto engine moves into bands/swimlane (ADR 0086)
-      exclude: [...legacy, 'pptx/bands.js', 'pptx/group-span.js', 'pptx/cause.js', 'pptx/states.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'pptx/bands.js', 'pptx/group-span.js', 'pptx/cause.js', 'pptx/states.js'], draw: true},
     {name: 'Selective PPTX Cause', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
       import {causePptx} from 'svg-diagram/pptx/bands/cause';
@@ -633,7 +633,7 @@ try {
         bands: {cause: causePptx}, strict: true,
       });
     `, include: 'pptx/cause.js', budget: {esbuild: 245000, Vite: 310000}, bands: ['cause.js'],
-      exclude: [...legacy, 'pptx/bands.js', 'pptx/states.js', 'pptx/tree.js', 'pptx/svg-shapes.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'pptx/bands.js', 'pptx/states.js', 'pptx/tree.js', 'pptx/svg-shapes.js'], draw: true},
     {name: 'Selective PPTX States', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
       import {statesPptx} from 'svg-diagram/pptx/bands/states';
@@ -643,7 +643,7 @@ try {
         bands: {states: statesPptx}, strict: true,
       });
     `, include: 'pptx/states.js', budget: {esbuild: 225000, Vite: 287000}, bands: ['states.js'],
-      exclude: [...legacy, 'pptx/bands.js', 'pptx/cause.js', 'pptx/tree.js', 'pptx/svg-shapes.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'pptx/bands.js', 'pptx/cause.js', 'pptx/tree.js', 'pptx/svg-shapes.js'], draw: true},
     {name: 'Selective PPTX Tree', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
       import {treePptx} from 'svg-diagram/pptx/bands/tree';
@@ -653,7 +653,7 @@ try {
         bands: {tree: treePptx}, strict: true,
       });
     `, include: 'pptx/tree.js', budget: {esbuild: 147968, Vite: 181248}, bands: ['tree.js'], // (measured 146979/180149, ADR 0088 U2); (measured 147239/180499, ADR 0088 U4); esbuild 147264 -> 147456 (measured 147428, ADR 0088 U9 + U4/U8 merged); Vite 180544 -> 180800 (measured 180756, ADR 0088 U9 + U4/U8 merged)
-      exclude: [...legacy, 'pptx/bands.js', 'pptx/cause.js', 'pptx/states.js', 'pptx/svg-shapes.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'pptx/bands.js', 'pptx/cause.js', 'pptx/states.js', 'pptx/svg-shapes.js'], draw: true},
     {name: 'Selective PPTX Timeline', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
       import {timelinePptx} from 'svg-diagram/pptx/bands/timeline';
@@ -663,7 +663,7 @@ try {
         bands: {timeline: timelinePptx}, strict: true,
       });
     `, include: 'pptx/timeline.js', budget: {esbuild: 145000, Vite: 178000}, bands: ['timeline.js'],
-      exclude: [...legacy, 'pptx/bands.js', 'pptx/flow.js', 'pptx/pyramid.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'pptx/bands.js', 'pptx/flow.js', 'pptx/pyramid.js'], draw: true},
     {name: 'RACI table', source: composedSource([], "raci(['Review'], ['Owner', 'Writer'], [['A', 'R']])",
       "import {raci} from 'svg-diagram/bands/table';"), include: 'bands/table.js',
       budget: {esbuild: 96000, Vite: 120000}, bands: ['table.js'],
@@ -725,7 +725,7 @@ try {
         rasterize() { throw new Error('a native table does not need rasterization'); },
       });
     `, include: 'pptx-selective-edge.js', budget: {esbuild: 179500, Vite: 216500}, bands: ['table.js'],
-      exclude: [...legacy, 'lib/spec.js', 'lib/pptx-edge.js', 'pptx/bands.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js', 'bands/box.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'lib/spec.js', 'lib/pptx-edge.js', 'pptx/bands.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js', 'bands/box.js'], draw: true},
     {name: 'Selected Edge PPTX deck', source: `
       import {renderDeckPptxEdge} from 'svg-diagram/pptx/deck/selective/edge';
       import {tablePart} from 'svg-diagram/spec/parts/table';
@@ -741,7 +741,7 @@ try {
       export const draw = () => renderDeckPptxEdge({slides: [{title: 'Part', figure}, {title: 'Compare', columns: [{text: 'Context'}, {figure}]}]},
         engine, {parts: [tablePart], bands: {table: tablePptx}, rasterize() { throw new Error('a native table does not need rasterization'); }});
     `, include: 'pptx-deck-selective-edge.js', budget: {esbuild: 207360, Vite: 251392}, bands: ['table.js'], // (measured 206735/250684, ADR 0088 U4); Vite 250688 -> 250752 (measured 250711, ADR 0088 U4 + U6 merged); esbuild 206784 -> 206976 (measured 206942, ADR 0088 U9 + U4/U8 merged); Vite 250752 -> 251008 (measured 250970, ADR 0088 U9 + U4/U8 merged)
-      exclude: [...legacy, 'lib/spec.js', 'lib/deck-spec.js', 'lib/pptx-deck-edge.js', 'lib/pptx-edge.js', 'pptx/bands.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js'], draw: true},
+      exclude: [...legacy, 'brand-palette.js', 'lib/spec.js', 'lib/deck-spec.js', 'lib/pptx-deck-edge.js', 'lib/pptx-edge.js', 'pptx/bands.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js'], draw: true},
     {name: 'Selected table spec on Edge', source: `
       import {renderSpecEdge} from 'svg-diagram/spec/selective/edge';
       import {tablePart} from 'svg-diagram/spec/parts/table';
@@ -862,8 +862,16 @@ try {
         {slide: {maxHeight: 200, contentWidth: 640}, fill: true, fitter: slideFitter, measure: ${measure}});
     `, include: 'slide-fill.js', bands: ['box.js'], exclude: [...fullRenderer, 'spotlight-core.js', 'emit-spotlight.js', 'slide-budget.js', 'slide-budget-live.js'],
       budget: {esbuild: 78464, Vite: 99840}, draw: true}, // (measured 78227/99569, ADR 0088 U4); esbuild 78272 -> 78464 (measured 78405, ADR 0088 U9 + U4/U8 merged); Vite 99584 -> 99840 (measured 99828, ADR 0088 U9 + U4/U8 merged)
+    {name: 'Palette', source: `
+      import {renderBands} from 'svg-diagram/core';
+      import {box} from 'svg-diagram/bands/box';
+      import {paletteMaker} from 'svg-diagram/palette';
+      export const draw = () => renderBands([box({title: 'Review', tone: 'accent'})],
+        {palette: {main: '#0f766e'}, paletteMaker, measure: ${measure}});
+    `, include: 'brand-palette.js', bands: ['box.js'], exclude: legacy,
+      budget: {esbuild: 82542, Vite: 104561}, draw: true}, // (measured 82242/104261, ADR 0091 A1)
     {name: 'Core', source: "export {renderBands} from 'svg-diagram/core';", include: 'core.js',
-      exclude: [...legacy, ...otherSpotlightBands, 'emit-connect.js', 'verify-connect-geometry.js', 'layout-box-like.js', 'layout-cause-fit.js', 'layout-caption-lines.js', 'layout-decoration.js', 'status.js', 'layout-connect-gaps.js', 'layout-areas-gaps.js', 'document-findings.js', 'term-rules.js', 'toc-rules.js', 'verify-bars.js', 'axis-comparison.js', 'axis-selected.js', 'verify-image.js', 'verify-box-like.js', 'verify-shrink.js', 'verify-density.js', 'verify-cause-spacing.js', 'verify-edge-bends.js', 'verify-connect-label.js', 'verify-connect-crossings.js', 'verify-connection-graph.js', 'verify-layout-fit.js', 'verify-wireframe-callouts.js', 'verify-caption.js', 'verify-grid.js', 'table-number-rules.js', 'verify-flowchart.js', 'verify-concentric.js', 'box.js', 'gantt.js', 'emit-boxes.js', 'emit-gantt.js', 'layout-metrics.js'], budget: {esbuild: 38464, Vite: 51456}}, // (measured 38270/51134, ADR 0088 U4); esbuild 38272 -> 38464 (measured 38445, ADR 0088 U9 + U4/U8 merged); Vite 51136 -> 51456 (measured 51395, ADR 0088 U9 + U4/U8 merged)
+      exclude: [...legacy, 'brand-palette.js', ...otherSpotlightBands, 'emit-connect.js', 'verify-connect-geometry.js', 'layout-box-like.js', 'layout-cause-fit.js', 'layout-caption-lines.js', 'layout-decoration.js', 'status.js', 'layout-connect-gaps.js', 'layout-areas-gaps.js', 'document-findings.js', 'term-rules.js', 'toc-rules.js', 'verify-bars.js', 'axis-comparison.js', 'axis-selected.js', 'verify-image.js', 'verify-box-like.js', 'verify-shrink.js', 'verify-density.js', 'verify-cause-spacing.js', 'verify-edge-bends.js', 'verify-connect-label.js', 'verify-connect-crossings.js', 'verify-connection-graph.js', 'verify-layout-fit.js', 'verify-wireframe-callouts.js', 'verify-caption.js', 'verify-grid.js', 'table-number-rules.js', 'verify-flowchart.js', 'verify-concentric.js', 'box.js', 'gantt.js', 'emit-boxes.js', 'emit-gantt.js', 'layout-metrics.js'], budget: {esbuild: 38464, Vite: 51456}}, // (measured 38270/51134, ADR 0088 U4); esbuild 38272 -> 38464 (measured 38445, ADR 0088 U9 + U4/U8 merged); Vite 51136 -> 51456 (measured 51395, ADR 0088 U9 + U4/U8 merged)
     {name: 'Document findings', source: `
       import {renderBands} from 'svg-diagram/core';
       import {box} from 'svg-diagram/bands/box';
@@ -875,7 +883,7 @@ try {
     `, include: 'document-findings.js', bands: ['box.js'], exclude: [...legacy, 'term-rules.js', 'layout-connect.js'],
       budget: {esbuild: 89000, Vite: 113000}, draw: true},
     {name: 'Box', source: bandSource('box'), include: 'bands/box.js',
-      exclude: [...legacy, ...otherSpotlightBands, 'document-findings.js', 'legend-notation.js', 'verify-gray-tones.js', 'emit-boxes.js', 'emit-grid.js', 'emit-row.js', 'dsl/node.js', 'dsl/stat.js', 'emit-connect.js', 'reveal-warnings.js', 'reveal-handlers.js', 'reveal-row.js', 'verify-connect-geometry.js', 'verify-connect-label.js', 'verify-connect-crossings.js', 'verify-connection-graph.js', 'verify-layout-fit.js', 'verify-wireframe-callouts.js', 'gantt.js', 'emit-gantt.js', 'timeline.js', 'people.js', 'emit-fta.js'], budget: {esbuild: 77184, Vite: 98240}, draw: true}, // (measured 76707/97579, ADR 0088 U2); (measured 76970/97934, ADR 0088 U4); esbuild 76992 -> 77184 (measured 77148, ADR 0088 U9 + U4/U8 merged); Vite 97984 -> 98240 (measured 98193, ADR 0088 U9 + U4/U8 merged)
+      exclude: [...legacy, 'brand-palette.js', ...otherSpotlightBands, 'document-findings.js', 'legend-notation.js', 'verify-gray-tones.js', 'emit-boxes.js', 'emit-grid.js', 'emit-row.js', 'dsl/node.js', 'dsl/stat.js', 'emit-connect.js', 'reveal-warnings.js', 'reveal-handlers.js', 'reveal-row.js', 'verify-connect-geometry.js', 'verify-connect-label.js', 'verify-connect-crossings.js', 'verify-connection-graph.js', 'verify-layout-fit.js', 'verify-wireframe-callouts.js', 'gantt.js', 'emit-gantt.js', 'timeline.js', 'people.js', 'emit-fta.js'], budget: {esbuild: 77184, Vite: 98240}, draw: true}, // (measured 76707/97579, ADR 0088 U2); (measured 76970/97934, ADR 0088 U4); esbuild 76992 -> 77184 (measured 77148, ADR 0088 U9 + U4/U8 merged); Vite 97984 -> 98240 (measured 98193, ADR 0088 U9 + U4/U8 merged)
     {name: 'Node and stat', source: composedSource([], "node({icon: 'check', label: 'Review'}), stat(12, 'Count', {source: 'Report'})",
       "import {icon, node, stat} from 'svg-diagram/bands/box'; icon.use({version: 1, icons: {check: {d: 'M2 2h20v20H2z', vb: [0, 0, 24], from: 'file:check.svg', license: 'local'}}});"),
       include: 'dsl/stat.js', budget: {esbuild: 79872, Vite: 103808}, bands: ['box.js'], // (measured 79676/103509, ADR 0088 U4); esbuild 79680 -> 79872 (measured 79854, ADR 0088 U9 + U4/U8 merged); Vite 103552 -> 103808 (measured 103768, ADR 0088 U9 + U4/U8 merged)
@@ -1084,7 +1092,7 @@ try {
       export const draw = () => expandMarkdown(${markdown}, {
         file: ${JSON.stringify(pageFile)}, root: ${JSON.stringify(consumer)}, mode: 'inline',
       });
-    `, budget: {esbuild: 970752, Vite: 920064}, // (measured 955387/905091, ADR 0088 U9); esbuild 956000 -> 959104 (measured 959054, ADR 0088 U9 + U4/U8 merged); Vite 905152 -> 908800 (measured 908754, ADR 0088 U9 + U4/U8 merged); esbuild 959104 -> 960000 (measured 959570, ADR 0089 U1); Vite 908800 -> 909312 (measured 909272, ADR 0089 U1); esbuild 960000 -> 962048 (measured 961819), Vite 909312 -> 911872 (measured 911518), ADR 0089 U2, owner OK 2026-11-30; esbuild 962048 -> 963072 (measured 962850), Vite 911872 -> 912384 (measured 912235), ADR 0089 U2 review round 2, owner OK 2026-11-30 ; limits raised to (measured 965214/914623, ADR 0088 U5, owner OK 2026-12-01)
+    `, exclude: ['brand-palette.js'], budget: {esbuild: 970752, Vite: 920064}, // (measured 955387/905091, ADR 0088 U9); esbuild 956000 -> 959104 (measured 959054, ADR 0088 U9 + U4/U8 merged); Vite 905152 -> 908800 (measured 908754, ADR 0088 U9 + U4/U8 merged); esbuild 959104 -> 960000 (measured 959570, ADR 0089 U1); Vite 908800 -> 909312 (measured 909272, ADR 0089 U1); esbuild 960000 -> 962048 (measured 961819), Vite 909312 -> 911872 (measured 911518), ADR 0089 U2, owner OK 2026-11-30; esbuild 962048 -> 963072 (measured 962850), Vite 911872 -> 912384 (measured 912235), ADR 0089 U2 review round 2, owner OK 2026-11-30 ; limits raised to (measured 965214/914623, ADR 0088 U5, owner OK 2026-12-01)
     check: (result: {markdown: string; problems: string[]}, label: string) => {
       assert.deepEqual(result.problems, [], label);
       reviewSvg(result.markdown, label);
@@ -1102,7 +1110,7 @@ try {
       import svgDiagram from 'svg-diagram/remark';
       export const draw = async () => String(await unified()
         .use(remarkParse).use(svgDiagram, ${markdownOptions}).use(remarkRehype).use(rehypeStringify).process(${markdown}));
-    `, budget: {esbuild: 971264, Vite: 921088}, check: reviewSvg}, // (measured 955835/905793, ADR 0088 U9); esbuild 957000 -> 959552 (measured 959502, ADR 0088 U9 + U4/U8 merged); Vite 905856 -> 909504 (measured 909461, ADR 0088 U9 + U4/U8 merged); esbuild 959552 -> 960512 (measured 960018, ADR 0089 U1); Vite 909504 -> 910336 (measured 909979, ADR 0089 U1); esbuild 960512 -> 962560 (measured 962267), Vite 910336 -> 912384 (measured 912225), ADR 0089 U2, owner OK 2026-11-30; esbuild 962560 -> 963584 (measured 963298), Vite 912384 -> 913408 (measured 912942), ADR 0089 U2 review round 2, owner OK 2026-11-30 ; limits raised to (measured 965662/915325, ADR 0088 U5, owner OK 2026-12-01)
+    `, exclude: ['brand-palette.js'], budget: {esbuild: 971264, Vite: 921088}, check: reviewSvg}, // (measured 955835/905793, ADR 0088 U9); esbuild 957000 -> 959552 (measured 959502, ADR 0088 U9 + U4/U8 merged); Vite 905856 -> 909504 (measured 909461, ADR 0088 U9 + U4/U8 merged); esbuild 959552 -> 960512 (measured 960018, ADR 0089 U1); Vite 909504 -> 910336 (measured 909979, ADR 0089 U1); esbuild 960512 -> 962560 (measured 962267), Vite 910336 -> 912384 (measured 912225), ADR 0089 U2, owner OK 2026-11-30; esbuild 962560 -> 963584 (measured 963298), Vite 912384 -> 913408 (measured 912942), ADR 0089 U2 review round 2, owner OK 2026-11-30 ; limits raised to (measured 965662/915325, ADR 0088 U5, owner OK 2026-12-01)
     {name: './vitepress', source: `
       import MarkdownIt from 'markdown-it';
       import svgDiagram from 'svg-diagram/vitepress';
@@ -1187,7 +1195,9 @@ try {
     ] as const) {
       const label = `${bundler}: ${name}`;
       const has = (filename: string) => files.some(file => ('/' + file.replaceAll('\\', '/')).endsWith('/' + filename));
-      assert.ok(has(include), `${label} に ${include} が必要です`);
+      for (const filename of [include, ...('alsoInclude' in testCase ? testCase.alsoInclude ?? [] : [])]) {
+        assert.ok(has(filename), `${label} に ${filename} が必要です`);
+      }
       if (name === 'Comic + browser measurer' || name === 'Chat + browser measurer') assert.ok(has('web-measure.js'), label);
       if (name === 'Core' || name === 'Box') {
         for (const file of ['emit-spotlight.js', 'slide-budget.js', 'slide-budget-live.js', 'layout-measured.js', 'measure.js', 'dsl/render.js']) {
@@ -1483,11 +1493,13 @@ try {
     mkdirSync(path.dirname(link), {recursive: true});
     symlinkSync(path.join(root, 'node_modules', dependency), link, 'junction');
   }
-  for (const {name, source, budget, check} of nodeDrawCases) {
+  for (const {name, source, budget, check, exclude = []} of nodeDrawCases) {
     for (const [bundler, files, chunks] of await buildNode(source, [...backends, ...markdownDeps])) {
       const label = `${bundler} (Node): ${name}`;
       const bytes = chunks.reduce((total, chunk) => total + Buffer.byteLength(chunk.code), 0);
       assert.ok(bytes <= budget[bundler], `${label} が ${budget[bundler]} バイトを超えています (${bytes})`);
+      const has = (filename: string) => files.some(file => ('/' + file.replaceAll('\\', '/')).endsWith('/' + filename));
+      for (const filename of exclude) assert.ok(!has(filename), `${label} に ${filename} が残っています`);
       if (name === './markdown') checkMarkdownBundle(bundler, files, label);
       const output = mkdtempSync(path.join(consumer, 'node-bundle-'));
       // Markdown-it and VitePress start the published worker as a separate Node process.
@@ -1502,6 +1514,11 @@ try {
       check(await draw(), label);
       console.log(`${label}: ${bytes} bytes`);
     }
+  }
+
+  // Source files resolve their palette in their own DSL import. The full spec renderer in ./render bundles the DSL itself.
+  for (const [bundler, files] of await buildNode("export {renderSpec} from 'svg-diagram/render';", backends)) {
+    assert.ok(files.some(file => file.replaceAll('\\', '/').endsWith('/brand-palette.js')), `${bundler} (Node): ./render の renderSpec に brand-palette.js が必要です`);
   }
 
   function checkMarkdownBundle(bundler: string, files: string[], label: string): void {

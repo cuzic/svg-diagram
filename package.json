@@ -239,6 +239,10 @@
       "types": "./dist/lib/core.d.ts",
       "default": "./dist/lib/core.js"
     },
+    "./palette": {
+      "types": "./dist/lib/palette.d.ts",
+      "default": "./dist/lib/palette.js"
+    },
     "./spotlight": {
       "types": "./dist/lib/spotlight-core.d.ts",
       "default": "./dist/lib/spotlight-core.js"
