@@ -111,6 +111,8 @@ export interface DiagramOpts {
   day?: 1 | 2;
   /** Defaults to 'slide' when built from `day`, 'doc' when from `theme`. */
   medium?: Medium;
+  /** Language for writing checks. When absent, the language is inferred for each text. */
+  lang?: 'ja' | 'en';
   /** 'dark' draws with the dark token set (light text on a dark page). Contrast checks use the dark colours. */
   appearance?: Appearance;
   /** true: no page-colour background rectangle (the diagram sits on whatever is behind it). Checks assume the page colour of `appearance`. */
@@ -214,6 +216,7 @@ export interface DiagramData {
   /** Theme key. (Named `day` for historical reasons; it holds any Theme.) */
   day: Theme;
   medium: Medium;
+  lang?: DiagramOpts['lang'];
   appearance?: Appearance;
   transparent?: boolean;
   title?: string;

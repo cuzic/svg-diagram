@@ -106,7 +106,7 @@ function assemble(written: unknown): {diagram: Diagram | null; issues: SpecIssue
   checkAnchors(list, issues, partOf);
   if (issues.length) return {diagram: null, issues: capped(issues)};
   let d: Diagram;
-  try { d = diagram({theme: 'blue', ...opts} as never) as unknown as Diagram; }
+  try { d = diagram({theme: 'blue', ...opts, lang} as never) as unknown as Diagram; }
   catch (e) { return {diagram: null, issues: [{path: '', message: messageOf(e)}]}; }
   list.forEach((part, i) => {
     const at = `parts[${i}]`;
