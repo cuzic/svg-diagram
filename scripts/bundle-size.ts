@@ -4,6 +4,7 @@ import {gzipSync} from 'node:zlib';
 import {build} from 'esbuild';
 
 const root = path.resolve(import.meta.dirname, '..');
+// ./browser: 1140224 -> 1145960 (measured 1145660, ADR 0091 A1、オーナー承認 2026-12-10).
 const limits: {'./browser': number} = JSON.parse(readFileSync(path.join(root, 'bundle-budget.json'), 'utf8'));
 const budget = Number(process.env['SVG_DIAGRAM_BROWSER_BUDGET_BYTES'] ?? limits['./browser']);
 if (!Number.isSafeInteger(budget) || budget <= 0) {
