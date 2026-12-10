@@ -199,6 +199,8 @@ export function ruleLocationFixtures(): Case[] {
   const placed = {...picture, x: 0, y: 0, w: 100, h: 60, marks: [], plates: [], zooms: [], redact: [], clicks: [], anchors: [], scale: 0.4, textPx: 14,
     notes: [{x: 0, y: 0, w: 40, h: 20, lines: ['説明'], size: 14, tone: 'solid', ink: 'accent', line: [0, 0, 1, 1], mark: 0, clash: 'mark 2'}]} as unknown as LaidOutImage;
   cases.push({rules: ['image-text-small', 'image-note-covers'], input: figure([picture]), findings: () => imageLayoutFindings(placed)});
+  const covering = {...placed, textPx: undefined, notes: [], badgesCover: ['1'], clamped: ['mark 1 rect']} as unknown as LaidOutImage;
+  cases.push({rules: ['image-note-covers-content', 'image-mark-clamped'], input: figure([picture]), findings: () => imageLayoutFindings(covering)});
 
   return cases;
 }

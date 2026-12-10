@@ -98,7 +98,8 @@ export async function browserChecks(page: Page, src: string): Promise<RenderChec
 
     // a cropped picture (an <image> clipped to one rect) counts only as far as its clip
     let bbAll: {x: number; y: number; width: number; height: number} | null;
-    const croppedPics = ([...svg.querySelectorAll('image[clip-path]')] as SVGGraphicsElement[]);
+    // (and so does a group clipped to one rect: a zoom window, a blurred region, which draw the picture again, larger, inside the clip)
+    const croppedPics = ([...svg.querySelectorAll('image[clip-path], g[clip-path]')] as SVGGraphicsElement[]).filter(e => !e.closest('defs, clipPath, mask, pattern, marker, symbol'));
     for (const im of croppedPics) im.style.display = 'none';
     try { bbAll = svg.getBBox(); } catch { bbAll = null; }
     for (const im of croppedPics) {

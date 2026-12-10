@@ -71,6 +71,16 @@
           "minLength": 1,
           "description": "redact は写真の上を覆うだけで、元の画素は SVG に埋め込まれたまま残る。名前などを本当に消すには、元の画像ファイルを加工してから使う（許容する理由を書く）"
         },
+        "image-note-covers-content": {
+          "type": "string",
+          "minLength": 1,
+          "description": "印の説明（marks[].note）か番号の板が、写真の中の字や線（画素から読む）を隠している。side / at / badge で置き場所を決める、avoid で避ける、notes: \"right\" で写真の横に並べる（許容する理由を書く）"
+        },
+        "image-mark-clamped": {
+          "type": "string",
+          "minLength": 1,
+          "description": "image({clamp: true}) で、写真の外にはみ出した枠（marks / redact）を写真の内側に切り詰めた（許容する理由を書く）"
+        },
         "cjk-line-long": {
           "type": "string",
           "minLength": 1,

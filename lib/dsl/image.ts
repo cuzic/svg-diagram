@@ -30,7 +30,8 @@ export function image(src: string | URL, opts: ImageOpts = {}): ImageBand {
   const how = px ? 'in px of the file' : 'as fractions of the picture';
   const rectOk = (r: unknown, where: string) => {
     const [x, y, w, h] = Array.isArray(r) ? r : [];
-    if (!Array.isArray(r) || r.length !== 4 || ![x, y, w, h].every(n => typeof n === 'number' && unit(n)) || !(w > 0 && h > 0) || (!px && (x + w > 1.0001 || y + h > 1.0001))) throw new Error(`image(): ${where} must be [x, y, w, h] ${how}, inside it (got ${JSON.stringify(r)})`);
+    const loose = opts.clamp && /^(mark|redact)/.test(where); // clamp: true cuts these to the picture when they are laid out
+    if (!Array.isArray(r) || r.length !== 4 || ![x, y, w, h].every(n => typeof n === 'number' && (loose ? Number.isFinite(n) : unit(n))) || !(w > 0 && h > 0) || (!px && !loose && (x + w > 1.0001 || y + h > 1.0001))) throw new Error(`image(): ${where} must be [x, y, w, h] ${how}, inside it (got ${JSON.stringify(r)})${/^(mark|redact)/.test(where) && !opts.clamp ? ' — clamp: true cuts a rect that reaches past the edge to the picture' : ''}`);
   };
   const pointOk = (p: unknown, where: string) => { if (!Array.isArray(p) || p.length !== 2 || !p.every(n => typeof n === 'number' && unit(n))) throw new Error(`image(): ${where} must be [x, y] ${how}${px ? '' : ' (0 to 1)'} (got ${JSON.stringify(p)})`); };
   const tone = (t: string | undefined, where: string) => { if (t !== undefined && !IMAGE_TONES.includes(t)) throw new Error(`image(): ${where} tone "${t}" is not one of ${IMAGE_TONES.join(', ')}`); };
@@ -41,6 +42,9 @@ export function image(src: string | URL, opts: ImageOpts = {}): ImageBand {
   oneOf(opts.notes, ['over', 'right', 'left'], 'notes');
   if (opts.notesWidth !== undefined && !(opts.notesWidth >= 80 && Number.isFinite(opts.notesWidth))) throw new Error(`image(): notesWidth must be a number >= 80 (got ${opts.notesWidth})`);
   if (opts.notesWidth !== undefined && opts.notes !== 'right' && opts.notes !== 'left') throw new Error("image(): notesWidth is the width of the notes' column — give notes: 'right' or 'left' too");
+  if (opts.scale !== undefined && !(opts.scale > 0 && opts.scale <= 8)) throw new Error(`image(): scale must be a number > 0 (px of the drawing per pixel of the file; got ${opts.scale})`);
+  if (opts.scale !== undefined && (opts.width !== undefined || opts.height !== undefined)) throw new Error('image(): give scale, or width / height, not both (scale sets the size from the file\'s pixels)');
+  if (opts.clamp !== undefined && typeof opts.clamp !== 'boolean') throw new Error(`image(): clamp must be true or false (got ${String(opts.clamp)})`);
   if (opts.textPx !== undefined && !(opts.textPx > 0 && Number.isFinite(opts.textPx))) throw new Error(`image(): textPx must be a number > 0 (got ${opts.textPx})`);
   if (opts.minScale !== undefined && !(opts.minScale > 0 && opts.minScale <= 4)) throw new Error(`image(): minScale must be a number > 0 (got ${opts.minScale})`);
   (opts.marks ?? []).forEach((m, i) => {
@@ -93,7 +97,7 @@ export function image(src: string | URL, opts: ImageOpts = {}): ImageBand {
     ...(opts.crop === undefined ? {} : {crop: [...opts.crop] as unknown as ImageRect}), ...(opts.units === undefined ? {} : {units: opts.units}),
     ...(opts.zooms?.length ? {zooms: opts.zooms.map(z => ({...z}))} : {}), ...(opts.redact?.length ? {redact: opts.redact.map(r => ({...r}))} : {}),
     ...(opts.clicks?.length ? {clicks: opts.clicks.map(c => ({...c}))} : {}), ...(opts.avoid?.length ? {avoid: opts.avoid.map(a => [...a] as unknown as ImageRect)} : {}),
-    ...(opts.textPx === undefined ? {} : {textPx: opts.textPx}), ...(opts.minScale === undefined ? {} : {minScale: opts.minScale}),
+    ...(opts.textPx === undefined ? {} : {textPx: opts.textPx}), ...(opts.scale === undefined ? {} : {scale: opts.scale}), ...(opts.clamp ? {clamp: true} : {}), ...(opts.minScale === undefined ? {} : {minScale: opts.minScale}),
     ...(over.length ? {children: over} : {}), ...(opts.pad === undefined ? {} : {pad: opts.pad}),
   };
   return withHandle(withAnchors(band, [...(opts.marks ?? []).map(m => m.id), ...(opts.zooms ?? []).map(z => z.id)]), opts.id);

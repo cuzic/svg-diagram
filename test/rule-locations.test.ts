@@ -248,6 +248,8 @@ const EXPECTED_SCOPE = {
   'image-text-small': 'band',
   'image-note-covers': 'band',
   'image-redact-embedded': 'band',
+  'image-note-covers-content': 'band',
+  'image-mark-clamped': 'band',
   'cjk-line-long': 'band',
   'draft-status': 'diagram',
   'source-wraps': 'diagram',

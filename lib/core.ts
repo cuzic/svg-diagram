@@ -429,9 +429,11 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
       renderConnect: connector => must(definitions.get('connect')).emit(connector as never, env),
       diagramTitle: diagram => definedDiagramTitle(diagram, authored ? undefined : stage),
       diagramDesc: diagram => {
+        // a picture whose alt is the figure's title (already the <title>) is not said again
+        const title = definedDiagramTitle(diagram, authored ? undefined : stage);
         const text = description ?? joinBandDescriptions(walkDefinedBands(diagram.bands).flatMap(band => {
           const part = visibleAt(band, revealStage) ? defOf(band)?.describe?.(band, revealStage) : undefined;
-          return part ? [part] : [];
+          return part && !(part[0] === 'image' && part[1] === `画像: ${title}`) ? [part] : [];
         }));
         return opts.formatDescription?.(text) ?? text;
       },

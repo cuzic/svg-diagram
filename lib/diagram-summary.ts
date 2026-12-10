@@ -26,7 +26,7 @@ export function diagramTitle(d: DiagramData): string {
 
 /** `stage`: a click stage of a revealing diagram; only what is on screen then is listed (nothing is left out without it). */
 export function diagramDesc(d: DiagramData, stage?: number): string {
-  const text = d.desc ? oneLine(d.desc) : describeBands(walkBands(d.bands), stage);
+  const text = d.desc ? oneLine(d.desc) : describeBands(walkBands(d.bands), stage, d.title ? oneLine(d.title) : undefined);
   // a figure with a status says so first, in the badge's own wording ("(下書き)"); one without is unchanged
   return d.status === undefined ? text : `(${statusText(d)})${text ? ` ${text}` : ''}`;
 }

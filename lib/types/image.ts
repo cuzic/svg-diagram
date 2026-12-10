@@ -119,6 +119,10 @@ export interface ImageOpts extends RevealOpts, ScopeOpts {
   clicks?: readonly ImageClick[];
   /** Regions of the picture that notes and zooms placed automatically keep off (in `units`), besides the marks. */
   avoid?: readonly ImageRect[];
+  /** Draw the picture at this many px per pixel of the file (1: as on the screen). Not with width / height; a picture wider than the room is an error that says how much wider the diagram must be. */
+  scale?: number;
+  /** A mark (or redact) rect that reaches past the picture's edge is cut to the picture with a warning (image-mark-clamped), instead of an error. */
+  clamp?: boolean;
   /** When given, the check warns (`image-text-small`) if the picture is drawn at less than this share of its pixels (drawn width / the file's or the crop's width, e.g. 0.8). */
   minScale?: number;
   /** The height of the text in the file, in its pixels (e.g. 15 for a screen shot at 100%, 30 at 200%). When given, the check warns (`image-text-small`) if the picture is drawn so small that this text comes out under 10px. */
@@ -162,6 +166,13 @@ export interface ImageBand {
   avoid?: ImageRect[];
   minScale?: number;
   textPx?: number;
+  scale?: number;
+  clamp?: boolean;
+  /** Set when the file was cut to `crop` when it was read: the cut's top-left corner in the original file's pixels, and the original's size. */
+  cut?: {x: number; y: number; fileW: number; fileH: number};
+  /** Where the picture has content (text, lines, edges), read from its pixels when the file is read: cells of `cell` x `cell` px of the
+   *  shown region, row by row, each the share (0 to 1) of its pixels on a sharp edge. Notes, zooms and badges keep off such cells. */
+  content?: {cell: number; cols: number; rows: number; cells: number[]};
   /** The `over` parts (named like a group's so the walkers that follow `children` see them). */
   children?: Band[];
   pad?: number;
@@ -173,7 +184,7 @@ export interface LaidOutImageMark extends Rect, Dimmed {id?: string; tone: Empha
 /** A label plate placed (px). `mark`: index of the mark it belongs to. */
 export interface LaidOutImagePlate extends Rect, Dimmed {text: string; size: number; tone: EmphasisTone; reveal?: number; until?: number; mark?: number}
 /** A note placed (px): its plate, its wrapped lines, and its leader line from the plate's edge (x1, y1) to the mark's (x2, y2). `clash`: it could not be placed clear of the marks / plates. */
-export interface LaidOutImageNote extends Rect, Dimmed {lines: string[]; size: number; tone: EmphasisTone; ink: EmphasisTone; line: [x1: number, y1: number, x2: number, y2: number]; mark: number; reveal?: number; until?: number; clash?: string}
+export interface LaidOutImageNote extends Rect, Dimmed {lines: string[]; size: number; tone: EmphasisTone; ink: EmphasisTone; line: [x1: number, y1: number, x2: number, y2: number]; mark: number; reveal?: number; until?: number; clash?: string; /** The share of the note that covers the picture's own content (text, lines), when that is large. */ covers?: number}
 /** A zoom placed (px): the window, the region of the drawn picture it enlarges, and its leader line. */
 export interface LaidOutImageZoom extends Rect, Dimmed {id?: string; src: Rect; tone: EmphasisTone; line: [x1: number, y1: number, x2: number, y2: number]; reveal?: number; until?: number; clash?: string}
 export interface LaidOutImageRedact extends Rect {style: 'fill' | 'blur'; tone: EmphasisTone}
@@ -198,6 +209,10 @@ export interface LaidOutImage extends Rect, Dimmed {
   scale: number;
   textPx?: number;
   minScale?: number;
+  /** Rects cut to the picture (clamp: true). */
+  clamped?: string[];
+  /** Mark labels (badges) that cover the picture's own content. */
+  badgesCover?: string[];
   /** The whole part's extent: the picture and the notes' column. */
   outer?: Rect;
   anchors: Anchor[];

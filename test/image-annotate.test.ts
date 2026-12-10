@@ -7,10 +7,10 @@ import os from 'node:os';
 import path from 'node:path';
 import {checkDiagram, closeMeasurer, diagram, image, renderDiagram} from '../lib/dsl.ts';
 import {geometryChecks} from '../lib/geometry-checks.ts';
-import {segHits} from '../lib/image.ts';
+import {segHits, wrapNote} from '../lib/image.ts';
 import {imageLayoutFindings} from '../lib/verify-image.ts';
 import type {LaidOutImage} from '../lib/types/image.ts';
-import {kitchenPng} from './helpers/png.ts';
+import {kitchenPng, makePng} from './helpers/png.ts';
 
 process.env['SVG_DIAGRAM_STRICT_WIDTH'] = '1';
 test.after(() => closeMeasurer());
@@ -75,18 +75,63 @@ test("notes: 'right' puts them in a column beside a narrower picture, each as ne
   assert.ok(img.outer && img.outer.w > img.w);
 });
 
-test('crop and units: px — the picture is the crop, marks are counted in the file\'s pixels, and the lint sees only the crop', async () => {
+test('crop and units: px — the picture is the crop, marks are counted in the file\'s pixels, and the file is cut to the crop', async () => {
   const {img} = await laid({alt: 'x', width: 480, units: 'px', crop: [60, 40, 120, 80], marks: [{rect: [90, 60, 30, 20]}]});
   assert.equal(img.w, 480); assert.equal(img.h, 320, 'the crop\'s aspect');
   assert.equal(img.scale, 4);
   const m = img.marks[0]!;
   assert.deepEqual([m.x - img.x, m.y - img.y, m.w, m.h], [120, 80, 120, 80]);
-  assert.deepEqual(img.file, {x: img.x - 240, y: img.y - 160, w: 960, h: 640});
+  assert.equal(img.file, undefined, 'the cut file is drawn as it is');
   const r = await renderDiagram(diagram({theme: 'blue', title: 't'}).add(image(kitchen, {alt: 'x', width: 480, units: 'px', crop: [60, 40, 120, 80]})), {name: 'c.svg', budget: 'cacheOnly'});
-  assert.match(r.svg, /<clipPath id="svgd-pic-[\d-]+-crop">/);
-  assert.equal(geometryChecks(r.svg)!.overflow, null, 'the file drawn past the canvas is clipped, so it does not overflow');
+  const uri = /href="data:image\/png;base64,([^"]+)"/.exec(r.svg)![1]!, png = Buffer.from(uri, 'base64');
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [120, 80], 'only the crop is embedded');
+  assert.ok(png.length < fs.statSync(kitchen).size);
+  assert.equal(geometryChecks(r.svg)!.overflow, null);
   await assert.rejects(laid({alt: 'x', units: 'px', crop: [0, 0, 300, 80]}), /crop .* is not inside the file \(240x160px\)/);
   await assert.rejects(laid({alt: 'x', units: 'px', crop: [60, 40, 120, 80], marks: [{rect: [0, 0, 10, 10]}]}), /mark 1 rect .* is not inside the picture/);
+});
+
+test('scale draws the file at so many px per pixel, and says how much wider the diagram must be when it does not fit', async () => {
+  const {img} = await laid({alt: 'x', scale: 2});
+  assert.deepEqual([img.w, img.h], [480, 320]);
+  await assert.rejects(laid({alt: 'x', scale: 2, notes: 'right', notesWidth: 280, marks: [{rect: [0, 0, 0.2, 0.2], note: 'a'}]}, diagram({theme: 'blue', width: 600, title: 't'})), /make the diagram \d+px wider/);
+  assert.throws(() => image(kitchen, {alt: 'x', scale: 2, width: 100}), /scale, or width/);
+});
+
+test('clamp: true cuts a mark that reaches past the edge to the picture, with a warning', async () => {
+  const {img, verdict} = await laid({alt: 'x', width: 480, units: 'px', clamp: true, marks: [{rect: [-4, -4, 50, 50]}]});
+  assert.deepEqual([img.marks[0]!.x - img.x, img.marks[0]!.y - img.y], [0, 0]);
+  assert.ok(verdict.findings.some(f => f.rule === 'image-mark-clamped'));
+  assert.throws(() => image(kitchen, {alt: 'x', units: 'px', marks: [{rect: [-4, -4, 50, 50]}]}), /clamp: true cuts/);
+  await assert.rejects(laid({alt: 'x', width: 480, units: 'px', marks: [{rect: [200, 100, 50, 50]}]}), /not inside the picture/);
+});
+
+test('notes and badges keep off the picture\'s own text, read from its pixels', async () => {
+  // a white screen with "text" (black and white stripes) on its left half, and a mark in the middle
+  const page = path.join(dir, 'page.png');
+  fs.writeFileSync(page, makePng(320, 160, (x, y) => (x < 150 && (y % 6 < 2) && x % 4 < 3 ? [0, 0, 0] : [255, 255, 255])));
+  const r = await checkDiagram(diagram({theme: 'blue', title: 't'}).add(image(page, {alt: 'x', width: 320, badge: 'auto', marks: [{rect: [0.45, 0.4, 0.1, 0.2], label: '1', note: '左の字を隠さない'}]})));
+  const pic = r.laidOut.laidOut.find(b => b.type === 'image') as LaidOutImage;
+  const note = pic.notes[0]!, badge = pic.plates[0]!;
+  assert.ok(note.x >= pic.x + 150, 'the note is on the blank right half');
+  assert.ok(badge.x >= pic.x + 150, 'so is the number');
+  assert.equal(note.covers, undefined);
+  // a note sent onto the text is reported
+  const forced = await checkDiagram(diagram({theme: 'blue', title: 't'}).add(image(page, {alt: 'x', width: 320, marks: [{rect: [0.45, 0.4, 0.1, 0.2], note: {text: '字の上', at: [0.05, 0.1]}}]})));
+  assert.ok(forced.verdict.findings.some(f => f.rule === 'image-note-covers-content'));
+});
+
+test('a note wraps between phrases and keeps a bracketed phrase on one line', () => {
+  const w = (a: string) => [...a].length * 14;
+  assert.deepEqual(wrapNote('結合した Excel ファイル(押すと右に開く)', 160, w).at(-1), '(押すと右に開く)');
+  for (const line of wrapNote('表の一番下の行(下の見出し)を見る', 160, w)) assert.doesNotMatch(line, /見出$|^し/);
+});
+
+test('the <desc> leaves out a picture\'s alt that is the figure\'s title', async () => {
+  const r = await renderDiagram(diagram({theme: 'blue', title: '台所の絵'}).add(image(kitchen, {alt: '台所の絵', width: 240})), {name: 'k.svg', budget: 'cacheOnly'});
+  assert.doesNotMatch(r.svg, /画像: 台所の絵/);
+  const other = await renderDiagram(diagram({theme: 'blue', title: '台所'}).add(image(kitchen, {alt: '台所の絵', width: 240})), {name: 'k.svg', budget: 'cacheOnly'});
+  assert.match(other.svg, /画像: 台所の絵/);
 });
 
 test('a zoom draws the region enlarged in a window tied to it by a line; its id is an anchor', async () => {

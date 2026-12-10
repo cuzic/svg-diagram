@@ -47,10 +47,11 @@ export function joinBandDescriptions(parts: Iterable<BandDescription>): string {
 }
 
 /** The complete renderer uses the original band model. */
-export function describeBands(all: Band[], stage?: number): string {
+export function describeBands(all: Band[], stage?: number, title?: string): string {
   const parts: BandDescription[] = [];
   for (const band of all) {
-    if (band.type === 'image' && band.alt) parts.push(['image', `画像: ${oneLine(band.alt)}`]);
+    // a picture whose alt is the figure's title already said (the <title>) is not said again in the <desc>
+    if (band.type === 'image' && band.alt && oneLine(band.alt) !== title) parts.push(['image', `画像: ${oneLine(band.alt)}`]);
     if (band.type === 'math') parts.push(['math', `数式: ${oneLine(band.alt)}`]);
     if (!visibleAt(band, stage)) continue;
     if (band.type === 'swimlane') {
