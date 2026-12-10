@@ -4,8 +4,9 @@ import {locatedTexts} from './term-rules.ts';
 import type {Band} from './types/index.ts';
 import type {Finding} from './types/verdicts.ts';
 
-// Only the software and editorial markers use the adjacent-character checks.
-const PLACEHOLDERS = /(?<![\p{sc=Latin}\p{Nd}])(?:TBD|TODO|XXX|(?:xx|XX)%|\?{3}|？{3})(?=[^\S\n]*(?:\n|$)|[、。，．,.（(\[「『）)\]」』:：?？!！→←⇒])|○○|◯◯|[lL][oO][rR][eE][mM] [iI][pP][sS][uU][mM]/gu;
+// A period can terminate an editorial marker unless it starts an alphanumeric suffix.
+// A pair of circles within a rating is not a placeholder.
+const PLACEHOLDERS = /(?<![\p{sc=Latin}\p{Nd}])(?:TBD|TODO|XXX|(?:xx|XX)%|\?{3}|？{3})(?=[^\S\n]*(?:\n|$)|[、。，,()（）[\]［］{}｛｝「」『』【】〔〕〈〉《》<>:：?？!！→←⇒]|[.．](?![\p{sc=Latin}\p{Nd}]))|(?<![●○◯◎△×▲])(?:○○|◯◯)(?![●○◯◎△×▲])|[lL][oO][rR][eE][mM] [iI][pP][sS][uU][mM]/gu;
 
 const MARKER_ORDER = [
   'tbd', // Common software and editorial marker for content to be determined.
@@ -22,10 +23,11 @@ export function placeholderFindings(bands: readonly Band[]): Finding[] {
   const hits = new Map<string, {spelling: string; refs: (SourceRef | undefined)[]}>();
   for (const {text, loc} of locatedTexts(bands)) {
     for (const [marker] of text.matchAll(PLACEHOLDERS)) {
+      if (marker === 'TODO' && text.trim() === marker) continue;
       const key = marker === '？？？' ? '???' : marker.toLowerCase();
       let hit = hits.get(key);
       if (!hit) {
-        hit = {spelling: key === 'xx%' || key === '???' ? key : marker, refs: []};
+        hit = {spelling: key === 'xx%' || key === '???' || key === 'lorem ipsum' ? key : marker, refs: []};
         hits.set(key, hit);
       }
       hit.refs.push(loc);

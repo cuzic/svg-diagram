@@ -24,10 +24,20 @@ const matches = [
   ['担当: TBD \t\n期日: 4月', 'TBD'],
   ['（TBD）', 'TBD'],
   ['TBD（後で）', 'TBD'],
+  ['【TBD】', 'TBD'],
+  ['［TODO］', 'TODO'],
+  ['〔XXX〕', 'XXX'],
+  ['〈TBD〉', 'TBD'],
+  ['《TBD》', 'TBD'],
+  ['{TBD}', 'TBD'],
+  ['<TBD>', 'TBD'],
   ['TBD？', 'TBD'],
   ['TBD!', 'TBD'],
   ['TBD→', 'TBD'],
   ['TODO:', 'TODO'],
+  ['TODO: 後で', 'TODO'],
+  ['担当: TBD. 期日は4月', 'TBD'],
+  ['担当: TBD．期日は4月', 'TBD'],
   ['XXX', 'XXX'],
   ['売上は xx%', 'xx%'],
   ['XX%。', 'xx%'],
@@ -39,10 +49,10 @@ const matches = [
   ['A◯◯様', '◯◯'],
   ['???', '???'],
   ['？？？', '???'],
-  ['Lorem ipsum', 'Lorem ipsum'],
-  ['LOREM IPSUM', 'LOREM IPSUM'],
-  ['Lorem ipsum dolor sit amet', 'Lorem ipsum'],
-  ['ALorem ipsum dolor', 'Lorem ipsum'],
+  ['Lorem ipsum', 'lorem ipsum'],
+  ['LOREM IPSUM', 'lorem ipsum'],
+  ['Lorem ipsum dolor sit amet', 'lorem ipsum'],
+  ['ALorem ipsum dolor', 'lorem ipsum'],
   ['値は TBD ', 'TBD'],
 ] as const;
 
@@ -57,6 +67,8 @@ for (const [text, match] of matches) {
 for (const text of [
   'XXL', 'TODO リスト', 'TODOs', 'ABCXXX', 'éXXX', '２TBD', 'tbd', 'todo', 'xxx', '売上 xx% 増',
   '要確認', 'プロジェクト名（仮）', 'TBD 。',
+  '●●●○○', '◎○○△', '◯◯▲', '×◯◯', '○○◯', '○◯◯', '○○○', '◯◯◯',
+  'TODO', ' todo ', ' \tTODO\n', 'TODO.md', 'XXX.com', 'TBD．2026', 'XXX．Ａ',
 ]) {
   test(`text-placeholder skips ${JSON.stringify(text)}`, async () => {
     const input = diagram({theme: 'blue', title: '図', legend: false}).add(box({body: text}));
@@ -64,6 +76,12 @@ for (const text of [
     assert.deepEqual(verdict.findings.filter(f => f.rule === rule), []);
   });
 }
+
+test('text-placeholder recognizes opening and closing brackets after a marker', () => {
+  for (const bracket of '()（）[]［］{}｛｝「」『』【】〔〕〈〉《》<>') {
+    assert.deepEqual(placeholderFindings([box({title: `TBD${bracket}`})]).map(f => f.message), [message('TBD')], bracket);
+  }
+});
 
 for (const [marker, variant] of [['xx%', 'XX%'], ['???', '？？？']] as const) {
   test(`text-placeholder groups ${marker} and ${variant} with a stable message`, () => {
@@ -73,6 +91,13 @@ for (const [marker, variant] of [['xx%', 'XX%'], ['???', '？？？']] as const)
     }
   });
 }
+
+test('text-placeholder groups Lorem ipsum and LOREM IPSUM with a stable message', () => {
+  for (const [first, second] of [['Lorem ipsum', 'LOREM IPSUM'], ['LOREM IPSUM', 'Lorem ipsum']]) {
+    const findings = placeholderFindings([box({title: first}), box({title: second})]);
+    assert.deepEqual(findings.map(f => f.message), [message('lorem ipsum')]);
+  }
+});
 
 test('text-placeholder groups matching DSL text with its distinct locations', async t => {
   captureSourceLocations(true);
