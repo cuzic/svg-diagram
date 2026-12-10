@@ -12,13 +12,13 @@ type StockPhrase = typeof STOCK_PHRASES[number];
 const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
 const LATIN = /\p{Script=Latin}/u;
 const NON_LATIN_LETTER = /(?!\p{Script=Latin})\p{L}/u;
-const ENGLISH_WORD = '[\\p{Script=Latin}\\p{Nd}-]';
+const ENGLISH_WORD = '[\\p{Script=Latin}\\p{Nd}]';
 const HAN = '\\p{Script=Han}';
 const ALIASES: Readonly<Record<string, string>> = {
   '幾つか': '(?:幾|いく)つか',
   'unlock value': 'unlock(?:s|ing)? value',
   "in today's rapidly evolving landscape": "in today['’]s rapidly evolving landscape",
-  'one-stop shop': 'one[- ]stop shop',
+  'one-stop shop': 'one[- ]stop[- ]shop',
   empower: 'empower(?:s|ed|ing)?',
   utilize: 'utili[sz](?:e[sd]?|ing)',
   'ring-fence': 'ring[- ]fenc(?:ed?|ing)',
@@ -86,8 +86,9 @@ export function stockPhraseFindings(bands: readonly Band[], lang?: DiagramData['
   for (const {text, loc} of texts) {
     const language = lang ?? inferLanguage(text);
     if (!language) continue;
+    const normalized = text.replace(/\s+/g, language === 'ja' ? '' : ' ');
     for (const {entry, pattern} of matchers[language]) {
-      if (!pattern.test(text)) continue;
+      if (!pattern.test(normalized)) continue;
       const refs = matches.get(entry);
       if (refs) refs.push(loc);
       else matches.set(entry, [loc]);
