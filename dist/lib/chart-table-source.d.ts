@@ -1,0 +1,34 @@
+import type { HeatmapSpec } from './charts-heatmap.ts';
+import type { RatingTable } from './charts-rating-table.ts';
+/** Where a table is (x, y), how wide (w) and its text size (px). */
+export type Where = [x: number, y: number, w: number, size: number];
+/** A rating table (harvey, compare): the table, where it is, the room of a rating (a ruled table), whether a rating is a cell mark (compare), the first column's width, the head row's height (without the badge's line), each row's height, and the wrapped corner, column heads, row names and notes. */
+export type RatingTableSource = [
+    kind: 'rating',
+    table: RatingTable<unknown>,
+    at: Where,
+    ratingW: number,
+    marks: boolean,
+    rowW: number,
+    headH: number,
+    rowH: number[],
+    corner: string[],
+    heads: string[][],
+    names: string[][],
+    notes: string[][][]
+];
+/** A heatmap: its spec, where it is, the first column's width, a cell's height, the head row's height, the wrapped corner, column heads, row labels and cell texts, and the shade (opacity of the accent) of each cell, null where it is empty. */
+export type HeatmapSource = [
+    kind: 'heatmap',
+    spec: HeatmapSpec,
+    at: Where,
+    rowW: number,
+    cellH: number,
+    headH: number,
+    corner: string[],
+    heads: string[][],
+    rowLs: string[][],
+    texts: string[][],
+    ops: (number | null)[][]
+];
+export type ChartTableSource = RatingTableSource | HeatmapSource;
