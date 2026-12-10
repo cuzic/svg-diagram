@@ -4,28 +4,37 @@ import {locatedTexts} from './term-rules.ts';
 import type {Band} from './types/index.ts';
 import type {Finding} from './types/verdicts.ts';
 
-// TBD: common software and editorial marker for content to be determined.
-// TODO: common software and editorial marker for work still to do.
-// XXX: common software and editorial marker for content requiring attention.
-// xx%: mask for a percentage whose value is unknown.
-// ○○: conventional Japanese mask for an unspecified word or name.
-// ◯◯: alternate circle glyph in the conventional Japanese mask.
-// ???: question marks used for undecided content.
-// lorem ipsum: conventional dummy text in typesetting.
-const PLACEHOLDERS = /(?<![\p{sc=Latin}\p{Nd}])(?:(TBD)|(TODO)|(XXX)|((?:xx|XX)%)|(○○)|(◯◯)|(\?{3}|？{3})|([lL][oO][rR][eE][mM] [iI][pP][sS][uU][mM]))(?=\s*$|[、。，．,.)）\]」』:：])/gu;
+function bounded(marker: RegExp): RegExp {
+  // Whitespace after a marker is allowed only up to the end of its line.
+  return new RegExp(String.raw`(?<![\p{sc=Latin}\p{Nd}])(?:${marker.source})(?=[^\S\n]*(?:\n|$)|[、。，．,.（(\[「『）)\]」』:：?？!！→←⇒])`, 'u');
+}
+
+const PLACEHOLDERS: readonly {pattern: RegExp; spelling?: string}[] = [
+  {pattern: bounded(/TBD/)}, // Common software and editorial marker for content to be determined.
+  {pattern: bounded(/TODO/)}, // Common software and editorial marker for work still to do.
+  {pattern: bounded(/XXX/)}, // Common software and editorial marker for content requiring attention.
+  {pattern: bounded(/(?:xx|XX)%/), spelling: 'xx%'}, // Mask for a percentage whose value is unknown.
+  {pattern: /○○/}, // Conventional Japanese mask for an unspecified word or name.
+  {pattern: /◯◯/}, // Alternate circle glyph in the conventional Japanese mask.
+  {pattern: bounded(/\?{3}|？{3}/), spelling: '???'}, // Question marks used for undecided content.
+  {pattern: /lorem ipsum/i}, // Conventional dummy text in typesetting.
+];
 
 export function placeholderFindings(bands: readonly Band[]): Finding[] {
-  const hits: [text: string, refs: (SourceRef | undefined)[]][] = [];
-  for (const {text, loc} of locatedTexts(bands)) {
-    for (const match of text.matchAll(PLACEHOLDERS)) {
-      // The matching capture group identifies the placeholder and preserves list order.
-      const index = match.indexOf(match[0], 1);
-      const [, refs] = hits[index] ??= [match[0], []];
-      refs.push(loc);
+  const fields = locatedTexts(bands);
+  return PLACEHOLDERS.flatMap(({pattern, spelling}): Finding[] => {
+    let matched: string | undefined;
+    const refs: (SourceRef | undefined)[] = [];
+    for (const {text, loc} of fields) {
+      const match = pattern.exec(text);
+      if (match) {
+        matched ??= match[0];
+        refs.push(loc);
+      }
     }
-  }
-  return hits.flatMap(([text, refs]) => ({
-    ...fromSources(refs), rule: 'text-placeholder', severity: 'warn',
-    message: `仮の文字「${text}」が残っている。中身を書くか、その文字を消す`,
-  }));
+    return matched === undefined ? [] : [{
+      ...fromSources(refs), rule: 'text-placeholder', severity: 'warn',
+      message: `仮の文字「${spelling ?? matched}」が残っている。中身を書くか、その文字を消す`,
+    }];
+  });
 }

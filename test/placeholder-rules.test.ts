@@ -20,17 +20,29 @@ test('placeholderFindings reports multiple markers in list order within a text f
 const matches = [
   ['TBD', 'TBD'],
   ['担当: TBD', 'TBD'],
+  ['担当: TBD\n期日: 4月', 'TBD'],
+  ['担当: TBD \t\n期日: 4月', 'TBD'],
   ['（TBD）', 'TBD'],
+  ['TBD（後で）', 'TBD'],
+  ['TBD？', 'TBD'],
+  ['TBD!', 'TBD'],
+  ['TBD→', 'TBD'],
   ['TODO:', 'TODO'],
   ['XXX', 'XXX'],
   ['売上は xx%', 'xx%'],
-  ['XX%。', 'XX%'],
+  ['XX%。', 'xx%'],
   ['○○', '○○'],
+  ['○○様', '○○'],
+  ['○○円', '○○'],
+  ['○○株式会社', '○○'],
   ['◯◯', '◯◯'],
+  ['A◯◯様', '◯◯'],
   ['???', '???'],
-  ['？？？', '？？？'],
+  ['？？？', '???'],
   ['Lorem ipsum', 'Lorem ipsum'],
   ['LOREM IPSUM', 'LOREM IPSUM'],
+  ['Lorem ipsum dolor sit amet', 'Lorem ipsum'],
+  ['ALorem ipsum dolor', 'Lorem ipsum'],
   ['値は TBD ', 'TBD'],
 ] as const;
 
@@ -44,12 +56,21 @@ for (const [text, match] of matches) {
 
 for (const text of [
   'XXL', 'TODO リスト', 'TODOs', 'ABCXXX', 'éXXX', '２TBD', 'tbd', 'todo', 'xxx', '売上 xx% 増',
-  '○○株式会社', '要確認', 'プロジェクト名（仮）', 'lorem ipsum dolor', 'TBD 。',
+  '要確認', 'プロジェクト名（仮）', 'TBD 。',
 ]) {
   test(`text-placeholder skips ${JSON.stringify(text)}`, async () => {
     const input = diagram({theme: 'blue', title: '図', legend: false}).add(box({body: text}));
     const {verdict} = await checkDiagram(input);
     assert.deepEqual(verdict.findings.filter(f => f.rule === rule), []);
+  });
+}
+
+for (const [marker, variant] of [['xx%', 'XX%'], ['???', '？？？']] as const) {
+  test(`text-placeholder groups ${marker} and ${variant} with a stable message`, () => {
+    for (const [first, second] of [[marker, variant], [variant, marker]]) {
+      const findings = placeholderFindings([box({title: first}), box({title: second})]);
+      assert.deepEqual(findings.map(f => f.message), [message(marker)]);
+    }
   });
 }
 
@@ -73,8 +94,9 @@ test('text-placeholder can be accepted with a reason', async () => {
   const input = diagram({theme: 'blue', title: '図', legend: false, accept: {[rule]: '記号の用例'}})
     .add(box({title: 'TBD'}));
   const {verdict} = await checkDiagram(input);
-  assert.deepEqual(verdict.findings.filter(f => f.rule === rule), [
-    {rule, severity: 'info', message: `${message('TBD')}（許容: 記号の用例）`},
+  const hits = verdict.findings.filter(f => f.rule === rule);
+  assert.deepEqual(hits.map(({severity, message}) => ({severity, message})), [
+    {severity: 'info', message: `${message('TBD')}（許容: 記号の用例）`},
   ]);
   assert.ok(!verdict.warnings.some(w => w.startsWith(`[${rule}]`)));
 });
