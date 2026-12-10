@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "title": "決定メモの共有先",
+  "showTitle": true,
+  "width": 440,
+  "parts": [{
+    "type": "board",
+    "areas": ["print memo web"],
+    "gap": 32,
+    "nodes": [
+      {"id": "print", "title": "配布資料"},
+      {"id": "memo", "title": "決定メモ"},
+      {"id": "web", "title": "サイト"}
+    ],
+    "links": [{"from": "memo", "to": "print"}, {"from": "memo", "to": "web"}]
+  }]
+}
