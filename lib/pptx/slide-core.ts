@@ -32,8 +32,10 @@ function connectXml(c: LaidOutConnect, ctx: Ctx): string {
   const fit = c.annot ? undefined : fitConnector(c.points);
   if (!fit?.ok) return freeformXml(ctx.next(), c, ctx.ld.day, ctx.tones);
   // an end on a group's frame (connect({via}), ADR 0069 D2) is not glued: glued to its box, it would be drawn back to the box's edge, inside
-  // the frame, as soon as the box moves (LibreOffice: on opening). Every other end is glued as before.
-  const from = c.fromVia ? undefined : glueOf(ctx, c.fromId, must(c.points[0]), c.fromLabel), to = c.toVia ? undefined : glueOf(ctx, c.toId, must(c.points[c.points.length - 1]), c.toLabel);
+  // the frame, as soon as the box moves (LibreOffice: on opening). Board loops also stay unglued to keep their offset ends.
+  const loop = c.boardLink?.loop;
+  const from = c.fromVia || loop ? undefined : glueOf(ctx, c.fromId, must(c.points[0]), c.fromLabel);
+  const to = c.toVia || loop ? undefined : glueOf(ctx, c.toId, must(c.points[c.points.length - 1]), c.toLabel);
   return connectorXml(ctx.next(), c, fit.x, ctx.ld.day, ctx.tones, from, to);
 }
 

@@ -90,7 +90,7 @@ export function connectorFindings(d: Partial<Pick<LaidOutDiagram, 'connects'>>):
   if (connects.length) {
     const {crossings, overlaps} = edgeStats(connects);
     if (crossings || overlaps) {
-      const hints = loopUnderHints(connects);
+      const hints = loopUnderHints(connects.filter(c => !c.boardLink?.loop));
       const pairs = connects.some(c => sourceOf(c)) ? edgePairs(connects) : undefined;
       const refs = pairs ? [...pairs.crossings, ...pairs.overlaps].flatMap(pair => pair.map(i => sourceOf(must(connects[i])))) : [];
       out.push({...fromSources(refs), rule: 'edge-crossings', severity: 'warn', message: `線の交差 ${crossings} 箇所、重なり ${overlaps} 箇所。${hints.length ? hints.slice(0, 3).join('。') : '箱や線の配置・レーンの順を見直す'}`});
