@@ -10,14 +10,15 @@ export function defineComparePart<Result>(builder: (rows: never, cols: never, ce
     schema: object({
       type: {const: 'compare'},
       rows: list(text('A criterion.', 30), 20, 1),
-      cols: {...list(text('An option.', 20), 6, 1), description: 'The options, at most 6. With more, put the options as rows and the criteria as columns (when there are at most 6 of them), or split into two figures.'},
+      cols: {...list(text('An option.', 20), 20, 1), description: 'The options, at most 6 (at most 20 with transpose). With more than 6, set transpose (when there are at most 6 criteria), or split into two figures.'},
       cells: list({type: 'array', items: object({
         mark: {...oneOf('◎', '○', '△', '×', '-'), description: "◎ best, ○ good, △ fair, × poor; '-' with a note is a reason without a rating (the note spans the cell), '-' alone is not rated (a dash)."},
         note: text('Why: the reason for the mark, in a phrase.', 40),
-      }, ['mark']), minItems: 1, maxItems: 6, description: 'One per column, in the order of cols.'}, 20, 1),
+      }, ['mark']), minItems: 1, maxItems: 20, description: 'One per column, in the order of cols.'}, 20, 1),
       corner: text('The top-left heading (what the rows are, such as 比較軸).', 20),
       highlight: list(text('A column name.', 20), 3),
       highlightLabel: text('The badge under a recommended column head (6 characters or fewer). Needs highlight.', 6),
+      transpose: {type: 'boolean', description: 'Swap the axes as drawn: options down the side, criteria across the top. cells stay one row per criterion. Then at most 6 criteria; not with highlight.'},
     }, ['type', 'rows', 'cols', 'cells']),
     example: {type: 'compare', corner: '比較軸', rows: ['コスト', '拡張性', '導入の早さ'], cols: ['クラウド', '自社運用'], cells: [[{mark: '○', note: '初期費用がない'}, {mark: '×', note: '機器の購入が要る'}], [{mark: '◎', note: '負荷に合わせて増やせる'}, {mark: '△', note: '増設に数週間'}], [{mark: '○', note: '契約後すぐ'}, {mark: '-'}]]},
     check(part, at, issues) {
@@ -32,6 +33,10 @@ export function defineComparePart<Result>(builder: (rows: never, cols: never, ce
         });
       });
       items(part, 'highlight').forEach((h, i) => { if (!cols.includes(h)) issues.push({path: `${at}.highlight[${i}]`, message: `${JSON.stringify(h)} is not a column (known: ${cols.join(', ')})`}); });
+      if (part['transpose'] === true) {
+        if (rows.length > 6) issues.push({path: `${at}.rows`, message: `has ${rows.length} criteria; transposed they are the columns, at most 6`});
+        if (items(part, 'highlight').length) issues.push({path: `${at}.highlight`, message: 'marks a column, so it cannot be used with transpose'});
+      } else if (cols.length > 6) issues.push({path: `${at}.cols`, message: `has ${cols.length} options; at most 6 (set transpose when there are at most 6 criteria)`});
       if (part['highlightLabel'] !== undefined && items(part, 'highlight').length === 0) issues.push({path: `${at}.highlightLabel`, message: 'needs highlight (name a recommended column)'});
     },
     build(part) {

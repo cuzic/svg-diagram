@@ -357,3 +357,41 @@ test('compare(): a spec highlight draws the same SVG, and bad highlights are iss
   assert.ok(validateSpec({version: 1, title: 't', parts: [{...part, highlightLabel: 'ABCDEFG'}]}).length > 0);
   assert.ok(validateSpec({version: 1, title: 't', parts: [{...part, highlight: ['X', 'Y', 'X', 'Y']}]}).length > 0);
 });
+
+test('compare(): transpose draws the options down the side and the criteria across the top; the cells are written the same way', async () => {
+  const cells = [[['○', '既存設備'], ['×', '初期投資']], [['-', '一部のみ'], null]] as const;
+  const s = resolveCompare(['コスト', '拡張性'], ['案A', '案B'], cells, {transpose: true, corner: '案'});
+  assert.deepEqual([s.rows, s.cols, s.corner], [['案A', '案B'], ['コスト', '拡張性'], '案']);
+  assert.deepEqual(s.cells, [[{mark: 'ok', note: '既存設備'}, {mark: null, note: '一部のみ'}], [{mark: 'ng', note: '初期投資'}, null]]);
+  assert.equal(compareAlt(s), '比較表: 案A: コスト ○ 既存設備、拡張性 一部のみ / 案B: コスト × 初期投資、拡張性 未評価');
+  const {chart, problems} = await chartOf(compare(['コスト', '拡張性'], ['案A', '案B'], cells, {transpose: true}));
+  assert.deepEqual(problems, []);
+  assert.ok(textOf(chart, '案A').y > textOf(chart, 'コスト').y + 1, 'an option is a row name, under the criteria heads');
+  assert.ok(textOf(chart, '案B').y > textOf(chart, '案A').y + 1, 'the options are stacked');
+  assert.ok(Math.abs(textOf(chart, 'コスト').y - textOf(chart, '拡張性').y) < 1 && textOf(chart, '拡張性').x > textOf(chart, 'コスト').x, 'the criteria run across the top');
+});
+
+test('compare(): transposed, the limits count the table as drawn (6 criteria, 20 options), and highlight is refused', () => {
+  const opts = Array.from({length: 10}, (_, i) => `o${i}`), crit = ['a', 'b', 'c'];
+  assert.equal(resolveCompare(crit, opts, crit.map(() => opts.map(() => null)), {transpose: true}).rows.length, 10, '10 options pass as rows');
+  const crit7 = ['1', '2', '3', '4', '5', '6', '7'];
+  assert.throws(() => resolveCompare(crit7, ['X'], crit7.map(() => [null]), {transpose: true}), /7 criteria is over the limit of 6 columns when transposed.*drop transpose/);
+  const opts21 = Array.from({length: 21}, (_, i) => `o${i}`);
+  assert.throws(() => resolveCompare(['a'], opts21, [opts21.map(() => null)], {transpose: true}), /21 options is over the limit of 20 rows/);
+  assert.throws(() => resolveCompare(['a'], ['X', 'Y'], [[null, null]], {transpose: true, highlight: ['X']}), /cannot be used with transpose/);
+});
+
+test('compare(): a spec with transpose draws the same SVG as the DSL, and its limits are checked at their place', async () => {
+  const opts = Array.from({length: 8}, (_, i) => `o${i}`), rows = ['a', 'b'];
+  const cells = rows.map(() => opts.map(() => ({mark: '○', note: 'ok'})));
+  const spec = {version: 1, title: 't', parts: [{type: 'compare', rows, cols: opts, cells, transpose: true}]};
+  assert.deepEqual(validateSpec(spec), []);
+  const svgOf = async (d: Diagram) => (await renderDiagram(d, {name: 'x.svg', budget: 'cacheOnly'})).svg;
+  const dsl = diagram({theme: 'blue', title: 't'}).add(compare(rows, opts, rows.map(() => opts.map(() => ['○', 'ok'] as const)), {transpose: true}));
+  assert.equal(await svgOf(specToDiagram(spec)), await svgOf(dsl));
+  const msgs = (part: object) => validateSpec({version: 1, title: 't', parts: [{type: 'compare', ...part}]}).map(i => `${i.path}: ${i.message}`);
+  assert.deepEqual(msgs({rows, cols: opts, cells}), ['parts[0].cols: has 8 options; at most 6 (set transpose when there are at most 6 criteria)']);
+  const r7 = ['1', '2', '3', '4', '5', '6', '7'];
+  assert.deepEqual(msgs({rows: r7, cols: ['X'], cells: r7.map(() => [{mark: '○', note: 'ok'}]), transpose: true}), ['parts[0].rows: has 7 criteria; transposed they are the columns, at most 6']);
+  assert.deepEqual(msgs({rows: ['a'], cols: ['X'], cells: [[{mark: '○', note: 'ok'}]], transpose: true, highlight: ['X']}), ['parts[0].highlight: marks a column, so it cannot be used with transpose']);
+});

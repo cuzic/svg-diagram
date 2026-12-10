@@ -12791,8 +12791,8 @@
             "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
           },
           "minItems": 1,
-          "maxItems": 6,
-          "description": "The options, at most 6. With more, put the options as rows and the criteria as columns (when there are at most 6 of them), or split into two figures."
+          "maxItems": 20,
+          "description": "The options, at most 6 (at most 20 with transpose). With more than 6, set transpose (when there are at most 6 criteria), or split into two figures."
         },
         "cells": {
           "type": "array",
@@ -12827,7 +12827,7 @@
               "additionalProperties": false
             },
             "minItems": 1,
-            "maxItems": 6,
+            "maxItems": 20,
             "description": "One per column, in the order of cols."
           },
           "minItems": 1,
@@ -12861,6 +12861,10 @@
           "description": "The badge under a recommended column head (6 characters or fewer). Needs highlight.",
           "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
           "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+        },
+        "transpose": {
+          "type": "boolean",
+          "description": "Swap the axes as drawn: options down the side, criteria across the top. cells stay one row per criterion. Then at most 6 criteria; not with highlight."
         }
       },
       "required": [
