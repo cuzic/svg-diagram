@@ -122,7 +122,7 @@ function coupledSizes(part: ObjectValue): void {
 
 function textLength(value: Json): number {
   if (typeof value === 'string') return value.length;
-  if (value && typeof value === 'object') return Object.values(value).reduce((sum, v) => sum + textLength(v), 0);
+  if (value && typeof value === 'object') return Object.values(value).reduce<number>((sum, v) => sum + textLength(v), 0);
   return 0;
 }
 function shorten(value: Json, fraction: number, key = ''): Json {

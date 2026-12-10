@@ -65,7 +65,7 @@ EDGE_TOTAL_SAMPLE=350000000 node bench/edge-budget/calibrate.ts sample decks > d
 EDGE_TOTAL_SAMPLE=350000000 node bench/edge-budget/calibrate.ts sample heavy > heavy.jsonl
 node bench/edge-budget/summarize.ts 400 decks.jsonl heavy.jsonl
 node bench/edge-budget/heavy-parts.ts > parts.jsonl
-node bench/edge-budget/calibrate.ts sample parts.jsonl > parts-sampled.jsonl
+node bench/edge-budget/calibrate.ts profile parts.jsonl > parts-sampled.jsonl
 ```
 
-`heavy-parts.ts` は部品カタログと種 19、97、211、719、2027 から入力を作る。互いに依存する項目数と spec の全体の文字数制約を適用する。固定 ID を持つ判断ラダーは 1 図に 1 部品までなので、4 部品の拒否と有効な単体・デッキを計測する。原因ツリーのデッキは 4 部品を合計 30 節にする。SVG デッキは公開入口と同じ処理で上限を共有する。A2-3 の PPTX では MCP と同じ透明 PNG を使い、既存の一覧では旧版と比較するため PNG 変換を含める。
+`profile` は通常の探索と合計の上限を使い、`sample` と同じ確認点を記録する。`heavy-parts.ts` は部品カタログと種 19、97、211、719、2027 から入力を作る。互いに依存する項目数と spec の全体の文字数制約を適用する。固定 ID を持つ判断ラダーは 1 図に 1 部品までなので、4 部品の拒否と有効な単体・デッキを計測する。原因ツリーのデッキは 4 部品を合計 30 節にする。SVG デッキは公開入口と同じ処理で上限を共有する。A2-3 の PPTX では MCP と同じ透明 PNG を使い、既存の一覧では旧版と比較するため PNG 変換を含める。
