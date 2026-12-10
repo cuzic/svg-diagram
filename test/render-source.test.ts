@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {expandMarkdown} from '../lib/markdown.ts';
 import {renderSource, close} from '../lib/render-source.ts';
+import {renderSpec} from '../lib/spec-render.ts';
 
 test.after(() => close());
 
@@ -225,6 +226,32 @@ test('renders the same picture the committed example SVGs show (what `svg-diagra
     assert.equal(r.width, rootAttr(golden, 'width'), name);
     assert.equal(r.height, rootAttr(golden, 'height'), name);
   }
+});
+
+test('the README narrow board renders at 440px in JSON and TypeScript without findings', async (t) => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const section = readme.split('### Web ページに貼る小さな図\n')[1]?.split(/^##+ /m)[0];
+  const json = section?.match(/```json\n([\s\S]+?)\n```/)?.[1];
+  const ts = section?.match(/```ts\n([\s\S]+?)\n```/)?.[1];
+  assert.ok(json && ts, 'the narrow board section must show both complete examples');
+
+  const dir = tmp();
+  t.after(() => fs.rmSync(dir, {recursive: true}));
+  const src = path.join(dir, 'narrow-board.ts');
+  fs.writeFileSync(src, ts);
+  const input: unknown = JSON.parse(json);
+  assert.deepEqual(input, JSON.parse(fs.readFileSync(path.join(ROOT, 'examples/narrow-board.json'), 'utf8')));
+  const spec = await renderSpec(input, {name: 'narrow-board.svg'});
+  const dsl = await renderSource(src);
+  const example = await renderSource(path.join(ROOT, 'examples/narrow-board.ts'));
+  assert.deepEqual([spec.issues, spec.problems, spec.findings], [[], [], []]);
+  assert.deepEqual([dsl.problems, dsl.warnings, example.problems, example.warnings], [[], [], [], []]);
+  assert.deepEqual([spec.width, dsl.width, example.width], [440, 440, 440]);
+  assert.equal(dsl.svg, spec.svg);
+  assert.equal(example.svg, spec.svg);
+  const sizes = [...example.svg.matchAll(/<text\b[^>]*\bfont-size="([\d.]+)"/g)];
+  assert.ok(sizes.length >= 3);
+  for (const entry of sizes) assert.ok(Number(entry[1]) >= 14, entry[0]);
 });
 
 test('close() can be called more than once', async () => {

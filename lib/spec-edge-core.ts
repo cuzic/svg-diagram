@@ -14,6 +14,12 @@ import type {RenderSpecResult} from './spec-result.ts';
 export interface TextEngine {measure: WebMeasurer; textBox: TextBoxFn; font: OutlineFont}
 export const MAX_EDGE_HEIGHT = 6000;
 
+/** Include the grouped line-scale finding when a height retry lets an edge PPTX plan be drawn. */
+export function planFindings({warnings, problems, findings}: WebRender['verdict'], heightFit?: true): string[] {
+  const dropped = heightFit && findings.find(f => f.rule === 'cause-line-scale-dropped');
+  return warnings.concat(problems, dropped ? `[${dropped.rule}] ${dropped.message}` : []);
+}
+
 export const nothing = (issues: SpecIssue[]): RenderSpecResult => ({ok: false, svg: null, width: 0, height: 0, issues, problems: [], findings: []});
 const clip = (s: string): string => s.length <= 200 ? s : `${s.slice(0, 200)}…`;
 
@@ -53,9 +59,9 @@ export function missingIssues(spec: unknown, missing: readonly {char: string}[])
   return capped(issues);
 }
 
-export async function renderEdgeResult(spec: unknown, engine: TextEngine, maxHeight: number, draw: () => Promise<Pick<WebRender, 'svg' | 'height' | 'width' | 'verdict' | 'xml'>>): Promise<RenderSpecResult> {
+export async function renderEdgeResult(spec: unknown, engine: TextEngine, maxHeight: number, draw: (measure: WebMeasurer, maxHeight: number) => Promise<Pick<WebRender, 'svg' | 'height' | 'width' | 'verdict' | 'xml'>>): Promise<RenderSpecResult> {
   let r: Awaited<ReturnType<typeof draw>>;
-  try { r = await draw(); }
+  try { r = await draw(engine.measure, maxHeight); }
   catch (e) {
     if (e instanceof TextEngineError) throw e;
     return nothing([layoutIssue(spec, e)]);

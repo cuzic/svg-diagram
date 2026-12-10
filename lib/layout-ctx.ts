@@ -5,6 +5,7 @@ import type {SourceRef} from './source-ref.ts';
 // Handlers (lib/layout-handlers.ts) take the band, this context and the x / width they are placed at; they push what they lay
 // out to `ctx.laidOut`, register anchors, and advance `ctx.y`.
 
+import type {RouteMemo} from './layered-route.ts';
 import type {ScopeTable} from './anchor-scope.ts';
 import type {AreasBand, LaidOutConnect, ConnectBand} from './types/containers.ts';
 import type {DiagramData, Rect, Roles, WidthOf, WrapEnv} from './types/core.ts';
@@ -28,6 +29,8 @@ export interface LayoutCtx extends WrapEnv {
   readonly widthOf: WidthOf;
   /** The diagram's tone overrides, resolved once by layoutWith (ADR 0031 §2). */
   readonly tones: ToneEnv;
+  /** Lazily allocated by the cause handler and shared by the layout's retries. */
+  readonly routing: {memo?: RouteMemo};
   /** ADR 0070 D7 (U5): the cause bands that took the scaled lines (`seen`, in the order they are laid out); the first `drop` of them are laid with the old lines (see `fitLineScale`). `exchange` (ADR 0073 D1 (g)): whether the order search may take a taller order that crosses less; `taller`: some band took one (set while laying out). */
   readonly lines: {seen: number; drop: number; exchange: boolean; taller: boolean};
   /** The cursor: the y the next band is placed at. */

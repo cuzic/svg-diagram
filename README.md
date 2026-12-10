@@ -3,6 +3,8 @@
 文書（仕様書・設計書）に入れる図を、宣言的な DSL で作るツール。構成図、フロー、スイムレーン、シーケンス図、表、**画面のワイヤーフレームと画面遷移図**に対応する。
 レイアウト、重なり、コントラスト、ルール（WCAG・凡例・線の交差・幅）の検査まで自動で行う。SVG を手で描かず、ソース（`*.ts`。`*.mjs` も可）を直して再生成する。
 
+スマホや本文の幅に合わせる図は [Web ページに貼る小さな図](#web-ページに貼る小さな図) を参照。
+
 ![在庫管理アプリのワイヤーフレーム（例）](examples/out/inventory-wireframe.svg)
 
 ## 導入
@@ -101,7 +103,9 @@ CI で「SVG が最新か」だけ見るなら `svg-diagram check --drift diagra
 
 ## npm パッケージ・tsc の無い環境で使う
 
-**JSON で図を渡す(`svg-diagram/spec`)**: `.ts` のソースはコードとして実行されるので、外部から図を受け取るサーバーには渡せない。`validateSpec()` / `specToDiagram()` は JSON を検査して、決まった部品(今は `flowchart` / `swimlane` / `sequence`)だけを DSL に変換する。`image()`・`math()`・`slide` / `fill`・`icon` は持たない。間違いは `parts[0].nodes[2].label` のように場所つきで返る。`partCatalog()` は部品ごとの説明・スキーマ・例を返す。図は既定で文書向け(幅 940px、本文の列で等倍に見える大きさ)。スライドや画面に等倍で置く図は `"canvas": {"width": 1920, "height": 1080, "minText": 20, "fit": "content"}` と書く(`diagram({canvas})` と同じ。幅 1280〜3840・高さ 360〜2160・`minText` 14〜24、省略時は 1280×720・24px。文字・箱・間隔とグラフの目盛りなどの寸法は `minText / 14` 倍になるので、広いキャンバスに多くを載せるには `minText` を小さくする。`minText` が 24 を超えると、文字に合わせて大きくならない配置に文字が収まらない部品があるので、spec では断る。ADR 0057)。デッキ(`deck-spec`)の図は、スライドが大きさを決めるので `canvas` を書けない。Node では `svg-diagram/render` の `renderSpec(json)` が、ファイルを書かずに SVG と検査結果を返す(`lintRendering()`、`svgToPng()` も同じ入口にある)。
+**JSON で図を渡す(`svg-diagram/spec`)**: `.ts` のソースはコードとして実行されるので、外部から図を受け取るサーバーには渡せない。`validateSpec()` / `specToDiagram()` は JSON を検査して、登録済みの部品を DSL に変換する。`image()`・`math()`・`slide` / `fill`・`icon` は持たない。間違いは `parts[0].nodes[2].label` のように場所つきで返る。`partCatalog()` は部品ごとの説明・スキーマ・例を返す。図は既定で文書向け(幅 940px、本文の列で等倍に見える大きさ)。スライドや画面に等倍で置く図は `"canvas": {"width": 1920, "height": 1080, "minText": 20, "fit": "content"}` と書く(`diagram({canvas})` と同じ。幅 1280〜3840・高さ 360〜2160・`minText` 14〜24、省略時は 1280×720・24px。文字・箱・間隔とグラフの目盛りなどの寸法は `minText / 14` 倍になるので、広いキャンバスに多くを載せるには `minText` を小さくする。`minText` が 24 を超えると、文字に合わせて大きくならない配置に文字が収まらない部品があるので、spec では断る。ADR 0057)。デッキ(`deck-spec`)の図は、スライドが大きさを決めるので `canvas` を書けない。Node では `svg-diagram/render` の `renderSpec(json)` が、ファイルを書かずに SVG と検査結果を返す(`lintRendering()`、`svgToPng()` も同じ入口にある)。
+
+<a name="spec-board"></a>
 
 **JSON で自由な図を描く(`board`)**: 型のある部品に合わない図(数個の箱と枠と、その間の矢印)は、spec の `board` で書く(ADR 0069 D4)。TS の `areas` + `group` / `box` / `caption` + `connect({via})` をそのまま組み立てるので、同じ図は TS と JSON で同じ SVG になる。型のある部品が合うなら、そちらを先に使う(比べるなら `compare` / `versus`、手順なら `flowchart` / `steps`)。
 
@@ -292,6 +296,73 @@ Node.js で TeX を描く場合は `svg-diagram/bands/math` の `math()` を使�
 
 ソース: `import {diagram, box, ...} from 'svg-diagram'` / `export default () => diagram({theme: 'blue'})...`
 `theme`: blue | teal | amber（docs 向け。スライド警告なし）。`day: 1|2` は研修スライド用（slide-fit 警告あり）。
+
+### Web ページに貼る小さな図
+
+スマホや本文の幅に合わせるなら、`width` を 440〜480px にする。既定の 940px で描いてから縮めると、文字も小さくなる。`width` を指定すると、文字の大きさを保ったまま狭い幅に配置する。JSON spec では図の最上位に `"width": 440`、TypeScript の DSL では `diagram({width: 440, ...})` と書く。JSON spec の `width` は 320〜940 の整数。
+
+箱と矢印だけの小さな図で、箱の並びを自分で決めたいときは [spec の `board`](#spec-board) が向く。順序だけなら `steps`、判断のある流れなら `flowchart` が使える。ここでは、中央の決定メモを左右 2 か所へ共有する図を幅 440px で描く。
+
+![中央の決定メモから、左の配布資料と右のサイトへ矢印が伸びる図](examples/out/narrow-board.svg)
+
+JSON spec（[完成例の JSON](examples/narrow-board.json)）
+
+```json
+{
+  "version": 1,
+  "title": "決定メモの共有先",
+  "showTitle": true,
+  "width": 440,
+  "parts": [{
+    "type": "board",
+    "areas": ["print memo web"],
+    "gap": 32,
+    "nodes": [
+      {"id": "print", "title": "配布資料"},
+      {"id": "memo", "title": "決定メモ"},
+      {"id": "web", "title": "サイト"}
+    ],
+    "links": [{"from": "memo", "to": "print"}, {"from": "memo", "to": "web"}]
+  }]
+}
+```
+
+同じ図を [TypeScript の DSL](examples/narrow-board.ts) で書くと、`areas()` で箱を配置し、`connect()` で結ぶ。
+
+```ts
+import {areas, box, connect, diagram} from 'svg-diagram';
+
+export default function define() {
+  return diagram({theme: 'blue', title: '決定メモの共有先', showTitle: true, width: 440}).add(
+    areas(['print memo web'], {
+      print: box({title: '配布資料'}),
+      memo: box({title: '決定メモ'}),
+      web: box({title: 'サイト'}),
+    }, {gap: 32}),
+    connect('memo:left', 'print:right'),
+    connect('memo:right', 'web:left'),
+  );
+}
+```
+
+明暗に合わせる `appearance: 'auto'` と、複数の図の id の衝突を防ぐ `idPrefix` は [HTML に埋め込む](#html-embedding) を参照。
+
+### 描きたい形から部品を選ぶ
+
+| 描きたい形 | 部品 |
+|---|---|
+| 数個の箱と矢印を自分で並べたい | [`board`](#spec-board)（JSON spec） |
+| 日付のない順序だけの出来事 | [`steps`](#順序だけの出来事steps) |
+| 判断のある流れ | [`flowchart`](#判断のある流れ図flowchart) |
+| 担当ごとに分けた作業と引き継ぎ | [`swimlane`](#業務フローswimlane-の-cols-auto) |
+| 参加者の間でやりとりするメッセージの順序 | [`sequence`](#部品) |
+| きっかけで状態が移り変わる様子 | [`stateDiagram`](#状態遷移図statediagram) |
+| 組織や分類の階層 | [`tree`](#組織図階層図tree) |
+| 日付の軸に置く出来事や期限 | [`timeline`](#時間軸と期限timeline) |
+| 日程に沿った作業の期間と依存関係 | [`gantt`](#ガントチャートgantt) |
+| 2 つの軸で分けた分類 | [`quadrant`](#象限図分類マトリクスquadrant) |
+| 項目ごとの数値を棒の長さで比較 | [`bars`](#大きな数値と棒グラフ) |
+| 列と行にそろえた文字や数値 | [`table`](#部品) |
 
 ## 部品
 | 部品 | 用途 |
@@ -961,6 +1032,8 @@ connect('plan.p0:right', 'sched.p0:left')
 - `reveal` の段階は項目ごとに記録され、同じ素の id を持つ別の帯と混ざらない（`connect` の `reveal` の自動導出は、参照した側の段階になる）。spotlight は、gantt の task と tree の node を直接は指せない（scope があっても変わらない。図全体の `id` で指す）。
 - 複数の SVG を 1 つの HTML に貼るときの内部 id の衝突は、`build --id-prefix`（上の「使い方」）が別に防ぐ（プログラムから描くときは `idPrefix`、下の「HTML に埋め込む」）。
 
+<a name="html-embedding"></a>
+
 ### HTML に埋め込む（`idPrefix` / `inline` / `appearance: 'auto'`）
 
 SVG を 1 つの HTML ページ（または Artifact などのページ）に直接貼るときの 3 点。
@@ -1456,6 +1529,8 @@ versus(
 | `slide-min-text`（warn） | `minText` より小さい文字がある。倍率で届かない、固定サイズの文字（`size` を直接指定したもの）で出る |
 | `slide-canvas-overflow`（warn） | 内容の高さが `height`（720px）を超える。行・文字を減らすか、図を分ける |
 
+Node・Edge で単体の JSON spec を描くとき、canvas の原因ツリーが出力の高さ上限を超える場合は、上の帯から線の倍率を外して上限に収まる最初の配置を採る。倍率を外すと `cause-line-scale-dropped` が出る。
+
 `slide`（Slidev のスライドの空き寸法を実測して、`<img>` の枠に合わせる）とは別の用途で、**同時には使えない**（`slide` / `fill` と併用すると throw）。`slide` は「本文のあるスライドの中の図」、`canvas` は「図がスライド 1 枚そのもの」。`canvas` の図は表示倍率が 1 なので、`slide` 向けの縮小警告（`on-slide text is ~Npx`）は出さず、`doc-width` も見ない。例: `examples/slide-canvas.ts`。
 
 ### クリックごとの段階表示
@@ -1758,6 +1833,7 @@ fmea([
 |---|---|
 | `inventory-wireframe.ts` | 画面のワイヤーフレーム。番号つき注釈、トースト、確認ダイアログ、地図の凡例 |
 | `inventory-flow.ts` | 画面遷移図。画面のサムネイルを並べ、`connect()` で結ぶ |
+| [`narrow-board.json`](examples/narrow-board.json) / [`narrow-board.ts`](examples/narrow-board.ts) | Web ページ向けの幅 440px の `board`。3 個の箱を 2 本の矢印で結ぶ |
 | `inventory-component-spec.ts` | 部品の仕様。粗い全体の領域、部品の構成（内側の番号）、状態の一覧 |
 | `cloud-architecture.ts` | クラウド構成図: `node()` + `group()` の入れ子 + `connect()` |
 | `icons.ts` | 絵記号の一覧と、メタファー図の例（`icon()` と `box({icon})`）。このリポジトリの `svg-diagram.icons.json` のアイコンを使う |

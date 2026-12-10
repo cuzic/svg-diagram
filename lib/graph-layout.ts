@@ -152,6 +152,8 @@ export interface LayeredNode {id: string; size: Size}
 export interface LayeredEdge {from: string; to: string}
 export interface LayeredOpts {
   dir?: Dir; gap?: number; levelGap?: number; /** crossing-reduction sweeps (default 4) */ sweeps?: number;
+  /** @internal The gap needed by the first placement. Reuse its rows and across-axis positions when it changes. */
+  regap?: (lay: LayeredLayout) => number;
   /** Pull a node that only has edges going out (no edge into it, not a `start`) down to just before its nearest target, so its edges stop being long (default false: the longest-path layer, layer 0). */
   tighten?: boolean;
   /** ALAP (ADR 0019 D1): every node of the input side (no edge into it, or only edges from other such nodes) moves down to just before its nearest target, in turn from the targets back,
@@ -334,16 +336,30 @@ function brandesKoepf(rows: string[][], succ: Map<string, string[]>, pred: Map<s
   return result;
 }
 
-/**
- * Layers by longest path after breaking cycles (a DFS back edge is reversed for layering, and drawn from its real tail).
- * Nodes keep input order inside a layer until barycentre sweeps cut crossings; an edge that skips layers goes through a
- * dummy slot per layer so it does not run over the nodes in between. `start` ids (the entry states) are pinned to layer 0.
- */
+/** @internal Count links in opposite order between consecutive rows, using scratch space shared across calls. */
+export function crossingsAt(row: readonly string[], succ: ReadonlyMap<string, readonly string[]>, pos: ReadonlyMap<string, number>, seen: number[]): number {
+  let n = 0, crossings = 0;
+  for (const u of row) {
+    const end = n; // Links from the same source cannot cross.
+    for (const v of must(succ.get(u))) {
+      const target = must(pos.get(v));
+      for (let i = 0; i < end; i++) if ((seen[i] as number) > target) crossings++;
+      seen[n++] = target;
+    }
+  }
+  return crossings;
+}
+
 /** How many links cross between the layers when the nodes are written in this order: the ordering of layoutLayered and nothing after it, so a search can rank orders without laying each one out. */
 export function orderCrossings(nodes: LayeredNode[], edges: LayeredEdge[], opts: LayeredOpts & {start?: string[]; back?: readonly number[]} = {}): number {
   return layoutLayered(nodes, edges, {...opts, orderOnly: true}).orderCrossings ?? 0;
 }
 
+/**
+ * Layers by longest path after breaking cycles (a DFS back edge is reversed for layering, and drawn from its real tail).
+ * Nodes keep input order inside a layer until barycentre sweeps cut crossings; an edge that skips layers goes through a
+ * dummy slot per layer so it does not run over the nodes in between. `start` ids (the entry states) are pinned to layer 0.
+ */
 export function layoutLayered(nodes: LayeredNode[], edges: LayeredEdge[], opts: LayeredOpts & {start?: string[]; back?: readonly number[]} = {}): LayeredLayout {
   const dir = opts.dir ?? 'right', gap = opts.gap ?? GAP, levelGap = opts.levelGap ?? LEVEL_GAP * 1.5, sweeps = opts.sweeps ?? 4;
   const ids = new Set<string>();
@@ -491,15 +507,9 @@ export function layoutLayered(nodes: LayeredNode[], edges: LayeredEdge[], opts: 
     r.sort((a, b) => must(compIdx.get(a)) - must(compIdx.get(b)) || must(key.get(a)) - must(key.get(b)) || must(pos.get(a)) - must(pos.get(b)));
     r.forEach((id, i) => pos.set(id, i));
   };
-  // crossings of the links between layer l and l + 1 (two links cross when their ends are in opposite orders)
-  const crossingsAt = (l: number): number => {
-    const ls: [number, number][] = [];
-    for (const u of rowAt(l)) for (const v of must(succ.get(u))) ls.push([must(pos.get(u)), must(pos.get(v))]);
-    let c = 0;
-    for (const [i, a] of ls.entries()) for (const b of ls.slice(i + 1)) if ((a[0] - b[0]) * (a[1] - b[1]) < 0) c++;
-    return c;
-  };
-  const allCrossings = (): number => { let c = 0; for (let l = 0; l + 1 < nLayers; l++) c += crossingsAt(l); return c; };
+  const seen: number[] = [];
+  const crossings = (l: number): number => crossingsAt(rowAt(l), succ, pos, seen);
+  const allCrossings = (): number => { let c = 0; for (let l = 0; l + 1 < nLayers; l++) c += crossings(l); return c; };
   let best = opts.transpose ? {rows: rows.map(r => [...r]), cross: allCrossings()} : undefined;
   for (let s = 0; s < sweeps; s++) {
     for (let l = 1; l < nLayers; l++) sortBy(rowAt(l), pred);
@@ -509,7 +519,7 @@ export function layoutLayered(nodes: LayeredNode[], edges: LayeredEdge[], opts: 
   if (best) {
     best.rows.forEach((r, l) => rowAt(l).splice(0, rowAt(l).length, ...r));
     reindex();
-    const local = (l: number): number => (l > 0 ? crossingsAt(l - 1) : 0) + (l + 1 < nLayers ? crossingsAt(l) : 0);
+    const local = (l: number): number => (l > 0 ? crossings(l - 1) : 0) + (l + 1 < nLayers ? crossings(l) : 0);
     for (let pass = 0, improved = true; improved && pass < 20; pass++) {
       improved = false;
       for (let l = 0; l < nLayers; l++) for (let i = 0; i + 1 < rowAt(l).length; i++) {
@@ -536,8 +546,6 @@ export function layoutLayered(nodes: LayeredNode[], edges: LayeredEdge[], opts: 
 
   // 5. coordinates: layers along one axis, each layer centred on the widest, then relaxed toward the neighbours without overlap
   const thick = rows.map(r => Math.max(0, ...r.map(id => along(must(slots.get(id)).size))));
-  const at: number[] = [];
-  thick.reduce((a, t, i) => (at[i] = a, a + t + levelGap), 0);
   const cross = new Map<string, number>(); // centre on the across axis
   const wOf = (id: string): number => across(must(slots.get(id)).size);
   let packed = 0, hi = 0;
@@ -586,28 +594,36 @@ export function layoutLayered(nodes: LayeredNode[], edges: LayeredEdge[], opts: 
   lows.forEach((c, k) => laneOf.set(c.e, lowShift - must(opts.outer).gap - k * must(opts.outer).step));
   highs.forEach((c, k) => laneOf.set(c.e, lowShift + hi + must(opts.outer).gap + k * must(opts.outer).step));
   hi = lowShift + hi + (highs.length ? must(opts.outer).gap + (highs.length - 1) * must(opts.outer).step + 2 : 0);
-  const centre = (id: string): Pt => {
-    const s = must(slots.get(id)), a = must(at[s.layer]) + must(thick[s.layer]) / 2, c = must(cross.get(id)) + lowShift;
-    return dir === 'down' ? {x: c, y: a} : {x: a, y: c};
-  };
-  const placed = new Map<string, Placed>();
-  for (const n of nodes) {
-    const p = centre(n.id);
-    placed.set(n.id, {x: p.x - n.size.w / 2, y: p.y - n.size.h / 2, ...n.size});
-  }
-  const edgesOut: LayeredEdgeOut[] = [];
-  edges.forEach((e, index) => { if (e.from === e.to) edgesOut.push({from: e.from, to: e.to, index, points: [centre(e.from)], reversed: false, self: true}); });
-  for (const c of chains) {
-    if (c.outer) {
-      const a = centre(c.e.from), b = centre(c.e.to), lane = must(laneOf.get(c.e));
-      const at2 = (p: Pt, d: number): Pt => dir === 'down' ? {x: lane, y: p.y + d} : {x: p.x + d, y: lane};
-      edgesOut.push({from: c.e.from, to: c.e.to, index: c.index, points: [a, at2(a, -1), at2(b, 1), b], reversed: true, self: false, outer: true});
-      continue;
+  // The level gap changes only the along-axis coordinates.
+  const finish = (levelGap: number): LayeredLayout => {
+    const at: number[] = [];
+    thick.reduce((a, t, i) => (at[i] = a, a + t + levelGap), 0);
+    const centre = (id: string): Pt => {
+      const s = must(slots.get(id)), a = must(at[s.layer]) + must(thick[s.layer]) / 2, c = must(cross.get(id)) + lowShift;
+      return dir === 'down' ? {x: c, y: a} : {x: a, y: c};
+    };
+    const placed = new Map<string, Placed>();
+    for (const n of nodes) {
+      const p = centre(n.id);
+      placed.set(n.id, {x: p.x - n.size.w / 2, y: p.y - n.size.h / 2, ...n.size});
     }
-    // the chain runs in layering order; a reversed edge's real direction is the other way
-    const pts = (c.rev ? c.ids.toReversed() : c.ids).map(centre);
-    edgesOut.push({from: c.e.from, to: c.e.to, index: c.index, points: pts, reversed: c.rev, self: false});
-  }
-  const total = must(at[nLayers - 1]) + must(thick[nLayers - 1]);
-  return {nodes: placed, edges: edgesOut, layers: layer, w: dir === 'down' ? hi : total, h: dir === 'down' ? total : hi, ...(folded.length ? {folded} : {})};
+    const edgesOut: LayeredEdgeOut[] = [];
+    edges.forEach((e, index) => { if (e.from === e.to) edgesOut.push({from: e.from, to: e.to, index, points: [centre(e.from)], reversed: false, self: true}); });
+    for (const c of chains) {
+      if (c.outer) {
+        const a = centre(c.e.from), b = centre(c.e.to), lane = must(laneOf.get(c.e));
+        const at2 = (p: Pt, d: number): Pt => dir === 'down' ? {x: lane, y: p.y + d} : {x: p.x + d, y: lane};
+        edgesOut.push({from: c.e.from, to: c.e.to, index: c.index, points: [a, at2(a, -1), at2(b, 1), b], reversed: true, self: false, outer: true});
+        continue;
+      }
+      // the chain runs in layering order; a reversed edge's real direction is the other way
+      const pts = (c.rev ? c.ids.toReversed() : c.ids).map(centre);
+      edgesOut.push({from: c.e.from, to: c.e.to, index: c.index, points: pts, reversed: c.rev, self: false});
+    }
+    const total = must(at[nLayers - 1]) + must(thick[nLayers - 1]);
+    return {nodes: placed, edges: edgesOut, layers: layer, w: dir === 'down' ? hi : total, h: dir === 'down' ? total : hi, ...(folded.length ? {folded} : {})};
+  };
+  const first = finish(levelGap);
+  const need = opts.regap?.(first);
+  return need !== undefined && need > (opts.levelGap ?? 0) ? finish(need) : first;
 }

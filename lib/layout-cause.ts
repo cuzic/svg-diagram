@@ -1,6 +1,7 @@
 import type {LayoutCtx} from './layout-ctx.ts';
 import {appendPlacedBand} from './layout-placed.ts';
 import {snapGrid} from './layout-util.ts';
+import {routeMemos} from './layered-route.ts';
 import {layoutCauseBand} from './toc.ts';
 import {canvasFontScale} from './tokens.ts';
 import type {CauseBand} from './types/diagrams.ts';
@@ -12,7 +13,7 @@ export function placeCause(band: CauseBand, ctx: LayoutCtx, x: number, width: nu
   const useScale = scale > 1 && band.base === undefined && band.layerFrom === undefined;
   const dropped = useScale && ctx.lines.seen++ < ctx.lines.drop;
   const env = {
-    ...ctx, ...(useScale && !dropped ? {lineScale: scale} : {}),
+    ...ctx, routeMemo: ctx.routing.memo ??= routeMemos.create(), ...(useScale && !dropped ? {lineScale: scale} : {}),
     ...(ctx.lines.exchange ? {tallerSeen: () => { ctx.lines.taller = true; }} : {exchange: false}),
   };
   const placed = layoutCauseBand(band, x, snapGrid(ctx.y), width, ctx.widthOf, ctx.roles, env, canvas?.height ?? maxDisplayHeight, canvas !== undefined);
