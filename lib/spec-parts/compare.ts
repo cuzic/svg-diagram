@@ -6,7 +6,7 @@ import {lengthIs, uniqueTexts} from './r5-common.ts';
 export function defineComparePart<Result>(builder: (rows: never, cols: never, cells: never, opts: never) => Result): PartDef<Result> {
   return {
     type: 'compare',
-    description: 'A comparison table (比較表): options (columns) rated on criteria (rows), each cell a mark (◎ best, ○ good, △ fair, × poor) and the reason for it, set side by side so the marks read down a column and every rating says why. A cell that is not rated has the mark - alone (a dash). A cell with a reason but no rating has the mark - with a note (the reason spans the cell). Use it to compare plans, products or vendors with reasons; for marks alone use matrix, for filled circles harvey.',
+    description: 'A comparison table (比較表): options (columns) rated on criteria (rows; transpose swaps them as drawn), each cell a mark (◎ best, ○ good, △ fair, × poor) and the reason for it, set side by side so the marks read down a column and every rating says why. A cell that is not rated has the mark - alone (a dash). A cell with a reason but no rating has the mark - with a note (the reason spans the cell). Use it to compare plans, products or vendors with reasons; for marks alone use matrix, for filled circles harvey.',
     schema: object({
       type: {const: 'compare'},
       rows: list(text('A criterion.', 30), 20, 1),
@@ -15,7 +15,7 @@ export function defineComparePart<Result>(builder: (rows: never, cols: never, ce
         mark: {...oneOf('◎', '○', '△', '×', '-'), description: "◎ best, ○ good, △ fair, × poor; '-' with a note is a reason without a rating (the note spans the cell), '-' alone is not rated (a dash)."},
         note: text('Why: the reason for the mark, in a phrase.', 40),
       }, ['mark']), minItems: 1, maxItems: 20, description: 'One per column, in the order of cols.'}, 20, 1),
-      corner: text('The top-left heading (what the rows are, such as 比較軸).', 20),
+      corner: text('The top-left heading: what the rows are (such as 比較軸), or with transpose what the options are (such as 案).', 20),
       highlight: list(text('A column name.', 20), 3),
       highlightLabel: text('The badge under a recommended column head (6 characters or fewer). Needs highlight.', 6),
       transpose: {type: 'boolean', description: 'Swap the axes as drawn: options down the side, criteria across the top. cells stay one row per criterion. Then at most 6 criteria; not with highlight.'},
@@ -34,10 +34,10 @@ export function defineComparePart<Result>(builder: (rows: never, cols: never, ce
       });
       items(part, 'highlight').forEach((h, i) => { if (!cols.includes(h)) issues.push({path: `${at}.highlight[${i}]`, message: `${JSON.stringify(h)} is not a column (known: ${cols.join(', ')})`}); });
       if (part['transpose'] === true) {
-        if (rows.length > 6) issues.push({path: `${at}.rows`, message: `has ${rows.length} criteria; transposed they are the columns, at most 6`});
+        if (rows.length > 6) issues.push({path: `${at}.rows`, message: `has ${rows.length} criteria; transposed they are the columns, at most 6${cols.length <= 6 ? ' (or drop transpose)' : ''}`});
         if (items(part, 'highlight').length) issues.push({path: `${at}.highlight`, message: 'marks a column, so it cannot be used with transpose'});
       } else if (cols.length > 6) issues.push({path: `${at}.cols`, message: `has ${cols.length} options; at most 6 (set transpose when there are at most 6 criteria)`});
-      if (part['highlightLabel'] !== undefined && items(part, 'highlight').length === 0) issues.push({path: `${at}.highlightLabel`, message: 'needs highlight (name a recommended column)'});
+      if (part['highlightLabel'] !== undefined && items(part, 'highlight').length === 0) issues.push({path: `${at}.highlightLabel`, message: part['transpose'] === true ? 'needs highlight, which cannot be used with transpose (drop highlightLabel)' : 'needs highlight (name a recommended column)'});
     },
     build(part) {
       const {rows, cols, cells, ...opts} = withoutType(part);

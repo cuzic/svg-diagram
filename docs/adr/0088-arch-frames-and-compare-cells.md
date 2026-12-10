@@ -1,6 +1,6 @@
 # ADR 0088: 構成図の枠の見出し（アイコン・枠の色）、高さの違う箱をつなぐ線とそのラベル、比較表の説明だけのセル・推奨の列・行数、同じに見える凡例
 
-- 状態: 承認（Accepted。2026-11-30。Opus レビュー round 1 の M1〜M9・m1〜m8 を反映済み（持ち主の方針: 設計のレビューは 1 回、仮承認して試しの実装へ）。Q1〜Q11 は持ち主がすべて推奨どおりに決定。Q12 は持ち主の答えで、実装は herdr-cocla で立てる muse code のセッションが行う。U1 → U9 の順で実装する。U1（#519）・U2（#520）・U3（#521）・U4（#523）・U6（#522）・U7（#524）は実装済み。U8（#526）・U9（#525）も実装済み。U5 は本 PR（#527））
+- 状態: 承認（Accepted。2026-11-30。Opus レビュー round 1 の M1〜M9・m1〜m8 を反映済み（持ち主の方針: 設計のレビューは 1 回、仮承認して試しの実装へ）。Q1〜Q11 は持ち主がすべて推奨どおりに決定。Q12 は持ち主の答えで、実装は herdr-cocla で立てる muse code のセッションが行う。U1 → U9 の順で実装する。U1（#519）・U2（#520）・U3（#521）・U4（#523）・U6（#522）・U7（#524）は実装済み。U8（#526）・U9（#525）も実装済み。U5 は本 PR（#527）。U8 の続きとして、比較表の向きを入れ替える `transpose` を #568 で足した（下の「実装との差（U8 の続き: transpose）」））
 - 日付: 2026-11-30
 - 基点: `origin/main`（2a1a63d8。PR #516 まで）
 - 関連: ADR 0014（`group({valign})`、行が枠を伸ばすときの中身の位置）、ADR 0069（D1 ラベルの要る間隔 `labelRoom`、D2 `connect({via})`、D4 spec の `board`）、ADR 0080（tree shaking、Q22 `./browser` の予算）、ADR 0027 / 0054（PPTX。箱のアイコンはまだ描かない）、ADR 0071（JSON Schema）、ADR 0085（デッキの図の小さな文字の警告）、ADR 0087（直近の `./browser` の上限の引き上げ）
@@ -462,6 +462,18 @@ U5（D3 のラベルずらし。C4 と C2 ラベルつき、書いた `labelAt` 
 8. **golden は変わらない**。main を merge した最終版で `sg docker -c 'scripts/golden-docker.sh'` を回し、207 例すべて最新（差分 0）。`resolveConnect` の直線の枝を `straightLabelPoint` にしても、`examples/` に差は出ない。
 9. **書いた `labelAt` の意味は 4 点の折れ線だけ経路長の割合（B1 の決め）**。main の ADR 0089 D4-6 は 3 点の L 字に `placeElbowLabel(…, labelAt, size)` を使い、そこでの `labelAt` は「対角線上の点が線の上にあるときだけ効く」。そこで、経路長の割合（`elbowLabelAt`）は `written.labelAt` があり、かつ**ちょうど 4 点**の折れ線だけに使い、3 点の L 字は書いた `labelAt` があっても ADR 0089 D4-6 のままにした（`resolveConnect` と、切り替え・選び直しで置き直す `relabelled` の両方）。直線は `straightLabelPoint`。これで U4 が作り直した L 字（`bend: 'end'` / `'start'`）や `connect({route: 'elbow', bend: 1, labelAt})` の置き方が main と変わらない。
 10. **M2：ずらし済みの案内**。書いていない `labelAt` の直線・素の折れ線は、U5 が線に沿って試し終えている。それでも端のすき間が足りているのに重なるときは、U1 の案内を「`labelAt` で動かせ」ではなく「線に沿って全部試したが空きがない。ラベルを短くするか、ぶつかっている物を動かす」にした（書いた `labelAt`・注釈・chip の折れ線は、ずらしの対象外なので従来の案内のまま）。
+
+## 実装との差（U8 の続き: transpose）
+
+U8 は、列が多すぎる比較表に「選択肢を行に、比較軸を列に入れ替える」よう案内するだけで、入れ替えは書き手がデータを組み直してしていた。#568 で `compare(rows, cols, cells, {transpose: true})` を足し、データを組み直さずに描く向きだけを入れ替えられるようにした。
+
+1. **入れ替えるのは描き方だけ**。`rows` は比較軸、`cols` は選択肢、`cells` は比較軸ごとに 1 行のまま。`resolveCompare` が検査の後で行と列を入れ替えた spec を返すので、代替テキスト・文字の採寸・SVG・PowerPoint の表（`tableSrc`）はどれも描いた向きで作られる。spec は `transposed: true` を持つ。
+2. **上限は描いた表で数える**。列 6・行 20 の上限（D6）は、`transpose` では比較軸 6・選択肢 20 になる。上限を超えたときの案内も向きに合わせる。入れ替えないで列が 7〜20・行が 6 以下なら `transpose: true` を勧め、入れ替えて比較軸が 7 以上・選択肢が 6 以下なら `drop transpose` を勧める。どちらでも収まらないときは分割だけを言う。JSON spec の schema は `cols` と `cells[i]` の `maxItems` を 6 → 20 にし、向きに応じた上限は `check` が場所つきで言う（build も `resolveCompare` を通るので、check を通らない経路でも 7 列以上の表は描かれない）。
+3. **`highlight` とは併用できない**。推奨の印（D5）は列の枠と見出しの下の札で、行に描く作りがない。行の強調は配置と PowerPoint の表の両方に手が要るので作らず、併用はエラーにした。`highlightLabel` だけを書いたときも、`highlight` を足すよう案内せず `highlightLabel` を外すよう言う。
+4. **`corner` は入れ替えた後の左上**。入れ替えると選択肢の列の上に載るので、説明を「行が何か（比較軸）、`transpose` では選択肢が何か（案）」にした。
+5. **幅に収まらないときの案内**。`layoutRatingTable` は「N columns do not fit … use fewer columns」と言うが、入れ替えた表の列は比較軸なので、`fewer` で「fewer criteria, or drop transpose」に差し替える（`RatingTable.fewer`。harvey は今までどおり）。
+6. **予算は不変**（Q11）。上限の判定と spec の組み立てを向きの変数でまとめ、`./browser` は 1,140,221（上限 1,140,224）に収まった。上げた上限はない。
+7. **golden は変わらない**。`transpose` を書かない表は前と同じ SVG になる（既存のテストと `examples/out/` はそのまま）。
 
 ## 実装との差（U9）
 
