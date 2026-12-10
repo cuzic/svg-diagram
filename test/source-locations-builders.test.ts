@@ -14,6 +14,7 @@ const nonBuilders = {
   checkDiagram: 'returns a check result',
   closeMeasurer: 'releases resources',
   fillScaleLimit: 'returns a number',
+  groupFindings: 'groups check results',
   isType: 'returns a predicate',
   renderDiagram: 'returns a render result',
   rewrite: 'restyles existing parts',
@@ -42,6 +43,13 @@ const internalExports = {
   './dsl/diagram.ts': {
     detachData: 'copies diagram data for the renderer',
     layoutFitted: 'lays out a diagram for the renderer',
+  },
+  './finding-rules.ts': {
+    analysisFindings: 'turns band analysis into findings',
+    applyFindingAcceptance: 'applies the acceptance settings during verification',
+    at: 'attaches source references to findings',
+    findingAcceptanceHint: 'formats advice for a rule',
+    fromSources: 'collects source references for a finding',
   },
   './wireframe.ts': {
     collectScreenGridTextRequests: 'collects measurement requests for the screen grid',
