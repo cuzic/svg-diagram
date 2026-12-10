@@ -157,8 +157,9 @@ svg-diagram には次の検査がすでにある。
   - スキルの文書に「作り話のデータの図は `status: 'illustrative'` にする」と書く。
   - [M slide-design「Label generated or illustrative visuals where they could be mistaken for … observed results」、writing-style「mark an example as fictional」]
 - D24. **埋めていない仮の文字**(`text-placeholder`、warn):
-  - 図とデッキの文字のうち、次の仮の文字を知らせる: `TBD`・`TODO`・`XXX`・`xx%`・`○○`・`◯◯`・`要確認`・`???`・`lorem ipsum`。
-  - 当てるのは、仮の文字が文字列の全体であるか、後ろが文字列の終わり・句読点・括弧・「:」のときだけにする(「XXL」「TODO リスト」「要確認事項の一覧」は当てない)。「(仮)」は、正式な名前に付くことがある(「(仮称)」「プロジェクト名(仮)」)ので含めない。
+  - 図とデッキの文字のうち、次の仮の文字を知らせる: `TBD`・`TODO`・`XXX`・`xx%`・`○○`・`◯◯`・`???`・`lorem ipsum`。
+  - 「要確認」は含めない。svg-diagram では、確認が要るという状態を示す正規の語として、タグ・前提の印・スタンプに使われている(`examples/mindmap-tags.ts:12`・`examples/cloud-inferred-marks.ts:16`・`examples/small-constraints.ts:15` など。実装の仕様を書くときに確かめた)。
+  - 当てるのは、仮の文字が文字列の全体であるか、後ろが文字列の終わり・句読点・括弧・「:」のときだけにする(「XXL」「TODO リスト」は当てない)。「(仮)」は、正式な名前に付くことがある(「(仮称)」「プロジェクト名(仮)」)ので含めない。
   - 仮の文字の一覧は [J] の検査と語が重なりうるので、語ごとに [J] 以外の出どころ(一般の組版・編集の慣習、svg-diagram の例で実際に残っていた語)を記録する(クリーンルームの手順 2)。
   - [M client-deliverables「Do not invent a number, source, owner, date … to fill a design」の裏返し: 作らずに仮の文字を置いたなら、出す前に気づけるように]
 - D25. **コストのウォーターフォールの色**: `waterfall` に `polarity: 'revenue' | 'cost'`(既定 `'revenue'`)を足す。`'cost'` では、増加を赤・減少をアクセントで描く。始点・小計・総計の色は変えない。今は棒ごとの `tone` でしか変えられない(`lib/spec-parts/waterfall.ts:15`)。[M pptx-generation「reverse their business meaning for measures such as costs where an increase is unfavorable」]
