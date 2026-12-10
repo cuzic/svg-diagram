@@ -111,6 +111,8 @@ export interface DiagramOpts {
   day?: 1 | 2;
   /** Defaults to 'slide' when built from `day`, 'doc' when from `theme`. */
   medium?: Medium;
+  /** Language for writing checks. When absent, the language is inferred for each text. */
+  lang?: 'ja' | 'en';
   /** 'dark' draws with the dark token set (light text on a dark page). Contrast checks use the dark colours. */
   appearance?: Appearance;
   /** true: no page-colour background rectangle (the diagram sits on whatever is behind it). Checks assume the page colour of `appearance`. */
@@ -214,6 +216,7 @@ export interface DiagramData {
   /** Theme key. (Named `day` for historical reasons; it holds any Theme.) */
   day: Theme;
   medium: Medium;
+  lang?: DiagramOpts['lang'];
   appearance?: Appearance;
   transparent?: boolean;
   title?: string;
@@ -223,6 +226,8 @@ export interface DiagramData {
   terms?: Readonly<Record<string, readonly string[]>>;
   legend?: 'auto' | false;
   legendLabels?: Partial<Record<NotationKey, string>>;
+  /** @internal Legend words supplied by the spec language defaults. */
+  templateLegendKeys?: readonly string[];
   tones?: ToneOverrides;
   frameStyles?: FrameStyles;
   /** Where a long label may break: 'phrase' (default) keeps a katakana run and a kanji run whole ('アプリ' is never ア/プ/リ); 'char' lets any CJK character end a line; 'bunsetsu-soft' is 'bunsetsu', and a figure that does not fit that way is laid out as 'phrase' instead of failing (check says so: wrap-fell-back); 'bunsetsu' also keeps a hiragana with the character before it (breaks only after a hiragana that a non-hiragana follows, or after 、。) and widens tree-like boxes to their longest unit. */

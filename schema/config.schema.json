@@ -421,6 +421,11 @@
           "minLength": 1,
           "description": "用語集（.svg-diagram.json の \"terms\"）で、別の語に統一すると決めた語が使われている（許容する理由を書く）"
         },
+        "text-stock-phrase": {
+          "type": "string",
+          "minLength": 1,
+          "description": "図の文字に、中身の無い決まり文句（「画期的な」「unlock value」など）がある。言い換えの方向を添える（許容する理由を書く）"
+        },
         "table-sum-mismatch": {
           "type": "string",
           "minLength": 1,

@@ -106,6 +106,7 @@ Web ページに貼る図は、DSL の `diagram({width: 440, ...})` か JSON spe
 | 穴(空欄)のあるマンガ(`comic()`。台詞のテンプレートと、コマ・ふきだしの置き方)、チャット画面(`chat()`) | `references/comic.md` |
 | クラウド・ネットワークの構成図（`node` / `group` / VPC） | `references/cloud.md` |
 | ビルド・検査・目視・文書との整合・渡し方の細かい指定、`draft` / `appearance` / `canvas` の最小文字など | `references/workflow.md` |
+| 完成した図・デッキを、作り方を知らない読み手に読ませるレビュー | `references/review.md` |
 
 ## 公開してよい内容か
 
