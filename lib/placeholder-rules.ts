@@ -7,9 +7,9 @@ import type {Finding} from './types/verdicts.ts';
 const DELIMITER = /[、。，,.．…・/／()（）[\]［］{}｛｝「」『』【】〔〕〈〉《》<>:：?？!！→←⇒]/u;
 const RATING_MARK = /[●○◯◎△×▲]/u;
 // Consume the whole rating before looking for placeholders. Only the placeholder branch captures.
-const RATING = String.raw`(?<!${RATING_MARK.source})${RATING_MARK.source}*[●◎]${RATING_MARK.source}*`;
+const RATING = `(?<!${RATING_MARK.source})${RATING_MARK.source}*[●◎]${RATING_MARK.source}*`;
 const BOUNDED_MARKER = /(?<![\p{sc=Latin}\p{Nd}])(?:TBD|TODO|XXX|(?:xx|XX)%|\?{3}|？{3})/u;
-const MARKER_END = String.raw`(?=[^\S\n]*(?:\n|$)|${DELIMITER.source})(?![.．][a-z]{2,4}(?=$|\s|${DELIMITER.source}))`;
+const MARKER_END = `(?=[^\\S\\n]*(?:\\n|$)|${DELIMITER.source})(?![.．][a-z]{2,4}(?=$|\\s|${DELIMITER.source}))`;
 const BARE_TODO = /(?<=^\s*)[tT][oO][dD][oO](?=\s*$)/u;
 const UNBOUNDED_MARKER = /○○|◯◯|[lL][oO][rR][eE][mM] [iI][pP][sS][uU][mM]/u;
 const PLACEHOLDERS = new RegExp(`${RATING}|(${BOUNDED_MARKER.source}${MARKER_END}|${BARE_TODO.source}|${UNBOUNDED_MARKER.source})`, 'gu');
