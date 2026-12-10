@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {headAt, loopSpan, otherSide} from '../lib/board-link.ts';
+import {checkBoardLinks} from '../lib/verify-board-links.ts';
 import {closeMeasurer, renderDiagram} from '../lib/dsl.ts';
 import {specToDiagram, validateSpec} from '../lib/spec.ts';
 import {renderSpec} from '../lib/spec-render.ts';
@@ -157,4 +159,29 @@ test('a line through a chip belonging to a different loop points to the label', 
 test('two parallel loops in opposing columns report the later link', async () => {
   await problemAt(spec(['a d', 'b e', 'c f'], [side('a', 'c'), side('d', 'f', {toSide: 'left'})], {gap: 64}),
     routePath(1), /平行/);
+});
+
+test('loop spans respect the outside track of a spanning box and the written direction', () => {
+  const wide = {row: 0, col: 2, rs: 2, cs: 2}, narrow = {row: 1, col: 0, rs: 1, cs: 1};
+  assert.deepEqual(loopSpan('bottom', wide, narrow), {side: 'bottom', edge: 1, lo: 0, hi: 2, forward: false});
+  assert.equal(loopSpan('bottom', wide, {...narrow, row: 0}), undefined);
+  assert.equal(loopSpan('bottom', wide, {...narrow, col: 2}), undefined);
+  assert.equal(otherSide('left'), 'right');
+  assert.equal(otherSide('right'), 'left');
+  for (const [arrow, from, to] of [[undefined, false, true], ['start', true, false], ['both', true, true], ['none', false, false]] as const) {
+    assert.deepEqual([headAt(arrow, 'from'), headAt(arrow, 'to')], [from, to]);
+  }
+});
+
+test('nearly parallel lines need at least eight pixels of shared run', async () => {
+  const {laidOut} = await draw(spec(['a b c', 'd . .'], [under('c', 'a'), {from: 'a', to: 'd'}], {gap: 40, rowGap: 60}));
+  const [loop, ordinary] = laidOut.connects;
+  assert.ok(loop && ordinary);
+  const corner = loop.points[2];
+  assert.ok(corner);
+  // A clipped parallel run below the bottom leg, without any box or label collisions.
+  const parallelRun = (length: number) => [{x: corner.x + 16, y: corner.y + 2}, {x: corner.x + 16 + length, y: corner.y + 2}];
+  const problems = (length: number) => checkBoardLinks({...laidOut, connects: [loop, {...ordinary, points: parallelRun(length)}]}, []);
+  assert.deepEqual(problems(7), []);
+  assert.match(problems(8)[0]?.message ?? '', /平行/);
 });
