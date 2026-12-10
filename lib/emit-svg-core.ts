@@ -1,6 +1,6 @@
 // Assembles the SVG document using renderers provided by the caller.
 
-import {PALETTE, FONT_STACKS, STRONG_HEAD, STRONG_HEAD_REF_X, recolor, MIN_FONT_SIZE, customColors, mapOf, toneEnv, toneColors} from './tokens.ts';
+import {PALETTE, PALETTE_TOKEN_KEYS, FONT_STACKS, STRONG_HEAD, STRONG_HEAD_REF_X, recolor, MIN_FONT_SIZE, customColors, isDarkAppearance, toneEnv, toneColors} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import {strokeEnvDefOf} from './band-def.ts';
 import type {LaidOutConnect} from './types/containers.ts';
@@ -32,7 +32,8 @@ export interface SvgServices {
 export function emitSvgWith(services: SvgServices, laidOutDiagram: LaidOutDiagram, opts: {reveal?: number; noRecolor?: boolean} = {}): string {
   const {renderBand, renderConnect, diagramTitle, diagramDesc, spotlightDim} = services;
   // a band kind's own colours (group({stroke})) join through its definition, so a bundle without that band pays nothing
-  const tones = strokeEnvDefOf(laidOutDiagram.bands)?.strokeEnv?.(laidOutDiagram.tones, laidOutDiagram.bands) ?? toneEnv(laidOutDiagram.tones);
+  const {tones: overrides, bands, palette: brand, appearance} = laidOutDiagram;
+  const tones = strokeEnvDefOf(bands)?.strokeEnv?.(overrides, bands, brand) ?? toneEnv(overrides, brand);
   const {width, canvasHeight, day, laidOut, connects, roles} = laidOutDiagram;
   const bandDefs = laidOut.map(services.defsNeeded);
   const usesMono = bandDefs.some(d => d.mono);
@@ -79,7 +80,11 @@ export function emitSvgWith(services: SvgServices, laidOutDiagram: LaidOutDiagra
   // transparent: no page rectangle; the root says which page colour the checks assume (lint-svg reads it as the starting background)
   const bgRect = laidOutDiagram.transparent ? '' : `\n  <rect x="0" y="0" width="${width}" height="${canvasHeight}" fill="${PALETTE.bg}"/>`;
   const assumed = laidOutDiagram.transparent ? ` data-assumed-bg="${PALETTE.bg}"` : '';
-  const palette = customColors(laidOutDiagram.appearance), paletteAttr = palette.length ? ` data-palette="${[...new Set(palette)].join(' ')}"` : '', tonesAttr = toneColors(tones).length ? ` data-tone-colors="${[...new Set(toneColors(tones))].join(' ')}"` : '';
+  const side = isDarkAppearance(appearance) ? 'dark' : 'light';
+  const palette = customColors(appearance);
+  const paletteAttr = brand ? ` data-palette-${side}="${PALETTE_TOKEN_KEYS.map(k => brand[side][k]).join(' ')}"`
+    : palette.length ? ` data-palette="${[...new Set(palette)].join(' ')}"` : '';
+  const tonesAttr = toneColors(tones).length ? ` data-tone-colors="${[...new Set(toneColors(tones))].join(' ')}"` : '';
   const svgText = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${canvasHeight}" viewBox="0 0 ${width} ${canvasHeight}"${assumed}${a11y}>${head}${defs}
   <style>${style}
   </style>${bgRect}
@@ -88,10 +93,10 @@ export function emitSvgWith(services: SvgServices, laidOutDiagram: LaidOutDiagra
 </svg>
 `;
   // the attribute is added after the recolouring: its values are final colours (a custom white must not be recoloured as a light token)
-  let out = opts.noRecolor ? svgText : recolor(tones, svgText, laidOutDiagram.appearance);
-  const isAuto = laidOutDiagram.appearance === 'auto';
+  let out = opts.noRecolor ? svgText : recolor(tones, svgText, appearance);
+  const isAuto = appearance === 'auto';
   if (isAuto) out = out.replace('\n  </style>', `${autoBlock(out, tones)}\n  </style>`); // ADR 0023 D2: the dark side, for the colours this figure uses
-  const darkAttr = isAuto ? ' data-appearance="auto"' : mapOf(tones, laidOutDiagram.appearance) ? ' data-appearance="dark"' : '';
+  const darkAttr = isAuto ? ' data-appearance="auto"' : side === 'dark' ? ' data-appearance="dark"' : '';
   // a canvas figure that lowered its text floor below 14px says so, for lint-svg (ADR 0017); every other figure is unchanged
   const minTextAttr = laidOutDiagram.canvas && laidOutDiagram.canvas.minText < MIN_FONT_SIZE ? ` data-min-text="${laidOutDiagram.canvas.minText}"` : '';
   return paletteAttr || darkAttr || tonesAttr || minTextAttr ? out.replace('<svg ', `<svg${darkAttr}${paletteAttr}${tonesAttr}${minTextAttr} `) : out;

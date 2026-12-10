@@ -75,7 +75,7 @@ export function createLayoutWith(services: LayoutServices) {
 }
 
 function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, widthOf: WidthOf, wrap: WrapMode, routing: LayoutCtx['routing'], lines = {seen: 0, drop: 0, exchange: true, taller: false}): LayoutResult {
-  const tones = toneEnv(d.tones), keepWords = d.keepWords === true;
+  const tones = toneEnv(d.tones, d.palette), keepWords = d.keepWords === true;
   const space = d.density === 'compact' ? 0.75 : 1; // Compact density closes the layered figures' gaps by a quarter.
   const {resolve, hasChildrenHandler, childrenOf, scopesOf} = services;
   const contentWidth = d.width - 2 * d.pad;

@@ -9,7 +9,7 @@ export function optionCases(): void {
   diagram({theme: 1});
   diagram({theme: 'teal', fill: true, slide: {page: 'p.html', heading: 'h'}});
   diagram({theme: 'teal', fill: false});
-  // @ts-expect-error neither theme nor day (runtime: "diagram({theme}) must be one of ...")
+  // @ts-expect-error no theme, day, or palette
   diagram({});
   // @ts-expect-error no options at all
   diagram();

@@ -62,9 +62,9 @@ test('raw({draw}) needs a function', () => {
 
 test('diagram(): a theme that is not in the palette throws, both spellings', () => {
   assert.throws(() => diagramJs({theme: 'purple'}), /diagram\(\{theme\}\) must be one of .*blue/);
-  assert.throws(() => diagramJs({}), /must be one of/);
+  assert.throws(() => diagramJs({}), /theme.*day.*palette.*指定/);
   assert.throws(() => diagramJs({day: 3}), /must be one of/);
-  assert.throws(() => diagramJs(), /must be one of/);
+  assert.throws(() => diagramJs(), /theme.*day.*palette.*指定/);
   for (const ok of [{theme: 'blue'}, {theme: 'teal'}, {theme: 'amber'}, {day: 1}, {day: 2}, {theme: 1}]) assert.doesNotThrow(() => diagramJs(ok), JSON.stringify(ok));
 });
 

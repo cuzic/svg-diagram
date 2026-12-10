@@ -4,6 +4,7 @@
 // the text size and pitch) the export works out from these as the layout did.
 import type {HeatmapSpec} from './charts-heatmap.ts';
 import type {RatingTable} from './charts-rating-table.ts';
+import type {ShadeInk} from './shade-ink.ts';
 
 /** Where a table is (x, y), how wide (w) and its text size (px). */
 export type Where = [x: number, y: number, w: number, size: number];
@@ -14,10 +15,12 @@ export type RatingTableSource = [
   corner: string[], heads: string[][], names: string[][], notes: string[][][],
 ];
 
-/** A heatmap: its spec, where it is, the first column's width, a cell's height, the head row's height, the wrapped corner, column heads, row labels and cell texts, and the shade (opacity of the accent) of each cell, null where it is empty. */
+export type HeatmapShade = [opacity: number, ink: ShadeInk];
+
+/** A heatmap: its spec and dimensions, wrapped labels and cell texts, and the shade and ink of each cell (null for an empty cell). */
 export type HeatmapSource = [
   kind: 'heatmap', spec: HeatmapSpec, at: Where, rowW: number, cellH: number, headH: number,
-  corner: string[], heads: string[][], rowLs: string[][], texts: string[][], ops: (number | null)[][],
+  corner: string[], heads: string[][], rowLs: string[][], texts: string[][], shades: (HeatmapShade | null)[][],
 ];
 
 export type ChartTableSource = RatingTableSource | HeatmapSource;

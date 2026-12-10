@@ -67,7 +67,7 @@ export function layoutCluster(s: ClusterSpec, g: ChartGeom): LaidOutChartPart {
   const lo = Math.min(...s.values.flat()), hi = Math.max(...s.values.flat());
   // cells, in the dendrogram order
   ro.forEach((ri, y) => co.forEach((ci, x) => {
-    const t = cell(s.shade, ri, ci), op = r1(0.1 + 0.8 * t), ink = inkOnShade(op), text = `${numText(cell(s.values, ri, ci))}${s.unit}`;
+    const t = cell(s.shade, ri, ci), op = r1(0.1 + 0.8 * t), ink = inkOnShade(op, g.shadeColors), text = `${numText(cell(s.values, ri, ci))}${s.unit}`;
     const host = c.rect(r1(left + x * cw), r1(top + y * cellH), r1(cw), r1(cellH), {fill: 'accent', op, stroke: 'bg', sw: 1, solid: `the cell (${s.rows[ri]}, ${s.cols[ci]})`});
     if (s.showValues && c.tw(text, true) + 6 <= cw && S + 2 <= cellH) c.text(text, left + (x + 0.5) * cw, c.mid(top + (y + 0.5) * cellH), 'middle', ink, {bold: true, host, on: {fill: 'accent', op, ink}});
   }));
