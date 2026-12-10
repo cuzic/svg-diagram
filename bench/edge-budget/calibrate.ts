@@ -14,6 +14,7 @@ const [mode = 'sample', corpus = 'random', repeats = '1'] = process.argv.slice(2
 const searchLimit = Number(process.env['EDGE_BUDGET_SAMPLE'] ?? EDGE_WORK_BUDGET);
 const totalLimit = Number(process.env['EDGE_TOTAL_SAMPLE'] ?? EDGE_TOTAL_BUDGET);
 const linear = process.env['EDGE_BUDGET_LINEAR'] === '1';
+const checkpoints = mode === 'sample' || mode === 'profile';
 const cpuMs = (start: NodeJS.CpuUsage) => {
   const {user, system} = process.threadCpuUsage(start);
   return (user + system) / 1000;
@@ -23,7 +24,7 @@ class Sample extends LayoutWorkBudget {
   start = process.threadCpuUsage();
 
   override add(units: number): void {
-    this.checkpoints.push([cpuMs(this.start), this.total]);
+    if (checkpoints) this.checkpoints.push([cpuMs(this.start), this.total]);
     super.add(units);
   }
 
@@ -49,7 +50,7 @@ interface Job {
 }
 function asJob(e: Example): Job {
   const [tool, input] = e.call;
-  const slides = tool === 'export_deck_pptx' ? (input as {slides?: unknown[]}).slides?.length : undefined;
+  const slides = tool === 'export_deck_pptx' || tool === 'render_deck' ? (input as {slides?: unknown[]}).slides?.length : undefined;
   return {name: e.name, baselineDrawn: e.baselineDrawn, slides, draw: work => run(e, work)};
 }
 
@@ -170,7 +171,8 @@ function status(value: unknown) {
   return {issues: r.issues?.map(issue => issue.message) ?? [], problems: r.problems?.length ?? r.verdict?.problems.length ?? 0};
 }
 
-const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value, (_k, v) => v instanceof Uint8Array ? Buffer.from(v).toString('base64') : v)).digest('hex');
+const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value, (key, v) =>
+  key === 'work' ? undefined : v instanceof Uint8Array ? Buffer.from(v).toString('base64') : v)).digest('hex');
 for (const job of jobs.filter(job => match.test(job.name))) {
   for (let i = 0; i < Number(repeats); i++) {
     const budget = new Sample(mode === 'sample' ? Infinity : searchLimit, totalLimit, mode === 'simple');
@@ -192,7 +194,7 @@ for (const job of jobs.filter(job => match.test(job.name))) {
       reserveOnly: mode === 'parity' && budget.simplified && budget.used <= searchLimit,
       simpleRetry,
       ...(job.reserveCase && {reserveCase: job.reserveCase, mandatory: budget.total - LAYOUT_SLIDE_WORK}),
-      checkpoints: mode === 'sample' ? budget.checkpoints : undefined,
+      checkpoints: checkpoints ? budget.checkpoints : undefined,
     }));
   }
 }

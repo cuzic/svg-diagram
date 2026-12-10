@@ -3,11 +3,11 @@ import {planPreparedPptx, type SelectiveSlideOptions} from './pptx/selective.ts'
 import {layoutIssue} from './spec-result.ts';
 import {prepareSpecLayout, SpecError} from './spec-selective.ts';
 import {outlineText} from './svg-outline.ts';
-import {MAX_EDGE_HEIGHT, TextEngineError, missingIssues, planFindings, type TextEngine} from './spec-edge-core.ts';
+import {MAX_EDGE_HEIGHT, TextEngineError, missingIssues, planFindings, type EdgeIssue, type TextEngine} from './spec-edge-core.ts';
 import type {SpecIssue} from './spec-kit.ts';
 import {packageEntries, type SlidePlan} from './pptx/package.ts';
 import {zipEntries, type ZipEntry} from './pptx/zip.ts';
-import {LAYOUT_BUDGET_MESSAGE, LAYOUT_BUDGET_RULE, LayoutBudgetReached, withEdgeBudget, type LayoutWork} from './layout-work-budget.ts';
+import {LAYOUT_BUDGET_MESSAGE, LAYOUT_BUDGET_RULE, LayoutBudgetReached, withEdgeBudget, type EdgeWorkReport, type LayoutWork} from './layout-work-budget.ts';
 
 export interface FigurePlan {plan: SlidePlan; width: number; height: number; native: number; /** The checks the figure raised: `[rule-id] …` (what a deck's 'fill' compares, ADR 0060). */ findings: string[]; /** Its problems (what stops a build), as `message [rule-id]`; a deck stops at them. */ problems: string[]}
 
@@ -25,12 +25,13 @@ export interface PptxEdgeResult {
   /** The .pptx file, or null when the spec could not be used or laid out. */
   pptx: Uint8Array | null;
   /** Why there is no file. */
-  issues: SpecIssue[];
+  issues: EdgeIssue[];
   /** Warnings about the exported figure, with its place in the result. */
   warnings: SpecIssue[];
   /** How many bands became native shapes and how many pictures. */
   native: number;
   pictures: number;
+  work: EdgeWorkReport;
 }
 
 export type SelectedFigureOptions = Parameters<typeof prepareSpecLayout>[1] & SelectiveSlideOptions & Pick<PptxEdgeOptions, 'maxHeight'>;
@@ -57,10 +58,10 @@ export async function planSelectedFigureWithWork(spec: unknown, engine: TextEngi
 }
 
 /** A stand-alone plan reports the fallback in the same format as its other findings. */
-export async function planEdgeWithBudget(draw: (work?: LayoutWork) => Promise<FigurePlan | {issues: SpecIssue[]}>) {
-  const {result, simplified} = await withEdgeBudget(draw);
+export async function planEdgeWithBudget(draw: (work?: LayoutWork) => Promise<FigurePlan | {issues: SpecIssue[]}>): Promise<(FigurePlan | {issues: EdgeIssue[]}) & {work: EdgeWorkReport}> {
+  const {result, simplified, work} = await withEdgeBudget(draw);
   if (simplified && !('issues' in result)) result.findings.unshift(`[${LAYOUT_BUDGET_RULE}] ${LAYOUT_BUDGET_MESSAGE}`);
-  return result;
+  return {...result, work};
 }
 
 export function layoutBudgetWarning(first: number, last = first): SpecIssue {
@@ -68,16 +69,16 @@ export function layoutBudgetWarning(first: number, last = first): SpecIssue {
   return {path: `slides[${first}]`, message: `${LAYOUT_BUDGET_MESSAGE}（${slides}）`};
 }
 
-export async function renderPptxEdgeWith(opts: PptxEdgeOptions, draw: (work?: LayoutWork) => Promise<FigurePlan | {issues: SpecIssue[]}>, work?: LayoutWork | null): Promise<PptxEdgeResult> {
+export async function renderPptxEdgeWith(opts: PptxEdgeOptions, draw: (work?: LayoutWork) => Promise<FigurePlan | {issues: SpecIssue[]}>, counter?: LayoutWork | null): Promise<PptxEdgeResult> {
   const pngScale = opts.pngScale ?? 2;
   if (!(Number.isFinite(pngScale) && pngScale > 0)) throw new Error(`pngScale must be a positive number (got ${String(pngScale)})`);
-  const {result, simplified} = await withEdgeBudget(draw, work);
+  const {result, simplified, work} = await withEdgeBudget(draw, counter);
   const warnings = simplified ? [layoutBudgetWarning(0)] : [];
-  if ('issues' in result) return {pptx: null, issues: result.issues, warnings, native: 0, pictures: 0};
+  if ('issues' in result) return {pptx: null, issues: result.issues, warnings, native: 0, pictures: 0, work};
   const {plan, native} = result;
   const pngs: Uint8Array[] = [];
   for (const picture of plan.pictures) pngs.push(await opts.rasterize(picture.pngSvg, pngScale));
-  return {pptx: await zipPackage(packageEntries(plan, pngs)), issues: [], warnings, native, pictures: plan.pictures.length};
+  return {pptx: await zipPackage(packageEntries(plan, pngs)), issues: [], warnings, native, pictures: plan.pictures.length, work};
 }
 
 /** Raw deflate where the runtime has CompressionStream (Workers, browsers, Node 18+); stored otherwise. */

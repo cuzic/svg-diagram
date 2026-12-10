@@ -124,6 +124,7 @@ const pptxOptions = {rasterize: () => new Uint8Array([0])};
 const selectOptions = {...pptxOptions, parts: [causeTreePart], bands: {cause: causePptx}};
 const specFigure = randomCrts(2)[1]!;
 const crt = {...emptySpec, title: 'Cause tree', parts: [{type: 'causeTree', dir: 'auto', nodes: specFigure.nodes.map(n => ({...n, label: n.id})), links: specFigure.links}]};
+const withoutWork = <T extends {work: unknown}>({work: _work, ...drawing}: T) => drawing;
 
 for (const [index, hash] of [[79, '6666064b045c3524'], [104, '7c9be145e1ed0f33']] as const) {
   test(`0094 D2: 1920 canvas の簡易描画は first だけを作る (CRT #${index})`, async () => {
@@ -168,7 +169,7 @@ for (const selected of [false, true]) {
     let requestLimit = meter.used;
     t.mock.getter(LayoutWorkBudget.prototype, 'tooHeavy', () => false);
     t.mock.getter(LayoutWorkBudget.prototype, 'exceeded', function (this: LayoutWorkBudget) { return this.used > requestLimit; });
-    assert.deepEqual(await plan(), normal);
+    assert.deepEqual(withoutWork(await plan()), normal);
     assert.deepEqual((await pptx()).warnings, []);
 
     requestLimit = limit;
@@ -177,11 +178,11 @@ for (const selected of [false, true]) {
     assert.deepEqual(expectedPptx.warnings, [layoutBudgetWarning(0)]);
     const exported = await pptx();
     assert.deepEqual(exported.warnings, expectedPptx.warnings);
-    assert.deepEqual(exported, expectedPptx);
+    assert.deepEqual(withoutWork(exported), withoutWork(expectedPptx));
     const planned = await plan();
     assert.ok(!('issues' in planned));
     assert.deepEqual(planned.findings, [`[${LAYOUT_BUDGET_RULE}] ${LAYOUT_BUDGET_MESSAGE}`, ...simple.findings]);
-    assert.deepEqual(planned, {...simple, findings: planned.findings});
+    assert.deepEqual(withoutWork(planned), {...simple, findings: planned.findings});
   });
 }
 
@@ -279,7 +280,7 @@ for (const path of ['fill', 'auto columns', 'document width']) {
     const render = (work: LayoutWork) => renderDeckPptxEdgeWith(input, engine, pptxOptions, services, work);
     const result = await render(new LayoutWorkBudget(0));
     assert.ok(result.pptx, JSON.stringify(result.issues));
-    assert.deepEqual(result, await render(new LayoutWorkBudget(Infinity, Infinity, true)));
+    assert.deepEqual(withoutWork(result), withoutWork(await render(new LayoutWorkBudget(Infinity, Infinity, true))));
     assert.ok(result.warnings.every(w => !w.message.includes('abandoned attempt')));
   });
 }
@@ -320,9 +321,9 @@ for (const selected of [false, true]) {
     const meter = new LayoutWorkBudget(Infinity);
     const normal = await render(null);
     assert.ok(normal.svg);
-    assert.deepEqual(await render(meter), normal);
+    assert.deepEqual(withoutWork(await render(meter)), withoutWork(normal));
     assert.ok(meter.used > 0);
-    assert.deepEqual(await render(new LayoutWorkBudget(meter.used)), normal);
+    assert.deepEqual(withoutWork(await render(new LayoutWorkBudget(meter.used))), withoutWork(normal));
     const simplified = await render(new LayoutWorkBudget(Infinity, Infinity, true));
     assert.ok(simplified.svg);
     const [finding] = simplified.findings;
@@ -330,9 +331,9 @@ for (const selected of [false, true]) {
     assert.equal(finding?.severity, 'info');
     assert.equal(finding?.path, null);
     assert.ok(simplified.problems.length <= normal.problems.length);
-    assert.deepEqual(await render(new LayoutWorkBudget(meter.used - 1)), simplified);
+    assert.deepEqual(withoutWork(await render(new LayoutWorkBudget(meter.used - 1))), withoutWork(simplified));
     await renderSpecEdge(emptySpec, engine);
-    assert.deepEqual(await render(new LayoutWorkBudget(meter.used - 1)), simplified);
+    assert.deepEqual(withoutWork(await render(new LayoutWorkBudget(meter.used - 1))), withoutWork(simplified));
   });
 
   test(`0094 D3: PPTX とデッキは SVG と同じ境目を守る (selective=${selected})`, async () => {
@@ -347,18 +348,18 @@ for (const selected of [false, true]) {
     const standard = await single(meter);
     assert.ok(standard.pptx);
     assert.ok(meter.used > 0);
-    assert.deepEqual(standard, await single(null));
+    assert.deepEqual(withoutWork(standard), withoutWork(await single(null)));
     assert.deepEqual(standard, await single(new LayoutWorkBudget(meter.used)));
     const short = await single(new LayoutWorkBudget(meter.used - 1));
     assert.ok(short.pptx);
-    assert.deepEqual(short, await single(new LayoutWorkBudget(Infinity, Infinity, true)));
+    assert.deepEqual(withoutWork(short), withoutWork(await single(new LayoutWorkBudget(Infinity, Infinity, true))));
     assert.match(short.warnings[0]?.message ?? '', /交差の少ない並び.*1 枚目/);
 
     const request = new LayoutWorkBudget(Infinity);
     const standardDeck = await deck(request);
     assert.ok(standardDeck.pptx, JSON.stringify(standardDeck.issues));
     assert.equal(request.used, meter.used * 3);
-    assert.deepEqual(standardDeck, await deck(null));
+    assert.deepEqual(withoutWork(standardDeck), withoutWork(await deck(null)));
     assert.deepEqual(standardDeck, await deck(new LayoutWorkBudget(request.used)));
     const late = await deck(new LayoutWorkBudget(request.used - 1));
     assert.ok(late.pptx);
@@ -367,7 +368,7 @@ for (const selected of [false, true]) {
       assert.deepEqual(unzipEntry(Buffer.from(late.pptx), file), unzipEntry(Buffer.from(standardDeck.pptx), file));
     }
     assert.match(late.warnings.find(w => w.path === 'slides[2]')?.message ?? '', /交差の少ない並び.*3 枚目/);
-    assert.deepEqual(await deck(new LayoutWorkBudget(0)), await deck(new LayoutWorkBudget(Infinity, Infinity, true)));
+    assert.deepEqual(withoutWork(await deck(new LayoutWorkBudget(0))), withoutWork(await deck(new LayoutWorkBudget(Infinity, Infinity, true))));
   });
 
   test(`0094 D3: 全公開入口が要求ごとに計数する (selective=${selected})`, async t => {
@@ -453,7 +454,7 @@ test('0094 A1-4: 単体の簡易描画も同じ全部の上限で断る', async 
   }, work);
   assert.equal(calls, 2);
   assert.equal(result.svg, null);
-  assert.deepEqual(result.issues, [{path: '', message: '図が大きすぎて、時間内に描けない。図を分けるか、帯や節を減らす'}]);
+  assert.deepEqual(result.issues, [{path: '', message: '図が大きすぎて、時間内に描けない。図を分けるか、帯や節を減らす', work: result.work}]);
 });
 
 test('0094 A1-3: 簡易の fitLineScale は全部の倍率を一度に外す', () => {
@@ -482,7 +483,7 @@ test('0094 A1-4: デッキの仕上げは各枚の描画前に計上し、超え
   assert.deepEqual([...new Set(draws)], [LAYOUT_SLIDE_WORK]);
   assert.equal(deck.pptx, null);
   assert.deepEqual(deck.slides, []);
-  assert.deepEqual(deck.issues, [{path: '', message: 'デッキが重すぎて、時間内に描けない。デッキを分ける'}]);
+  assert.deepEqual(deck.issues, [{path: '', message: 'デッキが重すぎて、時間内に描けない。デッキを分ける', work: deck.work}]);
 });
 
 for (const columns of [false, true]) {
@@ -593,4 +594,95 @@ test('0094 A1: 共有の計数器で列を並べ直す順は計測の完了順�
   }, new LayoutWorkBudget(Infinity, Infinity, true));
   assert.ok(deck.pptx);
   assert.deepEqual(order, ['First', 'Second']);
+});
+
+test('0094 A2: SVG デッキは仕上げと各枚の図を 1 つの上限で数える', async t => {
+  const {renderDeckSpecEdge} = await import('../lib/spec-edge.ts');
+  assert.equal(typeof renderDeckSpecEdge, 'function');
+  const engine = realEngine();
+  const figure = await renderSpecEdge(emptySpec, engine);
+  assert.ok(figure.svg);
+  assert.ok(figure.work.total > 0);
+  assert.equal(figure.work.heavy, false);
+
+  const slides = [{figure: emptySpec}, {}, {figure: emptySpec}];
+  const deck = await renderDeckSpecEdge(slides, engine);
+  assert.deepEqual(deck.slides.map(slide => slide?.svg ?? null), [figure.svg, null, figure.svg]);
+  assert.equal(deck.work.total, figure.work.total * 2 + LAYOUT_SLIDE_WORK * 3);
+  assert.deepEqual(deck.issues, []);
+
+  const limit = deck.work.total - 1;
+  t.mock.getter(LayoutWorkBudget.prototype, 'tooHeavy', function (this: LayoutWorkBudget) { return this.total > limit; });
+  const refused = await renderDeckSpecEdge(slides, engine);
+  assert.deepEqual(refused.slides, []);
+  assert.equal(refused.work.total, deck.work.total);
+  assert.equal(refused.issues[0]?.message, 'デッキが重すぎて、時間内に描けない。デッキを分ける');
+  assert.deepEqual(refused.issues[0]?.work, refused.work);
+});
+
+test('0094 A2: Edge の通常結果と作業量による拒否は同じ形の work を返す', async t => {
+  const {EDGE_HEAVY_UNITS, EDGE_TIME_LIMIT_MS} = await import('../lib/spec-edge.ts');
+  assert.equal(EDGE_TIME_LIMIT_MS, 20_000);
+  assert.ok(EDGE_HEAVY_UNITS > 0);
+  const engine = realEngine();
+  const deck = {slides: [{figure: emptySpec}]};
+  const draws = [
+    () => renderSpecEdge(emptySpec, engine),
+    () => renderSelectedSpec(crt, engine, selectOptions),
+    () => planFigureEdge(emptySpec, engine),
+    () => planSelectedFigureEdge(crt, engine, selectOptions),
+    () => renderPptxEdge(emptySpec, engine, pptxOptions),
+    () => renderSelectedPptx(crt, engine, selectOptions),
+    () => renderDeckPptxEdge(deck, engine, pptxOptions),
+    () => renderSelectedDeck({slides: [{figure: crt}]}, engine, selectOptions),
+  ];
+  for (const draw of draws) {
+    const {work} = await draw();
+    assert.ok(work.total > 0);
+    assert.equal(work.heavy, work.total > EDGE_HEAVY_UNITS);
+  }
+  const add = LayoutWorkBudget.prototype.add;
+  t.mock.method(LayoutWorkBudget.prototype, 'add', function (this: LayoutWorkBudget) { add.call(this, 1_000_000_000); });
+  for (const draw of draws) {
+    const refused = await draw();
+    assert.deepEqual(refused.work, {total: 1_000_000_000, heavy: true});
+    assert.ok('issues' in refused);
+    assert.deepEqual(refused.issues[0]?.work, refused.work);
+  }
+});
+
+test('0094 A2-3: 判断ラダーの幅の試しは文字量を全部の量に数える', async () => {
+  const example = partCatalog().find(part => part.type === 'decisionLadder')!.example;
+  const spec = {...emptySpec, parts: [example]};
+  const draw = (work?: LayoutWork) => renderBrowserDiagramWithCore(specToDiagram(spec), {measure: realEngine().measure}, work);
+  const counter = new LayoutWorkBudget(Infinity);
+  const original = await draw();
+  const counted = await draw(counter);
+  assert.equal(counted.svg, original.svg);
+  assert.equal(counter.used, 0);
+  assert.ok(counter.total > LAYOUT_SLIDE_WORK);
+});
+
+test('0094 A2-3: 折れ線の点と経路に沿った検査を全部の量に数える', async () => {
+  const example = partCatalog().find(part => part.type === 'lines')!.example;
+  const spec = {...emptySpec, parts: [example]};
+  const measure = realEngine().measure;
+  const original = await renderBrowserDiagramWithCore(specToDiagram(spec), {measure});
+  const counter = new LayoutWorkBudget(Infinity);
+  const counted = await renderBrowserDiagramWithCore(specToDiagram(spec), {measure}, counter);
+  assert.equal(counted.svg, original.svg);
+  assert.equal(counter.used, 0);
+  assert.ok(counter.total > LAYOUT_SLIDE_WORK);
+});
+
+test('0094 A2-3: 箱ひげ図の観測値を全部の量に数える', async () => {
+  const example = partCatalog().find(part => part.type === 'boxplot')!.example;
+  const spec = {...emptySpec, parts: [example]};
+  const measure = realEngine().measure;
+  const original = await renderBrowserDiagramWithCore(specToDiagram(spec), {measure});
+  const counter = new LayoutWorkBudget(Infinity);
+  const counted = await renderBrowserDiagramWithCore(specToDiagram(spec), {measure}, counter);
+  assert.equal(counted.svg, original.svg);
+  assert.equal(counter.used, 0);
+  assert.ok(counter.total > LAYOUT_SLIDE_WORK);
 });

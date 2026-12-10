@@ -13,10 +13,15 @@ import {SpecError, layoutIssue, specToDiagram, type SpecIssue} from './spec.ts';
 export type FigureOptions = Pick<PptxEdgeOptions, 'font' | 'maxHeight'>;
 
 /** @internal The deck owns the budget and handles the signal for the entire slide. */
-export async function planFigureWithWork(spec: unknown, engine: TextEngine, opts: FigureOptions, width?: number, textSize?: number, work?: LayoutWork): Promise<FigurePlan | {issues: SpecIssue[]}> {
+export async function planFigureWithWork(spec: unknown, engine: TextEngine, opts: FigureOptions, width?: number, textSize?: number, work?: LayoutWork, configure?: (diagram: Diagram) => Diagram): Promise<FigurePlan | {issues: SpecIssue[]}> {
   if (work) work.check();
   let d: Diagram;
-  try { d = widenDiagram(specToDiagram(spec), width); askTextSize(d.bands, textSize, definitionFor); }
+  try {
+    d = specToDiagram(spec);
+    if (configure) d = configure(d);
+    d = widenDiagram(d, width);
+    askTextSize(d.bands, textSize, definitionFor);
+  }
   catch (e) {
     if (e instanceof SpecError) return {issues: [...e.issues]};
     throw e;

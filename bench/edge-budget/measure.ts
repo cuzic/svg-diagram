@@ -7,19 +7,18 @@ import {validateDeck, type DeckSpec} from '../../lib/deck-spec.ts';
 import {EDGE_WORK_BUDGET, LayoutWorkBudget, type LayoutWork} from '../../lib/layout-work-budget.ts';
 import {renderBrowserDiagramWithCore} from '../../lib/legacy-core.ts';
 import {renderDeckPptxEdgeWith} from '../../lib/pptx-deck-edge-core.ts';
-import {planSelectedFigureWithWork, renderPptxEdgeWith} from '../../lib/pptx-edge-core.ts';
+import {renderPptxEdgeWith} from '../../lib/pptx-edge-core.ts';
 import {planFigureWithWork} from '../../lib/pptx-edge-plan.ts';
-import {causePptx} from '../../lib/pptx/cause-band.ts';
 import {bendsOf, crossingsOf, parallelRuns} from '../../lib/polyline-metrics.ts';
-import {guardedEngine, MAX_EDGE_HEIGHT, renderEdgeResult} from '../../lib/spec-edge-core.ts';
-import {causeTreePart} from '../../lib/spec-parts/selective/cause-tree.ts';
+import {guardedEngine, MAX_EDGE_HEIGHT, renderDeckSpecEdgeWith, renderEdgeResult} from '../../lib/spec-edge-core.ts';
 import {specToDiagram} from '../../lib/spec.ts';
 import type {Config} from '../../lib/types/project.ts';
+import type {Diagram} from '../../lib/types/core.ts';
 import {realEngine} from '../../test/helpers/text-engine.ts';
 
-type Call = ['render_diagram' | 'render_deck' | 'export_pptx' | 'export_deck_pptx', unknown];
+type Call = ['render_diagram' | 'check_diagram' | 'render_deck' | 'export_pptx' | 'export_deck_pptx', unknown];
 type Project = Pick<Config, 'keepWords' | 'wrap'> & {autoCauseWidth?: boolean};
-export interface Example {name: string; call: Call; project?: Project; baselineDrawn?: boolean}
+export interface Example {name: string; call: Call; project?: Project; baselineDrawn?: boolean; blankPng?: boolean}
 export const inputs = (file: string): Example[] => readFileSync(new URL(file, import.meta.url), 'utf8').trim().split('\n').map(line => JSON.parse(line) as Example);
 const background: Record<number, string> = {
   0: '1 枚のデッキ(27 / 15 / 13)',
@@ -38,6 +37,7 @@ export const fixtures = {
 const engine = realEngine();
 export const guarded = guardedEngine(engine);
 const options = {rasterize: (svg: string, scale: number) => new Resvg(svg, {fitTo: {mode: 'zoom', value: scale}}).render().asPng()};
+const blankPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNgYGBgAAAABQABeqhXUAAAAABJRU5ErkJggg==', 'base64');
 type Drawing = Pick<Awaited<ReturnType<typeof renderBrowserDiagramWithCore>>, 'laidOut' | 'height' | 'verdict'>;
 const mcpRoot = process.env['EDGE_BUDGET_MCP_LIB'];
 const mcp = mcpRoot && {
@@ -51,7 +51,10 @@ function figureSpec(input: unknown) {
 }
 
 export function diagramFor(input: unknown, project?: Project) {
-  const diagram = specToDiagram(figureSpec(input));
+  return configureDiagram(specToDiagram(figureSpec(input)), project);
+}
+
+function configureDiagram(diagram: Diagram, project?: Project): Diagram {
   if (!project) return diagram;
   const bands = diagram.bands.slice();
   const index = bands.findIndex(b => b.type === 'cause');
@@ -65,23 +68,21 @@ async function svg(input: unknown, mode: LayoutWork | null, project?: Project) {
   return renderEdgeResult(input, guarded, MAX_EDGE_HEIGHT, (measure, maxHeight, work) => renderBrowserDiagramWithCore(diagram, {measure, maxHeight}, work), mode);
 }
 
-export async function run({call: [tool, input], project}: Example, mode: LayoutWork | null) {
+export async function run({call: [tool, input], project, blankPng: useBlank}: Example, mode: LayoutWork | null) {
+  const pptx = useBlank ? {rasterize: () => blankPng} : options;
   switch (tool) {
-    case 'render_diagram': return svg(input, mode, project);
+    case 'render_diagram':
+    case 'check_diagram': return svg(input, mode, project);
     case 'render_deck': {
-      const drawn = [];
-      for (const slide of (input as DeckSpec).slides) {
-        if (!slide.figure) continue;
-        drawn.push(await svg(slide.figure, mode, project));
-      }
-      return {issues: drawn.flatMap(r => r.issues), problems: drawn.flatMap(r => r.problems), svg: drawn.every(r => r.svg) ? drawn.map(r => r.svg).join('\n') : null};
+      const deck = await renderDeckSpecEdgeWith((input as DeckSpec).slides, (figure, work) => svg(figure, work, project), mode);
+      const drawn = deck.slides.flatMap(slide => slide ? [slide] : []);
+      const issues = [...deck.issues, ...drawn.flatMap(r => r.issues)];
+      return {issues, work: deck.work, problems: drawn.flatMap(r => r.problems), svg: !issues.length && drawn.every(r => r.svg) ? drawn.map(r => r.svg).join('\n') : null};
     }
-    case 'export_pptx': return renderPptxEdgeWith(options, work => planFigureWithWork(input, guarded, {}, undefined, undefined, work), mode);
-    case 'export_deck_pptx': return renderDeckPptxEdgeWith(input, engine, options, {
+    case 'export_pptx': return renderPptxEdgeWith(pptx, work => planFigureWithWork(input, guarded, {}, undefined, undefined, work, d => configureDiagram(d, project)), mode);
+    case 'export_deck_pptx': return renderDeckPptxEdgeWith(input, engine, pptx, {
       validate: validateDeck,
-      plan: (spec, text, width, size, work) => project
-        ? planSelectedFigureWithWork(spec, text, {project, bands: {cause: causePptx}, parts: [{...causeTreePart, build: (part, at) => ({...causeTreePart.build(part, at), maxNodeW: 'auto'})}]}, width, size, work)
-        : planFigureWithWork(spec, text, {}, width, size, work),
+      plan: (spec, text, width, size, work) => planFigureWithWork(spec, text, {}, width, size, work, d => configureDiagram(d, project)),
     }, mode);
   }
 }

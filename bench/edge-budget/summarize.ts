@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs';
+import {EDGE_TIME_LIMIT_MS} from '../../lib/layout-work-budget.ts';
 
 interface Sample {
   name: string;
@@ -51,6 +52,6 @@ const distribution = [...groups, 'all'].map(group => {
 });
 console.log(JSON.stringify({
   samples: samples.length, c, preparationMs, gapMs, singleFinishMs, rMin, slowest, median,
-  ratio: median === undefined ? undefined : rMin / median, upperTotal: rMin * (3500 - c),
+  ratio: median === undefined ? undefined : rMin / median, upperTotal: rMin * (EDGE_TIME_LIMIT_MS - c),
   minLoad: Math.min(...samples.map(s => s.load)), maxLoad: Math.max(...samples.map(s => s.load)), distribution,
 }, null, 2));

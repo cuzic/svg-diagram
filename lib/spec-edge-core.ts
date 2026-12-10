@@ -10,7 +10,8 @@ import {capped} from './spec-validation.ts';
 import {checkSpecRendering} from './spec-render-checks.ts';
 import {cappedMessages, fieldsHolding, layoutIssue, locateMessage, locateVerdict, messageOf} from './spec-result.ts';
 import type {RenderSpecResult} from './spec-result.ts';
-import {LAYOUT_BUDGET_MESSAGE, LAYOUT_BUDGET_RULE, LayoutBudgetReached, withEdgeBudget, type LayoutWork} from './layout-work-budget.ts';
+import {figureReserve, futureSlideWork} from './edge-deck-work.ts';
+import {deckTooHeavyIssue, edgeBudget, LAYOUT_BUDGET_MESSAGE, LAYOUT_BUDGET_RULE, LAYOUT_SLIDE_WORK, LayoutBudgetReached, LayoutTooHeavy, reportEdgeWork, withEdgeBudget, type EdgeWorkReport, type LayoutWork} from './layout-work-budget.ts';
 
 export interface TextEngine {measure: WebMeasurer; textBox: TextBoxFn; font: OutlineFont}
 export const MAX_EDGE_HEIGHT = 6000;
@@ -22,6 +23,12 @@ export function planFindings({warnings, problems, findings}: WebRender['verdict'
 }
 
 export const nothing = (issues: SpecIssue[]): RenderSpecResult => ({ok: false, svg: null, width: 0, height: 0, issues, problems: [], findings: []});
+export type EdgeIssue = SpecIssue & {work?: EdgeWorkReport};
+export interface RenderSpecEdgeResult extends RenderSpecResult {
+  issues: EdgeIssue[];
+  work: EdgeWorkReport;
+}
+export const unusedSpecEdge = (issues: SpecIssue[], work?: LayoutWork | null): RenderSpecEdgeResult => ({...nothing(issues), work: reportEdgeWork(work)});
 const clip = (s: string): string => s.length <= 200 ? s : `${s.slice(0, 200)}…`;
 
 /** The text engine failed, not the figure: telling the caller to change the spec would be wrong. Thrown out of renderSpecEdge(). */
@@ -63,9 +70,40 @@ export function missingIssues(spec: unknown, missing: readonly {char: string}[])
 
 type DrawEdge = (measure: WebMeasurer, maxHeight: number, work?: LayoutWork) => Promise<Pick<WebRender, 'svg' | 'height' | 'width' | 'verdict' | 'xml'>>;
 
-export async function renderEdgeResult(spec: unknown, engine: TextEngine, maxHeight: number, draw: DrawEdge, work?: LayoutWork | null): Promise<RenderSpecResult> {
-  const {result} = await withEdgeBudget(mode => drawEdgeResult(spec, engine, maxHeight, draw, mode), work);
-  return 'svg' in result ? result : nothing(result.issues);
+export async function renderEdgeResult(spec: unknown, engine: TextEngine, maxHeight: number, draw: DrawEdge, counter?: LayoutWork | null): Promise<RenderSpecEdgeResult> {
+  const {result, work} = await withEdgeBudget(mode => drawEdgeResult(spec, engine, maxHeight, draw, mode), counter);
+  return {...('svg' in result ? result : nothing(result.issues)), work};
+}
+
+export interface RenderDeckSpecEdgeResult {
+  slides: (RenderSpecEdgeResult | null)[];
+  issues: EdgeIssue[];
+  work: EdgeWorkReport;
+}
+
+export async function renderDeckSpecEdgeWith(
+  slides: readonly {figure?: unknown}[],
+  draw: (figure: unknown, work: LayoutWork | null) => Promise<RenderSpecEdgeResult>,
+  work: LayoutWork | null = edgeBudget(),
+): Promise<RenderDeckSpecEdgeResult> {
+  const results: RenderDeckSpecEdgeResult['slides'] = [];
+  const future = work && !work.simplified ? futureSlideWork(slides, ({figure}) => figureReserve(figure, 'width', 1)) : [];
+  try {
+    for (const [i, {figure}] of slides.entries()) {
+      if (work) {
+        work.future = future[i] ?? 0;
+        work.beginFigure(0);
+        work.add(LAYOUT_SLIDE_WORK);
+      }
+      results.push(figure === undefined ? null : await draw(figure, work));
+      if (work?.tooHeavy) throw new LayoutTooHeavy();
+    }
+  } catch (error) {
+    if (!(error instanceof LayoutTooHeavy)) throw error;
+    const report = reportEdgeWork(work);
+    return {slides: [], issues: [deckTooHeavyIssue(report)], work: report};
+  }
+  return {slides: results, issues: [], work: reportEdgeWork(work)};
 }
 
 async function drawEdgeResult(spec: unknown, engine: TextEngine, maxHeight: number, draw: DrawEdge, work?: LayoutWork): Promise<RenderSpecResult> {

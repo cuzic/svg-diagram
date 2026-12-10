@@ -6,8 +6,9 @@ import type {SpecIssue} from './spec-kit.ts';
 import {autoColumns, columnFallbackWarning, columnFigurePath, columnSpec, figurePath, figureProblemMessages, fitOf, sharedColumns, withCalloutObjects, type DeckSpec} from './deck-spec-core.ts';
 import {DOC_LAYOUT_WIDTH, chooseColumns, columnWidths, figureRooms, fillSearch, maxScale, ruleIds, type FigureFit} from './deck-layout.ts';
 import {growFigure, growsText} from './deck-grow.ts';
-import {edgeBudget, LAYOUT_PART_WORK, LAYOUT_SLIDE_WORK, LayoutBudgetReached, LayoutTooHeavy, placementWork, type LayoutWork} from './layout-work-budget.ts';
-import {guardedEngine, type TextEngine} from './spec-edge-core.ts';
+import {figureReserve, futureSlideWork} from './edge-deck-work.ts';
+import {deckTooHeavyIssue, edgeBudget, LAYOUT_SLIDE_WORK, LayoutBudgetReached, LayoutTooHeavy, reportEdgeWork, type EdgeWorkReport, type LayoutWork} from './layout-work-budget.ts';
+import {guardedEngine, type EdgeIssue, type TextEngine} from './spec-edge-core.ts';
 import {layoutBudgetWarning, zipPackage, type FigurePlan, type PptxEdgeOptions} from './pptx-edge-core.ts';
 import {figurePartTypes, deckEntries, minTextPt, placeShapes, planDeckSlide, slideIssues, type DeckFigure, type PlannedSlide, type TextWidth} from './pptx/deck.ts';
 import {fontsOf} from './pptx/slide-core.ts';
@@ -27,42 +28,16 @@ export interface DeckEdgeResult {
   /** The .pptx file, or null when the deck could not be used or a figure could not be laid out. */
   pptx: Uint8Array | null;
   /** Why there is no file, with places such as `slides[1].figure.parts[0].nodes[2]`. */
-  issues: SpecIssue[];
+  issues: EdgeIssue[];
   /** The file is made, but a slide may be hard to read (a figure scaled until its text is small). */
   warnings: SpecIssue[];
   slides: DeckSlideResult[];
+  work: EdgeWorkReport;
 }
 
-const none = (issues: SpecIssue[], warnings: SpecIssue[] = []): DeckEdgeResult => ({pptx: null, issues: capped(issues), warnings, slides: []});
 const deckFigure = ({plan, width: w, height: h, native}: FigurePlan) => ({plan, w, h, native});
 const hasWidth = (spec: unknown) => (spec as {width?: number} | undefined)?.width !== undefined;
 const drawn = (f: FigurePlan) => ({ok: true as const, w: f.width, h: f.height, value: f, flags: ruleIds(f.findings)});
-
-// Medians of simplified deck layouts, normalized by the placement charge (bench/edge-budget).
-// For each fit, the median is grouped by whether rooms share the slide. The two- and three-column medians
-// round to the same factor. Count each column separately when adding the reserves.
-const reserveFactors: Record<string, readonly number[]> = {
-  causeTree: [54, 69, 145, 89],
-  pdpc: [3, 5, 54, 3],
-  flowchart: [51, 103, 184, 51],
-  whyWhyTree: [5, 5, 14, 43],
-  relationDiagram: [4, 4, 7, 32],
-  classDiagram: [2, 2, 6, 19],
-};
-const basicReserveFactors = [1, 1, 3, 5];
-
-function figureReserve(spec: unknown, fit: FigureFit, columns: number): number {
-  const {parts = []} = (spec ?? {}) as {parts?: {type: string; nodes?: unknown[]; links?: {from?: unknown}[]; edges?: {from?: unknown}[]}[]};
-  const slot = (fit === 'fill' && !hasWidth(spec) ? 2 : 0) + Number(columns > 1);
-  let units = 0;
-  for (const part of parts) {
-    const factor = reserveFactors[part.type]?.[slot];
-    if (factor === undefined) { units += (basicReserveFactors[slot] ?? 1) * LAYOUT_PART_WORK; continue; }
-    const edges = (part.links ?? part.edges ?? []).reduce((n, edge) => n + (Array.isArray(edge.from) ? edge.from.length : 1), 0);
-    units += factor * (LAYOUT_PART_WORK + placementWork(part.nodes?.length ?? 0, edges));
-  }
-  return units * (growsText(spec) ? 2 : 1);
-}
 
 /**
  * The deck as a .pptx. A bad deck, a figure that cannot be laid out or a slide with no room for its figure comes back as issues; a failure of
@@ -74,6 +49,8 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
   /** `textSize`: larger labels asked of the parts that can use them (the second drawing, ADR 0085 D2). */
   plan(spec: unknown, engine: TextEngine, width?: number, textSize?: number, work?: LayoutWork): Promise<FigurePlan | {issues: SpecIssue[]}>;
 }, mode: LayoutWork | null = edgeBudget()): Promise<DeckEdgeResult> {
+  const none = (issues: EdgeIssue[], warnings: SpecIssue[] = []): DeckEdgeResult =>
+    ({pptx: null, issues: capped(issues), warnings, slides: [], work: reportEdgeWork(mode)});
   const pngScale = opts.pngScale ?? 2;
   if (!(Number.isFinite(pngScale) && pngScale > 0)) throw new Error(`pngScale must be a positive number (got ${String(pngScale)})`);
   const invalid = services.validate(input);
@@ -173,17 +150,10 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
     for (const [j, c] of (s.columns ?? []).entries()) cols.push(await plan(i, c.figure, fit, rooms.columns[j] ?? null, j, px[j]));
     columnFigures[i] = cols;
   };
-  const future: number[] = [];
-  if (work && !work.simplified) {
-    let units = 0;
-    for (const slide of deck.slides.toReversed()) {
-      future.push(units);
-      units += LAYOUT_SLIDE_WORK;
-      const fit = fitOf(deck, slide), rooms = slide.columns ?? [slide];
-      for (const {figure} of rooms) units += figureReserve(figure, fit, rooms.length);
-    }
-    future.reverse();
-  }
+  const future = work && !work.simplified ? futureSlideWork(deck.slides, slide => {
+    const fit = fitOf(deck, slide), rooms = slide.columns ?? [slide];
+    return rooms.reduce((units, {figure}) => units + figureReserve(figure, fit, rooms.length) * (growsText(figure) ? 2 : 1), 0);
+  }) : [];
   try {
     for (const [i, slide] of deck.slides.entries()) {
       if (work) {
@@ -208,7 +178,7 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
     }
   } catch (error) {
     if (!(error instanceof LayoutTooHeavy) && !work?.tooHeavy) throw error;
-    return none([{path: '', message: 'デッキが重すぎて、時間内に描けない。デッキを分ける'}]);
+    return none([deckTooHeavyIssue(reportEdgeWork(work))]);
   }
   const budgetWarnings = simplifiedFrom === undefined ? [] : [layoutBudgetWarning(simplifiedFrom, deck.slides.length - 1)];
   if (issues.length) return none(issues, budgetWarnings);
@@ -232,5 +202,5 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
     pngs.push(list);
   }
   const pptx = await zipPackage(deckEntries(planned, pngs, deck.title));
-  return {pptx, issues: [], warnings: capped(warnings), slides: planned.map((p, i) => ({scale: p.scale, minTextPt: p.minTextPt, native: (figures[i]?.native ?? 0) + (columnFigures[i] ?? []).reduce((n, f) => n + (f?.native ?? 0), 0), pictures: p.pictures.length, columns: (p.columns ?? []).map(c => ({scale: c.scale, minTextPt: c.minTextPt}))}))};
+  return {pptx, issues: [], warnings: capped(warnings), slides: planned.map((p, i) => ({scale: p.scale, minTextPt: p.minTextPt, native: (figures[i]?.native ?? 0) + (columnFigures[i] ?? []).reduce((n, f) => n + (f?.native ?? 0), 0), pictures: p.pictures.length, columns: (p.columns ?? []).map(c => ({scale: c.scale, minTextPt: c.minTextPt}))})), work: reportEdgeWork(work)};
 }

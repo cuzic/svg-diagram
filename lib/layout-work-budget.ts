@@ -78,24 +78,35 @@ export type LayoutWork = LayoutWorkBudget;
 export const LAYOUT_SLIDE_WORK = 15_000;
 export const LAYOUT_PART_WORK = 1_000;
 // Provisional Node calibration. Recheck the same corpus in workerd before shipping.
-export const EDGE_WORK_BUDGET = 5_630_832;
-export const EDGE_TOTAL_BUDGET = 26_000_000;
+export const EDGE_WORK_BUDGET = 9_352_800;
+export const EDGE_TOTAL_BUDGET = 191_100_000;
+export const EDGE_TIME_LIMIT_MS = 20_000;
+export const EDGE_HEAVY_UNITS = 9_750_000;
 export const edgeBudget = () => new LayoutWorkBudget(EDGE_WORK_BUDGET, EDGE_TOTAL_BUDGET);
 export const LAYOUT_BUDGET_RULE = 'layout-budget-reached';
 export const LAYOUT_BUDGET_MESSAGE = '重い図なので、交差の少ない並びを探さずに描いた。図を分けると探せる';
-export const layoutTooHeavyIssue = () => ({path: '', message: '図が大きすぎて、時間内に描けない。図を分けるか、帯や節を減らす'});
+export interface EdgeWorkReport {total: number; heavy: boolean}
+export const reportEdgeWork = (counter?: LayoutWork | null): EdgeWorkReport => {
+  const total = counter?.total ?? 0;
+  return {total, heavy: total > EDGE_HEAVY_UNITS};
+};
+export const layoutTooHeavyIssue = (work?: EdgeWorkReport) => ({
+  path: '', message: '図が大きすぎて、時間内に描けない。図を分けるか、帯や節を減らす', ...(work && {work}),
+});
+export const deckTooHeavyIssue = (work: EdgeWorkReport) => ({path: '', message: 'デッキが重すぎて、時間内に描けない。デッキを分ける', work});
 
 /** Check even when drawing returned an issue or a caller intercepted the signal. */
 export async function withEdgeBudget<T>(draw: (work?: LayoutWork) => Promise<T>, work: LayoutWork | null = edgeBudget()) {
-  if (!work) return {result: await draw(work ?? undefined), simplified: false};
+  if (!work) return {result: await draw(), simplified: false, work: reportEdgeWork()};
   for (;;) {
     try {
       const result = await draw(work);
       work.check();
-      return {result, simplified: work.simplified};
+      return {result, simplified: work.simplified, work: reportEdgeWork(work)};
     } catch (error) {
       if (error instanceof LayoutTooHeavy || work.tooHeavy) {
-        return {result: {issues: [layoutTooHeavyIssue()]}, simplified: work.simplified};
+        const report = reportEdgeWork(work);
+        return {result: {issues: [layoutTooHeavyIssue(report)]}, simplified: work.simplified, work: report};
       }
       if (work.simplified || !work.exceeded) throw error;
       work.simplified = true;

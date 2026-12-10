@@ -55,3 +55,17 @@ node bench/edge-budget/calibrate.ts parity heavy
 部品ごとに `mandatory / (1000 + 80 × 節数 + 60 × 辺数 + 2 × 辺数²)` の中央値を丸めて係数にする。AND は入力元ごとに辺を数える。係数は `width` の単独と列、`fill` の単独と列の順で、列の値には 2 列と 3 列の測定を合わせる。その他の部品は表の測定値を使い、文字を大きくする描き直しができる図は 1 回分を追加する。
 
 `parity decks` は原因ツリー、4 部品の PDPC、本文、これらを順に繰り返す混合のデッキを測る。`reserveOnly` は探索の上限に届く前に予備で簡易描画になった要求。`simpleRetry` は作業量で断られたデッキを、同じ全部の上限で最初から簡易描画した結果。
+
+## 追記 A2 の較正
+
+`sample` では通常描画を計測し、`EDGE_TOTAL_SAMPLE` を候補値より高くして長いデッキや大きなキャンバスを含める。`simple` では簡易描画を最初から走らせ、描き終えた要求の最大の量を調べる。作業量で拒否した要求も、拒否までの時間を比較に残す。
+
+```sh
+EDGE_TOTAL_SAMPLE=350000000 node bench/edge-budget/calibrate.ts sample decks > decks.jsonl
+EDGE_TOTAL_SAMPLE=350000000 node bench/edge-budget/calibrate.ts sample heavy > heavy.jsonl
+node bench/edge-budget/summarize.ts 400 decks.jsonl heavy.jsonl
+node bench/edge-budget/heavy-parts.ts > parts.jsonl
+node bench/edge-budget/calibrate.ts sample parts.jsonl > parts-sampled.jsonl
+```
+
+`heavy-parts.ts` は部品カタログと種 19、97、211、719、2027 から入力を作る。互いに依存する項目数と spec の全体の文字数制約を適用する。固定 ID を持つ判断ラダーは 1 図に 1 部品までなので、4 部品の拒否と有効な単体・デッキを計測する。原因ツリーのデッキは 4 部品を合計 30 節にする。SVG デッキは公開入口と同じ処理で上限を共有する。A2-3 の PPTX では MCP と同じ透明 PNG を使い、既存の一覧では旧版と比較するため PNG 変換を含める。
