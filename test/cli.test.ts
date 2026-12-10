@@ -183,7 +183,7 @@ test('check: .svg-diagram.json accept (found by walking up) turns the warning in
   fs.writeFileSync(src, WIDE_TS);
   const r = node(path.join(sub, 'deep', 'er'), CHECK, '--strict', '--verbose', 'wide.ts');
   assert.equal(r.status, 0, out(r));
-  assert.match(r.stdout, /✓ wide\.ts:5:13: \[doc-width\].*許容: 幅は承知/);
+  assert.match(r.stdout, /^ {3}◦ \[doc-width\] 受け入れ済み: 幅は承知$/m);
 });
 
 test('check: a layout error (unknown anchor) exits 1 and names the id; a bad config file is an error too', () => {

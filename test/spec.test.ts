@@ -701,6 +701,16 @@ test('locateVerdict keeps each message, its rule and its fix, and adds the place
   });
 });
 
+test('renderSpec keeps the acceptance reason on the located finding', async () => {
+  const reason = '本文では説明を添えるため';
+  const config = {measure: 'font' as const, maxWidth: 300, accept: {'doc-width': reason}};
+  const result = await renderSpec(spec(flow), {config});
+  assert.ok(result.ok, JSON.stringify(result.issues));
+  const finding = result.findings.find(f => f.rule === 'doc-width');
+  assert.equal(finding?.severity, 'info');
+  assert.equal(finding?.accepted, reason);
+});
+
 test('lintMessages separates what fails the lint from what it only advises', () => {
   const {errors, advisories} = lintMessages({
     contrast: [{txt: 'a', delta: 1, fg: '#fff', bg: '#fff'}], overflow: {dx: 2, dy: 0}, textOverlap: [{a: 'x', b: 'y', ratio: 0.5}],

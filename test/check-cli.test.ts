@@ -58,10 +58,12 @@ test('check text shows acceptance counts and lists warnings, notes and accepted 
   const check = mixedFindings(t);
   const plain = check();
   assert.equal(plain.status, 0, plain.stderr);
-  const detailLines = (output: string) => Array.from(output.matchAll(/^ {3}([⚠ℹ✓]) .*?\[(.+?)\]/gm), ([, mark, rule]) => `${mark} ${rule}`);
+  const detailLines = (output: string) => Array.from(output.matchAll(/^ {3}([⚠ℹ✓◦]) .*?\[(.+?)\]/gm), ([, mark, rule]) => `${mark} ${rule}`);
   assert.match(plain.stdout, /^△ flow\.ts（警告 1、受け入れ済み 1）$/m);
   assert.deepEqual(detailLines(plain.stdout), ['⚠ graph-orphan-node']);
-  assert.deepEqual(detailLines(check('--verbose').stdout), ['⚠ graph-orphan-node', 'ℹ draft-status', '✓ doc-width']);
+  const detailed = check('--verbose').stdout;
+  assert.deepEqual(detailLines(detailed), ['⚠ graph-orphan-node', 'ℹ draft-status', '◦ doc-width']);
+  assert.match(detailed, /^ {3}◦ \[doc-width\] 受け入れ済み: 幅を固定した例$/m);
   const base = 'baseline.json';
   assert.equal(check('--write-baseline', base).status, 0);
   assert.match(check('--baseline', base).stdout, /^✓ flow\.ts（受け入れ済み 2）$/m);

@@ -182,6 +182,7 @@ export const hero = located(heroPart);
 
 export {styled} from './dsl/styled.ts';
 export {rewrite, isType, within, when} from './dsl/rewrite.ts';
+export {groupFindings} from './finding-rules.ts';
 export type {BandPatch, RewriteFn, Predicate} from './dsl/rewrite.ts';
 export {wf} from './wireframe.ts';
 export {icon} from './icon-registry.ts';
@@ -192,7 +193,6 @@ export type {HeroOpts, HeroStat} from './compose/hero.ts';
 export type {VersusConnectLabels, VersusOpts, VersusPart, VersusSharedOpts} from './compose/versus.ts';
 // Every public type (WfNode, TableCell, TextTone, RawColorTone, ...) so project code never has to spell Parameters<typeof wf.col>[0].
 export type * from './types/index.ts';
-export {groupFindings} from './finding-rules.ts';
 export type * from './semantic-table.ts';
 export type {QuadrantOpts, QuadrantItem, QuadrantPreset, QuadrantCell, QuadrantAxis, QuadrantArrow, QuadrantRegion} from './quadrant.ts';
 export type {WordArtOpts, WordArtBand, WordArtPreset, OutlineSpec, ShadowSpec, GradientSpec, GlowSpec, ExtrudeSpec, ReflectionSpec, ArtTone} from './wordart.ts';

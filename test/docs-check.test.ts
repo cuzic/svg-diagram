@@ -110,6 +110,36 @@ test('check --docs marks a static SVG with an acceptance reason', t => {
   assert.match(finding.message, /（許容: 手描きの図）$/);
 });
 
+test('check --docs text separates warnings, notes and accepted findings, including baselined ones', t => {
+  const root = project('# P\n\n![](../svg/fig.svg)\n\n![図の写し](fig.png)\n');
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+  fs.unlinkSync(path.join(root, 'src', 'fig.mjs'));
+  fs.writeFileSync(path.join(root, 'docs', 'fig.png'), 'x');
+  const reason = '手描きの図で、'.repeat(20) + '原本をそのまま掲載するため';
+  fs.writeFileSync(path.join(root, '.svg-diagram.json'), JSON.stringify({accept: {'doc-svg-no-source': reason}}));
+  const details = (stdout: string) => stdout.split('\n').filter(line => line.startsWith('   '));
+
+  const plain = run(root);
+  assert.match(plain.stdout, /^△ docs\/page\.md（図 1、受け入れ済み 1）$/m);
+  assert.deepEqual(details(plain.stdout), ['   ⚠ docs/page.md:3 [doc-alt-empty] fig: 代替テキストが空']);
+  const verbose = details(run(root, '--verbose').stdout);
+  assert.equal(verbose.length, 3);
+  assert.match(verbose[0] ?? '', /^ {3}⚠ docs\/page\.md:3 \[doc-alt-empty\]/);
+  assert.match(verbose[1] ?? '', /^ {3}ℹ docs\/page\.md:5 \[doc-png-has-svg\]/);
+  assert.equal(verbose[2], `   ◦ [doc-svg-no-source] 受け入れ済み: ${reason}`);
+
+  assert.equal(run(root, '--write-baseline', 'baseline.json').status, 0);
+  const baselined = run(root, '--baseline', 'baseline.json', '--strict', '--verbose');
+  assert.equal(baselined.status, 0, baselined.stdout + baselined.stderr);
+  assert.match(baselined.stdout, /^✓ docs\/page\.md（図 1、受け入れ済み 2）$/m);
+  const [note, ...accepted] = details(baselined.stdout);
+  assert.match(note ?? '', /^ {3}ℹ docs\/page\.md:5 \[doc-png-has-svg\]/);
+  assert.deepEqual(accepted, [
+    '   ◦ [doc-alt-empty] 受け入れ済み: ベースライン済み',
+    `   ◦ [doc-svg-no-source] 受け入れ済み: ${reason}`,
+  ]);
+});
+
 test('formatNotes writes the list that compareNotes accepts', () => {
   const notes = ['題名なし', {title: '検索', text: '品名で絞る。'}, {n: 5, title: '保存', text: '右下に出す。'}];
   const md = formatNotes(notes);
