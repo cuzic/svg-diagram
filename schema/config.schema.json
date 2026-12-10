@@ -56,6 +56,21 @@
           "minLength": 1,
           "description": "埋め込んだ画像が大きい（300 KB 超）。ファイルがそのまま SVG に入り、段階表示の各ファイルにも入る。縮小・圧縮してから使う（許容する理由を書く）"
         },
+        "image-text-small": {
+          "type": "string",
+          "minLength": 1,
+          "description": "画像の縮小率が大きく、画面の文字が読めないほど小さくなる（image({textPx}) で元の文字の高さ、または image({minScale}) で縮小率の下限を書いたときだけ見る）。crop で切り抜く、幅を広げる、zooms で拡大する（許容する理由を書く）"
+        },
+        "image-note-covers": {
+          "type": "string",
+          "minLength": 1,
+          "description": "印の説明（marks[].note）や拡大（zooms）が、写真の中に空いた場所を見つけられず、ほかの枠などに重なった。side / at で置き場所を決める、文を短くする、notes: \"right\" で写真の横に並べる（許容する理由を書く）"
+        },
+        "image-redact-embedded": {
+          "type": "string",
+          "minLength": 1,
+          "description": "redact は写真の上を覆うだけで、元の画素は SVG に埋め込まれたまま残る。名前などを本当に消すには、元の画像ファイルを加工してから使う（許容する理由を書く）"
+        },
         "cjk-line-long": {
           "type": "string",
           "minLength": 1,

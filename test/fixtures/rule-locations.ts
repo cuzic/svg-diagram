@@ -13,7 +13,8 @@ import {stateMatrixFindings} from '../../lib/state-matrix-rules.ts';
 import {tocFindings} from '../../lib/toc-rules.ts';
 import {connectorFindings} from '../../lib/verify-connect-crossings.ts';
 import {densityRestorationFindings} from '../../lib/verify-density.ts';
-import {imageSizeFindings} from '../../lib/verify-image.ts';
+import {imageLayoutFindings, imageSizeFindings} from '../../lib/verify-image.ts';
+import type {LaidOutImage} from '../../lib/types/image.ts';
 import {edgeBendFindings} from '../../lib/verify-edge-bends.ts';
 import type {Finding} from '../../lib/types/verdicts.ts';
 import type {BandInput, ConnectBand, DiagramOpts, LaidOutBand, LaidOutConnect, LaidOutDiagram, LintTarget, Point, RuleId} from '../../lib/types/index.ts';
@@ -193,6 +194,11 @@ export function ruleLocationFixtures(): Case[] {
   const picture = image(new URL('../../examples/assets/kitchen.png', import.meta.url), {alt: '写真'});
   const largePicture = {...picture, bytes: 400 * 1024};
   cases.push({rules: ['image-large'], input: figure([largePicture]), findings: () => imageSizeFindings(largePicture)});
+  const redacted = {...picture, redact: [{rect: [0, 0, 0.5, 0.5] as const}]};
+  cases.push({rules: ['image-redact-embedded'], input: figure([redacted]), findings: () => imageSizeFindings(redacted)});
+  const placed = {...picture, x: 0, y: 0, w: 100, h: 60, marks: [], plates: [], zooms: [], redact: [], clicks: [], anchors: [], scale: 0.4, textPx: 14,
+    notes: [{x: 0, y: 0, w: 40, h: 20, lines: ['説明'], size: 14, tone: 'solid', ink: 'accent', line: [0, 0, 1, 1], mark: 0, clash: 'mark 2'}]} as unknown as LaidOutImage;
+  cases.push({rules: ['image-text-small', 'image-note-covers'], input: figure([picture]), findings: () => imageLayoutFindings(placed)});
 
   return cases;
 }

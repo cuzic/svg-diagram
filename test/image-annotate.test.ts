@@ -1,0 +1,153 @@
+// image() annotations for screen shots: notes with leader lines, badges outside the outline, crop and px units, zooms, redaction,
+// clicks, the small-text warning, and diagram({spotlight}) as a list.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {checkDiagram, closeMeasurer, diagram, image, renderDiagram} from '../lib/dsl.ts';
+import {geometryChecks} from '../lib/geometry-checks.ts';
+import {segHits} from '../lib/image.ts';
+import {imageLayoutFindings} from '../lib/verify-image.ts';
+import type {LaidOutImage} from '../lib/types/image.ts';
+import {kitchenPng} from './helpers/png.ts';
+
+process.env['SVG_DIAGRAM_STRICT_WIDTH'] = '1';
+test.after(() => closeMeasurer());
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'image-annotate-'));
+const kitchen = path.join(dir, 'kitchen.png');
+fs.writeFileSync(kitchen, kitchenPng()); // 240 x 160
+type Box = {x: number; y: number; w: number; h: number};
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const laid = async (opts: Parameters<typeof image>[1], d = diagram({theme: 'blue', title: '台所'})) => {
+  const r = await checkDiagram(d.add(image(kitchen, opts)));
+  return {img: r.laidOut.laidOut.find(b => b.type === 'image') as LaidOutImage, verdict: r.verdict, laidOut: r.laidOut};
+};
+const MARKS = [
+  {id: 'pot', rect: [0.16, 0.42, 0.24, 0.3], tone: 'danger', label: '1', note: '火の元。鍋を置いたまま離れない'},
+  {id: 'window', rect: [0.62, 0.12, 0.3, 0.38], label: '2', note: {text: '窓', side: 'below'}},
+] as const;
+
+test('a note sits on the picture clear of every mark and plate, and its line runs from its edge to its own outline', async () => {
+  const {img, verdict} = await laid({alt: 'x', width: 600, badge: 'auto', marks: [...MARKS]});
+  assert.deepEqual(verdict.problems, []);
+  assert.equal(img.notes.length, 2);
+  for (const n of img.notes) {
+    assert.ok(n.x >= img.x && n.y >= img.y && n.x + n.w <= img.x + img.w && n.y + n.h <= img.y + img.h, 'inside the picture');
+    for (const m of img.marks) assert.ok(!overlaps(n, m), 'clear of the marks');
+    for (const p of img.plates) assert.ok(!overlaps(n, p), 'clear of the plates');
+    const own = img.marks[n.mark]!, [x1, y1, x2, y2] = n.line;
+    const onEdge = (px: number, py: number, r: Box) => (Math.abs(px - r.x) < 1 || Math.abs(px - r.x - r.w) < 1 || Math.abs(py - r.y) < 1 || Math.abs(py - r.y - r.h) < 1) && px >= r.x - 1 && px <= r.x + r.w + 1 && py >= r.y - 1 && py <= r.y + r.h + 1;
+    assert.ok(onEdge(x1, y1, n), 'the line starts on the note\'s edge (it does not cross its words)');
+    assert.ok(onEdge(x2, y2, own), 'and ends on its own outline');
+    for (const [k, m] of img.marks.entries()) if (k !== n.mark) assert.ok(!segHits(n.line, m), 'the line passes through no other outline');
+  }
+  const below = img.notes.find(n => n.mark === 1)!, win = img.marks[1]!;
+  assert.ok(below.y >= win.y + win.h, 'side: below is honoured');
+});
+
+test('the SVG draws each note on an opaque plate (the lint finds nothing to say) with a halo under its line', async () => {
+  const r = await renderDiagram(diagram({theme: 'blue', title: '台所'}).add(image(kitchen, {alt: 'x', width: 600, badge: 'auto', marks: [...MARKS]})), {name: 'k.svg', budget: 'cacheOnly'});
+  assert.deepEqual(r.verdict.problems, []);
+  const g = geometryChecks(r.svg)!;
+  assert.deepEqual(g.contrast, []);
+  assert.equal(g.overflow, null);
+  assert.match(r.svg, /stroke="#ffffff" stroke-width="6"/i);
+});
+
+test('badge: outside-left puts the number beside the outline; auto keeps it off the outline and inside the picture', async () => {
+  const {img} = await laid({alt: 'x', width: 480, marks: [{rect: [0.4, 0.4, 0.2, 0.2], label: '1', badge: 'outside-left'}, {rect: [0.7, 0.1, 0.2, 0.2], label: '2'}], badge: 'auto'});
+  const [one, two] = img.plates, [m1, m2] = img.marks;
+  assert.ok(one!.x + one!.w <= m1!.x, 'left of its outline');
+  assert.ok(!overlaps(two!, m2!) && !overlaps(two!, m1!), 'auto: off every outline');
+  const inside = await laid({alt: 'x', width: 480, marks: [{rect: [0.4, 0.4, 0.2, 0.2], label: '1'}]});
+  assert.equal(inside.img.plates[0]!.x, inside.img.marks[0]!.x, 'the default is unchanged: the outline\'s top-left corner');
+});
+
+test("notes: 'right' puts them in a column beside a narrower picture, each as near its mark's height as it can", async () => {
+  const {img, verdict} = await laid({alt: 'x', notes: 'right', notesWidth: 200, marks: [...MARKS]});
+  assert.deepEqual(verdict.problems, []);
+  assert.ok(img.w <= 940 - 200 - 24);
+  for (const n of img.notes) { assert.ok(n.x >= img.x + img.w + 24 - 0.5); assert.equal(n.w, 200); }
+  const [a, b] = [...img.notes].sort((p, q) => p.y - q.y);
+  assert.ok(a!.y + a!.h <= b!.y, 'stacked without overlap');
+  assert.ok(img.outer && img.outer.w > img.w);
+});
+
+test('crop and units: px — the picture is the crop, marks are counted in the file\'s pixels, and the lint sees only the crop', async () => {
+  const {img} = await laid({alt: 'x', width: 480, units: 'px', crop: [60, 40, 120, 80], marks: [{rect: [90, 60, 30, 20]}]});
+  assert.equal(img.w, 480); assert.equal(img.h, 320, 'the crop\'s aspect');
+  assert.equal(img.scale, 4);
+  const m = img.marks[0]!;
+  assert.deepEqual([m.x - img.x, m.y - img.y, m.w, m.h], [120, 80, 120, 80]);
+  assert.deepEqual(img.file, {x: img.x - 240, y: img.y - 160, w: 960, h: 640});
+  const r = await renderDiagram(diagram({theme: 'blue', title: 't'}).add(image(kitchen, {alt: 'x', width: 480, units: 'px', crop: [60, 40, 120, 80]})), {name: 'c.svg', budget: 'cacheOnly'});
+  assert.match(r.svg, /<clipPath id="svgd-pic-[\d-]+-crop">/);
+  assert.equal(geometryChecks(r.svg)!.overflow, null, 'the file drawn past the canvas is clipped, so it does not overflow');
+  await assert.rejects(laid({alt: 'x', units: 'px', crop: [0, 0, 300, 80]}), /crop .* is not inside the file \(240x160px\)/);
+  await assert.rejects(laid({alt: 'x', units: 'px', crop: [60, 40, 120, 80], marks: [{rect: [0, 0, 10, 10]}]}), /mark 1 rect .* is not inside the picture/);
+});
+
+test('a zoom draws the region enlarged in a window tied to it by a line; its id is an anchor', async () => {
+  const {img, laidOut} = await laid({alt: 'x', width: 600, zooms: [{id: 'z', rect: [0.1, 0.1, 0.2, 0.15], scale: 2}]});
+  const z = img.zooms[0]!;
+  assert.equal(Math.round(z.w / z.src.w), 2);
+  assert.ok(!overlaps(z, z.src), 'the window does not cover its own region');
+  assert.ok(img.anchors.some(a => a.id === 'z'));
+  const r = await renderDiagram(diagram({theme: 'blue', title: 't'}).add(image(kitchen, {alt: 'x', width: 600, zooms: [{rect: [0.1, 0.1, 0.2, 0.15]}]})), {name: 'z.svg', budget: 'cacheOnly'});
+  assert.match(r.svg, /<image id="(svgd-pic-[\d-]+)"[\s\S]*<use href="#\1" transform="translate\([^)]+\) scale\(2\)"/);
+  assert.equal((r.svg.match(/data:image\/png/g) ?? []).length, 1, 'the file is embedded once');
+  void laidOut;
+});
+
+test('redact covers a region and warns that the pixels stay in the file; a zoom of a redacted region is a problem', async () => {
+  const r = await renderDiagram(diagram({theme: 'blue', title: 't'}).add(image(kitchen, {alt: 'x', width: 480, redact: [{rect: [0, 0, 0.3, 0.2]}, {rect: [0.5, 0.5, 0.2, 0.2], style: 'blur'}]})), {name: 'r.svg', budget: 'cacheOnly'});
+  assert.ok(r.verdict.findings.some(f => f.rule === 'image-redact-embedded'));
+  assert.match(r.svg, /<feGaussianBlur/);
+  const {verdict} = await laid({alt: 'x', redact: [{rect: [0, 0, 0.3, 0.2]}], zooms: [{rect: [0.1, 0.05, 0.1, 0.1]}]});
+  assert.ok(verdict.problems.some(p => /redacted region/.test(p)));
+});
+
+test('clicks draw a pointer and a ripple at the point', async () => {
+  const {img} = await laid({alt: 'x', width: 480, clicks: [{at: [0.5, 0.5]}]});
+  assert.deepEqual([img.clicks[0]!.x - img.x, img.clicks[0]!.y - img.y], [240, 160]);
+  const r = await renderDiagram(diagram({theme: 'blue', title: 't'}).add(image(kitchen, {alt: 'x', width: 480, clicks: [{at: [0.5, 0.5]}]})), {name: 'k.svg', budget: 'cacheOnly'});
+  assert.match(r.svg, /<polygon points="0,0 0,20/);
+});
+
+test('image-text-small: the file\'s text drawn under 10px (textPx), or the picture under minScale', async () => {
+  const small = (await laid({alt: 'x', width: 120, textPx: 14})).verdict.findings.filter(f => f.rule === 'image-text-small');
+  assert.equal(small.length, 1);
+  assert.match(small[0]!.message, /50%.*7\.0px/);
+  assert.equal((await laid({alt: 'x', width: 480, textPx: 14})).verdict.findings.filter(f => f.rule === 'image-text-small').length, 0);
+  assert.equal((await laid({alt: 'x', width: 180, minScale: 0.8})).verdict.findings.filter(f => f.rule === 'image-text-small').length, 1);
+  assert.equal((await laid({alt: 'x', width: 120})).verdict.findings.filter(f => f.rule === 'image-text-small').length, 0, 'off unless asked');
+});
+
+test('diagram({spotlight}) takes a list of ids; a note dims with its mark', async () => {
+  const {img} = await laid({alt: 'x', width: 600, marks: [...MARKS]}, diagram({theme: 'blue', title: 't', spotlight: ['window']}));
+  assert.equal(img.notes.find(n => n.mark === 0)!.dim, true);
+  assert.equal(img.notes.find(n => n.mark === 1)!.dim, false);
+  assert.throws(() => diagram({theme: 'blue', spotlight: 3 as never}), /a list of ids/);
+});
+
+test('the options are checked when image() is called', () => {
+  assert.throws(() => image(kitchen, {alt: 'x', marks: [{rect: [0, 0, 0.1, 0.1], note: ''}]}), /note has no text/);
+  assert.throws(() => image(kitchen, {alt: 'x', marks: [{rect: [0, 0, 0.1, 0.1], note: {text: 'a', side: 'up' as never}}]}), /side must be one of/);
+  assert.throws(() => image(kitchen, {alt: 'x', badge: 'corner' as never}), /badge must be one of/);
+  assert.throws(() => image(kitchen, {alt: 'x', notesWidth: 200}), /give notes: 'right' or 'left'/);
+  assert.throws(() => image(kitchen, {alt: 'x', zooms: [{rect: [0, 0, 0.1, 0.1], scale: 1}]}), /scale must be more than 1/);
+  assert.throws(() => image(kitchen, {alt: 'x', crop: [0.5, 0, 0.6, 1]}), /crop must be/);
+  assert.doesNotThrow(() => image(kitchen, {alt: 'x', units: 'px', marks: [{rect: [10, 10, 300, 20]}]}), 'px are judged against the file when it is read');
+  assert.throws(() => image(kitchen, {alt: 'x', marks: [{id: 'a', rect: [0, 0, 0.1, 0.1]}], zooms: [{id: 'a', rect: [0, 0, 0.1, 0.1]}]}), /unique/);
+});
+
+test('imageLayoutFindings: a note that found no free place is a warning naming what it covers', () => {
+  const base = {type: 'image', x: 0, y: 0, w: 100, h: 60, href: '', alt: 'x', bytes: 0, marks: [], plates: [], notes: [], zooms: [], redact: [], clicks: [], anchors: [], scale: 1} as unknown as LaidOutImage;
+  assert.deepEqual(imageLayoutFindings(base), []);
+  const clash = {...base, notes: [{x: 0, y: 0, w: 40, h: 20, lines: ['説明'], size: 14, tone: 'solid', ink: 'accent', line: [0, 0, 1, 1], mark: 0, clash: 'mark 2'}]} as unknown as LaidOutImage;
+  const [f] = imageLayoutFindings(clash);
+  assert.equal(f?.rule, 'image-note-covers');
+  assert.match(f!.message, /covers mark 2/);
+});

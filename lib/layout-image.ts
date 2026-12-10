@@ -23,5 +23,5 @@ export function layoutImageBand(band: ImageBand, ctx: LayoutCtx, padX: number, c
     const bottom = ctx.y - d.gap, room = placed.y + placed.h - pad;
     if (bottom > room + 0.5) throw new Error(`image(): the parts over it need ${Math.round(bottom - placed.y + pad)}px of height but the picture is ${placed.h}px high (make the picture bigger with width / height, or use less content)`);
   }
-  ctx.y = top + placed.h + d.gap;
+  ctx.y = top + (placed.outer?.h ?? placed.h) + d.gap;
 }
