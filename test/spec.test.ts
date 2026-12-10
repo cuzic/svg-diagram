@@ -701,6 +701,16 @@ test('locateVerdict keeps each message, its rule and its fix, and adds the place
   });
 });
 
+test('renderSpec keeps the acceptance reason on the located finding', async () => {
+  const reason = '本文では説明を添えるため';
+  const config = {measure: 'font' as const, maxWidth: 300, accept: {'doc-width': reason}};
+  const result = await renderSpec(spec(flow), {config});
+  assert.ok(result.ok, JSON.stringify(result.issues));
+  const finding = result.findings.find(f => f.rule === 'doc-width');
+  assert.equal(finding?.severity, 'info');
+  assert.equal(finding?.accepted, reason);
+});
+
 test('lintMessages separates what fails the lint from what it only advises', () => {
   const {errors, advisories} = lintMessages({
     contrast: [{txt: 'a', delta: 1, fg: '#fff', bg: '#fff'}], overflow: {dx: 2, dy: 0}, textOverlap: [{a: 'x', b: 'y', ratio: 0.5}],
@@ -737,7 +747,7 @@ test('the spec entry reaches no node: module, directly or through what it import
 });
 
 // A new builder must be decided on: add it to lib/spec.ts, or say here that specs do not have it yet.
-const IN_NO_SPEC_YET = new Set(['analyzeCausalLoops', 'analyzeCriticalPath', 'arrowDiagram', 'banner', 'barplot', 'bracket', 'branch', 'callout', 'canvas', 'catplot', 'cell', 'chat', 'clustermap', 'comic', 'curve', 'diagram', 'displot', 'dots', 'ecdfplot', 'emblem', 'facet', 'fillScaleLimit', 'grid', 'hero', 'hist2d', 'histplot', 'iconRow', 'isIsNotTests', 'isType', 'jointplot', 'kde2d', 'kdeplot', 'legend', 'node', 'pairplot', 'people', 'plane', 'pointplot', 'raw', 'regplot', 'residplot', 'rewrite', 'row', 'rugplot', 'screens', 'spacer', 'speechBubble', 'stat', 'stateMatrix', 'stateRow', 'stripplot', 'styled', 'swarmplot', 'tally', 'transitionUnits', 'violinplot', 'when', 'wireframe', 'within', 'wordart', 'xbarR']);
+const IN_NO_SPEC_YET = new Set(['analyzeCausalLoops', 'analyzeCriticalPath', 'arrowDiagram', 'banner', 'barplot', 'bracket', 'branch', 'callout', 'canvas', 'catplot', 'cell', 'chat', 'clustermap', 'comic', 'curve', 'diagram', 'displot', 'dots', 'ecdfplot', 'emblem', 'facet', 'fillScaleLimit', 'grid', 'groupFindings', 'hero', 'hist2d', 'histplot', 'iconRow', 'isIsNotTests', 'isType', 'jointplot', 'kde2d', 'kdeplot', 'legend', 'node', 'pairplot', 'people', 'plane', 'pointplot', 'raw', 'regplot', 'residplot', 'rewrite', 'row', 'rugplot', 'screens', 'spacer', 'speechBubble', 'stat', 'stateMatrix', 'stateRow', 'stripplot', 'styled', 'swarmplot', 'tally', 'transitionUnits', 'violinplot', 'when', 'wireframe', 'within', 'wordart', 'xbarR']);
 /** Builders a spec reaches through a part of another name: board's nodes and links (ADR 0069 D4). */
 const THROUGH_A_PART: Readonly<Record<string, string>> = {areas: 'board', box: 'board', group: 'board', caption: 'board', connect: 'board'};
 

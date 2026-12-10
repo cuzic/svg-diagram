@@ -15,12 +15,13 @@
 //       --rebuild is fast on a big set: sources are rebuilt in parallel (--jobs N; by default as many as there are idle cores, at most 8, and at least 8 sources each; --jobs 1 = serial),
 //       and a source that passed once is not rebuilt until something it depends on changes (--no-cache turns that off, --cache-dir DIR moves it
 //       from ./.svg-diagram-cache). The output is in the order of the arguments either way. See ADR 0038.
-//   svg-diagram check --docs PATH... [--only GLOB]... [--svg-dir DIR] [--src-dir DIR]
+//   svg-diagram check --docs PATH... [--only GLOB]... [--svg-dir DIR] [--src-dir DIR] [--verbose]
 //       Do the Markdown pages and the diagrams still agree? PATH is a directory (searched for .md) or one .md file; repeat --docs for several.
 //       Referenced SVGs exist, alt text is short and present, figure captions 図N-M are in order, 図N-M in the text names a real figure,
 //       no SVG is left unreferenced (--svg-dir), a referenced SVG still has its source (doc-svg-no-source: --src-dir, ./diagrams, or the source recorded in the SVG), and the numbered notes under a figure match the figure's own notes (--src-dir).
 //       --only GLOB (repeatable, e.g. 'docs/03-*.md') keeps just the matching pages. Whenever the pages are narrowed (a .md file or --only),
 //       the orphan-SVG check is skipped (it needs every page to know what is unreferenced) and a note says so.
+//       Text output shows warnings and other info by default; --verbose also shows accepted findings with their locations.
 //       --map prints the figure <-> document table (Markdown) on stdout instead; the findings go to stderr.
 //   svg-diagram check --docs ... --fidelity [--base REF]
 //       The other way round: a number (two digits or more) or a Latin word in a figure's text that the page never writes (doc-fidelity-missing).
@@ -41,6 +42,7 @@
 //   svg-diagram check --write-baseline FILE <...>   /   --baseline FILE <...>
 //       Adopt the checker in a project that already has warnings: --write-baseline records today's warnings in FILE (JSON),
 //       --baseline FILE then reports only warnings that are NOT in it (the recorded ones become info). Errors are never baselined.
+//       Text output counts accepted findings per figure or Markdown page. --verbose lists warnings, other info and accepted findings in that order.
 //   Any mode:  --format text|json|github|sarif   (github = ::warning annotations for a pull request, sarif = SARIF 2.1.0 for code scanning)
 //   Project settings (accepted rules, max width) come from .svg-diagram.json, found by walking up from the current directory.
 
@@ -50,7 +52,7 @@ import os from 'node:os';
 import {execFileSync, spawnSync} from 'node:child_process';
 import type {DriftCache} from './drift-cache-io.ts';
 import type {WorkerResult} from './drift-pool.ts';
-import type {FindingData, Issue} from './lib/types/verdicts.ts';
+import type {Finding, FindingData, Issue} from './lib/types/verdicts.ts';
 import type {MapRow} from './lib/docs-check.ts';
 import type {SourceLoc} from './lib/source-location.ts';
 import {findingLocation, issueLocation, layoutFinding} from './lib/layout-issues.ts';
@@ -59,7 +61,7 @@ import {installStackCapture, locateError, locateSource} from './lib/source-locat
 import {captureSourceLocations} from './lib/source-capture.ts';
 installResolveHook();
 installStackCapture();
-const {checkDiagram, build, closeMeasurer} = await import('./lib/dsl.ts');
+const {checkDiagram, build, closeMeasurer, groupFindings} = await import('./lib/dsl.ts');
 const {depsSha256} = await import('./lib/source-deps.ts');
 const {RULE_DOCS, acceptHint} = await import('./lib/rules.ts');
 const {selectChanged} = await import('./lib/changed.ts');
@@ -103,6 +105,8 @@ if (flag('--help') || flag('-h')) {
 
 警告を許容するとき（accept）:
   どの警告にも、許容するための書き方が → の行で出る。理由が要る。許容した指摘は info に下がり、理由が添えられる。
+  図や --docs のページごとに受け入れ済みの件数を表示する。--verbose では警告・参考・受け入れ済み（◦ と理由）の順に指摘を表示する。
+  --docs では既定で警告と参考の詳細を表示し、--verbose を付けると受け入れ済みの詳細も場所つきで表示する。
     その図だけ:  diagram({accept: {'toc-ude-count': 'CRT の第 1 章分だけの部分図のため'}})
     案件全体:    .svg-diagram.json の {"accept": {"toc-ude-count": "…"}}
   使える規則の一覧は check --rules、ひとつの意味と書き方は check --explain RULE。`);
@@ -169,12 +173,17 @@ type CheckFinding = {
   file: string; line?: number; column?: number; location?: SourceLoc; via?: Omit<SourceLoc, 'file'>[];
   related?: SourceLoc[];
   rule: string; severity: 'error' | 'warn' | 'info'; message: string;
+  accepted?: string;
   /** What was measured against which threshold, and how to fix it (JSON only). */
   data?: FindingData;
 };
+type CheckRuleFinding = CheckFinding & Pick<Finding, 'severity'>;
 function textLocation(f: CheckFinding): string {
   const {file, line, column} = f.location ?? f;
   return line === undefined ? '' : `${file}:${line}:${column}: `;
+}
+function sayAccepted({rule, accepted}: CheckFinding, location = ''): void {
+  if (accepted !== undefined) say(`   ◦ ${location}[${rule}] 受け入れ済み: ${accepted.replace(/\r\n|[\r\n\u2028\u2029]/g, ' ')}`);
 }
 const findings: CheckFinding[] = [];
 let bad = 0, warned = 0;
@@ -201,18 +210,21 @@ if (baselineFile) {
   catch { console.error(`--baseline: ${baselineFile} を読めない（--write-baseline で作ったJSONではない）`); process.exit(2); }
 }
 const baselineFingerprints = new WeakMap<CheckFinding, string>();
-const add = (f: CheckFinding): CheckFinding => {
+function add(f: CheckRuleFinding): CheckRuleFinding;
+function add(f: CheckFinding): CheckFinding;
+function add(f: CheckFinding): CheckFinding {
   if (f.severity === 'warn') {
     const id = fingerprint(f);
     if (baselined.has(id)) {
-      f = {...f, severity: 'info', message: `${f.message}（ベースライン済み）`};
+      const accepted = 'ベースライン済み';
+      f = {...f, severity: 'info', message: `${f.message}（${accepted}）`, accepted};
       baselineFingerprints.set(f, id);
     }
   }
   findings.push(f);
   if (f.severity === 'error') bad++; else if (f.severity === 'warn') warned++;
   return f;
-};
+}
 
 function walkMd(dir: string, out: string[] = []): string[] {
   for (const e of fs.readdirSync(dir, {withFileTypes: true})) {
@@ -271,6 +283,7 @@ try {
     const inScope = [...pages].sort().filter(md => matchesAny(only, path.relative(process.cwd(), md)));
     if (only.length && !inScope.length) { console.error(`--only ${vals('--only').join(' ')} に合う文書がない（カレントからの相対パスかファイル名に合わせる）`); process.exit(2); }
     for (const md of inScope) {
+      const start = findings.length;
       const rel = path.relative(process.cwd(), md);
       const text = fs.readFileSync(md, 'utf8');
       const figs = scanMarkdown(text);
@@ -320,7 +333,7 @@ try {
           if (!known && (dirs.length || built)) {
             const where = built ? `${path.relative(process.cwd(), built)} と ` : '';
             const reason = config.accept?.['doc-svg-no-source'];
-            add({file: rel, line: fig.line, rule: 'doc-svg-no-source', severity: reason ? 'info' : 'warn',
+            add({file: rel, line: fig.line, rule: 'doc-svg-no-source', severity: reason ? 'info' : 'warn', accepted: reason,
               message: `${base}.svg に対応する図のソースがない（${where}${dirs.map(d => `${d}/${base}.ts`).join('、') || '図のソース'} を探した）。再生成されない古い絵になっていないか。ソースを戻すか、図を差し替える${reason ? `（許容: ${reason}）` : ''}`});
           }
         }
@@ -337,7 +350,10 @@ try {
         }
         n++;
       }
-      if (n) say(`${findings.some(f => f.file === rel && f.severity !== 'info') ? '△' : '✓'} ${rel}（図 ${n}）`);
+      const pageFindings = findings.slice(start).filter(f => f.file === rel);
+      const acceptedCount = pageFindings.filter(f => f.accepted !== undefined).length;
+      const counts = `図 ${n}${acceptedCount ? `、受け入れ済み ${acceptedCount}` : ''}`;
+      if (n || acceptedCount) say(`${pageFindings.some(f => f.severity !== 'info') ? '△' : '✓'} ${rel}（${counts}）`);
     }
     if (scoped && (svgDir || pngDirs.size)) say(`ℹ 文書を絞っているので、どの文書からも参照されていない ${[svgDir ? 'SVG（doc-orphan-svg）' : '', pngDirs.size ? 'PNG（doc-orphan-png）' : ''].filter(Boolean).join('・')}の検査は行わない（全文書を指定すると行う）`);
     else if (svgDir && fs.existsSync(svgDir)) {
@@ -350,7 +366,13 @@ try {
       if (!pngReferenced.has(path.join(dir, f))) add({file: path.relative(process.cwd(), path.join(dir, f)), rule: 'doc-orphan-png', severity: 'warn', message: 'どの文書からも参照されていない PNG'});
     }
     if (mapMode) console.log(formatMap(mapRows));
-    for (const f of findings) say(`   ${f.severity === 'error' ? '✗' : f.severity === 'warn' ? '⚠' : 'ℹ'} ${f.file}${f.line ? `:${f.line}` : ''} [${f.rule}] ${f.message}`);
+    const {fix, note, accepted} = groupFindings(findings.filter((f): f is CheckRuleFinding => f.severity !== 'error'));
+    const location = (f: CheckFinding) => `${f.file}${f.line === undefined ? '' : `:${f.line}`} `;
+    const detail = (f: CheckFinding) => `${location(f)}[${f.rule}] ${f.message}`;
+    for (const f of findings) if (f.severity === 'error') say(`   ✗ ${detail(f)}`);
+    for (const f of fix) say(`   ⚠ ${detail(f)}`);
+    for (const f of note) say(`   ℹ ${detail(f)}`);
+    if (verbose) for (const f of accepted) sayAccepted(f, location(f));
   }
 
   // ---- per-diagram checks -----------------------------------------------------------------------
@@ -449,11 +471,19 @@ try {
     }
     // --forbid-draft (a publishing job): a figure still marked as a draft is a warning (an accepted one stays info)
     const shown = verdict.findings
-      .map(f => forbidDraft && f.rule === 'draft-status' && !f.message.includes('（許容:') ? {...f, severity: 'warn' as const, message: `${f.message}（--forbid-draft）`} : f)
-      .map(f => add({file: src, rule: f.rule, severity: f.severity, message: f.message, ...(f.data ? {data: f.data} : {}), ...issueLocation(src, f, resolveSource)}));
-    const w = shown.filter(f => f.severity === 'warn').length;
-    say(`${w ? '△' : '✓'} ${src}${w ? `（警告 ${w}）` : ''}`);
-    for (const f of shown.filter(f => verbose || f.severity === 'warn')) say(`   ${f.severity === 'warn' ? '⚠' : 'ℹ'} ${textLocation(f)}[${f.rule}] ${f.message}${f.severity === 'warn' && acceptHint(f.rule) ? `\n       → ${acceptHint(f.rule)}` : ''}`);
+      .map(f => forbidDraft && f.rule === 'draft-status' && !f.accepted ? {...f, severity: 'warn' as const, message: `${f.message}（--forbid-draft）`} : f)
+      .map(f => add({file: src, rule: f.rule, severity: f.severity, message: f.message, accepted: f.accepted, ...(f.data ? {data: f.data} : {}), ...issueLocation(src, f, resolveSource)}));
+    const {fix, note, accepted} = groupFindings(shown);
+    const counts = [fix.length && `警告 ${fix.length}`, accepted.length && `受け入れ済み ${accepted.length}`].filter(Boolean).join('、');
+    say(`${fix.length ? '△' : '✓'} ${src}${counts ? `（${counts}）` : ''}`);
+    for (const f of fix) {
+      const hint = acceptHint(f.rule);
+      say(`   ⚠ ${textLocation(f)}[${f.rule}] ${f.message}${hint ? `\n       → ${hint}` : ''}`);
+    }
+    if (verbose) {
+      for (const f of note) say(`   ℹ ${textLocation(f)}[${f.rule}] ${f.message}`);
+      for (const f of accepted) sayAccepted(f);
+    }
   };
   const runOne = async (src: string) => {
     try { await checkOne(src); }
@@ -503,11 +533,13 @@ if (format === 'sarif') {
       tool: {driver: {name: 'svg-diagram check', rules: ruleIds.map(id => ({id, shortDescription: {text: docs[id] ?? id}}))}},
       results: findings.map(f => {
         const message = f.location ? `${f.file}: ${f.message}` : f.message;
+        const baseline = baselineFingerprints.get(f);
         return {
           ruleId: f.rule, level: f.severity === 'error' ? 'error' : f.severity === 'warn' ? 'warning' : 'note', message: {text: message},
           locations: [{physicalLocation: physicalLocation(f.location ?? f)}],
           ...(f.related ? {relatedLocations: f.related.map((loc, i) => ({id: i + 1, physicalLocation: physicalLocation(loc)}))} : {}),
-          partialFingerprints: {'svg-diagram/v1': baselineFingerprints.get(f) ?? fingerprint(f)},
+          partialFingerprints: {'svg-diagram/v1': baseline ?? fingerprint(f)},
+          ...(f.accepted === undefined ? {} : {suppressions: [{kind: baseline === undefined ? 'inSource' : 'external', justification: f.accepted}]}),
         };
       }),
     }],

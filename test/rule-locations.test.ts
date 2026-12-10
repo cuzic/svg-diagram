@@ -44,7 +44,7 @@ test('check findings keep their messages and severities without capture', async 
     row([box({title: 'A', size: 24}), box({title: 'B'})]));
   const {verdict} = await checkDiagram(d);
   const expected = [
-    {rule: 'box-size-ignored', severity: 'info', message: "box({size}) は効果がない(1 個の箱)。大きい文字は役割を使う: stat() / stat({size: 'display'})・caption({role: 'display'})・banner({headlineRole})・bars / plane({labelRole})。次の版で throw する（許容: 既存の設定）"},
+    {rule: 'box-size-ignored', severity: 'info', message: "box({size}) は効果がない(1 個の箱)。大きい文字は役割を使う: stat() / stat({size: 'display'})・caption({role: 'display'})・banner({headlineRole})・bars / plane({labelRole})。次の版で throw する（許容: 既存の設定）", accepted: '既存の設定'},
     {rule: 'cjk-line-long', severity: 'warn', message: '見出しの 1 行が全角 48 字ぶんで、40 字の目安（title。本文幅 600px に収まる字数）を超える: 「見出し見出し見出し見出し見出し見…」。短くするか、改行して分ける'},
   ];
   for (const finding of expected) assert.deepEqual(verdict.findings.find(f => f.rule === finding.rule), finding);

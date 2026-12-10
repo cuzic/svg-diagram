@@ -8,7 +8,13 @@ export type Severity = 'warn' | 'info';
 /** One rule result (rules.ts). `rule` is a key of RULE_DOCS. */
 /** What a machine reads about a finding (`check --format json`): the measured number against the threshold it was judged by, and how to fix it. */
 export interface FindingData {band?: string; measured: number; threshold: number; fix?: string}
-export interface Finding extends Issue {rule: string; severity: Severity; data?: FindingData}
+export interface Finding extends Issue {
+  rule: string;
+  severity: Severity;
+  data?: FindingData;
+  /** Reason the finding was accepted. */
+  accepted?: string;
+}
 /** What the lint rules read: the diagram's bands plus (optionally) layout results. */
 export interface LintTarget extends DiagramData {
   laidOut?: LaidOutBand[];
