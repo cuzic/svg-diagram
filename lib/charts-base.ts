@@ -1,6 +1,7 @@
 // The shared ground of the consulting-style charts (waterfall, radar, heatmap, stacked bars / mekko, treemap, sankey, tornado):
 // a small canvas that collects what a chart draws (rects, paths, texts), remembers where every label is, and finds a free spot for
 // a label — so that each chart only says WHAT goes WHERE and verify.ts can check the result the same way for all of them.
+import type {LayoutWorkBudget} from './layout-work-budget.ts';
 import {LEGEND, partStep} from './parts.ts';
 import {must} from './must.ts';
 import {segHitsRect} from './bars.ts';
@@ -59,7 +60,7 @@ export interface LaidOutChartPart {
 /** What every chart's layout is given: the band's room, its text size and the measurer. */
 /** `wrap`: the diagram's wrap mode (diagram({wrap})), for the labels Canvas.wrap breaks. */
 /** `geom`: what the fixed pixel sizes of a kind (box heights, offsets) are multiplied by: a canvas's font scale (lib/layout-handlers.ts), else 1, so a chart off a canvas is laid out as before. */
-export interface ChartGeom {x: number; y: number; w: number; height?: number; size: number; geom?: number; widthOf: WidthOf; wrap: WrapMode}
+export interface ChartGeom {budget?: LayoutWorkBudget | undefined; x: number; y: number; w: number; height?: number; size: number; geom?: number; widthOf: WidthOf; wrap: WrapMode}
 
 export const overlaps = (a: Rect, b: Rect): boolean => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.5 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.5;
 

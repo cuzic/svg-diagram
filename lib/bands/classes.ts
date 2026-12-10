@@ -20,9 +20,9 @@ const definition = {
   measure(data, {atoms, roles}) {
     for (const [text, size, weight, font] of classesTexts(data, roles)) atoms(text, size, weight, font);
   },
-  layout(data, {x, y, w, widthOf, roles, wrap, keepWords = false, space}) {
+  layout(data, {x, y, w, widthOf, roles, wrap, keepWords = false, space, budget}) {
     const scope = scopeOf(data);
-    const placed = layoutClassesBand(data, x, snapGrid(y), w, widthOf, roles, {wrap, keepWords, space});
+    const placed = layoutClassesBand(data, x, snapGrid(y), w, widthOf, roles, {wrap, keepWords, space, budget});
     const laid = scope ? {...placed, scope} : placed;
     return {laid, h: laid.h, anchors: laid.anchors};
   },

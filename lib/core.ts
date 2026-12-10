@@ -11,6 +11,7 @@ import {analyzeDocumentFit} from './fit.ts';
 import type {layoutBoxLike} from './layout-box-like.ts';
 import type {fitLineScale} from './layout-cause-fit.ts';
 import {createLayoutWith} from './layout-core.ts';
+import type {LayoutWork} from './layout-work-budget.ts';
 import {layoutFitted} from './layout-fit-width.ts';
 import {basicExtentOf, figureMetricsForExtent, layoutFinding, unionOf} from './figure-metrics.ts';
 import {addScoped, emptyScopes} from './scope-table.ts';
@@ -103,7 +104,7 @@ function size(name: string, value: number, min: number): number {
 const keyOf = (text: string, size: number, weight: number, font: string): string => JSON.stringify([text, size, weight, font]);
 
 /** @internal Shared layout and SVG emission for selective output formats. */
-export async function prepareBands(bands: readonly DefinedBand[], opts: PreparationOptions) {
+export async function prepareBands(bands: readonly DefinedBand[], opts: PreparationOptions, work?: LayoutWork) {
   const canvas = opts.canvas === undefined ? undefined : {...SLIDE_CANVAS, ...opts.canvas};
   const {slide, fill, fitter, spotlighter} = opts;
   if (opts.spotlight !== undefined && !spotlighter) {
@@ -266,7 +267,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
       if (def.internal) return def.layout;
       const place = def.layout;
       return (_band, ctx, x, w) => {
-        const {laid, h, anchors} = place(input, {x, y: ctx.y, w, widthOf: ctx.widthOf, roles: ctx.roles, theme, tones: ctx.tones, wrap: ctx.wrap, keepWords: ctx.keepWords, space: ctx.space, today, canvas, geometryScale});
+        const {laid, h, anchors} = place(input, {x, y: ctx.y, w, widthOf: ctx.widthOf, roles: ctx.roles, theme, tones: ctx.tones, wrap: ctx.wrap, keepWords: ctx.keepWords, space: ctx.space, budget: ctx.routing.work, today, canvas, geometryScale});
         const scope = scopeOf(input);
         if ('id' in input && input.id) ctx.register(input.id, laid, 'each band needs a unique id');
         for (const anchor of anchors ?? []) {
@@ -309,7 +310,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     const widthOf: WidthOf = (text, size, weight, font) =>
       must(measured.get(keyOf(text, size, weight, font))?.w, `renderBands: width was not measured for "${text}"`);
     const spacing = canvas || slide ? {pad: Math.round(pad * scale), gap: Math.round(gap * scale)} : {pad, gap};
-    return () => layout({...data, ...spacing}, roles, widthOf, opts.maxHeight);
+    return () => layout({...data, ...spacing}, roles, widthOf, opts.maxHeight, work);
   }
   const fontScale = fill && slide && fitter
     ? await fitter.fontScale(slide.maxHeight, largestFillText, async s => {
@@ -433,8 +434,8 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
 }
 
 /** Render a vertical stack of bands whose definitions are carried by their values. */
-export async function renderBands(bands: readonly DefinedBand[], opts: Options) {
-  const {placed, verdict, emit, fit, fontScale} = await prepareBands(bands, opts);
+export async function renderBands(bands: readonly DefinedBand[], opts: Options, work?: LayoutWork) {
+  const {placed, verdict, emit, fit, fontScale} = await prepareBands(bands, opts, work);
   const svg = emit(placed);
   return {svg, width: placed.width, height: placed.canvasHeight, xml: xmlProblems(svg), verdict, fit, fontScale, laidOut: placed};
 }

@@ -35,6 +35,7 @@ import type {DiagramData, Roles, WidthOf, Rect, WrapMode} from './types/core.ts'
 import type {LaidOutDiagram, LaidOutBand, Band} from './types/index.ts';
 import type {CaptionBand, BoxBand, BannerBand, BoxChrome} from './types/text-bands.ts';
 import {toneEnv} from './tokens.ts';
+import {LAYOUT_PART_WORK, LayoutBudgetReached, type LayoutWork} from './layout-work-budget.ts';
 
 
 type LayoutResult = Omit<LaidOutDiagram, 'inventory'>;
@@ -56,18 +57,22 @@ export interface LayoutServices {
 
 /** Pass 2, synchronous: lay the diagram out with the widths already measured. */
 export function createLayoutWith(services: LayoutServices) {
-  return function layoutWith(data: DiagramData, roles: Roles, widthOf: WidthOf, maxHeight?: number): LaidOutDiagram {
-    const routing: LayoutCtx['routing'] = {};
+  return function layoutWith(data: DiagramData, roles: Roles, widthOf: WidthOf, maxHeight?: number, work?: LayoutWork): LaidOutDiagram {
+    const routing: LayoutCtx['routing'] = {work};
+    work?.beginFigure(0);
     const lay = (mode: WrapMode): LayoutResult => {
       const place = (lines?: LayoutCtx['lines']) => layoutBands(services, data, roles, widthOf, mode, routing, lines);
-      return services.fitLineScale?.(data, place, maxHeight) ?? place();
+      return services.fitLineScale?.(data, place, maxHeight, work) ?? place();
     };
     const setting = data.wrap ?? 'phrase';
     let out: LayoutResult;
     if (setting === 'bunsetsu-soft') {
       // A figure that does not fit with bunsetsu wrapping is retried with phrase wrapping.
       // A real mistake of the author (a bad id ...) fails again in the second layout, with its own message.
-      try { out = lay('bunsetsu'); } catch { out = {...lay('phrase'), wrapFellBack: true}; }
+      try { out = lay('bunsetsu'); } catch (e) {
+        if (e instanceof LayoutBudgetReached) throw e;
+        out = {...lay('phrase'), wrapFellBack: true};
+      }
     } else out = lay(setting);
     // Inventory errors propagate after layout has selected its final geometry.
     return {...out, inventory: services.buildInventory(out.laidOut, out.connects, widthOf, roles.connectLabel)};
@@ -87,8 +92,10 @@ function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, wid
   // One between two bands that follow each other (bottom side -> top side) widens the space after the first band (ADR 0069 D1).
   // The room a label needs is labelRoom() (lib/connect-rules.ts), what the checks measure too.
   const labelled: ConnectBand[] = [];
+  let bandCount = 0;
   const collectConnects = (bs: Band[]): void => {
     for (const b of bs) {
+      bandCount++;
       // Report missing layout definitions before walking the legacy child table.
       // ADR 0080 D4: U1a-2 replaces this guard by walking children through the band definition.
       if (!hasChildrenHandler(b)) atBand(b, () => resolve(b));
@@ -97,6 +104,8 @@ function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, wid
     }
   };
   collectConnects(d.bands);
+  const budget = routing.work;
+  budget?.beginPass(bandCount);
   const gaps = labelled.length ? services.connectorGaps?.(services, d.bands, labelled, contentWidth, d.gap, roles, widthOf) : undefined;
 
   // ---- pass 2: layout top-to-bottom ----
@@ -141,6 +150,10 @@ function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, wid
     areasGapFor: (band, width) => gaps?.areasGapFor(band, width) ?? {gap: band.gap, rowGap: band.rowGap},
     stack: (bands, padX, cw) => {
       for (const band of bands) atBand(band, () => {
+        if (budget) {
+          budget.beginBand();
+          budget.add(LAYOUT_PART_WORK);
+        }
         const start = laidOut.length;
         resolve(band)(band as never, ctx, padX, cw);
         // resolveConnect spreads the input band, keeping its own SOURCE for immediate and deferred connections.

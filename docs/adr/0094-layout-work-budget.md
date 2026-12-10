@@ -1,6 +1,6 @@
 # ADR 0094: 描画 1 回の作業量に上限を設ける(原因ツリーの探索と配置し直し)
 
-- 状態: 決定(2026-12-07。2026-12-08 に追記 A1(上限の作り直しと、重い図の簡易の描画の拡張。オーナーの決定。レビュー `0094-a1-opus-review-round1.md`・`round2.md`・`round3.md` を反映。第 4 巡で収束。A1-7 は `round5.md`・`round6.md` で収束)。2026-12-10 に追記 A2(時間の上限を 20 秒にする。決定)。方針はオーナーの決定。Opus のレビューは第 5 巡で収束。最初の案「順序探索の候補では D12/D13 を省く」と、途中で打ち切る第 2 版は取り下げた。実装は未着手)
+- 状態: 実装中(2026-12-08。U1 は PR #562。追記 A1 はオーナー決定、Opus レビュー第 4 巡で収束。A1-7 は第 6 巡で収束。追記 A1 の計数・簡易描画・要求全体の上限と A1-7 のデッキの予備を同 PR で実装し、Node で暫定値を較正。追記 A2 は 2026-12-10 に決定。workerd の検証は同 PR のレビューで行う)
 - 日付: 2026-12-07
 - 基点: `origin/main`(b3351ee6。PR #552・#558・#559 を含む)
 - レビュー: `0094-opus-review-round1.md`(取り下げた最初の案へのもの。測定の事実は背景に使った)、`0094-opus-review-round2.md`(途中で打ち切る版へのもの。M1〜M4 はこの版の D1〜D4 で解いた)、`0094-opus-review-round3.md`(M1〜M3 は D1・D4・D6 で解いた)、`0094-opus-review-round4.md`(M1・M2 は D3・D6 で解いた)、`0094-opus-review-round5.md`(収束。Minor と nit は反映した)
@@ -57,8 +57,9 @@ MCP のサーバー(Cloudflare Workers、要求ごとの CPU 時間の上限 5 �
 - 無駄な作業を減らすため、合図を別の結果に変える次の `catch` では、合図を投げ直す。U1 で、合図が通る道の `catch` をコードから全部数え、この一覧を直す。
   - `fitLineScale` の「配置し直しが例外を投げたら前の図」(`lib/layout-cause-fit.ts`)
   - bunsetsu-soft の再試行(`lib/layout-core.ts`)
-  - `renderEdgeResult` の「描けない」(`lib/spec-edge-core.ts`)
-  - `planFigureEdge`・`planSelectedFigureEdge` の issues
+  - `drawEdgeResult` の「描けない」(`lib/spec-edge-core.ts`)
+  - `planFigureWithWork`・`planSelectedFigureWithWork` の issues
+  - `atBand`(`lib/source-ref.ts`)は場所を付けた同じ例外を投げ直す。単体の入口の `withEdgeBudget` とデッキの枚のループは、上限超過を見て簡易の描画に切り替える。
 - 上限を超えなかった要求は、今と同じ道を通っただけなので、SVG・PPTX・所見がバイト単位で今と同じになる。
 - 途中で打ち切った状態は使わない。そのため、どのループをどこで打ち切るか、帯・配置し直しにどう配るかを決める必要が無い(第 2 巡の M1・M3)。
 - 計数器・使い回し(#559)・ほかの状態は要求の中だけにあり、要求をまたがない。同じ Worker の isolate で続けて描いても、同じ入力からは同じ図になる。
@@ -83,7 +84,8 @@ MCP のサーバー(Cloudflare Workers、要求ごとの CPU 時間の上限 5 �
 - どれを簡易の描画で切るかは、U1 で費用を測って見直してよい。ただし、上の「する」を切るのは、正しさに関わらないと示せたときだけにする。
 - 簡易の描画には計数器を掛けない。重さは、要求の大きさ(MCP の予算: 節の数・デッキの枚数)と、上の表の試行の数で決まる。U1 で、受け付ける大きさの範囲での最大を測る(D4・D6)。
 - 簡易の描画にした図は、info `layout-budget-reached` を出す。メッセージは「重い図なので、交差の少ない並びを探さずに描いた。図を分けると探せる」。info なので、デッキの「problem があれば断る」には当たらない。
-- PPTX とデッキの結果は、所見を返さないので、結果の警告(warnings)に同じ文と、簡易の描画にした枚の番号を入れる。MCP の利用者が、デッキが簡易になったことを分かるようにする。単体の図の PPTX の結果(`PptxEdgeResult`、`lib/pptx-edge-core.ts`)には警告の欄が無いので、足す。これは `svg-diagram/pptx/edge` と `svg-diagram/pptx/selective/edge` の公開の型の変更で、MCP は U2 でこれを読む。
+- 単体の `planFigureEdge` と `planSelectedFigureEdge` は、簡易の描画で作った計画の `findings` に同じ文を `[layout-budget-reached] …` の形で足す。
+- PPTX とデッキの出力結果は、所見を返さないので、結果の警告(warnings)に同じ文と、簡易の描画にした枚の番号を入れる。MCP の利用者が、デッキが簡易になったことを分かるようにする。単体の図の PPTX の結果(`PptxEdgeResult`、`lib/pptx-edge-core.ts`)には警告の欄が無いので、足す。これは `svg-diagram/pptx/edge` と `svg-diagram/pptx/selective/edge` の公開の型の変更で、MCP は U2 でこれを読む。
 
 ### D3: 上限を渡すのは edge の入口だけ。既定は上限なし
 
@@ -230,7 +232,7 @@ MCP のサーバー(Cloudflare Workers、要求ごとの CPU 時間の上限 5 �
 
 ## 追記 A2(2026-12-10): 時間の上限を 3.5 秒から 20 秒にする(`cpu_ms` を 30 秒に戻す前提)
 
-- 状態: 決定(Accepted、2026-12-10。方向はオーナーの決定「30 秒に上げる方向で検討」。A2-4 の 1・2 はオーナーの決定、3 は U1 の測定の後に伺う。レビューは第 4 巡で収束。MCP の設定の変更とデプロイはオーナーが行う)
+- 状態: 実装中(PR #562。Node で定数を較正し、workerd での検証はレビューで行う)。決定(Accepted、2026-12-10。方向はオーナーの決定「30 秒に上げる方向で検討」。A2-4 の 1・2 はオーナーの決定、3 は U1 の測定の後に伺う。レビューは第 4 巡で収束。MCP の設定の変更とデプロイはオーナーが行う)
 - レビュー: `0094-a2-opus-review-round1.md`、`round2.md`、`round3.md`、`round4.md`
 
 ### 分かったこと(Cloudflare の公式の資料、2026-12-10 に確認)

@@ -193,6 +193,10 @@ Edge で選択した JSON spec 部品から PowerPoint を作るには、`svg-di
 
 Edge で選択した部品を描画して文字を輪郭化するには、`svg-diagram/spec/selective/edge` の `renderSpecEdge(spec, engine, {parts})` を使います。`engine` は `spec/edge` と同じ `TextEngine` です。必要に応じて `captions`、`autoLegend`、`maxHeight` も渡せます。日本語の説明文を付ける場合は spec の `desc` に記述します。Node.js と Edge の選択入口は、帯の検査に加えて、縦長の図や文字量などの文書全体の所見も返します。ブラウザ向けの `svg-diagram/spec/selective` の `renderSpec` は既定では帯の検査だけを返します。文書全体の所見（文節の途中での折り返し、用語、縦長の図など）も欲しい場合は、同じ入口の `specFindings()` を展開して渡します（`renderSpec(spec, {parts, measure, ...specFindings()})`）。渡さなければ、その分はブラウザ向けの束に入りません。
 
+Edge の SVG・PPTX・デッキの結果には作業量 `work: {total, heavy}` が付きます。作業量の上限で拒否した場合は、その issue にも同じ値が付きます。`heavy` は `total` が `EDGE_HEAVY_UNITS` を超えたときに真です。両方の公開定数 `EDGE_HEAVY_UNITS` と `EDGE_TIME_LIMIT_MS`（20,000 ms）は `svg-diagram/spec/edge` から import できます。
+
+検証済みのデッキの図を SVG として描くには、`svg-diagram/spec/edge` の `renderDeckSpecEdge(deck.slides, engine)` を使います。全スライドで作業量の上限を共有し、`slides` に元の順序で図の結果（図のない枚は `null`）を返します。作業量で拒否した場合は `issues` とデッキ全体の `work` が付き、`slides` は空になります。
+
 Node.js では `svg-diagram/spec/selective/node` の `renderSpec(spec, {parts, fonts})` を使えます。`fonts` は従来の `render` 入口と同じフォントファイル指定です。この入口は HarfBuzz のフォント測定を使います。文字測定だけなら `svg-diagram/measure/node` の `fontMeasurer(fonts)`、SVG を PNG に変換する場合は `svg-diagram/png` の `svgToPng(svg, options)` を使います。ZIP だけを作るには `svg-diagram/zip` の `zipEntries(entries)` を使えます。
 
 CLI では `svg-diagram spec 比較.json --part table > 比較.svg` で描画できます。複数の部品を許可する場合は `--part` を繰り返します。名前は `spec/parts` の公開名です。SVG は標準出力、検査結果は標準エラーに出ます。
@@ -1533,6 +1537,8 @@ versus(
 | `slide-canvas-overflow`（warn） | 内容の高さが `height`（720px）を超える。行・文字を減らすか、図を分ける |
 
 Node・Edge で単体の JSON spec を描くとき、canvas の原因ツリーが出力の高さ上限を超える場合は、上の帯から線の倍率を外して上限に収まる最初の配置を採る。倍率を外すと `cause-line-scale-dropped` が出る。
+
+Edge では、原因ツリー・なぜなぜ分析の探索が要求ごとの作業量の上限を超えると、並びや経路の改善を省いた簡易描画で描き直す。SVG は `layout-budget-reached` の情報を返す。`planFigureEdge` と `planSelectedFigureEdge` は `findings` に `[layout-budget-reached]` の所見を返し、PPTX とデッキは `warnings` に簡易描画した枚の番号を返す。デッキは全体で 1 つの上限を使い、後続の枚の図（列の図を含む）の必須作業を予備に取る。探索を打ち切った枚から簡易描画になる。通常描画と簡易描画を合わせた作業量が要求全体の上限を超えると、図やデッキ全体の描画を断り、理由を `issues` に返す。デッキの断りは「デッキが重すぎて、時間内に描けない。デッキを分ける」。
 
 `slide`（Slidev のスライドの空き寸法を実測して、`<img>` の枠に合わせる）とは別の用途で、**同時には使えない**（`slide` / `fill` と併用すると throw）。`slide` は「本文のあるスライドの中の図」、`canvas` は「図がスライド 1 枚そのもの」。`canvas` の図は表示倍率が 1 なので、`slide` 向けの縮小警告（`on-slide text is ~Npx`）は出さず、`doc-width` も見ない。例: `examples/slide-canvas.ts`。
 

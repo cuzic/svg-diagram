@@ -232,6 +232,7 @@ const OUTSIDE_FIGURE = {
   'doc-png-no-source': DOC_LOCATION,
   'doc-orphan-png': DOC_LOCATION,
   'doc-svg-no-source': DOC_LOCATION,
+  'layout-budget-reached': 'Edge の描画要求全体の所見。edge-work-budget.test.ts で path を検査する',
   'doc-orphan-svg': DOC_LOCATION,
 } satisfies Partial<Record<RuleId, string>>;
 
@@ -338,6 +339,7 @@ const EXPECTED_SCOPE = {
   'forest-weight-partial': 'band',
   'auto-fit-applied': 'band',
   'cause-line-scale-dropped': 'band-grouped',
+  'layout-budget-reached': 'diagram',
   'density-compact-restored': 'band-grouped',
   'density': 'diagram',
   'concentric-label-crossing': 'band',

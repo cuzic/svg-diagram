@@ -11,6 +11,7 @@ import type {Config} from './types/project.ts';
 import type {Band} from './types/index.ts';
 import {must} from './must.ts';
 import {prepareBands, renderBands, type BatchMeasurement} from './core.ts';
+import type {LayoutWork} from './layout-work-budget.ts';
 import {LEGEND_EN, MAX_EMOJI, MAX_TOTAL_TEXT, PART_EN, SpecError, withoutSchemaField} from './spec-kit.ts';
 import type {Json, JsonSchema, PartDef, SpecIssue} from './spec-kit.ts';
 import {capped, checkAnchors, countEmoji, totalText, validateAgainst} from './spec-validation.ts';
@@ -145,7 +146,7 @@ export function specFindings(terms?: SpecProject['terms']): Pick<RenderOptions, 
 function prepareSpecRender(input: unknown, options: PrepareOptions, findings?: ReturnType<typeof specFindings>) {
   const {doc, bands, drawOptions} = prepareSpec(input, options);
   addLegend(bands, doc, options);
-  return (measure: RenderOptions['measure'], maxHeight?: number) => renderBands(bands, {...drawOptions, ...findings, measure, maxHeight});
+  return (measure: RenderOptions['measure'], maxHeight?: number, work?: LayoutWork) => renderBands(bands, {...drawOptions, ...findings, measure, maxHeight}, work);
 }
 
 /** @internal Include document diagnostics in the Node and Edge spec results. */
@@ -162,12 +163,12 @@ export function prepareSpecLayout(input: unknown, options: PrepareOptions & {pro
   // a layout the deck widened is not "wider than the text column" (doc-width): the slide has the room
   const maxWidth = wideWidth === undefined ? options.project?.maxWidth : Math.max(wideWidth, options.project?.maxWidth ?? 0);
   addLegend(bands, doc, options, options.project);
-  return async (measurement: RenderOptions['measure'] | BatchMeasurement, maxHeight?: number) => {
+  return async (measurement: RenderOptions['measure'] | BatchMeasurement, maxHeight?: number, work?: LayoutWork) => {
     const prepared = await prepareBands(bands, {
       ...drawOptions, wrap, keepWords, tones, maxWidth, maxHeight, accept, legend: doc.legend ?? options.project?.legend,
       ...specFindings(terms),
       ...(typeof measurement === 'function' ? {measure: measurement} : measurement),
-    });
+    }, work);
     const {emit} = prepared;
     return {...prepared, emit(figure: typeof prepared.placed, noRecolor?: boolean) {
       const titled = {...figure, title: oneLine(figure.title)};

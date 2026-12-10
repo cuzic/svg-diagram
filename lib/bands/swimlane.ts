@@ -69,7 +69,7 @@ const autoDefinition = {
 /** A `cols: 'auto'` figure: the auto engine lays it out, and the placed figure (`type: 'bpmn'`) is appended like a band the public layout shape placed. The duplicate-anchor message is the authored one: the branch cannot see core's `authored`. */
 function layoutSwimlaneAutoBand(band: SwimlaneAutoBand, ctx: LayoutCtx, x: number, w: number): void {
   const placed = (band.dir === 'v' ? layoutSwimlaneAutoVertical : layoutSwimlaneAuto)(
-    band, x, ctx.originOf(band, ctx.y), w, ctx.widthOf, ctx.roles, {wrap: ctx.wrap, keepWords: ctx.keepWords, space: ctx.space});
+    band, x, ctx.originOf(band, ctx.y), w, ctx.widthOf, ctx.roles, {wrap: ctx.wrap, keepWords: ctx.keepWords, space: ctx.space, budget: ctx.routing.work});
   appendPlacedBand(band, placed, ctx, 'each band needs a unique id', 'a figure item takes an id that another anchor already has');
 }
 

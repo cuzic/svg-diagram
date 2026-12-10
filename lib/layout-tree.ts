@@ -48,7 +48,8 @@ function snapBandNodes(placed: LaidOutTree, band: TreeBand, ctx: LayoutCtx): voi
   });
 }
 export function layoutTree(band: TreeBand, ctx: LayoutCtx, padX: number, cw: number): void {
-  const placed = layoutTreeBand(band, padX, ctx.originOf(band, ctx.y), cw, ctx.widthOf, ctx.roles, ctx,
+  const {wrap, keepWords, space, routing} = ctx;
+  const placed = layoutTreeBand(band, padX, ctx.originOf(band, ctx.y), cw, ctx.widthOf, ctx.roles, {wrap, keepWords, space, budget: routing.work},
     ctx.d.canvas?.height ?? ctx.d.maxDisplayHeight, (b, bw) => measureBandHeight(ctx, b, bw));
   snapBandNodes(placed, band, ctx);
   appendPlacedBand(band, placed, ctx, 'a tree takes an id that another anchor already has', 'a tree node takes an id that another anchor already has');

@@ -113,7 +113,7 @@ function layoutSwimlaneAutoAt(band: SwimlaneAutoBand, x: number, y: number, w: n
   const lay = layoutLayered(
     band.nodes.map(n => ({id: n.id, size: {w: must(meas.get(n.id)).w, h: must(meas.get(n.id)).h}})),
     band.flows.map(f => ({from: f.from, to: f.to})),
-    {start: band.nodes.filter(n => kindOf.get(n.id) === 'start').map(n => n.id), tighten: false}, // the column is the layer: a node moving would move the whole figure
+    {budget: env.budget, start: band.nodes.filter(n => kindOf.get(n.id) === 'start').map(n => n.id), tighten: false}, // the column is the layer: a node moving would move the whole figure
   );
   const nLayers = Math.max(...[...lay.layers.values()]) + 1;
   const colW = Array.from({length: nLayers}, () => 0);
