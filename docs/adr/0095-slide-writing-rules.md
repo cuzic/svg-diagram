@@ -1,6 +1,6 @@
 # ADR 0095: 資料の作法を、デッキ・図・文章・表の検査とスキルの手順に取り込む
 
-- 状態: 提案・第 3 版(2026-12-10)。オーナーの決定 O1〜O10 を反映した。Opus のレビュー第 1 巡(`0095-opus-review-round1.md`)・第 2 巡(`0095-opus-review-round2.md`)を反映した(対応は末尾の表)。実装は未着手
+- 状態: 決定・第 4 版(2026-12-10)。オーナーの決定 O1〜O10 を反映した。Opus のレビューは第 3 巡で収束した(`0095-opus-review-round1.md`・`round2.md`・`round3.md`。第 3 巡の Minor と nit も反映した。対応は末尾の表)。実装は未着手
 - 日付: 2026-12-10
 - 基点: `origin/main`(d55fb852)
 - 関連:
@@ -84,20 +84,25 @@ svg-diagram には次の検査がすでにある。
   - 新しい規則は `info` か `warn` で、描けない(`problem`)ものは無い。
   - `accept` した指摘は、今のとおり info に下げて理由を添える。消さない。
   - MCP(`render_diagram`・`check_diagram`・`render_deck`)の結果の本文は、指摘を「直すもの(warn)」「参考(受け入れていない info)」「受け入れ済み」の 3 つに分けて書く。受け入れ済みは件数と規則 id だけにする。LLM が受け入れ済みの指摘を直す対象と読まないためである。CLI の `check` の出力も同じ分け方にする。
+  - 分けるために、`Finding` に `accepted?: string`(受け入れの理由)を足し、`applyFindingAcceptance` が設定する。今の `check-diagram.ts:452` のように文言の「(許容:」を文字列で探す判定は、この欄に置き換える。
+  - `check --baseline` で info になった指摘(記録済みの警告)も「受け入れ済み」に入れる。
 - C2. 規則の範囲は、コードにある区別で書く。「デッキ」は 3 つの道の JSON のデッキ、「canvas の図」は spec に `canvas` がある図、「図」はそれ以外も含む全部である。`Medium`(`slide` / `doc`)は古い `day:` の図かどうかの区別なので、範囲には使わない。
 - C3. 図の規則は `RULE_DOCS` に足す。デッキの規則は C5 の `DECK_RULE_DOCS` に足す。どちらもスキルの文書(`skills/svg-diagram/`)に載せる。
 - C4. 新しい図の規則は、文字と部品の種類だけで決まり、配置の幅に依らない。デッキの `fill` は、幅を変えて増えた規則 id で探索を止めるので(`lib/deck-layout.ts:412`・`:424`)、幅で出たり消えたりする規則を足すと、図の大きさの選び方が変わるためである。
 - C5. **デッキの規則の器**。
   - デッキの検査は 1 つの純粋な関数 `deckFindings(deck, figures)` にする(`lib/deck-rules.ts`)。返す形は `{rule, severity, path, message}`。
-  - `figures` はスライドごとの図の要約の配列で、段組みは列ごとに持つ: `{kinds: string[]; texts: string[]; items?: number}`。`kinds` は帯の種類、`texts` は読まれる文字、`items` は図がただ 1 つの `steps`・`chevron`・`pyramid` のときの項目数。
-  - 要約は、描いた後の図(`LaidOutDiagram`)から 1 つの関数 `figureDigest(laidOut)` で取る。描いた図から取るので、`figure` が `.ts` のパスでも、種類と文字が分かる。
-  - 3 つの道は、図を描いた後に `deckFindings` を 1 回だけ呼ぶ。Node の CLI は `⚠ [rule] path: message` で出す。Worker は `DeckEdgeResult` に `findings` と `outline`(D1)を足す(`warnings` はそのまま残す)。present は `warnings` に `[rule] ` を前置きして足す。Worker の道では、MCP が図ごとに呼ぶ `renderSpecEdge` の結果から要約を作って渡す。
+  - `figures` はスライドごとの図の要約の配列で、段組みは列ごとに持つ: `{kinds: string[]; texts: string[]; items?: number}`。`kinds` は spec の部品の名前(`bars`・`stackedBars`・`steps` など。D2・D7 が使う語彙)、`texts` は読まれる文字、`items` は図がただ 1 つの `steps`・`chevron`・`pyramid` のときの項目数。
+  - 要約は、描いた後の図(`LaidOutDiagram`)から 1 つの関数 `figureDigest(laidOut)` で取る。描いた図から取るので、`figure` が `.ts` のパスでも、文字が分かる。
+  - 描いた図の帯の種類(`chart` など)は、spec の部品の名前と語彙が違う。そこで、spec から作った帯に元の部品の名前(`part?: string`)を残す。DSL の図の帯には、帯の種類から部品の名前への対応表を使い、対応の無い帯は `kinds` に入れない(その図は D2・D7 で判定しない)。
+  - 3 つの道は、図を描いた後に `deckFindings` を 1 回だけ呼ぶ。Node の CLI は `⚠ [rule] path: message` で出す。Worker は `DeckEdgeResult` に `findings` と `outline`(D1)を足す(`warnings` はそのまま残す)。present は `warnings` に `[rule] ` を前置きして足す。
+  - Worker の道では、MCP が呼ぶ `renderSpecEdge` の結果は描いた図を返さない。描いた図を持つのはデッキの core の中の `planFigureEdge`(`lib/pptx-edge.ts:37-41`)なので、要約を `FigurePlan` に足し、`deckAcceptFor` と `deckFindings` も core の中(`renderDeckPptxEdgeWith`)で通す。
   - 規則 id と説明は `DECK_RULE_DOCS` に置く。`RULE_LOCATION` には混ぜない。
 - C6. **`accept` の口**(O3・O9)。
   - 図の JSON spec の最上位に `accept: {規則id: 理由}` を足す。CLI では設定ファイルの `accept` と合わせる(同じ id は spec が勝つ。今の `lib/config.ts:94` と同じ)。
-  - デッキの最上位に `accept` を足す。デッキの規則と、デッキの中の全部の図の規則に効く。関数 `deckAcceptFor(deck)` が、各図の spec の `accept` にデッキの `accept` を合わせる(図の側が勝つ)。3 つの道と MCP は、図を検査する前にこれを通す。Worker の道では、MCP が `renderSpecEdge` を呼ぶ前に通す。
+  - デッキの最上位に `accept` を足す。デッキの規則と、デッキの中の全部の図の規則に効く。関数 `deckAcceptFor(deck)` が、各図の spec の `accept` にデッキの `accept` を合わせる(図の側が勝つ)。図に合わせるのは `RULE_DOCS` の id だけで、`DECK_RULE_DOCS` の id は `deckFindings` だけが読む。3 つの道は、図を検査する前にこれを通す。
+  - `figure` が `.ts` のパスの図は spec を持たないので、デッキの `accept` は、その図を描くときの設定(`cfg.accept`)に合わせて渡す。
   - 設定ファイルの検証(`checkAccept`、`lib/config.ts:63-71`)は、`RULE_DOCS` と `DECK_RULE_DOCS` の id を両方許す。CLI の `pptx-deck` で、デッキの規則を案件全体で受け入れられるようにするためである。
-  - スキーマの形: 設定ファイルの JSON スキーマ(`lib/schema-files.ts:138`)は規則 id ごとに説明を持つが、その形を図の spec には入れない。spec では `additionalProperties: {type: 'string'}` とし、id は実行時に検証する(知らない id は spec の誤り)。
+  - スキーマの形: 設定ファイルの JSON スキーマ(`lib/schema-files.ts:138`)は規則 id ごとに説明を持つが、その形を図の spec には入れない。spec では `additionalProperties: {type: 'string'}` とし、id は実行時に検証する。知らない id は spec の誤りにせず、info(`accept-unknown-rule`)で知らせる。新しい core で受け入れた id を書いて保存した図を、規則の名前が変わった後や古い core でも描けるようにするためである。
   - スライドごとの `accept` は、必要が出るまで足さない。
 - C7. 語の一覧と、案件の設定(`terms`・D20)は、CLI の道でだけ足し引きできる。MCP には設定ファイルが無いので、組み込みの一覧と C6 の `accept` だけが効く。
 
@@ -108,13 +113,13 @@ svg-diagram には次の検査がすでにある。
   - 見せ方は、図の部品の種類の並びで比べる(例: `[bars]`、段組みなら列ごとの `[bars, text]`)。`bars` と `stackedBars` は別の種類とする。
   - 表紙・図の無いスライドは数えない。
   - 出す条件: 本文(表紙と図の無いスライドを除く)が 6 枚以上あり、同じ見せ方のスライドが本文の 6 割以上を占めるとき。連続かどうかは問わない。
-  - 根拠: 比較のための繰り返しは正当で([M slide-design「Repeated layouts are useful for direct comparisons or a required template」])、短いデッキでは同じ見せ方の連続はたいてい比較である。一方、長いデッキで同じ見せ方が大半を占めると、別の論点が同じに見える([M slide-design「repetition without that purpose makes distinct ideas look interchangeable」])。6 枚・6 割の値は、実装の PR でリポジトリの例のデッキと MCP のテストのデッキに当てて確かめ、変えるときはこの ADR を直す。
+  - 根拠: 比較のための繰り返しは正当で([M slide-design「Repeated layouts are useful for direct comparisons or a required template」])、短いデッキでは同じ見せ方の連続はたいてい比較である。一方、長いデッキで同じ見せ方が大半を占めると、別の論点が同じに見える([M slide-design「repetition without that purpose makes distinct ideas look interchangeable」])。6 枚・6 割の値は、実装の PR で確かめ、変えるときはこの ADR を直す。今のリポジトリの例のデッキは 1 枚のもの(`examples/forest-deck.json`)だけで、MCP は 5 枚までなので、確かめるために 8〜12 枚の例のデッキを `examples/` に足す(D32 の値もこれで測る)。
   - MCP の `render_deck` は 5 枚までなので、MCP では出ない。
 - D3. **タイトルに中身の個数**(`deck-title-count`、info):
-  - 当てる形は「数字 + つ / 個 + 抽象名詞」と「数字 + 段階 / ステップ + で・に」に限る。抽象名詞は 理由・課題・ポイント・施策・要因・観点・視点・柱・原則・論点。
-  - 当てない例: 「5 拠点のうち 2 拠点」「3 倍」「第 2 段階」「5 段階評価で 4 以上」「5 段階の尺度」(「段階」の後に「評価」「の尺度」が続くものは外す)。
+  - 当てるのは、中身の個数を前置きする形(「数字 + つ / 個 + 抽象的な名詞」など)だけで、数がそのまま中身であるタイトル(拠点の数・倍率・序数・評価の段階の数)は当てない。
+  - 当てる形と抽象的な名詞の一覧は、D8 と同じクリーンルームの手順で作る([J] の検査のコードと形が重なりやすいため)。満たす・満たさない例はテストの表にする。当てない例: 「5 拠点のうち 2 拠点」「3 倍」「第 2 段階」「5 段階評価で 4 以上」。
   - 加えて、そのスライドの図の要約に `items` があり(C5)、タイトルの数と違うときは `deck-title-count-mismatch`(warn)にする。
-  - [J §2.4・§2.9]
+  - 根拠: 個数を先に決めると、中身を数に合わせて作りやすい([M executive-presentations「Do not force context slides into a short update or three findings into a case that turns on one」])。着想は [J §2.4・§2.9]。
 - D11. **タイトルの「です・ます」**(`deck-title-polite`、info): スライドのタイトルが「です」「ます」で終わると知らせる。表紙は除く。[J §2.2]
 - D21. **タイトルの先頭のラベル**(`deck-title-label`、info): タイトルが短い語(10 字以内)と「：」「:」で始まると知らせる。数字に挟まれた「:」(「10:30」「3:1」)は区切りとしない(`calloutOf`、`lib/deck-spec-core.ts` と同じ扱い)。`callouts` の `label` は対象外。[J §2.12]
 - D30. **デッキ全体の表記のそろい**(`deck-term-variant`、warn): `termVariants`(`lib/term-rules.ts:36`)を、全スライドのタイトル・`lead`・`callouts` と、図の要約の `texts` を合わせたものに掛ける。図の中だけの揺れは今の `term-variant` が出すので、ここでは「スライドをまたぐ揺れ」だけを出す。[M client-deliverables「Keep units, periods, definitions, and scenario names consistent throughout」]
@@ -128,13 +133,15 @@ svg-diagram には次の検査がすでにある。
 - D7. **So what のないチャートのスライド**(`deck-chart-no-message`、warn。O2):
   - チャートの部品は種類の一覧で決める: `bars`・`stackedBars`・`lines`・`combo`・`scatter`・`bubble`・`waterfall`・`tornado`・`histogram`・`boxplot`・`pareto`・`controlChart`・`mekko`・`treemap`・`sankey`・`radar`・`heatmap`・`forest`・`burndown`・`burnup`・`rangeBars`・`butterfly`・`strategyCanvas`・`funnel`。表に近い `harvey`・`compare`・`checkSheet`・`matrix` は含めない。
   - 次のどれかがあれば満たす: `lead`、`callouts`、段組みの `text` の列、または**結論の文になっているタイトル**。
-  - 結論の文の判定は、次のどちらか。
-    - (a) 終わりが述語: 動詞・形容詞の終止形(「〜する」「〜した」「〜している」「〜できる」「〜ない」「〜い」)、または「〜だ」「〜である」「〜です」「〜ます」。
-    - (b) 体言止めの結論: 主題の「は」か「が」を含み、かつ数か比較の語(倍・割・%・増・減・上回・下回・超・未満)を含む。
+  - 結論の文の判定は、末尾の括弧書き(「(%)」「(2025 年度)」)を除いてから、次のどれかで行う。
+    - (a) 終わりが述語: 動詞の終止形(「〜する」「〜した」「〜している」「〜できる」「〜ない」)、形容詞の終止形、または「〜だ」「〜である」「〜です」「〜ます」。形容詞の「〜い」は、「違い」「扱い」「狙い」のような「い」で終わる名詞を除く一覧で判定する。
+    - (b) 体言止めの結論: 主題の「は」か「が」の後に、数か比較の語(倍・割・%・上回・下回・超・未満)か、変化を表す漢語(上昇・低下・増加・減少・拡大・縮小・横ばい)が来て、そこで終わる(「〜に」「〜へ」を含む)。
+    - 終わりが「推移」「比較」「内訳」「構成」「一覧」「分布」のような図の種類を表す名詞なら、(b) の「が」は連体修飾として満たさない。
     - 「の」「から」「へ」などの格助詞は数えない。
+    - 英語のタイトルは判定しない(満たすものとして扱う)。英語の文の判定は、英語のデッキの例が揃ってから決める。
   - 例(実装のテストの表にする):
-    - 満たさない: 「2020〜2025 年の地域別売上の推移」「主要 5 製品の月次出荷数の比較」「顧客区分別の解約率(2025 年度)」
-    - 満たす: 「売上は 3 年で 2 倍に」「解約の 6 割が初月に起きる」「関東だけが目標を下回った」
+    - 満たさない: 「2020〜2025 年の地域別売上の推移」「主要 5 製品の月次出荷数の比較」「顧客区分別の解約率(2025 年度)」「当社が占めるシェアの推移(%)」「部門ごとの違い」
+    - 満たす: 「売上は 3 年で 2 倍に」「解約の 6 割が初月に起きる」「関東だけが目標を下回った」「人件費が上昇」「解約率は業界平均より高い(2025 年度)」
   - [M client-deliverables「Use takeaway titles … The headline must be supported by the exhibit」]、[J §2.10]
 - D22. **実績と予測の描き分け**:
   - `lines` と `combo` の系列に `forecastFrom: カテゴリの名前` を足す。そのカテゴリから先が予測である。名前で指すのは、番号より書き間違いに強いため。名前が無ければ spec の誤り。
@@ -142,14 +149,17 @@ svg-diagram には次の検査がすでにある。
   - PPTX でも同じに描く(線は `prstDash`、`lib/pptx/line-shapes.ts:22`)。
   - 既存の `ideal`(`lines` だけ。系列全体が計画・理想の線)とは別の意味である。`combo` には `ideal` は無く、この ADR でも足さない。
   - 検査: 系列名や軸名に「予測」「見込み」「計画」「forecast」があるのに、`forecastFrom` も `ideal` も無いときに info(`chart-forecast-unmarked`)。
-  - [M pptx-generation・executive-presentations「distinguish actuals and forecasts」、thought-leadership「distinguish actuals from forecasts」、pitch-deck「separate estimates from achieved client results」]
+  - [M executive-presentations「distinguish actuals and forecasts」、thought-leadership「distinguish actuals from forecasts」、pitch-deck「separate estimates from achieved client results」]
 - D23. **例示のデータの印**:
-  - 図の JSON spec の最上位に、DSL と同じ `status: 'draft'` と `statusLabel` を足す(ADR 0022 の帯)。新しい規則は作らず、消し忘れは既存の `draft-status` が知らせる。
-  - スキルの文書に「作り話のデータの図は `statusLabel: '例示'` を付ける」と書く。`status` に別の値(`'illustrative'`)は足さない。
+  - 図の JSON spec の最上位に、DSL と同じ `status` と `statusLabel` を足す(ADR 0022 の帯)。
+  - `status` の値に `'illustrative'` を足す。帯は `'draft'` と同じで、`statusLabel` の既定が「例示」になる。
+  - 例示の印は、出した後も残すものである。そこで `'illustrative'` には `draft-status`(「公開前に外す」、`lib/bands/status.ts:13`)を出さず、`check --forbid-draft` でも warn にしない。`statusLabel: '例示'` を `'draft'` に付けて表すと、この「外す」の知らせと逆向きになるので、スキルの文書では `'illustrative'` を使うと書く。
+  - スキルの文書に「作り話のデータの図は `status: 'illustrative'` にする」と書く。
   - [M slide-design「Label generated or illustrative visuals where they could be mistaken for … observed results」、writing-style「mark an example as fictional」]
 - D24. **埋めていない仮の文字**(`text-placeholder`、warn):
   - 図とデッキの文字のうち、次の仮の文字を知らせる: `TBD`・`TODO`・`XXX`・`xx%`・`○○`・`◯◯`・`要確認`・`???`・`lorem ipsum`。
-  - 語の境界で取る(「XXL」「TODO リスト」は当てない)。「(仮)」は、正式な名前に付くことがある(「(仮称)」「プロジェクト名(仮)」)ので含めない。
+  - 当てるのは、仮の文字が文字列の全体であるか、後ろが文字列の終わり・句読点・括弧・「:」のときだけにする(「XXL」「TODO リスト」「要確認事項の一覧」は当てない)。「(仮)」は、正式な名前に付くことがある(「(仮称)」「プロジェクト名(仮)」)ので含めない。
+  - 仮の文字の一覧は [J] の検査と語が重なりうるので、語ごとに [J] 以外の出どころ(一般の組版・編集の慣習、svg-diagram の例で実際に残っていた語)を記録する(クリーンルームの手順 2)。
   - [M client-deliverables「Do not invent a number, source, owner, date … to fill a design」の裏返し: 作らずに仮の文字を置いたなら、出す前に気づけるように]
 - D25. **コストのウォーターフォールの色**: `waterfall` に `polarity: 'revenue' | 'cost'`(既定 `'revenue'`)を足す。`'cost'` では、増加を赤・減少をアクセントで描く。始点・小計・総計の色は変えない。今は棒ごとの `tone` でしか変えられない(`lib/spec-parts/waterfall.ts:15`)。[M pptx-generation「reverse their business meaning for measures such as costs where an increase is unfavorable」]
 - D26. **日付のある工程の箱**(`steps-has-dates`、info): `steps`・`chevron` の項目に日付・月・週・四半期の表記(`2026/4`・`4月`・`Q2`・`W12`)があると、ガント(`gantt`)か時系列(`timeline`)を勧める。`steps` のスキーマ自身が「with no dates」とする部品である(`lib/spec-parts/steps.ts:7`)。[M pptx-generation「Equal-width phase boxes are not a time-scaled schedule」]
@@ -163,7 +173,7 @@ svg-diagram には次の検査がすでにある。
   - 部品が自動で書く見出し(canvas の型の見出し、凡例の既定の語)は対象外。
   - メッセージに「利用者が指定した文言なら変えない」を添える。
   - 言語: `DiagramData` に `lang?: 'ja' | 'en'` を足し、spec の `lang` を渡す(今は `lib/spec.ts:99` で取り除かれている)。`lang` の無い図(DSL の図を含む)は、文字列ごとに文字の種類で決める(かな・漢字を含めば日本語の語、ラテン文字だけなら英語の語を当てる)。
-- D13. **文中のダッシュ**(`text-dash-joint`、info): 日本語の文の中で、「—」「―」「――」が 2 つの文をつなぐ位置(前が述語で終わり、後ろが次の文として読める)にあるときに知らせ、句点か読点か括弧への書き換えを勧める。範囲・数字の間(「3―5 月」)と、行頭の記号は当てない。英語の文の em dash は、引用や固有の書式で正当に使われるので、最初は当てない。D8 とは別の照合にする(語ではなく記号の使い方のため)。[M writing-style「Use periods, commas, or parentheses instead of em dashes in original prose」]
+- D13. **文中のダッシュ**(`text-dash-joint`、info): 日本語の文の中で、「—」「―」「――」が 2 つの文をつなぐ位置(前が述語で終わり、後ろが次の文として読める)にあるときに知らせ、句点か読点か括弧への書き換えを勧める。範囲・数字の間(「3―5 月」)と、行頭の記号は当てない。英語の文の em dash は、引用や固有の書式で正当に使われるので、最初は当てない。D8 とは別の照合にする(語ではなく記号の使い方のため)。[M writing-style「Use periods, commas, or parentheses instead of em dashes in original prose」](英語の文についての文で、日本語の文に当てるのはこの ADR の判断)。着想は [J §7.9]。
 - D9. **1 つの箱に 2 文**(`text-two-sentences`、info):
   - 範囲はデッキの図と canvas の図(C2)。デッキの図は `deckFindings` が図の要約の `texts` から出す(図の検査は自分がデッキの中にあるかを知らないため)。canvas の図は、図の検査が spec の `canvas` を見て出す。
   - デッキの `lead`(スキーマが 1〜2 文を許す)・`notes`・`source`、吹き出し(`comic`)は対象外。
@@ -181,7 +191,7 @@ svg-diagram には次の検査がすでにある。
   - DSL の `table` で `rowHeader: true` かつ `columns[0].label` が空のとき。JSON の `table` は `label` が必須なので起きない。
   - [J §4.102]
 - D15. **該当なしのセル**(O6):
-  - DSL の `TableCellSpec` に `na: true` を足す。JSON の `table` では、セルに文字列・数のほか `{na: true}` のオブジェクトを許す(今の `CELL`、`lib/spec-kit.ts:184` を広げる)。
+  - DSL の `TableCellSpec` に `na: true` を足す。JSON の `table` では、セルに文字列・数のほか `{na: true}` のオブジェクトを許す。今の `CELL`(`lib/spec-kit.ts:184`)は `journeyMap` も使う(`lib/spec-parts/journey-map.ts:11`)ので、`CELL` は広げず、`table` だけが使う `TABLE_CELL` を別に作る。
   - 「—」をグレーの文字で描き、読み上げでは「該当なし」と読む。文字からは推測しない(`compare` の `-` は「評価しない」の印で、表の `-` は負号や「変化なし」でもありうる)。
   - 検査: 行の途中の空のセル(左右に中身がある)に info(`table-cell-empty`)で `na` を勧める。JSON のセルは空にできない(`minLength: 1`)ので、この検査は DSL の表だけで起きる。
   - [J §6]
@@ -202,7 +212,7 @@ svg-diagram には次の検査がすでにある。
 - D20. **禁止語**(`term-forbidden`、warn。C7):
   - `.svg-diagram.json` の `Config` に `forbiddenTerms: string[]` を足す(置き換え先の無い `term-avoid`)。
   - リポジトリに入れたくない語(顧客名・案件の符号)のために、`.svg-diagram.local.json` も読む。`loadConfig` は、ローカルのファイルの `forbiddenTerms` と `terms` を設定ファイルのものに**足し合わせる**(上書きしない)。
-- D27. **デッキの一覧画像**: present の道に、全スライドの縮小図を 1 枚に並べた PNG を出す口を足すかを調べる。Worker には PNG の書き出し(`rasterize`)があるので作れる見込みがある。MCP の `render_deck` がこれを返せるかは、MCP のリポジトリで確かめる。CPU 時間(図の枚数 × 書き出し)を測る。[M slide-design「Inspect a contact sheet or slide sequence」]
+- D27. **デッキの一覧画像**: present の道に、全スライドの縮小図を 1 枚に並べた PNG を出す口を足すかを調べる。図を並べる既存の `contact`(`contact-sheet.ts`・`lib/contact.ts`)を出発点にする。Worker には PNG の書き出し(`rasterize`)があるので作れる見込みがある。MCP の `render_deck` がこれを返せるかは、MCP のリポジトリで確かめる。CPU 時間(図の枚数 × 書き出し)を測る。[M slide-design「Inspect a contact sheet or slide sequence」]
 - D28. **RAG(赤・黄・緑)の状態表示**: svg-diagram の部品で RAG に使われているもの(表の `tone`、`matrix` の色)を調べ、色だけで状態を示している場合の検査(既存の `a11y-color-only-emphasis` で足りるか)を確かめる。この ADR では調べるだけにする。[M executive-presentations「Give RAG status a text label or symbol in addition to color, and define its meaning」、project-governance「Show RAG status with definitions and trend」]
 - D29. **数字の大きな表示**: DSL の `stat` に、期間(`period`)と比較の対象(`vs`)の欄を足し、出典の行と同じ小さな行で描く。検査は足さない。JSON の部品に `stat` は無いので、MCP には効かない。[M pptx-generation「Pair the value with its denominator, timeframe, target or comparator, source」]
 
@@ -224,7 +234,7 @@ svg-diagram には次の検査がすでにある。
 - MCP は vendor した core を使い、Cloudflare Workers で動く。`THIRD_PARTY_NOTICES.md` も vendor に持っていく。
 - `render_deck` は 5 枚までなので、D2 は MCP では出ない。
 - `outline`(D1)と、デッキの規則の結果(C5)を、`render_deck` の結果のどこに出すかを決める。MCP がデッキの PPTX をビューアーで作るか Worker で作るかで、`DeckEdgeResult` が MCP に返るかが変わるので、MCP のリポジトリで確かめてから決める。
-- Worker の道では、図の検査は MCP が図ごとに `renderSpecEdge` で走らせる。MCP は、その前に `deckAcceptFor`(C6)を通し、その結果から図の要約(C5)を作って `deckFindings` に渡す。これは MCP の側の仕事である。
+- Worker の道では、図の検査は MCP が図ごとに `renderSpecEdge` で走らせる。MCP は、その前に `deckAcceptFor`(C6、core が export する)を通す。図の要約と `deckFindings` は core の中(`renderDeckPptxEdgeWith`)で通るので(C5)、MCP は `DeckEdgeResult.findings` を受け取るだけでよい。
 - スキーマの大きさ: C6 の `accept`(`additionalProperties: string` の形)、D22 の `forecastFrom`、D23 の `status`・`statusLabel`、D25 の `polarity`、D15 の `{na: true}`、D32 の `use` で、ツールのスキーマが大きくなる。`render_deck` の定義は図のスキーマを 2 回持つので、`$defs` で共有できるかを確かめ、増える分を測ってから入れる。
 - 保存した図の互換: MCP の `save_diagram` で保存した spec に新しい欄が入ると、古い core は `additionalProperties: false` で拒む。MCP の core を先に更新し、そのあとで新しい欄をスキーマに出す順にする。
 - 新しい規則 id が `check_diagram`・`render_diagram` の結果に出る。結果の本文の分け方(C1)とあわせて、MCP のツールの説明とテストの期待を更新する。
@@ -239,6 +249,24 @@ svg-diagram には次の検査がすでにある。
 
 ## レビューへの対応
 
+### 第 3 巡(収束。Minor と nit を反映)
+
+| 指摘 | 対応 |
+|---|---|
+| m1 Worker の道で図の要約が作れない | C5 で、要約を `FigurePlan` に足し、`deckAcceptFor`・`deckFindings` を core の中で通すことにした。「MCP への影響」も直した |
+| m2 帯の種類と部品の名前の語彙 | C5 で、帯に元の部品の名前(`part`)を残し、DSL の帯は対応表で引くことにした |
+| m3 受け入れ済みの印 | C1 に `Finding.accepted` と、ベースライン済みの扱いを書いた |
+| m4 `.ts` の図と知らない id | C6 に `cfg.accept` での受け渡し、`RULE_DOCS` の id だけを図に合わせること、知らない id を info にすることを書いた |
+| m5 D7 の判定の端 | D7 に、末尾の括弧の除去、「い」で終わる名詞の除外、連体修飾の「が」、漢語の変化の語、英語のタイトルの扱いと、その例を足した |
+| m6 例示と `draft-status` の向き | D23 で `status: 'illustrative'` を足し、`draft-status` と `--forbid-draft` の対象から外した(第 2 巡 m4 の「別名として足す」案) |
+| m7 D3 の根拠と形の重なり | D3 の根拠に [M] の文を足し、当てる形と語の一覧をクリーンルームの手順で作ることにした |
+| m8 D2・D32 を確かめる材料 | D2 に、8〜12 枚の例のデッキを足すと書いた |
+| n1 `CELL` は `journeyMap` も使う | D15 で `TABLE_CELL` を別に作ることにした |
+| n2 D24 の境界の矛盾と出どころ | D24 の当て方を「全体か、後ろが区切り」にし、出どころの記録を書いた |
+| n3 D22 の出どころ | pptx-generation を外した |
+| n4 D13 の根拠 | [M] の文が英語についてであることと、着想の [J §7.9] を書いた |
+| n5 D27 の出発点 | 既存の `contact` を書いた |
+
 ### 第 2 巡
 
 | 指摘 | 対応 |
@@ -250,7 +278,7 @@ svg-diagram には次の検査がすでにある。
 | m1 `lang` が図に届かない | D8 に `DiagramData.lang` と、文字の種類での判定を書いた |
 | m2 `deckFindings` の引数 | C5 に `figures` の要約と `figureDigest` を書いた |
 | m3 `forecastFrom` の意味 | D22 にカテゴリの名前・境の点・棒の描き方・PPTX を書いた |
-| m4 D23 と `statusLabel` の重なり | D23 を `status`・`statusLabel` の JSON への持ち込みにし、新しい規則と値を作らないことにした |
+| m4 D23 と `statusLabel` の重なり | D23 を `status`・`statusLabel` の JSON への持ち込みにし、新しい規則は作らないことにした(値 `illustrative` は第 3 巡 m6 で足した) |
 | m5 デッキの図だけの判定 | D9 をデッキの検査の側で出すことにした |
 | m6 `na` の置き場所 | D15 に JSON のセルのオブジェクトと、DSL だけの検査を書いた |
 | m7 英語の語の出どころ・著作権表示 | D8 に [M] 以外の出どころ、「出どころとライセンス」に `THIRD_PARTY_NOTICES.md` を書いた |
