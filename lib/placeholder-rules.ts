@@ -4,9 +4,15 @@ import {locatedTexts} from './term-rules.ts';
 import type {Band} from './types/index.ts';
 import type {Finding} from './types/verdicts.ts';
 
-// A period can terminate an editorial marker unless it starts an alphanumeric suffix.
-// A pair of circles within a rating is not a placeholder.
-const PLACEHOLDERS = /(?<![\p{sc=Latin}\p{Nd}])(?:TBD|TODO|XXX|(?:xx|XX)%|\?{3}|？{3})(?=[^\S\n]*(?:\n|$)|[、。，,()（）[\]［］{}｛｝「」『』【】〔〕〈〉《》<>:：?？!！→←⇒]|[.．](?![\p{sc=Latin}\p{Nd}]))|(?<![●○◯◎△×▲])(?:○○|◯◯)(?![●○◯◎△×▲])|[lL][oO][rR][eE][mM] [iI][pP][sS][uU][mM]/gu;
+const DELIMITER = /[、。，,.．…・/／()（）[\]［］{}｛｝「」『』【】〔〕〈〉《》<>:：?？!！→←⇒]/u;
+const RATING_MARK = /[●○◯◎△×▲]/u;
+// Consume the whole rating before looking for placeholders. Only the placeholder branch captures.
+const RATING = String.raw`(?<!${RATING_MARK.source})${RATING_MARK.source}*[●◎]${RATING_MARK.source}*`;
+const BOUNDED_MARKER = /(?<![\p{sc=Latin}\p{Nd}])(?:TBD|TODO|XXX|(?:xx|XX)%|\?{3}|？{3})/u;
+const MARKER_END = String.raw`(?=[^\S\n]*(?:\n|$)|${DELIMITER.source})(?![.．][a-z]{2,4}(?=$|\s|${DELIMITER.source}))`;
+const BARE_TODO = /(?<=^\s*)[tT][oO][dD][oO](?=\s*$)/u;
+const UNBOUNDED_MARKER = /○○|◯◯|[lL][oO][rR][eE][mM] [iI][pP][sS][uU][mM]/u;
+const PLACEHOLDERS = new RegExp(`${RATING}|(${BOUNDED_MARKER.source}${MARKER_END}|${BARE_TODO.source}|${UNBOUNDED_MARKER.source})`, 'gu');
 
 const MARKER_ORDER = [
   'tbd', // Common software and editorial marker for content to be determined.
@@ -21,9 +27,10 @@ const MARKER_ORDER = [
 
 export function placeholderFindings(bands: readonly Band[]): Finding[] {
   const hits = new Map<string, {spelling: string; refs: (SourceRef | undefined)[]}>();
-  for (const {text, loc} of locatedTexts(bands)) {
-    for (const [marker] of text.matchAll(PLACEHOLDERS)) {
-      if (marker === 'TODO' && text.trim() === marker) continue;
+  for (const {text, loc, heading} of locatedTexts(bands, true)) {
+    if (heading && /^todo$/i.test(text.trim())) continue;
+    for (const [, marker] of text.matchAll(PLACEHOLDERS)) {
+      if (!marker) continue;
       const key = marker === '？？？' ? '???' : marker.toLowerCase();
       let hit = hits.get(key);
       if (!hit) {

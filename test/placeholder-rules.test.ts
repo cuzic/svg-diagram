@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {after, test} from 'node:test';
-import {box, checkDiagram, closeMeasurer, diagram} from '../lib/dsl.ts';
+import {box, caption, checkDiagram, closeMeasurer, diagram, em, gantt, group, stat, swimlane, table} from '../lib/dsl.ts';
 import {captureSourceLocations, sourceOf} from '../lib/source-ref.ts';
 import {renderSpec} from '../lib/spec-render.ts';
 import {renderSpec as renderSelectedSpec, specFindings} from '../lib/spec-selective.ts';
@@ -36,8 +36,24 @@ const matches = [
   ['TBD→', 'TBD'],
   ['TODO:', 'TODO'],
   ['TODO: 後で', 'TODO'],
+  ['TODO', 'TODO'],
+  [' todo ', 'todo'],
+  [' \tTODO\n', 'TODO'],
   ['担当: TBD. 期日は4月', 'TBD'],
   ['担当: TBD．期日は4月', 'TBD'],
+  ['XXX.XX円', 'XXX'],
+  ['¥XXX.XX', 'XXX'],
+  ['TBD.2026年', 'TBD'],
+  ['TBD．2026', 'TBD'],
+  ['XXX．Ａ', 'XXX'],
+  ['TBD.a', 'TBD'],
+  ['TBD.abcde', 'TBD'],
+  ['TBD.ab4', 'TBD'],
+  ['TBD.md版', 'TBD'],
+  ['TBD…', 'TBD'],
+  ['TBD・未定', 'TBD'],
+  ['TBD/未定', 'TBD'],
+  ['TBD／未定', 'TBD'],
   ['XXX', 'XXX'],
   ['売上は xx%', 'xx%'],
   ['XX%。', 'xx%'],
@@ -45,7 +61,17 @@ const matches = [
   ['○○様', '○○'],
   ['○○円', '○○'],
   ['○○株式会社', '○○'],
+  ['○○○', '○○'],
+  ['株式会社○○○○', '○○'],
+  ['○○○様', '○○'],
+  ['▲○○億円', '○○'],
+  ['△○○%', '○○'],
+  ['○○×3台', '○○'],
+  ['○○◯', '○○'],
   ['◯◯', '◯◯'],
+  ['◯◯◯', '◯◯'],
+  ['×◯◯', '◯◯'],
+  ['○◯◯', '◯◯'],
   ['A◯◯様', '◯◯'],
   ['???', '???'],
   ['？？？', '???'],
@@ -65,10 +91,10 @@ for (const [text, match] of matches) {
 }
 
 for (const text of [
-  'XXL', 'TODO リスト', 'TODOs', 'ABCXXX', 'éXXX', '２TBD', 'tbd', 'todo', 'xxx', '売上 xx% 増',
+  'XXL', 'TODO リスト', 'TODOs', 'ABCXXX', 'éXXX', '２TBD', 'tbd', 'xxx', '売上 xx% 増',
   '要確認', 'プロジェクト名（仮）', 'TBD 。',
-  '●●●○○', '◎○○△', '◯◯▲', '×◯◯', '○○◯', '○◯◯', '○○○', '◯◯◯',
-  'TODO', ' todo ', ' \tTODO\n', 'TODO.md', 'XXX.com', 'TBD．2026', 'XXX．Ａ',
+  '●●●○○', '◎○○△', '○○●', '◯◯▲△◎', '●△◯◯×○○',
+  'TODO.md', 'XXX.com', 'XXX．abcd', 'TODO.md/後で', 'XXX.com 次へ',
 ]) {
   test(`text-placeholder skips ${JSON.stringify(text)}`, async () => {
     const input = diagram({theme: 'blue', title: '図', legend: false}).add(box({body: text}));
@@ -76,6 +102,41 @@ for (const text of [
     assert.deepEqual(verdict.findings.filter(f => f.rule === rule), []);
   });
 }
+
+test('text-placeholder reports a mask outside a rating in the same text', () => {
+  const findings = placeholderFindings([box({body: '●●●○○、株式会社○○○○'})]);
+  assert.deepEqual(findings.map(f => f.message), [message('○○')]);
+});
+
+test('text-placeholder skips bare TODO in headings', () => {
+  const headings = [
+    box({title: ' tOdO '}),
+    caption([em.b('TODO')], {role: 'title'}),
+    group([box({title: '担当者を決める'})], {title: 'TODO'}),
+    table([{label: 'TODO'}], [['担当者を決める']]),
+    ...swimlane([{id: 'todo', label: 'TODO'}], [{id: 'assign', lane: 'todo', title: '担当者を決める'}]),
+    gantt([{section: 'TODO'}, {label: '担当者を決める', start: '2026-04-01', days: 1}]),
+  ];
+  for (const heading of headings) {
+    assert.deepEqual(placeholderFindings([heading]), []);
+  }
+});
+
+test('text-placeholder reports a marker in a heading when its text is not just TODO', () => {
+  const headings = [
+    box({title: 'TODO: 担当者を決める'}),
+    gantt([{section: 'TODO: 担当者を決める'}, {label: '割り当て', start: '2026-04-01', days: 1}]),
+  ];
+  for (const heading of headings) {
+    assert.deepEqual(placeholderFindings([heading]).map(f => f.message), [message('TODO')]);
+  }
+});
+
+test('text-placeholder reports bare TODO in a table cell and a stat value', () => {
+  for (const band of [table([{label: '担当'}], [['TODO']]), stat('TODO', '売上')]) {
+    assert.deepEqual(placeholderFindings([band]).map(f => f.message), [message('TODO')]);
+  }
+});
 
 test('text-placeholder recognizes opening and closing brackets after a marker', () => {
   for (const bracket of '()（）[]［］{}｛｝「」『』【】〔〕〈〉《》<>') {
@@ -127,13 +188,21 @@ test('text-placeholder can be accepted with a reason', async () => {
 });
 
 const spec = {version: 1, title: '図', legend: false, parts: [
-  {type: 'table', columns: [{label: '担当'}], rows: [['TBD']]},
+  {type: 'table', columns: [{label: 'TODO'}], rows: [['TODO']]},
 ]};
+
+test('text-placeholder skips bare TODO in a board column heading in renderSpec', async () => {
+  const result = await renderSpec({version: 1, title: '図', legend: false, parts: [
+    {type: 'board', nodes: [{id: 'todo', kind: 'group', title: 'TODO', children: [{title: '担当者を決める'}]}]},
+  ]});
+  assert.ok(result.svg);
+  assert.deepEqual(result.findings.filter(f => f.rule === rule), []);
+});
 
 test('text-placeholder reports a table cell in renderSpec', async () => {
   const result = await renderSpec(spec);
   assert.deepEqual(result.findings.filter(f => f.rule === rule).map(({severity, message}) => ({severity, message})), [
-    {severity: 'warn', message: message('TBD')},
+    {severity: 'warn', message: message('TODO')},
   ]);
 });
 
@@ -142,7 +211,7 @@ test('text-placeholder is included in selective spec findings and their acceptan
   const {verdict} = await renderSelectedSpec(spec, {parts: [tablePart], measure, ...specFindings()});
   const hits = verdict.findings.filter(f => f.rule === rule);
   assert.deepEqual(hits.map(f => ({severity: f.severity, message: f.message, path: f.loc?.specPath})), [
-    {severity: 'warn', message: message('TBD'), path: 'parts[0]'},
+    {severity: 'warn', message: message('TODO'), path: 'parts[0]'},
   ]);
   assert.ok(verdict.warnings.some(w => w.startsWith(`[${rule}]`) && w.includes(`check --explain ${rule}`)));
 });
