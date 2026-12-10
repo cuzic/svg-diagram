@@ -22,7 +22,7 @@ export function planFindings({warnings, problems, findings}: WebRender['verdict'
   return warnings.concat(problems, dropped ? `[${dropped.rule}] ${dropped.message}` : []);
 }
 
-export const nothing = (issues: SpecIssue[]): RenderSpecResult => ({ok: false, svg: null, width: 0, height: 0, issues, problems: [], findings: []});
+const nothing = (issues: SpecIssue[]): RenderSpecResult => ({ok: false, svg: null, width: 0, height: 0, issues, problems: [], findings: []});
 export type EdgeIssue = SpecIssue & {work?: EdgeWorkReport};
 export interface RenderSpecEdgeResult extends RenderSpecResult {
   issues: EdgeIssue[];
