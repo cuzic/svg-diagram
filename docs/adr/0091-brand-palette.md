@@ -1,6 +1,6 @@
 # ADR 0091: メインの色から、図の配色を作る(`palette: {main, base?}`)
 
-- 状態: 決定(Accepted、2026-12-03。オーナーの決定 3 点は末尾。レビューは round 4 で収束。実装は未着手)
+- 状態: 決定(Accepted、2026-12-03。オーナーの決定 3 点は末尾。レビューは round 4 で収束)。追補 A1(2026-12-10、配色を作る部分の置き場所と、グラフの文字色)も決定(レビューは round 4 で収束)。U1 は実装済み
 - 日付: 2026-12-03
 - 基点: `origin/main`(c315257c。PR #539 を含む。spike は d5b0df59 で実行)
 - レビュー: `0091-opus-review-round1.md`、`0091-opus-review-round2.md`、`0091-opus-review-round3.md`、`0091-opus-review-round4.md`(どれの指摘も下の D1〜D5 に反映)
@@ -50,7 +50,7 @@
 - **`palette` は `theme` の代わりになる**。`diagram({palette})` だけで書け、内部の `day` は `'blue'`、`medium` の既定は `'doc'`(`<title>`・`role="img"`・文書の検査は `theme` を書いた図と同じ)。`layoutCheck: 'strict'` も `theme` があるときと同じに扱う。
 - **同じ図に `palette` と、`theme` か `day` を書いたら誤り**。spec の入口は、`palette` が色の指定のとき(`false` でないとき)は `theme: 'blue'` を足さない。これで、書き手が書いた `theme` だけを断れる。
 - **設定ファイルの `palette` は、図の `theme` や `day` より優先する**。サイトの図をまとめて揃えるのが目的で、ほぼすべての図に `theme` があるため。誤りにも警告にもしない。`medium` は図のまま。
-- 優先順位は、図の `palette` > 設定の `palette` > 図の `theme` / `day`。図で `palette: false` と書けば、設定の `palette` を使わない。`renderBands()` など、帯を直接渡す入口も、`tones` を受け取るものは同じ形で `palette` を受け取る。
+- 優先順位は、図の `palette` > 設定の `palette` > 図の `theme` / `day`。図で `palette: false` と書けば、設定の `palette` を使わない。`renderBands()` など、帯を直接渡す入口も、`tones` を受け取るものは同じ形で `palette` を受け取る(作る関数は呼び出し側が渡す。追補 A1-1)。
 - `appearance: {dark: {...}}` との併用は誤り。`palette` が設定から来た場合も誤りにし、`palette: false` を案内する(黙ってどちらかを捨てない)。
 - `tones`・`group({stroke})`・`raw()` の色の扱いは D3。
 
@@ -157,8 +157,83 @@
 - **`theme` の値を増やす**: サイトの色に合わない。
 - **`main` をそのまま塗りに使い、文字だけ濃くする**: `accent` を塗り用と文字用に分けることになり、全部の帯とトーンに触れる。「オーナーの決定」の 1。
 
+## 追補 A1(2026-12-10): 配色を作る部分を、帯を直接渡す入口では別に読み込む。グラフの文字色も選ぶ
+
+- 状態: 決定(Accepted、2026-12-10。A1-1 の方向はオーナーの決定 4。レビューは round 4 で収束)
+- 基点: `origin/main`(0e067213)と PR #546(U2a、`feat/palette-u2a`)
+- レビュー: `0091-a1-opus-review-round1.md`〜`round4.md`
+- 根拠の測定: PR #546 のブランチの `docs/reviews/pr546-round1.md`「Bundle facts」と `pr546-round2.md`。下の数字は、断りが無ければ round 2 の head(367e97f9)のもの
+
+### 背景
+
+U2a(PR #546)は、配色を作る関数(`lib/brand-palette.ts`、minify 後 3,571 バイト)を `lib/core.ts` から値として読み込んだ。帯を直接渡す入口(`renderBands` など)が `palette: {main}` を受け取るためで、**配色を使わない人のバンドルも約 5KB 増える**(Core 38,060 → 43,138 バイト。13%)。
+
+値として読むのは `lib/core.ts` と `lib/dsl/diagram.ts` だけで、ほかは型だけ(round 1 のレビューで確認)。`core.ts` が読まない形を U2a に当てて測ると、Core は基点から +1,507 バイトになった(A1 の round 1 のレビュー。`./html/bands`・`html-selective`・PPTX の選択描画・`spec-selective`・`./markdown`・`./remark` からも外れる)。`await import()` で後から読む形は、1 つのファイルにまとめる人には逆に増えた(round 1 の head で Core +5,989)。`./browser` は `diagram()` が同期で配色を確かめるので、どの形でも約 5.5KB 増える。
+
+### A1-1: 作る関数を、どの入口が持ち、どの入口が受け取るか
+
+**`svg-diagram/palette`**(新しい入口)が出すもの:
+
+- `paletteMaker`: `(input: unknown, appearance: Appearance | undefined, theme: Theme | undefined) => ResolvedPalette`。U2a の `resolvePalette` の、`false` と `undefined` を除いた形。入力の検査(`main` / `base` の形、未知のキー、`theme`・`appearance` との併用)はこの中で行い、文は U2a と同じ。`theme` は、`palette` が**図に**書かれたときだけ渡す。設定ファイルの `palette` は図の `theme` より優先する(D1)ので、そのときは `undefined` を渡す。
+- 型の `BrandPaletteInput` と `PaletteMaker`。`generatePalette` は出さない(要望が出てから)。
+
+**入口の分け方**:
+
+| 入口 | 作る関数 |
+|---|---|
+| `diagram()`(DSL)、`./browser`、`./render` | 中に持つ。`diagram()` が自分で解決し、`prepareBands` には解決済みの配色(`diagramData.palette`)を渡す |
+| `./markdown`、`./remark` など `legacy-core` を通る経路 | **U2a では持たない**。`diagram()` が解決済みの配色を渡すので要らない。`legacy-core.ts` の `fullServices` に `paletteMaker` を入れない。ただし U2b で `.svg-diagram.json` の `palette` を `applyConfig`(lib/load-source.ts:30。この経路の中で動く)が解決するようになると、作る関数が入る。U2b でその増え方を表にしてオーナーに見せる |
+| spec の全部入り(`./spec`、`./spec/edge`)、PPTX の全部入り(`./pptx/edge`、`./pptx/deck/edge`)、CLI | 中に持つ |
+| 帯を直接受け取る入口: `renderBands`(Core ほか)、`renderBandsHtml`(`./html/selective`。`./html/bands` の adapter と合わせて使う)、`renderBandsPptx`(**`./pptx`**。`lib/pptx/selective.ts`) | 選択肢 `paletteMaker` で受け取る |
+| spec の選択描画(`./spec/selective`、`./spec/selective/node`、`./spec/selective/edge`、`./pptx/selective/edge`、`./pptx/deck/selective/edge`。`specBudgets` の 67 部品を含む) | 選択肢 `paletteMaker` で受け取る(`PrepareOptions` / `SelectedFigureOptions`)。JSON の spec は関数を持てないため |
+| `./html`、`./html/overlay`、`./png`、`./zip`、`./markdown-it`、`./vitepress` | `palette` を受け取らない。作る関数は入らない |
+| MCP(別リポジトリ、U4) | 使う入口に合わせて、MCP が `paletteMaker` を渡す |
+
+**誤りの条件と順序**:
+
+- **帯を直接渡す入口**: `palette !== undefined && palette !== false` なら、値の形にかかわらず、**最初に** `paletteMaker` が要る。無ければ誤りにし、形・`theme` との併用などの検査はその後(作る関数の中)で行う。文は `spotlighter` と `fitter` に合わせ、「renderBands: palette には svg-diagram/palette の paletteMaker を paletteMaker に指定してください」(入口の名前はそれぞれ)。
+- **spec の選択描画**: `assemble()`(lib/spec-selective.ts)は段ごとに、問題があればその場で返す。`paletteMaker` が無いこと(`/palette` を指し、「この入口では、svg-diagram/palette の paletteMaker を選択肢に渡す」)と、図の `palette` と `theme` の併用(D1。spec に `day` は無い。作る関数を使わずに判定できる)は、**schema の検査と同じ段**で issue にし、schema の誤りと並べて出す。形の検査(`#rrggbb`、未知のキー)はスキーマが行う。`paletteMaker` は **`PartOptions`** に置く(`PrepareOptions` と `SelectedFigureOptions` はこれを含む)。これで、`validateSpec` を呼ぶ MCP の `check_diagram` とデッキの検査も、渡された作る関数を見られる。
+- **設定ファイルの `palette`(U2b)と spec の選択描画**: 設定は `options.project` で後から来て `assemble()` を通らないので、作る関数が無ければ `prepareSpecLayout` が誤り(`SpecError` ではなく、「設定の palette には svg-diagram/palette の paletteMaker を選択肢に渡す」)を投げる。U2b で `SpecProject` に `palette` を足す。
+- 型では強制しない(`spotlighter` と同じく、実行時の誤りで知らせる)。`palette` を変数で渡すと、型の分け方が効かないことが多いため。
+- `lib/core.ts` と `lib/spec-selective.ts` は `lib/brand-palette.ts` を値として読み込まない(型だけはよい)。
+- 公開の形は「帯を直接渡す入口と spec の選択描画で `palette` を使う人は、読み込みが 1 行増える」だけ変わる。U2a はまだ公開していないので、利用者の書き換えは無い。README の `renderBands` の節(`spotlighter`・`fitter` の段落)と、選択描画の節に 1 段落ずつ足す。D1 の「帯を直接渡す入口」の項から、この追補を指す。
+
+### A1-2: グラフの文字色も、配色の図では選ぶ
+
+- `inkOnShade(op)`(lib/charts-base.ts:257。`op >= 0.6 ? 'bg' : 'text'`)は、配色に関わらず文字のトークンを決める。`heatmap` は、白の `base`・`appearance: 'dark'` で、`main` 216 色中 19 色(`#06c755` など)のとき、文字が薄いとして断られる(`delta=62, want >= 70`。PR #546 レビュー round 1 の m1)。白の `base` の明るい側は 0 色だが、`base: '#d1d5db'` では明るい側でも 216 色中 3 色(4096 色中 19 色)で断られる。
+- **対象**: `inkOnShade` を呼ぶ所(`heatmap`、`treemap`、積み上げ、`charts-multi`、`charts-cluster`、PPTX のグラフの表)。`treemap` のトーンで塗ったタイルは対象外で、今のまま `bg`。
+- **規則**: `palette` の図では、塗りの色(その側の `accent` を `op` で `bg` に重ねた色)に対し、`bg` / `text` のうち、**丸める前の色と、`#rrggbb` に丸めた色の両方で** BT.601 の輝度の差が 70 以上のものを候補にし、WCAG の比(丸めた色で測る)が大きいほうを選ぶ。同じなら `bg`。候補が無ければ、2 つの測り方の小さいほうの差が大きいトークンを選ぶ(検査で断られる。下の受け入れで 0 件を確かめる)。`palette` の無い図は `inkOnShade` のままで、出力は 1 バイトも変えない。
+  - 両方で測るのは、検査が 2 つあるため。グラフの検査(`charts-verify`)は丸めた色で、描いた SVG の検査(`lib/geometry-checks.ts` の `geometryChecks`。`svg-diagram lint` と spec の検査)は丸める前の色で測る。片方だけで選ぶと、もう片方で断られる(丸める前だけ: 368,640 通り中 11 件。例は `#33bb00`・白の `base`・`levels: 5` の `heatmap` の暗い側、不透明度 0.7 で `bg` が 69.78。丸めた色だけ: 52 件。例は `#00dd66`・白・暗い側・0.6 で 70.02 / 69.81。A1 の round 1・2 のレビュー)。両方で 70 以上になるトークンが無い組は、総当たりで 0 件だった。
+  - **D3 の `pyramid` の選び方も、同じ関数に揃える**(今の `pyramid` は丸める前だけで測り、`pyramid` を調べる検査(`svg-lint`、丸めない)では 0 件。揃えると、丸めた色で 70 に届かなかった組だけ(グラフの不透明度も含めて 14 件、`pyramid` の不透明度では 1 件)選ぶトークンが変わる)。
+
+- **運び方**: `ChartGeom` と `PublicEnv` には、配色の側の情報が無い。配色の図では、配置のときに、その側の解決済みのトークン(`accent` `bg` `text`)をグラフの配置に渡し、選んだ文字のトークンを幾何に記録する。PPTX のグラフの表(`heatGrid`)は、不透明度から計算し直さず、記録した値を使う(計算し直すと、SVG と PPTX で文字色が食い違う)。
+- **知らせ方**: グラフでは、輝度の差が 70 未満なら今までどおり `chart` の誤りになる。新しい警告の id は作らない。誤りの文に「`main` を変えるか、`accept` に入れる」を添えるかは今の文のままとし、変えない。
+- `auto`(U3)では、`pyramid` と同じく側ごとに選び、`data-dark-fill` を付ける。U2a では `light` と `dark` だけ。
+
+### A1-3: 段階・バンドル・受け入れ
+
+- A1-1 と A1-2 は U2a(PR #546)に入れる。U2b の spec と設定の `palette` は、A1-1 の表のとおり、spec の選択描画では `paletteMaker` を受け取る。`./markdown`・`./remark` に作る関数が入るのは U2b から(表の注)。
+- **パッケージ**:
+  - `package.json` の `exports` に `./palette` を足し、`scripts/check-package-bundles.ts` の分類にも足す(無いと `ExportClassificationError`)。
+  - `Spotlight` と `Slide fill` の例に倣い、`Palette` の例(`renderBands` + `box` + `paletteMaker`、`include: 'brand-palette.js'`)を足す。その予算は、実測 + 300 バイトとし、オーナーに表で見せる。
+  - Core、Box、`./html/bands`、`./html/selective`、`./pptx`、PPTX の選択描画、spec の選択描画(`./spec/selective/node` を含む)の例の `exclude` に `'brand-palette.js'` を足す。これで「配色を使わない入口に作る関数が入らない」ことを metafile で確かめる(別のテストは作らない)。`./markdown` と `./remark` も、`exclude` を持つ例があれば足し、U2b で作る関数が入るときに外す。
+  - `./render`、`./browser`、`./spec`、`./spec/edge`、`./pptx/edge`、`./pptx/deck/edge` には入る(`include` で確かめてよい)。`./pptx` は `renderBandsPptx` なので `exclude` の側。
+- **上限は、この追補では上げない。** A1 の後で、`check-package-bundles.ts` と `pnpm bundle-size` の超過を、入口ごとに「基点 → U2a(今) → A1 の後」の表にしてオーナーに見せ、引き上げを別に伺う。`./browser` は約 5.5KB 超える見込み。
+- **A1-2 の受け入れ**:
+  - 選ぶ関数そのものを、`main` 4096 色(各成分 0x00〜0xff を 16 段)× `base`(D5 の U1 の 5 種)× 明暗 × 不透明度で試す。不透明度は、部品が出しうる値すべて: `shadeOps(1)`〜`shadeOps(6)` の値すべて(`charts-base.ts:252-255`。`heatmap` の `levels` と積み上げの系列数が使う)、`r1()` で丸めた 0.1〜0.9(`charts-multi`、`charts-cluster`)、`treemap` の 0.1・0.2・0.3、`pyramid` の 6 段。合格は 2 つ: **候補が無い組が 0 件**、かつ選んだ文字が 2 つの測り方の両方で 70 以上。
+  - テストに置く例: `#06c755`・白の `base`・`dark` の `heatmap`(カタログの例)、`#33bb00`・白・`levels: 5` の `heatmap` の暗い側、`#00dd66`・白・暗い側・不透明度 0.6。それぞれ `charts-verify` と `geometryChecks` の両方を通す。PPTX のグラフの表の文字色が、SVG と同じであることもテストする。
+  - `palette` の無い図の SVG と PPTX の golden は変わらない。
+
+### 代替案
+
+- **A: 今のまま、上限を上げる**(配色を使わない人も約 5KB 増える)。オーナーの決定 4 で採らない。
+- **C: `await import()` で、使うときだけ読む**: 1 つのファイルにまとめる人には、かえって増える。
+- **解決済みの配色を渡す(`palette: makePalette({main})`)**: 呼び出しの形は短いが、渡された一式が作る関数の出力かを確かめる手段が要る(手で書いた一式はコントラストが保証されない)。既存の `spotlighter` / `fitter` の形に合わせる。
+- **spec の選択描画にも作る関数を持たせる**: 67 部品の予算がそれぞれ約 3.6KB 増え、余りは小さいもので 30 バイトしか無い。
+
 ## オーナーの決定(2026-12-03)
 
 1. 明るいメインの色(黄・ミントなど)が白地で暗くなることを受け入れ、`info` で知らせる。塗りと文字を分ける案は、要望が出てから。
 2. `.svg-diagram.json` にも `palette` を書けるようにする(U2)。サイトの図をまとめて揃えるのが主な使い道のため。
 3. 濃い `base`(常に暗いサイト)は最初は対象外。誤りにして、`appearance: 'dark'` を案内する。
+4. 帯を直接渡す入口では、配色を作る部分を別に読み込む形にする(追補 A1-1。2026-12-10)。上限の引き上げは、実測の表を見てから別に決める。

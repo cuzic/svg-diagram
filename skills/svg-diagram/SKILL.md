@@ -46,6 +46,8 @@ SVG は生成物としてコミットし、Markdown からはそれを参照す�
 6. **文書との整合**: `svg-diagram check --docs <docs> --svg-dir <SVG の置き場>`（参照先・代替テキスト・孤立した図・キャプションの連番）。表を図に置き換えたときは `check --covers`。
 7. **まとめて目視・人に渡す**: `svg-diagram contact a.svg b.svg --out sheet.png`、`svg-diagram deck a.ts b.svg --out deck.html`。
 
+Web ページに貼る図は、DSL の `diagram({width: 440, ...})` か JSON spec の最上位の `"width": 440` で、幅を 440〜480px にする。文字の大きさを保ったまま、スマホや本文に合わせて配置できる。数個の箱と矢印を自分で並べる図は JSON spec の `board` が向く。書き方と完成例は [README の「Web ページに貼る小さな図」](../../README.md#web-ページに貼る小さな図) を参照。
+
 ## 部品（よく使うもの。全部は README の「部品」表）
 
 | 部品 | 使い方 |
