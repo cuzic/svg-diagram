@@ -96,6 +96,20 @@ test('check --docs --format json / github', () => {
   assert.match(run(root, '--format', 'github').stdout, /^::warning file=docs\/page\.md,line=3,title=doc-notes-mismatch::/m);
 });
 
+test('check --docs marks a static SVG with an acceptance reason', t => {
+  const root = project(GOOD);
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+  fs.unlinkSync(path.join(root, 'src', 'fig.mjs'));
+  fs.writeFileSync(path.join(root, '.svg-diagram.json'), JSON.stringify({accept: {'doc-svg-no-source': '手描きの図'}}));
+  const r = run(root, '--strict', '--format', 'json');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const finding = JSON.parse(r.stdout).findings[0];
+  assert.equal(finding.rule, 'doc-svg-no-source');
+  assert.equal(finding.severity, 'info');
+  assert.equal(finding.accepted, '手描きの図');
+  assert.match(finding.message, /（許容: 手描きの図）$/);
+});
+
 test('formatNotes writes the list that compareNotes accepts', () => {
   const notes = ['題名なし', {title: '検索', text: '品名で絞る。'}, {n: 5, title: '保存', text: '右下に出す。'}];
   const md = formatNotes(notes);

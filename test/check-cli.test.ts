@@ -20,8 +20,9 @@ test('--explain prints a rule and how to accept it; an unknown rule suggests nea
   assert.match(run(['--rules']).stdout, /^graph-orphan-node\t/m);
 });
 
-test('--write-baseline records warnings; --baseline then reports only new ones, and sarif lists the rest', () => {
+test('--write-baseline records warnings; --baseline marks recorded findings as accepted in JSON', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svgd-check-'));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
   const lib = path.resolve(import.meta.dirname, '..', 'lib', 'dsl.ts');
   const src = path.join(dir, 'flow.ts');
   fs.writeFileSync(src, `import {diagram, box, connect} from ${JSON.stringify(lib)};
@@ -36,11 +37,56 @@ export default function define() {
   assert.equal(run(['--write-baseline', base, src]).status, 0);
   const again = run(['--strict', '--baseline', base, src]);
   assert.equal(again.status, 0, again.stdout + again.stderr);
-  assert.equal(JSON.parse(run(['--format', 'json', '--baseline', base, src]).stdout).warnings, 0);
-  const sarif = JSON.parse(run(['--format', 'sarif', src]).stdout);
-  assert.equal(sarif.version, '2.1.0');
-  assert.ok(sarif.runs[0].results.some((r: {ruleId: string; level: string}) => r.ruleId === 'graph-orphan-node' && r.level === 'warning'));
-  fs.rmSync(dir, {recursive: true, force: true});
+  const json = JSON.parse(run(['--format', 'json', '--baseline', base, src]).stdout);
+  assert.equal(json.warnings, 0);
+  assert.deepEqual(json.findings.map(({rule, severity, accepted}: {rule: string; severity: string; accepted?: string}) => ({rule, severity, accepted})), [
+    {rule: 'graph-orphan-node', severity: 'info', accepted: 'ベースライン済み'},
+  ]);
+});
+
+function mixedFindings(t: test.TestContext) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svgd-findings-'));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  fs.writeFileSync(path.join(dir, 'flow.ts'), `import {diagram, box, connect} from 'svg-diagram';
+export default () => diagram({theme: 'blue', title: 'flow', maxWidth: 300, status: 'draft', accept: {'doc-width': '幅を固定した例'}})
+  .add(box({id: 'a', title: 'A'}), box({id: 'b', title: 'B'}), box({id: 'c', title: 'C'}), box({id: 'd', title: 'D'}), box({id: 'x', title: 'X'}), connect('a', 'b'), connect('b', 'c'), connect('c', 'd'));
+`);
+  return (...args: string[]) => run([...args, 'flow.ts'], dir);
+}
+
+test('check text shows acceptance counts and lists warnings, notes and accepted findings in order', t => {
+  const check = mixedFindings(t);
+  const plain = check();
+  assert.equal(plain.status, 0, plain.stderr);
+  const detailLines = (output: string) => Array.from(output.matchAll(/^ {3}([⚠ℹ✓]) .*?\[(.+?)\]/gm), ([, mark, rule]) => `${mark} ${rule}`);
+  assert.match(plain.stdout, /^△ flow\.ts（警告 1、受け入れ済み 1）$/m);
+  assert.deepEqual(detailLines(plain.stdout), ['⚠ graph-orphan-node']);
+  assert.deepEqual(detailLines(check('--verbose').stdout), ['⚠ graph-orphan-node', 'ℹ draft-status', '✓ doc-width']);
+  const base = 'baseline.json';
+  assert.equal(check('--write-baseline', base).status, 0);
+  assert.match(check('--baseline', base).stdout, /^✓ flow\.ts（受け入れ済み 2）$/m);
+});
+
+test('check SARIF distinguishes source acceptances and baseline suppressions', t => {
+  const check = mixedFindings(t);
+  const base = 'baseline.json';
+  assert.equal(check('--write-baseline', base).status, 0);
+  type Result = {ruleId: string; level: string; suppressions?: {kind: string; justification: string}[]; partialFingerprints: Record<string, string>};
+  const results = (...args: string[]) => {
+    const r = check('--format', 'sarif', ...args);
+    assert.equal(r.status, 0, r.stderr);
+    const sarif = JSON.parse(r.stdout) as {version: string; runs: {results: Result[]}[]};
+    assert.equal(sarif.version, '2.1.0');
+    return new Map(sarif.runs[0]?.results.map(result => [result.ruleId, result]));
+  };
+  const original = results();
+  assert.equal(original.get('graph-orphan-node')?.level, 'warning');
+  const baselined = results('--baseline', base);
+  assert.deepEqual(baselined.get('doc-width')?.suppressions, [{kind: 'inSource', justification: '幅を固定した例'}]);
+  const orphan = baselined.get('graph-orphan-node');
+  assert.deepEqual(orphan?.suppressions, [{kind: 'external', justification: 'ベースライン済み'}]);
+  assert.deepEqual(orphan?.partialFingerprints, original.get('graph-orphan-node')?.partialFingerprints);
+  assert.equal(baselined.get('draft-status')?.suppressions, undefined);
 });
 
 test('--changed: only sources whose own file, imports or committed SVG changed; nothing changed checks nothing', () => {

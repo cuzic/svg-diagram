@@ -32,7 +32,18 @@ export function analysisFindings(band: object, notes: readonly {rule: string; me
 export function applyFindingAcceptance(finding: Finding, accept: DiagramData['accept']): Finding {
   const why = accept?.[finding.rule as RuleId]
     ?? (finding.rule === 'toc-no-desired-result' ? accept?.['toc-parts'] : undefined);
-  return why ? {...finding, severity: 'info', message: `${finding.message}（許容: ${why}）`} : finding;
+  return why ? {...finding, severity: 'info', message: `${finding.message}（許容: ${why}）`, accepted: why} : finding;
+}
+
+/** Group findings in input order, giving acceptance precedence over severity. */
+export function groupFindings<T extends Pick<Finding, 'severity' | 'accepted'>>(findings: readonly T[]): {fix: T[]; note: T[]; accepted: T[]} {
+  const fix: T[] = [], note: T[] = [], accepted: T[] = [];
+  for (const finding of findings) {
+    if (finding.accepted !== undefined) accepted.push(finding);
+    else if (finding.severity === 'warn') fix.push(finding);
+    else note.push(finding);
+  }
+  return {fix, note, accepted};
 }
 
 /** Format the guidance for a documented rule. */
