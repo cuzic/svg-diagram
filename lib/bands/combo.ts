@@ -15,7 +15,13 @@ const definition = {
   textSizes: band => [band.size],
   ids: chartIds,
   measure: (data, env) => measureChart(data, env, comboTexts(data.spec as ComboSpec)),
-  layout: (data, env) => layoutSelectiveChart(data, env, geom => layoutCombo(data.spec as ComboSpec, geom)),
+  layout(data, env) {
+    const spec = data.spec as ComboSpec;
+    const items = spec.categories.length * spec.series.length;
+    // The bars, lines and their labels share the same space.
+    env.budget?.add(50 * items ** 2);
+    return layoutSelectiveChart(data, env, geom => layoutCombo(spec, geom));
+  },
   emit: emitSpotlightChart,
   verify: verifyChart,
 } satisfies BandDef<ChartBand, LaidOutChart>;

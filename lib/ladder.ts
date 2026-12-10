@@ -34,7 +34,7 @@ export function layoutLadder(band: StatesBand, x: number, y: number, w: number, 
   const measure = (i: number, max: number): NodeLines => {
     const s = state(i);
     // Every width probe wraps the whole label, even when it comes from a larger layout retry.
-    env.budget?.add(300 * (s.label.length + (s.sub?.length ?? 0)));
+    env.budget?.add(25 * (s.label.length + (s.sub?.length ?? 0)));
     if (s.shape === 'diamond') return diamondLines(s.label, s.sub, max, 0, widthOf, roles, env.wrap, env.keepWords);
     if (!numberedAt(i)) return measureNode(s.label, s.sub, max, widthOf, roles, env.wrap, env.keepWords);
     const l = measureNode(s.label, s.sub, Math.max(MIN_BOX - lead, max - lead), widthOf, roles, env.wrap, env.keepWords);

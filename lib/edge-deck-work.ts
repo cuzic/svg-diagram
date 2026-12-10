@@ -20,12 +20,13 @@ export function figureReserve(spec: unknown, fit: FigureFit, columns: number): n
   const slot = (fit === 'fill' && (spec as {width?: number} | undefined)?.width === undefined ? 2 : 0) + Number(columns > 1);
   let units = 0;
   for (const part of parts) {
-    if (!part || typeof part.type !== 'string') continue;
-    const factor = reserveFactors[part.type]?.[slot];
+    const {type, nodes, links, edges} = part ?? {};
+    if (typeof type !== 'string') continue;
+    const factor = reserveFactors[type]?.[slot];
     if (factor === undefined) { units += (basicReserveFactors[slot] ?? 1) * LAYOUT_PART_WORK; continue; }
-    const links = part.links ?? part.edges;
-    const edges = Array.isArray(links) ? links.reduce((n, edge) => n + (Array.isArray(edge?.from) ? edge.from.length : 1), 0) : 0;
-    units += factor * (LAYOUT_PART_WORK + placementWork(Array.isArray(part.nodes) ? part.nodes.length : 0, edges));
+    const connections = links ?? edges;
+    const edgeCount = Array.isArray(connections) ? connections.reduce((n, edge) => n + (Array.isArray(edge?.from) ? edge.from.length : 1), 0) : 0;
+    units += factor * (LAYOUT_PART_WORK + placementWork(Array.isArray(nodes) ? nodes.length : 0, edgeCount));
   }
   return units;
 }

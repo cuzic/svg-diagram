@@ -136,8 +136,12 @@ export function layoutTreeBand(band: TreeBand, x: number, y: number, w: number, 
     byW.set(w, h);
     return h;
   };
+  const widthProbeWork = env.budget
+    ? 250 * items.reduce((n, item) => n + 1 + item.label.length + (item.sub?.length ?? 0), 0)
+    : 0;
   // One whole attempt: the text wrapped at maxW, a plain tree growing `dirNow` (a balanced mindmap keeps its layout).
   const attemptWith = (dirNow: 'down' | 'right', maxW: number, floor: boolean) => {
+    env.budget?.add(widthProbeWork);
     const lines = new Map<TreeItem, NodeLines>();
     const build = (n: TreeItem): TreeNode => {
       if (n.band) { // a band node keeps the width it was given; only its height is measured

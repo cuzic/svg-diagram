@@ -4,9 +4,10 @@ import {setImmediate} from 'node:timers/promises';
 import {test} from 'node:test';
 import {causeTree} from '../lib/bands/cause.ts';
 import {validateDeck} from '../lib/deck-spec.ts';
+import {figureReserve, futureSlideWork} from '../lib/edge-deck-work.ts';
 import {fitLineScale} from '../lib/layout-cause-fit.ts';
 import {createLayoutWith} from '../lib/layout-core.ts';
-import {edgeBudget, layoutTooHeavyIssue, LAYOUT_BUDGET_MESSAGE, LAYOUT_BUDGET_RULE, LAYOUT_SLIDE_WORK, LayoutTooHeavy, LayoutBudgetReached, LayoutWorkBudget, placementWork, type LayoutWork} from '../lib/layout-work-budget.ts';
+import {deckTooHeavyIssue, edgeBudget, EDGE_HEAVY_UNITS, layoutTooHeavyIssue, LAYOUT_BUDGET_MESSAGE, LAYOUT_BUDGET_RULE, LAYOUT_SLIDE_WORK, LayoutTooHeavy, LayoutBudgetReached, LayoutWorkBudget, placementWork, reportEdgeWork, type LayoutWork} from '../lib/layout-work-budget.ts';
 import {renderBrowserDiagramWithCore} from '../lib/legacy-core.ts';
 import {renderDeckPptxEdge} from '../lib/pptx-deck-edge.ts';
 import {renderDeckPptxEdgeWith} from '../lib/pptx-deck-edge-core.ts';
@@ -19,7 +20,7 @@ import {planSelectedFigureEdge, renderPptxEdge as renderSelectedPptx} from '../l
 import {planFigureWithWork} from '../lib/pptx-edge-plan.ts';
 import {causePptx} from '../lib/pptx/cause-band.ts';
 import {searchRoute} from '../lib/route-search.ts';
-import {guardedEngine, renderEdgeResult} from '../lib/spec-edge-core.ts';
+import {guardedEngine, renderEdgeResult, unusedSpecEdge} from '../lib/spec-edge-core.ts';
 import {renderSpecEdge} from '../lib/spec-edge.ts';
 import {causeTreePart} from '../lib/spec-parts/selective/cause-tree.ts';
 import {prepareVerifiedSpecRender} from '../lib/spec-selective.ts';
@@ -620,6 +621,25 @@ test('0094 A2: SVG デッキは仕上げと各枚の図を 1 つの上限で数�
   assert.deepEqual(refused.issues[0]?.work, refused.work);
 });
 
+test('0094 A2: 後続の枚の予備と作業量の境目', () => {
+  const estimate = figureReserve(crt, 'width', 1);
+  assert.ok(estimate > 1000);
+  assert.equal(figureReserve(undefined, 'width', 1), 0);
+  assert.deepEqual(futureSlideWork([crt, crt, undefined], spec => figureReserve(spec, 'width', 1)),
+    [estimate + 2 * LAYOUT_SLIDE_WORK, LAYOUT_SLIDE_WORK, 0]);
+
+  const meter = new LayoutWorkBudget(Infinity);
+  const invalid = unusedSpecEdge([{path: 'parts', message: '部品を足す'}]);
+  assert.deepEqual(invalid.work, {total: 0, heavy: false});
+  assert.equal(invalid.svg, null);
+  meter.add(EDGE_HEAVY_UNITS);
+  assert.deepEqual(reportEdgeWork(meter), {total: EDGE_HEAVY_UNITS, heavy: false});
+  meter.add(1);
+  const report = reportEdgeWork(meter);
+  assert.deepEqual(report, {total: EDGE_HEAVY_UNITS + 1, heavy: true});
+  assert.equal(deckTooHeavyIssue(report).work, report);
+});
+
 test('0094 A2: Edge の通常結果と作業量による拒否は同じ形の work を返す', async t => {
   const {EDGE_HEAVY_UNITS, EDGE_TIME_LIMIT_MS} = await import('../lib/spec-edge.ts');
   assert.equal(EDGE_TIME_LIMIT_MS, 20_000);
@@ -685,4 +705,17 @@ test('0094 A2-3: 箱ひげ図の観測値を全部の量に数える', async () 
   assert.equal(counted.svg, original.svg);
   assert.equal(counter.used, 0);
   assert.ok(counter.total > LAYOUT_SLIDE_WORK);
+});
+
+test('0094 A2-3: 複合グラフとマインドマップの描画を全部の量に数える', async () => {
+  const measure = realEngine().measure;
+  for (const type of ['combo', 'mindmap']) {
+    const example = partCatalog().find(part => part.type === type)!.example;
+    const spec = {...emptySpec, parts: [example]};
+    const counter = new LayoutWorkBudget(Infinity);
+    const counted = await renderBrowserDiagramWithCore(specToDiagram(spec), {measure}, counter);
+    assert.equal(counted.svg, (await renderBrowserDiagramWithCore(specToDiagram(spec), {measure})).svg);
+    assert.equal(counter.used, 0);
+    assert.ok(counter.total > 1000, type);
+  }
 });
