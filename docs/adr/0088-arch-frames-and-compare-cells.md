@@ -468,7 +468,7 @@ U5（D3 のラベルずらし。C4 と C2 ラベルつき、書いた `labelAt` 
 U8 は、列が多すぎる比較表に「選択肢を行に、比較軸を列に入れ替える」よう案内するだけで、入れ替えは書き手がデータを組み直してしていた。#568 で `compare(rows, cols, cells, {transpose: true})` を足し、データを組み直さずに描く向きだけを入れ替えられるようにした。
 
 1. **入れ替えるのは描き方だけ**。`rows` は比較軸、`cols` は選択肢、`cells` は比較軸ごとに 1 行のまま。`resolveCompare` が検査の後で行と列を入れ替えた spec を返すので、代替テキスト・文字の採寸・SVG・PowerPoint の表（`tableSrc`）はどれも描いた向きで作られる。spec は `transposed: true` を持つ。
-2. **上限は描いた表で数える**。列 6・行 20 の上限（D6）は、`transpose` では比較軸 6・選択肢 20 になる。上限を超えたときの案内も向きに合わせる。入れ替えないで列が 7〜20・行が 6 以下なら `transpose: true` を勧め、入れ替えて比較軸が 7 以上・選択肢が 6 以下なら `drop transpose` を勧める。どちらでも収まらないときは分割だけを言う。JSON spec の schema は `cols` と `cells[i]` の `maxItems` を 6 → 20 にし、向きに応じた上限は `check` が場所つきで言う（build も `resolveCompare` を通るので、check を通らない経路でも 7 列以上の表は描かれない）。
+2. **上限は描いた表で数える**。列 6・行 20 の上限（D6）は、`transpose` では比較軸 6・選択肢 20 になる。上限を超えたときの案内も向きに合わせる。入れ替えないで列が 7〜20・行が 6 以下なら `transpose: true` を勧め、入れ替えて比較軸が 7〜20・選択肢が 6 以下なら `drop transpose` を勧める。どちらでも収まらないときは分割だけを言う。JSON spec の schema は `cols` と `cells[i]` の `maxItems` を 6 → 20 にし、向きに応じた上限は `check` が場所つきで言う（build も `resolveCompare` を通るので、check を通らない経路でも 7 列以上の表は描かれない）。
 3. **`highlight` とは併用できない**。推奨の印（D5）は列の枠と見出しの下の札で、行に描く作りがない。行の強調は配置と PowerPoint の表の両方に手が要るので作らず、併用はエラーにした。`highlightLabel` だけを書いたときも、`highlight` を足すよう案内せず `highlightLabel` を外すよう言う。
 4. **`corner` は入れ替えた後の左上**。入れ替えると選択肢の列の上に載るので、説明を「行が何か（比較軸）、`transpose` では選択肢が何か（案）」にした。
 5. **幅に収まらないときの案内**。`layoutRatingTable` は「N columns do not fit … use fewer columns」と言うが、入れ替えた表の列は比較軸なので、`fewer` で「fewer criteria, or drop transpose」に差し替える（`RatingTable.fewer`。harvey は今までどおり）。
