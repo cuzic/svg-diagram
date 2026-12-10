@@ -15,6 +15,7 @@ function checkConnects(d: LaidOutDiagram, rects: CheckRect[]): Issue[] {
   const issues: Issue[] = [];
   const autoNote = (c: LaidOutConnect): string => c.autoRoute === 'elbow' ? ' （見出しを避けるため自動で折れ線にした）' : '';
   for (const c of d.connects) {
+    if (c.boardLink?.loop) continue; // Board loops supply their own geometry checks.
     const who = connectName(c);
     const loc = sourceOf(c);
     for (const r of rects) {
@@ -124,7 +125,7 @@ function checkAnnotations(d: LaidOutDiagram): Issue[] {
 function checkLoopSide(d: LaidOutDiagram): Issue[] {
   const issues: Issue[] = [];
   for (const c of d.connects) {
-    if (c.route !== 'loop-side') continue;
+    if (c.route !== 'loop-side' || c.boardLink?.loop) continue;
     const loc = sourceOf(c);
     const out = (r: Rect) => r.x < -0.5 || r.y < -0.5 || r.x + r.w > d.width + 0.5 || r.y + r.h > d.canvasHeight + 0.5;
     if (c.pathSegments.some(out)) issues.push(issueAt(`${connectName(c)} runs outside the ${d.width}x${d.canvasHeight} canvas: the boxes leave no room beside them for route: 'loop-side' (narrow them: row([box({id, width: 700})], {justify: 'center'}) per step, or give dip a smaller value)`, loc));
@@ -134,5 +135,6 @@ function checkLoopSide(d: LaidOutDiagram): Issue[] {
 }
 
 export function checkConnectionGeometry(diagram: LaidOutDiagram, rects: CheckRect[]): Issue[] {
-  return [...checkConnects(diagram, rects), ...checkAnnotations(diagram), ...checkLoopSide(diagram)];
+  const verifyBoardLinks = diagram.connects.find(c => c.boardLink?.verify)?.boardLink?.verify;
+  return [...checkConnects(diagram, rects), ...checkAnnotations(diagram), ...checkLoopSide(diagram), ...verifyBoardLinks?.(diagram, rects) ?? []];
 }

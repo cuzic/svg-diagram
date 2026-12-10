@@ -59,7 +59,7 @@ SVG は生成物としてコミットし、Markdown からはそれを参照す�
 | `connect(a.right, b.left, {label, route})` | 矢印。`a` は `const a = box({id: 'a'})` のハンドル（id を打ち直さない） |
 | `branch(a.right, [{to: 'b:left', label}, …])` | 1 つから複数へ扇形に出る矢印（既定は `route: 'elbow'`）。`connect` を並べて書かない |
 | `connect(a.right, 'c1:left', {via: {to: 'group'}})` | group の中の箱への矢印を、group の枠で止める（`references/freeform.md`「枠で止める: via」） |
-| spec の `board`（deck.json・MCP の JSON） | JSON で自由な図を描くなら `board`。型のある部品が合えばそちらを先に。`areas` と `nodes`（`kind`: box / group / caption）と `links`（辺は位置から決まる。`via` も書ける）。README「JSON で自由な図を描く」 |
+| spec の `board`（deck.json・MCP の JSON） | JSON で自由な図を描くなら `board`。型のある部品が合えばそちらを先に。`areas` と `nodes`（`kind`: box / group / caption）と `links`（辺は位置から決まる。`via` も書ける。下端の行がそろう箱を飛び越えるなら `loop-under`、端の列がそろう箱の側面を回るなら `loop-side`）。README「JSON で自由な図を描く」 |
 | `steps([{title, body, icon}], {numbered: true, highlight: 2})` | 日付のない順序だけの出来事。番号バッジと矢印つき |
 | `table(columns, rows, {title})` / `cell(text, {mark})` | 見出し付き表（列の幅は `flex` 1〜12 の比）。`mark: 'ok' / 'mid' / 'ng' / 'best'` で ○△×◎ |
 | `banner({text, tone})` | 帯（章の見出しや結論の 1 行） |
@@ -68,6 +68,8 @@ SVG は生成物としてコミットし、Markdown からはそれを参照す�
 | `spacer(h)` | 縦の余白 |
 | `chevron(steps, {rows, perRow})` | 横の矢羽根が多いとき（16:9 のスライドに 7 つ以上など）の折り返し。`rows: 2`（段数）か `perRow: 4`（1 段の数）。`rows: 'auto'` は文字が折れない最少の段数。段の間に続きの矢印がつく。縦・`loopBack` とは併用不可。`rows` と `perRow` も同時に書けない |
 | `focus`（項目を持つ図の option） | 図の中の「今ここ」: `mindmap(root, {focus: 'id'})` / `stateDiagram(..., {focus: 'id'})` / `chevron(steps, {focus: 2})`。その項目を塗り、関係する項目を強調色、ほかを薄くする。`spotlight` は図全体が単位（README「図の中の「今ここ」」） |
+
+`board` の回り込む矢印は、両端を同じ容れ物の直下に置き、`via` を省く。`loop-under` は両端が `bottom`。`loop-side` は両端を同じ `left` / `right` にし、省略時は右に回る。図の端に当たるときは `areas` の回り込む側に空の列(`.`)を足す。ラベルを線が通るときは、短くするか箱の `body` に書く。
 
 接続線・凡例・トーンの使い分けなどは、README の該当節。`raw()` で SVG を手書きする前に、まず部品を探す。
 新しい部品は「同じパターンが 3 回出たら」が原則。既存の図の出力が変わらないこと（回帰）を確認してから足す。

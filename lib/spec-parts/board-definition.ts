@@ -1,9 +1,13 @@
+import {checkBoardLinks} from '../verify-board-links.ts';
 // The spec part without a type (ADR 0069 D4): `board`, boxes and framed groups placed by named areas and joined by links. It builds the
 // same DSL calls a source writes (areas() with box / group / caption in its cells, group([areas(…)]) inside, connect({via})), so the
 // figure is the same SVG from TS and from JSON. Nothing here places anything: the layout is areas()'s.
 //
 // A node is one flat object with a `kind` (box by default) rather than a oneOf per kind: validateOneOf picks an object branch by a
 // const or required field, and a box leaves its kind out. check() turns away the fields that do not belong to the kind, at their place.
+import {headAt, loopSpan, otherSide} from '../board-link.ts';
+import type {BoardLink, BoardLoop, LoopRoute, LoopSide, LoopSpan} from '../board-link.ts';
+import type {Arrow} from '../types/core.ts';
 import {AREAS_MAX_TRACKS, parseAreaTemplate} from '../areas.ts';
 import type {AreaTemplate} from '../areas.ts';
 import {ARROW, LINE, TEXT_TONE, id, items, list, object, oneOf, text} from '../spec-kit.ts';
@@ -77,14 +81,14 @@ function nodeSchema(depth: number): JsonSchema {
 const LINK: JsonSchema = object({
   from: id('The id of a box or a group of this board.'),
   to: id('The id of a box or a group of this board.'),
-  fromSide: {...SIDE, description: 'The side the arrow leaves from. Left out, it follows from where the two nodes sit: side by side in areas gives right / left, one above the other gives bottom / top, and in a group without areas (a stack) the one written first is on top. Give both sides when the nodes sit diagonally, or when one node is inside the other.'},
+  fromSide: {...SIDE, description: 'The side the arrow leaves from. Left out, it follows from where the two nodes sit: side by side in areas gives right / left, one above the other gives bottom / top, and in a group without areas (a stack) the one written first is on top. Loops default to bottom (loop-under) or right (loop-side); one written side sets both. Give both sides when the nodes sit diagonally, or when one node is inside the other.'},
   toSide: {...SIDE, description: 'The side the arrow arrives at; left out, as fromSide.'},
   label: text('The text on the arrow.', 40),
   chip: {type: 'boolean', description: 'true: the label in a pill on the line.'},
   line: LINE,
   tone: TEXT_TONE,
   arrow: ARROW,
-  route: {...oneOf('straight', 'elbow'), description: 'straight (default) or elbow (right angles).'},
+  route: {...oneOf('straight', 'elbow', 'loop-under', 'loop-side'), description: 'straight (default), elbow, loop-under (same bottom row), or loop-side (same left or right column). Loops join direct siblings on disjoint tracks and take no via.'},
   via: {...oneOf('from', 'to', 'both'), description: "Stop that end on the frame of the group around its box, instead of on the box: the outermost group round it that does not hold the other end ('both': every end that sits in a group). The end must be a box inside a group."},
 }, ['from', 'to']);
 
@@ -181,7 +185,91 @@ function sidesOf(a: Node, b: Node, containers: Map<Node | null, Container>): [Si
   return 'their areas sit diagonally (neither side by side nor one above the other)';
 }
 
-function checkLinks(part: Json, at: string, byId: Map<string, Node>, containers: Map<Node | null, Container>, issues: SpecIssue[]): void {
+type Loop = {index: number; link: Json; parent: Node | null; span: BoardLoop; lane: number};
+
+function placeOf(n: Node, containers: Map<Node | null, Container>): TrackPlace | undefined {
+  const place = containers.get(n.parent)?.place;
+  return place === null ? {row: n.index, col: 0, rs: 1, cs: 1} : place?.get(n.node['id'] as string);
+}
+
+function planLoop(l: Json, i: number, route: LoopRoute, a: Node, b: Node, containers: Map<Node | null, Container>, at: string, issues: SpecIssue[]): Loop | undefined {
+  const path = `${at}.links[${i}]`;
+  if (l['via'] !== undefined) {
+    issues.push({path: `${path}.via`, message: `${route} と via は併用できません。via を省いてください`});
+    return undefined;
+  }
+  const side = (l['fromSide'] ?? l['toSide'] ?? (route === 'loop-under' ? 'bottom' : 'right')) as Side;
+  const fits = (s: Side): s is LoopSide => route === 'loop-under' ? s === 'bottom' : s === 'left' || s === 'right';
+  const bad = (['fromSide', 'toSide'] as const).filter(k => l[k] !== undefined && (!fits(l[k] as Side) || l[k] !== side));
+  if (!fits(side) || bad.length) {
+    for (const k of bad) issues.push({path: `${path}.${k}`, message: `${route} の両端は${route === 'loop-under' ? ' bottom' : '同じ left または right'}にしてください`});
+    return undefined;
+  }
+  const p = placeOf(a, containers), q = placeOf(b, containers);
+  if (!p || !q) return undefined;
+  const spanAt = (s: LoopSide) => a.parent === b.parent ? loopSpan(s, p, q) : undefined;
+  const span = spanAt(side), opposite = side === 'bottom' ? undefined : otherSide(side);
+  if (!span) {
+    const alternate = (['bottom', 'right', 'left'] as const).find(s => s !== side && spanAt(s));
+    const fix = alternate === undefined ? 'fromSide・toSide と route を省いて普通の矢印にしてください'
+      : alternate === 'bottom' ? "route を loop-under にして fromSide・toSide を省いてください"
+      : `route を loop-side にして両端を ${alternate} にしてください`;
+    const field = l['fromSide'] !== undefined ? 'fromSide' : l['toSide'] !== undefined ? 'toSide' : 'route';
+    issues.push({path: `${path}.${field}`, message: `${route} の両端は、同じ容れ物の直下で${route === 'loop-under' ? '下端の行が同じで、列の範囲が離れている' : '指定した側の列が同じで、行の範囲が離れている'}必要があります。${fix}`});
+    return undefined;
+  }
+  const between = new Set<string>();
+  for (const [id, place] of containers.get(a.parent)?.place ?? []) {
+    if (id === l['from'] || id === l['to']) continue;
+    const {row, col, rs, cs} = place;
+    const intrudes = side === 'bottom' ? col < span.hi && col + cs - 1 > span.lo && row <= span.edge
+      : row < span.hi && row + rs - 1 > span.lo && (side === 'left' ? col + cs - 1 >= span.edge : col <= span.edge);
+    if (intrudes) between.add(id);
+  }
+  return {index: i, link: l, parent: a.parent, span: {...span, opposite: opposite && spanAt(opposite) ? opposite : undefined, between}, lane: 0};
+}
+
+const overlaps = (a: LoopSpan, b: LoopSpan): boolean => Math.max(a.lo, b.lo) < Math.min(a.hi, b.hi);
+const contains = (a: LoopSpan, b: LoopSpan): boolean => a.lo <= b.lo && a.hi >= b.hi;
+
+function checkLoopPair(first: Loop, later: Loop, path: string, issues: SpecIssue[]): void {
+  const a = first.span, b = later.span;
+  const fix = b.opposite ? `片方を反対側 (${b.opposite}) にするか、矢印を減らすか、箱を並べ替えてください`
+    : a.opposite ? `links[${first.index}] を反対側 (${a.opposite}) にするか、矢印を減らすか、箱を並べ替えてください`
+    : '矢印を減らすか、箱を並べ替えてください';
+  if (overlaps(a, b) && !contains(a, b) && !contains(b, a)) {
+    issues.push({path, message: `links[${first.index}] と回り込む範囲が半端に重なります。${fix}`});
+  }
+  for (const x of ['from', 'to'] as const) {
+    const y = a.forward === b.forward ? x : x === 'from' ? 'to' : 'from';
+    if (first.link[x] === later.link[y] && headAt(first.link['arrow'] as Arrow | undefined, x) !== headAt(later.link['arrow'] as Arrow | undefined, y)) {
+      issues.push({path, message: `links[${first.index}] と同じ端から延びる線の片方だけに矢じりがあり、1 本に見えます。${fix}`});
+      break;
+    }
+  }
+}
+
+function groupLoops(loops: Loop[], at: string, issues: SpecIssue[]): void {
+  // The side identifies the route as well: bottom for loop-under, left or right for loop-side.
+  const groups: Loop[][] = [];
+  for (const loop of loops) {
+    const same = groups.find(([first]) => first?.parent === loop.parent && first.span.side === loop.span.side && first.span.edge === loop.span.edge);
+    if (same) {
+      for (const earlier of same) checkLoopPair(earlier, loop, `${at}.links[${loop.index}].route`, issues);
+      same.push(loop);
+    } else groups.push([loop]);
+  }
+  for (const group of groups) {
+    const placed: Loop[] = [];
+    for (const loop of group.toSorted((a, b) => (a.span.hi - a.span.lo) - (b.span.hi - b.span.lo))) {
+      loop.lane = Math.max(0, ...placed.filter(p => overlaps(loop.span, p.span)).map(p => p.lane + 1));
+      placed.push(loop);
+    }
+  }
+}
+
+function checkLinks(part: Json, at: string, byId: Map<string, Node>, containers: Map<Node | null, Container>, issues: SpecIssue[]): Loop[] {
+  const loops: Loop[] = [];
   const linkable = [...byId.entries()].filter(([, n]) => n.kind !== 'caption').map(([k]) => k);
   items(part, 'links').forEach((l, i) => {
     const path = `${at}.links[${i}]`, ends: (Node | undefined)[] = [];
@@ -194,11 +282,18 @@ function checkLinks(part: Json, at: string, byId: Map<string, Node>, containers:
     const [a, b] = ends;
     if (!a || !b) return;
     if (a === b) { issues.push({path: `${path}.to`, message: 'is the same node as from'}); return; }
+    const route = l['route'];
+    const seen = items(part, 'links').findIndex(m => JSON.stringify(m) === JSON.stringify(l));
+    if (route === 'loop-under' || route === 'loop-side') {
+      if (seen < i) { issues.push({path, message: `is the same link as links[${seen}]: keep one`}); return; }
+      const loop = planLoop(l, i, route, a, b, containers, at, issues);
+      if (loop) loops.push(loop);
+      return;
+    }
     if (l['fromSide'] === undefined || l['toSide'] === undefined) {
       const sides = sidesOf(a, b, containers);
       if (typeof sides === 'string') issues.push({path: `${path}.${l['fromSide'] === undefined ? 'fromSide' : 'toSide'}`, message: `is needed: ${sides}. Write fromSide and toSide (left, right, top, bottom)`});
     }
-    const seen = items(part, 'links').findIndex(m => JSON.stringify(m) === JSON.stringify(l));
     if (seen < i) issues.push({path, message: `is the same link as links[${seen}]: keep one`});
     const via = l['via'];
     if (via === undefined) return;
@@ -215,6 +310,8 @@ function checkLinks(part: Json, at: string, byId: Map<string, Node>, containers:
       if (side && stops && facing(n, other, side, containers) === false) issues.push({path: `${path}.${k}`, message: `"${side}" does not face the other end: via stops this end on the ${side} edge of the frame round it, so the line would cross the frame. Write the side that faces the other end, or leave the sides out`});
     }
   });
+  groupLoops(loops, at, issues);
+  return loops;
 }
 
 /**
@@ -261,7 +358,7 @@ interface BoardBuilders<Result> {
   group(children: never, opts: never): Result;
 }
 
-export function defineBoardPart<Result>({areas, box, caption, connect, group}: BoardBuilders<Result>): PartDef<Result[]> {
+export function defineBoardPart<Result extends object>({areas, box, caption, connect, group}: BoardBuilders<Result>): PartDef<Result[]> {
   /** The band a node builds; a caption in a stack keeps no id (only an area names it). */
   function build(n: Json): Result {
     const kind = kindOf(n);
@@ -276,7 +373,7 @@ export function defineBoardPart<Result>({areas, box, caption, connect, group}: B
   return {
     type: 'board',
     anchors: boardIds,
-    description: `A free layout: boxes and framed groups placed by named areas, joined by arrows. Use it when the figure is a few blocks and the arrows between them, and no typed part names that shape (a memo that feeds several conversations, a trace across stages, layers with what slips through). Prefer a typed part when one fits: a comparison is compare or versus, a process is flowchart or steps. Each node is a box (default), a group (a named frame round up to ${BOARD_MAX_CHILDREN} children, stacked, or placed by the group's own areas) or a caption; a group in a group holds no further group. \`areas\` places the top-level nodes by their ids, one string per row like CSS grid-template-areas (left out: all in one row, in the order written; about 8 short boxes fit in one row of a document figure, so write areas for more); \`cols\` gives the column ratios. A node inside a group needs an id only when a link names it, or when its group has areas. A link joins two boxes or groups of this board; its sides follow from where the nodes sit, so write fromSide / toSide only for nodes that sit diagonally or one inside the other. \`via\` stops an end on the frame of the group around its box. At most ${BOARD_MAX_NODES} nodes (nested ones included) and ${BOARD_MAX_LINKS} links.`,
+    description: `A free layout: boxes and framed groups placed by named areas, joined by arrows. Use it when the figure is a few blocks and the arrows between them, and no typed part names that shape (a memo that feeds several conversations, a trace across stages, layers with what slips through). Prefer a typed part when one fits: a comparison is compare or versus, a process is flowchart or steps. Each node is a box (default), a group (a named frame round up to ${BOARD_MAX_CHILDREN} children, stacked, or placed by the group's own areas) or a caption; a group in a group holds no further group. \`areas\` places the top-level nodes by their ids, one string per row like CSS grid-template-areas (left out: all in one row, in the order written; about 8 short boxes fit in one row of a document figure, so write areas for more); \`cols\` gives the column ratios. A node inside a group needs an id only when a link names it, or when its group has areas. A link joins two boxes or groups of this board; its sides follow from where the nodes sit, so write fromSide / toSide only for nodes that sit diagonally or one inside the other. \`via\` stops an end on a group frame. Use loop-under below a row or loop-side beside a column of siblings, with matching edges and no via. At most ${BOARD_MAX_NODES} nodes (nested ones included) and ${BOARD_MAX_LINKS} links.`,
     schema: object({
       type: {const: 'board'},
       areas: AREAS('the top-level nodes'),
@@ -300,17 +397,37 @@ export function defineBoardPart<Result>({areas, box, caption, connect, group}: B
       const {byId, containers} = walk(part, at, issues);
       checkLinks(part, at, byId, containers, issues);
     },
-    build(part) {
+    build(part, at) {
       const nodes = items(part, 'nodes');
       const tpl = (part['areas'] as string[] | undefined) ?? [oneRow(nodes)];
       // the places again (check() has passed, so every link has its sides)
       const issues: SpecIssue[] = [], {byId, containers} = walk(part, '', issues);
-      const links = items(part, 'links').map(l => {
+      const loops = items(part, 'links').flatMap((link, index) => {
+        const route = link['route'];
+        if (route !== 'loop-under' && route !== 'loop-side') return [];
+        const from = byId.get(link['from'] as string) as Node, to = byId.get(link['to'] as string) as Node;
+        const loop = planLoop(link, index, route, from, to, containers, at, issues);
+        return loop ? [loop] : [];
+      });
+      groupLoops(loops, at, issues);
+      const links = items(part, 'links').map((l, index) => {
+        const loop = loops.find(l => l.index === index);
+        const options = pick(l, ['label', 'chip', 'line', 'tone', 'arrow', 'route']);
+        const meta: BoardLink = {part: at, index};
+        if (loop) {
+          meta.loop = loop.span;
+          meta.verify = checkBoardLinks;
+          const {side, forward} = loop.span;
+          const from = `${String(l['from'])}:${side}@${forward ? 0.75 : 0.25}`;
+          const to = `${String(l['to'])}:${side}@${forward ? 0.25 : 0.75}`;
+          return Object.assign(connect(from, to, {...options, dip: 32 + 28 * loop.lane} as never), {boardLink: meta});
+        }
         const a = byId.get(l['from'] as string) as Node, b = byId.get(l['to'] as string) as Node;
         const inferred = l['fromSide'] === undefined || l['toSide'] === undefined ? sidesOf(a, b, containers) as [Side, Side] : null;
         const fromSide = (l['fromSide'] as Side | undefined) ?? (inferred as [Side, Side])[0], toSide = (l['toSide'] as Side | undefined) ?? (inferred as [Side, Side])[1];
         const via = l['via'] === 'from' ? {via: {from: 'group'}} : l['via'] === 'to' ? {via: {to: 'group'}} : l['via'] === 'both' ? {via: 'group'} : {};
-        return connect(`${String(l['from'])}:${fromSide}`, `${String(l['to'])}:${toSide}`, {...pick(l, ['label', 'chip', 'line', 'tone', 'arrow', 'route']), ...via} as never);
+        const band = connect(`${String(l['from'])}:${fromSide}`, `${String(l['to'])}:${toSide}`, {...options, ...via} as never);
+        return loops.length ? Object.assign(band, {boardLink: meta}) : band;
       });
       return [areas(tpl, cellsOf(nodes) as never, areasOpts(part) as never), ...links];
     },
