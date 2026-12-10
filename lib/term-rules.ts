@@ -7,7 +7,7 @@ import type {Finding} from './types/verdicts.ts';
 // string fields that are text a reader sees (a connect()'s from / to and every id are not)
 const TEXT_KEYS: ReadonlySet<string> = new Set(['title', 'body', 'label', 'text', 'caption', 'note', 'name', 'headline', 'sub', 'subtitle', 'tag', 'heading', 'lead', 'stamp', 'sourceLine', 'items', 'cells', 'rows', 'detail', 'desc']);
 
-function locatedTexts(bands: readonly Band[]): {text: string; loc?: SourceRef}[] {
+export function locatedTexts(bands: readonly Band[]): {text: string; loc?: SourceRef}[] {
   const out: {text: string; loc?: SourceRef}[] = [];
   const seen = new Set<unknown>();
   const walk = (v: unknown, text: boolean, parent?: SourceRef): void => {
