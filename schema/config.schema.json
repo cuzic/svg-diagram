@@ -421,6 +421,11 @@
           "minLength": 1,
           "description": "用語集（.svg-diagram.json の \"terms\"）で、別の語に統一すると決めた語が使われている（許容する理由を書く）"
         },
+        "text-placeholder": {
+          "type": "string",
+          "minLength": 1,
+          "description": "図の文字に、埋めていない仮の文字（TBD・TODO・XXX・xx%・○○ など）が残っている（許容する理由を書く）"
+        },
         "table-sum-mismatch": {
           "type": "string",
           "minLength": 1,
