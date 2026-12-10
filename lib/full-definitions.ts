@@ -37,7 +37,6 @@ import {groupDefinition} from './bands/group.ts';
 import {groupRowDefinition} from './bands/group-row.ts';
 import {harveyDefinition} from './bands/harvey.ts';
 import {heatmapDefinition} from './bands/heatmap.ts';
-import {imageDefinition} from './bands/image.ts';
 import {legendDefinition} from './bands/legend.ts';
 import {multiplotDefinition} from './bands/multiplot.ts';
 import {peopleDefinition} from './bands/people.ts';
@@ -99,7 +98,11 @@ const chartDefinitions = {
 } satisfies Record<BandOf<'chart'>['kind'], BandDef<BandOf<'chart'>, object>>;
 
 // Any omitted band needs a reason here. The remaining Band types are required in the table below.
-export const UNDEFINED_BANDS = {} satisfies Partial<Record<Band['type'], string>>;
+export const UNDEFINED_BANDS = {
+  // ADR 0045: the image band carries its definition (image() of the Node entry, svg-diagram/bands/image), so the browser entry never bundles
+  // its layout and drawing; plain image data without one is refused here.
+  image: 'image() の帯は定義を持って作られる（Node の入口の image() か svg-diagram/bands/image の image()）。ブラウザの入口では image() を使えない',
+} satisfies Partial<Record<Band['type'], string>>;
 
 type FullDefinitions = {[T in Exclude<Band['type'], keyof typeof UNDEFINED_BANDS>]: DefinitionEntry<T>};
 
@@ -130,7 +133,6 @@ export const FULL_DEFINITIONS: FullDefinitions = {
   grid: gridDefinition,
   group: groupDefinition,
   grouprow: groupRowDefinition,
-  image: imageDefinition,
   legend: legendDefinition,
   math: mathDefinition,
   people: peopleDefinition,
@@ -156,6 +158,9 @@ export const FULL_DEFINITIONS: FullDefinitions = {
 
 /** @internal Resolve a band against the full set of built-in definitions. */
 export function definitionFor(data: Band): BandDef<never, object> | undefined {
+  // a band (or a placed band) that carries its own definition: image (ADR 0045)
+  const own = (data as {[DEF]?: BandDef})[DEF];
+  if (own) return own as BandDef<never, object>;
   const table: Partial<Record<Band['type'], BandDef<never, object> | ((data: never) => BandDef<never, object>)>> = FULL_DEFINITIONS;
   const entry = table[data.type];
   return typeof entry === 'function' ? entry(data as never) : entry;

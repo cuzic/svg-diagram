@@ -44,6 +44,8 @@ export const imageDefinition: BandDef<ImageBand, LaidOutImage> = {
   emit: (laid, {theme, tones, stage}) => renderImage(laid, theme, tones, stage),
   verify: {
     rects: imageRects,
+    // the picture and, with notes: 'right' | 'left', the notes' column beside it
+    figureExtent: laid => { const r = laid.outer ?? laid; return {x: r.x, y: r.y, w: r.w, h: r.h}; },
     findings: imageSizeFindings,
     layoutFindings: imageLayoutFindings,
     check: laid => imageProblems(laid).map(message => ({rule: 'image', severity: 'problem', message})),
