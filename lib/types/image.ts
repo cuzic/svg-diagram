@@ -13,7 +13,8 @@ export type ImageSide = 'auto' | 'right' | 'left' | 'below' | 'above';
 /** A note on an opaque plate, tied to its mark by a leader line. Placed in free space of the picture (clear of every mark, plate and other note), or in a column beside it (`notes: 'right' | 'left'` on the picture). */
 export interface ImageNote {
   text: string;
-  /** Which side of the mark to try. Default 'auto'. */
+  /** Which side of the mark to try first (when it has no clear room, the others are tried too). Default 'auto'. A note with a side or `at`
+   *  goes over the picture even when the picture's `notes` puts the others in a column. */
   side?: ImageSide;
   /** Put the note's top-left corner here instead (in the picture's units). The leader line still runs to the mark. */
   at?: ImagePoint;

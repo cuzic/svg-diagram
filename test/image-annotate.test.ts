@@ -66,12 +66,12 @@ test('badge: outside-left puts the number beside the outline; auto keeps it off 
 });
 
 test("notes: 'right' puts them in a column beside a narrower picture, each as near its mark's height as it can", async () => {
-  const {img, verdict} = await laid({alt: 'x', notes: 'right', notesWidth: 200, marks: [...MARKS]});
+  const {img, verdict} = await laid({alt: 'x', notes: 'right', notesWidth: 200, marks: [MARKS[0], {...MARKS[1], note: '窓'}, {rect: [0.7, 0.6, 0.2, 0.2], note: '床'}]});
   assert.deepEqual(verdict.problems, []);
   assert.ok(img.w <= 940 - 200 - 24);
   for (const n of img.notes) { assert.ok(n.x >= img.x + img.w + 24 - 0.5); assert.equal(n.w, 200); }
-  const [a, b] = [...img.notes].sort((p, q) => p.y - q.y);
-  assert.ok(a!.y + a!.h <= b!.y, 'stacked without overlap');
+  const [a, b, c] = [...img.notes].sort((p, q) => p.y - q.y);
+  assert.ok(a!.y + a!.h <= b!.y && b!.y + b!.h <= c!.y, 'stacked without overlap');
   assert.ok(img.outer && img.outer.w > img.w);
 });
 
@@ -195,4 +195,16 @@ test('imageLayoutFindings: a note that found no free place is a warning naming w
   const [f] = imageLayoutFindings(clash);
   assert.equal(f?.rule, 'image-note-covers');
   assert.match(f!.message, /covers mark 2/);
+});
+
+test('a note with a side tries the others when that side has no room; with notes: \'right\', a note with a side goes over the picture', async () => {
+  // a mark at the picture's top edge: nothing fits above it
+  const {img} = await laid({alt: 'x', width: 480, marks: [{rect: [0.4, 0, 0.2, 0.2], note: {text: '上には入らない', side: 'above'}}]});
+  const n = img.notes[0]!;
+  assert.equal(n.clash, undefined);
+  assert.ok(n.y >= img.y, 'inside the picture');
+  const col = await laid({alt: 'x', width: 480, notes: 'right', marks: [{rect: [0.1, 0.4, 0.2, 0.2], note: {text: '写真の上', side: 'right'}}, {rect: [0.6, 0.1, 0.2, 0.2], note: '列'}]});
+  const over = col.img.notes.find(n => n.mark === 0), inCol = col.img.notes.find(n => n.mark === 1);
+  assert.ok(over!.x + over!.w <= col.img.x + col.img.w, 'the note with a side is over the picture');
+  assert.ok(inCol!.x >= col.img.x + col.img.w, 'the other is in the column');
 });

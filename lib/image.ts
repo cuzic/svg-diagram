@@ -150,6 +150,17 @@ type Obstacle = Box & {what: string; soft?: boolean; /** a mark's own label: the
  * When there is none, the place that hides least (`clash` says what it covers).
  */
 function placeNear(r: Box, bw: number, bh: number, pic: Box, side: ImageSide, obstacles: readonly Obstacle[], lines: readonly Seg[], own: Box, content: (b: Box) => number, along: (l: Seg, target: Box) => number = () => 0): Placing {
+  if (side !== 'auto') {
+    // the side asked for first; when it has no clear room (a clash, or the plate on the picture's text), the best of every side
+    const asked = placeNearOn(r, bw, bh, pic, side, obstacles, lines, own, content, along);
+    if (!asked.clash && content(asked.box) < COVERS_WARN) return asked;
+    const any = placeNearOn(r, bw, bh, pic, 'auto', obstacles, lines, own, content, along);
+    return any.cost < asked.cost ? any : asked;
+  }
+  return placeNearOn(r, bw, bh, pic, side, obstacles, lines, own, content, along);
+}
+
+function placeNearOn(r: Box, bw: number, bh: number, pic: Box, side: ImageSide, obstacles: readonly Obstacle[], lines: readonly Seg[], own: Box, content: (b: Box) => number, along: (l: Seg, target: Box) => number): Placing {
   const order = side === 'auto' ? ['right', 'left', 'below', 'above'] as const : [side] as const;
   const M = 4, cx = r.x + r.w / 2, cy = r.y + r.h / 2;
   let best: {cost: number; p: Placing} | undefined;
@@ -349,37 +360,25 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
   marks.forEach((m, i) => {
     const n = noteOf(m);
     if (!n) return;
-    const r = must(rects[i]), S = sizeOf(band, roles, n.role), maxW = Math.max(40, (col || n.maxWidth || NOTE_MAX_W) - 2 * NOTE_PAD_X);
+    // a note that says where (side, at) goes over the picture, even when the others take the column beside it
+    const inCol = col && !n.at && (n.side ?? 'auto') === 'auto' ? col : 0;
+    const r = must(rects[i]), S = sizeOf(band, roles, n.role), maxW = Math.max(40, (inCol || n.maxWidth || NOTE_MAX_W) - 2 * NOTE_PAD_X);
     const lines0 = wrapNote(n.text, maxW, a => widthOf(a, S, 700, 'sans'));
     const tw = Math.max(...lines0.map(t => textWidth(widthOf, t, S, 700)));
-    const bw = col || Math.ceil(tw + 2 * NOTE_PAD_X), bh = Math.ceil((lines0.length * S * NOTE_LINE + 2 * NOTE_PAD_Y) / 4) * 4;
+    const bw = inCol || Math.ceil(tw + 2 * NOTE_PAD_X), bh = Math.ceil((lines0.length * S * NOTE_LINE + 2 * NOTE_PAD_Y) / 4) * 4;
     const tone = n.tone ?? (m.tone === 'danger' ? 'solid-danger' : 'solid'), life = lifeOf(band, m);
     const put = (box: Box, line: Seg, clash?: string) => {
-      const covers = col ? 0 : content(box, true);
+      const covers = inCol ? 0 : content(box, true);
       out.notes.push({...box, lines: lines0, size: S, tone, ink: m.tone ?? 'accent', line, mark: i, ...life, ...(clash ? {clash} : {}), ...(covers >= COVERS_WARN ? {covers: Math.round(covers * 100) / 100} : {})});
       obstacles.push({...box, what: `the note "${n.text.slice(0, 16)}"`});
       lines.push(line);
     };
-    if (col) column.push({target: r, w: bw, h: bh, put});
+    if (inCol) column.push({target: r, w: bw, h: bh, put});
     else if (n.at) { const [ax, ay] = point(n.at, `mark ${i + 1} note at`), box = {x: ax, y: ay, w: bw, h: bh}; put(box, linkBoxes(box, r)); }
     else pending.push({i, r, bw, bh, side: n.side ?? 'auto', put});
   });
-  if (pending.length) {
-    const run = (order: readonly Pending[]) => {
-      const obs = [...obstacles], ls = [...lines];
-      const placed = order.map(q => {
-        const p = placeNear(q.r, q.bw, q.bh, pic, q.side, obs, ls, must(obstacles[q.i]), content, along);
-        obs.push({...p.box, what: 'a note'}); ls.push(p.line);
-        return {q, p};
-      });
-      return {placed, cost: placed.reduce((n, x) => n + x.p.cost, 0)};
-    };
-    const orders = pending.length <= 5 ? permutations(pending) : [pending];
-    let best = run(must(orders[0]));
-    for (const o of orders.slice(1)) { if (best.cost < 1) break; const r = run(o); if (r.cost < best.cost - 0.5) best = r; }
-    for (const {q, p} of [...best.placed].sort((a, b) => a.q.i - b.q.i)) q.put(p.box, p.line, p.clash);
-  }
   let bottom = y + h;
+  // the column first: its lines are fixed, and the notes over the picture keep their plates off them
   if (column.length) {
     const GAP = 8;
     const order = column.map((c, k) => ({c, k, want: c.target.y + c.target.h / 2 - c.h / 2})).sort((a, b) => a.want - b.want || a.k - b.k);
@@ -401,6 +400,21 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
       o.c.put(box, line);
       bottom = Math.max(bottom, t + o.c.h);
     });
+  }
+  if (pending.length) {
+    const run = (order: readonly Pending[]) => {
+      const obs = [...obstacles], ls = [...lines];
+      const placed = order.map(q => {
+        const p = placeNear(q.r, q.bw, q.bh, pic, q.side, obs, ls, must(obstacles[q.i]), content, along);
+        obs.push({...p.box, what: 'a note'}); ls.push(p.line);
+        return {q, p};
+      });
+      return {placed, cost: placed.reduce((n, x) => n + x.p.cost, 0)};
+    };
+    const orders = pending.length <= 5 ? permutations(pending) : [pending];
+    let best = run(must(orders[0]));
+    for (const o of orders.slice(1)) { if (best.cost < 1) break; const r = run(o); if (r.cost < best.cost - 0.5) best = r; }
+    for (const {q, p} of [...best.placed].sort((a, b) => a.q.i - b.q.i)) q.put(p.box, p.line, p.clash);
   }
   for (const [i, rd] of (band.redact ?? []).entries()) out.redact.push({...where(rd.rect, `redact ${i + 1} rect`, true), style: rd.style ?? 'fill', tone: rd.tone ?? 'muted'});
   if (clamped.length) out.clamped = clamped;
