@@ -9,6 +9,7 @@ export default function define() {
       {title: '下書き', icon: 'robot'},
       {title: '確認', icon: 'gate'},
       {title: '公開', icon: 'browser'},
+      {title: '保管', icon: 'folder'},
     ], {numbered: true}),
     sequence([
       {id: 'plan', label: '予定表', icon: 'calendar'},
