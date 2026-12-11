@@ -127,3 +127,16 @@ test('ADR review: each bad status is said once, where it is written; an unresolv
   const flex = (label: string) => (itemTableFigure(deck([], [{id: 'a', kind: 'discussion', title: 'a', status: {label}}]), ['discussion']) as {parts: {columns: {label: string; flex: number}[]}[]}).parts[0]?.columns.find(c => c.label === '状態')?.flex;
   assert.deepEqual([flex('合意'), flex('異論あり'), flex('ありありありあり'), flex('あ'.repeat(12))], [2, 3, 4, 4]);
 });
+
+test('code review fixes: an emoji status is said once however many rows repeat it; the schema\'s mistakes are not said again; one rule for the checked and the drawn table', () => {
+  const emoji = [{id: 'a', title: 'A', statuses: [{id: 'ok', label: '😀😀承認', tone: 'new'}]}];
+  const many = Array.from({length: 16}, (_, k) => ({id: `i${k}`, kind: 'a', title: `項目 ${k}`, status: 'ok'}));
+  assert.deepEqual(validateDeck({itemKinds: emoji, items: many, slides: [{map: {items: 'a'}}]}).map(i => i.path), ['itemKinds[0].statuses[0].label']);
+  const one = (kinds: unknown, status: unknown) => validateDeck({itemKinds: kinds, items: [{id: 'i', kind: 'a', title: 't', status}], slides: [{map: {items: 'a'}}]}).map(i => i.path);
+  assert.equal(one([{id: 'a', title: 'A', statuses: [{id: 'ok', label: 'x'}]}], ' ').length, 1, 'an empty name');
+  assert.equal(one([{id: 'a', title: 'A', statuses: []}], 'ok').length, 1, 'an empty list of statuses');
+  assert.equal(one([{id: 'a', title: 'A', statuses: {id: 'ok', label: 'x'}}], 'ok').length, 1, 'statuses that are not a list');
+  // an id on a status written on the item: refused by the schema, and no badge in either table
+  assert.equal(itemStatus({id: 'i', kind: 'a', title: 't', status: {id: 'x', label: '済'} as never}, undefined), undefined);
+  assert.equal(itemStatus({id: 'i', kind: 'a', title: 't', status: 'ok'}, {id: 'a', title: 'A', statuses: {} as never}), undefined, 'statuses not a list: no crash');
+});

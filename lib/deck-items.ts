@@ -26,10 +26,12 @@ export const MAX_ITEM_STATUSES = 12;
 const STATUS_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 const TONES = new Set((BOX_TONE.enum ?? []) as readonly string[]);
 /** A status as a badge takes it (ADR 0114, ADR 0116 D2), else undefined: a label of 1 to 12 UTF-16 units on one line, a box's tone. */
-function wellFormedStatus(v: unknown): DeckItemStatus | undefined {
-  if (!isObj(v) || Object.keys(v).some(k => k !== 'label' && k !== 'tone' && k !== 'id')) return undefined;
+function wellFormedStatus(v: unknown, named = false): DeckItemStatus | undefined {
+  // `id` belongs to a kind's status only (one written on the item has none)
+  if (!isObj(v) || Object.keys(v).some(k => k !== 'label' && k !== 'tone' && !(named && k === 'id'))) return undefined;
   const label = v['label'], tone = v['tone'];
-  if (typeof label !== 'string' || !label.trim() || label.length > BADGE_MAX_CHARS || /[\p{Cc}\p{Cs}\ufffe\uffff]/u.test(label)) return undefined;
+  // an emoji is refused where it is written (ADR 0116 D2): it draws no badge, so the table does not count it again
+  if (typeof label !== 'string' || !label.trim() || label.length > BADGE_MAX_CHARS || /[\p{Cc}\p{Cs}\ufffe\uffff]/u.test(label) || countEmoji(label)) return undefined;
   if (tone !== undefined && (typeof tone !== 'string' || !TONES.has(tone))) return undefined;
   return {label, ...(typeof tone === 'string' ? {tone} : {})};
 }
@@ -132,7 +134,9 @@ export const ITEM_TABLE_TITLE = '議題の一覧';
 export function itemStatus(it: DeckItem, kind: DeckItemKind | undefined): DeckItemStatus | undefined {
   const st = it.status;
   if (st === undefined) return undefined;
-  return wellFormedStatus(typeof st === 'string' ? kind?.statuses?.find(x => x.id === st) : st);
+  if (typeof st !== 'string') return wellFormedStatus(st);
+  const statuses: unknown = kind?.statuses;
+  return Array.isArray(statuses) ? wellFormedStatus(statuses.find(x => isObj(x) && x['id'] === st), true) : undefined;
 }
 
 /** The table of the items of `kinds` (D5) as a JSON spec; null when none of the kinds is the deck's. */
@@ -162,12 +166,12 @@ export function itemDeckOf(input: unknown): ItemDeck {
   const kinds = (Array.isArray(deck['itemKinds']) ? deck['itemKinds'] : []).filter(isObj).flatMap(k => {
     const id = str(k['id']), title = str(k['title']), prefix = str(k['prefix']);
     // ADR 0116: only a status a badge takes; the others are said where they are written, not again in the table
-    const statuses = (Array.isArray(k['statuses']) ? k['statuses'] : []).filter(isObj).flatMap(x => { const sid = str(x['id']), st = wellFormedStatus(x); return sid && st ? [{id: sid, ...st}] : []; });
+    const statuses = (Array.isArray(k['statuses']) ? k['statuses'] : []).filter(isObj).flatMap(x => { const sid = str(x['id']), st = wellFormedStatus(x, true); return sid && st ? [{id: sid, ...st}] : []; });
     return id && title ? [{id, title, ...(prefix ? {prefix} : {}), ...(statuses.length ? {statuses} : {})}] : [];
   });
   const items = (Array.isArray(deck['items']) ? deck['items'] : []).filter(isObj).flatMap(x => {
     const id = str(x['id']), kind = str(x['kind']), title = str(x['title']), more = Object.fromEntries((['label', 'owner', 'due'] as const).flatMap(k => str(x[k]) ? [[k, str(x[k])]] : []));
-    const st = x['status'], status = typeof st === 'string' ? st : isObj(st) && st['id'] === undefined ? wellFormedStatus(st) : undefined;
+    const st = x['status'], status = typeof st === 'string' ? st : wellFormedStatus(st);
     return id && kind && title ? [{id, kind, title, ...more, ...(status !== undefined ? {status} : {})}] : [];
   });
   return {itemKinds: kinds, items, slides: (Array.isArray(deck['slides']) ? deck['slides'] : []).map(s => isObj(s) ? s as Slide : {})};
@@ -206,6 +210,10 @@ export function itemIssues(input: unknown): SpecIssue[] {
   itemsIn?.forEach((x, i) => {
     const st = isObj(x) ? x['status'] : undefined, kind = isObj(x) ? x['kind'] : undefined;
     if (typeof st !== 'string' || typeof kind !== 'string' || !kindIds.has(kind)) return;
+    // what the schema says already is not said again: a name that is not a name, a kind's statuses that are not a list of them
+    if (!st.trim() || st.length > 32 || /[\p{Cc}\p{Cs}\ufffe\uffff]/u.test(st)) return;
+    const raw = (kindsIn?.[kindIds.get(kind) as number] as Json | undefined)?.['statuses'];
+    if (raw !== undefined && (!Array.isArray(raw) || !raw.length)) return;
     const ids = statusIds.get(kind) ?? new Map<string, number>();
     if (!ids.size) issues.push({path: `items[${i}].status`, message: `names a status, but the kind "${kind}" has no "statuses": list them there, or write the status here as {"label": …, "tone": …}`});
     else if (!ids.has(st)) issues.push({path: `items[${i}].status`, message: `"${st}" is not one of the statuses of the kind "${kind}" (${[...ids.keys()].join(', ')})`});

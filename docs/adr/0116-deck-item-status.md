@@ -58,3 +58,16 @@ ADR 0110 への追記ではなく、別の ADR にした。0110 は採用済み�
 - U1. `lib/deck-items.ts`: 型・Schema(`status`、`statuses`)、`itemIssues`、`itemDeckOf`、`itemTableFigure` の列。
 - U2. テスト(`test/deck-item-status.test.ts`): 2 つの書き方、列の出し入れ、「—」、誤りの場所、作った表が spec の検証を通る、.pptx と SVG に札が描かれる。
 - U3. Schema、README。作り話のデッキの PNG。
+
+## レビューで直したこと
+
+コードのレビュー(Opus、1 巡)で見つかったもの。テストは `test/deck-item-status.test.ts` の code review fixes。
+
+- 状態の言葉の絵文字を書いた所で誤りにしていたが、表を作るときは札として使っていたので、名前で書いた状態が 16 行にくり返されると、表の絵文字の上限の誤りが `slides[i].map.items` にも出た。絵文字のある言葉は札にしない(表に数えない)。
+- 状態の名前が空、種類の `statuses` が空や配列でないとき、Schema の誤りに加えて「種類にない」「種類に statuses がない」も言っていた。Schema が言うものは言い直さない。
+- 項目に書いた状態に `id` があると、検証の表(`itemDeckOf`)は札にせず、描く表(`itemStatus`)は札にしていた(Schema が先に落とすので届かないが、規則が 2 つあった)。`id` は種類の状態だけが持てる、と 1 つの規則にした。
+- 種類の `statuses` が配列でないと `itemStatus` が落ちた(検証が先なので届かない)。配列のときだけ探す。
+
+## 束の予算
+
+状態の Schema の説明・検査・列が Edge の束に入る。測定値 +300 に上げた(「ADR 0116、要オーナー承認」): esbuild 1575056 → 1578312、Vite 1997056 → 2001099(`./pptx/deck/edge`)、esbuild 258484 → 261741、Vite 315519 → 319524(部品を選んだ deck)。
