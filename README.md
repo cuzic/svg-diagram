@@ -134,6 +134,35 @@ CI で「SVG が最新か」だけ見るなら `svg-diagram check --drift diagra
 
 Node と Chromium だけの環境(ChatGPT の Code Interpreter など)では、`.ts` をそのまま `node` で動かし、Chromium は playwright を介さず直接動かし、文字幅と PNG は Chromium で測って描く。手順と環境変数は [docs/chatgpt-code-interpreter.md](docs/chatgpt-code-interpreter.md)。
 
+## 会議の論点・賛否マップ（`discussionMap`）
+
+`discussionMap(nodes, edges, {form})` は、会議で出た論点・案・理由・決定を 1 つの帯にして返す（`diagram().add()` に渡す。`svg-diagram/browser` からも使える）。ノードは `{id, kind, label, evidence?: [{id, label?}]}`、エッジは `{from, to, kind}`。
+
+- ノードの `kind`: `issue`（論点）、`position`（案）、`argument`（理由）、`decision`（決定）、`condition`（条件）、`question`（未解決の問い）、`action`（対応）。
+- エッジの `kind` は、参照する側から書く: `responds_to`（案 → 論点・問い、問い・応答・条件 → 対象、対応 → 決定）、`supports` / `objects_to`（理由 → 案・理由・決定・条件・対応）、`resolves`（決定 → 論点・問い）、`adopts`（決定 → 案。**採用した案**）、`assigns`（決定 → 対応）、`sub_issue_of`（下位の論点 → 論点）、`evidence`（ノード → 発話の ID。`label` は任意）。同じ 2 つのノードの間の線は 1 本（重ねて書いたものは最初の 1 本）。組み合わせの誤り・知らない ID・循環・どの論点にもつながらないノード・同じ相手への賛成と異議の両方は、どのエッジかを書いて止まる。
+- **採用**: `adopts` で指した案が「採用」（強調色）になり、同じ論点への他の案は「見送り」（薄い色）になる。`adopts` が無ければ、どの案にも印を付けない。
+- 既定（`form: 'auto'`）は**グラフ**: flowchart を左から右へ、読む順（論点 → 案 → 理由 → 反論・問い、案 → 決定 → 条件・対応）に描く。箱の 2 行目に種類を記号と言葉で書く（`論点 I1`、`案 P1 ・ 採用`、`＋ 賛成 R1（P1・P2 共通）`、`− 懸念 R2`、`− 反論 R3（R1 へ）`、`＋ 賛成 R4 ・ 反論なし`、`？ 未解決の問い Q1`、`■ 決定 D1`、`◇ 条件 C1`、`→ 対応 A1`）。複数の案に共通する理由は 1 つの箱（ある案に賛成で別の案に懸念なら `理由 R1（P1 に賛成・P2 に懸念）`）。発話参照は 2 行目の下に文字で書く（開く操作は呼び出し側）。
+- グラフが描けないときは**ツリー**（mindmap）に替わる: 配置で flowchart が止まる（幅に収まらない、矢印が箱を通る）とき、またはノードが 20 個を超えるとき。内容の幅（図の幅から左右の余白を引いた幅）が 720px 以上なら枝を右へ、狭い図や右へ収まらない図は字下げの一覧にする。ツリーでは、共通の理由をそれぞれの枝に下の反論・問いごと繰り返し（`（P2 と共通）`）、決定は採用した案の下に置く。
+- `form: 'graph'` はグラフだけ（描けなければ flowchart の誤りで止まる）、`form: 'tree'` はツリーだけ。
+- 形は、図が実際に置かれる幅で配置のときに決まる（グラフを試しに置いて、描けなければ取り消してツリーを置く）。そのため `contentWidth` は要らない（渡しても検査するだけ）。限界: グラフの検査は、配置が止まるか、flowchart 自身の検査（矢印が箱を通る、ラベルが箱に重なる）に当たるかだけを見る。読みにくさ（線の長さ、折り返しの多さ）は判定しない。図全体の `id` を持たないので、`diagram({spotlight})` でノードを指すことはできない（ノードの ID への `connect()` はできる）。
+
+```ts
+import {diagram, discussionMap} from 'svg-diagram';
+
+diagram({theme: 'blue', title: '論点・賛否マップ'}).add(discussionMap(
+  [{id: 'I1', kind: 'issue', label: '問い合わせ窓口をどう試すか'},
+   {id: 'P1', kind: 'position', label: '既存のフォームを改修する'},
+   {id: 'P2', kind: 'position', label: '専用窓口を新設する'},
+   {id: 'R1', kind: 'argument', label: '引き継ぎの経緯を追いやすい', evidence: [{id: 'u-017', label: '運用担当'}]},
+   {id: 'D1', kind: 'decision', label: '改修案で二週間試す'}],
+  [{from: 'P1', to: 'I1', kind: 'responds_to'}, {from: 'P2', to: 'I1', kind: 'responds_to'},
+   {from: 'R1', to: 'P1', kind: 'supports'}, {from: 'R1', to: 'P2', kind: 'supports'},
+   {from: 'D1', to: 'P1', kind: 'adopts'}],
+));
+```
+
+例は [examples/discussion-map.ts](examples/discussion-map.ts)（11 項目のグラフ）、[examples/discussion-map-narrow.ts](examples/discussion-map-narrow.ts)（同じ入力を 420px で描くとツリー）、[examples/discussion-map-large.ts](examples/discussion-map-large.ts)（25 項目のツリー）。設計は ADR 0107。
+
 ## Web ページで使う(`svg-diagram/browser`)
 
 Node もサーバーも使えない場所(単一の HTML、Artifact など)で図を描く入口。`esbuild` / `vite` で、alias もスタブもなしにそのまま束ねられる。文字幅は呼び出し側が測って渡す。`svgMeasurer()` は隠した SVG の `<text>` の `getBBox()` で測る（ブラウザが図の文字を描く箱と一致する。こちらを使う）。`await document.fonts.ready` のあとで測り、使い終わったら `measure.dispose()` で隠した SVG を消す。`canvasMeasurer()` は DOM を使わない近似で、等幅や絵文字で箱をわずかにはみ出すことがある。
@@ -416,6 +445,7 @@ export default function define() {
 | canvas(template, content, {title, emphasis, id, h, fit}) | 枠が決まったキャンバス。`bmc`（ビジネスモデルキャンバス）・`lean`・`vpc`・`swot`・`tows`・`errc`・`pest`（`pestle: true` で PESTLE）・`threeC`・`sevenS`・`fiveForces`・`empathy`・`persona`・`a3`。内容は領域ごとの箇条書き（`grid` を返す） |
 | affinity(groups, {cols, cardCols}) | 親和図。カードを表札付きのグループに、グループの中にグループを入れ子にできる（`group` と `row` を返す） |
 | relationDiagram(nodes, links, {problem, counts}) | 連関図。要因と因果の矢印（戻る矢印も可）。出る矢印・入る矢印の数を書き、出る矢印が最多の要因を主原因に（`causeTree` を返す） |
+| discussionMap(nodes, edges, {form}) | 会議の論点・賛否マップ。論点・案・賛成と懸念・反論・問い・決定を、読む順のグラフ（flowchart）で描き、描けない幅や 20 項目を超えるときはツリー（mindmap）に替える。採用は `adopts`。詳細は上の「会議の論点・賛否マップ」 |
 | pdpc(nodes, links, {dir}) | PDPC 法。道筋（実線）と、懸念（六角形）・対策（点線）。`role`: start / step / risk / measure / goal（`causeTree` を返す） |
 | arrowDiagram(activities, {dir, times, summary}) | アロー・ダイヤグラム。丸が結合点、矢印が作業。最早/最遅の時刻・余裕・クリティカルパス（赤い太線）を計算する（`stateDiagram` を返す） |
 | waterfall(steps, {unit, dir, axis, connectors}) | ウォーターフォール図。開始 `{label, value}`・増減（`value` は ± の差）・小計/合計（`kind: 'subtotal'｜'total'`、`value` なしで累計）。棒は前の水準から浮き、コネクタで水準をつなぐ。値は `+220` / `-130` と符号つきで必ず書く。詳細は下の「コンサル系のチャート」 |
