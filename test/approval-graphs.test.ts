@@ -59,7 +59,7 @@ test('flowchart: the chip takes the label\'s place beside the arrow, sized for i
   assert.ok(l);
   assert.equal(l.approval?.tone, 'accent');
   assert.equal(l.approval?.label, '上長が承認');
-  for (const n of st.nodes) assert.ok(l.x >= n.x + n.w || l.x + l.w <= n.x || l.y >= n.y + n.h || l.y + l.h <= n.y, `clear of ${n.label}`);
+  for (const n of st.nodes) assert.ok(l.x >= n.x + n.w || l.x + l.w <= n.x || l.y >= n.y + n.h || l.y + l.h <= n.y, `clear of the node at ${n.x},${n.y}`);
 });
 
 test('the errors: a label and an approval, an approval on a loop, a message with neither, a chip flag on an approval', () => {
@@ -68,7 +68,7 @@ test('the errors: a label and an approval, an approval on a loop, a message with
   assert.throws(() => sequence([{id: 'c', label: 'c'}, {id: 'd', label: 'd'}], [{from: 'c', to: 'd', label: 'x', approval: {label: 'y'}}]), /sequence\(\): step 1/);
   assert.throws(() => sequence([{id: 'c', label: 'c'}, {id: 'd', label: 'd'}], [{from: 'c', to: 'd'} as never]), /label/);
   assert.throws(() => swimlane(LANES, LANE_STEPS, {owners: OWNERS, flows: [{from: 'ask', to: 'chk', label: 'x', approval: {label: 'y'}}]}), /has a label and an approval/);
-  assert.throws(() => swimlane(LANES, LANE_STEPS, {owners: OWNERS, flows: [{from: 'ask', to: 'chk', chip: true, approval: {label: 'y'}}]}), /always a chip/);
+  assert.throws(() => swimlane(LANES, LANE_STEPS, {owners: OWNERS, flows: [{from: 'ask', to: 'chk', chip: true, approval: {label: 'y'}}] as never}), /always a chip/);
   assert.throws(() => swimlane(LANES, LANE_STEPS, {owners: OWNERS, flows: [{from: 'ask', to: 'chk', approval: {label: 'y', by: 'zz'}}]}), /zz/);
   assert.throws(() => flowchart(NODES, [{from: 'a', to: 'b', approval: {label: 'あ'.repeat(17)}}], {owners: OWNERS}), /16/);
 });
