@@ -13,7 +13,7 @@
 # svg-diagram pptx <source.ts>... [--out FILE | --out-dir DIR] [--png-scale N] [--font NAME]   (one editable PowerPoint file per source)
 # svg-diagram pptx-deck <deck.json> [--out FILE] [--png-scale N] [--font NAME]   (16:9 slides: heading, lead, figure, callouts, source, notes; a cover with layout "cover")
 # svg-diagram serve <deck.json> [--port N] [--host ADDR] [--allow-host NAME]... [--open]   (present the deck in the browser; every device follows the presenter)
-# svg-diagram site <deck.json...|site.json> --out DIR   (several decks as a static site to put on any host: index, viewer, print; deploy it yourself)
+# svg-diagram site <deck.json...|site.json> --out DIR [--png PNGDIR [--scale N]]   (several decks as a static site to put on any host: index, viewer, print; deploy it yourself. --png: every slide as PNGDIR/<slug>/001.png, ... in the same run; alone, without --out, only the PNGs)
 # svg-diagram lint  [file.svg|file.ts|glob ...] [--svg-dir DIR] [--strict] [--fix] [--engine geometry|browser]   (default: ./svg/*.svg; geometry needs no browser)
 # svg-diagram show <file.svg|file.ts>... [--png FILE] [--scale N] [--width PX] [--engine resvg|chromium] [--require-fresh]   (draw it in the terminal as sixel)
 # svg-diagram preview <in.svg> [out.png] [scale] [--engine resvg|chromium] [--gray] [--no-stale-banner] [--require-fresh]   (warns when the SVG is older than its source)
