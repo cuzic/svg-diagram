@@ -128,6 +128,7 @@ export const calls = {
   versus: () => dsl.versus({children: card()}, {children: card()}),
   steps: () => dsl.steps([{title: 'A'}, {title: 'B'}]),
   hero: () => dsl.hero({stat: {value: 1, label: 'A'}, flow: [card()]}),
+  discussionMap: () => dsl.discussionMap([{id: 'i', kind: 'issue', label: 'A'}], []),
   image: () => dsl.image('a.png', {alt: 'A'}),
   math: () => dsl.math('x'),
 };
