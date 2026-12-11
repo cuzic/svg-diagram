@@ -428,7 +428,7 @@ export default function define() {
 | forest(rows, opts) | フォレストプロット。行ごとの点推定と区間、基準の線（既定 1、対数目盛）、右に数値の列。`{heading}` の見出しの行と `summary: true` の統合のひし形、`weight` で四角の大きさ。差は `{scale: 'linear', ref: 0}`（ADR 0084。spec の部品は `type: 'forest'`、`rows` に同じ形の行） |
 | bubble(points, {x, y, sizeTitle, sizeUnit}) | バブルチャート。x・y が数値軸、円の**面積**が 3 つ目の指標（凡例の円つき）。`x.line` / `y.line` で境目の破線。名前は円の中か横、軸は円がはみ出さないよう自動で広がる |
 | butterfly(rows, {leftLabel, rightLabel, unit}) | バタフライチャート。中央の項目名をはさんで、左右の群の棒を同じ目盛りで比べる。`sort: 'left'｜'right'` |
-| combo(categories, series, {y, y2}) | コンボチャート（棒 + 折れ線）。棒は左軸、折れ線は右軸（`axis: 'left'` で左）。値は単位つきで全部書き、入らないものは `<desc>` に残る |
+| combo(categories, series, {y, y2, stack, stackAreas}) | 複合グラフ（縦棒・折れ線・面）。系列ごとに `axis: 'left'｜'right'` を指定できる（棒と面は既定で左、左軸に棒があるときの折れ線は既定で右）。値は単位つきで全部書き、入らないものは `<desc>` に残る |
 | compare(rows, cols, cells, {corner}) | ○△× と理由を併記した比較表。セルは `[マーク, 理由]`、`null` は未評価。マークはセル左の中央に置き、理由との間を破線で区切る。印のいらないセルは `['-', 理由]`（理由だけを幅いっぱいに書く）。推奨の列は `highlight: [列名]`（枠と塗り、`highlightLabel` の札つき。札は `推奨` が既定で 6 字まで） |
 | harvey(rows, cols, values, {levels, highlight}) | ハーベイボールの評価表。値は 0〜4（四分円の数）、`null` は未評価。形（扇）で段階を示し、凡例つき。`[3, '理由']` と書くと、ボールの横に破線で区切って理由を書く |
 | pyramid / curve | ピラミッド、曲線 |
@@ -1093,7 +1093,7 @@ if (r.ok) page += r.svg; // 次の図は {idPrefix: 'fig2-', inline: true}
 | 箱ひげ図 / バイオリン / ストリップ / スウォーム / ポイント / 誤差つき棒（seaborn の `catplot`） | `boxplot` / `violinplot` / `stripplot` / `swarmplot` / `pointplot` / `barplot(groups, {label, dir, hues})`、重ねるなら `catplot(groups, {kind: ['violin', 'strip']})` | `examples/chart-cat.ts` |
 | バブルチャート | `bubble(points, {x, y, sizeTitle, sizeUnit})` | `examples/chart-bubble.ts` |
 | バタフライチャート | `butterfly(rows, {leftLabel, rightLabel, unit})` | `examples/chart-butterfly.ts` |
-| コンボチャート（棒 + 折れ線） | `combo(categories, series, {y, y2})` | `examples/chart-combo.ts` |
+| 複合グラフ（縦棒・折れ線・面） | `combo(categories, series, {y, y2})` | `examples/chart-combo.ts` |
 | ハーベイボール | `harvey(rows, cols, values, {levels, highlight})` | `examples/chart-harvey.ts` |
 | 比較表（○△× と理由） | `compare(rows, cols, cells, {corner})` | `examples/chart-compare.ts` |
 
@@ -1113,6 +1113,13 @@ catplot([{label: '第1四半期', hues: [{name: '新規', values: [32, 35, 41]},
 bubble([{label: 'A 事業', x: 1.8, y: 6, size: 520}, {label: 'B 事業', x: 0.7, y: 18, size: 240}], {x: {title: '相対シェア', line: 1}, y: {title: '成長率', unit: '%', line: 10}, sizeTitle: '売上', sizeUnit: '億円'})
 butterfly([{label: '品質', left: 82, right: 74}, {label: '価格', left: 58, right: 88}], {leftLabel: '自社', rightLabel: '競合', unit: '点'})
 combo(['2024', '2025'], [{label: '売上', type: 'bar', values: [1180, 1330]}, {label: '営業利益率', type: 'line', values: [11, 13]}], {y: {unit: '億円'}, y2: {unit: '%'}})
+lines([{label: '国内', values: [60, 90]}, {label: '海外', values: [40, 60]}],
+  {x: {categories: ['2024', '2025']}, stack: 'percent'})
+combo(['2024', '2025'], [
+  {label: '国内売上', type: 'area', values: [60, 90]},
+  {label: '海外売上', type: 'area', values: [40, 60]},
+  {label: '注文件数', type: 'bar', axis: 'right', values: [1100, 1300]},
+], {stackAreas: true, y: {unit: '万円'}, y2: {unit: '件'}})
 harvey(['価格', '品質'], ['A 社', 'B 社'], [[4, 2], [1, 3]], {highlight: ['A 社']})
 // 行を connect() / spotlight の対象にするなら、行を {label, id} で書く: harvey([{label: '価格', id: 'price'}, '品質'], ...)
 ```
@@ -1121,7 +1128,7 @@ harvey(['価格', '品質'], ['A 社', 'B 社'], [[4, 2], [1, 3]], {highlight: [
 - **軸をそろえる（`domain` と `chart-axis-mismatch`）**: `waterfall` / `stackedBars`（積み上げ。`percent` と `mekko` は値の軸が無い）/ `tornado` は、値の軸を**自分のデータに合わせて**決める。同じ単位の 2 つを並べると、5.76 と 9.5 の棒がほぼ同じ長さに見える（それぞれ 0〜6、0〜10 の軸だから）。両方に `domain: [0, 10]` を書くと、軸の端が同じになり（目盛りの刻みにそろえて広がる）、同じ値は同じ長さになる。データが `domain` からはみ出すと止まる。`bars` は今まで通り `max` をそろえる。検査 `chart-axis-mismatch`（警告）は、**比べて読む並び**の 2 つのチャート（同じ `row` の別々の `group` の中で、値の軸が縦のもの。または間に別のチャートを挟まず縦に続く、値の軸が横のもの）が、同じ `unit` で軸が違うときに出る。`unit` が無いチャート、向きが違うものどうしは対象外。意図して別の量を別の軸で描くなら `axisGroup: false` か `accept`。注意: 軸の端が同じでも、プロットの幅・高さが違えば長さは揃わない。**横向きのチャート**（`bars` の `dir: 'h'`、`waterfall` の `dir: 'h'`、`tornado`）は、ラベルの列の幅が図ごとに違うので、`plotInset: [左, 右]`（プロット領域が、チャートの左端から何 px で始まり、右端の何 px 手前で終わるか）を同じにすると、同じ値が同じ長さになる。ラベルが入りきらない値を書くと、必要な最小値を挙げて止まるので、並べるチャートのうち最大の値に揃える。縦向きのチャートは `height` を揃える。
 - **`radar`**: 軸の値は同じ目盛り（`max`、既定は切りのよい数）。`values: true` で頂点に値を書く。ほかの系列と同じ場所で入らない値は描かず、`<desc>` に残る。系列の見分けは、実線・破線・点線・一点鎖線と、○ □ ◇ △ の印（凡例に同じものが出る）。目盛りの値は、系列の線と印に重ならない軸の横に書く（輪が文字より狭いときは 1 つおき、場所のない輪には書かない）。
 - **`heatmap`**: `null` は空欄（点線の枠にダッシュ）。濃さの境目は、`min` / `max` を省くと切りのよい数になり（段数は `levels` が上限）、凡例に範囲が出る。`rowHeader: false` で行の名前を太字にしない。長い行の名前は折り返し、行が高くなる。
-- **`lines`**: `plane` を返すので、`labelRole`・`id`・`reveal` はそのまま効く。`x: {categories}` なら系列は値の配列（`null` は途切れ）、数値軸なら `[x, y]` の配列。系列名は線の右端に書き、同じ高さで終わる名前は縦にずらす。早く終わる系列の名前は、近くに空きがなければ右端へ点線でつなぐ。`ideal: true` は破線の計画線（名前は線の途中に付く）、`target: {at, label}` は目標の横線、`annotate: [{at: [x, y]｜{series, index}, label}]` は注目点の輪と名前。カノモデルは `[x, y]` の点と `smooth: true`。系列は 6 つまで（印は ● ■ ◆ ▲ ○ ✕）。
+- **`lines`**: `plane` を返すので、`labelRole`・`id`・`reveal` はそのまま効く。`x: {categories}` なら系列は値の配列（`null` は途切れ）、数値軸なら `[x, y]` の配列。系列名は線の右端に書き、同じ高さで終わる名前は縦にずらす。早く終わる系列の名前は、近くに空きがなければ右端へ点線でつなぐ。`ideal: true` は破線の計画線（名前は線の途中に付く）、`target: {at, label}` は目標の横線、`annotate: [{at: [x, y]｜{series, index}, label}]` は注目点の輪と名前。カノモデルは `[x, y]` の点と `smooth: true`。系列は 6 つまで（印は ● ■ ◆ ▲ ○ ✕）。`stack: true` で X 座標ごとに入力順の累計を描く（`x: {categories}` のときだけ。`null` は 0 として下に積む）。`stack: 'percent'` で非負の値を 0〜100% に正規化し、合計が 0 の座標は 0% として描く。計画線・目標線の値は表示軸の単位で渡す。
 - **`mekko` / `stackedBars`**: 部分の名前は、列の最初の登場順に下から積む。7 つ以上の部分は止まる（「その他」にまとめる）。`stackedBars` の列は数字が入る幅まで広がる（区画の幅まで）。それでも数字が入らない部分は描かず `<desc>` に残る。`mekko` の列は最大 12、`stackedBars` は 20。
 - **`treemap`**: 葉は `{label, value}`、グループは `children`（4 階層まで。グループの値は子の合計で、書くなら一致が必要）。葉の `tone: 'accent'｜'danger'` は塗りつぶし。グループの名前が入らないときも `<desc>` に残る。グループの枠と見出しの帯が子の場所を取る分は重みを補正するので、葉の面積はグループの中でも外でも値に比例する。`percent: true` で全体に対する割合を添える。
 - **`sankey`**: ノードは文字列か `{id, label?, tone?}`（どのリンクにも出てこないノードはエラー）。層は最長経路で決まり（循環は止まる）、出ていかないノードは最後の層に寄る（`align: 'left'` で寄せない）。ノードの並びは交差が少なくなるように入れ替える。ノードの高さが値に比例するので、名前が収まらないほど低いノードでも、名前の高さ分の場所は空ける。リボンには、両端のどちらの名前にも載っていない値（分岐・合流の途中）だけ数字が入る。`values: false` で、ノードの名前とリボンの数字から値を外す（流れの形だけを見せたいとき。名前だけで折り返し・右の余白を決め、高さと太さ、代替テキスト（alt）の値はそのまま。リボンの数字は `linkLabels` が `true` でも出ない。値は図に題名があるとき `<desc>` に入り、題名がなければ警告 `bars-values-hidden`）。`tone: 'danger'` のリボンは赤の破線で縁取る。
@@ -1136,8 +1143,8 @@ harvey(['価格', '品質'], ['A 社', 'B 社'], [[4, 2], [1, 3]], {highlight: [
 - **`boxplot` ほか（seaborn の categorical plots）**: 集計済みの数字ではなく**生の値**を渡す（`{東京: [..], 大阪: [..]}`、または `[{label, values, id?}]`）。四分位・カーネル密度・信頼区間・ビースウォームは `lib/stats.ts` が計算し、乱数を使わないので同じ値は同じ図になる。`kind` は 1 層（`boxplot` などの関数名で決まる）か、描く順の配列（`['box', 'strip']` は箱の上に点）。`box` はひげが 1.5 IQR 以内の最も遠い値までで、外れ値は○（`strip` / `swarm` を重ねると点が示すので省く）。`violin` は Scott の帯域幅のガウス KDE を、データの範囲で切って（seaborn の `cut=0`）左右対称に描き、中に四分位の太線と中央値の点。`scale: 'area'`（既定。面積が揃う）／`'width'`（どれも幅いっぱい）。`strip` は決まった順の揺らし、`swarm` は点が重ならない配置（入らなければ、幅・高さを上げるか `stripplot` に、と止まる）。`point` は平均と誤差の棒を、hue ごとの線（実線・破線・点線）でつなぐ。`bar` は 0 から平均まで。誤差は `error: 'ci'`（既定。t 分布の 95% 信頼区間）／`'sd'`／`'se'`／`'range'`／`'none'`。`hues: [{name, values}]`（`label` と `values` の代わり）で第二のカテゴリを横に並べる（4 つまで。凡例つき、濃淡と ● ◆ ■ ▲ で見分ける）。`dir: 'h'` は横向き、`values: 'median'｜'mean'` は各グループの値を添える（`bar` は平均が既定）、`counts: true` は `n = …`。`id` はグループの端点。
 - **`bubble`**: 面積が値に比例（半径は √値）。`size` は 0 より大きい。軸は点と `x.line` / `y.line` に合わせて自動で、端の円がはみ出すときは目盛りを足して広げる（`x.min` / `x.max` を書いた軸は広げず、はみ出すなら止まる）。名前は円に収まれば中、だめなら右・左・上・下・斜めの順で、他の円・名前・軸の数字に重ならない場所へ（どこにも置けなければ止まる。点を減らすか、`width` / `height` を上げる）。重なる円は大きい方を先に描く。`tone` は円の色（`accent`｜`danger`｜`muted`｜`text`）。
 - **`butterfly`**: 左右の棒は同じ目盛り（長い方が半分の幅）。値は棒の外側に書き、0 は棒なしで数字だけ。群の名前は色見本つきで上に出る。行は 20 まで。
-- **`combo`**: 棒は 3 系列まで（横に並べる）、折れ線は 3 系列まで（実線・破線と ● ■ ◆）。棒は薄い塗りで、折れ線とその数字が上を通れる。右軸の目盛りは左軸の罫線に合わせた間隔にし、合わなければ罫線なしで右軸だけ書く。`null` は棒なし・線の途切れ。入らない値は描かず `<desc>` に残る（`values: false` で数字を全部消す）。
-- **`combo` の積み上げ**: `stack: true` で棒の系列を 1 本に積み、合計を上に書く（棒は 2 系列以上、値は 0 以上）。各区画の数字は区画に収まり、折れ線に重ならないものだけ書く（残りは `<desc>`）。
+- **`combo`**: 縦棒・折れ線・面は各 3 系列まで（折れ線は実線・破線と ● ■ ◆）。棒と面は既定で左軸、左軸に棒があるときの折れ線は既定で右軸で、各系列の `axis` で変えられる。棒と面は薄い塗りで、折れ線とその数字が上を通れる。`stackAreas: true` で面を軸ごとに入力順に積む（値は 0 以上。下の面の `null` は 0 として積む）。右軸の目盛りは左軸の罫線に合わせた間隔にし、合わなければ罫線なしで右軸だけ書く。`null` は棒なし・線と面の途切れ。入らない値は描かず `<desc>` に残る（`values: false` で数字を全部消す）。
+- **`combo` の積み上げ**: `stack: true` で棒の系列を軸ごとに 1 本に積み、合計を上に書く（棒は 2 系列以上、値は 0 以上。左右の軸に棒があれば 2 本並ぶ）。各区画の数字は区画に収まり、折れ線に重ならないものだけ書く（残りは `<desc>`）。
 - **`harvey`**: 値は 0〜4 の整数（0 = 空、4 = 全塗り）。色ではなく扇の形で示すので、白黒でも読める。`levels` で 5 段階の呼び名を変える（既定 なし / 一部 / 半分 / ほぼ / 十分）。表の中の `—` は未評価。<desc> に「行: 列 呼び名」の形で全部残る。
 - 全部の検査（重なり・はみ出し・コントラスト）は `check` で、描画後の確認は `svg-diagram preview`。入らないラベル・列は、エラーに直し方（幅・高さ・省略）が書いてある。
 - 計算だけ取り出したいときは、`lib/charts-treemap.ts`（`squarify`）、`lib/charts-sankey.ts`（`layersOf`）、`lib/charts-heatmap.ts`（`heatLevel`）、`lib/charts-base.ts`（`niceScale`）が純粋な関数。

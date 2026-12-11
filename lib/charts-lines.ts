@@ -37,6 +37,8 @@ export interface LinesOpts extends Omit<ChartOpts, 'width' | 'alt'> {
   markers?: boolean;
   /** Name each series at the right end of its line (default true; false: no names — the series then cannot be told apart). */
   endLabels?: boolean;
+  /** Cumulative lines in series order (x.categories only; a null adds 0). Percent uses a 0–100 scale and requires nonnegative contributions. */
+  stack?: boolean | 'percent';
   grid?: boolean;
   width?: number;
 }
@@ -75,6 +77,28 @@ export function linesOpts(series: readonly LineSeries[], opts: LinesOpts = {}): 
   });
   if (cats) for (const [k, p] of pts.entries()) if (p.length !== cats.length) fail(who, `series "${must(series[k]).label}" has ${p.length} values for ${cats.length} categories (use null for a gap)`);
   if (!cats) for (const [k, p] of pts.entries()) { const xs = p.map(q => must(q)[0]); if (xs.some((x, i) => i > 0 && x <= must(xs[i - 1]))) fail(who, `series "${must(series[k]).label}": x must increase along the series`); }
+  if (opts.stack && !cats) fail(who, 'stack needs x.categories: on a numeric x axis the series need not share their points');
+  if (opts.stack) {
+    const percent = opts.stack === 'percent';
+    const totals = new Map<number, number>();
+    if (percent) for (const [k, points] of pts.entries()) {
+      if (series[k]?.ideal) continue;
+      for (const q of points) if (q) {
+        if (q[1] < 0) fail(who, '100% stacking requires nonnegative values');
+        totals.set(q[0], finiteNum(who, 'stack total', (totals.get(q[0]) ?? 0) + q[1]));
+      }
+    }
+    const cumulative = new Map<number, number>();
+    for (const [k, points] of pts.entries()) {
+      if (series[k]?.ideal) continue;
+      for (const q of points) if (q) {
+        const sum = finiteNum(who, 'stack total', (cumulative.get(q[0]) ?? 0) + q[1]);
+        cumulative.set(q[0], sum);
+        const total = totals.get(q[0]) ?? 0;
+        q[1] = percent ? (total ? sum / total * 100 : 0) : sum;
+      }
+    }
+  }
   const real = pts.flat().filter((q): q is [number, number] => q !== null);
   if (!real.length) fail(who, 'every value is null');
   // axes
@@ -85,14 +109,16 @@ export function linesOpts(series: readonly LineSeries[], opts: LinesOpts = {}): 
     const sc = niceScale(opts.x?.min ?? Math.min(...xs), opts.x?.max ?? Math.max(...xs), 6);
     x = {label: opts.x?.label, min: opts.x?.min ?? sc.min, max: opts.x?.max ?? sc.max, ...(opts.x?.step !== undefined ? {step: opts.x.step} : opts.x?.ticks ? {} : {step: sc.step}), ...(opts.x?.ticks ? {ticks: opts.x.ticks} : {})};
   }
-  const ysc = niceScale(opts.y?.min ?? Math.min(0, ...ys), opts.y?.max ?? Math.max(...ys), 5);
+  const percent = opts.stack === 'percent';
+  const defaultYMax = percent ? Math.max(100, ...ys) : Math.max(...ys);
+  const ysc = niceScale(opts.y?.min ?? Math.min(0, ...ys), opts.y?.max ?? defaultYMax, 5);
   const y: PlaneOpts['y'] = {label: opts.y?.label, min: opts.y?.min ?? ysc.min, max: opts.y?.max ?? ysc.max, ...(opts.y?.step !== undefined ? {step: opts.y.step} : opts.y?.ticks ? {} : {step: ysc.step}), ...(opts.y?.ticks ? {ticks: opts.y.ticks} : {})};
   for (const q of real) {
     if (q[1] < (y.min ?? 0) || q[1] > y.max) fail(who, `a value (${numText(q[1])}) is outside the y axis ${y.min ?? 0}-${y.max}`);
     if (q[0] < (x.min ?? 0) || q[0] > x.max) fail(who, `an x (${numText(q[0])}) is outside the x axis ${x.min ?? 0}-${x.max}`);
   }
   if (opts.x?.label === undefined) delete x.label;
-  if (opts.y?.label === undefined) delete y.label;
+  if (opts.y?.label === undefined) { if (percent) y.label = '%'; else delete y.label; }
   const points: PlanePoint[] = [], paths: PlanePath[] = [];
   const named = opts.endLabels !== false, mark = opts.markers !== false;
   series.forEach((s, k) => {
@@ -104,7 +130,7 @@ export function linesOpts(series: readonly LineSeries[], opts: LinesOpts = {}): 
     for (const q of must(pts[k])) { if (q) run.push(q); else { if (run.length) runs.push(run); run = []; } }
     if (run.length) runs.push(run);
     for (const r of runs) if (r.length >= 2) paths.push({through: r, tone, dashed, ...(s.smooth ? {smooth: true} : {}), part});
-    const lastRun = must(runs[runs.length - 1]), end = lastRun[lastRun.length - 1];
+    const end = runs.at(-1)?.at(-1);
     for (const r of runs) for (const q of r) {
       const isEnd = q === end;
       if (s.ideal && !isEnd) continue;
@@ -116,7 +142,8 @@ export function linesOpts(series: readonly LineSeries[], opts: LinesOpts = {}): 
   const midLabels: PlaneLabel[] = [];
   if (named) series.forEach((s, k) => {
     if (!s.ideal) return;
-    const q = must(pts[k]).filter((v): v is [number, number] => v !== null), a = must(q[0]), b = must(q[q.length - 1]);
+    const q = must(pts[k]).filter((v): v is [number, number] => v !== null), a = q[0], b = q.at(-1);
+    if (!a || !b) return;
     midLabels.push({at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], text: s.label, anchor: 'start', tone: 'muted', bold: true, offset: b[1] >= a[1] ? [10, 24] : [10, -12], part: partStep('series', k, s.label)});
   });
   const find = (name: string, index: number): [number, number] => {

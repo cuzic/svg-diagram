@@ -587,3 +587,21 @@ test('a seeded sweep of every chart (zeros, negatives, long labels, many items) 
   assert.deepEqual(bad, []);
   assert.ok(named.length < 100 * mult, `too many refusals: ${named.slice(0, 5).join(' | ')}`);
 });
+
+test('lines(): stacks by x, preserves gaps, and keeps plan lines on the display scale', () => {
+  const x = {categories: ['A', 'B', 'C', 'D']};
+  const series = [
+    {label: 'A', values: [2, null, 3, 0]},
+    {label: 'B', values: [6, 8, 1, 0]},
+    {label: 'Plan', values: [50, 50, 50, 50], ideal: true},
+  ];
+  const stacked = lines(series, {x, stack: true});
+  assert.deepEqual(stacked.paths?.[1]?.through, [[0, 8], [1, 8], [2, 4], [3, 0]]);
+  const percent = lines(series, {x, stack: 'percent'});
+  assert.deepEqual(percent.paths?.[1]?.through, [[0, 100], [1, 100], [2, 100], [3, 0]]);
+  assert.deepEqual(percent.paths?.[2]?.through, [[0, 50], [1, 50], [2, 50], [3, 50]]);
+  assert.equal(percent.y.max, 100);
+  assert.equal(percent.y.label, '%');
+  assert.throws(() => lines([{label: 'negative', values: [-1, 0, 1, 2]}], {x, stack: 'percent'}), /nonnegative/);
+  assert.throws(() => lines([{label: 'a', values: [[0, 1], [2, 1]]}, {label: 'b', values: [[0, 1], [1, 1], [2, 1]]}], {stack: true}), /stack needs x\.categories/);
+});
