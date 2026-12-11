@@ -70,7 +70,8 @@ export function layoutSequence(band: SequenceBand, x: number, y: number, w: numb
       const mid = (must(cx[i]) + must(cx[j])) / 2;
       const room = Math.min(2 * (mid - x), 2 * (x + w - mid)) - 8;
       // an approval chip (ADR 0096 D4) sits where the label would, above the arrow: the row is as tall as the chip
-      const chip = s.chip ? approvalAt({...s.chip, label: s.text}, mid, 0, roles, widthOf) : undefined;
+      // (it may run across neighbouring lifelines like a label, but stays on the canvas: near an edge it moves inwards)
+      const chip = s.chip ? onCanvas(approvalAt({...s.chip, label: s.text}, mid, 0, roles, widthOf), x, w) : undefined;
       const lines = chip ? [] : wrap(s.text, roles.note, 400, 'sans', Math.min(room, Math.max(span - 20, 320)), widthOf, mode);
       const labelH = chip ? chip.h : lines.length * lineH(roles.note);
       const ay = top + labelH + SEQ.labelGap;
@@ -107,4 +108,10 @@ export function layoutSequence(band: SequenceBand, x: number, y: number, w: numb
   }
   const bottom = cursor + 4;
   return {type: 'sequence', id: band.id, reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until}), x, y, w, h: bottom - y, heads, steps, lifeTop: y + headH, lifeBottom: bottom};
+}
+
+/** An approval chip moved inwards to lie 4px inside the canvas [x, x + w] (ADR 0096 D4); one wider than the canvas is an error. */
+function onCanvas<C extends {label: string; x: number; w: number}>(c: C, x: number, w: number): C {
+  if (c.w > w - 8) throw new Error(`sequence(): the approval "${c.label}" is ${Math.ceil(c.w)}px wide, wider than the figure (${w}px); shorten it`);
+  return {...c, x: Math.min(Math.max(c.x, x + 4), x + w - 4 - c.w)};
 }

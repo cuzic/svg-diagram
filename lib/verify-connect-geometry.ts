@@ -22,7 +22,7 @@ function checkConnects(connects: LaidOutConnect[], allConnects: LaidOutConnect[]
         // The path starts on its own boxes, but the label/chip must not sit on top of their text:
         // a chip wider than the gap between two boxes lands on both bodies.
         const own = c.labelBox && rectOverlap(c.labelBox, r);
-        if (own) issues.push(issueAt(`${who} label "${c.label}" overlaps its own end "${r.label}" by ${Math.round(own.dx)}x${Math.round(own.dy)}px (${labelHint(c, rects)})${autoNote(c)}`, loc, r.loc));
+        if (own) issues.push(issueAt(`${who} label "${c.approval?.label ?? c.label}" overlaps its own end "${r.label}" by ${Math.round(own.dx)}x${Math.round(own.dy)}px (${labelHint(c, rects)})${autoNote(c)}`, loc, r.loc));
         continue;
       }
       for (const seg of c.pathSegments) {
@@ -31,14 +31,14 @@ function checkConnects(connects: LaidOutConnect[], allConnects: LaidOutConnect[]
       }
       if (c.labelBox) {
         const labelHit = rectOverlap(c.labelBox, r);
-        if (labelHit) issues.push(issueAt(`${who} label "${c.label}" overlaps "${r.label}" by ${Math.round(labelHit.dx)}x${Math.round(labelHit.dy)}px${autoNote(c)}`, loc, r.loc));
+        if (labelHit) issues.push(issueAt(`${who} label "${c.approval?.label ?? c.label}" overlaps "${r.label}" by ${Math.round(labelHit.dx)}x${Math.round(labelHit.dy)}px${autoNote(c)}`, loc, r.loc));
       }
     }
     // a swimlane's way back and the other flows keep their chips off each other's lines (the layout slides the way back's chip along its line); what is left is reported, from both sides
     if (c.labelBox) for (const o of allConnects) {
       if (o === c || !(c.under || o.under)) continue;
       const hit = [c.under ? o.labelBox : undefined, ...o.pathSegments].map(r => r && rectOverlap(c.labelBox as Rect, r)).find(Boolean);
-      if (hit) issues.push(issueAt(`${who} label "${c.label}" overlaps ${connectName(o)} by ${Math.round(hit.dx)}x${Math.round(hit.dy)}px (write labelAt on the flow, or shorten the label)`, loc, sourceOf(o)));
+      if (hit) issues.push(issueAt(`${who} label "${c.approval?.label ?? c.label}" overlaps ${connectName(o)} by ${Math.round(hit.dx)}x${Math.round(hit.dy)}px (write labelAt on the flow, or shorten the label)`, loc, sourceOf(o)));
     }
   }
   return issues;
@@ -107,7 +107,7 @@ function checkAnnotations(d: LaidOutDiagram): Issue[] {
     if (!c.annot) continue;
     const who = connectName(c);
     const loc = sourceOf(c);
-    const parts: [string, Rect][] = [...c.pathSegments.map((r): [string, Rect] => ['line', r]), ...(c.labelBox ? [[`label "${c.label}"`, c.labelBox] as [string, Rect]] : [])];
+    const parts: [string, Rect][] = [...c.pathSegments.map((r): [string, Rect] => ['line', r]), ...(c.labelBox ? [[`label "${c.approval?.label ?? c.label}"`, c.labelBox] as [string, Rect]] : [])];
     const fix = c.annot.kind === 'callout' ? "put the bubble on another side, or leave room with spacer()" : "use side: 'below', or leave room with spacer()";
     for (const [what, r] of parts) {
       if (r.x < -0.5 || r.y < -0.5 || r.x + r.w > d.width + 0.5 || r.y + r.h > d.canvasHeight + 0.5) issues.push(issueAt(`${who} ${what} runs outside the ${d.width}x${d.canvasHeight} canvas (${fix})`, loc));
@@ -128,7 +128,7 @@ function checkLoopSide(d: LaidOutDiagram, connects: LaidOutConnect[]): Issue[] {
     const loc = sourceOf(c);
     const out = (r: Rect) => r.x < -0.5 || r.y < -0.5 || r.x + r.w > d.width + 0.5 || r.y + r.h > d.canvasHeight + 0.5;
     if (c.pathSegments.some(out)) issues.push(issueAt(`${connectName(c)} runs outside the ${d.width}x${d.canvasHeight} canvas: the boxes leave no room beside them for route: 'loop-side' (narrow them: row([box({id, width: 700})], {justify: 'center'}) per step, or give dip a smaller value)`, loc));
-    else if (c.labelBox && out(c.labelBox)) issues.push(issueAt(`${connectName(c)} label "${c.label}" runs outside the ${d.width}x${d.canvasHeight} canvas: leave more room beside the boxes, or use chip: true (the label then sits on the line)`, loc));
+    else if (c.labelBox && out(c.labelBox)) issues.push(issueAt(`${connectName(c)} label "${c.approval?.label ?? c.label}" runs outside the ${d.width}x${d.canvasHeight} canvas: leave more room beside the boxes, or use chip: true (the label then sits on the line)`, loc));
   }
   return issues;
 }

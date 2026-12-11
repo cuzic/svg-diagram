@@ -120,3 +120,23 @@ test('the spec helpers: the approval field, the label-or-approval check (and the
   assert.deepEqual(two, {from: 'a'});
   assert.equal(withApprovalGlyphs('x'), 'x');
 });
+
+test('review fixes: an empty message label stays allowed; a chip near the edge stays on the canvas; no icon room in names and messages', async () => {
+  const two = [{id: 'p', label: 'P'}, {id: 'q', label: 'Q'}];
+  assert.doesNotThrow(() => sequence(two, [{from: 'q', to: 'p', label: ''}]), 'as before the chips');
+  const many = Array.from({length: 10}, (_, i) => ({id: `a${i}`, label: `a${i}`}));
+  const {svg} = await renderDiagram(diagram({theme: 'blue', title: 't'}).add(sequence(many, [{from: 'a0', to: 'a1', approval: {label: 'Ｗ'.repeat(16)}}])), {name: 'x.svg', budget: 'cacheOnly'});
+  const rect = svg.match(/<rect x="([\d.-]+)" y="[\d.]+" width="([\d.]+)" height="[\d.]+" rx="[\d.]+" fill="[^"]+" stroke="[^"]+" stroke-width="2"/);
+  assert.ok(rect && Number(rect[1]) >= 4, `on the canvas: ${rect?.[1]}`);
+  await assert.rejects(renderDiagram(diagram({theme: 'blue', title: 't', width: 240} as never).add(sequence(two, [{from: 'p', to: 'q', approval: {label: 'Ｗ'.repeat(16)}}])), {name: 'x.svg', budget: 'cacheOnly'}), /wider than the figure/);
+  // explicit columns: the chip's text without the icon's room, in the problems and in the PowerPoint names
+  const tight = swimlane([{id: 'me', label: 'A'}], [{id: 'ask', lane: 'me', title: '申請する'}, {id: 'chk', lane: 'me', title: '調べる'}], {flows: [{from: 'ask', to: 'chk', approval: {label: '長がしっかり確認する'}}]});
+  const {verdict} = await renderDiagram(diagram({theme: 'blue', title: 't'}).add(tight), {name: 'x.svg', budget: 'cacheOnly'});
+  assert.ok(verdict.problems.some(p => p.includes('label "長がしっかり確認する"')), verdict.problems.join('\n'));
+  assert.ok(![...verdict.problems, ...verdict.warnings].some(p => p.includes('　')));
+  const sl = {type: 'swimlane', lanes: LANES, steps: LANE_STEPS.map(({by: _b, ...s}) => s), colGap: 96, flows: [{from: 'chk', to: 'ok', approval: {label: '長が確認'}}]};
+  const r = await renderDeckPptxEdge({slides: [{title: 'p', figure: {version: 1, title: 't', parts: [sl]}}]}, realEngine(), {rasterize: () => PNG});
+  const xml = unzipEntry(Buffer.from(r.pptx as Uint8Array), 'ppt/slides/slide1.xml').toString();
+  assert.match(xml, /name="arrow: 長が確認/);
+  assert.ok(!xml.includes('　'));
+});

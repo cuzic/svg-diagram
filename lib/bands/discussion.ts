@@ -32,7 +32,7 @@ const MIN_SPARE = 8;
 // The flowchart and mind map data, written here rather than through flowchart() / mindmap(): the input is already checked (discussionModel), and the
 // builders would bring their checks, focus and icon lookup into every bundle with the full renderer.
 const flowchart = (nodes: readonly FlowNode[], edges: readonly FlowEdge[], maxNodeW?: number, nodeW?: Readonly<Record<string, number>>) => band<StatesBand, LaidOutStates>(statesDefinition, {
-  type: 'states', flavor: 'flowchart', states: nodes.map(n => ({...n})), transitions: edges.map(e => ({...e})), dir: 'right', ...(maxNodeW === undefined ? {} : {maxNodeW}),
+  type: 'states', flavor: 'flowchart', states: nodes.map(n => ({...n})), transitions: edges.map(({approval: _approval, ...e}) => ({...e})), dir: 'right', ...(maxNodeW === undefined ? {} : {maxNodeW}),
   ...(nodeW ? {nodeW} : {}),
 });
 

@@ -35,7 +35,7 @@ export function sequence(actors: SequenceActor[], steps: SequenceStep[], opts: S
     if (st.label !== undefined) throw new Error(`${what} has a label and an approval: the chip says it (keep one)`);
     return {...st, chip: approvalChip(what, a, opts.owners, resolveIcon)};
   });
-  for (const [i, st] of steps.entries()) if ('from' in st && st.from !== undefined && st.chip === undefined && (typeof st.label !== 'string' || !st.label)) throw new Error(`sequence(): step ${i + 1} (${st.from} -> ${st.to}) needs a label or an approval`);
+  for (const [i, st] of steps.entries()) if ('from' in st && st.from !== undefined && st.chip === undefined && st.label === undefined) throw new Error(`sequence(): step ${i + 1} (${st.from} -> ${st.to}) needs a label or an approval`);
   // an owner only an approval chip takes its colour from is in the legend too
   const used = (opts.owners ?? []).filter(o => owned.used.includes(o) || steps.some(st => (st as {approval?: Approval}).approval?.by === o.id && (st as {approval?: Approval}).approval?.tone === undefined));
   return withHandle({type: 'sequence', actors, steps, numbered: opts.numbered, id: opts.id, ...(used.length ? {owners: used} : {}), ...revealOf(opts)}, opts.id);
