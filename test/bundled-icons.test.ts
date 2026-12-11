@@ -9,6 +9,7 @@ import {validateSpec} from '../lib/spec.ts';
 import {iconField, withIconGlyphs} from '../lib/spec-icon.ts';
 import {iconElementXml, iconPaths, iconPictureWarnings, iconShapesXml} from '../lib/pptx/icon-shape.ts';
 import {svgPathSteps} from '../lib/pptx/svg-path.ts';
+import {boxIconDrawable} from '../lib/pptx/box-band.ts';
 import {boxIconAt} from '../lib/box-step-geometry.ts';
 import {NO_TONES, PALETTE} from '../lib/tokens.ts';
 import type {LaidOutBox} from '../lib/types/text-bands.ts';
@@ -157,5 +158,11 @@ test('icon shapes from a project\'s icon: packed arc flags, a cut-short path, hi
     assert.equal((ring.match(/<p:pic>/g) ?? []).length, 1, 'the box with a circle icon is a picture');
     assert.equal((key.match(/<p:pic>/g) ?? []).length, 0);
     assert.match(key, /name="icon key"/);
+    // what decides it, before any shape id is taken
+    const ctx = {ld: {day: 'blue'}, tones: NO_TONES} as unknown as Parameters<typeof boxIconDrawable>[1];
+    const at = {x: 0, y: 0, w: 200, h: 80, title: 'a'};
+    assert.equal(boxIconDrawable({...at, icon: 'ring', iconGlyph: {vb: [0, 0, 24], body: '<circle r="2"/>'}} as never, ctx), false);
+    assert.equal(boxIconDrawable({...at, icon: 'key', iconGlyph: BUNDLED_ICONS.key} as never, ctx), true);
+    assert.equal(boxIconDrawable(at as never, ctx), true);
   } finally { icon.use(undefined); }
 });
