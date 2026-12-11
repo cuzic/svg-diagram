@@ -50,9 +50,12 @@ export function readDeckFile(deckFile: string): DeckFileError | {ok: true; loade
     const {figure, columns, ...rest} = s as DeckSlide;
     const out: DeckSlide = {...rest};
     // a cover draws no figure (ADR 0066 D2): its figure is left as written, for validateDeck to say so (not read, so a bad path is not said first)
-    if (figure !== undefined && rest.layout === 'cover') out.figure = figure;
+    // a map is the figure of its slide (ADR 0098): a figure or columns written there are left as written too, for validateDeck to say so
+    const mapped = (rest as {layout?: string}).layout === 'here' || (rest as {map?: unknown}).map !== undefined;
+    if (figure !== undefined && (rest.layout === 'cover' || mapped)) out.figure = figure;
     else if (figure !== undefined) { const r = resolve(figure, `slides[${i}].figure`, figureKey(i)); if (r.keep) out.figure = r.value; }
-    if (columns !== undefined) out.columns = Array.isArray(columns) ? columns.map((c, j) => {
+    if (columns !== undefined && mapped) out.columns = columns;
+    else if (columns !== undefined) out.columns = Array.isArray(columns) ? columns.map((c, j) => {
       if (typeof c !== 'object' || c === null || c.figure === undefined) return c;
       const {figure: cf, ...crest} = c, r = resolve(cf, `slides[${i}].columns[${j}].figure`, figureKey(i, j));
       return r.keep ? {...crest, figure: r.value} : crest;

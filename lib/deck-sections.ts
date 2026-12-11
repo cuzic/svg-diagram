@@ -152,6 +152,9 @@ function slidePaths(deck: SectionDeck): (DeckSection[] | undefined)[] {
   return deck.slides.map(s => { if (s.section !== undefined) current = paths.get(s.section); return current; });
 }
 
+/** The longest a table cell of the map is written, for `n` cells of text: the table stays well under a spec's 6000 characters (ADR 0098 D7). */
+const cellMax = (n: number): number => Math.min(120, Math.floor(4500 / Math.max(1, n)));
+
 /**
  * The map of slide i (ADR 0098 D3) as a JSON spec: the parts as a chevron, the current part marked (current), the ones before plain, the
  * ones after muted; under it, by `detail`, a table of the part's sections or of the current section's questions. null when there is no part
@@ -167,14 +170,15 @@ export function mapFigure(deck: SectionDeck, i: number, map: DeckMap = {}): Json
   const chevron: Json = {type: 'chevron', steps: parts.map((p, k) => ({label: clip(nameOf(p), STEP_MAX), ...(k > at ? {tone: 'muted'} : {})})), current: at + 1, ...(parts.length > 8 ? {rows: 'auto'} : {})};
   const tone = (st: Status) => st === 'current' ? {tone: 'accent'} : st === 'next' ? {tone: 'muted'} : {};
   const detail = map.detail ?? (top.sections?.length ? 'chapters' : 'parts');
-  const spec = (more: Json[]): Json => ({version: 1, title: `全体の地図: ${clip(top.title, 100)}`, parts: [chevron, ...more]});
+  // a chevron needs two steps: a deck of one part shows only its table (and no map, when there is nothing under the part)
+  const spec = (more: Json[]): Json | null => parts.length < 2 && !more.length ? null : {version: 1, title: `全体の地図: ${clip(top.title, 100)}`, parts: [...(parts.length < 2 ? [] : [chevron]), ...more]};
   if (detail === 'parts' || parts.length < 2 && !top.sections?.length) return spec([]);
   if (detail === 'chapters') {
     const chapters = (top.sections ?? []).slice(0, 30), here = ref?.[1] ? chapters.indexOf(ref[1]) : -1;
     if (!chapters.length) return spec([]);
-    const ask = chapters.some(c => c.question);
+    const ask = chapters.some(c => c.question), cell = cellMax(chapters.length * (ask ? 2 : 1));
     return spec([{type: 'table', title: clip(top.title, 40), columns: [{label: '節', flex: 3}, ...(ask ? [{label: '答える問い', flex: 5}] : []), {label: '状態', flex: 2}],
-      rows: chapters.map((c, k) => { const st = here < 0 ? 'next' : byOrder(k, here); return {cells: [clip(c.title, 120), ...(ask ? [clip(c.question ?? '—', 120)] : []), STATUS_WORD[st]], ...tone(st)}; })}]);
+      rows: chapters.map((c, k) => { const st = here < 0 ? 'next' : byOrder(k, here); return {cells: [clip(c.title, cell), ...(ask ? [clip(c.question ?? '—', cell)] : []), STATUS_WORD[st]], ...tone(st)}; })}]);
   }
   // questions: the third level under the current section (or the second, when the part's sections have none), each by its slides
   const holder = ref && ref.length >= 2 && (ref[1] as DeckSection).sections?.length ? ref[1] as DeckSection : top;
@@ -187,7 +191,7 @@ export function mapFigure(deck: SectionDeck, i: number, map: DeckMap = {}): Json
     return ks.length && ks.every(k => k < i) ? 'done' : 'next';
   };
   return spec([{type: 'table', title: clip(holder.title, 40), columns: [{label: '問い', flex: 5}, {label: '状態', flex: 2}],
-    rows: questions.map(q => { const st = status(q); return {cells: [clip(q.question ?? q.title, 120), ANSWER_WORD[st]], ...tone(st)}; })}]);
+    rows: questions.map(q => { const st = status(q); return {cells: [clip(q.question ?? q.title, cellMax(questions.length)), ANSWER_WORD[st]], ...tone(st)}; })}]);
 }
 
 /** Labels of the "here" slide's callouts (ADR 0098 D4). */
@@ -208,7 +212,8 @@ export function withMaps<D extends SectionDeck>(deck: D): D {
     const {map, layout, ...rest} = s;
     const figure = mapFigure(deck, i, map ?? {});
     const out: S = {...rest, ...(figure ? {figure} : {})} as S;
-    if (layout !== 'here') return out;
+    // any other layout stays (a question slide may show the map as its figure, ADR 0099)
+    if (layout !== 'here') return (layout === undefined ? out : {...out, layout}) as S;
     const own = (map?.current !== undefined ? all.get(map.current) : paths[i])?.at(-1);
     if (!own) return out;
     const callouts = [

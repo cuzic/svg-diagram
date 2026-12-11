@@ -92,3 +92,26 @@ test('a "here" slide draws: the .pptx has its title, its map and its callouts', 
   const slide1 = unzipEntry(Buffer.from(r.pptx as Uint8Array), 'ppt/slides/slide1.xml').toString();
   for (const t of ['第 2 部 テストで縛る', 'AI の困った行動を、どう止めるか', '要件の書き方', '第 1 部', '第 3 部', 'コマ 1 受け入れテスト', 'これから']) assert.ok(slide1.includes(t), t);
 });
+
+test('review fixes: a cover takes no map; another layout stays with a map; a long map stays a spec that validates', () => {
+  const deck = (slides: unknown[]) => ({sections: SECTIONS, slides});
+  assert.ok(validateDeck(deck([{layout: 'cover', title: 'C', map: {current: 'p2'}}])).some(i => i.path === 'slides[0].map'));
+  const kept = withMaps({sections: SECTIONS, slides: [{layout: 'other' as never, title: 't', section: 'p1', map: {}}]});
+  assert.equal((kept.slides[0] as {layout?: string}).layout, 'other');
+  const long: DeckSection[] = [{id: 'p', title: 'P', sections: Array.from({length: 30}, (_, k) => ({id: `c${k}`, title: 'あ'.repeat(80), question: 'い'.repeat(120)}))}];
+  const fig = mapFigure({sections: long, slides: [{section: 'c3'}]}, 0, {detail: 'chapters'});
+  assert.deepEqual(validateSpec(fig), []);
+});
+
+test('review fix: a .ts figure written on a "here" slide is refused, not drawn in place of the map', async () => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const {loadDeck} = await import('../lib/deck-load.ts');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'here-ts-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'fig.ts'), 'export default () => null;\n');
+    fs.writeFileSync(path.join(dir, 'deck.json'), JSON.stringify({sections: SECTIONS, slides: [{layout: 'here', section: 'p1', figure: 'fig.ts'}]}));
+    const r = loadDeck(path.join(dir, 'deck.json'));
+    assert.equal(r.ok, false);
+    assert.match(JSON.stringify(r), /slides\[0\]\.figure: is not drawn on a slide with layout \\"here\\"/);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});

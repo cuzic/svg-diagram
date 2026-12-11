@@ -23,7 +23,7 @@ export interface DeckColumn {caption?: string; figure?: unknown; text?: string; 
 export interface DeckSlide {title?: string; lead?: string; figure?: unknown; columns?: DeckColumn[]; columnScale?: 'each' | 'same'; fit?: 'fill' | 'width'; callouts?: DeckCallout[]; source?: string; notes?: string; /** ADR 0066: a cover, and the fields only a cover has. ("here", ADR 0098, is read as `unknown` and gone after withMaps.) */ layout?: 'cover'; event?: string; date?: string; presenter?: string; /** ADR 0097: the section it is in, and false for no breadcrumb. */ section?: string; breadcrumb?: boolean; /** ADR 0098: a map of the deck as the figure (gone after withMaps). */ map?: DeckMap; /** Set by withTrails (lib/deck-sections.ts), not written. */ trail?: SlideTrail}
 
 /** The fields a cover does not draw (ADR 0066 D2), and the ones only a cover draws. */
-export const NOT_ON_COVER = ['figure', 'columns', 'columnScale', 'fit', 'callouts'] as const;
+export const NOT_ON_COVER = ['figure', 'columns', 'columnScale', 'fit', 'callouts', 'map'] as const;
 export const COVER_ONLY = ['event', 'date', 'presenter'] as const;
 /** The message for a field a cover does not draw. */
 export const notOnCover = (field: string): string => `is not drawn on a cover (layout "cover"): put the ${field} on a slide of its own, or take "layout" out`;
