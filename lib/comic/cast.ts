@@ -44,6 +44,7 @@ export function checkCastMember(what: string, key: string, c: ComicCast | undefi
   const robot = f.kind === 'robot' || preset === 'robot';
   if (f.kind === 'robot' && preset !== undefined && preset !== 'robot') fail(`preset ${preset} is a person, not face.kind 'robot'`);
   for (const k of Object.keys(f)) if (k !== 'hue' && k !== 'kind' && (robot || !PERSON_KEYS.includes(k))) fail(robot ? `face.${k} has no effect on the robot (it takes hue only)` : `face.${k} is not a field of face (${PERSON_KEYS.join(' / ')})`);
+  // over a person preset, face.hue changes nothing (the preset names its hair colour and top: ADR 0117 D2); that is by design and not reported
   if (f.hue !== undefined && (!Number.isInteger(f.hue) || f.hue < 0 || f.hue > 359)) fail('face.hue is a whole number from 0 to 359');
   if (f.kind === 'robot') return;
   oneOf('face.hair', f.hair, COMIC_HAIRS);
@@ -80,12 +81,12 @@ const appearance = (l: BuiltInLook): string => {
 
 /**
  * The pairs of a cast drawn by the built-in face that look the same in every field (hair, hair colour or hue, skin, glasses, top; or two robots of one hue):
- * the advice `comic-cast-similar`. People drawn from an asset, and the keys in `skip`, are left out.
+ * the advice `comic-cast-similar`. Only the keys in `drawn` are compared (the people on a stage, or the speakers with a face); people drawn from an asset are left out.
  */
-export function similarCast(cast: Readonly<Record<string, ComicCast>>, skip: readonly string[] = []): [string, string][] {
+export function similarCast(cast: Readonly<Record<string, ComicCast>>, drawn: readonly string[]): [string, string][] {
   const seen: {who: string; look: string}[] = [], pairs: [string, string][] = [];
   for (const who of Object.keys(cast)) {
-    if (cast[who]?.asset !== undefined || skip.includes(who)) continue;
+    if (cast[who]?.asset !== undefined || !drawn.includes(who)) continue;
     const look = appearance(builtInLook(cast, who));
     const twin = seen.find(s => s.look === look);
     if (twin) pairs.push([twin.who, who]);

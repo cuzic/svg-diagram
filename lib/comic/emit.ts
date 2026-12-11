@@ -29,6 +29,7 @@ function personSvg(h: ComicLaidHead, p: ComicLaidPanel, characters: LaidOutComic
       const ch = characters[look.asset];
       const svg = ch && characterSvg(ch, h.expression, h, `${prefix}-`);
       // the layout names an asset only when it has the expression; a character that is not there after all is drawn as the default person
+      // (unreachable in practice; kept as-is for byte identity)
       return svg ? `<g data-head="${h.id}" clip-path="url(#${clipId})">${svg}</g>` : builtIn(faceSvg(h, {kind: 'face', hue: 210, hair: 'short'}, p.y + p.h, prefix));
     }
     case 'face': return builtIn(faceSvg(h, look, p.y + p.h, prefix));

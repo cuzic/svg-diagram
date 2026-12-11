@@ -39,7 +39,7 @@ function avatarSvg(a: ChatLaidAvatar, characters: LaidOutChat['characters'], nam
   switch (look.kind) {
     case 'asset': {
       const ch = characters[look.asset];
-      // a character that is not there after all is drawn as the default person
+      // a character that is not there after all is drawn as the default person (unreachable in practice; kept as-is for byte identity)
       body = (ch && characterSvg(ch, 'neutral', HEAD_LOCAL, `${prefix}-`)) ?? faceSvg(head, {kind: 'face', hue: 210, hair: 'short'}, HEAD_FROM_BOTTOM, prefix);
       break;
     }

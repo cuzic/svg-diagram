@@ -10,7 +10,7 @@ import {COLOR, HEAD_R, rgb} from '../lib/comic/constants.ts';
 import {renderComicBand} from '../lib/comic/emit.ts';
 import {facePaint, faceSvg} from '../lib/comic/face.ts';
 import {layoutComic} from '../lib/comic/layout.ts';
-import {ROBOT_ANTENNA, ROBOT_CORNER, ROBOT_EAR, ROBOT_HALF, robotPaint, robotSvg} from '../lib/comic/robot.ts';
+import {ROBOT_ANTENNA, ROBOT_ANTENNA_STROKE, ROBOT_CORNER, ROBOT_EAR, ROBOT_HALF, robotPaint, robotSvg} from '../lib/comic/robot.ts';
 import {chat} from '../lib/dsl/chat.ts';
 import {comic} from '../lib/dsl/comic.ts';
 import {COMIC_HAIR, COMIC_SKIN, COMIC_TOP, PALETTE, wcagRatio} from '../lib/tokens.ts';
@@ -72,7 +72,7 @@ test('ADR 0117 D2: the six presets are the table, and every two differ in the pa
 
 test('ADR 0117 D3: the robot head (s, c) is inside the head circle: (s - c)·√2 + c ≦ HEAD_R, and so are the antenna and the ear bolts', () => {
   assert.ok((ROBOT_HALF - ROBOT_CORNER) * Math.SQRT2 + ROBOT_CORNER <= HEAD_R);
-  assert.ok(ROBOT_ANTENNA.y + ROBOT_ANTENNA.r <= HEAD_R, 'the antenna ball');
+  assert.ok(ROBOT_ANTENNA.y + ROBOT_ANTENNA.r + ROBOT_ANTENNA_STROKE / 2 <= HEAD_R, 'the antenna ball with its outline');
   assert.ok(ROBOT_ANTENNA.y - ROBOT_ANTENNA.r > ROBOT_HALF, 'the ball is above the head');
   assert.ok(Math.hypot(ROBOT_EAR.out, ROBOT_EAR.half) <= HEAD_R, 'the ear bolts');
   // the head path's corner arcs are the corner radius, and its extremes are the half side
@@ -159,7 +159,7 @@ test('ADR 0117 D1 / D2: how a cast entry is drawn: no face keeps the hue of its 
 });
 
 test('comic-cast-similar: two people alike in every field, a preset and its spelled-out face, two robots of one hue; not the hue-only people, not an asset', () => {
-  const advice = (cast: Record<string, ComicCast>) => lay(cast, Object.keys(cast).slice(0, 1)).findings.filter(f => f.rule === 'comic-cast-similar');
+  const advice = (cast: Record<string, ComicCast>) => lay(cast).findings.filter(f => f.rule === 'comic-cast-similar');
   assert.deepEqual(advice({a: {name: 'A'}, b: {name: 'B'}, c: {name: 'C'}}), []);
   assert.deepEqual(advice({a: {name: 'A', face: {hair: 'bob'}}, b: {name: 'B', face: {hair: 'bob', skin: 'fair'}}}).map(f => [f.severity, f.message]),
     [['advice', similarMessage(['a', 'b'])]]);
@@ -172,8 +172,11 @@ test('comic-cast-similar: two people alike in every field, a preset and its spel
   assert.equal(advice({a: {name: 'A', asset: 'x'}, b: {name: 'B', asset: 'x'}}).length, 0);
   // a person in a hue is not like a preset with a named colour, even when the colours are near
   assert.equal(advice({a: {name: 'A', face: {hue: 0, hair: 'long'}}, b: {name: 'B', preset: 'person2'}}).length, 0);
-  assert.deepEqual(similarCast({a: {name: 'A', preset: 'robot'}, b: {name: 'B', preset: 'robot'}, c: {name: 'C', preset: 'robot'}}), [['a', 'b'], ['a', 'c']]);
-  assert.deepEqual(similarCast({a: {name: 'A', preset: 'robot'}, b: {name: 'B', preset: 'robot'}}, ['a']), []);
+  assert.deepEqual(similarCast({a: {name: 'A', preset: 'robot'}, b: {name: 'B', preset: 'robot'}, c: {name: 'C', preset: 'robot'}}, ['a', 'b', 'c']), [['a', 'b'], ['a', 'c']]);
+  assert.deepEqual(similarCast({a: {name: 'A', preset: 'robot'}, b: {name: 'B', preset: 'robot'}, c: {name: 'C', preset: 'robot'}}, ['a', 'c']), [['a', 'c']]);
+  // someone in the cast who is never on a stage is not compared
+  assert.equal(advice({a: {name: 'A', preset: 'robot'}, b: {name: 'B', face: {hue: 10}}, c: {name: 'C', face: {hue: 20}}, d: {name: 'D', preset: 'robot'}}).length, 0);
+  assert.deepEqual(similarCast({a: {name: 'A', preset: 'robot'}, b: {name: 'B', preset: 'robot'}}, ['b']), []);
 });
 
 test('ADR 0117 D4: one check for comic() and chat(): unknown preset, preset with asset, #rrggbb, an unknown field, a person\'s field on the robot', () => {
@@ -218,6 +221,7 @@ test('ADR 0117 D4: chat draws the presets and the robot in the round avatar, and
   const svg = renderChatBand(l);
   assert.equal((svg.match(/data-robot=""/g) ?? []).length, 1);
   assert.match(svg, /<svg data-avatar-face="" [^>]*><g data-face="neutral" data-robot="">/);
-  const two = layoutChat(chat({version: 1, title: 't', cast: {me: {name: '自分'}, a: {name: 'A', preset: 'robot'}, b: {name: 'B', preset: 'robot'}}, dialogue: []}), 0, 0, 0, widthOf);
+  const two = layoutChat(chat({version: 1, title: 't', cast: {me: {name: '自分'}, a: {name: 'A', preset: 'robot'}, b: {name: 'B', preset: 'robot'}, c: {name: 'C', preset: 'robot'}}, dialogue: [
+    {id: 'x', who: 'a', kind: 'say', tpl: '文です。'}, {id: 'y', who: 'b', kind: 'say', tpl: '文です。'}]}), 0, 0, 0, widthOf);
   assert.deepEqual(two.findings.filter(f => f.rule === 'comic-cast-similar').map(f => [f.where, f.severity]), [['chat', 'advice']]);
 });

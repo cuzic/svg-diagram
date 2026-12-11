@@ -12,7 +12,9 @@ import type {ComicExpression, ComicLaidHead} from '../types/comic.ts';
 export const ROBOT_HALF = 27;
 export const ROBOT_CORNER = 11;
 /** The antenna: a stem from the top of the head up to a ball, centred over the head (ball centre's height over the head centre, and its radius). */
-export const ROBOT_ANTENNA = {y: 32.8, r: 2.8} as const;
+export const ROBOT_ANTENNA = {y: 32.5, r: 2.5} as const;
+/** The ink outline of the antenna ball: with half of it, the ball still ends inside the circle (y + r + stroke / 2 ≦ HEAD_R). */
+export const ROBOT_ANTENNA_STROKE = 2;
 /** The ear bolts on the sides: from the head's side out to `out`, `half` up and down from the centre. */
 export const ROBOT_EAR = {out: 31.5, half: 7} as const;
 
@@ -91,7 +93,7 @@ export function robotSvg(h: Pick<ComicLaidHead, 'cx' | 'cy' | 'expression'>, hue
     + part(body, p.shell) + fill(plate, p.screen) + keyed(plate) + fill(disc(cx - 7, cy + 53, 3) + disc(cx + 7, cy + 53, 3), p.light)
     + `${part(neck, p.joint)}<g clip-path="url(#${bodyClip})">${keyed(neck)}</g>`
     // the antenna and the ear bolts, then the head over them; where the head lies on the neck, the torso or a bolt, a boundary in three layers
-    + ink(`M${cx} ${cy - s}V${n(cy - ROBOT_ANTENNA.y)}`) + path(disc(cx, ballY, ROBOT_ANTENNA.r), `fill="${p.light}" stroke="${COLOR.ink}" stroke-width="2"`)
+    + ink(`M${cx} ${cy - s}V${n(cy - ROBOT_ANTENNA.y)}`) + path(disc(cx, ballY, ROBOT_ANTENNA.r), `fill="${p.light}" stroke="${COLOR.ink}" stroke-width="${ROBOT_ANTENNA_STROKE}"`)
     + part(ears, p.joint) + `${part(head, p.shell)}<g clip-path="url(#${silClip})">${keyed(head)}</g>`
     // the screen on the head (three layers), and the face on it in light marks
     + fill(screen, p.screen) + keyed(screen)

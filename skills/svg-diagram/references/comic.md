@@ -36,7 +36,7 @@ diagram({title: '例', width: 480, legend: false}).add(comic({
 - 内蔵の顔の項目 `face: {hue?, hair?, hairColor?, skin?, glasses?, top?}`(どれも任意): `hue` は 0〜359 の整数、`hair` は `short`(既定)/ `long` / `bob` / `none`、`glasses` は `none`(既定)/ `round` / `square`。色は名前だけ(`#rrggbb` は誤り): `hairColor` は `black` `brown` `chestnut` `blond` `gray` `navy`、`skin` は `fair`(既定) `light` `medium` `tan` `brown` `dark`、`top`(服)は `navy` `blue` `teal` `green` `yellow` `orange` `red` `purple` `gray`。髪の色と服は、書けばその色、書かずに `hue` があれば `hue` から、どちらも無ければ髪 `brown`・服 `gray`。
 - `preset` と `face` を一緒に書くと、`face` に書いた項目がプリセットに勝つ(`{preset: 'person2', face: {glasses: 'round'}}`)。プリセットは髪の色と服を名前で持つので、`hue` だけでは色は変わらない(`hairColor` か `top` を書く)。誤り(止まる): `preset` と `asset` を一緒に書く、知らないプリセット、知らない項目や値、ロボットに `hue` 以外の項目。
 - ロボットの頭・アンテナは人物の頭の円に収まるので、ふきだしの避け方・しっぽ・チャットの丸いアバターは人物と同じ。顔は画面の上の明るい線で、8 つの表情がある。
-- `comic-cast-similar`(助言): `cast` の 2 人の内蔵の顔が全項目で同じ(同じ色相のロボット 2 体も)。どちらかの `hair`・`glasses`・`top` などを変える。`chat` では右に出る `self` は比べない。
+- `comic-cast-similar`(助言): `cast` の 2 人の内蔵の顔が全項目で同じ(同じ色相のロボット 2 体も)。どちらかの `hair`・`glasses`・`top` などを変える。比べるのは、マンガでは舞台に立つ人、チャットでは顔が出る話し手(右の `self` 以外)だけ。
 - 絵師の素材は `cast` の `asset: id` で参照し、`comic(sheet, {characters: {[id]: manifest}})` で渡す。manifest は `{id, name, box, anchors: {head, mouth, hand?, top?}, bubbleSides?, expressions: {neutral: '…', …}, license: {spdx, author, url}}`。
 - 素材の `box` の幅と高さは 0 より大きく 4096 以下にする。`anchors.head` の円は `box` に収め、半径は短辺の 1/50 以上、半分以下にする。
 - 頭の円より上に絵がある素材では、全表情を通して絵が最も上に達する y を素材の座標で `anchors.top` に指定する。`box[1]` 以上、`head.cy - head.r` 以下の値を指定する。省略時は頭の円の上端を使う。確かめる範囲は、コマに写した絵の上端から頭の円の上端まで、箱の幅いっぱい。絵が箱より狭いと横のふきだしでも `comic-bubble-zone` が出るので、箱を絵に合わせて切る。

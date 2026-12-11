@@ -37,8 +37,9 @@ export function layoutChat(band: ChatBand, x: number, y: number, w: number, widt
   const bubbles: ChatLaidBubble[] = [], avatars: ChatLaidAvatar[] = [], anchors: Anchor[] = [], texts: ComicText[] = [], separators: LaidOutChat['separators'] = [];
   const seenSlots = new Set<string>(), anchoredSlots = new Set<string>();
   if (noSelf) add('chat-self-missing', 'chat', `cast has no "${DEFAULT_SELF}", so every message is on the left (pass chat(sheet, {self: '<cast key>'}) for the speaker on the right)`);
-  // the speaker on the right has no face drawn, so only the others are compared
-  for (const pair of similarCast(sheet.cast, [self])) add('comic-cast-similar', 'chat', similarMessage(pair), 'advice');
+  // only the speakers drawn with a face are compared (the speaker on the right has none)
+  const faced = sheet.dialogue.flatMap(d => d.kind === 'narration' || d.who === undefined || d.who === self ? [] : [d.who]);
+  for (const pair of similarCast(sheet.cast, faced)) add('comic-cast-similar', 'chat', similarMessage(pair), 'advice');
   let cy = by + CHAT_MARGIN, prevWho: string | undefined, prevPanel: string | undefined, first = true;
 
   for (const m of sheet.dialogue) {
