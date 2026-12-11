@@ -206,6 +206,8 @@ test('a .ts figure in a cell counts as a figure for the "auto" rows; a figure\'s
   const paths = cellPaths({slides: [{areas: ['a'], cells: [{area: 'a', text: 'x'}]}]} as DeckSpec);
   assert.equal(paths.line('slides[0].columns[0].figure.parts[0]: the column label "x" is too long'), 'slides[0].cells[0].figure.parts[0]: the column label "x" is too long');
   assert.equal(paths.line('slides[0].columns[0].figure: does not fit the column\'s 300px'), 'slides[0].cells[0].figure: does not fit the cell\'s 300px');
+  assert.equal(paths.line('slides[0].columns[0].figure: [heatmap-x] the column label "x" is too long'), 'slides[0].cells[0].figure: [heatmap-x] the column label "x" is too long');
+  assert.equal(paths.line('✗ slides[0].columns[0].figure: stackedBars(): the column totals do not fit'), '✗ slides[0].cells[0].figure: stackedBars(): the column totals do not fit');
 });
 
 test('autoRowIssues: a written "auto" row holding a figure (as the caller counts figures) alone, or no text alone; none for areas that are not valid', () => {

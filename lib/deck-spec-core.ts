@@ -330,14 +330,21 @@ export function withAreaColumns<T extends DeckSpec>(deck: T): T {
 
 /**
  * A message's places on slides of areas put back as written (ADR 0096 D1): `slides[i].columns[k]` → `slides[i].cells[k]`, and "column" →
- * "cell" in what the deck itself says (not in a figure's own messages, placed inside `.figure.`). `line` takes "place: message"; `issue` a SpecIssue.
+ * "cell" in what the deck itself says (not in a figure's own messages). `line` takes "place: message"; `issue` a SpecIssue.
  */
 export function cellPaths(deck: DeckSpec): {line: (m: string) => string; issue: (x: SpecIssue) => SpecIssue} {
   const areaSlides = new Set(deck.slides.flatMap((s, i) => s.areas !== undefined ? [i] : []));
   const path = (p: string): string => p.replace(/^slides\[(\d+)\]\.columns(?=[[.]|$)/, (all, n: string) => areaSlides.has(Number(n)) ? `slides[${n}].cells` : all);
   const words = (m: string): string => m.replace(/give the column a larger width/g, 'give its area more room (cols / rows)').replace(/\bthe column's\b/g, "the cell's").replace(/\bthe column\b/g, 'the cell');
-  // only the deck's own messages say "column": a figure's own (at .figure.<its path>) keep their words
-  const issue = (x: SpecIssue): SpecIssue => { const p = path(x.path); return p === x.path ? x : {path: p, message: /\.figure\./.test(p) ? x.message : words(x.message)}; };
-  const line = (m: string): string => { const cut = m.indexOf(': '); if (cut < 0) return m; const x = issue({path: m.slice(0, cut), message: m.slice(cut + 2)}); return `${x.path}: ${x.message}`; };
+  // only the deck's own messages (these beginnings) are reworded: a figure's own keep their words, wherever they are placed
+  const ownWords = /^(does not fit the column's |the text does not fit the column|the heading, lead, callouts and source leave the column's )/;
+  const issue = (x: SpecIssue): SpecIssue => { const p = path(x.path); return p === x.path ? x : {path: p, message: ownWords.test(x.message) ? words(x.message) : x.message}; };
+  // a line may come with marks before its place (such as "✗ "): they are kept
+  const line = (m: string): string => {
+    const lead = /^[^A-Za-z]*(?=slides\[)/.exec(m)?.[0] ?? '', rest = m.slice(lead.length), cut = rest.indexOf(': ');
+    if (cut < 0) return m;
+    const x = issue({path: rest.slice(0, cut), message: rest.slice(cut + 2)});
+    return `${lead}${x.path}: ${x.message}`;
+  };
   return areaSlides.size ? {line, issue} : {line: m => m, issue: x => x};
 }
