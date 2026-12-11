@@ -201,7 +201,7 @@ export function legendFindings(all: readonly LegendNotationBand[], worded: Reado
       const ex = boxes.slice(0, 3).map(b => quote(b.title ?? b.body)).filter(Boolean).join('');
       return boxes.length ? `${k.slice(5)} の色の箱 ${boxes.length} 枚${ex ? `: ${ex}${boxes.length > 3 ? ' ほか' : ''}` : ''}` : '';
     }
-    if (k.startsWith('owner:')) return `担い手「${owners.get(k.slice(6))?.label ?? k.slice(6)}」の色のノード`;
+    if (k.startsWith('owner:')) return `「${owners.get(k.slice(6))?.label ?? k.slice(6)}」の色（担い手 owners・棒のグループ groups）の項目`;
     if (k.startsWith('line:') || k.startsWith('weight:') || k === 'arrow:both') {
       const lines = all.filter(b => b.type === 'connect' && (k === 'arrow:both' ? b.arrow === 'both' : k.startsWith('weight:') ? `weight:${b.weight}` === k : `line:${b.line ?? 'solid'}` === k));
       for (const b of lines) if (!dim.has(b)) parts.add(b);
