@@ -236,3 +236,50 @@ test('an error after the tries says what discussionMap() tried, and keeps the gr
   const clash = renderInBrowser(diagram({theme: 'blue', width: 940, legend: false, title: 't'}).add(box({id: 'P1', title: '同じ id'}), discussionMap(nodes, edges)), {measure});
   await assert.rejects(clash, /discussionMap\(\): neither form could be drawn\. The graph \(at its narrowest boxes\): duplicate anchor id "P1".* The tree: duplicate anchor id "P1"/);
 });
+
+test('supports / objects_to win over responds_to on the same pair, in either order', () => {
+  const small: DiscussionNode[] = [
+    {id: 'I', kind: 'issue', label: '論点'},
+    {id: 'P', kind: 'position', label: '案'},
+    {id: 'R1', kind: 'argument', label: '理由'},
+    {id: 'R3', kind: 'argument', label: '反論'},
+  ];
+  const base: DiscussionEdge[] = [{from: 'P', to: 'I', kind: 'responds_to'}, {from: 'R1', to: 'P', kind: 'supports'}];
+  for (const pair of [
+    [{from: 'R3', to: 'R1', kind: 'responds_to'}, {from: 'R3', to: 'R1', kind: 'objects_to'}],
+    [{from: 'R3', to: 'R1', kind: 'objects_to'}, {from: 'R3', to: 'R1', kind: 'responds_to'}],
+  ] as DiscussionEdge[][]) {
+    const model = discussionModel(small, [...base, ...pair]);
+    assert.deepEqual(model.links.filter(l => l.child === 'R3').map(l => l.kind), ['objects_to']);
+    const {nodes: boxes} = discussionGraph(model);
+    assert.equal(boxes.find(b => b.id === 'R3')?.sub, '− 反論 R3（R1 へ）');
+    assert.equal(boxes.find(b => b.id === 'R1')?.sub, '＋ 賛成 R1');
+  }
+});
+
+test('a proposal answering two issues is passed over only when every one of them adopted another proposal', () => {
+  const two: DiscussionNode[] = [
+    {id: 'I1', kind: 'issue', label: '論点 1'},
+    {id: 'I2', kind: 'issue', label: '論点 2'},
+    {id: 'P1', kind: 'position', label: '案 1'},
+    {id: 'P2', kind: 'position', label: '案 2'},
+    {id: 'P3', kind: 'position', label: '案 3'},
+    {id: 'D', kind: 'decision', label: '決定'},
+    {id: 'E', kind: 'decision', label: '決定 2'},
+  ];
+  const answers: DiscussionEdge[] = [
+    {from: 'P1', to: 'I1', kind: 'responds_to'}, {from: 'P2', to: 'I1', kind: 'responds_to'}, {from: 'P2', to: 'I2', kind: 'responds_to'},
+    {from: 'P3', to: 'I2', kind: 'responds_to'}, {from: 'D', to: 'P1', kind: 'adopts'},
+  ];
+  const open = discussionModel(two, [...answers, {from: 'E', to: 'I2', kind: 'resolves'}]);
+  assert.equal(open.passed.has('P2'), false);
+  assert.doesNotMatch(discussionGraph(open).nodes.find(b => b.id === 'P2')?.sub ?? '', /見送り/);
+  const closed = discussionModel(two, [...answers, {from: 'E', to: 'P3', kind: 'adopts'}]);
+  assert.equal(closed.passed.has('P2'), true);
+});
+
+test('an evidence label must be a string when given', () => {
+  const bad = [{id: 'I', kind: 'issue', label: '論点', evidence: [{id: 'u-1', label: 5}]}] as unknown as DiscussionNode[];
+  assert.throws(() => discussionModel(bad, []), /node "I": evidence "u-1" has a label that is not a string/);
+  assert.throws(() => discussionModel([{id: 'I', kind: 'issue', label: '論点'}], [{from: 'I', to: 'u-1', kind: 'evidence', label: 5} as unknown as DiscussionEdge]), /label must be a string/);
+});

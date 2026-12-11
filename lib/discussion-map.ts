@@ -78,7 +78,10 @@ export function discussionModel(nodes: readonly DiscussionNode[], edges: readonl
     if (!nonEmpty(node.label)) throw new Error(`${WHO}: node "${node.id}" needs a label`);
     if (byId.has(node.id)) throw new Error(`${WHO}: duplicate id "${node.id}"`);
     if (node.evidence !== undefined && !Array.isArray(node.evidence)) throw new Error(`${WHO}: node "${node.id}": evidence must be an array of {id, label?}`);
-    for (const ref of node.evidence ?? []) if (!ref || !nonEmpty(ref.id)) throw new Error(`${WHO}: node "${node.id}": every evidence needs an id`);
+    for (const ref of node.evidence ?? []) {
+      if (!ref || !nonEmpty(ref.id)) throw new Error(`${WHO}: node "${node.id}": every evidence needs an id`);
+      if (ref.label !== undefined && typeof ref.label !== 'string') throw new Error(`${WHO}: node "${node.id}": evidence "${ref.id}" has a label that is not a string`);
+    }
     byId.set(node.id, node);
     evidence.set(node.id, (node.evidence ?? []).map(reference));
   }
@@ -90,13 +93,15 @@ export function discussionModel(nodes: readonly DiscussionNode[], edges: readonl
     return node;
   };
   const raw: DiscussionLink[] = [];
-  const seen = new Map<string, DiscussionRelation>();
+  const seen = new Map<string, number>();
+  const stance = (k: DiscussionRelation): boolean => k === 'supports' || k === 'objects_to';
   for (const [i, edge] of edges.entries()) {
     if (!edge || typeof edge !== 'object') throw new Error(`${WHO}: edges[${i}] is not an edge ({from, to, kind})`);
     const name = `${String(edge.from)} -${String(edge.kind)}-> ${String(edge.to)}`;
     const from = lookup(edge.from, name);
     if (edge.kind === 'evidence') {
       if (!nonEmpty(edge.to)) throw new Error(`${WHO}: evidence edge from "${from.id}" needs the reference id in \`to\``);
+      if (edge.label !== undefined && typeof edge.label !== 'string') throw new Error(`${WHO}: edge ${name}: label must be a string`);
       evidence.get(from.id)?.push(reference({id: edge.to, ...(edge.label === undefined ? {} : {label: edge.label})}));
       continue;
     }
@@ -111,24 +116,28 @@ export function discussionModel(nodes: readonly DiscussionNode[], edges: readonl
     }
     if (!targets.includes(to.kind)) throw new Error(`${WHO}: edge ${name}: ${kind} from ${article(from.kind)} goes to ${list(targets)}, but "${to.id}" is ${article(to.kind)}`);
     const link: DiscussionLink = kind === 'assigns' ? {parent: from.id, child: to.id, kind} : {parent: to.id, child: from.id, kind};
-    // one link per pair: a repeated edge, or the same pair said twice (an action that responds_to the decision that assigns it), is drawn once
+    // one link per pair: a repeated edge, or the same pair said twice (an action that responds_to the decision that assigns it), is drawn once.
+    // supports / objects_to say more than responds_to, so they win whichever edge comes first; otherwise the first edge stays
     const key = `${link.parent}\u0000${link.child}`;
-    const earlier = seen.get(key);
-    if (earlier) {
-      if (earlier !== kind && (earlier === 'supports' || earlier === 'objects_to') && (kind === 'supports' || kind === 'objects_to')) {
+    const at = seen.get(key);
+    if (at !== undefined) {
+      const earlier = must(raw[at]).kind;
+      if (earlier !== kind && stance(earlier) && stance(kind)) {
         throw new Error(`${WHO}: edge ${name}: "${from.id}" both supports and objects_to "${to.id}" (keep one of the two edges)`);
       }
+      if (earlier === 'responds_to' && stance(kind)) raw[at] = link;
       continue;
     }
-    seen.set(key, kind);
+    seen.set(key, raw.length);
     raw.push(link);
   }
 
-  // adoption: a decision that adopts a position settles that position's issue; the issue's other positions are passed over
+  // adoption: a decision that adopts a position settles that position's issues; a position is passed over only when every issue it
+  // answers is settled by another position (one answering two issues, of which only one is decided, stays open)
   const issueOf = (position: string): string[] => raw.filter(l => l.child === position && l.kind === 'responds_to').map(l => l.parent);
   const adopted = new Set(raw.filter(l => l.kind === 'adopts').map(l => l.parent));
   const settled = new Set([...adopted].flatMap(issueOf));
-  const passed = new Set(nodes.filter(n => n.kind === 'position' && !adopted.has(n.id) && issueOf(n.id).some(i => settled.has(i))).map(n => n.id));
+  const passed = new Set(nodes.filter(n => n.kind === 'position' && !adopted.has(n.id) && issueOf(n.id).length > 0 && issueOf(n.id).every(i => settled.has(i))).map(n => n.id));
   // a decision drawn under the position it adopts does not repeat the issue it resolves when that position answers that issue
   const adopts = (decision: string): string[] => raw.filter(l => l.child === decision && l.kind === 'adopts').map(l => l.parent);
   const drawn = raw.filter(l => !(l.kind === 'resolves' && adopts(l.child).some(p => issueOf(p).includes(l.parent))));
