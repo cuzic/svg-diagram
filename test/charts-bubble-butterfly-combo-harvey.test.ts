@@ -267,3 +267,17 @@ test('combo(): a line goes right by default only when bars stand on the left; ar
     {label: 'R', type: 'bar', axis: 'right', values: [3, 4]},
   ], {stack: true}), /stack needs at least two bar series on one axis/);
 });
+
+test('combo(): stack writes a total only over an axis with two or more bars; stackAreas needs two areas on one axis', async () => {
+  const {chart, problems} = await chartOf(combo(['a', 'b', 'c'], [
+    {label: 'L1', type: 'bar', values: [10, 20, 30]},
+    {label: 'L2', type: 'bar', values: [5, 5, 5]},
+    {label: 'R', type: 'bar', axis: 'right', values: [100, 200, 300]},
+  ], {stack: true, width: 900, y2: {unit: '件'}}));
+  assert.deepEqual(problems, []);
+  const t = texts(chart);
+  for (const v of ['100件', '200件', '300件']) assert.equal(t.filter(x => x === v).length, 1, `${v} is written once`);
+  assert.ok(t.includes('15') && t.includes('35'), 'the left totals are written');
+  assert.throws(() => combo(['a', 'b'], [{label: 'A', type: 'area', values: [1, 2]}, {label: 'B', type: 'bar', values: [1, 2]}], {stackAreas: true}), /stackAreas needs at least two area series on one axis/);
+  assert.throws(() => combo(['a', 'b'], [{label: 'A', type: 'area', values: [1, 2]}, {label: 'B', type: 'area', axis: 'right', values: [1, 2]}], {stackAreas: true}), /stackAreas needs at least two area series/);
+});

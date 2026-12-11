@@ -603,5 +603,6 @@ test('lines(): stacks by x, preserves gaps, and keeps plan lines on the display 
   assert.equal(percent.y.max, 100);
   assert.equal(percent.y.label, '%');
   assert.throws(() => lines([{label: 'negative', values: [-1, 0, 1, 2]}], {x, stack: 'percent'}), /nonnegative/);
+  assert.throws(() => lines(series, {x, stack: 'Percent' as never}), /stack must be true, false or 'percent'/);
   assert.throws(() => lines([{label: 'a', values: [[0, 1], [2, 1]]}, {label: 'b', values: [[0, 1], [1, 1], [2, 1]]}], {stack: true}), /stack needs x\.categories/);
 });

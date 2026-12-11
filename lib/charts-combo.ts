@@ -66,7 +66,9 @@ export function resolveCombo(categories: readonly string[], series: readonly Com
     if (ax.min !== undefined && ax.max !== undefined && !(ax.max > ax.min)) fail('combo', `${a}.max must be larger than ${a}.min`);
   }
   if (!out.some(s => s.axis === 'left')) fail('combo', 'needs a series on the left axis (the left axis is the one the figure is read from)');
-  if (opts.stack && !(['left', 'right'] as const).some(a => out.filter(x => x.type === 'bar' && x.axis === a).length >= 2)) fail('combo', 'stack needs at least two bar series on one axis');
+  const pairOn = (type: 'bar' | 'area') => (['left', 'right'] as const).some(a => out.filter(x => x.type === type && x.axis === a).length >= 2);
+  if (opts.stack && !pairOn('bar')) fail('combo', 'stack needs at least two bar series on one axis');
+  if (opts.stackAreas && !pairOn('area')) fail('combo', 'stackAreas needs at least two area series on one axis');
   if (!out.some(s => s.axis === 'right') && opts.y2 !== undefined) fail('combo', 'y2 is given but no series reads on the right');
   const spec: ComboSpec = {categories: [...categories], series: out, y: opts.y ?? {}, y2: opts.y2 ?? {}, values: opts.values !== false, stack: opts.stack === true, ...(opts.stackAreas ? {stackAreas: true} : {})};
   for (const axis of ['left', 'right'] as const) {
@@ -267,7 +269,8 @@ export function layoutCombo(s: ComboSpec, g: ChartGeom): LaidOutChartPart {
       const ok = (cs: typeof cands) => cs.filter(k => inPlot(c.boxOf(t, k.x, k.y, k.anchor, true)));
       if (!c.place(t, ok(up ? [...cands, inside] : [below, above, inside]), 'text', {bold: true, of: q.key})) c.omitted.push(`${q.x.label} ${s.categories[q.i]} ${t}`);
     }
-    if (s.stack) for (const [group, axis] of barAxes.entries()) totals(s, axis, 'bar').forEach((v, i) => {
+    // a total only over a pile: an axis with one bar series already has its value in the bar
+    if (s.stack) for (const [group, axis] of barAxes.entries()) if (bars.filter(x => x.axis === axis).length >= 2) totals(s, axis, 'bar').forEach((v, i) => {
       const t = `${numText(v)}${unitOf(s, axis)}`, top = (axis === 'left' ? yL : yR)(v), cx = barX(i, group);
       const cs = [{x: cx, y: top - 6, anchor: 'middle' as const}].filter(k => inPlot(c.boxOf(t, k.x, k.y, k.anchor, true)));
       if (!c.place(t, cs, 'text', {bold: true})) c.omitted.push(`合計 ${s.categories[i]} ${t}`);

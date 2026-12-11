@@ -33,6 +33,7 @@ export function defineComboPart<Result>(builder: (categories: never, series: nev
         if (s['type'] === 'bar' && part['stack'] === true && (s['values'] as (number | null)[]).some(v => v !== null && v < 0)) issues.push({path: `${at}.series[${i}].values`, message: 'stacked bars must not be below 0'});
         if (s['type'] === 'area' && part['stackAreas'] === true && (s['values'] as (number | null)[]).some(v => v !== null && v < 0)) issues.push({path: `${at}.series[${i}].values`, message: 'stacked areas must not be below 0'});
       });
+      for (const [key, t] of [['stack', 'bar'], ['stackAreas', 'area']] as const) if (part[key] === true && !['left', 'right'].some(a => series.filter(s => s['type'] === t && (s['axis'] ?? 'left') === a).length >= 2)) issues.push({path: `${at}.${key}`, message: `needs at least two ${t} series on one axis`});
       for (const t of ['bar', 'line', 'area']) if (series.filter(s => s['type'] === t).length > 3) issues.push({path: `${at}.series`, message: `has more than 3 ${t} series: they cannot be told apart`});
       for (const k of ['y', 'y2']) { const a = part[k] as Json | undefined; if (a && typeof a['min'] === 'number' && typeof a['max'] === 'number' && a['min'] >= a['max']) issues.push({path: `${at}.${k}.max`, message: `must be above min (${String(a['min'])})`}); }
     },

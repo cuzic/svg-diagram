@@ -22,7 +22,7 @@ const ALLOWED: Record<string, {max: number; why: string}> = {
   'band-children.ts': {max: 1, why: CORE},
   'band-def.ts': {max: 1, why: CORE},
   'budget.ts': {max: 5, why: CORE},
-  'charts-combo.ts': {max: 17, why: BAND_MODULE},
+  'charts-combo.ts': {max: 16, why: BAND_MODULE},
   'comic/render.ts': {max: 1, why: BAND_MODULE},
   'compose/hero.ts': {max: 1, why: BUILDER},
   'compose/selective/affinity.ts': {max: 4, why: BUILDER},

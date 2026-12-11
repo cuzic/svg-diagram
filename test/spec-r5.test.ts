@@ -86,10 +86,12 @@ test('R5 mistakes are reported at their place', () => {
   const cb = (series: object[], extra: object = {}) => s({type: 'combo', categories: ['a', 'b'], series, ...extra});
   assert.deepEqual(cb([{label: 'x', type: 'bar', values: [1]}]), ['parts[0].series[0].values']);
   assert.deepEqual(cb([{label: 'x', type: 'bar', values: [1, 2], axis: 'right'}]), ['parts[0]']);
-  assert.deepEqual(cb([{label: 'x', type: 'bar', values: [1, -2]}], {stack: true}), ['parts[0].series[0].values']);
+  assert.deepEqual(cb([{label: 'x', type: 'bar', values: [1, -2]}, {label: 'y', type: 'bar', values: [1, 2]}], {stack: true}), ['parts[0].series[0].values']);
   assert.deepEqual(cb([1, 2, 3, 4].map(i => ({label: `s${i}`, type: 'line', values: [1, 2]}))), ['parts[0].series']);
   assert.deepEqual(cb([{label: 'x', type: 'line', values: [1, 2]}], {y2: {min: 5, max: 5}}), ['parts[0].y2.max']);
-  assert.deepEqual(cb([{label: 'x', type: 'area', values: [1, -2]}], {stackAreas: true}), ['parts[0].series[0].values']);
+  assert.deepEqual(cb([{label: 'x', type: 'area', values: [1, -2]}, {label: 'y', type: 'area', values: [1, 2]}], {stackAreas: true}), ['parts[0].series[0].values']);
+  assert.deepEqual(cb([{label: 'x', type: 'area', values: [1, 2]}, {label: 'y', type: 'area', axis: 'right', values: [1, 2]}], {stackAreas: true}), ['parts[0].stackAreas']);
+  assert.deepEqual(cb([{label: 'x', type: 'bar', values: [1, 2]}, {label: 'y', type: 'bar', axis: 'right', values: [1, 2]}], {stack: true}), ['parts[0].stack']);
   assert.deepEqual(cb([1, 2, 3, 4].map(i => ({label: `s${i}`, type: 'area', values: [1, 2]}))), ['parts[0].series']);
   assert.deepEqual(cb([{label: 'x', type: 'bar', values: [1, null]}]), []);
   const bad = validateSpec(spec({type: 'combo', categories: ['a', 'b'], series: [{label: 'x', type: 'bar', values: [1, 'two']}]}));

@@ -77,6 +77,7 @@ export function linesOpts(series: readonly LineSeries[], opts: LinesOpts = {}): 
   });
   if (cats) for (const [k, p] of pts.entries()) if (p.length !== cats.length) fail(who, `series "${must(series[k]).label}" has ${p.length} values for ${cats.length} categories (use null for a gap)`);
   if (!cats) for (const [k, p] of pts.entries()) { const xs = p.map(q => must(q)[0]); if (xs.some((x, i) => i > 0 && x <= must(xs[i - 1]))) fail(who, `series "${must(series[k]).label}": x must increase along the series`); }
+  if (opts.stack !== undefined && opts.stack !== true && opts.stack !== false && opts.stack !== 'percent') fail(who, `stack must be true, false or 'percent' (got ${JSON.stringify(opts.stack)})`);
   if (opts.stack && !cats) fail(who, 'stack needs x.categories: on a numeric x axis the series need not share their points');
   if (opts.stack) {
     const percent = opts.stack === 'percent';
