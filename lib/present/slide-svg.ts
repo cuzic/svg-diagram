@@ -84,9 +84,9 @@ export function slideSvg(layout: DeckLayout, figure: SlideFigure | undefined, fo
 }
 
 /** What the slide says, for `<img alt>` (ADR 0056 D2: the SVG's own <title> is not read out from an <img>). */
-export function slideText(s: {title?: string; lead?: string; callouts?: readonly {label?: string; text: string}[]; source?: string; columns?: readonly {caption?: string; text?: string}[]; layout?: 'cover'; event?: string; date?: string; presenter?: string}, figureTitle?: string, columnTitles: readonly (string | undefined)[] = []): string {
+export function slideText(s: {title?: string; answer?: string; lead?: string; callouts?: readonly {label?: string; text: string}[]; source?: string; columns?: readonly {caption?: string; text?: string}[]; layout?: 'cover'; event?: string; date?: string; presenter?: string}, figureTitle?: string, columnTitles: readonly (string | undefined)[] = []): string {
   const cols = (s.columns ?? []).flatMap((c, j) => [c.caption, columnTitles[j], c.text]);
   // a cover's fields in the order they are seen (ADR 0066 D10)
   if (s.layout === 'cover') return [s.event, s.title, s.lead, s.date, s.presenter, s.source].filter((t): t is string => !!t).join('\n');
-  return [s.title, s.lead, figureTitle, ...cols, ...(s.callouts ?? []).map(c => (c.label ?? '') + c.text), s.source].filter((t): t is string => !!t).join('\n');
+  return [s.title, s.answer, s.lead, figureTitle, ...cols, ...(s.callouts ?? []).map(c => (c.label ?? '') + c.text), s.source].filter((t): t is string => !!t).join('\n');
 }

@@ -177,7 +177,8 @@ test('a slide whose text leaves no room says so (roomMessage), and a figure whos
   assert.match(roomMessage(true), /no room for the figure/);
   assert.match(roomMessage(false), /run into the callouts/);
   assert.match(smallTextWarning(wide) ?? '', /^scaled to 29% to fit the slide/);
-  assert.equal(smallTextWarning({...wide, scale: 1.25, minTextPt: 7}), 'its smallest text is 7.0pt (under 9pt): split the figure, or move text off the slide', 'an enlarged figure is not said to be scaled to fit');
+  assert.equal(smallTextWarning({...wide, minText: undefined, scale: 1.25, minTextPt: 7}), 'its smallest text is 7.0pt (under 9pt); to reach 9pt it has to be drawn 29% larger (the figure about 23% narrower or shorter, whichever limits it, or 29% more room for it): split the figure, or move text off the slide', 'an enlarged figure is not said to be scaled to fit');
+  assert.match(smallTextWarning(wide) ?? '', /, in 「[^」]+」; to reach 9pt/, 'the smallest text is named');
   assert.equal(smallTextWarning({...wide, minTextPt: 12}), null);
   assert.ok(wide.scale !== null && wide.scale < 0.3 && wide.minTextPt !== null && wide.minTextPt < 4, JSON.stringify({scale: wide.scale, min: wide.minTextPt}));
 });

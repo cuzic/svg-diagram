@@ -8,7 +8,12 @@ export function defineBarsPart<Result>(builder: (data: never, opts: never) => Re
     description: 'A bar chart: one bar per label, such as sales by month or votes by option. Values are 0 or more. dir v (columns) suits a few short labels or a time order; h (rows, the default) suits long labels or a ranking. Reference lines (a target, an average) work with both: horizontal across columns (dir v), vertical across rows (dir h).',
     schema: object({
       type: {const: 'bars'},
-      data: list(object({label: text('What the bar is.', 30), value: {...AMOUNT, description: 'The value, 0 or more.'}, tone: {...BAR_TONE, description: 'A colour to single the bar out (danger is red).'}}, ['label', 'value']), 30, 1),
+      data: list(object({
+        label: text('What the bar is.', 30),
+        value: {...AMOUNT, description: 'The value, 0 or more. With runs, where the bar stands (default: the median of the runs).'},
+        runs: {...list({...AMOUNT, description: 'One run, 0 or more.'}, 20, 2), description: 'The same thing measured again and again (2 to 20 values): the bar stands at their median, a line runs from the least to the greatest, a dot per run. Then value may be left out.'},
+        tone: {...BAR_TONE, description: 'A colour to single the bar out (danger is red).'},
+      }, ['label']), 30, 1),
       unit: UNIT,
       dir: DIR('the bars'),
       lines: {...list(object({at: {...AMOUNT, description: 'The value the line is drawn at.'}, label: text('The name of the line, such as 目標.', 20), tone: CHART_TONE, dashed: {type: 'boolean', description: 'Default true.'}}, ['at']), 4), description: 'Reference lines at a value: horizontal across columns (dir v), vertical across rows (dir h).'},
@@ -19,7 +24,8 @@ export function defineBarsPart<Result>(builder: (data: never, opts: never) => Re
     check(part, at, issues) {
       const data = items(part, 'data');
       uniqueLabels(data, `${at}.data`, 'bar', issues);
-      const values = data.map(d => d['value'] as number);
+      data.forEach((d, i) => { if (d['value'] === undefined && d['runs'] === undefined) issues.push({path: `${at}.data[${i}]`, message: 'needs value, or runs (repeated measurements)'}); });
+      const values = data.flatMap(d => [d['value'] as number | undefined, ...(d['runs'] as number[] | undefined ?? [])]).filter((v): v is number => typeof v === 'number');
       if (values.length && values.every(v => v === 0)) issues.push({path: `${at}.data`, message: 'every value is 0: there is nothing to draw'});
       const lines = items(part, 'lines');
       const max = Math.max(0, ...values);
