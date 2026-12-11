@@ -104,6 +104,7 @@ function assemble(written: unknown): {diagram: Diagram | null; issues: SpecIssue
   const list = (parts as Json[]).map(p => english && enOf(p['type']) ? {...enOf(p['type']), ...p} : p);
   list.forEach((part, i) => (partOf(part['type']) as PartDef).check(part, `parts[${i}]`, issues));
   checkAnchors(list, issues, partOf);
+  for (const across of new Set(list.map(p => partOf(p['type'])?.acrossParts))) across?.(list, issues);
   if (issues.length) return {diagram: null, issues: capped(issues)};
   let d: Diagram;
   try { d = diagram({theme: 'blue', ...opts} as never) as unknown as Diagram; }

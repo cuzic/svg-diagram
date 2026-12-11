@@ -9,6 +9,7 @@ import {must} from '../must.ts';
 import {connectBand} from './defaults.ts';
 import {graphTones, litLink, resolveFocus} from '../focus.ts';
 import {assertBoxTone, assertFontSize, revealOf, scopeOpt, TREE_TONES, withAnchors} from './shared.ts';
+import {resolveOwners} from '../owners.ts';
 
 // Swimlane diagram: who does what, in what order, and where the hand-offs are.
 //   lanes: [{id, label, tone?, fixed?}]  (fixed: svg-diagram check never suggests moving this lane)  — horizontal bands, top to bottom (an actor, a team, a system)
@@ -57,7 +58,22 @@ const underOffset = (labelled: boolean, level: number): number => (labelled ? UN
 export function swimlane<
   const L extends SwimlaneLane[], const S extends SwimlaneStepIn[], const F extends FlowIn[] = [], const Id extends string = never, const O extends object = object,
 >(lanes: L & LaneCheck<L, O>, steps: S & StepCheck<L, S>, opts?: O & Omit<SwimlaneOpts, 'flows' | 'id'> & {id?: Id; flows?: F & FlowCheck<StepIds<S>, F>}): (SwimlaneBand & Declares<StepIds<S> | Id> | ConnectBand)[] & AnchorsOf<StepIds<S> | Id>;
-export function swimlane(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], optsIn: SwimlaneOpts = {}): (SwimlaneBand | ConnectBand)[] {
+export function swimlane(lanesIn: SwimlaneLane[], stepsOwned: SwimlaneStep[], optsOwned: SwimlaneOpts = {}): (SwimlaneBand | ConnectBand)[] {
+  // owners (ADR 0096 D4): a step's `by` becomes its tone (its own tone wins; focus colours every step itself, so owners colour none)
+  const {owners, ...optsIn} = optsOwned;
+  const owned = resolveOwners('swimlane()', owners, stepsOwned.map(s => optsIn.focus === undefined ? s : {...s, tone: 'plain'}), i => `step "${stepsOwned[i]?.id ?? stepsOwned[i]?.title}"`);
+  const stepsIn = stepsOwned.map((s, i): SwimlaneStep => {
+    if (s.by === undefined) return s;
+    const {by, ...rest} = s, tone = s.tone ?? owned.tones[i] as SwimlaneStep['tone'];
+    // a task box coloured by its owner keeps `by` for the legend check (an event / gateway takes fewer keys, and is not a box there)
+    return {...rest, ...(tone === undefined ? {} : {tone}), ...(s.tone === undefined && optsIn.cols !== 'auto' && !isMark(s.kind) ? {by} : {})};
+  });
+  const bands = swimlaneOwnedOf(lanesIn, stepsIn, optsIn);
+  const band = bands.find((b): b is SwimlaneBand => b.type === 'swimlane');
+  if (band && owned.used.length) band.owners = owned.used;
+  return bands;
+}
+function swimlaneOwnedOf(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], optsIn: SwimlaneOpts): (SwimlaneBand | ConnectBand)[] {
   // `cols: 'auto'`: the columns follow the flow; the flows stay in the band (no connect bands) and focus runs on the nodes
   if (optsIn.cols === 'auto') return swimlaneAutoOf(lanesIn, stepsIn, optsIn);
   if (optsIn.cols !== undefined) throw new Error(`swimlane(): cols must be 'auto' (got ${JSON.stringify(optsIn.cols)})`);
@@ -276,7 +292,7 @@ function routeMarks(specs: MarkSpec[], placed: SwimlaneStepBand[], laneIds: stri
 }
 
 /** `swimlane()` with `cols: 'auto'`: steps carry `kind` / `title` / `body`, the columns follow the flow, and the flows stay in the band. */
-const AUTO_STEP_KEYS = ['id', 'lane', 'kind', 'title', 'body', 'icon', 'iconTone', 'tone'];
+const AUTO_STEP_KEYS = ['id', 'lane', 'kind', 'title', 'body', 'icon', 'iconTone', 'tone', 'by'];
 function swimlaneAutoOf(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], opts: SwimlaneOpts): SwimlaneAutoBand[] {
   if (!Array.isArray(lanesIn) || lanesIn.length === 0) throw new Error('swimlane(lanes, steps) needs at least one lane');
   if (!Array.isArray(stepsIn) || stepsIn.length === 0) throw new Error('swimlane(lanes, steps) needs at least one step');

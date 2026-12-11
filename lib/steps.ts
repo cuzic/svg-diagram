@@ -8,6 +8,7 @@ import type {BoxBand, BoxTone} from './types/text-bands.ts';
 import type {IconName} from './icons.ts';
 import type {IconGlyph} from './icon-store.ts';
 import type {Declares, RowHandleOf} from './strict.ts';
+import {resolveOwners, type Owner} from './owners.ts';
 
 /** One step of steps(): what happened, in a box with an optional icon, body and tag. */
 export interface StepItem {
@@ -19,6 +20,8 @@ export interface StepItem {
   tag?: string;
   tagTone?: TagTone;
   tone?: BoxTone;
+  /** The owner (an id of `owners`) who does this step: the box takes the owner's tone unless it has its own (ADR 0096 D4). */
+  by?: string;
 }
 export interface StepsOpts {
   /** Number the steps 1, 2, 3 ... with a badge on each title (default false). */
@@ -38,6 +41,8 @@ export interface StepsOpts {
   id?: string;
   /** The arrows back to earlier steps, drawn under the boxes: `{from: 4, to: 2, label: '差し戻し'}` (1-based step numbers). Several loops must nest. */
   loopBack?: LoopBack | readonly LoopBack[];
+  /** Who does the steps (2 to 4, ADR 0096 D4): a step names its owner with `by` and takes the owner's tone; legend: 'auto' lists them. `focus` and `highlight` win over an owner's tone. */
+  owners?: readonly Owner[];
 }
 
 /**
@@ -53,13 +58,19 @@ export function steps(items: StepItem[], opts: StepsOpts = {}): RowBand {
   if (opts.focus !== undefined && opts.highlight !== undefined) throw new Error('steps(): highlight and focus both mark a step: keep focus (the step filled, the others muted) or highlight (the step in its tone)');
   if (opts.focus !== undefined && (Array.isArray(opts.focus) ? opts.focus : [opts.focus]).some(f => typeof f === 'string')) throw new Error(`steps(): a step has no id: focus names it by its number 1..${items.length}`);
   const focusTones = opts.focus === undefined ? undefined : sequenceTones(items.length, resolveFocus(opts.focus, items.map(() => undefined), 'steps()', true));
+  // the tone each step would take from its owner; a focus or highlight tone wins (it is given as the step's tone here)
+  const marked = (i: number) => focusTones ? focusTones[i] : opts.highlight === i + 1 ? opts.highlightTone ?? 'danger' : undefined;
+  const owned = resolveOwners('steps()', opts.owners, items.map((it, i) => ({...(it?.by === undefined ? {} : {by: it.by}), ...((marked(i) ?? it?.tone) === undefined ? {} : {tone: marked(i) ?? it.tone})})), i => `item ${i + 1}`);
   const boxes: BoxBand[] = items.map((it, i) => {
     if (typeof it?.title !== 'string' || !it.title.trim()) throw new Error(`steps(): item ${i + 1} needs a title`);
     assertBoxTone(it.tone, `steps() item ${i + 1}`); // a solid tone would put the title's dark text on a solid fill
     const hot = opts.highlight === i + 1;
-    const tone = focusTones ? focusTones[i] : hot ? opts.highlightTone ?? 'danger' : it.tone;
+    const tone = focusTones ? focusTones[i] : hot ? opts.highlightTone ?? 'danger' : it.tone ?? owned.tones[i] as BoxTone | undefined;
     return box({title: it.title, ...(it.body === undefined ? {} : {body: it.body}), ...(it.icon === undefined ? {} : {icon: it.icon, ...(it.iconGlyph ? {iconGlyph: it.iconGlyph} : {})}), ...(it.tag === undefined ? {} : {tag: it.tag, ...(it.tagTone ? {tagTone: it.tagTone} : {})}), ...(tone ? {tone} : {}), ...(opts.numbered ? {step: i + 1, ...(opts.stepWord === undefined ? {} : {stepWord: opts.stepWord})} : {})});
   });
+  // a box coloured by its owner says so, for the legend (it lists the owner, not the tone)
+  items.forEach((it, i) => { if (it.by !== undefined && marked(i) === undefined && it.tone === undefined) Object.assign(boxes[i] as BoxBand, {by: it.by}); });
   if (opts.numbered) for (const b of boxes) Object.assign(b, {stepRow: true}); // for layoutRow: the badges of one steps row sit alike
-  return row(boxes, {arrows: opts.arrows === false ? 'none' : 'between', ...(opts.gap === undefined ? {} : {gap: opts.gap}), ...(opts.id === undefined ? {} : {id: opts.id}), ...(opts.loopBack === undefined ? {} : {loopBack: opts.loopBack})});
+  const band = row(boxes, {arrows: opts.arrows === false ? 'none' : 'between', ...(opts.gap === undefined ? {} : {gap: opts.gap}), ...(opts.id === undefined ? {} : {id: opts.id}), ...(opts.loopBack === undefined ? {} : {loopBack: opts.loopBack})});
+  return owned.used.length ? Object.assign(band, {owners: owned.used}) : band;
 }

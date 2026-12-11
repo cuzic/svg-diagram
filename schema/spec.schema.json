@@ -3735,6 +3735,14 @@
                   "dial"
                 ],
                 "description": "A small line icon above the label of a process node (not on a decision or a start / end pill), drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
+              },
+              "by": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner (an id of the part's `owners`) who does this: drawn in that owner's tone.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
               }
             },
             "required": [
@@ -3745,6 +3753,50 @@
           },
           "minItems": 1,
           "maxItems": 40
+        },
+        "owners": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner's id, for `by`.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "What the legend says for this owner, such as \"AI の作業\".",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "accent",
+                  "new",
+                  "changed",
+                  "removed",
+                  "muted",
+                  "danger"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "tone"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 2,
+          "maxItems": 4,
+          "description": "Who does the work (2 to 4 owners, each its own tone): nodes with `by` take the owner's tone (their own `tone` wins), and legend: 'auto' lists each owner under its label."
         },
         "edges": {
           "type": "array",
@@ -7121,6 +7173,14 @@
                   "danger"
                 ]
               },
+              "by": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner (an id of the part's `owners`) who does this: drawn in that owner's tone.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
               "col": {
                 "type": "integer",
                 "minimum": 1,
@@ -7347,6 +7407,50 @@
           ],
           "description": "'auto': the columns follow the flows (a business process: steps with kind, flows in the band). Without it the columns are explicit time."
         },
+        "owners": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner's id, for `by`.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "What the legend says for this owner, such as \"AI の作業\".",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "accent",
+                  "new",
+                  "changed",
+                  "removed",
+                  "muted",
+                  "danger"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "tone"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 2,
+          "maxItems": 4,
+          "description": "Who does the work (2 to 4 owners, each its own tone): steps with `by` take the owner's tone (their own `tone` wins), and legend: 'auto' lists each owner under its label."
+        },
         "dir": {
           "type": "string",
           "enum": [
@@ -7429,6 +7533,14 @@
                   "dial"
                 ],
                 "description": "A small line icon above the name in the header, drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
+              },
+              "by": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner (an id of the part's `owners`) who does this: drawn in that owner's tone.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
               }
             },
             "required": [
@@ -7439,6 +7551,50 @@
           },
           "minItems": 1,
           "maxItems": 12
+        },
+        "owners": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner's id, for `by`.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "What the legend says for this owner, such as \"AI の作業\".",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "accent",
+                  "new",
+                  "changed",
+                  "removed",
+                  "muted",
+                  "danger"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "tone"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 2,
+          "maxItems": 4,
+          "description": "Who does the work (2 to 4 owners, each its own tone): participants (`actors`) with `by` take the owner's tone (their own `tone` wins), and legend: 'auto' lists each owner under its label."
         },
         "steps": {
           "type": "array",
@@ -12142,6 +12298,14 @@
                   "dial"
                 ],
                 "description": "A small line icon before the title, drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
+              },
+              "by": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner (an id of the part's `owners`) who does this: drawn in that owner's tone.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
               }
             },
             "required": [
@@ -12151,6 +12315,50 @@
           },
           "minItems": 2,
           "maxItems": 6
+        },
+        "owners": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner's id, for `by`.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "What the legend says for this owner, such as \"AI の作業\".",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "accent",
+                  "new",
+                  "changed",
+                  "removed",
+                  "muted",
+                  "danger"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "tone"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 2,
+          "maxItems": 4,
+          "description": "Who does the work (2 to 4 owners, each its own tone): steps with `by` take the owner's tone (their own `tone` wins), and legend: 'auto' lists each owner under its label."
         },
         "numbered": {
           "type": "boolean",

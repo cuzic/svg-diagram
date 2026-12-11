@@ -4,9 +4,12 @@ import type {IconName} from '../icons.ts';
 import type {Align, Arrow, Bend, Dimmed, LineStyle, Rect, RevealOpts, RcaInfo, ScopeOpts, TextTone, FocusOpts} from './core.ts';
 import type {BpmnFlow, BpmnNode} from './diagrams.ts';
 import type {BoxBand, BoxOpts, BoxTone, LaidOutBox} from './text-bands.ts';
+import type {Owner} from '../owners.ts';
 
 export interface SequenceActor {
   id: string; label: string; tone?: BoxTone;
+  /** The owner (an id of `owners`) this participant is: its header takes the owner's tone unless it has its own (ADR 0096 D4). */
+  by?: string;
   /** An installed SVG icon (see `icon`) above the label in the header, 20px, in `iconTone` (default: the label's text colour). The label carries the meaning, so the icon is `aria-hidden`. */
   icon?: IconName;
   iconTone?: TextTone;
@@ -51,9 +54,13 @@ export interface SequenceOpts extends RevealOpts {
   /** false: do not auto-number messages. */
   numbered?: boolean;
   id?: string;
+  /** Who the participants are (2 to 4, ADR 0096 D4): a participant names its owner with `by` and takes the owner's tone; legend: 'auto' lists them. */
+  owners?: readonly Owner[];
 }
 export interface SequenceBand {
   type: 'sequence';
+  /** The owners whose tones colour its participants (ADR 0096 D4): legend: 'auto' lists them. */
+  owners?: readonly Owner[];
   actors: SequenceActor[];
   steps: SequenceStep[];
   numbered?: boolean;
@@ -151,6 +158,8 @@ type SwimlaneMarkLabel = 'below' | 'above' | 'left' | 'right' | 'above-right' | 
 /** A step: any box() field, plus the lane it sits in. Columns are time; `row` stacks overlapping work of one lane. */
 export interface SwimlaneStep extends BoxOpts {
   lane: string;
+  /** The owner (an id of `owners`) who does this step: it takes the owner's tone unless it has its own (ADR 0096 D4). */
+  by?: string;
   row?: number;
   /** 'task' (default) draws the step as a box. A start / end event or a gateway (any other kind) is drawn as a circle / diamond in its cell, on explicit columns too (ADR 0089); it takes `id` / `lane` / `kind` / `title` / `col` / `row` / `tone` / `reveal` / `until` only. */
   kind?: SwimlaneStepKind;
@@ -174,6 +183,8 @@ export type SwimlaneBoundary = {label?: string} & ({after: string; between?: und
 export interface SwimlanePhase {label: string; from: number; to: number}
 export interface SwimlaneOpts extends RevealOpts, ScopeOpts, FocusOpts {
   flows?: SwimlaneFlow[];
+  /** Who does the work (2 to 4, ADR 0096 D4): a step names its owner with `by` and takes the owner's tone; legend: 'auto' lists them. `focus` wins over an owner's tone. */
+  owners?: readonly Owner[];
   phases?: SwimlanePhase[];
   /** Lines across lane boundaries. With `laneOrder` only `between` can be used (the lanes move). */
   boundaries?: SwimlaneBoundary[];
@@ -203,6 +214,8 @@ export interface SwimlaneStepBand extends BoxBand {
 }
 export interface SwimlaneTimedBand {
   type: 'swimlane';
+  /** The owners whose tones colour its steps (ADR 0096 D4): legend: 'auto' lists them. */
+  owners?: readonly Owner[];
   arrange?: undefined;
   /** ADR 0089: the sides of an event / gateway ('id:side') that two or more arrows still share (set by swimlane(); the check warns). */
   sharedEnds?: string[];
@@ -232,6 +245,8 @@ export type SwimlaneAutoFlow = BpmnFlow;
 /** A swimlane figure whose columns follow the flow (`cols: 'auto'`): the auto engine lays it out and the placed figure keeps the `bpmn` laid-out shape. It holds `nodes`, not `steps`, so the walkers that follow nested bands skip its content like a bpmn figure's. */
 export interface SwimlaneAutoBand extends RevealOpts, ScopeOpts {
   type: 'swimlane';
+  /** The owners whose tones colour its steps (ADR 0096 D4): legend: 'auto' lists them. */
+  owners?: readonly Owner[];
   arrange: 'auto';
   lanes: SwimlaneLane[];
   nodes: SwimlaneAutoNode[];

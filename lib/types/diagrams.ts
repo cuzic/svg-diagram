@@ -6,6 +6,7 @@ import type {SwimlaneStepKind} from './sequence-table-swimlane.ts';
 import type {BoxTone} from './text-bands.ts';
 import type {Band} from './index.ts';
 import type {GanttText} from './timeline.ts';
+import type {Owner} from '../owners.ts';
 
 export interface TreeItem {
   label: string;
@@ -125,10 +126,15 @@ export interface FlowNode {
   icon?: IconName;
   /** Internal (a spec's bundled icon, ADR 0096 D2): the glyph of `icon`, given so it is not looked up. */
   iconGlyph?: IconGlyph;
+  /** The owner (an id of `owners`) who does this: the node takes the owner's tone unless it has its own (ADR 0096 D4). */
+  by?: string;
 }
 /** An arrow of a flowchart: the same as a state diagram's transition (`label` is Yes / No on an arrow that leaves a decision). */
 export type FlowEdge = Transition;
-export interface FlowchartOpts extends Omit<StatesOpts, 'initial'> {}
+export interface FlowchartOpts extends Omit<StatesOpts, 'initial'> {
+  /** Who does the work (2 to 4, ADR 0096 D4): a node names its owner with `by` and takes the owner's tone; legend: 'auto' lists them. `focus` wins over an owner's tone. */
+  owners?: readonly Owner[];
+}
 /** A step of a decision ladder: the question, the answer its "yes" leads to (a box to the right; `sub` and `tone` are the box's), and the words on its two arrows when they differ from the figure's. */
 export interface LadderStep {
   q: string;
@@ -172,6 +178,8 @@ export interface StatesBand extends Omit<StatesOpts, 'focus'> {
   /** Set by `focus`: the tone of the arrow from the start dot (accent when it leads to a focused state, else muted). */
   initialTone?: 'accent' | 'muted';
   type: 'states';
+  /** The owners whose tones colour its nodes (flowchart({owners}), ADR 0096 D4): legend: 'auto' lists them. */
+  owners?: readonly Owner[];
   /** Internal: made by flowchart() (names in messages, the direction it starts from). */
   flavor?: 'flowchart';
   /** Internal: the direction a figure starts from when `dir` is left out (a flowchart runs down). Not an explicit `dir`. */

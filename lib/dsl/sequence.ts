@@ -3,6 +3,7 @@ import {resolveIcon} from '../icon-registry.ts';
 import type {SequenceActor, SequenceBand, SequenceOpts, SequenceStep} from '../types/sequence-table-swimlane.ts';
 import type {ActorIn, Declares, HandleOf, SeqStepIn} from '../strict.ts';
 import {assertBoxTone, revealOf, withHandle} from './shared.ts';
+import {resolveOwners} from '../owners.ts';
 
 // UML-style sequence diagram. actors: [{id, label, tone?}]. steps (in time order):
 //   {from, to, label, line?: 'solid'|'dashed'|'dotted'|'double', arrow?, tone?, number?: false}
@@ -16,9 +17,12 @@ import {assertBoxTone, revealOf, withHandle} from './shared.ts';
 export function sequence<const A extends string, const Id extends string = never>(actors: ActorIn<A>[], steps: SeqStepIn<NoInfer<A>>[], opts?: SequenceOpts & {id?: Id}): SequenceBand & Declares<Id> & HandleOf<Id>;
 export function sequence(actors: SequenceActor[], steps: SequenceStep[], opts: SequenceOpts = {}): SequenceBand {
   for (const a of actors) assertBoxTone(a.tone, `sequence() actor "${a.id}"`);
+  // owners (ADR 0096 D4): a participant's `by` becomes its tone (its own tone wins)
+  const owned = resolveOwners('sequence()', opts.owners, actors, i => `actor "${actors[i]?.id}"`);
+  actors = actors.map((a, i) => { if (a.by === undefined) return a; const {by: _by, ...rest} = a, tone = owned.tones[i] as SequenceActor['tone']; return {...rest, ...(tone === undefined ? {} : {tone})}; });
   // an icon is resolved here (the shell) and carried on the actor, so layout and emit stay free of I/O
   if (actors.some(a => a.iconTone !== undefined && a.icon === undefined)) throw new Error('sequence(): an actor has iconTone but no icon');
   actors = actors.map(a => a.icon === undefined ? a : {...a, iconGlyph: a.iconGlyph ?? resolveIcon(a.icon, `sequence() actor "${a.id}" icon`)});
   for (const st of steps) if ('note' in st) assertBoxTone((st as {tone?: string}).tone, 'sequence() note');
-  return withHandle({type: 'sequence', actors, steps, numbered: opts.numbered, id: opts.id, ...revealOf(opts)}, opts.id);
+  return withHandle({type: 'sequence', actors, steps, numbered: opts.numbered, id: opts.id, ...(owned.used.length ? {owners: owned.used} : {}), ...revealOf(opts)}, opts.id);
 }

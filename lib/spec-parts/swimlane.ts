@@ -2,6 +2,7 @@ import {MAX_LANES_TO_ORDER} from '../lane-order.ts';
 import {ARROW, BOX_TONE, LINE, MAX_SWIMLANE_COLS, SpecError, TEXT_TONE, checkFlowEnd, count, id, items, list, mustExist, object, oneOf, text, uniqueIds, withoutType} from '../spec-kit.ts';
 import type {PartDef, Json} from '../spec-kit.ts';
 import {iconField, withIconGlyphs} from '../spec-icon.ts';
+import {byField, checkOwners, checkOwnersAcross, ownersField} from '../spec-owners.ts';
 
 /** A business process as a spec: steps with `kind`, in-band flows, and `cols: 'auto'` for columns that follow the flow. */
 export const swimlaneAutoExample: Json = {type: 'swimlane', cols: 'auto', lanes: [{id: 'c', label: '顧客'}, {id: 's', label: '店舗'}], steps: [{id: 'st', lane: 'c', kind: 'start', title: '注文'}, {id: 'chk', lane: 's', title: '在庫を確認'}, {id: 'g', lane: 's', kind: 'xor', title: '在庫'}, {id: 'ship', lane: 's', title: '発送する'}, {id: 'e', lane: 'c', kind: 'end', title: '受け取り'}], flows: [{from: 'st', to: 'chk'}, {from: 'chk', to: 'g'}, {from: 'g', to: 'ship', label: 'あり'}, {from: 'ship', to: 'e', line: 'dashed'}]};
@@ -27,6 +28,7 @@ export function defineSwimlanePart<Result extends readonly {type: string; cols?:
         note: text('A small note.'),
         tag: text('A short tag on the corner.', 20),
         tone: BOX_TONE,
+        by: byField(),
         col: count('The column, from 1.', MAX_SWIMLANE_COLS),
         span: count('How many columns it covers.', MAX_SWIMLANE_COLS),
         row: count('Stacks overlapping work in one lane, from 1.', 8),
@@ -51,13 +53,16 @@ export function defineSwimlanePart<Result extends readonly {type: string; cols?:
         object({between: {type: 'array', items: id('A lane id.'), minItems: 2, maxItems: 2, description: 'Two neighbouring lane ids.'}, label: text('The name of the line.', 40)}, ['between']),
       ]}, 12),
       cols: {...oneOf('auto'), description: '\'auto\': the columns follow the flows (a business process: steps with kind, flows in the band). Without it the columns are explicit time.'},
+      owners: ownersField('steps'),
       dir: {...oneOf('h', 'v'), description: '\'v\' draws the lanes as columns with the flow running down (needs cols: \'auto\'); the default \'h\' draws the lanes as rows.'},
       fit: {...oneOf('shrink'), description: '\'shrink\': narrow a figure that is wider than its band until it fits (not with dir: \'v\', whose column width comes from the lanes).'},
     }, ['type', 'lanes', 'steps']),
     example: {type: 'swimlane', lanes: [{id: 'c', label: '顧客'}, {id: 's', label: '営業'}], steps: [{id: 'a', lane: 'c', title: '問い合わせる'}, {id: 'b', lane: 's', title: '見積もりを出す', col: 2}], flows: [{from: 'a', to: 'b'}]},
+    acrossParts: checkOwnersAcross,
     check(part, at, issues) {
       const lanes = uniqueIds(part, 'lanes', at, issues), steps = uniqueIds(part, 'steps', at, issues);
       const auto = part['cols'] === 'auto';
+      checkOwners(part, at, issues, items(part, 'steps').map((s, i) => ({by: s['by'], path: `${at}.steps[${i}].by`})));
       items(part, 'steps').forEach((s, i) => {
         mustExist(s['lane'], lanes, `${at}.steps[${i}].lane`, 'lane id', issues);
         if (typeof s['id'] === 'string' && /[:@]/.test(s['id'])) issues.push({path: `${at}.steps[${i}].id`, message: `"${s['id']}" must not contain ':' or '@' (a flow reads what follows them as a side and a position)`});
