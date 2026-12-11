@@ -10,48 +10,48 @@
   <text x="470" y="34" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">書き方ごとの正答率（棒は中央値、線は最小〜最大、点は各回）</text>
 
   <path d="M49,282 L912,282" fill="none" stroke="#e0d6c5" stroke-width="2"/>
-  <path d="M49,242 L912,242" fill="none" stroke="#e0d6c5" stroke-width="2"/>
-  <path d="M49,201 L912,201" fill="none" stroke="#e0d6c5" stroke-width="2"/>
-  <path d="M49,160 L912,160" fill="none" stroke="#e0d6c5" stroke-width="2"/>
-  <path d="M49,119 L912,119" fill="none" stroke="#e0d6c5" stroke-width="2"/>
-  <path d="M49,78 L912,78" fill="none" stroke="#e0d6c5" stroke-width="2"/>
-  <path d="M55,78 L55,282" fill="none" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M49,243 L912,243" fill="none" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M49,203 L912,203" fill="none" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M49,163 L912,163" fill="none" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M49,124 L912,124" fill="none" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M49,84 L912,84" fill="none" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M55,84 L55,282" fill="none" stroke="#e0d6c5" stroke-width="2"/>
   <path d="M55,282 L912,282" fill="none" stroke="#e0d6c5" stroke-width="2"/>
-  <path d="M166.19,169.98 H230.19 V282.4 H166.19 Z" fill="#1d5fa8"/>
-  <path d="M451.72,141.36 H515.72 V282.4 H451.72 Z" fill="#1d5fa8"/>
-  <path d="M737.24,110.7 H801.24 V282.4 H737.24 Z" fill="#1d5fa8"/>
-  <path d="M198,184 L198,158" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M190,184 L206,184" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M190,158 L206,158" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M484,147 L484,137" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M476,147 L492,147" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M476,137 L492,137" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M769,121 L769,103" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M761,121 L777,121" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M761,103 L777,103" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M194.2,184.3 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <path d="M194.2,157.7 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <path d="M194.2,170 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <path d="M479.7,147.5 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <path d="M479.7,137.3 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <path d="M488.7,141.4 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <path d="M765.2,114.8 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <path d="M774.2,120.9 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <path d="M765.2,102.5 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <path d="M774.2,108.7 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <path d="M756.2,110.7 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <path d="M166.19,173.28 H230.19 V282.4 H166.19 Z" fill="#1d5fa8"/>
+  <path d="M451.72,145.5 H515.72 V282.4 H451.72 Z" fill="#1d5fa8"/>
+  <path d="M737.24,115.74 H801.24 V282.4 H737.24 Z" fill="#1d5fa8"/>
+  <path d="M198,187 L198,161" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M190,187 L206,187" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M190,161 L206,161" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M484,151 L484,142" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M476,151 L492,151" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M476,142 L492,142" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M769,126 L769,108" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M761,126 L777,126" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M761,108 L777,108" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M194.2,187.2 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <path d="M194.2,161.4 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <path d="M194.2,173.3 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <path d="M479.7,151.5 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <path d="M479.7,141.5 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <path d="M488.7,145.5 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <path d="M765.2,119.7 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <path d="M774.2,125.7 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <path d="M765.2,107.8 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <path d="M774.2,113.8 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <path d="M756.2,115.7 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="45" y="287" text-anchor="end" font-size="14" fill="#6f6659">0</text>
-  <text x="45" y="247" text-anchor="end" font-size="14" fill="#6f6659">0.2</text>
-  <text x="45" y="206" text-anchor="end" font-size="14" fill="#6f6659">0.4</text>
-  <text x="45" y="165" text-anchor="end" font-size="14" fill="#6f6659">0.6</text>
-  <text x="45" y="124" text-anchor="end" font-size="14" fill="#6f6659">0.8</text>
-  <text x="45" y="83" text-anchor="end" font-size="14" fill="#6f6659">1</text>
+  <text x="45" y="248" text-anchor="end" font-size="14" fill="#6f6659">0.2</text>
+  <text x="45" y="208" text-anchor="end" font-size="14" fill="#6f6659">0.4</text>
+  <text x="45" y="168" text-anchor="end" font-size="14" fill="#6f6659">0.6</text>
+  <text x="45" y="129" text-anchor="end" font-size="14" fill="#6f6659">0.8</text>
+  <text x="45" y="89" text-anchor="end" font-size="14" fill="#6f6659">1</text>
   <text x="198" y="306" text-anchor="middle" font-size="14" fill="#22201b">手順書だけ</text>
-  <text x="198" y="148" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">0.55</text>
+  <text x="198" y="151" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">0.55</text>
   <text x="484" y="306" text-anchor="middle" font-size="14" fill="#22201b">例を 3 つ</text>
-  <text x="484" y="127" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">0.69</text>
+  <text x="484" y="132" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">0.69</text>
   <text x="769" y="306" text-anchor="middle" font-size="14" fill="#22201b">例と判定</text>
-  <text x="769" y="93" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">0.84</text>
+  <text x="769" y="98" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">0.84</text>
 
   <text x="470" y="346" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">同じ測定を横向きで</text>
 

@@ -57,3 +57,16 @@ test('the JSON spec: runs without value draw as the DSL; neither value nor runs 
   assert.deepEqual(validateSpec(spec({type: 'bars', data: [{label: 'a'}]})).map(i => i.path), ['parts[0].data[0]']);
   assert.deepEqual(validateSpec(spec({type: 'bars', data: [{label: 'a', runs: [1]}]})).map(i => i.path), ['parts[0].data[0].runs']);
 });
+
+test('vertical runs up to the top of the axis (max left out): the value above the line stays in the figure', async () => {
+  const r = await checkDiagram(diagram({theme: 'blue', title: 't'}).add(bars([{label: 'A', runs: [3, 5, 9]}, {label: 'B', value: 4}], {dir: 'v'})));
+  assert.equal(r.verdict.ok, true, JSON.stringify(r.verdict).slice(0, 400));
+});
+
+test('a bar dimmed by a spotlight dims its runs line and dots', async () => {
+  const svg = await svgOf(diagram({theme: 'blue', title: 't', spotlight: 'b'}).add(bars([{label: 'A', id: 'a', runs: [3, 5, 9]}, {label: 'B', id: 'b', value: 4}], {dir: 'v', max: 12})));
+  const dots = [...svg.matchAll(/<path d="M[\d.]+,[\d.]+ a4,4[^"]*" fill="[^"]+" stroke="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(dots.length, 3);
+  assert.equal(new Set(dots).size, 1);
+  assert.notEqual(dots[0], '#22201b');
+});

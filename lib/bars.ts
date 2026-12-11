@@ -344,7 +344,9 @@ function layoutVertical(band: BarsBand, x: number, y: number, w: number, widthOf
   const topLabels = [...band.lines ?? [], ...band.vlines ?? []].some(l => l.label);
   const plotB = f.showCats || band.edges ? y + h - S * 1.4 - 14 * geom : y + h - 4;
   const underGap = 10 * geom; // the category / edge labels under the plot: clear of the value axis's lowest tick label, whose box reaches 5S/14 + 4 under the axis
-  const plotTOf = (rows: number) => y + (f.axis || f.showValues || topLabels || band.cumulative ? S + 8 : 4) + Math.max(0, rows - 1) * (S + 4);
+  // a bar of runs (ADR 0104) holds its value above the top dot: the dot's radius and its stroke more room at the top
+  const runsTop = band.data.some(d => d.runs) ? RUN_DOT + 2 : 0;
+  const plotTOf = (rows: number) => y + (f.axis || f.showValues || topLabels || band.cumulative ? S + 8 + runsTop : 4 + runsTop) + Math.max(0, rows - 1) * (S + 4);
   // the labels of the vertical reference lines stand on rows above the plot; one that would touch its neighbour or a value label goes a row higher
   const rowsAt = (rows: number) => {
     const plotT = plotTOf(rows), yOf = (v: number) => plotB - v / band.max * (plotB - plotT);
