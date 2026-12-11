@@ -21,7 +21,7 @@
 // --out overrides it (only valid with exactly one input module).
 // --locations <file> writes the source map for one diagram; --locations-dir <dir>
 // writes one <name>.locations.json per input module.
-// Always runs lint-svg.ts --strict on the result (via dsl.ts's build()) —
+// Always runs lint-svg.ts --strict on the result (via dsl.ts's build()); --fail-on error runs it without --strict (advisories are shown, not failed) —
 // a diagram that fails lint is reported as a failure, not written silently.
 
 import fs from 'fs';
@@ -84,12 +84,14 @@ const INLINE = args.includes('--inline'); // for pasting into a page: the writte
 const idPrefixArg = argValue('--id-prefix'); // ADR 0012 D2: prefix every id of the written SVG / HTML (`auto`: a hash of the content)
 const FIT = args.includes('--fit');
 const NO_LINT = args.includes('--no-lint'); // iteration: skip the lint pass (check/CI or a final build runs it)
+// what makes the lint pass fail the build: 'advisory' (default: lint --strict, an advisory fails too) or 'error' (advisories are shown, exit 0)
+const failOnArg = argValue('--fail-on');
 const HTML = args.includes('--html'); // also write <name>.html (boxes and text as HTML/CSS, the rest as an inline SVG overlay)
 const DARK = args.includes('--dark'); // draw with the dark token set (overrides diagram({appearance}))
 const TRANSPARENT = args.includes('--transparent'); // no page-colour background rectangle
 const NO_SOURCE_LINE = args.includes('--no-source-line'); // ADR 0023 D11: draw without diagram({sourceLine}) (recorded in <metadata> as noSourceLine)
 const STALE = args.includes('--stale'); // skip diagrams whose SVG already matches this source, tool version and project config
-const valueFlags = ['--out', '--out-dir', '--locations', '--locations-dir', '--png', '--scale', '--id-prefix', '--today'];
+const valueFlags = ['--out', '--out-dir', '--locations', '--locations-dir', '--png', '--scale', '--id-prefix', '--today', '--fail-on'];
 const boolFlags = ['--fit', '--stale', '--no-lint', '--html', '--dark', '--transparent', '--no-source-line', '--inline'];
 const modules = args.filter((a, i) => !valueFlags.includes(a) && !boolFlags.includes(a) && !valueFlags.includes(args[i - 1] ?? ''));
 
@@ -104,8 +106,11 @@ if (locationsFile !== null && locationsDir !== null) {
   process.exit(2);
 }
 
+if (failOnArg !== null && failOnArg !== 'error' && failOnArg !== 'advisory') { console.error(`--fail-on は error か advisory を指定してください（${failOnArg || '値がない'}）`); process.exit(2); }
+const LINT_STRICT = failOnArg !== 'error';
+
 if (modules.length === 0) {
-  console.error('Usage: svg-diagram build <diagram-source.ts>... [--out <file> | --out-dir <dir>] [--locations FILE | --locations-dir DIR] [--png <dir> [--scale N]] [--stale] [--no-lint] [--fit] [--html] [--dark] [--transparent] [--no-source-line] [--id-prefix <p|auto>] [--inline] [--today YYYY-MM-DD]');
+  console.error('Usage: svg-diagram build <diagram-source.ts>... [--out <file> | --out-dir <dir>] [--locations FILE | --locations-dir DIR] [--png <dir> [--scale N]] [--stale] [--no-lint] [--fit] [--html] [--dark] [--transparent] [--no-source-line] [--id-prefix <p|auto>] [--inline] [--today YYYY-MM-DD] [--fail-on error|advisory]');
   process.exit(2);
 }
 if (outOverride && modules.length > 1) {
@@ -284,10 +289,13 @@ if (pngDir && written.length) { // the SVG and its PNG come from one build, so t
 }
 if (written.length && !NO_LINT) { // lint-svg.ts renders every file in a single Chromium (it used to start one per diagram)
   const lintScript = fileURLToPath(new URL(`./lint-svg.${EXT}`, import.meta.url));
-  const r = spawnSync(process.execPath, [lintScript, ...written, '--strict', ...(config._file ? ['--config', config._file] : [])], {encoding: 'utf8'});
+  const r = spawnSync(process.execPath, [lintScript, ...written, ...(LINT_STRICT ? ['--strict'] : []), ...(config._file ? ['--config', config._file] : [])], {encoding: 'utf8'});
   if (r.status !== 0) {
-    console.error(`✗ lint-svg.ts --strict が通らない:\n${(r.stdout || '') + (r.stderr || '')}`);
+    console.error(`✗ lint-svg.ts${LINT_STRICT ? ' --strict' : ''} が通らない:\n${(r.stdout || '') + (r.stderr || '')}`);
     failed = true;
+  } else if (!LINT_STRICT && /advisory/i.test(r.stdout || '') && !/\b0 advisory/.test(r.stdout || '')) {
+    // --fail-on error: the advisories are shown, and do not fail the build
+    console.error(`⚠ lint-svg.ts の注意（advisory。--fail-on error なので失敗にしない）:\n${r.stdout}`);
   }
 }
 if (STALE) console.log(`${written.length} 件を生成、${skipped} 件は最新でスキップ`);

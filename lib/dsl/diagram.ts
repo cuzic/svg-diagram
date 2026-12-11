@@ -2,6 +2,7 @@
 // Split from render.ts (which reads files and the slide budget) so the browser entry (lib/web.ts) draws a figure without any of that.
 import {mapOf, checkTones, NO_TONES, THEMES, SLIDE_CANVAS, checkMinText} from '../tokens.ts';
 import {paletteMaker} from '../brand-palette.ts';
+import type {SpotlightOpt} from '../types/core.ts';
 import type {ConnectOpts} from '../types/containers.ts';
 import type {BandInput, Diagram, DiagramData, DiagramOpts, Theme, Medium} from '../types/core.ts';
 import type {DiagramInput} from '../strict.ts';
@@ -25,6 +26,8 @@ export {layoutFitted} from '../layout-fit-width.ts';
 // diagram({theme | day | palette}) is required; fill: true requires `slide`.
 export function diagram(opts: DiagramInput): Diagram<never>;
 export function diagram(opts: DiagramOpts = {}): Diagram {
+  if (opts.spotlight !== undefined && typeof opts.spotlight !== 'string' && !Array.isArray(opts.spotlight) && (typeof opts.spotlight !== 'object' || opts.spotlight === null || !('ids' in opts.spotlight))) throw new Error("diagram({spotlight}) takes an id, a list of ids, or {ids: [...], edges, dim, mutedOk}");
+  const spot = Array.isArray(opts.spotlight) ? undefined : opts.spotlight as SpotlightOpt | undefined;
   // `theme` (name from tokens.ts PALETTE) is the general form; `day` (1|2) is the
   // training deck's legacy spelling of the same thing. Stored as d.day internally.
   const palette = opts.palette === undefined || opts.palette === false ? undefined : paletteMaker(opts.palette, opts.appearance, opts.theme ?? opts.day);
@@ -32,8 +35,8 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
   const medium: Medium = opts.medium ?? (opts.theme !== undefined || palette ? 'doc' : 'slide');
   if (theme === undefined) throw new Error('diagram() に theme、day、または palette を指定してください。');
   if (!THEMES.map(String).includes(String(theme))) throw new Error(`diagram({theme}) must be one of ${THEMES.join(', ')} (or legacy day: 1|2)`);
-  if (typeof opts.spotlight === 'object' && opts.spotlight.mutedOk !== undefined && typeof opts.spotlight.mutedOk !== 'boolean') throw new Error(`diagram({spotlight: {mutedOk}}) must be true or false (got ${String(opts.spotlight.mutedOk)})`);
-  if (typeof opts.spotlight === 'object' && opts.spotlight.dim !== undefined && !['outline', 'fill'].includes(opts.spotlight.dim)) throw new Error(`diagram({spotlight: {dim}}) must be 'outline' or 'fill' (got ${String(opts.spotlight.dim)})`);
+  if (typeof spot === 'object' && spot.mutedOk !== undefined && typeof spot.mutedOk !== 'boolean') throw new Error(`diagram({spotlight: {mutedOk}}) must be true or false (got ${String(spot.mutedOk)})`);
+  if (typeof spot === 'object' && spot.dim !== undefined && !['outline', 'fill'].includes(spot.dim)) throw new Error(`diagram({spotlight: {dim}}) must be 'outline' or 'fill' (got ${String(spot.dim)})`);
   if (opts.appearance !== undefined && !['light', 'dark', 'auto'].includes(opts.appearance as string) && !(typeof opts.appearance === 'object' && opts.appearance && typeof opts.appearance.dark === 'object')) throw new Error(`diagram({appearance}) must be 'light', 'dark', 'auto' or {dark: {bg, text, ...}} (got ${JSON.stringify(opts.appearance)})`);
   if (opts.keepWords !== undefined && typeof opts.keepWords !== 'boolean') throw new Error(`diagram({keepWords}) must be true or false (got ${JSON.stringify(opts.keepWords)})`);
   if (opts.density !== undefined && opts.density !== 'normal' && opts.density !== 'compact') throw new Error(`diagram({density}) must be 'normal' or 'compact' (got ${JSON.stringify(opts.density)})`);
@@ -82,7 +85,7 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
     minEffectiveFont: opts.minEffectiveFont,
     slide: opts.slide, // {page, heading}: measure the real budget from this slide (slide-budget.ts)
     connectDefaults: opts.connectDefaults, wireframeDefaults: opts.wireframeDefaults,
-    spotlight: opts.spotlight,
+    spotlight: Array.isArray(opts.spotlight) ? {ids: [...opts.spotlight as readonly string[]]} : opts.spotlight as SpotlightOpt | undefined,
     sourceLine: opts.sourceLine,
     ...(opts.showTitle ? {showTitle: true} : {}), // a figure without it is unchanged
     ...(opts.status === undefined ? {} : {status: opts.status, ...(opts.statusLabel === undefined ? {} : {statusLabel: opts.statusLabel})}), // a figure without a status is unchanged

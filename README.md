@@ -47,7 +47,7 @@ CI で「SVG が最新か」だけ見るなら `svg-diagram check --drift diagra
 レイアウト検査に失敗した場合も、地図に `check --format json` の `layout` と同じ形の `issues` を入れてから終了コード 1 を返す。ソースの読み込みや `define()` が失敗した場合は、前回の地図を削除する。`build()` の戻り値からは、列挙されない `laidOut` プロパティで描画に使ったレイアウトを読める。
 
 **ビルドが失敗したとき（古い SVG）**: `build` は、失敗しても既存の SVG（`.html`、`name.revealN.svg` も）を**消さず、書き換えない**。出力先には手で置いた SVG や他のツールの SVG があり、`<img src>` で参照されていることもあるので、削除はしない。そのため前回の成功時の SVG がそのまま残る。失敗した出力が**そのソース自身の前回の出力**（SVG に埋め込んだ `source` が一致する）なら、`✗` の行の次に `⚠ 前回の svg/flow.svg が残っている(ソースと一致しない古い絵)` を出す。手置きの SVG や別のソース由来の SVG、初回の失敗では出ない。
-`lint-svg --strict` で落ちた `build` は exit 1 を返すが、その SVG は**新しい内容で既に書かれている**（古い絵ではない）。直すまで、`--no-lint` なしの `build` は exit 1 のまま。
+`lint-svg --strict` で落ちた `build` は exit 1 を返すが、その SVG は**新しい内容で既に書かれている**（古い絵ではない）。直すまで、`--no-lint` なしの `build` は exit 1 のまま。スクリプトから使い、誤り（error）だけで失敗にしたいときは `--fail-on error` を付ける（advisory の指摘は表示するが、exit 0 にする。既定は `--fail-on advisory`）。
 **古さの警告**: `svg-diagram preview x.svg` と `show x.svg` は、SVG の生成元の情報（`<metadata id="svg-diagram">` のソースと import 先のハッシュ。ファイルの時刻は使わない）を今のソースと比べ、違えば古いと警告する（stderr に理由と `svg-diagram build <ソース>` の直し方。`preview` は stdout の `wrote ...` の行にも ` (古い: ソースが変わっている)` を足し、PNG の上端に赤い帯を描く。`show` は `--png` のときだけ帯）。ソースが見つからない SVG と、メタデータのない SVG（手置き・他ツール）は判定しない。exit code は 0 のまま。`--no-stale-banner`（`preview` のみ）で帯だけ消せる。`--require-fresh` を付けると古いときに exit 1（CI やエージェントの自動手順用）。SVG ファイルは書き換えない。
 
 `svg-diagram preview` / `contact` / `show` は SVG をブラウザなしで描く（Rust 製の resvg。フォントは、文字幅の測定に使うのと同じファイルを、その図で使う字だけに切り詰めて渡す。resvg は描くたびにフォントを丸ごと解析し直すので、14MB の日本語フォントだと 1 枚 3 秒かかるが、切り詰めると 50〜100ms で、画素は同じ）。`--engine chromium` を付けると、実ブラウザが `<img>` として描いた絵になる（`playwright-chromium` が要る）。resvg が読めない環境（ビルド済みバイナリがない）では、`--engine` を省くと自動でブラウザに切り替わる。
@@ -372,7 +372,7 @@ export default function define() {
 ## 部品
 | 部品 | 用途 |
 |---|---|
-| image(src, {alt, marks, labels}) | 絵（PNG / JPEG / GIF / WebP）を部品として置き、上に印（`marks`）と文字（`labels`）を重ねる。ファイルは data URI で SVG に埋め込まれる（下の「絵を置く」） |
+| image(src, {alt, marks, labels}) | 絵（PNG / JPEG / GIF / WebP）を部品として置き、上に印（`marks`）と文字（`labels`）を重ねる。画面写真には、枠から線を引いた説明（`marks[].note`）・番号の置き場所（`badge`）・切り抜きとピクセル座標（`crop`・`units: 'px'`）・拡大（`zooms`）も付けられる。ファイルは data URI で SVG に埋め込まれる（下の「絵を置く」） |
 | caption / box / banner / spacer / raw | 基本。box は tag・tagAt・tone(new/changed/removed/accent/muted/danger/plain、box / banner / stat は solid / solid-danger も) |
 | row / grid | 横並び（row は cols:N の共有列グリッド、span/col。`cols: [6, 6]` と span を並べて書ける。`id` を付けると、`r.col(5).top` で N 列目を接続点にできる） |
 | areas(template, cells, {cols, gap, rowGap, id}) | 名前の領域で置く（CSS の `grid-template-areas` と同じ書き方。ADR 0069 D3）。テンプレートは 1 行 1 段、セルは半角の空白で区切り、`.` 1 文字が空きのセル。同じ名前のセルは長方形にまとまり、行をまたげる。`cells` は名前 → 中身（`box`（`stat` も箱）/ `group`、または `caption`・`table` など。後者は枠なしの `group` に包まれる）。名前がそのまま中身の id になる（`connect('memo:right', …)`）。列の幅は `cols` の比（既定は等分）、行の高さは中身から決まり、box と group の枠はセルの高さに伸びる（group の中身の寄せ方は row と同じ）。中身に `span` / `col` / `flex` / `width` や名前と違う `id` を書くと throw。`row` / `grid` / `areas` はセルに直接置けない（`group` で包む）。`row([areas(…)])` も不可。領域の幅が 96px 未満なら throw（`.` だけの列は細くてよい）。全角の空白は行と桁つきで throw |
@@ -1289,6 +1289,40 @@ d.add(kitchen, row([box({id: 'note', title: '見る所'})]), connect(kitchen.anc
 
 **絵の上の文字と、コントラストの検査**: 絵の画素は検査できない。だから文字を絵の裸の上に置く書き方は**用意していない**。`marks` の `label` と `labels` は、必ず**不透明な板**（トーンの塗り。既定は白地に濃い文字、`tone: 'solid'` は accent 地に白）の上に描く。板と文字の組み合わせは、箱と同じ検査（`verify`）でコントラストを確かめる。さらに描画後の検査（`lint`。幾何エンジンも `--engine browser` も）は、`<image>` の上にある文字を調べ、**文字の全体を覆う不透明な図形（不透明度 0.9 以上）が絵と文字のあいだになければ、コントラスト違反として報告する**（`raw()` などで絵の上に直接書いた文字を捕まえるため）。板が文字より小さい・半透明でも同じ。板どうしの重なり、絵からはみ出す板は `verify` が止める。
 例は `examples/image.ts`、`examples/image-spotlight.ts`。
+
+#### 画面写真に説明を付ける（note・badge・crop・zooms）
+
+Excel や Web の画面写真に、番号つきの枠と、枠から線を引いた説明を付ける。説明・拡大の小窓・番号の置き場所は自動で決まる。避けるのは、枠・板・ほかの説明と線・`avoid` に書いた範囲と、**写真の中の字や線**（画像を読むときに画素から求める。隣り合う画素の明るさが大きく違う所。Excel の薄い枠線や JPEG のノイズは数えない）。
+
+```ts
+image('./shots/kyodo1.png', {
+  alt: '取引の表。E 列と F 列が足されている',
+  units: 'px', crop: [0, 0, 720, 150],                  // 座標は元の画像のピクセル。crop で見せる範囲を切り抜く（ファイルは丸ごと埋め込まれる）
+  notes: 'right',                                       // 説明を写真の右の列に並べる（既定 'over' は写真の上の空いた所）
+  badge: 'auto',                                        // 番号の板を、枠の外の空いた所に置く（既定 'inside' は枠の左上の内側）
+  minScale: 0.8,                                        // 縮小率がこれ未満なら image-text-small の警告（textPx: 15 なら「元の 15px の字が 10px 未満」で判定）
+  marks: [
+    {id: 'm1', rect: [246, 12, 130, 128], label: '1', note: 'E 列・F 列が足された'},
+    {id: 'm2', rect: [0, 80, 380, 16], label: '2', tone: 'danger', note: {text: '対応表に無いコードは「未登録」', side: 'below'}},
+  ],
+  zooms: [{id: 'z1', rect: [246, 95, 120, 20], scale: 2}],   // ルーペ：範囲を拡大した小窓と、元の範囲を結ぶ線
+  redact: [{rect: [80, 30, 80, 40], style: 'blur'}],          // 塗りつぶし（'fill'）かぼかし（'blur'）
+  clicks: [{at: [300, 110]}],                                 // 「ここを押す」のカーソルと波紋
+  avoid: [[0, 130, 720, 20]],                                 // 自動で置く説明・小窓が避ける範囲（焼き込みの字幕など）
+});
+```
+
+- **`marks[].note`**: 文字列か `{text, side, at, tone, role, maxWidth}`。説明が複数あるときは、全体で隠すものが最も少なくなる順に置く。`side` は最初に試す向きで、そこに空きが無ければほかの向きも試す。`notes: 'right' | 'left'` のときも、`side` か `at` を書いた説明だけは列でなく写真の上に置く。不透明な札に書き（既定は枠の色の `solid`。`danger` の枠なら `solid-danger`）、札の縁から枠の縁へ、白い縁取りつきの線を引く。`side`（`'auto'`（既定。右・左・下・上の順に近い所）・`'right'`・`'left'`・`'below'`・`'above'`）で向きを、`at`（札の左上）で位置を決められる。文は `maxWidth`（既定 240px。列では列の幅）で、文節の切れ目で折り返し、行の長さをそろえる。かっこの中は、1 行に収まるなら分けない。`\n` でも改行できる。札どうし・札と番号の板の重なりは誤り。空きが見つからずに枠などに重なったとき、線がほかの枠を通るときは `image-note-covers` の警告。札や番号の板が写真の中の字を隠すときは `image-note-covers-content` の警告。
+- **`notes: 'right' | 'left'`**: 説明を写真の横の列（幅 `notesWidth`。既定は本文の幅の 30%、160〜280px）に、それぞれの枠の高さになるべくそろえて並べる。写真はその分狭くなる。列に並べるときは `side` と `at` を使わない（列の中で上から順に決まる）。背の低い横長の画面写真では、こちらが読みやすい。`zooms` の小窓も同じ列に入る。
+- **`badge`**（写真全体）と **`marks[].badge`**: 番号の板の置き場所。`'inside'`（既定）・`'outside-left'`・`'outside-top'`・`'outside-right'`・`'outside-bottom'`・`'auto'`（枠の外側の四隅のうち、写真に収まり、ほかの枠と板に重ならず、写真の中の字やボタンを最も隠さない所。無ければ内側）。
+- **`crop` と `units: 'px'`**: `crop: [x, y, w, h]` で見せる範囲を決める。`units: 'px'` にすると、`crop`・`marks[].rect`・`labels[].at`・`note.at`・`zooms`・`redact`・`clicks`・`avoid` を元の画像のピクセル（切り抜き前の左上から）で書ける。範囲が画像や切り抜きの外なら、大きさを添えて誤りにする。**切り抜いた部分だけを PNG にして埋め込む**（元のファイルより小さくなるときだけ。大きくなるなら元のファイルを丸ごと埋め込み、切り抜きの外は見せない）。
+- **`scale`**: 元の画像の 1 ピクセルを何 px で描くか（`1` で画面と同じ大きさ）。`width` / `height` とは一緒に書けない。`notes: 'right'` で写真が縮むのを避けたいときに使う。入らなければ、図をあと何 px 広げればよいかを添えて誤りにする。
+- **`clamp: true`**: 写真の外に少しはみ出した `marks` / `redact` の枠を、写真の内側に切り詰める（`image-mark-clamped` の警告）。既定でははみ出しは誤り。
+- **`zooms`**: `{rect, scale（既定 2）, side, at, tone, id}`。範囲を拡大した小窓を置き、元の範囲を破線で囲んで線で結ぶ。小窓は同じ画像を参照するので、ファイルは 1 回しか埋め込まない。`id` は spotlight と `connect()` の対象になる。
+- **`redact`**: 見た目を隠すだけ。**元の画素は SVG の中に残る**（`image-redact-embedded` の警告）。名前やアドレスを本当に消すには、元の画像を加工してから使う。隠した範囲を `zooms` で拡大すると誤り。
+- **`clicks`**: `{at, tone（既定 danger）}`。矢印のカーソルと波紋。
+- **spotlight**: `diagram({spotlight: ['m2']})` のように id の配列も書ける（`{ids: [...], edges, dim}` と同じ）。光らない枠の説明・小窓・クリックの印は薄くなる。
+- 手順の番号・文・写真を縦に並べるときは、`steps` などの部品と `image()` を `group` / `row` で組み合わせ、`label` に手順と同じ番号を書く。前と後の比較は `row([image(...), image(...)])`。
 
 ### 主役以外を薄くする（spotlight）
 

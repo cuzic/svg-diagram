@@ -162,7 +162,7 @@ export interface DiagramOpts {
   /** Rules that restyle the bands as they are added, after the defaults and winning over them (ADR 0050); see rewrite(), when(). */
   transform?: RewriteFn | RewriteFn[];
   /** Keep these anchors prominent and render the rest with the muted spotlight treatment. */
-  spotlight?: SpotlightOpt;
+  spotlight?: SpotlightOpt | readonly string[];
   /** A source / citation line pinned as the last line of the figure (left-aligned, muted, one line). See README. */
   sourceLine?: string;
   /** true: draw `title` as the figure's heading (the first band: bold, left-aligned, title size). Needs `title`. Off by default: the title is only the SVG's <title> then. */
@@ -197,7 +197,7 @@ export type LayoutCheck = 'info' | 'strict';
 /** diagram({status}): the state of the whole figure. Only 'draft' for now. */
 export type DiagramStatus = 'draft';
 /**
- * What diagram({spotlight}) takes: the anchor id(s) to keep prominent, or an object with more.
+ * What diagram({spotlight}) takes: the anchor id(s) to keep prominent (one id or a list), or an object with more.
  * `edges`: which connectors stay prominent ('touching': one end is a target; 'between': both are).
  * `dim`: how a bar outside the spotlight is drawn. 'outline' (default) is a dotted outline on white; 'fill' keeps a pale fill
  * (the border colour) so the bar's length can still be read.

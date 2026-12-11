@@ -43,6 +43,18 @@ export function lintGeometry(src: string, measure: TextBoxFn): RenderChecks | nu
   }
   const vp = {w: W, h: H};
 
+  // an <image> cropped by a clip-path to one rect (image({crop})) is drawn only inside that rect
+  const byId = new Map<string, El>();
+  const index = (el: El) => { const id = el.attrs['id']; if (id) byId.set(id, el); for (const c of el.children) if (typeof c !== 'string') index(c); };
+  index(root);
+  const clipped = (el: El, box: Box): Box => {
+    const id = /^url\(#([^)]+)\)$/.exec(el.attrs['clip-path'] ?? '')?.[1], clip = id ? byId.get(id) : undefined;
+    const kids = clip?.children.filter((c): c is El => typeof c !== 'string') ?? [];
+    const r = kids.length === 1 && kids[0]?.tag === 'rect' ? kids[0] : undefined;
+    if (!r) return box;
+    const n = (k: string) => parseFloat(r.attrs[k] ?? '0') || 0, x = Math.max(box.x, n('x')), y = Math.max(box.y, n('y'));
+    return {x, y, w: Math.max(0, Math.min(box.x + box.w, n('x') + n('width')) - x), h: Math.max(0, Math.min(box.y + box.h, n('y') + n('height')) - y)};
+  };
   const items: Item[] = [];
   const walk = (el: El, ctm: Matrix, drawn: boolean) => {
     const hidden = !drawn || NOT_DRAWN.has(el.tag) || el.attrs['display'] === 'none' || /display\s*:\s*none/.test(el.attrs['style'] ?? '');
@@ -52,7 +64,7 @@ export function lintGeometry(src: string, measure: TextBoxFn): RenderChecks | nu
       const toScreen = multiply(view, m);
       let outline: Outline | null = null, local: Box | null;
       if (el.tag === 'text') local = textBoxOf(el, styles, measure);
-      else if (el.tag === 'image') { const n = (k: string) => parseFloat(el.attrs[k] ?? '0') || 0; local = n('width') && n('height') ? {x: n('x'), y: n('y'), w: n('width'), h: n('height')} : null; }
+      else if (el.tag === 'image') { const n = (k: string) => parseFloat(el.attrs[k] ?? '0') || 0; local = n('width') && n('height') ? clipped(el, {x: n('x'), y: n('y'), w: n('width'), h: n('height')}) : null; }
       else { outline = isShape(el) ? outlineOf(el, vp) : null; local = outline?.box ?? null; }
       // a transformed element's box is the box of its own box's corners (as a browser reports it), not of its outline's points
       items.push({el, tag: el.tag, style, outline, user: local && transformBox(local, m), screen: local && transformBox(local, toScreen), toScreen});

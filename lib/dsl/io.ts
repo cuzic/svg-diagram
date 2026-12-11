@@ -1,4 +1,7 @@
-import {image} from './image.ts';
+import {image as buildImage} from './image.ts';
+import {band} from '../band-def.ts';
+import {imageDefinition} from '../bands/image.ts';
+import type {LaidOutImage} from '../types/image.ts';
 import fs from 'fs';
 import path from 'path';
 import {execFileSync} from 'child_process';
@@ -9,6 +12,8 @@ import type {BuildResult} from '../types/verdicts.ts';
 import {math} from './math.ts';
 import {renderWithStages} from './render.ts';
 
+/** image() with its definition attached: the full-renderer table has no image entry, so the browser entry never bundles its layout (ADR 0045). */
+const image = ((...args: Parameters<typeof buildImage>) => band<ReturnType<typeof buildImage>, LaidOutImage>(imageDefinition, buildImage(...args))) as typeof buildImage;
 const locatedImage = located(image);
 export {locatedImage as image};
 // Lays out, verifies, renders, writes, and lints a diagram in one call.
