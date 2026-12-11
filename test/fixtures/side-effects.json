@@ -1,4 +1,5 @@
 {
+  "annotate-diagram.ts": {"count": 114, "reason": "Runs the annotate CLI: writes a temporary diagram source, builds it, and copies the outputs."},
   "build-diagram.ts": {"count": 322, "reason": "Runs the build CLI, writes diagrams, and lints the outputs."},
   "check-diagram.ts": {"count": 563, "reason": "Runs the check CLI and reports diagram and drift findings."},
   "contact-sheet.ts": {"count": 81, "reason": "Runs the contact CLI and writes contact sheets."},
