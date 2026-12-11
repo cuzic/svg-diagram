@@ -23,6 +23,228 @@
       ],
       "description": "How the figures take the room the slide leaves: \"fill\" (default) lays each out at the width that draws it largest (up to 1.5 times), so little room is left empty; \"width\" keeps each at its own width (or its column's) and scales it up to 1.25 times."
     },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A name for the section, unique in the deck: a slide's \"section\" names it.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The section's name, such as 「第 4 部 テストで縛る」.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "short": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "description": "A shorter name for the breadcrumb, such as 「第 4 部」 (the title when left out).",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "The question the section answers: the lead of its \"here\" slide, and a column of the map.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "receives": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "What the section takes from the ones before it: a callout of its \"here\" slide.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "passes": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "What the section hands on to the ones after it: a callout of its \"here\" slide.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "A name for the section, unique in the deck: a slide's \"section\" names it.",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "description": "The section's name, such as 「第 4 部 テストで縛る」.",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "short": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 30,
+                  "description": "A shorter name for the breadcrumb, such as 「第 4 部」 (the title when left out).",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "question": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "description": "The question the section answers: the lead of its \"here\" slide, and a column of the map.",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "receives": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "description": "What the section takes from the ones before it: a callout of its \"here\" slide.",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "passes": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "description": "What the section hands on to the ones after it: a callout of its \"here\" slide.",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "sections": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "A name for the section, unique in the deck: a slide's \"section\" names it.",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "The section's name, such as 「第 4 部 テストで縛る」.",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      "short": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 30,
+                        "description": "A shorter name for the breadcrumb, such as 「第 4 部」 (the title when left out).",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      "question": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "description": "The question the section answers: the lead of its \"here\" slide, and a column of the map.",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      "receives": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "description": "What the section takes from the ones before it: a callout of its \"here\" slide.",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      "passes": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "description": "What the section hands on to the ones after it: a callout of its \"here\" slide.",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A section inside the one above."
+                  },
+                  "minItems": 1,
+                  "maxItems": 200,
+                  "description": "The sections inside this one (up to 3 levels in all)."
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ],
+              "additionalProperties": false,
+              "description": "A section inside the one above."
+            },
+            "minItems": 1,
+            "maxItems": 200,
+            "description": "The sections inside this one (up to 3 levels in all)."
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "additionalProperties": false,
+        "description": "A part of the deck."
+      },
+      "minItems": 1,
+      "maxItems": 200,
+      "description": "The deck's parts and what is inside them (up to 3 levels): each slide names the one it belongs to with \"section\", and the slide shows the way to it (a breadcrumb) at its top right."
+    },
+    "breadcrumb": {
+      "type": "object",
+      "properties": {
+        "show": {
+          "type": "boolean",
+          "description": "false: draw no breadcrumb (the sections are still the deck's). Default true."
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "minItems": 1,
+          "maxItems": 3,
+          "description": "Which levels the breadcrumb shows, 1 being the outermost, such as [1, 2]. Default: every level."
+        },
+        "progress": {
+          "type": "boolean",
+          "description": "true: a thin bar along the top edge of each slide shows how far it is through its outermost section. Default false."
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "description": "How the breadcrumb is drawn."
+    },
     "slides": {
       "type": "array",
       "items": {
@@ -31,9 +253,11 @@
           "layout": {
             "type": "string",
             "enum": [
-              "cover"
+              "cover",
+              "here",
+              "question"
             ],
-            "description": "\"cover\": a cover (title slide): the event, title, lead (as the subtitle), date and presenter, large and centred. A cover needs a title and has no figure, columns, columnScale, fit or callouts. Leave it out for an ordinary slide."
+            "description": "\"question\": a question and its answer (ADR 0099): the question where the heading is, the answer under it, larger and in the accent colour, the notes headed by the question; write question and answer, not title or lead. \"cover\": a cover (title slide): the event, title, lead (as the subtitle), date and presenter, large and centred. A cover needs a title and has no figure, columns, columnScale, fit or callouts. \"here\": where the deck is now, made from the slide's section (ADR 0098): its title, its question as the lead, the map of the deck as the figure, what it receives and passes as callouts (each where the slide does not write its own). Leave it out for an ordinary slide."
           },
           "title": {
             "type": "string",
@@ -222,6 +446,59 @@
             "description": "Speaker notes. Lines are separated by \"\\n\".",
             "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]*$",
             "patternErrorMessage": "Write text: not blank, and no control character other than a line break or a tab."
+          },
+          "section": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The id of the section this slide is in (one of the deck's \"sections\", at any level). The slides after it are in it too, until one names another.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "breadcrumb": {
+            "type": "boolean",
+            "description": "false: no breadcrumb (and no progress bar) on this slide. A cover never has one."
+          },
+          "map": {
+            "type": "object",
+            "properties": {
+              "current": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The id of the section the map is drawn for (the slide's own section when left out): its part is marked, the parts before it are plain, the ones after muted.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "detail": {
+                "type": "string",
+                "enum": [
+                  "parts",
+                  "chapters",
+                  "questions"
+                ],
+                "description": "\"parts\": the parts only; \"chapters\" (default when the part has sections): the parts, and a table of the part's sections, each 済 / いまここ / これから; \"questions\": the parts, and a table of the questions (third level) of the current section, each answered (all its slides are before this one), being answered, or not yet."
+              }
+            },
+            "required": [],
+            "additionalProperties": false,
+            "description": "A map of the deck in place of the figure, drawn from its sections: the parts in a row, the current one marked. Not with figure or columns."
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Question layout only: the question the slide answers, drawn where the heading is (and copied to the head of the notes).",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "answer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Question layout only: the answer, drawn under the question in place of the lead, larger and in the accent colour.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
           }
         },
         "required": [],
