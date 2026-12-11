@@ -39,6 +39,15 @@ function rowGeometry(band: RowBand, gap: number, cw: number, ctx: LayoutCtx): {w
   const extra = band.approvals?.length ? approvalGaps(band, gap, cw, ctx) : [];
   const total = extra.reduce((s, e) => s + e, 0);
   if (!total) return rowChildGeometry({...band, gap}, cw);
+  const n = band.children.length, flex0 = band.children[0]?.flex ?? 1;
+  if (band.justify === 'stretch' && band.children.every(c => (c.flex ?? 1) === flex0)) {
+    // equal boxes (a steps row): every box is as wide as the others, on the 4px grid; the grid steps left over widen the chip gaps, from the left
+    const g = Math.ceil(gap / 4) * 4, w = Math.floor((cw - total - (n - 1) * g) / n / 4) * 4;
+    const left = Math.floor((cw - total - (n - 1) * g - n * w) / 4) * 4, chipped = extra.flatMap((e, i) => e ? [i] : []);
+    chipped.forEach((i, k) => { extra[i] = must(extra[i]) + Math.floor(left / 4 / chipped.length) * 4 + (k < (left / 4) % chipped.length ? 4 : 0); });
+    let x = 0;
+    return {widths: band.children.map(() => w), xOffsets: band.children.map((_, i) => { const at = x; x += w + g + (extra[i] ?? 0); return at; })};
+  }
   const {widths, xOffsets} = rowChildGeometry({...band, gap}, cw - total);
   let shift = 0;
   return {widths, xOffsets: xOffsets.map((x, i) => { if (i > 0) shift += extra[i - 1] ?? 0; return x + shift; })};
