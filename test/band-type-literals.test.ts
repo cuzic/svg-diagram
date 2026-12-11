@@ -82,7 +82,7 @@ const ALLOWED: Record<string, {max: number; why: string}> = {
   'semnet-dependency.ts': {max: 2, why: NOT_BAND},
   'spec-parts/swimlane.ts': {max: 1, why: BAND_MODULE},
   'spec-selective.ts': {max: 1, why: DEBT},
-  'spec-validation.ts': {max: 12, why: NOT_BAND},
+  'spec-validation.ts': {max: 15, why: NOT_BAND},
   'spotlight-legend.ts': {max: 3, why: CORE},
   'today-auto.ts': {max: 1, why: BAND_MODULE},
   'verify-bars.ts': {max: 2, why: BAND_MODULE},

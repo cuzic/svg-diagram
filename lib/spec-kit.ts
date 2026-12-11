@@ -30,7 +30,7 @@ export const MAX_QUOTED = 80;
 
 /** The subset of JSON Schema this file writes and validates. */
 export interface JsonSchema {
-  type?: 'object' | 'array' | 'string' | 'integer' | 'number' | 'boolean';
+  type?: 'object' | 'array' | 'string' | 'integer' | 'number' | 'boolean' | 'null';
   description?: string;
   const?: string | number;
   enum?: readonly (string | number | boolean)[];

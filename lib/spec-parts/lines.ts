@@ -1,6 +1,6 @@
-import {NUM, items, list, object, text, withoutType} from '../spec-kit.ts';
+import {NUM, items, list, object, oneOf, text, withoutType} from '../spec-kit.ts';
 import type {Json} from '../spec-kit.ts';
-import {uniqueLabels, nums} from './r1-common.ts';
+import {uniqueLabels} from './r1-common.ts';
 import type {PartDef} from '../spec-kit.ts';
 
 export function defineLinesPart<Result>(builder: (series: never, opts: never) => Result): PartDef<Result> {
@@ -12,7 +12,7 @@ export function defineLinesPart<Result>(builder: (series: never, opts: never) =>
       categories: list(text('A point along x, in order, such as 1月.', 20), 24, 2),
       series: list(object({
         label: text('The name of the line, written at its end.', 30),
-        values: list({...NUM, description: 'One value per category.'}, 24, 2),
+        values: list({oneOf: [NUM, {type: 'null'}], description: 'One value per category (null is a gap).'}, 24, 2),
         ideal: {type: 'boolean', description: 'true: a plan or ideal line: dashed and muted, no markers.'},
         smooth: {type: 'boolean', description: 'true: a smooth curve through the points.'},
       }, ['label', 'values']), 8, 1),
@@ -22,6 +22,7 @@ export function defineLinesPart<Result>(builder: (series: never, opts: never) =>
       yMax: {...NUM, description: 'The top of the y axis (default: a round number above the highest value).'},
       target: object({at: {...NUM, description: 'The value of the target.'}, label: text('The name of the line, such as 目標.', 20)}, ['at'], 'A horizontal target line.'),
       markers: {type: 'boolean', description: 'false: no marker at every point (only the ends).'},
+      stack: {oneOf: [{type: 'boolean'}, oneOf('percent')], description: 'true: cumulative lines (a null adds 0). percent: cumulative shares on a 0–100 scale. yMin/yMax bound the stacked values.'},
     }, ['type', 'categories', 'series']),
     example: {type: 'lines', categories: ['1月', '2月', '3月', '4月'], yLabel: '会員数（人）', series: [{label: '新プラン', values: [120, 180, 260, 340]}, {label: '旧プラン', values: [300, 290, 270, 255]}]},
     check(part, at, issues) {
@@ -33,9 +34,28 @@ export function defineLinesPart<Result>(builder: (series: never, opts: never) =>
       if (real === 0) issues.push({path: `${at}.series`, message: 'needs at least one line that is not ideal'});
       const lo = part['yMin'] as number | undefined, hi = part['yMax'] as number | undefined;
       if (lo !== undefined && hi !== undefined && !(lo < hi)) issues.push({path: `${at}.yMax`, message: `must be above yMin (${lo})`});
-      series.forEach((s, i) => nums(s['values']).forEach((v, j) => {
+      series.forEach((s, i) => (s['values'] as (number | null)[]).forEach((v, j) => {
+        if (v === null) return;
+        if (s['ideal'] !== true) {
+          if (part['stack'] === 'percent' && v < 0) issues.push({path: `${at}.series[${i}].values[${j}]`, message: '100% stacking requires nonnegative values'});
+          if (part['stack'] === true || part['stack'] === 'percent') return;
+        }
         if ((lo !== undefined && v < lo) || (hi !== undefined && v > hi)) issues.push({path: `${at}.series[${i}].values[${j}]`, message: `is ${v}, outside the y axis ${lo ?? ''}–${hi ?? ''}`});
       }));
+      if (part['stack'] === true || part['stack'] === 'percent') { // the axis holds the stacked values the lines are drawn at
+        const real = series.flatMap((s, i) => s['ideal'] === true ? [] : [{i, v: s['values'] as (number | null)[]}]);
+        for (let j = 0; j < n; j++) {
+          const total = real.reduce((sum, r) => sum + (r.v[j] ?? 0), 0);
+          let sum = 0;
+          for (const r of real) {
+            const v = r.v[j];
+            if (v === null || v === undefined) continue;
+            sum += v;
+            const shown = part['stack'] === 'percent' ? (total ? sum / total * 100 : 0) : sum;
+            if ((lo !== undefined && shown < lo) || (hi !== undefined && shown > hi)) issues.push({path: `${at}.series[${r.i}].values[${j}]`, message: `stacks to ${Math.round(shown * 100) / 100}, outside the y axis ${lo ?? ''}–${hi ?? ''}`});
+          }
+        }
+      }
       const t = part['target'] as Json | undefined;
       if (t && ((lo !== undefined && (t['at'] as number) < lo) || (hi !== undefined && (t['at'] as number) > hi))) issues.push({path: `${at}.target.at`, message: 'is outside the y axis'});
     },

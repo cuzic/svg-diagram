@@ -82,7 +82,7 @@ test('combo(): a gap in a line, a negative bar, two lines on both axes; errors a
   const {problems} = await chartOf(combo(['a', 'b', 'c'], [{label: '差', type: 'bar', values: [-5, 8, null]}, {label: '線1', type: 'line', values: [1, null, 3]}, {label: '線2', type: 'line', axis: 'left', values: [2, 4, 6]}]));
   assert.deepEqual(problems, []);
   assert.throws(() => combo(['a', 'b'], [{label: 'x', type: 'bar', values: [1]}]), /needs 2 values/);
-  assert.throws(() => combo(['a', 'b'], [{label: 'x', type: 'bar', axis: 'right', values: [1, 2]}]), /always on the left/);
+  assert.throws(() => combo(['a', 'b'], [{label: 'x', type: 'bar', axis: 'right', values: [1, 2]}]), /on the left axis/);
   assert.throws(() => combo(['a', 'b'], [{label: 'x', type: 'line', values: [1, 2]}], {y2: {unit: '%'}, } as never) && combo(['a', 'b'], [{label: 'x', type: 'bar', values: [1, 2]}], {y2: {unit: '%'}}), /no series reads on the right/);
   assert.throws(() => combo(['a'], [{label: 'x', type: 'bar', values: [1]}]), /two categories/);
   assert.throws(() => combo(['a', 'b'], [{label: 'x', type: 'bar', values: [null, null]}]), /no value/);
@@ -222,4 +222,62 @@ test('a seeded sweep of the four charts (zeros, negatives, long labels, crowds) 
 
 test('combo(): the "below the data" message names the top the check used (bars stand on 0)', () => {
   assert.throws(() => combo(['a', 'b'], [{label: 'x', type: 'bar' as const, values: [-10, -20]}], {y: {max: -5}}), /below the data \(0\)/);
+});
+
+test('combo(): stacked areas render behind secondary-axis columns, with distinct units and anchors', async () => {
+  const {chart, problems} = await chartOf(combo(['Q1', 'Q2', 'Q3', 'Q4'], [
+    {label: '国内', type: 'area', values: [50, 60, 70, 80], id: 'domestic'},
+    {label: '海外', type: 'area', values: [30, 35, null, 40], id: 'overseas'},
+    {label: '件数', type: 'bar', axis: 'right', values: [2, 4, 3, 5], id: 'count'},
+  ], {stackAreas: true, y: {unit: '万円'}, y2: {unit: '件', max: 10}}));
+  assert.deepEqual(problems, []);
+  const area = chart.items.findIndex(i => i.k === 'path' && i.of === 'domestic' && i.fill !== 'none');
+  const bar = chart.items.findIndex(i => i.k === 'rect' && i.of === 'count');
+  assert.ok(area >= 0 && bar > area);
+  assert.equal(chart.items.filter(i => i.k === 'path' && i.of === 'overseas' && i.d.endsWith(' Z') && i.op === 0.3).length, 1);
+  assert.ok(texts(chart).includes('4件'));
+  assert.ok(chart.anchors.some(a => a.id === 'overseas' && a.h > 0));
+  assert.throws(() => combo(['Q1', 'Q2'], [
+    {label: 'A', type: 'area', values: [2, 3]},
+    {label: 'B', type: 'area', values: [3, 5]},
+  ], {stackAreas: true, y: {max: 7}}), /y\.max 7 is below the data \(8\)/);
+});
+
+test('combo(): bars and areas take turns on the filled tones, so a default area and bar differ', async () => {
+  const {chart} = await chartOf(combo(['a', 'b'], [
+    {label: '面', type: 'area', values: [1, 2], id: 'ar'},
+    {label: '棒', type: 'bar', axis: 'right', values: [3, 4], id: 'br'},
+  ]));
+  const area = chart.items.find(i => i.k === 'path' && i.of === 'ar' && i.fill !== 'none');
+  const bar = chart.items.find(i => i.k === 'rect' && i.of === 'br');
+  assert.ok(area && bar && area.k === 'path' && bar.k === 'rect');
+  assert.notEqual(area.fill, bar.fill);
+});
+
+test('combo(): a line goes right by default only when bars stand on the left; areas stand on 0; stack needs two bars on one axis', async () => {
+  const {chart, problems} = await chartOf(combo(['a', 'b'], [
+    {label: '件数', type: 'bar', axis: 'right', values: [3, 4]},
+    {label: '率', type: 'line', values: [10, 12]},
+  ], {y: {unit: '%'}, y2: {unit: '件'}}));
+  assert.deepEqual(problems, []);
+  assert.ok(texts(chart).includes('10%') && texts(chart).includes('3件'));
+  assert.throws(() => combo(['a', 'b'], [{label: '面', type: 'area', values: [10, 20]}], {y: {min: 5}}), /zero, where areas start/);
+  assert.throws(() => combo(['a', 'b'], [
+    {label: 'L', type: 'bar', values: [1, 2]},
+    {label: 'R', type: 'bar', axis: 'right', values: [3, 4]},
+  ], {stack: true}), /stack needs at least two bar series on one axis/);
+});
+
+test('combo(): stack writes a total only over an axis with two or more bars; stackAreas needs two areas on one axis', async () => {
+  const {chart, problems} = await chartOf(combo(['a', 'b', 'c'], [
+    {label: 'L1', type: 'bar', values: [10, 20, 30]},
+    {label: 'L2', type: 'bar', values: [5, 5, 5]},
+    {label: 'R', type: 'bar', axis: 'right', values: [100, 200, 300]},
+  ], {stack: true, width: 900, y2: {unit: '件'}}));
+  assert.deepEqual(problems, []);
+  const t = texts(chart);
+  for (const v of ['100件', '200件', '300件']) assert.equal(t.filter(x => x === v).length, 1, `${v} is written once`);
+  assert.ok(t.includes('15') && t.includes('35'), 'the left totals are written');
+  assert.throws(() => combo(['a', 'b'], [{label: 'A', type: 'area', values: [1, 2]}, {label: 'B', type: 'bar', values: [1, 2]}], {stackAreas: true}), /stackAreas needs at least two area series on one axis/);
+  assert.throws(() => combo(['a', 'b'], [{label: 'A', type: 'area', values: [1, 2]}, {label: 'B', type: 'area', axis: 'right', values: [1, 2]}], {stackAreas: true}), /stackAreas needs at least two area series/);
 });
