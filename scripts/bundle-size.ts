@@ -10,6 +10,7 @@ const root = path.resolve(import.meta.dirname, '..');
 // ./browser: 1161494 -> 1162393 (measured 1162093, 色分けのトーン c1〜c6 とレビュー修正（ADR 0109 U1）、オーナー承認 2026-12-11).
 // ./browser: 1162393 -> 1162979 (measured 1162679, stat の色分けのトーン（ADR 0109 U2）、オーナー承認 2026-12-11).
 // ./browser: 1162979 -> 1167465 (measured 1167165, 承認の札 approval の steps（ADR 0096 D4）、ADR 0096、要オーナー承認).
+// ./browser: 1177563 -> 1178479 (measured 1178179, 承認の札は札のある間隔だけを広げる（ADR 0096 D4 の見直し）、ADR 0096、要オーナー承認).
 const limits: {'./browser': number} = JSON.parse(readFileSync(path.join(root, 'bundle-budget.json'), 'utf8'));
 const budget = Number(process.env['SVG_DIAGRAM_BROWSER_BUDGET_BYTES'] ?? limits['./browser']);
 if (!Number.isSafeInteger(budget) || budget <= 0) {

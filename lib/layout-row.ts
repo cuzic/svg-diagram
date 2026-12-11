@@ -31,6 +31,28 @@ export function registerRowSlots(ctx: Pick<LayoutCtx, 'anchors' | 'areaIds' | 'c
   }
 }
 
+/** The widths and x offsets of a row's children. With approval chips (ADR 0096 D4, reviewed) only the gaps that carry one widen: the boxes
+ *  are laid out in the row's width less the widening, and each box right of a widened gap moves right by the widening before it. */
+function rowGeometry(band: RowBand, gap: number, cw: number, ctx: LayoutCtx): {widths: number[]; xOffsets: number[]} {
+  // a cols row shares its column edges with the other rows of its grid: one gap cannot widen there (steps rows have no cols)
+  if (band.approvals?.length && band.cols) throw new Error('row(): approval chips go on a row without cols (steps({approvals}))');
+  const extra = band.approvals?.length ? approvalGaps(band, gap, cw, ctx) : [];
+  const total = extra.reduce((s, e) => s + e, 0);
+  if (!total) return rowChildGeometry({...band, gap}, cw);
+  const n = band.children.length, flex0 = band.children[0]?.flex ?? 1;
+  if (band.justify === 'stretch' && band.children.every(c => (c.flex ?? 1) === flex0)) {
+    // equal boxes (a steps row): every box is as wide as the others, on the 4px grid; the grid steps left over widen the chip gaps, from the left
+    const g = Math.ceil(gap / 4) * 4, w = Math.floor((cw - total - (n - 1) * g) / n / 4) * 4;
+    const left = Math.floor((cw - total - (n - 1) * g - n * w) / 4) * 4, chipped = extra.flatMap((e, i) => e ? [i] : []);
+    chipped.forEach((i, k) => { extra[i] = must(extra[i]) + Math.floor(left / 4 / chipped.length) * 4 + (k < (left / 4) % chipped.length ? 4 : 0); });
+    let x = 0;
+    return {widths: band.children.map(() => w), xOffsets: band.children.map((_, i) => { const at = x; x += w + g + (extra[i] ?? 0); return at; })};
+  }
+  const {widths, xOffsets} = rowChildGeometry({...band, gap}, cw - total);
+  let shift = 0;
+  return {widths, xOffsets: xOffsets.map((x, i) => { if (i > 0) shift += extra[i - 1] ?? 0; return x + shift; })};
+}
+
 /** A step box of a steps() row whose title the badge's indent breaks into a 1-character piece where the title alone wraps into fewer lines
  *  (a title that wraps into whole pieces beside the badge keeps it there; with the icon on top, also one that reads as vertical text). */
 function badgeAbove(c: RowBand['children'][number], w: number, ctx: LayoutCtx): boolean {
@@ -77,8 +99,8 @@ export function placeStepIcons(children: readonly Child[], widths: readonly numb
 
 export function layoutRow(band: RowBand, ctx: LayoutCtx, padX: number, cw: number): void {
   const {d} = ctx, top = snapGrid(ctx.y); // the row sits on the grid; the cursor moves on from where it was
-  const rowGap = Math.max(ctx.gapForLabels(band, cw), approvalGap(band, cw, ctx));
-  const {widths, xOffsets} = rowChildGeometry({...band, gap: rowGap}, cw);
+  const rowGap = ctx.gapForLabels(band, cw);
+  const {widths, xOffsets} = rowGeometry(band, rowGap, cw, ctx);
   const children = placeStepIcons(band.children, widths, ctx);
   // a steps() row: when one numbered box needs its badge above the title, every badge of the row goes above (the titles stay on one baseline).
   // A row with a left icon keeps every badge beside its title: moving the icon down with it is not done, and a mix would put the badges at two
@@ -105,7 +127,7 @@ export function layoutRow(band: RowBand, ctx: LayoutCtx, padX: number, cw: numbe
     }
   }
 
-  // an approval chip sits on its arrow, in the middle of the line the arrowhead leaves (the gap is wide enough: approvalGap)
+  // an approval chip sits on its arrow, in the middle of the line the arrowhead leaves (that gap is wide enough: approvalGaps)
   const approvals = band.approvals?.map(a => {
     const l = must(placedChildren[a.after - 1]), r = must(placedChildren[a.after]);
     return {...approvalAt(a, (l.x + l.w + APPROVAL_ARM_IN + r.x - APPROVAL_ARM_OUT) / 2, top + rowHeight / 2, ctx.roles, ctx.widthOf), after: a.after};
@@ -121,15 +143,21 @@ export const APPROVAL_ARM_IN = 12, APPROVAL_ARM_OUT = 24;
 const MIN_BOX_W = 80;
 
 /**
- * The gap a row with approval chips needs (ADR 0096 D4): every gap is as wide as the widest chip and an arm of the arrow on each side, so the
- * chips sit alike. A row too narrow for that (its boxes would be under MIN_BOX_W) is an error that says how wide the row must be.
+ * How much wider each gap of a row grows for its approval chip (ADR 0096 D4, reviewed): a gap with a chip is as wide as its chip and an arm
+ * of the arrow on each side (on the 4px grid); a gap without one keeps `gap`, the row's gap after the connect labels. A row too narrow for
+ * that (its boxes would be under MIN_BOX_W) is an error that says how wide the row must be.
  */
-export function approvalGap(band: Pick<RowBand, 'approvals' | 'children' | 'gap'>, cw: number, ctx: Pick<LayoutCtx, 'roles' | 'widthOf'>): number {
-  if (!band.approvals?.length) return band.gap;
-  const widest = Math.max(...band.approvals.map(a => approvalSize(a.label, ctx.roles, ctx.widthOf).w));
-  const gap = Math.max(band.gap, Math.ceil((widest + APPROVAL_ARM_IN + APPROVAL_ARM_OUT) / 4) * 4), n = band.children.length;
-  if ((cw - (n - 1) * gap) / n < MIN_BOX_W) {
-    throw new TooWideError(`steps(): the approval chips need gaps of ${gap}px between the ${n} steps, which leaves the steps under ${MIN_BOX_W}px in a row ${Math.round(cw)}px wide: the row needs ${n * MIN_BOX_W + (n - 1) * gap}px. Shorten the approval labels, use fewer steps, or give the figure more width`);
+export function approvalGaps(band: Pick<RowBand, 'approvals' | 'children'>, gap: number, cw: number, ctx: Pick<LayoutCtx, 'roles' | 'widthOf'>): number[] {
+  // the gutter the row's boxes are laid out with (rowChildGeometry puts the gap on the 4px grid)
+  const n = band.children.length, g = Math.ceil(gap / 4) * 4, extra = Array.from({length: Math.max(n - 1, 0)}, () => 0);
+  for (const a of band.approvals ?? []) {
+    const need = Math.ceil((approvalSize(a.label, ctx.roles, ctx.widthOf).w + APPROVAL_ARM_IN + APPROVAL_ARM_OUT) / 4) * 4;
+    extra[a.after - 1] = Math.max(extra[a.after - 1] ?? 0, need - g, 0);
   }
-  return gap;
+  const total = extra.reduce((s, e) => s + e, 0);
+  if (total && (cw - total - (n - 1) * g) / n < MIN_BOX_W) {
+    const widened = extra.flatMap((e, i) => e ? [`${g + e}px after step ${i + 1}`] : []).join(', ');
+    throw new TooWideError(`steps(): the approval chips need gaps of ${widened} between the ${n} steps, which leaves the steps under ${MIN_BOX_W}px in a row ${Math.round(cw)}px wide: the row needs ${n * MIN_BOX_W + (n - 1) * g + total}px. Shorten the approval labels, use fewer steps, or give the figure more width`);
+  }
+  return extra;
 }

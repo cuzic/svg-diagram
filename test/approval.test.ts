@@ -1,5 +1,5 @@
 // ADR 0096 D4: the approval chip on an arrow ("a person checks here"), for steps: `approvals: [{after, label, icon, by, tone}]`. The chip
-// sits on the arrow after step `after`, every gap of the row widens to the widest chip, and a row too narrow for that is an error that
+// sits on the arrow after step `after`, only the gap with a chip widens (to that chip; D4 reviewed), and a row too narrow for that is an error that
 // says the width it needs. Its colour is its own tone, else its owner's, else `changed`.
 import test from 'node:test';
 import './helpers/strict-width.ts';
@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {checkDiagram, closeMeasurer, diagram, steps} from '../lib/dsl.ts';
 import {APPROVAL_MAX, approvalAt, approvalChip, approvalIcon, approvalParts, approvalSize} from '../lib/approval.ts';
 import {renderApproval} from '../lib/emit-approval.ts';
-import {APPROVAL_ARM_IN, APPROVAL_ARM_OUT, approvalGap} from '../lib/layout-row.ts';
+import {APPROVAL_ARM_IN, APPROVAL_ARM_OUT, approvalGaps} from '../lib/layout-row.ts';
 import {approvalProps} from '../lib/spec-approval.ts';
 import {approvalDrawable, approvalXml} from '../lib/pptx/approval.ts';
 import {BUNDLED_ICONS} from '../lib/icons-bundled.ts';
@@ -83,14 +83,15 @@ test('steps({approvals}): the chips on the band, the owner a chip takes its colo
   assert.throws(() => steps(two, {approvals: {after: 1} as never}), /approvals is a list/);
 });
 
-test('layout: every gap widens to the widest chip; each chip sits on its arrow between the boxes, clear of them, the arrowhead left out', async () => {
+test('layout: a gap with a chip widens to its chip, the others keep the row\'s gap; each chip sits on its arrow between the boxes, clear of them, the arrowhead left out', async () => {
   const {laidOut, verdict} = await checkDiagram(diagram({theme: 'blue', title: 't'}).add(steps([{title: '下書き'}, {title: '照合'}, {title: '判断'}, {title: '送付'}], {approvals: [{after: 2, label: '人が確認'}, {after: 3, label: '承認'}]})));
   const row = laidOut.laidOut.find(b => b.type === 'row') as LaidOutRow;
   const gaps = row.children.slice(1).map((c, i) => c.x - (row.children[i]!.x + row.children[i]!.w));
   const chips = row.approvals ?? [];
   assert.equal(chips.length, 2);
-  const widest = Math.max(...chips.map(c => c.w));
-  for (const g of gaps) assert.ok(Math.abs(g - (gaps[0] ?? 0)) <= 4 && g >= widest + APPROVAL_ARM_IN + APPROVAL_ARM_OUT - 4, `gap ${g} for chips of ${widest}`);
+  for (const c of chips) assert.ok(gaps[c.after - 1]! >= c.w + APPROVAL_ARM_IN + APPROVAL_ARM_OUT - 4, `gap ${gaps[c.after - 1]} for the chip of ${c.w}`);
+  assert.ok(gaps[0]! <= 20, `the gap with no chip keeps the row's gap: ${gaps[0]}`);
+  assert.deepEqual(new Set(row.children.map(c => c.w)).size, 1, 'the boxes stay as wide as each other');
   for (const c of chips) {
     const l = row.children[c.after - 1]!, r = row.children[c.after]!, arrow = row.arrows[c.after - 1]!;
     assert.ok(c.x >= l.x + l.w + APPROVAL_ARM_IN - 1 && c.x + c.w <= r.x - APPROVAL_ARM_OUT + 1, `chip ${c.label} between its boxes, the arrowhead clear`);
@@ -106,13 +107,13 @@ test('layout: every gap widens to the widest chip; each chip sits on its arrow b
 
 test('a row too narrow for the chips is an error that says the width it needs', async () => {
   const items = Array.from({length: 6}, (_, i) => ({title: `手順${i + 1}`}));
-  await assert.rejects(checkDiagram(diagram({theme: 'blue', title: 't', width: 600}).add(steps(items, {approvals: [{after: 1, label: 'あいうえおかきくけこさしすせそた'}]}))), /steps\(\): the approval chips need gaps of \d+px between the 6 steps, which leaves the steps under 80px in a row \d+px wide: the row needs \d+px/);
+  await assert.rejects(checkDiagram(diagram({theme: 'blue', title: 't', width: 600}).add(steps(items, {approvals: [{after: 1, label: 'あいうえおかきくけこさしすせそた'}]}))), /steps\(\): the approval chips need gaps of \d+px after step 1 between the 6 steps, which leaves the steps under 80px in a row \d+px wide: the row needs \d+px/);
   const ctx = {roles: ROLES, widthOf};
-  assert.equal(approvalGap({gap: 16, children: [], approvals: []}, 900, ctx), 16);
-  const chip = {after: 1, label: '確認', icon: 'gate', glyph: BUNDLED_ICONS.gate, tone: 'changed' as const};
-  const need = approvalGap({gap: 16, children: [{} as never, {} as never], approvals: [chip]}, 900, ctx);
-  assert.equal(need, Math.ceil((approvalSize('確認', ROLES, widthOf).w + APPROVAL_ARM_IN + APPROVAL_ARM_OUT) / 4) * 4);
-  assert.equal(approvalGap({gap: 400, children: [{} as never, {} as never], approvals: [chip]}, 900, ctx), 400, 'a wider gap stays');
+  assert.deepEqual(approvalGaps({children: [], approvals: []}, 16, 900, ctx), []);
+  const chip = {after: 2, label: '確認', icon: 'gate', glyph: BUNDLED_ICONS.gate, tone: 'changed' as const};
+  const need = Math.ceil((approvalSize('確認', ROLES, widthOf).w + APPROVAL_ARM_IN + APPROVAL_ARM_OUT) / 4) * 4;
+  assert.deepEqual(approvalGaps({children: [{} as never, {} as never, {} as never], approvals: [chip]}, 16, 900, ctx), [0, need - 16], 'only the gap after step 2');
+  assert.deepEqual(approvalGaps({children: [{} as never, {} as never, {} as never], approvals: [chip]}, 400, 900, ctx), [0, 0], 'a wider gap stays');
 });
 
 test('legend: \'auto\' lists the owner only a chip is coloured by; the figure checks pass', async () => {
@@ -193,4 +194,27 @@ test('review fixes: a fill slide searches a smaller scale; owners are checked be
   const {rowOutputDefinition} = await import('../lib/row-output.ts');
   assert.ok(rowOutputDefinition.verify?.rects?.(row as never).some(r => r.label === 'approval: 確認'));
   assert.ok([...(rowOutputDefinition.textSizes?.(row as never) ?? [])].includes(ROLES.note));
+});
+
+test('D4 reviewed: one chip in a row of 5 with a way back widens only its own gap; the boxes lose a fifth of that, not four gaps\' worth', async () => {
+  const items = [{title: '申込書を受け取る', by: 'ai'}, {title: '記入もれを調べる', by: 'ai'}, {title: '書類を照らす', by: 'ai'}, {title: '可否を決める', by: 'human'}, {title: '会員証を送る', by: 'ai'}];
+  const fig = (approvals?: {after: number; label: string; by: string}[]) => diagram({theme: 'blue', title: 't', legend: 'auto'}).add(steps(items, {numbered: true, owners: OWNERS, loopBack: {from: 4, to: 2, label: '差し戻し'}, ...(approvals ? {approvals} : {})}));
+  const rowOf = async (approvals?: {after: number; label: string; by: string}[]) => { const r = await checkDiagram(fig(approvals)); return {row: r.laidOut.laidOut.find(b => b.type === 'row') as LaidOutRow, verdict: r.verdict}; };
+  const gapsOf = (row: LaidOutRow) => row.children.slice(1).map((c, i) => c.x - (row.children[i]!.x + row.children[i]!.w));
+  const plain = (await rowOf()).row, {row, verdict} = await rowOf([{after: 4, label: '承認', by: 'human'}]);
+  const g0 = gapsOf(plain), g1 = gapsOf(row), chip = row.approvals![0]!;
+  for (const k of [0, 1, 2]) assert.ok(g1[k]! >= 16 && g1[k]! <= g0[k]!, `the gap without a chip keeps the row's gap (16, or the 4px the grid spreads): ${g1[k]} vs ${g0[k]}`);
+  assert.ok(g1[3]! >= chip.w + APPROVAL_ARM_IN + APPROVAL_ARM_OUT - 4);
+  const lost = plain.children[0]!.w - row.children[0]!.w;
+  assert.ok(lost <= Math.ceil((g1[3]! - g0[3]!) / 5 / 4) * 4 + 4, `each box loses about a fifth of the widening: ${lost}`);
+  assert.ok(row.children.at(-1)!.x + row.children.at(-1)!.w <= row.x + row.w);
+  assert.deepEqual(verdict.problems, []);
+  assert.deepEqual(verdict.warnings.filter(w => w.startsWith('[text-narrow-wrap')), []);
+});
+
+test('D4 reviewed, review fix: a hand-made cols row with chips is an error (its column edges are shared, one gap cannot widen)', async () => {
+  const {row: rowOf, box} = await import('../lib/dsl.ts');
+  const r = rowOf([box({title: 'a'}), box({title: 'b'})], {cols: 2});
+  const chip = {after: 1, label: '確認', icon: 'gate', glyph: BUNDLED_ICONS.gate, tone: 'changed' as const};
+  await assert.rejects(checkDiagram(diagram({theme: 'blue', title: 't'}).add({...r, approvals: [chip]} as never)), /approval chips go on a row without cols/);
 });

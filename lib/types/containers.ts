@@ -183,7 +183,7 @@ export interface RowBand {
   type: 'row';
   /** The owners whose tones colour its boxes (steps({owners}), ADR 0096 D4): legend: 'auto' lists them. */
   owners?: readonly Owner[];
-  /** Approval chips on the arrows between its boxes (steps({approvals}), ADR 0096 D4): `after` is the 1-based box the arrow leaves. Every gap of the row widens to the widest chip. */
+  /** Approval chips on the arrows between its boxes (steps({approvals}), ADR 0096 D4): `after` is the 1-based box the arrow leaves. Only the gap with a chip widens to fit it. */
   approvals?: readonly (ApprovalChip & {after: number})[];
   loopBack?: LoopBack | readonly LoopBack[];
   id?: string;

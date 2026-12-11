@@ -50,7 +50,7 @@ export interface StepsOpts {
   owners?: readonly Owner[];
   /**
    * "A person checks here" (ADR 0096 D4): a chip with a gate icon and one short line (16 characters at most) on the arrow after step
-   * `after`: `{after: 2, label: '人が確認', by: 'human'}`. Every gap of the row widens to the widest chip; a row too narrow for that is an
+   * `after`: `{after: 2, label: '人が確認', by: 'human'}`. Only the gap with a chip widens to fit it (the others keep theirs); a row too narrow for that is an
    * error that says the width it needs. The chip takes its `tone`, else its owner's (`by`), else `changed`.
    */
   approvals?: readonly StepApproval[];
