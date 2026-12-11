@@ -8,6 +8,8 @@ import path from 'node:path';
 import {configureMeasure} from '../lib/measure.ts';
 import {installResolveHook} from '../lib/resolve-hook.ts';
 import {renderDeckFigure, drawColumnFigure} from '../lib/deck-render-figure.ts';
+import {loadDeck} from '../lib/deck-load.ts';
+import {renderDeck} from '../lib/present/render-deck.ts';
 import {fillSearch, type Drawn} from '../lib/deck-layout.ts';
 import {diagram} from '../lib/dsl.ts';
 import type {Config} from '../lib/types/project.ts';
@@ -36,6 +38,8 @@ test('D1: diagram() marks a figure whose author chose its layout width', () => {
   assert.equal(diagram({theme: 'blue', width: 1100}).widthSet, true);
   assert.equal(diagram({theme: 'blue', width: 'fit'}).widthSet, true);
   assert.equal(diagram({theme: 'blue', canvas: 'slide'}).widthSet, true);
+  assert.equal(diagram({day: 1, fill: true, slide: {page: 'slides.md', heading: '仮'}}).widthSet, true);
+  assert.equal(diagram({day: 1, slide: {page: 'slides.md', heading: '仮'}}).widthSet, true);
 });
 
 test('D1/D2: a .ts table with no width is laid out at the width that draws it largest; one with a width keeps it', async () => {
@@ -65,18 +69,74 @@ test('D1: a column\'s .ts figure is laid out at the width asked when it gives no
   assert.equal(fixed.ok, false);
 });
 
-test('D2: past 940 the widths between a height-bound and a width-bound one are bisected; a width with a new check is passed over, not the end', async () => {
-  // a figure whose height falls as it widens: h = 400000 / width; held back by its height below about 1080 in the box 1168 x 430
+test('D2: past 940 the widths between a wide one held back by its height and one held back by its width are bisected; a width with a new check is passed over, not the end', async () => {
+  // a figure whose height falls as it widens: h = c / width, filling both sides of the box 1168 x 430 at about 1110
+  const c = 1110 * 1110 * box.h / box.w, tried: number[] = [];
+  const draw = async (width: number | null): Promise<Drawn<number>> => {
+    const w = width ?? 940;
+    tried.push(w);
+    return {ok: true, w, h: c / w, value: w, flags: w === 1112 ? ['text-mid-word-break'] : []};
+  };
+  const r = await fillSearch(box, cap, draw);
+  assert.ok(r.ok);
+  assert.ok(tried.length <= 1 + 2 + 4, `${tried.length} drawings`);
+  assert.ok(tried.includes(1112) && tried.some(w => w > 1112 && w < 1168), `the search went on past the width with a new check: ${tried}`);
+  assert.ok(r.width !== 1112 && Math.abs((r.width ?? 940) - 1110) / 1110 < 0.015, `chose ${r.width}`);
+});
+
+test('D2: a wide width passed over (a new check) is not a bracket end; the widths below the first wide one are not tried', async () => {
   const tried: number[] = [];
   const draw = async (width: number | null): Promise<Drawn<number>> => {
     const w = width ?? 940;
     tried.push(w);
-    return {ok: true, w, h: 400000 / w * 1.16, value: w, flags: w === 1056 ? ['text-mid-word-break'] : []};
+    return {ok: true, w, h: w < 1000 ? 500 : 76, value: w, flags: w === 1056 ? ['text-mid-word-break'] : []};
   };
   const r = await fillSearch(box, cap, draw);
-  assert.ok(r.ok);
-  assert.ok(tried.includes(1168), 'the width with a new check at 1056 did not end the search');
-  assert.ok(tried.length <= 1 + 2 + 4, `${tried.length} drawings`);
-  const best = Math.sqrt(400000 * 1.16 * box.w / box.h); // where it fills both
-  assert.ok(Math.abs((r.width ?? 940) - best) / best < 0.03, `chose ${r.width}, best ${best}`);
+  assert.deepEqual(tried, [940, 1056, 1168]);
+  assert.ok(r.ok && r.width === 1168);
+});
+
+test('D2: the 1 % rule is against the figure as it is, so a later wide width a little larger than the first is still taken', async () => {
+  // scale 1.000 at 940, 1.006 at 1056, 1.014 between (all held back by their height), the room's width held back by its width
+  const k = (w: number) => w === 940 ? 1 : w === 1056 ? 1.006 : w < 1150 ? 1.014 : 1;
+  const draw = async (width: number | null): Promise<Drawn<number>> => {
+    const w = width ?? 940;
+    return w >= 1150 ? {ok: true, w: box.w, h: box.h / 2, value: w, flags: []} : {ok: true, w, h: box.h / k(w), value: w, flags: []};
+  };
+  const r = await fillSearch(box, cap, draw);
+  assert.ok(r.ok && r.width !== null && r.width > 1056 && r.width < 1150, `chose ${r.ok ? r.width : r}`);
+});
+
+/** The figure's layout width and its scale on the slide, as renderDeck draws it. */
+const onSlide = (svg: string) => {
+  const m = /<svg viewBox="0 0 ([\d.]+) ([\d.]+)" x="[\d.]+" y="[\d.]+" width="([\d.]+)"/.exec(svg);
+  assert.ok(m, 'the figure is placed');
+  return {w: Number(m[1]), k: Number(m[3]) / Number(m[1])};
+};
+const deck = (slides: unknown[]) => { const f = path.join(dir, 'deck.json'); fs.writeFileSync(f, JSON.stringify({slides})); const r = loadDeck(f); assert.ok(r.ok); return r.loaded; };
+
+test('D1: renderDeck lays a .ts figure with no width out for its room, on two slides with different rooms; one with a width, and fit "width", keep it', async () => {
+  file('deck-free.ts', tableSource(''));
+  file('deck-fixed.ts', tableSource(', width: 940'));
+  const callouts = [{label: '要点', text: '仮の要点の文がここに入ります。'}, {label: '注意', text: '仮の注意の文がここに入ります。'}];
+  const out = await renderDeck(deck([
+    {title: '表', figure: 'deck-free.ts', callouts},
+    {title: '表', figure: 'deck-free.ts'},
+    {title: '表', figure: 'deck-fixed.ts', callouts},
+    {title: '表', figure: 'deck-free.ts', callouts, fit: 'width'},
+  ]), cfg);
+  assert.deepEqual(out.errors, []);
+  const [crowded, tall, fixed, width] = out.slides.map(x => onSlide(x?.svg ?? ''));
+  assert.ok(crowded && tall && fixed && width);
+  assert.ok(crowded.w > 940 && crowded.k > fixed.k * 1.05, `searched ${JSON.stringify(crowded)} vs written ${JSON.stringify(fixed)}`);
+  assert.equal(fixed.w, 940);
+  assert.equal(width.w, 940, 'fit "width" is unchanged');
+  assert.ok(tall.k >= crowded.k, 'the slide with more room draws it at least as large');
+});
+
+test('D1: a .ts figure that cannot be read still says why', async () => {
+  const broken = file('broken.ts', "export default () => { throw new Error('仮の失敗'); };\n");
+  const r = await renderDeckFigure(0, undefined, broken, cfg, {fill: {box, cap}});
+  assert.equal(r.ok, false);
+  assert.match(r.ok ? '' : r.errors.join('\n'), /仮の失敗/);
 });

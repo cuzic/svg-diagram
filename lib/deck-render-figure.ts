@@ -45,14 +45,15 @@ export async function renderDeckFigure(i: number, spec: unknown, source: string 
     const d = {...await load(src)};
     return width === undefined ? d : width > DOC_LAYOUT_WIDTH ? widenDiagram(d, width) : Object.assign(d, {width});
   };
-  const draw = async (s: unknown, wide?: number, textSize?: number, sourceWidth = opts.sourceWidth): Promise<{ok: true; result: RenderResult} | {ok: false; errors: string[]; why: string}> => {
+  /** `sourceWidth`: a .ts figure's layout width, null for its own; left out, `opts.sourceWidth`. */
+  const draw = async (s: unknown, wide?: number, textSize?: number, sourceWidth: number | null | undefined = opts.sourceWidth): Promise<{ok: true; result: RenderResult} | {ok: false; errors: string[]; why: string}> => {
     try {
       if (!source) {
         const selected = await renderDeckSpec(s, cfg, wide, textSize);
         if (selected) return {ok: true, result: forSlide(selected)};
       }
       const {renderDiagram} = await import('./dsl/render.ts');
-      const d: Diagram = source ? await sourceAt(source, sourceWidth)
+      const d: Diagram = source ? await sourceAt(source, sourceWidth ?? undefined)
         : applyConfig(askedDiagram(widenDiagram((await import('./spec.ts')).specToDiagram(s), wide), textSize), cfg);
       return {ok: true, result: forSlide(await renderDiagram(d, {name: `slide${i + 1}${j === undefined ? '' : `-${j + 1}`}.svg`, budget: 'cacheOnly'}))};
     } catch (e) {
@@ -75,7 +76,7 @@ export async function renderDeckFigure(i: number, spec: unknown, source: string 
   if (opts.fill && searchable) {
     let errors: string[] = [];
     const found = await fillSearch(opts.fill.box, opts.fill.cap, async width => {
-      const r = await (source ? draw(spec, undefined, undefined, width ?? undefined) : width === null ? draw(spec) : width > DOC_LAYOUT_WIDTH ? draw(spec, width) : draw({...spec as object, width}));
+      const r = await (source ? draw(spec, undefined, undefined, width) : width === null ? draw(spec) : width > DOC_LAYOUT_WIDTH ? draw(spec, width) : draw({...spec as object, width}));
       if (!r.ok) { if (width === null || width > DOC_LAYOUT_WIDTH) errors = r.errors; // the widest width tried names what the slide could not hold (B6)
          return {ok: false, why: r.why}; }
       return {ok: true, w: Math.max(96, r.result.laidOut.width), h: Math.max(96, r.result.laidOut.canvasHeight), value: r.result, flags: ruleIds([...r.result.verdict.warnings, ...r.result.verdict.problems])};

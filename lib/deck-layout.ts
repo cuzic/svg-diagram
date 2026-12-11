@@ -508,13 +508,14 @@ type DrawnOk<T> = Extract<Drawn<T>, {ok: true}>;
  * one of them is held back by its height and a wider one by its width, the widths between bisected (at most 4 more, until they are
  * within 1 %), since the figure is largest where it fills both. A width that cannot be laid out, or that raises a check the figure as
  * it is (else the first width drawn) does not, is passed over and the search goes on: a figure's height is a step function of its
- * width, and a check can come at one width only. The best width found, each one taken only when it draws the figure 1 % larger.
+ * width, and a check can come at one width only. The width found that draws the figure largest.
  */
 async function wideSearch<T>(box: {w: number; h: number}, cap: number, from: DrawnOk<T> | null, draw: (width: number) => Promise<Drawn<T>>, tried: () => void): Promise<{width: number; d: DrawnOk<T>; k: number} | null> {
   const scale = (d: {w: number; h: number}) => Math.min(box.w / d.w, box.h / d.h, cap);
   const heightBound = (d: {w: number; h: number}) => box.h / d.h <= box.w / d.w;
   let base: readonly string[] | null = from?.flags ?? null, found: {width: number; d: DrawnOk<T>; k: number} | null = null;
-  let lo: number | null = from && heightBound(from) ? DOC_LAYOUT_WIDTH : null, hi: number | null = null;
+  // the bracket is of wide widths only (D2): the widths between 940 and the first wide one are not tried
+  let lo: number | null = null, hi: number | null = null;
   const at = async (width: number): Promise<DrawnOk<T> | null> => {
     const d = await draw(width);
     tried();
@@ -522,7 +523,8 @@ async function wideSearch<T>(box: {w: number; h: number}, cap: number, from: Dra
     if (base === null) base = d.flags;
     else if (d.flags.some(f => !base?.includes(f))) return null;
     const k = scale(d);
-    if (!found || k > found.k * 1.01) found = {width, d, k};
+    // the largest here; whether it is worth taking (1 % larger than the figure as it is) is for the caller to say
+    if (!found || k > found.k) found = {width, d, k};
     return d;
   };
   for (const width of wideWidths(box.w)) {
