@@ -15,7 +15,7 @@ export function parseNum(text: string): Num | null {
   if (raw === '-' || raw === '') return null;
   return {value: Number(raw), decimals: raw.includes('.') ? (raw.split('.')[1] ?? '').length : 0, unit: (m[2] ?? '').replace('％', '%')};
 }
-const cellText = (c: TableCell | undefined): string => c === undefined ? '' : typeof c === 'string' ? c : typeof c === 'number' ? String(c) : c.text ?? '';
+const cellText = (c: TableCell | undefined): string => c === undefined ? '' : typeof c === 'string' ? c : typeof c === 'number' ? String(c) : 'badge' in c ? c.badge : c.text ?? '';
 const cellsOf = (r: TableRow): readonly TableCell[] => Array.isArray(r) ? r : (r as {cells: readonly TableCell[]}).cells;
 
 // the sum of `nums` must be `total`, give or take what rounding to the shown decimals can explain

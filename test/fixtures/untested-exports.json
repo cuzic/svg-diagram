@@ -315,7 +315,6 @@
   "layout-swimlane-auto:layoutSwimlaneAuto",
   "layout-swimlane-auto:swimlaneAutoTexts",
   "layout-swimlane:layoutSwimlane",
-  "layout-table:layoutTable",
   "layout-table:tableTexts",
   "layout-text:layoutBoxContent",
   "layout-text:lineWidth",

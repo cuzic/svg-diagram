@@ -219,7 +219,7 @@
               "A Gantt chart: tasks as bars on a calendar, grouped by sections, with milestones, progress and arrows from the tasks a task waits for. Dates are YYYY-MM-DD; give `today` to draw the line of today. With `actual: true`, each task's `actual` dates are drawn under its plan (plan and actual rows).",
               "A Venn diagram of two or three sets: what each has, and what they share. Overlaps are named by the names of their sets.",
               "A funnel: stages that narrow, such as visits to orders. With values, the widths follow them and the rate between stages can be written.",
-              "A table: columns with headings and rows of text or numbers, such as a comparison of options. A row can be an object with a tone to stand out.",
+              "A table: columns with headings and rows of text or numbers, such as a comparison of options. A row can be an object with a tone to stand out; a cell can be a status badge {badge, tone}.",
               "A customer journey map: the stages across the top, and rows (lanes) such as actions, touchpoints, feelings and issues. The lane with id 'emotion' holds a number from -2 (bad) to 2 (good) per stage and is drawn as a curve of feelings.",
               "A RACI chart: who is Responsible, Accountable, Consulted and Informed for each task. Each task has exactly one A and at least one R. A cell can hold several letters, such as A/R.",
               "A why-why analysis (5 whys): the problem at the top, each answer to \"why?\" below the one it explains, root causes in a double frame, and what is done about each. Each answer should be a fact, not a person.",
@@ -1723,7 +1723,7 @@
           },
           {
             "label": "table",
-            "description": "A table: columns with headings and rows of text or numbers, such as a comparison of options. A row can be an object with a tone to stand out.",
+            "description": "A table: columns with headings and rows of text or numbers, such as a comparison of options. A row can be an object with a tone to stand out; a cell can be a status badge {badge, tone}.",
             "body": {
               "type": "table",
               "title": "プランの比較",
@@ -6710,6 +6710,42 @@
                       "type": "number",
                       "minimum": -1000000000000,
                       "maximum": 1000000000000
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "badge": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 12,
+                          "description": "A short status, such as 承認済: drawn as a small rounded box of the tone.",
+                          "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                          "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                        },
+                        "tone": {
+                          "type": "string",
+                          "enum": [
+                            "plain",
+                            "accent",
+                            "new",
+                            "changed",
+                            "removed",
+                            "muted",
+                            "danger",
+                            "c1",
+                            "c2",
+                            "c3",
+                            "c4",
+                            "c5",
+                            "c6"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "badge"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A status badge, alone in its cell."
                     }
                   ]
                 },
@@ -6736,6 +6772,42 @@
                           "type": "number",
                           "minimum": -1000000000000,
                           "maximum": 1000000000000
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "badge": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 12,
+                              "description": "A short status, such as 承認済: drawn as a small rounded box of the tone.",
+                              "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                              "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                            },
+                            "tone": {
+                              "type": "string",
+                              "enum": [
+                                "plain",
+                                "accent",
+                                "new",
+                                "changed",
+                                "removed",
+                                "muted",
+                                "danger",
+                                "c1",
+                                "c2",
+                                "c3",
+                                "c4",
+                                "c5",
+                                "c6"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "badge"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A status badge, alone in its cell."
                         }
                       ]
                     },
@@ -6794,7 +6866,7 @@
         "rows"
       ],
       "additionalProperties": false,
-      "description": "A table: columns with headings and rows of text or numbers, such as a comparison of options. A row can be an object with a tone to stand out."
+      "description": "A table: columns with headings and rows of text or numbers, such as a comparison of options. A row can be an object with a tone to stand out; a cell can be a status badge {badge, tone}."
     },
     "part.journeyMap": {
       "type": "object",

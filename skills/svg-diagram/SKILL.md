@@ -67,7 +67,7 @@ Web ページに貼る図は、DSL の `diagram({width: 440, ...})` か JSON spe
 | `steps([{title, body, icon}], {numbered: true, highlight: 2})` | 日付のない順序だけの出来事。番号バッジと矢印つき。5〜6 項目で箱が狭いと、アイコンは自動で題の上に移る（`iconPosition`） |
 | `{owners: [{id, label, tone}]}` とノードの `by` | 担い手の色分け（「AI の作業」と「人の確認」など）。steps・flowchart・swimlane・sequence と JSON spec で使え、`legend: 'auto'` が担い手の名前で凡例に載せる |
 | `steps(items, {approvals: [{after: 2, label: '確認', by: 'human'}]})` | 矢印の上の承認の札（関所のアイコンと 16 字までの 1 行）。「ここで人が確かめる」所に。札の分だけ全部の間隔が広がり、入らないと要る幅を添えた誤り。JSON spec も同じ形（README「矢印の上の承認の札」） |
-| `table(columns, rows, {title})` / `cell(text, {mark})` | 見出し付き表（列の幅は `flex` 1〜12 の比）。`mark: 'ok' / 'mid' / 'ng' / 'best'` で ○△×◎ |
+| `table(columns, rows, {title})` / `cell(text, {mark})` | 見出し付き表（列の幅は `flex` 1〜12 の比）。`mark: 'ok' / 'mid' / 'ng' / 'best'` で ○△×◎。状態の札は `{badge: '承認済', tone: 'new'}`（箱のトーン、12 字まで、セルに札だけ） |
 | `banner({text, tone})` | 帯（章の見出しや結論の 1 行） |
 | `versus(left, right, {shared})` | 左右の対比。各側は `{title, children, tone, id}` |
 | `discussionMap(nodes, edges, {form})` | 会議の論点・案・賛否・決定のマップ。ノード `{id, kind, label, evidence}`（kind: issue / position / argument / decision / condition / question / action）、エッジ `{from, to, kind}`（responds_to / supports / objects_to / resolves / adopts / assigns / sub_issue_of / evidence）。採用した案は `adopts`、決める前の推す案は案のノードに `recommended: true`。既定はグラフ（余った幅は箱に配る。スライドでは `width` を書かずにデッキの探索に任せる）で、描けない幅・20 項目超はツリー（README「会議の論点・賛否マップ」） |

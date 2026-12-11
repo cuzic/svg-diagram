@@ -1,10 +1,11 @@
 import {textWidth} from './atoms.ts';
-import {CELL_MARKS} from './tokens.ts';
+import {BOX_TONES, CELL_MARKS} from './tokens.ts';
 import {must} from './must.ts';
 import type {TextRequest, WidthOf, Roles, WrapMode} from './types/core.ts';
-import type {TableBand, TableCell, TableColumn, ResolvedCell, LaidOutTable, LaidOutTableRow, LaidOutTableCell} from './types/sequence-table-swimlane.ts';
+import type {TableBadgeBox, TableBadgeCell, TableBand, TableCell, TableCellSpec, TableColumn, ResolvedCell, LaidOutTable, LaidOutTableRow, LaidOutTableCell} from './types/sequence-table-swimlane.ts';
 import type {BoxTone} from './types/text-bands.ts';
 import {lineH, wrap} from './seq-table-text.ts';
+import {BADGE_MAX_CHARS} from './table-badge.ts';
 
 export function tableTexts(band: TableBand, roles: Roles): TextRequest[] {
   const out: TextRequest[] = [];
@@ -22,14 +23,55 @@ export function tableTexts(band: TableBand, roles: Roles): TextRequest[] {
 export const TBL = {padX: 12, padY: 8, padYDense: 4, iconSize: 18, iconGap: 6};
 const CURVE_MIN = 30;
 
-// A cell is a string or {text, tone?, bold?, mono?}; column defaults apply underneath.
+/** A badge's box (ADR 0114): the room above and below its lines, and each side of its word (narrower when the column is narrow). */
+export const TABLE_BADGE = {padY: 3, padX: 10, minPadX: 6};
+
+/** A badge cell `{badge, tone?, align?, vAlign?}` (ADR 0114), checked: a short word alone in its cell, in a box tone. */
+function badgeCellOf(c: TableBadgeCell, col: TableColumn): ResolvedCell {
+  const word = c.badge;
+  if (typeof word !== 'string' || !word.trim()) throw new Error('table cell: a badge needs a word (badge: \'承認済\')');
+  if (/\n/.test(word)) throw new Error(`table cell: the badge "${word}" is one line (no line break)`);
+  if ([...word].length > BADGE_MAX_CHARS) throw new Error(`table cell: the badge "${word}" is longer than ${BADGE_MAX_CHARS} characters (a badge is a short status; write a sentence as the cell's text)`);
+  for (const k of ['text', 'mark', 'icon', 'iconTone', 'bold', 'mono'] as const) if ((c as unknown as Record<string, unknown>)[k] !== undefined) throw new Error(`table cell: the badge "${word}" is alone in its cell (no ${k})`);
+  const tone = c.tone ?? 'plain';
+  if (!(BOX_TONES as readonly string[]).includes(tone)) throw new Error(`table cell: the badge "${word}" has tone ${String(tone)} (use a box tone: ${BOX_TONES.join(', ')})`);
+  return {text: word, bold: true, mono: false, align: c.align ?? col.align ?? 'left', vAlign: c.vAlign, badge: {tone}};
+}
+
+// A cell is a string or {text, tone?, bold?, mono?}, or a badge {badge, tone?}; column defaults apply underneath.
 export function cellOf(cell: TableCell, col: TableColumn = {}): ResolvedCell {
-  const c = typeof cell === 'string' || typeof cell === 'number' ? {text: String(cell)} as Exclude<typeof cell, string | number> : {...cell};
+  if (typeof cell === 'object' && cell !== null && 'badge' in cell) return badgeCellOf(cell, col);
+  const c = typeof cell === 'string' || typeof cell === 'number' ? {text: String(cell)} as TableCellSpec : {...cell as TableCellSpec};
   const mark = c.mark ? CELL_MARKS[c.mark] : undefined;
   if (c.mark && !mark) throw new Error(`table cell: unknown mark "${c.mark}" (use ${Object.keys(CELL_MARKS).join(' | ')})`);
   const text = mark ? (c.text ? `${mark.glyph} ${c.text}` : mark.glyph) : c.text ?? '';
   const icon = c.icon !== undefined ? {name: c.icon, glyph: c.iconGlyph as NonNullable<typeof c.iconGlyph>, ...(c.iconTone ? {tone: c.iconTone} : {})} : undefined;
   return {text, tone: c.tone ?? mark?.tone, bold: c.bold ?? mark?.bold ?? col.bold ?? false, mono: c.mono ?? col.mono ?? false, align: c.align ?? col.align ?? 'left', vAlign: c.vAlign, ...(icon ? {icon} : {})};
+}
+
+/**
+ * A badge's box in its cell (ADR 0114), on the cell's alignment, and its word's lines: one line with 10px each side, or 6px in a narrow
+ * column; a word wider than that wraps inside a box as wide as the cell's inside (a word that cannot break, such as a Latin word, is cut
+ * between letters), so the box never leaves its cell. y is set with the row. Throws when the cell is too narrow for one letter.
+ */
+function badgeBox(word: string, tone: TableBadgeBox['tone'], align: ResolvedCell['align'], x: number, w: number, size: number, widthOf: WidthOf, mode: WrapMode): TableBadgeBox {
+  const inner = w - 2 * TBL.padX, tw = textWidth(widthOf, word, size, 700);
+  const pad = tw + 2 * TABLE_BADGE.padX <= inner ? TABLE_BADGE.padX : TABLE_BADGE.minPadX, room = inner - 2 * pad;
+  const width = (t: string) => textWidth(widthOf, t, size, 700);
+  if ([...word].some(ch => width(ch) > room)) throw new Error(`table(): the badge "${word}" does not fit its column even one letter a line (${Math.floor(inner)}px inside): widen the column (flex)`);
+  const lines = tw <= room ? [word] : wrap(word, size, 700, 'sans', room, widthOf, mode).flatMap(l => width(l) <= room ? [l] : cutToFit(l, room, width));
+  const bw = lines.length === 1 ? Math.ceil(tw + 2 * pad) : inner;
+  const bx = align === 'center' ? x + (w - bw) / 2 : align === 'right' ? x + w - TBL.padX - bw : x + TBL.padX;
+  // the box's height on the 4px grid, as the figure's other shapes (28 for one line of 14px text)
+  return {x: bx, y: 0, w: bw, h: Math.ceil((lines.length * lineH(size) + 2 * TABLE_BADGE.padY) / 4) * 4, tone, lines, size};
+}
+
+/** A line cut between letters into pieces no wider than `room` (each letter fits: badgeBox checks). */
+function cutToFit(line: string, room: number, width: (t: string) => number): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (const ch of line) { if (cur && width(cur + ch) > room) { out.push(cur); cur = ''; } cur += ch; }
+  return cur ? [...out, cur] : out;
 }
 
 export function layoutTable(band: TableBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, mode: WrapMode): LaidOutTable {
@@ -56,20 +98,29 @@ export function layoutTable(band: TableBand, x: number, y: number, w: number, wi
       const c: ResolvedCell = header ? {text: (cell as TableColumn).label ?? '', bold: true, mono: false, align: (cell as TableColumn).align ?? 'left'} : cellOf(cell as TableCell, cols[i]);
       if (band.rowHeader && !header && i === 0) c.bold = true;
       const size = roles.body;
+      const {badge: tone, ...rc} = c;
+      if (tone) return {...rc, lines: [], x: must(colX[i]), w: must(colW[i]), top: 0, badge: badgeBox(c.text, tone.tone, c.align, must(colX[i]), must(colW[i]), size, widthOf, mode)};
       const lines = c.text === '' ? [] : wrap(c.text, size, c.bold ? 700 : 400, c.mono ? 'mono' : 'sans', must(colW[i]) - 2 * TBL.padX - (c.icon ? TBL.iconSize + TBL.iconGap : 0), widthOf, mode);
       // an icon beside centred / right-aligned text sits just before its first line (left-aligned: at the cell's left edge)
       const lineW = c.icon && lines.length && c.align !== 'left' ? textWidth(widthOf, must(lines[0]), size, c.bold ? 700 : 400, c.mono ? 'mono' : 'sans') : undefined;
-      return {...c, lines, x: must(colX[i]), w: must(colW[i]), top: 0, ...(lineW !== undefined ? {lineW} : {})};
+      return {...rc, lines, x: must(colX[i]), w: must(colW[i]), top: 0, ...(lineW !== undefined ? {lineW} : {})};
     });
-    const nLines = Math.max(1, ...placed.map(c => c.lines.length));
-    const need = nLines * lineH(roles.body) + 2 * padY;
+    // a badge's lines count as the cell's lines; a row with a badge keeps the room the badge's box takes above and below its lines (ADR 0114)
+    const linesOf = (c: LaidOutTableCell): number => c.badge ? c.badge.lines.length : c.lines.length;
+    const nLines = Math.max(1, ...placed.map(linesOf));
+    const lift = Math.max(0, ...placed.map(c => c.badge ? (c.badge.h - c.badge.lines.length * lineH(roles.body)) / 2 : 0));
+    const need = nLines * lineH(roles.body) + 2 * lift + 2 * padY;
     const fixed = rowH ?? (header ? band.headerH : undefined) ?? band.cellH;
     if (fixed !== undefined && fixed < need) throw new Error(`table(): ${rowH !== undefined ? 'h' : header && band.headerH !== undefined ? 'headerH' : 'cellH'} ${fixed} is too small for a row that needs ${Math.ceil(need)}px (${nLines} line(s) of ${roles.body}px text). Raise it or shorten the text`);
     // a rowCurve row grows so its curve (at least CURVE_MIN tall) fits under the tallest data value
-    const dataLines = Math.max(0, ...placed.slice(1).map(c => c.lines.length));
-    const h = Math.max(fixed ?? need, curve ? padY + dataLines * lineH(roles.body) + 8 + CURVE_MIN + 10 : 0);
+    const dataLines = Math.max(0, ...placed.slice(1).map(linesOf));
+    const h = Math.max(fixed ?? need, curve ? padY + lift + dataLines * lineH(roles.body) + 8 + CURVE_MIN + 10 : 0);
     // fixed-height rows centre their text; content-height rows keep it top-aligned (the output before cellH existed)
-    for (const c of placed) c.top = fixed === undefined || c.vAlign === 'top' ? cy + padY : cy + (h - c.lines.length * lineH(roles.body)) / 2;
+    for (const c of placed) {
+      c.top = fixed === undefined || c.vAlign === 'top' ? cy + padY + lift : cy + (h - linesOf(c) * lineH(roles.body)) / 2;
+      // the badge's lines sit where a cell's text lines sit (the same baselines as the row's text), its box around them
+      if (c.badge) c.badge = {...c.badge, y: c.top - (c.badge.h - c.badge.lines.length * lineH(roles.body)) / 2};
+    }
     const row: LaidOutTableRow = {y: cy, h, cells: placed, header, tone};
     cy += h;
     return row;
@@ -87,7 +138,7 @@ export function layoutTable(band: TableBand, x: number, y: number, w: number, wi
     if (!row) throw new Error(`table(): rowCurve row ${band.rowCurve.row} does not exist`);
     if (band.rowCurve.values.length !== cols.length - 1) throw new Error(`table(): rowCurve has ${band.rowCurve.values.length} values for ${cols.length - 1} data columns`);
     // below the data cells' own text (a wrapped value would otherwise run into the curve)
-    const textBottom = Math.max(row.y, ...row.cells.slice(1).map(c => c.top + c.lines.length * lineH(roles.body)));
+    const textBottom = Math.max(row.y, ...row.cells.slice(1).map(c => c.top + (c.badge ? c.badge.lines.length : c.lines.length) * lineH(roles.body)));
     const top = Math.max(row.y + row.h * 0.5, textBottom + 8), bottom = row.y + row.h - 10;
     const span = band.rowCurve.max - band.rowCurve.min;
     const yOf = (v: number) => bottom - (v - must(band.rowCurve).min) / span * (bottom - top);

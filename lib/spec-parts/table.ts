@@ -1,16 +1,19 @@
 import {BOX_TONE, CELL, items, list, object, text, withoutType} from '../spec-kit.ts';
-import type {PartDef, Json} from '../spec-kit.ts';
+import {BADGE_MAX_CHARS} from '../table-badge.ts';
+import type {PartDef, Json, JsonSchema} from '../spec-kit.ts';
 
 export function defineTablePart<Result>(builder: (columns: never, rows: never, opts: never) => Result): PartDef<Result> {
+  // a table cell: text, a number, or a status badge in a box tone (ADR 0114); journeyMap's cells stay CELL
+  const TABLE_CELL: JsonSchema = {oneOf: [...(CELL.oneOf as readonly JsonSchema[]), {...object({badge: text('A short status, such as 承認済: drawn as a small rounded box of the tone.', BADGE_MAX_CHARS), tone: BOX_TONE}, ['badge']), description: 'A status badge, alone in its cell.'}]};
   return {
     type: 'table',
-    description: 'A table: columns with headings and rows of text or numbers, such as a comparison of options. A row can be an object with a tone to stand out.',
+    description: 'A table: columns with headings and rows of text or numbers, such as a comparison of options. A row can be an object with a tone to stand out; a cell can be a status badge {badge, tone}.',
     schema: object({
       type: {const: 'table'},
       columns: list(object({label: text('The heading.', 30), flex: {type: 'integer', minimum: 1, maximum: 12, description: 'The share of the width (1 to 12; default 1).'}}, ['label']), 8, 1),
       rows: list({oneOf: [
-        {type: 'array', items: CELL, minItems: 1, maxItems: 8, description: 'The cells, one per column.'},
-        object({cells: {type: 'array', items: CELL, minItems: 1, maxItems: 8}, tone: BOX_TONE}, ['cells']),
+        {type: 'array', items: TABLE_CELL, minItems: 1, maxItems: 8, description: 'The cells, one per column.'},
+        object({cells: {type: 'array', items: TABLE_CELL, minItems: 1, maxItems: 8}, tone: BOX_TONE}, ['cells']),
       ]}, 30, 1),
       title: text('A title bar over the table.', 40),
       rowHeader: {type: 'boolean', description: 'true: the first column is a heading for its row.'},
@@ -22,6 +25,9 @@ export function defineTablePart<Result>(builder: (columns: never, rows: never, o
       (part['rows'] as unknown[]).forEach((r, i) => {
         const cells = Array.isArray(r) ? r : (r as Json)['cells'];
         if (Array.isArray(cells) && cells.length !== n) issues.push({path: `${at}.rows[${i}]`, message: `has ${cells.length} cells; the table has ${n} columns`});
+        // a row heading is not a status (ADR 0114)
+        const first: unknown = Array.isArray(cells) ? cells[0] : undefined;
+        if (part['rowHeader'] === true && typeof first === 'object' && first !== null && 'badge' in first) issues.push({path: `${at}.rows[${i}]${Array.isArray(r) ? '' : '.cells'}[0]`, message: 'is a badge in the row-heading column (rowHeader: true): put the badge in another column'});
       });
     },
     build(part) {
