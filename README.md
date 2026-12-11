@@ -1267,6 +1267,22 @@ diagram({theme: 'blue', legend: 'auto'}).add(
 - `sequence` では参加者（`actors` の要素）に `by` を書く。`swimlane` は `cols: 'auto'` でも列を書いた形でも使える。
 - JSON spec でも同じ形で書ける（`"owners": [...]` と、ノードの `"by"`）。`by` が担い手に無い・担い手が無い・色が重なる・図の中で同じ id の中身が違う、はどれも位置付きの誤りになる。
 
+### 矢印の上の承認の札（`approvals`）
+
+「ここで人が確かめる」所を、項目の間の矢印の上に置く札で示す（ADR 0096 D4）。札は関所のアイコン（同梱の `gate`）と 1 行の短い文字（16 字まで）。今は `steps` で使える（flowchart・swimlane・sequence は後の段で足す）。
+
+```ts
+const owners = [{id: 'ai', label: 'AI・機械の作業', tone: 'muted'}, {id: 'human', label: '人の判断', tone: 'accent'}] as const;
+steps([{title: 'AI が下書き', by: 'ai'}, {title: '機械が照合', by: 'ai'}, {title: '人が判断', by: 'human'}, {title: '清書', by: 'ai'}, {title: '送付', by: 'human'}],
+  {numbered: true, owners, approvals: [{after: 2, label: '確認', by: 'human'}]});
+```
+
+- `after` は札を置く矢印の手前の項目の番号（1 から）。1 本の矢印に札は 1 つ。`arrows: false` の `steps` には置けない。`loopBack` の線には付かない。
+- 色は札の `tone`、無ければ `by` の担い手の `tone`、どちらも無ければ `changed`。`by` は `owners` に無い id だと誤り（`owners` が無いときも）。札だけが使う担い手も `legend: 'auto'` の凡例に載る。`icon` は TS では入れたアイコンの名前も使え（同じ名前ならプロジェクトのものが勝つ）、JSON spec では同梱のアイコンだけ。
+- 札の分だけ、**すべての**項目の間隔をいちばん広い札に合わせて広げる（札の前に線、後ろに線と矢じりが見える幅）。広げると項目の幅が 80px を下回るときは、要る幅を添えた誤りになる。文字を短くする、項目を減らす、図を広くする（スライドなら `canvas`）のどれかで直す。940px の文書の図に 5 項目なら、2〜3 字の札が目安。
+- PowerPoint では、札は矢印の上に重ねた角丸の図形（文字入り）とアイコンの自由図形のグループになる。
+- JSON spec でも同じ形で書ける（`"approvals": [{"after": 2, "label": "確認", "by": "human"}]`）。`after` が最後の矢印より後ろ・同じ矢印に 2 つ・`by` が担い手に無い、は位置付きの誤りになる。例は `examples/approval-steps.ts`。
+
 ### 注釈のコネクタ（`bracket` / `callout`）
 
 - `bracket(a.left, b.right, {label, side: 'below' | 'above'})` は、2 つの箱（行の列でも可）の下（`above` なら上）に、左の端点の x から右の端点の x まで括弧を引き、ラベルを括弧の外に書く。下に付けるときは、括弧とラベルの分の高さを空ける。`connect(arrow: 'none', line: 'dotted')` を 2 本引く代わり。

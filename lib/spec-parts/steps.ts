@@ -2,6 +2,7 @@ import {BOX_TONE, LINE, count, items, list, object, oneOf, text, withoutType} fr
 import type {PartDef} from '../spec-kit.ts';
 import {iconField, withIconGlyphs} from '../spec-icon.ts';
 import {byField, checkOwners, checkOwnersAcross, ownersField} from '../spec-owners.ts';
+import {approvalProps} from '../spec-approval.ts';
 
 export function defineStepsPart<Result>(builder: (items: never, opts: never) => Result): PartDef<Result> {
   return {
@@ -14,13 +15,20 @@ export function defineStepsPart<Result>(builder: (items: never, opts: never) => 
       numbered: {type: 'boolean', description: 'true: number the steps 1, 2, 3.'},
       highlight: count('The step to emphasise, from 1.', 6),
       highlightTone: oneOf('danger', 'accent'),
+      approvals: {...list(object({after: count('The step the arrow leaves, from 1: the chip sits on the arrow to the next step.', 5), ...approvalProps()}, ['after', 'label']), 5), description: 'Approval chips ("a person checks here", ADR 0096 D4): a gate icon and one short line on the arrow after a step. Every gap of the row widens to the widest chip.'},
       loopBack: list(object({from: count('The later step the arrow leaves, from 1.', 6), to: count('The earlier step it returns to, from 1.', 6), label: text('The text on the arrow.', 20), line: LINE}, ['from', 'to']), 3),
     }, ['type', 'items']),
     example: {type: 'steps', numbered: true, items: [{title: '申請'}, {title: '審査'}, {title: '承認'}, {title: '実行'}], loopBack: [{from: 3, to: 1, label: '差し戻し'}]},
     acrossParts: checkOwnersAcross,
     check(part, at, issues) {
       const n = items(part, 'items').length;
-      checkOwners(part, at, issues, items(part, 'items').map((it, i) => ({by: it['by'], path: `${at}.items[${i}].by`})));
+      checkOwners(part, at, issues, [...items(part, 'items').map((it, i) => ({by: it['by'], path: `${at}.items[${i}].by`})), ...items(part, 'approvals').map((a, i) => ({by: a['by'], path: `${at}.approvals[${i}].by`}))]);
+      const after = new Set<unknown>();
+      items(part, 'approvals').forEach((a, i) => {
+        if (typeof a['after'] === 'number' && a['after'] >= n) issues.push({path: `${at}.approvals[${i}].after`, message: `is step ${a['after']}, but the last arrow leaves step ${n - 1} (there are ${n} steps)`});
+        if (after.has(a['after'])) issues.push({path: `${at}.approvals[${i}].after`, message: `the arrow after step ${String(a['after'])} already has an approval (one chip per arrow)`});
+        after.add(a['after']);
+      });
       if (typeof part['highlight'] === 'number' && part['highlight'] > n) issues.push({path: `${at}.highlight`, message: `is step ${part['highlight']}, but there are ${n} steps`});
       items(part, 'loopBack').forEach((l, i) => {
         for (const k of ['from', 'to']) if ((l[k] as number) > n) issues.push({path: `${at}.loopBack[${i}].${k}`, message: `is step ${String(l[k])}, but there are ${n} steps`});
@@ -28,8 +36,8 @@ export function defineStepsPart<Result>(builder: (items: never, opts: never) => 
       });
     },
     build(part) {
-      const {items: list, ...opts} = withoutType(part);
-      return builder(withIconGlyphs(list) as never, opts as never);
+      const {items: list, approvals, ...opts} = withoutType(part);
+      return builder(withIconGlyphs(list) as never, {...opts, ...(approvals === undefined ? {} : {approvals: withIconGlyphs(approvals)})} as never);
     },
     en: {stepWord: 'Step'},
   };

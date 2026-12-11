@@ -182,3 +182,35 @@ MCP のサーバーは別のリポジトリ(Cloudflare Worker)にあり、core �
 - **D4**: 札がほかの要素と重ならないこと(各部品のラベルの検査)、`label` と `approval` の同時指定の誤り、sequence の `label` の省略、swimlane の入らないときの誤り、steps のすべての間隔が広がることと、入らないときの誤り、`by` の未知の id の誤り、担い手の凡例(`legend: false`、同じ tone の `tone:*` を載せない、部品をまたいだ食い違いの誤り)、`tone` が勝つこと、同じ tone の誤り、暗い表示、各部品の PPTX。
 - 生成した schema(`schema/spec.schema.json`・`schema/deck.schema.json`)を作り直し、ずれがないこと。
 - バンドルの予算(`scripts/check-package-bundles.ts`)を超えないこと(超えるならオーナーの承認)。
+
+## U3 の続き: 承認の札 `approval` の実装(steps)
+
+`owners` と `by` は先に入った(#599)。承認の札は部品ごとに置き方が大きく違うので、D4 の 4 つの部品を分けて入れる。この段は **steps の `approvals`** と、4 つの部品が使う札の共通の部分だけ。flowchart の `edges[i].approval`、swimlane の `flows[i].approval`、sequence のメッセージの `approval` は、この共通の部分を使って後の段で足す(D4 の決定は変えない)。
+
+### 実装のメモ
+
+- **共通の部分**: `lib/approval.ts`(検査・札の大きさ・色の決め方)、`lib/emit-approval.ts`(SVG)、`lib/pptx/approval.ts`(PPTX)、`lib/spec-approval.ts`(spec の schema の `label`・`icon`・`by`・`tone`)。後の 3 つの部品はこれを使う。
+  - 札は、角丸の四角(tone の塗り・枠・破線。箱と同じ `resolveBoxStyle`)、左にアイコン、右に太字の 1 行。文字の大きさは注記(`roles.note`)、アイコンは注記の 1.15 倍(16px 以上)。大きさは 4px の格子に合わせる。
+  - 札の色は `tone` → `by` の担い手の tone → `changed`。`tone` は箱の tone(solid を除く。`plain` と `c1`〜`c6` も使える)。
+  - 既定のアイコン `gate` は、`lib/icon-gate.ts` に分けて持つ(`lib/icons-bundled.ts` もここから読む)。札のある図が、ほかの 13 個の同梱のアイコンを運ばないため(ブラウザのバンドルで約 1.6 KB)。TS では `icon` に入れたアイコンの名前も書け、プロジェクトのものが勝つ(D2 と同じ)。spec では同梱のアイコンだけ(`iconField`)。
+  - `label` の 1 行は、spec では文字の検査(制御文字の誤り)が、TS では `approvalChip` が見る。
+- **steps**: `approvals: [{after, label, icon, by, tone}]`。行(`RowBand`)に札を持たせ、`layoutRow` が置く。
+  - 間隔: `approvalGap` が、いちばん広い札の幅に、札の前の線 12px と後ろの線と矢じり 24px(矢じりは 17.5px)を足した幅を、行のすべての間隔にする。D4 の `gapForLabels` と同じ形だが、矢印のラベルの前段(`prepareConnectorGaps`)は通らず、`layoutRow` の中で計算する(行の幅が決まってから分かることだけで決まるため)。
+  - 入らないとき: 項目が 80px(D4 の `MIN_CHILD_W`)を下回るなら、要る行の幅を添えた誤りにする。spec では `parts[i]` の誤りになる。
+  - 札は、その矢印の線の見える所(前の 12px と後ろの 24px を除いた所)の真ん中、行の高さの真ん中に置く。矢印の上に重ねて描く(SVG も PPTX も矢印の後)。
+  - 札だけが色を取る担い手(箱はその担い手を使わない)も、`owners` に入れて凡例に載せる。札の `tone` が自分の色なら載せない(箱の `tone` が勝つときと同じ)。
+  - 誤り: `after` が 1〜(項目の数 − 1) の外、同じ矢印に 2 つ、`arrows: false`、`by` が担い手に無い(担い手が無いときも)、`label` が空・17 字以上・改行入り、`tone` が箱の tone でない。
+  - `reveal` の段では、札は前後の両方の項目が出てから出る(矢印と同じ)。暗くした行(`dim`)では、札も muted で描く。
+  - 内容の一覧(`inventory`)には、札を矢印のラベル(`text`)として入れる。
+- **PPTX**: 札は、文字を持つ角丸の四角とアイコンの自由図形をグループにし、行の矢印の後ろに置く(矢印の上に重なる)。アイコンが図形にできない(プロジェクトのアイコンに円などがある)ときは、箱のアイコンと同じく、その行を絵にする。
+- **例**: `examples/approval-steps.ts`(見積書の下書きから送付までの 5 つの手順。「機械が照合」の後に人の確認の札)。940px の文書の図に 5 項目では、2〜3 字の札が目安になる(4 字の「人が確認」は 912px 要り、900px の行に入らない)。
+- **予算**: 札の描き方・置き方・検査が、行(`row`)と steps を使うバンドルに入る(`./browser` で約 4.2 KB、`Steps` で約 3.9 KB)。超えた予算だけを測定値 +300 に上げた(`scripts/check-package-bundles.ts`・`bundle-budget.json`。「ADR 0096、要オーナー承認」)。
+
+### レビューで直したこと(steps の承認の札)
+
+実装の差分を Opus に見てもらい、確かめられた指摘を直した。札を使わない図のバイト列が変わらないことも、レビューで確かめた(`steps` / `row` を使う 31 の例)。
+
+- **`fill: true` のスライドで、1 倍なら入る札が誤りになった**: 文字の倍率を探す `findFillScale` は、数式の「幅に入らない」誤りだけを「この倍率は大きすぎる」と受け取り、ほかの誤りは投げ直していた。札が入らない誤りを、新しい `TooWideError`(`lib/too-wide.ts`)にし、倍率の探索がそれも「大きすぎる」と受け取るようにした。
+- **担い手 `owners` の形の誤りより先に札を見て、`TypeError` になった**: `owners` を確かめてから札を見る順にした。
+- **スポットライトで暗くした 2 つの手順の間の札が、自分の色のままだった**: 前後の手順の両方が暗いときは、札も暗く(muted で)描く(SVG と PPTX)。片方が明るい札はそのまま。
+- **検査が札を見ていなかった**: 札の文字の大きさを `textSizes` に、札の矩形を検査の矩形(`verify.rects`)に入れた。札に文字の大きさ(`size`)を持たせ、内容の一覧(`inventory`)の文字の大きさも、高さから逆算せずにそれを使う。
