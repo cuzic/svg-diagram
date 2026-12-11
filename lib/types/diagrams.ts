@@ -188,6 +188,8 @@ export interface StatesBand extends Omit<StatesOpts, 'focus'> {
   arrange?: 'ladder';
   /** Internal: decisionLadder({numbered}). */
   numbered?: true;
+  /** Internal (discussionMap, ADR 0115 D3): the outer width of these nodes (the text wraps to it; wider when the text cannot), so a column of the graph takes the figure's spare width. */
+  nodeW?: Readonly<Record<string, number>>;
   states: StateItem[];
   transitions: Transition[];
 }

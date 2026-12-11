@@ -14,6 +14,8 @@ export interface DiscussionNode {
   kind: DiscussionNodeKind;
   label: string;
   evidence?: readonly DiscussionEvidence[];
+  /** A position only (ADR 0115): the proposer's preferred option, before anything is decided. Drawn with an accent outline and 「推す案」 on its second line; a decision's `adopts` still says what was taken. */
+  recommended?: boolean;
 }
 
 /**

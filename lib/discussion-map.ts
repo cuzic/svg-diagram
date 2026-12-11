@@ -82,6 +82,8 @@ export function discussionModel(nodes: readonly DiscussionNode[], edges: readonl
       if (!ref || !nonEmpty(ref.id)) throw new Error(`${WHO}: node "${node.id}": every evidence needs an id`);
       if (ref.label !== undefined && typeof ref.label !== 'string') throw new Error(`${WHO}: node "${node.id}": evidence "${ref.id}" has a label that is not a string`);
     }
+    if (node.recommended !== undefined && typeof node.recommended !== 'boolean') throw new Error(`${WHO}: node "${node.id}": recommended must be true or false`);
+    if (node.recommended === true && node.kind !== 'position') throw new Error(`${WHO}: node "${node.id}" is ${article(node.kind)}: recommended marks a position (the option the proposer prefers)`);
     byId.set(node.id, node);
     evidence.set(node.id, (node.evidence ?? []).map(reference));
   }
@@ -228,6 +230,7 @@ function subOf(model: DiscussionModel, node: DiscussionNode, via: DiscussionLink
     else if (form === 'tree' && others.length) text += `（${others.map(l => l.parent).join('・')} と共通）`;
     if (node.kind === 'position' && model.adopted.has(node.id)) text += ' ・ 採用';
     if (node.kind === 'position' && model.passed.has(node.id)) text += ' ・ 見送り';
+    if (node.kind === 'position' && node.recommended === true) text += ' ・ 推す案'; // after the outcome: what was decided reads first (ADR 0115 D1)
   }
   const refs = model.evidence.get(node.id) ?? [];
   if (refs.length) text += `\n参照 ${refs.join('、')}`;
@@ -239,7 +242,8 @@ function toneOf(model: DiscussionModel, node: DiscussionNode, via: DiscussionLin
     case 'issue': return 'solid';
     case 'decision': return 'solid';
     case 'question': return 'muted';
-    case 'position': return model.adopted.has(node.id) ? 'accent' : model.passed.has(node.id) ? 'muted' : undefined;
+    // the outcome wins the look; a recommended position still open is outlined in the accent colour ('changed': page fill, accent outline, ADR 0115 D1)
+    case 'position': return model.adopted.has(node.id) ? 'accent' : model.passed.has(node.id) ? 'muted' : node.recommended === true ? 'changed' : undefined;
     case 'argument': {
       const links = via ? [via] : parentsOf(model, node.id);
       return links.length > 0 && links.every(l => l.kind === 'objects_to') ? 'danger' : undefined;
@@ -322,4 +326,44 @@ export function discussionForms(form: DiscussionForm | undefined, count: number)
   if (form === 'graph') return ['graph'];
   if (form === 'tree' || count > GRAPH_MAX_NODES) return ['tree'];
   return ['graph', 'tree'];
+}
+
+/** The widest a box of the graph grows to when the figure has spare width (ADR 0115 D3): past it the spare is left on the right. */
+export const GRAPH_MAX_BOX_W = 360;
+
+/**
+ * The columns of a graph laid out left to right (ADR 0115 D3): the boxes whose spans across overlap (a layer's boxes share its centre; layers are
+ * apart by the gap between them), left to right, each as the ids of its boxes.
+ */
+export function graphColumns(boxes: readonly {id: string; x: number; w: number}[]): string[][] {
+  const sorted = [...boxes].sort((a, b) => a.x - b.x);
+  const out: {right: number; ids: string[]}[] = [];
+  for (const b of sorted) {
+    const last = out.at(-1);
+    if (last && b.x < last.right) { last.ids.push(b.id); last.right = Math.max(last.right, b.x + b.w); }
+    else out.push({right: b.x + b.w, ids: [b.id]});
+  }
+  return out.map(c => c.ids);
+}
+
+/**
+ * The columns' widths with `spare` shared out (ADR 0115 D3), in proportion to `weights` (the height of each column's boxes stacked: the column that
+ * stacks highest sets the figure's height, and wider boxes there save the most). No column grows past its cap in `caps` (the width its text needs on
+ * one line, at most GRAPH_MAX_BOX_W): what a capped column cannot take goes to the others, and what none can take is left. A column already as wide
+ * as its cap keeps its width. Whole pixels, rounded down.
+ */
+export function spreadColumns(widths: readonly number[], weights: readonly number[], spare: number, caps: readonly number[]): number[] {
+  const out = [...widths];
+  const capOf = (i: number): number => caps[i] ?? 0;
+  let left = Math.max(0, spare);
+  for (;;) {
+    const open = out.map((w, i) => ({w, i, k: Math.max(0, weights[i] ?? 0)})).filter(c => c.w < capOf(c.i) && c.k > 0);
+    const total = open.reduce((sum, c) => sum + c.k, 0);
+    if (!open.length || left < 1 || total <= 0) break;
+    let given = 0;
+    for (const c of open) { const add = Math.min(left * c.k / total, capOf(c.i) - c.w); out[c.i] = c.w + add; given += add; }
+    left -= given;
+    if (given < 1e-6) break;
+  }
+  return out.map(Math.floor);
 }

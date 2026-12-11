@@ -138,13 +138,15 @@ Node と Chromium だけの環境(ChatGPT の Code Interpreter など)では、`
 
 ## 会議の論点・賛否マップ（`discussionMap`）
 
-`discussionMap(nodes, edges, {form})` は、会議で出た論点・案・理由・決定を 1 つの帯にして返す（`diagram().add()` に渡す。`svg-diagram/browser` からも使える）。ノードは `{id, kind, label, evidence?: [{id, label?}]}`、エッジは `{from, to, kind}`。
+`discussionMap(nodes, edges, {form})` は、会議で出た論点・案・理由・決定を 1 つの帯にして返す（`diagram().add()` に渡す。`svg-diagram/browser` からも使える）。ノードは `{id, kind, label, evidence?: [{id, label?}], recommended?}`、エッジは `{from, to, kind}`。
 
 - ノードの `kind`: `issue`（論点）、`position`（案）、`argument`（理由）、`decision`（決定）、`condition`（条件）、`question`（未解決の問い）、`action`（対応）。
 - エッジの `kind` は、参照する側から書く: `responds_to`（案 → 論点・問い、問い・応答・条件 → 対象、対応 → 決定）、`supports` / `objects_to`（理由 → 案・理由・決定・条件・対応）、`resolves`（決定 → 論点・問い）、`adopts`（決定 → 案。**採用した案**）、`assigns`（決定 → 対応）、`sub_issue_of`（下位の論点 → 論点）、`evidence`（ノード → 発話の ID。`label` は任意）。同じ 2 つのノードの間の線は 1 本（重ねて書いたものは最初の 1 本）。組み合わせの誤り・知らない ID・循環・どの論点にもつながらないノード・同じ相手への賛成と異議の両方は、どのエッジかを書いて止まる。
 - **採用**: `adopts` で指した案が「採用」（強調色）になり、同じ論点への他の案は「見送り」（薄い色）になる。`adopts` が無ければ、どの案にも印を付けない。
+- **推す案**（ADR 0115）: 案のノードに `recommended: true` を書くと、決める前の「提案する側が推す案」として、強調色の枠（地は白）と 2 行目の `案 P2 ・ 推す案` で描く。案以外のノードには書けない。決定が見た目を決め、推す案は言葉で残る: 採用されたら `案 P2 ・ 採用 ・ 推す案`（採用の色）、別の案が採用されたら `案 P2 ・ 見送り ・ 推す案`（見送りの色）。ツリーでも同じ。
 - 既定（`form: 'auto'`）は**グラフ**: flowchart を左から右へ、読む順（論点 → 案 → 理由 → 反論・問い、案 → 決定 → 条件・対応）に描く。箱の 2 行目に種類を記号と言葉で書く（`論点 I1`、`案 P1 ・ 採用`、`＋ 賛成 R1（P1・P2 共通）`、`− 懸念 R2`、`− 反論 R3（R1 へ）`、`＋ 賛成 R4 ・ 反論なし`、`？ 未解決の問い Q1`、`■ 決定 D1`、`◇ 条件 C1`、`→ 対応 A1`）。複数の案に共通する理由は 1 つの箱（ある案に賛成で別の案に懸念なら `理由 R1（P1 に賛成・P2 に懸念）`）。発話参照は 2 行目の下に文字で書く（開く操作は呼び出し側）。
 - グラフが描けないときは**ツリー**（mindmap）に替わる: 配置で flowchart が止まる（幅に収まらない、矢印が箱を通る）とき、またはノードが 20 個を超えるとき。内容の幅（図の幅から左右の余白を引いた幅）が 720px 以上なら枝を右へ、狭い図や右へ収まらない図は字下げの一覧にする。ツリーでは、共通の理由をそれぞれの枝に下の反論・問いごと繰り返し（`（P2 と共通）`）、決定は採用した案の下に置く。
+- **グラフは図の幅を使う**（ADR 0115）: グラフの箱は、まず 200px（収まらなければ 170・140px）までで折り返して置き、図に余った幅があれば、それを列に配って箱を広げ、論点を左端に置き直す（列の箱は同じ幅。箱を高く積んだ列ほど多く配る。箱は 360px まで）。広げると折り返しが減り、図が低くなる。デッキのスライドに置く図は、`diagram({width})` を書かずにデッキの幅の探索（ADR 0106）に任せると、広い幅で描かれて文字が縮みにくい（`width: 940` を書くと、図の中の余りしか使えない）。
 - `form: 'graph'` はグラフだけ（描けなければ flowchart の誤りで止まる）、`form: 'tree'` はツリーだけ。
 - 形は、図が実際に置かれる幅で配置のときに決まる（グラフを試しに置いて、描けなければ取り消してツリーを置く）。そのため `contentWidth` は要らない（渡しても検査するだけ）。限界: グラフの検査は、配置が止まるか、flowchart 自身の検査（矢印が箱を通る、ラベルが箱に重なる）に当たるかだけを見る。読みにくさ（線の長さ、折り返しの多さ）は判定しない。図全体の `id` を持たないので、`diagram({spotlight})` でノードを指すことはできない（ノードの ID への `connect()` はできる）。
 
@@ -163,7 +165,7 @@ diagram({theme: 'blue', title: '論点・賛否マップ'}).add(discussionMap(
 ));
 ```
 
-例は [examples/discussion-map.ts](examples/discussion-map.ts)（11 項目のグラフ）、[examples/discussion-map-narrow.ts](examples/discussion-map-narrow.ts)（同じ入力を 420px で描くとツリー）、[examples/discussion-map-large.ts](examples/discussion-map-large.ts)（25 項目のツリー）。設計は ADR 0107。
+例は [examples/discussion-map.ts](examples/discussion-map.ts)（11 項目のグラフ）、[examples/discussion-map-narrow.ts](examples/discussion-map-narrow.ts)（同じ入力を 420px で描くとツリー）、[examples/discussion-map-large.ts](examples/discussion-map-large.ts)（25 項目のツリー）、[examples/discussion-map-recommended.ts](examples/discussion-map-recommended.ts)（決める前の 9 項目。推す案と、幅を使うグラフ）。設計は ADR 0107・0115。
 
 ## Web ページで使う(`svg-diagram/browser`)
 

@@ -70,7 +70,7 @@ Web ページに貼る図は、DSL の `diagram({width: 440, ...})` か JSON spe
 | `table(columns, rows, {title})` / `cell(text, {mark})` | 見出し付き表（列の幅は `flex` 1〜12 の比）。`mark: 'ok' / 'mid' / 'ng' / 'best'` で ○△×◎ |
 | `banner({text, tone})` | 帯（章の見出しや結論の 1 行） |
 | `versus(left, right, {shared})` | 左右の対比。各側は `{title, children, tone, id}` |
-| `discussionMap(nodes, edges, {form})` | 会議の論点・案・賛否・決定のマップ。ノード `{id, kind, label, evidence}`（kind: issue / position / argument / decision / condition / question / action）、エッジ `{from, to, kind}`（responds_to / supports / objects_to / resolves / adopts / assigns / sub_issue_of / evidence）。採用した案は `adopts`。既定はグラフで、描けない幅・20 項目超はツリー（README「会議の論点・賛否マップ」） |
+| `discussionMap(nodes, edges, {form})` | 会議の論点・案・賛否・決定のマップ。ノード `{id, kind, label, evidence}`（kind: issue / position / argument / decision / condition / question / action）、エッジ `{from, to, kind}`（responds_to / supports / objects_to / resolves / adopts / assigns / sub_issue_of / evidence）。採用した案は `adopts`、決める前の推す案は案のノードに `recommended: true`。既定はグラフ（余った幅は箱に配る。スライドでは `width` を書かずにデッキの探索に任せる）で、描けない幅・20 項目超はツリー（README「会議の論点・賛否マップ」） |
 | `stat(value, label, {source, confidence})` | 大きな数字。数字の出典は `source` / `confidence`。タイルの色分けは `tone: 'c1'`〜`'c6'` |
 | `spacer(h)` | 縦の余白 |
 | `chevron(steps, {rows, perRow})` | 横の矢羽根が多いとき（16:9 のスライドに 7 つ以上など）の折り返し。`rows: 2`（段数）か `perRow: 4`（1 段の数）。`rows: 'auto'` は文字が折れない最少の段数。段の間に続きの矢印がつく。縦・`loopBack` とは併用不可。`rows` と `perRow` も同時に書けない |
