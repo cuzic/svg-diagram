@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="585" viewBox="0 0 940 585" role="img" aria-labelledby="svg-title">
+  <title id="svg-title">返金の手続き</title>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/approval-flowchart.ts","sourceSha256":"54d4bcea77a106be1044216735988fb21fb9a2125595bbe740760cbfbd4a51b4","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="940" height="585" fill="#ffffff"/>
+
+  <text x="20" y="35" font-size="15" font-weight="700" fill="#22201b">返金の手続き</text>
+
+  <path d="M472,92 L472,156" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M472,164 L464,152 L476,152 z" fill="#22201b"/>
+  <path d="M472,200 L472,264" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M472,272 L464,260 L476,260 z" fill="#22201b"/>
+  <path d="M472,308 L472,372" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M472,380 L464,368 L476,368 z" fill="#22201b"/>
+  <path d="M472,416 L472,480" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M472,488 L464,476 L476,476 z" fill="#22201b"/>
+  <rect x="416" y="56" width="108" height="36" rx="18" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="420" y="164" width="100" height="36" rx="8" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5"/>
+  <rect x="428" y="272" width="88" height="36" rx="8" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5"/>
+  <rect x="420" y="380" width="100" height="36" rx="8" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5"/>
+  <rect x="424" y="488" width="96" height="36" rx="18" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="470" y="78" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">返金の依頼</text>
+  <text x="470" y="186" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">金額を計算</text>
+  <text x="470" y="294" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">振り込む</text>
+  <text x="470" y="402" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">控えを送る</text>
+  <text x="470" y="510" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">完了</text>
+  <rect x="476" y="213" width="108" height="32" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2"/>
+  <g transform="translate(484 221) scale(0.6667)" fill="#1d5fa8" aria-hidden="true" data-icon="gate"><path d="M5 21V4 M19 21V4 M3 6h18 M5 11h14 M9 15.5l2 2l4-4" fill="none" stroke="#1d5fa8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <text x="504" y="234" font-size="14" font-weight="700" fill="#1d5fa8">上長が承認</text>
+
+  <rect x="352" y="544" width="28" height="16" rx="4" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5"/>
+  <text x="393" y="557" font-size="14" fill="#22201b">機械の作業</text>
+  <rect x="496" y="544" width="28" height="16" rx="4" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <text x="535" y="557" font-size="14" fill="#22201b">人の判断</text>
+</svg>
