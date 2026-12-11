@@ -8,6 +8,8 @@ import {must} from './must.ts';
 import type {TrackPlace} from './types/containers.ts';
 import {columnLayoutWidth, SOURCE_MAX_CHARS, SOURCE_MAX_LINES} from './deck-layout.ts';
 import {questionFields, questionIssues} from './deck-question.ts';
+import {deckItemFields, itemDeckOf, itemIssues, itemTableFigure, mapKinds, slideItemFields} from './deck-items.ts';
+import type {DeckItem, DeckItemKind} from './deck-items.ts';
 import {deckSectionFields, sectionIssues, slideSectionFields, type DeckBreadcrumb, type DeckMap, type DeckSection, type SlideTrail} from './deck-sections.ts';
 
 /** Slides in one deck (ADR 0055 D1, raised from 30 to 300 on 2026-11-15: see the ADR for what the number rests on). */
@@ -30,7 +32,7 @@ export interface DeckColumn {caption?: string; figure?: unknown; text?: string; 
 export interface DeckCell {area: string; caption?: string; figure?: unknown; text?: string}
 /** The tracks of a slide's areas: the column shares, and each row's share or 'auto' (as tall as its text). Set by `withAreaColumns`. */
 export interface DeckGrid {cols: number[]; rows: (number | 'auto')[]}
-export interface DeckSlide {title?: string; lead?: string; figure?: unknown; columns?: DeckColumn[]; /** ADR 0096 D1: named areas, their tracks and their cells. */ areas?: string[]; cols?: number[]; rows?: (number | 'auto')[]; cells?: DeckCell[]; /** Set by `withAreaColumns` (the cells as columns with their places). */ grid?: DeckGrid; columnScale?: 'each' | 'same'; fit?: 'fill' | 'width'; callouts?: DeckCallout[]; source?: string; notes?: string; /** ADR 0066: a cover, and the fields only a cover has. ("here", ADR 0098, is read as `unknown` and gone after withMaps.) */ layout?: 'cover'; event?: string; date?: string; presenter?: string; /** ADR 0097: the section it is in, and false for no breadcrumb. */ section?: string; breadcrumb?: boolean; /** ADR 0098: a map of the deck as the figure (gone after withMaps). */ map?: DeckMap; /** ADR 0099: a question slide's answer (its question becomes the title in withQuestions). */ answer?: string; /** Set by withTrails (lib/deck-sections.ts), not written. */ trail?: SlideTrail}
+export interface DeckSlide {title?: string; lead?: string; figure?: unknown; columns?: DeckColumn[]; /** ADR 0096 D1: named areas, their tracks and their cells. */ areas?: string[]; cols?: number[]; rows?: (number | 'auto')[]; cells?: DeckCell[]; /** Set by `withAreaColumns` (the cells as columns with their places). */ grid?: DeckGrid; columnScale?: 'each' | 'same'; fit?: 'fill' | 'width'; callouts?: DeckCallout[]; source?: string; notes?: string; /** ADR 0066: a cover, and the fields only a cover has. ("here", ADR 0098, is read as `unknown` and gone after withMaps.) */ layout?: 'cover'; event?: string; date?: string; presenter?: string; /** ADR 0097: the section it is in, and false for no breadcrumb. */ section?: string; breadcrumb?: boolean; /** ADR 0098: a map of the deck as the figure (gone after withMaps). */ map?: DeckMap; /** ADR 0099: a question slide's answer (its question becomes the title in withQuestions). */ answer?: string; /** ADR 0110: the agenda item it is about (gone after withItems). */ item?: string; /** Set by withTrails (lib/deck-sections.ts), not written. */ trail?: SlideTrail}
 
 /** The fields a cover does not draw (ADR 0066 D2), and the ones only a cover draws. */
 export const NOT_ON_COVER = ['figure', 'columns', 'areas', 'cols', 'rows', 'cells', 'columnScale', 'fit', 'callouts', 'map'] as const;
@@ -61,7 +63,7 @@ export function withCalloutObjects<T>(input: T): T {
   if (!Array.isArray(slides) || !slides.some(has)) return input;
   return {...(input as object), slides: slides.map((s: unknown) => has(s) ? {...(s as Json), callouts: ((s as Json)['callouts'] as unknown[]).map(calloutOf)} : s)} as T;
 }
-export interface DeckSpec {title?: string; fit?: 'fill' | 'width'; /** ADR 0097. */ sections?: DeckSection[]; breadcrumb?: DeckBreadcrumb; slides: DeckSlide[]}
+export interface DeckSpec {title?: string; fit?: 'fill' | 'width'; /** ADR 0097. */ sections?: DeckSection[]; breadcrumb?: DeckBreadcrumb; /** ADR 0110. */ itemKinds?: DeckItemKind[]; items?: DeckItem[]; slides: DeckSlide[]}
 
 /** How slide i's figures take its room (ADR 0060): the slide's `fit`, else the deck's, else 'fill'. */
 export const fitOf = (deck: DeckSpec, slide: DeckSlide): 'fill' | 'width' => slide.fit ?? deck.fit ?? 'fill';
@@ -102,12 +104,14 @@ const slideShape = (figure: JsonSchema): JsonSchema => object({
   notes: text('Speaker notes. Lines are separated by "\\n".', 5000),
   ...slideSectionFields(),
   ...questionFields(),
+  ...slideItemFields(),
 }, [], 'One 16:9 slide. Every field is optional, but a slide needs a title, a figure, columns or areas. figure, columns and areas do not go together. With "layout": "cover" it is a cover: title (required), lead, event, date, presenter, source and notes only.');
 
 export const deckSchemaFor = (figure: JsonSchema): JsonSchema => object({
   title: text('The file\'s title (the presentation\'s properties).', 200),
   fit: {...oneOf('fill', 'width'), description: 'How the figures take the room the slide leaves: "fill" (default) lays out each figure that gives no width of its own at the width that draws it largest (up to 1.5 times), so little room is left empty; "width" keeps each at its own width (or its column\'s) and scales it up to 1.25 times.'},
   ...deckSectionFields(),
+  ...deckItemFields(),
   slides: list(slideShape(figure), MAX_SLIDES, 1),
 }, ['slides'], 'A PowerPoint deck of 16:9 slides. A cover is a slide with "layout": "cover".');
 
@@ -156,7 +160,7 @@ type FigureLocation = (path: string | null) => string;
 
 function deckIssues<T>(input: unknown, validateFigure: (figure: unknown, at: FigureLocation) => T): (SpecIssue | T)[] {
   const flat = withoutBreaks(withCalloutObjects(withoutSchemaField(input))); // a deck file names its schema for the editor (ADR 0071)
-  const issues: (SpecIssue | T)[] = [...stringCalloutIssues(input, validateAgainst(SHAPE, flat)), ...sectionIssues(flat), ...questionIssues(flat)];
+  const issues: (SpecIssue | T)[] = [...stringCalloutIssues(input, validateAgainst(SHAPE, flat)), ...sectionIssues(flat), ...questionIssues(flat), ...itemIssues(flat)];
   const slides = (flat as Json | null)?.['slides'];
   if (Array.isArray(slides)) slides.forEach((s: unknown, i) => {
     if (typeof s !== 'object' || s === null) return;
@@ -169,9 +173,15 @@ function deckIssues<T>(input: unknown, validateFigure: (figure: unknown, at: Fig
     }
     if (slide['layout'] === undefined || slide['layout'] === 'here' || slide['layout'] === 'question') for (const k of COVER_ONLY) if (slide[k] !== undefined) issues.push({path: `slides[${i}].${k}`, message: 'is drawn only on a cover: add "layout": "cover" to the slide, or take it out'});
     // a "here" slide takes its title from its section, and a map is a figure (ADR 0098): lib/deck-sections.ts checks them
+    // a table of items (ADR 0110 D5) is checked as the spec it becomes, its issues placed on the map's items (the deck checks no more after)
+    const kinds = mapKinds(slide['map']), said = (x: unknown) => typeof x === 'object' && x !== null && typeof (x as SpecIssue).path === 'string' && (x as SpecIssue).path.startsWith(`slides[${i}].map`);
+    if (kinds && slide['layout'] !== 'here' && !issues.some(said)) {
+      const table = itemTableFigure(itemDeckOf(flat), kinds);
+      if (table) checkFigure(table, () => `slides[${i}].map.items`, issues, validateFigure);
+    }
     if (slide['layout'] === 'here' || slide['map'] !== undefined) return;
     // a question slide's heading is its question (ADR 0099, lib/deck-question.ts says when it is missing)
-    if (slide['title'] === undefined && slide['layout'] !== 'question' && slide['figure'] === undefined && slide['columns'] === undefined && slide['areas'] === undefined) issues.push({path: `slides[${i}]`, message: 'needs a title, a figure, columns or areas'});
+    if (slide['title'] === undefined && slide['item'] === undefined && slide['layout'] !== 'question' && slide['figure'] === undefined && slide['columns'] === undefined && slide['areas'] === undefined) issues.push({path: `slides[${i}]`, message: 'needs a title, a figure, columns or areas'});
     if (slide['figure'] !== undefined && slide['columns'] !== undefined) issues.push({path: `slides[${i}]`, message: 'has both figure and columns: write one of them (put the figure in a column)'});
     areaIssues(slide, i, issues, validateFigure);
     if (slide['figure'] !== undefined) checkFigure(slide['figure'], path => figurePath(i, path), issues, validateFigure);

@@ -1,8 +1,7 @@
 // A deck (lib/deck-spec.ts) as one PowerPoint file of 16:9 slides, where there is no file system and no native code, such as a Cloudflare
 // Worker ("svg-diagram/pptx/deck/edge", ADR 0055). Each figure is drawn as renderPptxEdge draws one (native shapes, pictures with a PNG
 // fallback) and scaled onto its slide with the heading, lead, callouts, source and notes (lib/pptx/deck.ts).
-import {withMaps, withTrails} from './deck-sections.ts';
-import {withQuestions} from './deck-question.ts';
+import {prepareDeck} from './deck-prepare.ts';
 import {capped} from './spec-validation.ts';
 import type {SpecIssue} from './spec-kit.ts';
 import {autoColumns, cellPaths, columnFallbackWarning, columnFigurePath, columnSpec, figurePath, figureProblemMessages, fitOf, sharedColumns, withAreaColumns, withCalloutObjects, type DeckSpec} from './deck-spec-core.ts';
@@ -51,7 +50,7 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
   const invalid = services.validate(input);
   if (invalid.length) return noneAt(invalid);
   // ADR 0096 D1: a slide's areas drawn as columns that know their places; their messages placed back on the cells
-  const written = withCalloutObjects(input) as DeckSpec, deck = withAreaColumns(withTrails(withQuestions(withMaps(written)))), paths = cellPaths(written), engine = guardedEngine(givenEngine), fonts = fontsOf(opts.font);
+  const written = withCalloutObjects(input) as DeckSpec, deck = withAreaColumns(prepareDeck(written)), paths = cellPaths(written), engine = guardedEngine(givenEngine), fonts = fontsOf(opts.font);
   const none = (found: SpecIssue[]): DeckEdgeResult => noneAt(found.map(paths.issue));
   const issues: SpecIssue[] = [];
   /** A figure planned as PowerPoint shapes: slide i's own, or its column j's (ADR 0058). */

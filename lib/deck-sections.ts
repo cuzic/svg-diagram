@@ -2,6 +2,7 @@
 // ("第 4 部 › コマ 6 › 問 4") and progress bar that come of them. The schema, the checks, and each slide's trail. Pure: no disk, no fonts
 // (the breadcrumb is measured and placed by lib/deck-layout.ts, so `serve`, `site` and `pptx-deck` draw it alike).
 import {list, object, text, type Json, type JsonSchema, type SpecIssue} from './spec-kit.ts';
+import {mapItemsField} from './deck-items.ts';
 
 /** How deep sections nest: a part, its chapters, their questions. */
 export const MAX_SECTION_DEPTH = 3;
@@ -10,7 +11,7 @@ export const MAX_SECTIONS = 200;
 
 export interface DeckSection {id: string; title: string; short?: string; /** ADR 0098: what the section answers, what it takes from before, what it hands on. */ question?: string; receives?: string; passes?: string; sections?: DeckSection[]}
 /** A slide's map (ADR 0098): which section it is drawn for (the slide's own when left out), and what it shows under the parts. */
-export interface DeckMap {current?: string; detail?: 'parts' | 'chapters' | 'questions'}
+export interface DeckMap {current?: string; detail?: 'parts' | 'chapters' | 'questions'; /** ADR 0110 D5: a table of the deck's items of these kinds instead (gone after withItems). */ items?: string | string[]}
 export interface DeckBreadcrumb {show?: boolean; levels?: number[]; progress?: boolean}
 /** What a slide shows of where it is: the breadcrumb's names (outermost first), and its place among the slides of its outermost section. */
 export interface SlideTrail {crumb: string[]; progress?: {at: number; of: number}}
@@ -41,7 +42,8 @@ export const slideSectionFields = (): Record<string, JsonSchema> => ({
   map: object({
     current: text('The id of the section the map is drawn for (the slide\'s own section when left out): its part is marked, the parts before it are plain, the ones after muted.', 64),
     detail: {type: 'string', enum: ['parts', 'chapters', 'questions'], description: '"parts": the parts only; "chapters" (default when the part has sections): the parts, and a table of the part\'s sections, each 済 / いまここ / これから; "questions": the parts, and a table of the questions (third level) of the current section, each answered (all its slides are before this one), being answered, or not yet.'},
-  }, [], 'A map of the deck in place of the figure, drawn from its sections: the parts in a row, the current one marked. Not with figure, columns or areas.'),
+    items: mapItemsField(),
+  }, [], 'A map of the deck in place of the figure, drawn from its sections (or, with items, a table of its agenda items, ADR 0110): the parts in a row, the current one marked. Not with figure, columns or areas.'),
 });
 
 /** Every section of the tree with its path of sections from the outermost (itself last), in the order written. */
@@ -93,6 +95,7 @@ export function sectionIssues(input: unknown): SpecIssue[] {
     for (const k of ['figure', 'columns', 'areas', 'cols', 'rows', 'cells'] as const) if (slide[k] !== undefined) issues.push({path: `slides[${i}].${k}`, message: `is not drawn on a slide with ${here ? 'layout "here"' : 'a map'}: the map is its figure (put the ${k} on a slide of its own)`});
     const current = map?.['current'];
     if (typeof current === 'string') return; // checked as a section id below
+    if (map?.['items'] !== undefined) return; // a table of items (ADR 0110) needs no section: lib/deck-items.ts checks it
     if (!trail[i]) issues.push({path: here ? `slides[${i}].layout` : `slides[${i}].map`, message: 'has no section to draw the map for: give the slide a "section" (or one before it), or the map a "current"'});
   });
   if (Array.isArray(slides)) slides.forEach((s: unknown, i) => {
