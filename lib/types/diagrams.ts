@@ -420,6 +420,8 @@ export interface BpmnLane {id: string; label: string; tone?: BoxTone}
 export interface BpmnNode {
   id: string;
   lane: string;
+  /** Internal (a swimlane step's owner, ADR 0096 D4): the node's tone is its owner's; legend: 'auto' lists the owner. */
+  by?: string;
   /** A task needs one; an event or gateway may have one (drawn under the shape). */
   label?: string;
   /** A task's second, muted line. */

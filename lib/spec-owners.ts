@@ -1,12 +1,12 @@
 // A spec part's `owners` and its nodes' `by` (ADR 0096 D4): the schema, and the checks the schema cannot make (each `by` names an owner,
 // two owners never share a tone, one id is one owner across the figure). The DSL draws them (lib/owners.ts).
-import {OWNER_TONES} from './owners.ts';
+import {OWNER_TONES, toneLook} from './owners.ts';
 import {id, items, list, object, oneOf, text} from './spec-kit.ts';
 import type {Json, JsonSchema, SpecIssue} from './spec-kit.ts';
 
 /** The schema of a part's `owners`. */
 export const ownersField = (nodes: string): JsonSchema => ({
-  ...list(object({id: id('The owner\'s id, for `by`.'), label: text('What the legend says for this owner, such as "AI の作業".', 16), tone: oneOf(...OWNER_TONES)}, ['id', 'label', 'tone']), 4, 2),
+  ...list(object({id: id('The owner\'s id, for `by` (no \':\').'), label: text('What the legend says for this owner, such as "AI の作業".', 16), tone: oneOf(...OWNER_TONES)}, ['id', 'label', 'tone']), 4, 2),
   description: `Who does the work (2 to 4 owners, each its own tone): ${nodes} with \`by\` take the owner's tone (their own \`tone\` wins), and legend: 'auto' lists each owner under its label.`,
 });
 /** The schema of a node's `by`. */
@@ -19,12 +19,13 @@ export function checkOwners(part: Json, at: string, issues: SpecIssue[], nodes: 
     const oid = o['id'], tone = o['tone'];
     if (typeof oid === 'string') {
       if (ids.has(oid)) issues.push({path: `${at}.owners[${i}].id`, message: `"${oid}" is listed twice`});
+      if (oid.includes(':')) issues.push({path: `${at}.owners[${i}].id`, message: `"${oid}" must not contain ':'`});
       ids.add(oid);
     }
     if (typeof tone === 'string') {
-      const twin = tones.get(tone);
-      if (twin !== undefined) issues.push({path: `${at}.owners[${i}].tone`, message: `is ${tone}, as owner "${twin}" is: give each owner its own colour`});
-      else tones.set(tone, String(oid));
+      const twin = tones.get(toneLook(tone));
+      if (twin !== undefined) issues.push({path: `${at}.owners[${i}].tone`, message: `is ${tone}, which looks the same as owner "${twin}"'s colour (accent and new are drawn alike): give each owner a colour of its own`});
+      else tones.set(toneLook(tone), String(oid));
     }
   });
   for (const n of nodes) {

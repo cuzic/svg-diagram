@@ -1,6 +1,7 @@
 // Who does each step (ADR 0096 D4): a part lists its owners ({id, label, tone}) and a node names its owner with `by`. The node is drawn in
 // its owner's tone (a node's own `tone` wins), and legend: 'auto' lists each owner a node uses under its label (key `owner:<id>`).
 import type {BoxTone} from './types/text-bands.ts';
+import {TONES} from './tokens.ts';
 
 /** An owner's colour: a box tone other than plain (two owners of one part never share one). */
 export type OwnerTone = Exclude<BoxTone, 'plain'>;
@@ -8,6 +9,8 @@ export type OwnerTone = Exclude<BoxTone, 'plain'>;
 export interface Owner {id: string; label: string; tone: OwnerTone}
 
 export const OWNER_TONES: readonly OwnerTone[] = ['accent', 'new', 'changed', 'removed', 'muted', 'danger'];
+/** How a tone looks (its fill, outline and dash): two owners must look apart, and accent and new look the same. */
+export const toneLook = (t: string): string => { const s = TONES[t as OwnerTone]; return s ? `${s.fill}/${s.stroke}/${s.dashed}` : t; };
 
 /**
  * Checks a part's owners and the `by` of its nodes (`what` names the part, `node(i)` a node in messages), and returns the tone of each
@@ -19,13 +22,14 @@ export function resolveOwners(what: string, owners: readonly Owner[] | undefined
     const ids = new Set<string>(), tones = new Map<string, string>();
     for (const o of owners) {
       if (typeof o?.id !== 'string' || !o.id) throw new Error(`${what}: an owner needs an id`);
+      if (o.id.includes(':')) throw new Error(`${what}: owner "${o.id}" must not contain ':'`);
       if (ids.has(o.id)) throw new Error(`${what}: owner "${o.id}" is listed twice`);
       ids.add(o.id);
       if (typeof o.label !== 'string' || !o.label.trim()) throw new Error(`${what}: owner "${o.id}" needs a label (the legend shows it)`);
       if (!OWNER_TONES.includes(o.tone)) throw new Error(`${what}: owner "${o.id}" has tone ${String(o.tone)} (use ${OWNER_TONES.join(', ')})`);
-      const twin = tones.get(o.tone);
-      if (twin) throw new Error(`${what}: owners "${twin}" and "${o.id}" both have tone ${o.tone}: give each owner its own colour`);
-      tones.set(o.tone, o.id);
+      const twin = tones.get(toneLook(o.tone));
+      if (twin) throw new Error(`${what}: owners "${twin}" and "${o.id}" look the same (tone ${o.tone}${o.tone === owners.find(x => x.id === twin)?.tone ? '' : `, drawn as ${owners.find(x => x.id === twin)?.tone} is`}): give each owner a colour of its own`);
+      tones.set(toneLook(o.tone), o.id);
     }
   }
   const byId = new Map((owners ?? []).map(o => [o.id, o]));

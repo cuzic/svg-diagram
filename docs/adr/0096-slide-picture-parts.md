@@ -108,9 +108,9 @@ MCP のサーバーは別のリポジトリ(Cloudflare Worker)にあり、core �
 (実装のときに、名前を `actors` から `owners` に変えた(オーナーの決定 2026-12-11)。sequence の部品では `actors` が既に参加者の一覧のキーで、同じ部品に 2 つの意味が重なるため。ノードの `by` はそのまま。)
 
 - **担い手 `owners`**: 部品ごと(flowchart・swimlane・sequence・steps)に `owners: [{id, label, tone}]`(2〜4 個)を書き、ノード(sequence は参加者、steps は項目)に `by: <id>` を書く。
-  - `tone` は `BOX_TONE` から `plain` を除いたもの。2 つの担い手に同じ tone は誤り。`label` は必須(図の言葉で書くので、英語の既定の文字は要らない)。
+  - `tone` は `BOX_TONE` から `plain` を除いたもの。2 つの担い手に同じ tone、または同じに見える tone(`accent` と `new` は塗りも枠も同じ)は誤り。`label` は必須(図の言葉で書くので、英語の既定の文字は要らない)。
   - `by` のあるノードは担い手の tone で塗る。ノードに `tone` も書いてあれば `tone` が勝つ(原因ツリーの役割と同じ。`lib/cause-roles.ts`)。
-  - 凡例は鍵 `owner:<id>` で、`label` の文字で載せる。帯は `by` を持ち、凡例の集計(`usedNotation`)はそれを読む。担い手の tone と同じ tone の凡例(`tone:<t>`)は載せない(担い手の行が同じ色を表す)。`legend: false` なら載せない。
+  - 凡例は鍵 `owner:<id>` で、`label` の文字で載せる。帯は `by` を持ち、凡例の集計(`usedNotation`)はそれを読む。担い手の色で塗ったノードは `tone:<t>` に数えない(実装のレビューで変えた: 担い手の無い箱が同じ tone を使うと、その意味の行が消えるため。見本が同じに見えるときは `legend-swatch-identical` が警告する)。`legend: false` なら載せない。
   - 1 つの図の中で、同じ id の担い手を別々の部品に書くときは、`label` と `tone` が同じであること(違えば誤り)。
   - 例: `owners: [{"id": "ai", "label": "AI の作業", "tone": "accent"}, {"id": "human", "label": "人の確認", "tone": "changed"}]`。
 - **承認の札 `approval`**: `{label, icon, by, tone}`。`label` は必須で 1 行・16 文字まで。`icon` の既定は `gate`(D2)。色は `tone`、なければ `by` の担い手の tone、なければ `changed`。

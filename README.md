@@ -1221,8 +1221,8 @@ diagram({theme: 'blue', legend: 'auto'}).add(
 ```
 
 - `by` のノードは担い手の `tone` で描く。ノードに `tone` もあれば、そちらが勝つ。`steps` の `focus`・`highlight`、`flowchart` / `swimlane` の `focus` も担い手の色より勝つ。
-- `tone` は `plain` 以外の箱の色（`accent` `new` `changed` `removed` `muted` `danger`）。1 つの部品の 2 つの担い手に同じ色は付けられない。白黒でも見分けられる組（`accent` と `muted` など）を選ぶ（`check` の `gray-tone-collision` が見る）。`label` は必須（凡例に出る文字）。
-- `legend: 'auto'` は、使われた担い手を `label` の文字で凡例に載せる（鍵は `owner:<id>`）。担い手と同じ色の「色の意味」の行は載せない（同じ色を 2 回説明しない）。`legend: false` なら載せない。
+- `tone` は `plain` 以外の箱の色（`accent` `new` `changed` `removed` `muted` `danger`）。1 つの部品の 2 つの担い手に、同じに見える色（同じ tone、または同じ描き方の `accent` と `new`）は付けられない。白黒でも見分けられる組（`accent` と `muted` など）を選ぶ（`check` の `gray-tone-collision` が見る）。`label` は必須（凡例に出る文字）。
+- `legend: 'auto'` は、使われた担い手を `label` の文字で凡例に載せる（鍵は `owner:<id>`）。担い手の色で塗ったノードは「色の意味」の行に数えない。担い手の無い箱に同じ色を使うと、その色の行も載り、見本が同じに見えると `legend-swatch-identical` が警告する。`legend: false` なら載せない。凡例を手で書く図で担い手の行が無ければ、`check` が `legend-missing` / `legend-incomplete` で知らせる。担い手の id に `:` は使えない。
 - 1 つの図の別々の部品で同じ id の担い手を書くときは、`label` と `tone` を揃える（違えば誤り。凡例には 1 行だけ出る）。
 - `sequence` では参加者（`actors` の要素）に `by` を書く。`swimlane` は `cols: 'auto'` でも列を書いた形でも使える。
 - JSON spec でも同じ形で書ける（`"owners": [...]` と、ノードの `"by"`）。`by` が担い手に無い・担い手が無い・色が重なる・図の中で同じ id の中身が違う、はどれも位置付きの誤りになる。

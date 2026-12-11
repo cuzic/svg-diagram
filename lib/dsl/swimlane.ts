@@ -65,11 +65,11 @@ export function swimlane(lanesIn: SwimlaneLane[], stepsOwned: SwimlaneStep[], op
   const stepsIn = stepsOwned.map((s, i): SwimlaneStep => {
     if (s.by === undefined) return s;
     const {by, ...rest} = s, tone = s.tone ?? owned.tones[i] as SwimlaneStep['tone'];
-    // a task box coloured by its owner keeps `by` for the legend check (an event / gateway takes fewer keys, and is not a box there)
-    return {...rest, ...(tone === undefined ? {} : {tone}), ...(s.tone === undefined && optsIn.cols !== 'auto' && !isMark(s.kind) ? {by} : {})};
+    // a step coloured by its owner keeps `by`, so the legend lists the owner and not the tone
+    return {...rest, ...(tone === undefined ? {} : {tone}), ...(s.tone === undefined ? {by} : {})};
   });
   const bands = swimlaneOwnedOf(lanesIn, stepsIn, optsIn);
-  const band = bands.find((b): b is SwimlaneBand => b.type === 'swimlane');
+  const band = bands.find((b): b is SwimlaneBand => 'lanes' in b); // the swimlane band (the rest are its flows)
   if (band && owned.used.length) band.owners = owned.used;
   return bands;
 }
@@ -222,7 +222,7 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
 }
 
 // ADR 0089: an event / gateway step on explicit columns. It takes these keys only (the rest of a box's fields are never drawn on a circle / diamond).
-const MARK_STEP_KEYS = ['id', 'lane', 'kind', 'title', 'col', 'row', 'tone', 'reveal', 'until'];
+const MARK_STEP_KEYS = ['id', 'lane', 'kind', 'title', 'col', 'row', 'tone', 'reveal', 'until', 'by'];
 const isMark = (k: SwimlaneStepKind | undefined): boolean => k !== undefined && k !== 'task';
 const isGate = (k: SwimlaneStepKind | undefined): boolean => k === 'xor' || k === 'and' || k === 'or';
 const AUTO_STEP_KINDS = ['task', 'start', 'end', 'xor', 'and', 'or'];
@@ -327,6 +327,7 @@ function swimlaneAutoOf(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], opts: 
       ...(typeof rec['title'] === 'string' ? {label: rec['title']} : {}),
       ...(typeof rec['body'] === 'string' ? {sub: rec['body']} : {}),
       ...(typeof rec['tone'] === 'string' ? {tone: rec['tone'] as EmphasisTone} : {}),
+      ...(typeof rec['by'] === 'string' ? {by: rec['by']} : {}),
       ...(st.icon === undefined ? {} : {icon: st.icon, iconGlyph: st.iconGlyph ?? resolveIcon(st.icon, `swimlane() step "${id}" icon`)}),
       ...(st.iconTone === undefined ? {} : {iconTone: st.iconTone}),
     };
