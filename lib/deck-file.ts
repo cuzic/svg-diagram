@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {withCalloutObjects, type DeckSlide, type DeckSpec} from './deck-spec-core.ts';
 import {withoutSchemaField, type SpecIssue} from './spec-kit.ts';
+import {withTrails} from './deck-sections.ts';
 
 export interface LoadedDeck {
   deck: DeckSpec;
@@ -72,5 +73,6 @@ export function readDeckFile(deckFile: string): DeckFileError | {ok: true; loade
 
 
 export function finishDeckFile(loaded: LoadedDeck, issues: readonly SpecIssue[]): LoadDeckResult {
-  return issues.length ? {ok: false, errors: issues.map(x => `${x.path || '(deck)'}: ${x.message}`)} : {ok: true, loaded};
+  // each slide's breadcrumb, from the deck's sections (ADR 0097): what pptx-deck, serve and site draw
+  return issues.length ? {ok: false, errors: issues.map(x => `${x.path || '(deck)'}: ${x.message}`)} : {ok: true, loaded: {...loaded, deck: withTrails(loaded.deck)}};
 }

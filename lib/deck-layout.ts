@@ -37,7 +37,9 @@ export const STYLE = {
 /** The width of `text` in px at `size` px, bold or not, in the font the slide is measured with. */
 export type TextWidth = (text: string, size: number, bold: boolean) => number;
 export interface DeckCalloutIn {label?: string; text: string}
-export interface DeckTextIn {title?: string; lead?: string; callouts?: readonly DeckCalloutIn[]; source?: string; /** ADR 0066: a cover, with its own fields. */ layout?: 'cover'; event?: string; date?: string; presenter?: string}
+export interface DeckTextIn {title?: string; lead?: string; callouts?: readonly DeckCalloutIn[]; source?: string; /** ADR 0066: a cover, with its own fields. */ layout?: 'cover'; event?: string; date?: string; presenter?: string; /** ADR 0097: the breadcrumb and progress bar (lib/deck-sections.ts). */ trail?: TrailIn}
+/** What a slide shows of where it is in the deck (ADR 0097): the sections' names, outermost first, and its place in its outermost section. */
+export interface TrailIn {crumb: readonly string[]; progress?: {at: number; of: number}}
 /** A column to place (ADR 0058): a figure (its laid-out size) or text, under an optional caption; `width` its share of the row. */
 export interface ColumnIn {caption?: string; figure?: {w: number; h: number}; text?: string; width?: number}
 /** Where a column's parts go: its caption, and its figure or its text (one block per paragraph); `noRoom` when its content does not fit. */
@@ -45,7 +47,7 @@ export interface ColumnPlace {x: number; width: number; caption: TextBlock | nul
 
 export interface Run {text: string; bold: boolean; color: string}
 /** A text box: lines of runs, each line `pitch` px below the last, inside an inset; `align` 'center' puts each line in the middle of the box (ADR 0066). */
-export interface TextBlock {kind: 'text'; name: string; x: number; y: number; width: number; size: number; pitch: number; lines: Run[][]; inset: {x: number; y: number}; align?: 'center'; /** 'none': the lines are already broken (a cover, the source): the box does not wrap them again. */ wrap?: 'none'}
+export interface TextBlock {kind: 'text'; name: string; x: number; y: number; width: number; size: number; pitch: number; lines: Run[][]; inset: {x: number; y: number}; align?: 'center' | 'right'; /** 'none': the lines are already broken (a cover, the source): the box does not wrap them again. */ wrap?: 'none'}
 export interface RectBlock {kind: 'rect'; name: string; x: number; y: number; w: number; h: number; fill: string}
 export type Block = TextBlock | RectBlock;
 export interface FigurePlace {x: number; y: number; w: number; h: number; k: number}
@@ -107,7 +109,8 @@ const textBlock = (name: string, x: number, y: number, width: number, size: numb
  * the room the figure would have, side by side; `scale` 'same' puts every column figure at one scale.
  */
 export function planDeckLayout(s: DeckTextIn, figure: {w: number; h: number} | undefined, w: TextWidth, columns?: readonly ColumnIn[], scale: 'each' | 'same' = 'each', fit: FigureFit = 'width'): DeckLayout {
-  const l = planDeckLayoutInner(s, figure, w, columns, scale, fit);
+  const l0 = planDeckLayoutInner(s, figure, w, columns, scale, fit);
+  const l = s.trail && s.layout !== 'cover' ? {...l0, top: [...l0.top, ...trailBlocks(s.trail, w)]} : l0;
   const lines = (l.bottom.flat().find(b => b.kind === 'text' && b.name === 'source') as TextBlock | undefined)?.lines.length ?? 0;
   if (lines <= SOURCE_MAX_LINES) return {...l, sourceLines: lines};
   return {...l, sourceLines: lines, noRoom: true, sourceError: sourceMessage((s.source ?? '').length, lines)};
@@ -161,6 +164,33 @@ function planDeckLayoutInner(s: DeckTextIn, figure: {w: number; h: number} | und
   } else if (y > low + 10) noRoom = true;
   const roomTop = y + (s.title || s.lead ? GAP : 0) + FIG_PAD, roomH = low - (bottom.length ? GAP - 10 : 0) - roomTop - FIG_PAD;
   return {top, bottom, sourceError: null, sourceLines: 0, figure: place, noRoom, columns: [], room: {w: width, h: roomH}};
+}
+
+/** The breadcrumb (ADR 0097 D5): small, muted, right-aligned, in the top margin above the heading, so the rest of the slide does not move. */
+export const CRUMB = {size: 13, bold: false, color: '6B7280', y: 8, separator: ' › ', elided: '…'} as const;
+/** The progress bar (ADR 0097 D6): along the top edge, the track and the part done. */
+export const PROGRESS = {h: 4, track: 'E5E7EB', fill: '1F5FA8'} as const;
+
+/** The breadcrumb's text: the names joined, the outer ones left out (an "…" first) until it fits the slide's width. */
+export function crumbText(crumb: readonly string[], w: TextWidth): string {
+  const width = SLIDE_W - 2 * MARGIN_X, fits = (t: string) => w(t, CRUMB.size, CRUMB.bold) <= width;
+  for (let k = 0; k < crumb.length; k++) {
+    const t = (k ? [CRUMB.elided, ...crumb.slice(k)] : crumb).join(CRUMB.separator);
+    if (fits(t) || k === crumb.length - 1) return t;
+  }
+  return '';
+}
+
+function trailBlocks(trail: TrailIn, w: TextWidth): Block[] {
+  const out: Block[] = [];
+  const p = trail.progress;
+  if (p && p.of > 0) {
+    out.push({kind: 'rect', name: 'progress track', x: 0, y: 0, w: SLIDE_W, h: PROGRESS.h, fill: PROGRESS.track});
+    out.push({kind: 'rect', name: 'progress', x: 0, y: 0, w: Math.round(SLIDE_W * Math.min(1, p.at / p.of) * 100) / 100, h: PROGRESS.h, fill: PROGRESS.fill});
+  }
+  const t = crumbText(trail.crumb, w);
+  if (t) out.push({...textBlock('breadcrumb', MARGIN_X, CRUMB.y, SLIDE_W - 2 * MARGIN_X, CRUMB.size, [[{text: t, bold: CRUMB.bold, color: CRUMB.color}]]), align: 'right', wrap: 'none'});
+  return out;
 }
 
 /** The source line at the bottom, pushed to `bottom`; the y above it that the rest of the slide may reach. */
@@ -298,6 +328,8 @@ export function deckTexts(s: DeckTextIn & {columns?: readonly {caption?: string;
     ...(s.lead ? [{text: s.lead, size: STYLE.lead.size, bold: false}] : []),
     ...(s.source ? [{text: s.source, size: STYLE.source.size, bold: false}] : []),
     ...(s.callouts ?? []).map(c => ({text: (c.label ?? '') + c.text, size: STYLE.callout.size, bold: true})),
+    // the breadcrumb, whole and with its outer names left out (crumbText), every variant measured (ADR 0097 D5)
+    ...(s.trail?.crumb ?? []).map((_, k, crumb) => ({text: (k ? [CRUMB.elided, ...crumb.slice(k)] : crumb).join(CRUMB.separator), size: CRUMB.size, bold: CRUMB.bold})),
   ];
 }
 
