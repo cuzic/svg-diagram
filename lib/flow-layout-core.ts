@@ -1,5 +1,5 @@
 import {textWidth} from './atoms.ts';
-import {EMPHASIS_TONES, TONES, ownsFillText, type ToneName} from './tokens.ts';
+import {EMPHASIS_TONES, isColourTone, ownsFillText} from './tokens.ts';
 import {resolveFocus, sequenceTones} from './focus.ts';
 import {wrapText} from './wrap.ts';
 import type {Focus, Rect, Roles, WidthOf, WrapMode} from './types/core.ts';
@@ -25,7 +25,7 @@ export function focusItems<T extends {id?: string; tone?: string}>(name: string,
   return items.map((x, i) => ({...x, tone: must(tones[i])}));
 }
 /** The text tone on a filled item: the fill's own text colour (white on solid / c5 / c6, the body colour on c1..c4), the sub line too; otherwise the tone given. */
-export const onItem = (tone: string | undefined, base: FlowTextTone): FlowTextTone => ownsFillText(tone) ? TONES[tone as ToneName].text as FlowTextTone : base;
+export const onItem = (tone: string | undefined, base: FlowTextTone): FlowTextTone => isColourTone(tone) ? tone : ownsFillText(tone) ? 'bg' : base;
 export function checkTones(name: string, xs: readonly {tone?: string}[], allowed: ReadonlySet<string>): void {
   xs.forEach((x, i) => { if (x.tone && !allowed.has(x.tone)) throw new Error(`${name}(): item ${i + 1} has unknown tone "${x.tone}" (${[...allowed].join(' | ')})`); });
 }

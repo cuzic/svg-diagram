@@ -8,12 +8,14 @@ import {spawnSync} from 'node:child_process';
 import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {banner, box, checkDiagram, closeMeasurer, cycle, diagram, em, legend, renderDiagram, row, steps, table} from '../lib/dsl.ts';
+import {banner, box, bpmn, checkDiagram, chevron, closeMeasurer, cycle, diagram, em, group, legend, quadrant, renderDiagram, row, sequence, steps, swimlane, table} from '../lib/dsl.ts';
 import {
   ALLOWED_COLORS, BOX_TONES, COLOUR_TONES, COLOUR_TONE_COLORS, DARK_COLORS, DARK_PALETTE, EMPHASIS_TONES, GROUP_TONES, LIGHT_COLORS, NO_TONES, PALETTE, TONES,
-  colorOf, darkOf, isColourTone, isSolidTone, ownsFillText, relativeLuminance, runColorOf, toneStyle, wcagRatio,
+  colorOf, darkOf, isColourTone, toneEnv, isSolidTone, ownsFillText, relativeLuminance, runColorOf, toneStyle, wcagRatio,
 } from '../lib/tokens.ts';
 import {OWNER_TONES} from '../lib/owners.ts';
+import {assertFrameTone} from '../lib/dsl/shared.ts';
+import {fillTextContrastProblems} from '../lib/verify-box-like.ts';
 import {DEFAULT_LEGEND_LABELS} from '../lib/legend-notation.ts';
 import {onItem} from '../lib/flow-layout-core.ts';
 import {generatePalette} from '../lib/brand-palette.ts';
@@ -101,7 +103,10 @@ test('the tone lists come from the table: box, emphasis and group tones, owners,
   };
   for (const f of ['spec.schema.json', 'config.schema.json']) walk(JSON.parse(readFileSync(new URL(`../schema/${f}`, import.meta.url), 'utf8')));
   assert.ok(enums.length > 0);
-  for (const e of enums) assert.ok(COLOUR_TONES.every(c => e.includes(c)), `schema enum ${JSON.stringify(e)}`);
+  // a box takes all six; a frame (group) not the dark c5 / c6; a lane or a quadrant cell none (ADR 0109)
+  const has = (e: string[]) => COLOUR_TONES.filter(c => e.includes(c)).join();
+  for (const e of enums) assert.ok(['c1,c2,c3,c4,c5,c6', 'c1,c2,c3,c4', ''].includes(has(e)), `schema enum ${JSON.stringify(e)}`);
+  assert.ok(enums.some(e => has(e) === 'c1,c2,c3,c4') && enums.some(e => has(e) === ''));
 });
 
 test('ownsFillText / runColorOf: c tones write every run in the fill\'s text colour; solid keeps its run tones; others unchanged', () => {
@@ -117,8 +122,8 @@ test('ownsFillText / runColorOf: c tones write every run in the fill\'s text col
   const env = {...NO_TONES, styles: {c2: {...TONES.c2, text: '#000000' as const}}, merged: new Map()};
   assert.equal(runColorOf(env, 'accent', 'c2', 'blue'), '#000000');
   assert.equal(toneStyle(NO_TONES, 'c3'), TONES.c3);
-  assert.equal(onItem('c5', 'muted'), 'bg');
-  assert.equal(onItem('c2', 'muted'), 'text');
+  assert.equal(onItem('c5', 'muted'), 'c5', 'resolved with the diagram\'s tones at emit');
+  assert.equal(onItem('c2', 'muted'), 'c2');
   assert.equal(onItem('solid', 'text'), 'bg');
   assert.equal(onItem('accent', 'muted'), 'muted');
 });
@@ -202,4 +207,45 @@ test('a brand palette keeps the c colours, lists those drawn in data-tone-colors
   } finally {
     rmSync(dir, {recursive: true});
   }
+});
+
+test('sequence: a participant head and a note on c5 / c6 write white; a low-contrast override is reported', async () => {
+  const seq = () => sequence([{id: 'a', label: '甲', tone: 'c6'}, {id: 'b', label: '乙', tone: 'c2'}], [{from: 'a', to: 'b', label: '頼む'}, {note: '覚え', over: ['a'], tone: 'c5'}]);
+  const {svg} = await renderDiagram(diagram({theme: 'blue', title: 't'}).add(seq()), {name: 'c.svg', budget: 'cacheOnly'});
+  assert.match(svg, /<text[^>]*fill="#ffffff"[^>]*>甲</);
+  assert.match(svg, /<text[^>]*fill="#22201b"[^>]*>乙</);
+  assert.match(svg, /<text[^>]*fill="#ffffff"[^>]*>覚え</);
+  const {verdict} = await checkDiagram(diagram({theme: 'blue', title: 't'}).add(seq()));
+  assert.deepEqual(verdict.problems, []);
+  const weak = await checkDiagram(diagram({theme: 'blue', title: 't', tones: {c6: {text: '#2a4f90'}}}).add(seq()));
+  assert.ok(weak.verdict.problems.some(p => /甲/.test(JSON.stringify(p))), JSON.stringify(weak.verdict.problems));
+});
+
+test('a frame refuses the dark c5 / c6, a lane and a quadrant cell refuse every c tone; c1..c4 frames draw', async () => {
+  assert.throws(() => group([box({title: 'x'})], {title: '見出し', tone: 'c6'}), /group\(\): tone 'c6' is not for a frame/);
+  assert.throws(() => group([box({title: 'x'})], {tone: 'c5'}), /use c1\.\.c4/);
+  assert.doesNotThrow(() => { assertFrameTone('c4', 'f'); assertFrameTone('accent', 'l', true); });
+  assert.throws(() => assertFrameTone('c1', 'l', true), /not for a lane/);
+  assert.deepEqual(fillTextContrastProblems([{lines: ['甲'], tone: 'c6'}], 'blue', NO_TONES), []);
+  assert.equal(fillTextContrastProblems([{lines: ['甲'], tone: 'c6'}], 'blue', toneEnv({c6: {text: '#2a4f90'}})).length, 1);
+  const {verdict} = await checkDiagram(diagram({theme: 'blue', title: 't'}).add(group([box({title: 'x'})], {title: '見出し', tone: 'c3'})));
+  assert.deepEqual(verdict.problems, []);
+  assert.throws(() => swimlane([{id: 'l', label: 'レーン', tone: 'c2'}], [{id: 's', lane: 'l', title: '手順'}]), /lane "l": tone 'c2' is not for a lane/);
+  assert.throws(() => bpmn([{id: 'l', label: 'レーン', tone: 'c3'}], [{id: 'x', lane: 'l', label: '作業'}], []), /bpmn\(\) lane "l": tone 'c3' is not for a lane/);
+  const axis = {title: 'X', low: '低', high: '高'};
+  assert.throws(() => quadrant({x: axis, y: {...axis, title: 'Y'}, cells: [[{title: 'a', tone: 'c2'}, {title: 'b'}], [{title: 'c'}, {title: 'd'}]]} as never), /has tone "c2"/);
+});
+
+test('flow shapes: a c item\'s text follows a tone override of that tone\'s text colour', async () => {
+  const {svg} = await renderDiagram(diagram({theme: 'blue', title: 't', tones: {c2: {fill: '#2d772f', text: '#ffffff'}}}).add(chevron([{label: 'あ', tone: 'c2'}, {label: 'い'}, {label: 'う'}])), {name: 'c.svg', budget: 'cacheOnly'});
+  assert.match(svg, /<text[^>]*fill="#ffffff">あ</);
+  const plain = (await renderDiagram(diagram({theme: 'blue', title: 't'}).add(chevron([{label: 'あ', tone: 'c5'}, {label: 'い', tone: 'c2'}])), {name: 'c.svg', budget: 'cacheOnly'})).svg;
+  assert.match(plain, /<text[^>]*fill="#ffffff">あ</);
+  assert.match(plain, /<text[^>]*fill="#22201b">い</);
+});
+
+test('an em colour on a c box: no a11y-text-contrast and no a11y-color-only-emphasis (it is drawn in the fill\'s text colour)', async () => {
+  const {verdict} = await checkDiagram(diagram({theme: 'blue', title: 't'}).add(row([box({title: '五', body: ['本文 ', em.accent('色'), em.danger('注意')], tone: 'c5'})])));
+  assert.deepEqual(verdict.problems, []);
+  assert.deepEqual(verdict.findings.map(f => f.rule), []);
 });

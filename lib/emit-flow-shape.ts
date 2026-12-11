@@ -1,6 +1,6 @@
 import {anchoredSpotlightTarget} from './emit-spotlight.ts';
 import type {SpotlightHooks} from './band-def.ts';
-import {PALETTE, colorOf} from './tokens.ts';
+import {PALETTE, colorOf, isColourTone, toneStyle} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {Theme} from './types/core.ts';
 import type {LaidOutFlowShape} from './flow-shapes.ts';
@@ -34,7 +34,7 @@ export function renderFlowShape(b: LaidOutFlowShape, day: Theme, tones: ToneEnv)
       out.push(`<path d="${p.d}" fill="none" stroke="${ink(colorOf(p.tone, day))}" stroke-width="${p.thin ? 1.5 : 2}"${p.arrow ? ` marker-end="url(#${b.dim ? 'dsl-arrow-dim' : 'dsl-arrow'})"` : ''}/>`);
     }
   }
-  for (const t of b.texts) out.push(`<text x="${n(t.tx)}" y="${n(t.ty)}"${t.anchor === 'start' ? '' : ` text-anchor="${t.anchor}"`} font-size="${t.size}" font-weight="${t.weight}" fill="${ink(colorOf(t.tone, day))}">${emojiSpan(t.text)}</text>`);
+  for (const t of b.texts) out.push(`<text x="${n(t.tx)}" y="${n(t.ty)}"${t.anchor === 'start' ? '' : ` text-anchor="${t.anchor}"`} font-size="${t.size}" font-weight="${t.weight}" fill="${ink(isColourTone(t.tone) ? colorOf(toneStyle(tones, t.tone).text, day) : colorOf(t.tone, day))}">${emojiSpan(t.text)}</text>`);
   return out.join('\n  ');
 }
 

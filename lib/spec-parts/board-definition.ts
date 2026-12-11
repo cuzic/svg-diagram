@@ -38,7 +38,7 @@ const FIELDS: Record<Kind, readonly string[]> = {
 const REQUIRED: Record<Kind, string> = {box: 'title', group: 'children', caption: 'text'};
 const TONES: Record<Kind, readonly string[]> = {
   box: EMPHASIS_TONES,
-  group: GROUP_TONES,
+  group: GROUP_TONES.filter(t => t !== 'c5' && t !== 'c6'), // a frame's title and captions are dark (ADR 0109)
   caption: ['text', 'accent', 'muted', 'danger'],
 };
 const SIDE = oneOf('left', 'right', 'top', 'bottom');

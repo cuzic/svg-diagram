@@ -3,7 +3,7 @@
 // arrow path an open freeform with a head). A text inside a shape is that shape's text (fill.ts), so it moves and wraps with it; any other
 // is a text box at its baseline. Items with an id stay glueable through an invisible rectangle over their anchor. A dimmed band stays a
 // picture.
-import {PALETTE, colorOf, type ToneEnv} from '../tokens.ts';
+import {PALETTE, colorOf, isColourTone, toneStyle, type ToneEnv} from '../tokens.ts';
 import {resolveBoxStyle} from '../box-style.ts';
 import type {LaidOutDiagram} from '../types/index.ts';
 import type {LaidOutFlowShape} from '../flow-shapes.ts';
@@ -47,7 +47,7 @@ export function flowShapeXml(b: LaidOutFlowShape, ld: LaidOutDiagram, tones: Ton
       else drawn.push({d: freeformPathXml(id, 'line', steps, colorOf(p.tone, day), p.thin ? 1.5 : 2, {arrow: p.arrow}), geo: {kind: 'poly', pts, w: p.thin ? 1.5 : 2}, ...part});
     }
   }
-  const texts = b.texts.map((t): Placed => ({t: {text: t.text, x: t.tx, y: t.ty, anchor: t.anchor, size: t.size, bold: t.weight === 700, color: t.tone === 'bg' ? PALETTE.bg : colorOf(t.tone, day)}, w: t.w, ...(t.part ? {part: t.part} : {})}));
+  const texts = b.texts.map((t): Placed => ({t: {text: t.text, x: t.tx, y: t.ty, anchor: t.anchor, size: t.size, bold: t.weight === 700, color: t.tone === 'bg' ? PALETTE.bg : isColourTone(t.tone) ? colorOf(toneStyle(tones, t.tone).text, day) : colorOf(t.tone, day)}, w: t.w, ...(t.part ? {part: t.part} : {})}));
   // the anchors last (over everything, as before), each in its item's part: a connector glued to it follows the item's group (ADR 0054)
   const anchors = anchorsXml(b.anchors, next);
   anchors.glue.forEach((g, i) => { const a = b.anchors[i]; // (an anchor is invisible: its geometry is a point at its centre, so it never crosses a shape and never moves a group)

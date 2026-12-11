@@ -7,7 +7,7 @@
 //     is too crowded the rows grow (a `height` is a minimum), and when growing does not help the layout throws and says which item.
 // The rating of a cell is always written (its title / note), the groups are told apart by shape AND colour, and the size of a bubble
 // has a legend: colour is never the only carrier of meaning.
-import {GROUP_TONES as TONE_GROUP} from './tokens.ts';
+import {GROUP_TONES as TONE_GROUP, isColourTone} from './tokens.ts';
 import {LEGEND, QUADRANT_AXES, partStep} from './parts.ts';
 import {assertScope} from './scope-name.ts';
 import {textWidth} from './atoms.ts';
@@ -244,7 +244,8 @@ const MAX_GRID = 8;
 const SHAPES: QuadrantShape[] = ['circle', 'square', 'diamond', 'triangle'];
 const GROUP_TONES: QuadrantInk[] = ['accent', 'text', 'danger', 'muted'];
 const ITEM_TONES: readonly QuadrantItemTone[] = ['accent', 'text', 'muted', 'danger'];
-const CELL_TONES: readonly QuadrantTone[] = TONE_GROUP;
+// no c1..c6 (ADR 0109): a cell's caption and the markers on it are drawn in the page's colours, not the fill's
+const CELL_TONES: readonly QuadrantTone[] = TONE_GROUP.filter(t => !isColourTone(t));
 /** The radius of the circle that holds a shape of area pi r^2. */
 const HOLD: Record<QuadrantShape, number> = {circle: 1, square: 1.26, diamond: 1.26, triangle: 1.56};
 

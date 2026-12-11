@@ -1,5 +1,6 @@
 import type {LoopBack} from './types/containers.ts';
 import type {EmblemShape} from './emblem-shapes.ts';
+import type {ColourTone} from './tokens.ts';
 import type {Anchor, Dimmed, EmphasisTone, FocusOpts, Rect, RevealOpts, ScopeOpts, TextTone} from './types/core.ts';
 
 /** `tone` 'solid' / 'solid-danger' fill the step (white text). */
@@ -57,7 +58,8 @@ export interface ValueChainBand extends Omit<ValueChainOpts, 'focus'> {type: 'va
 export type FlowShapeBand = ChevronBand | FunnelBand | CycleBand | VennBand | ConcentricBand | EmblemBand | ValueChainBand;
 
 /** A flow-shape text's colour: a text tone, or 'bg' (white) on a filled (solid) item. */
-export type FlowTextTone = TextTone | 'bg';
+/** A text colour: a TextTone, 'bg' (white on solid), or a c1..c6 tone: the text colour of that tone's fill, resolved with the diagram's tones at emit (ADR 0109). */
+export type FlowTextTone = TextTone | 'bg' | ColourTone;
 export interface FlowText extends Rect {text: string; tx: number; ty: number; size: number; weight: 400 | 700; anchor: 'start' | 'middle' | 'end'; tone: FlowTextTone; /** ADR 0054: the part it is grouped in (a concentric ring's key). */ part?: string}
 export type FlowPrimitive =
   | ({k: 'polygon'; points: [number, number][]; tone: EmphasisTone; strong?: boolean; /** the id of the item this is the frame of (ADR 0034: withNodeIds turns it into `dataNode`) */ node?: string; dataNode?: string; /** ADR 0054 */ part?: string} & Dimmed)

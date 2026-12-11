@@ -21,7 +21,7 @@ export function renderSequence(band: LaidOutSequence, day: Theme, tones: ToneEnv
     const st = resolveBoxStyle(tones, h.tone ?? 'plain', day);
     parts.push(`<rect x="${snap4(h.x)}" y="${snap4(h.y)}" width="${snap4(h.w)}" height="${snap4(h.h)}" rx="8" fill="${st.fill}" stroke="${st.stroke}" stroke-width="2.5"${st.dashed ? ' stroke-dasharray="6,4"' : ''}/>`);
     if (h.icon) parts.push(iconSvg({glyph: h.icon.glyph, name: h.icon.name, x: h.icon.x, y: h.icon.y, size: h.icon.size, color: runColorOf(tones, h.icon.tone, h.tone, day), labelled: true}));
-    parts.push(textLines(h.lines, {x: h.cx, top: h.y + h.textDy, size: roles.title, weight: 700, anchor: 'middle', fill: PALETTE.text}));
+    parts.push(textLines(h.lines, {x: h.cx, top: h.y + h.textDy, size: roles.title, weight: 700, anchor: 'middle', fill: runColorOf(tones, undefined, h.tone, day)}));
   }
   for (const [i, s] of band.steps.entries()) {
     mark = s.kind === 'msg' || s.kind === 'self' ? partAttr(on, partStep('message', i, s.lines.join(''))) : s.kind === 'note' ? partAttr(on, partStep('note', i, s.lines.join(''))) : '';
@@ -38,7 +38,7 @@ export function renderSequence(band: LaidOutSequence, day: Theme, tones: ToneEnv
     } else if (s.kind === 'note') {
       const st = resolveBoxStyle(tones, s.tone, day);
       parts.push(`<rect x="${snap4(s.x)}" y="${snap4(s.y)}" width="${snap4(s.w)}" height="${snap4(s.h)}" rx="8" fill="${st.fill}" stroke="${st.stroke}" stroke-width="2.5"${st.dashed ? ' stroke-dasharray="6,4"' : ''}/>`);
-      parts.push(textLines(s.lines, {x: s.x + 12, top: s.y + 8, size: roles.note, fill: PALETTE.text}));
+      parts.push(textLines(s.lines, {x: s.x + 12, top: s.y + 8, size: roles.note, fill: runColorOf(tones, undefined, s.tone, day)}));
     } else {
       parts.push(`<path d="M${Math.round(s.x1)},${Math.round(s.y)} L${Math.round(s.x2)},${Math.round(s.y)}" fill="none" stroke="${PALETTE.muted}" stroke-width="2" stroke-dasharray="6,4"/>`);
       parts.push(`<rect x="${snap4(s.cx - s.chipW / 2)}" y="${snap4(s.y - 12)}" width="${snap4(s.chipW)}" height="24" rx="12" fill="${PALETTE.bg}" stroke="${PALETTE.muted}" stroke-width="2"/>`);

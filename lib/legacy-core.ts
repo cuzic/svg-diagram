@@ -130,7 +130,7 @@ function textContrast(d: LaidOutDiagram, tones: ToneEnv, out: Finding[]): void {
       const boxTone = b.tone ?? 'plain';
       const bg = b.dim ? PALETTE.bg : resolveBoxStyle(tones, boxTone, d.day).fill;
       for (const run of b.wrappedRuns ?? []) check(b, b.dim ? PALETTE.muted : runColorOf(tones, run.tone, boxTone, d.day), bg, `「${String(run.text).slice(0, 14)}」`);
-      if (!b.dim) for (const run of b.wrappedRuns ?? []) for (const sp of run.spans ?? []) if (sp.tone) check(b, resolveTextColor(tones, sp.tone, d.day), bg, `「${sp.text.slice(0, 14)}」`);
+      if (!b.dim && !isColourTone(boxTone)) for (const run of b.wrappedRuns ?? []) for (const sp of run.spans ?? []) if (sp.tone) check(b, resolveTextColor(tones, sp.tone, d.day), bg, `「${sp.text.slice(0, 14)}」`);
       if (b.tag) check(b, PALETTE.bg, colorOf(toneStyle(tones, b.tagTone === 'danger' || b.tagTone === 'muted' ? b.tagTone : 'accent').ink, d.day), `タグ「${b.tag}」`);
     } else if (b.type === 'caption') {
       for (const run of b.wrappedRuns ?? []) check(b, resolveTextColor(tones, run.tone, d.day), PALETTE.bg, `「${String(run.text).slice(0, 14)}」`);
@@ -155,6 +155,7 @@ function colourOnlyEmphasis(d: LaidOutDiagram, out: Finding[]): void {
   for (const b of boxes) {
     if (b.type !== 'box' && b.type !== 'banner' && b.type !== 'caption') continue;
     if (b.dim) continue;
+    if (isColourTone(b.tone)) continue; // on c1..c6 an em.* colour is drawn in the fill's text colour: no colour emphasis
     for (const run of b.wrappedRuns ?? []) for (const sp of run.spans ?? []) if ((sp.tone === 'danger' || sp.tone === 'accent') && !sp.bold) { words.push(`「${sp.text.slice(0, 14)}」`); parts.add(b); }
   }
   if (words.length) out.push({...fromSources([...parts].map(b => sourceOf(b))), rule: 'a11y-color-only-emphasis', severity: 'warn', message: `色だけで強調した語: ${words.slice(0, 6).join('')}${words.length > 6 ? ` ほか ${words.length - 6} 件` : ''}。em.b() も併用する`});

@@ -39,6 +39,15 @@ export function boxLikeContrastProblems(band: LaidOutBox | LaidOutBanner | LaidO
   return problems;
 }
 
+/** The text on the filled boxes of a sequence (participant heads and notes) against their fills: the same reading as a box's runs. */
+export function fillTextContrastProblems(items: readonly {lines: readonly string[]; tone?: EmphasisTone}[], theme: Theme, tones: ToneEnv, appearance?: Appearance): string[] {
+  const paint = paintOf(tones, appearance);
+  return items.flatMap(({lines, tone}) => {
+    const fg = runColorOf(tones, undefined, tone, theme), bg = resolveBoxStyle(tones, tone ?? 'plain', theme).fill;
+    return Math.abs(lightLuminance(paint(fg)) - lightLuminance(paint(bg))) < CONTRAST_THRESHOLD ? [`"${lines.join('')}" (${fg} on ${bg}) has low contrast`] : [];
+  });
+}
+
 /** box-size-ignored: box({size}) is read by neither layout nor emit (said once per figure; the band keeps what the author wrote). */
 export function boxSizeFindings(bands: readonly Band[]): Finding[] {
   const hit = bands.filter(b => b.type === 'box' && b.size !== undefined);

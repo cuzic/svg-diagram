@@ -1,5 +1,5 @@
 import {MAX_LANES_TO_ORDER} from '../lane-order.ts';
-import {ARROW, BOX_TONE, LINE, MAX_SWIMLANE_COLS, SpecError, TEXT_TONE, checkFlowEnd, count, id, items, list, mustExist, object, oneOf, text, uniqueIds, withoutType} from '../spec-kit.ts';
+import {ARROW, BOX_TONE, MEANING_TONE, LINE, MAX_SWIMLANE_COLS, SpecError, TEXT_TONE, checkFlowEnd, count, id, items, list, mustExist, object, oneOf, text, uniqueIds, withoutType} from '../spec-kit.ts';
 import type {PartDef, Json} from '../spec-kit.ts';
 import {iconField, withIconGlyphs} from '../spec-icon.ts';
 import {byField, checkOwners, checkOwnersAcross, ownersField} from '../spec-owners.ts';
@@ -17,7 +17,7 @@ export function defineSwimlanePart<Result extends readonly {type: string; cols?:
       lanes: list(object({
         id: id('Referred to by steps.'),
         label: text('The name of the lane.', 60),
-        tone: BOX_TONE,
+        tone: MEANING_TONE,
       }, ['id', 'label']), 12, 1),
       steps: list(object({
         id: id('Needed to be the end of a flow.'),

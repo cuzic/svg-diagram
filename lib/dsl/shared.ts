@@ -1,5 +1,5 @@
 import {copyBand} from '../band-def.ts';
-import {EMPHASIS_TONES as TONE_EMPHASIS, MIN_FONT_SIZE, isSolidTone} from '../tokens.ts';
+import {EMPHASIS_TONES as TONE_EMPHASIS, MIN_FONT_SIZE, isColourTone, isSolidTone} from '../tokens.ts';
 import {assertScope, scopeOf} from '../scope-name.ts';
 import type {Band} from '../types/index.ts';
 import type {TreeItem} from '../types/diagrams.ts';
@@ -42,6 +42,11 @@ export function assertNoReveal(opts: object | undefined, what: string): void {
 // the types leave 'solid' / 'solid-danger' out (BoxTone), and this is the same rule for JS callers.
 export function assertBoxTone(tone: string | undefined, what: string): void {
   if (isSolidTone(tone)) throw new Error(`${what}: tone '${tone}' is for a box (box() / banner() / stat() / a swimlane step / a legend item) or an item of a figure (a tree / cause / class / bpmn node, a state, a chevron / funnel / cycle / emblem / valueChain item) only — what sits on it would read dark on the fill; use 'accent' here`);
+}
+/** A frame (group) or a lane (`lane`) is drawn under dark text: a frame takes no c5 / c6, a lane no c1..c6 (ADR 0109). */
+export function assertFrameTone(tone: string | undefined, what: string, lane = false): void {
+  assertBoxTone(tone, what);
+  if (lane ? isColourTone(tone) : tone === 'c5' || tone === 'c6') throw new Error(`${what}: tone '${tone}' is not for a ${lane ? 'lane; colour the steps' : 'frame; use c1..c4'}`);
 }
 // A JS caller (or a typo past the editor) can pass a value the types would refuse; a band built from it draws something other than what was
 // written without a word. Same message shape as assertTextRole.
