@@ -7986,9 +7986,23 @@
                 "enum": [
                   "accent",
                   "danger",
-                  "muted"
+                  "muted",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ],
-                "description": "A colour to single the bar out (danger is red)."
+                "description": "A colour to single the bar out (danger is red; c1 to c6 are colours with no meaning). Not with group."
+              },
+              "group": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The group (an id of `groups`) the bar belongs to: drawn in the group's tone. Not with tone.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
               }
             },
             "required": [
@@ -7998,6 +8012,50 @@
           },
           "minItems": 1,
           "maxItems": 30
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The group's id, for a bar's `group` (no ':').",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "What the legend says for this group, such as \"クラウド型\".",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "tone"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 6,
+          "description": "Groups of bars (1 to 6, each its own tone c1 to c6): bars with `group` take the group's tone, and legend: 'auto' lists each group a bar uses under its label."
         },
         "unit": {
           "type": "string",
@@ -14473,7 +14531,13 @@
                 "enum": [
                   "accent",
                   "danger",
-                  "muted"
+                  "muted",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ]
               }
             },

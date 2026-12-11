@@ -8,12 +8,12 @@ import type {BandDef, DiagramFindings, WithBandDef} from '../band-def.ts';
 import {barsTexts, layoutBars, barsValueAxis} from '../bars.ts';
 import {bars as build, histogram as buildHistogram, pareto as buildPareto, rangeBars as buildRangeBars} from '../dsl/bars.ts';
 import type {HistogramOpts, ParetoOpts} from '../dsl/bars.ts';
-import {barsSpotlight, renderBars} from '../emit-bars.ts';
+import {barTonePaint, barsSpotlight, renderBars} from '../emit-bars.ts';
 import {snapGrid} from '../layout-util.ts';
 import {revealBarElements} from '../reveal-bars.ts';
 import {scopeOf} from '../scope-name.ts';
 import {fillTextSize} from '../slide-fill-text.ts';
-import {luminance, paintOf} from '../tokens.ts';
+import {isColourTone, luminance, paintOf} from '../tokens.ts';
 import type {BarDatum, BarsBand, BarsOpts, LaidOutBars} from '../types/bars.ts';
 import {barsContrastProblems, barsProblems, barsRects, hiddenBarsTitleFindings, thinBarFindings} from '../verify-bars.ts';
 
@@ -42,15 +42,17 @@ const definition = {
     return {laid, h: laid.h, anchors: laid.anchors};
   },
   revealElements: revealBarElements,
-  emit: (laid, {theme, stage, dimFill}) => renderBars(laid, theme, stage, dimFill),
+  emit: (laid, {theme, stage, dimFill, tones}) => renderBars(laid, theme, stage, dimFill, tones),
   verify: {
+    // the c1..c6 tones of its bars (ADR 0113), for the grayscale comparison with the figure's other tones; accent / danger / muted bars as before
+    tones: data => [...new Set(data.data.map(d => d.tone).filter(isColourTone))],
     rects: barsRects,
     diagramFindings: [thinBarFindings, selectedAxisFindings, hiddenValuesFindings],
     acceptHint: rule => rule === 'bars-values-hidden' ? findingAcceptanceHint(rule) : undefined,
     check: laid => barsProblems(laid).map(message => ({rule: 'bars', severity: 'problem', message})),
     contrast(laid, {theme, tones, appearance, dimFill}) {
       const paint = paintOf(tones, appearance);
-      return barsContrastProblems(laid, theme, hex => luminance(paint(hex)), dimFill);
+      return barsContrastProblems(laid, theme, hex => luminance(paint(hex)), dimFill, barTonePaint(tones));
     },
   },
 } satisfies BandDef<BarsBand, LaidOutBars>;

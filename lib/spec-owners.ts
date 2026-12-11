@@ -34,13 +34,14 @@ export function checkOwners(part: Json, at: string, issues: SpecIssue[], nodes: 
   }
 }
 
-/** One owner id across the figure is one owner: the same label and tone in every part that lists it (the legend shows it once). */
+/** One owner id across the figure is one owner: the same label and tone in every part that lists it (the legend shows it once). A bars
+ *  part's `groups` (ADR 0113) share the ids: the legend shows a group as it shows an owner. */
 export function checkOwnersAcross(parts: readonly Json[], issues: SpecIssue[]): void {
   const first = new Map<string, {label: unknown; tone: unknown; part: number}>();
-  parts.forEach((part, i) => items(part, 'owners').forEach((o, j) => {
+  parts.forEach((part, i) => (part['type'] === 'bars' ? ['owners', 'groups'] as const : ['owners'] as const).forEach(key => items(part, key).forEach((o, j) => {
     if (typeof o['id'] !== 'string') return;
     const was = first.get(o['id']);
     if (!was) first.set(o['id'], {label: o['label'], tone: o['tone'], part: i});
-    else if (was.part !== i && (was.label !== o['label'] || was.tone !== o['tone'])) issues.push({path: `parts[${i}].owners[${j}]`, message: `owner "${o['id']}" is "${String(was.label)}" (${String(was.tone)}) in parts[${was.part}]: one id is one owner in the figure, so give it the same label and tone, or another id`});
-  }));
+    else if (was.part !== i && (was.label !== o['label'] || was.tone !== o['tone'])) issues.push({path: `parts[${i}].${key}[${j}]`, message: key === 'owners' ? `owner "${o['id']}" is "${String(was.label)}" (${String(was.tone)}) in parts[${was.part}]: one id is one owner in the figure, so give it the same label and tone, or another id` : `group "${o['id']}" is "${String(was.label)}" (${String(was.tone)}) in parts[${was.part}]: one id is one owner or group in the figure (one legend row), so give it the same label and tone, or another id`});
+  })));
 }

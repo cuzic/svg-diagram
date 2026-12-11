@@ -7,6 +7,7 @@ import type {BarDatum, BarsBand, BarsInk, BarsLine, LaidOutBars} from './types/b
 import type {ColorKey, FontFamily, WidthOf, Roles} from './types/core.ts';
 
 import {must} from './must.ts';
+import {TONES, isColourTone, type ToneStyle} from './tokens.ts';
 const SERIES: Record<NonNullable<BarDatum['series']>, ColorKey> = {a: 'accent', b: 'text', c: 'muted'};
 const TICK = 6, BAR = 28, GAP = 18, STACK_GAP = 2;
 
@@ -49,7 +50,13 @@ function flags(band: BarsBand) {
 /** Text inside / beside a stacked segment: label and value, or what labels: leaves of them. */
 const segmentOf = (d: BarDatum, band: BarsBand, labels: 'all' | 'category' | 'none') =>
   labels === 'all' ? `${d.label} ${valueText(d, band)}` : labels === 'category' ? d.label : '';
-const series = (d: BarDatum): ColorKey => d.tone ?? SERIES[d.series ?? 'a'];
+// a c1..c6 bar (ADR 0113) is drawn as a box of its tone: the tone's fill, its outline, the tone's text colour on it and its ink beside it
+const colourTone = (d: BarDatum): ToneStyle | undefined => isColourTone(d.tone) ? TONES[d.tone] : undefined;
+const series = (d: BarDatum): ColorKey => colourTone(d)?.fill ?? (d.tone as ColorKey | undefined) ?? SERIES[d.series ?? 'a'];
+/** The colour of a bar's value written on the bar: white, or a c1..c6 tone's own text colour. */
+const onBar = (d: BarDatum): ColorKey => colourTone(d)?.text ?? 'bg';
+/** The colour of a bar's value written beside it: the bar's colour, or a c1..c6 tone's ink (its pale fill would not read on the page). */
+const besideBar = (d: BarDatum): ColorKey => colourTone(d)?.ink ?? series(d);
 
 /** Every string bars() draws, registered before its geometry is calculated. */
 export function barsTexts(band: BarsBand, roles: Roles): [string, number, number, FontFamily][] {
@@ -214,12 +221,12 @@ function putText(
 ): void {
   out.texts.push({text, x, y, anchor, fill, size: S, bold, reveal: bar === undefined ? undefined : must(out.bars[bar]).reveal, ...(bar === undefined || must(out.bars[bar]).until === undefined ? {} : {until: must(out.bars[bar]).until}), bar, ...(part ? {part} : {})});
   const w = textWidth(widthOf, text, S, bold ? 700 : 400);
-  out.labelBoxes.push({label: text, x: anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x, y: y - S, w, h: S + 4, background, bar});
+  out.labelBoxes.push({label: text, x: anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x, y: y - S, w, h: S + 4, background, ...((background && fill !== 'bg') || (bar !== undefined && must(out.bars[bar]).stroke && fill !== 'text') ? {foreground: fill} : {}), bar});
 }
 
 function addBar(out: LaidOutBars, d: BarDatum, r: Omit<LaidOutBars['bars'][number], 'fill' | 'id'>): LaidOutBars['bars'][number] {
   // ADR 0054: a bar, its value and its category name are one part
-  const bar = {...r, fill: series(d), id: d.id, reveal: d.reveal, ...(d.until === undefined ? {} : {until: d.until}), part: partStep('bar', d.id ?? out.bars.length, d.label)};
+  const bar = {...r, fill: series(d), ...(colourTone(d)?.stroke ? {stroke: colourTone(d)?.stroke as ColorKey} : {}), id: d.id, reveal: d.reveal, ...(d.until === undefined ? {} : {until: d.until}), part: partStep('bar', d.id ?? out.bars.length, d.label)};
   out.bars.push(bar);
   if (d.id) out.anchors.push({...bar, id: d.id});
   return bar;
@@ -289,8 +296,8 @@ function layoutHorizontal(band: BarsBand, x: number, y0: number, w: number, widt
       const r = addBar(out, d, {x: at, y, w: bw, h: BARH});
       const bar = out.bars.length - 1;
       const text = must(segs[i]), tw = textWidth(widthOf, text, S, 700);
-      if (text && bw >= tw + 12) putText(out, S, text, r.x + r.w / 2, r.y + BARH / 2 + S * .36, 'middle', 'bg', widthOf, true, r.fill, bar);
-      else if (text) putText(out, S, text, r.x + r.w / 2, r.y + BARH + S + 4, 'middle', r.fill, widthOf, true, undefined, bar);
+      if (text && bw >= tw + 12) putText(out, S, text, r.x + r.w / 2, r.y + BARH / 2 + S * .36, 'middle', onBar(d), widthOf, true, r.fill, bar);
+      else if (text) putText(out, S, text, r.x + r.w / 2, r.y + BARH + S + 4, 'middle', besideBar(d), widthOf, true, undefined, bar);
       at += rawW;
     });
   } else band.data.forEach((d, i) => {
@@ -306,10 +313,10 @@ function layoutHorizontal(band: BarsBand, x: number, y0: number, w: number, widt
     // a bar of runs (ADR 0104): the value goes past the runs' line, never inside the bar (the line would cross it)
     const end = d.runs ? plotL + Math.max(hi, ...d.runs) / band.max * plotW + RUN_DOT : x0 + bw;
     const inside = !d.runs && bw >= tw + 12 ? [x0 + bw - 6 - tw, x0 + 6].find(lo => !cuts(lo)) : undefined;
-    if (inside !== undefined) putText(out, S, text, inside + tw, ty, 'end', 'bg', widthOf, true, r.fill, bar);
+    if (inside !== undefined) putText(out, S, text, inside + tw, ty, 'end', onBar(d), widthOf, true, r.fill, bar);
     else {
       const beside = [end + 6, ...lx.filter(v => v > end + 6 - 3).map(v => v + 5)].find(lo => !cuts(lo) && roomOut(lo)) ?? end + 6;
-      putText(out, S, text, beside, ty, 'start', r.fill, widthOf, true, undefined, bar);
+      putText(out, S, text, beside, ty, 'start', besideBar(d), widthOf, true, undefined, bar);
     }
   });
   if (f.axis) out.ticks.push({x1: plotL, y1: axisY, x2: plotR, y2: axisY});
@@ -379,9 +386,9 @@ function layoutVertical(band: BarsBand, x: number, y: number, w: number, widthOf
       const bar = out.bars.length - 1;
       const text = segmentOf(d, band, f.labels);
       const tw = textWidth(widthOf, text, S, 700);
-      if (text && bh >= S + 10 && bw >= tw + 12) putText(out, S, text, bx + bw / 2, r.y + bh / 2 + S * .36, 'middle', 'bg', widthOf, true, r.fill, bar);
+      if (text && bh >= S + 10 && bw >= tw + 12) putText(out, S, text, bx + bw / 2, r.y + bh / 2 + S * .36, 'middle', onBar(d), widthOf, true, r.fill, bar);
       // a segment too small for its label: the label goes beside the column (above it would sit inside the next segment)
-      else if (text) putText(out, S, text, bx + bw + 8, r.y + bh / 2 + S * .36, 'start', r.fill, widthOf, true, undefined, bar);
+      else if (text) putText(out, S, text, bx + bw + 8, r.y + bh / 2 + S * .36, 'start', besideBar(d), widthOf, true, undefined, bar);
       bottom -= rawH;
     });
   } else {
@@ -394,8 +401,8 @@ function layoutVertical(band: BarsBand, x: number, y: number, w: number, widthOf
       const pick = values[i];
       if (!pick) return;
       const text = valueText(d, band);
-      if (pick.inside) putText(out, S, text, pick.cx, pick.base, 'middle', 'bg', widthOf, true, r.fill, bar);
-      else putText(out, S, text, pick.cx, pick.base, 'middle', r.fill, widthOf, true, undefined, bar);
+      if (pick.inside) putText(out, S, text, pick.cx, pick.base, 'middle', onBar(d), widthOf, true, r.fill, bar);
+      else putText(out, S, text, pick.cx, pick.base, 'middle', besideBar(d), widthOf, true, undefined, bar);
     });
   }
   if (f.axis) out.ticks.push({x1: plotL, y1: plotT, x2: plotL, y2: plotB});

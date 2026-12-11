@@ -1,8 +1,9 @@
 import {decimalsOf, exact, histogramBins, mean, niceUp, normalCount, paretoOrder, sd} from '../qc.ts';
 import {barSpan} from '../bars.ts';
 import {must} from '../must.ts';
-import {LABEL_ROLES} from '../tokens.ts';
 import type {BarDatum, BarsBand, BarsLine, BarsOpts} from '../types/bars.ts';
+import {COLOUR_TONES, LABEL_ROLES} from '../tokens.ts';
+import {barGroups} from '../bar-groups.ts';
 import type {AnchorsOf, Declares, HandleOf} from '../strict.ts';
 import {assertTextRole, revealOf, scopeOpt, withAnchors, withHandle} from './shared.ts';
 
@@ -53,12 +54,16 @@ function validateBarsOverlays(data: readonly BarDatum[], opts: BarsOpts, max: nu
     if (opts.labels === 'none') throw new Error("bars(): edges is a category label — it cannot be used with labels: 'none'");
   }
 }
+const BAR_TONES: readonly string[] = ['accent', 'danger', 'muted', ...COLOUR_TONES];
+
 type BarIds<D extends readonly BarDatum[]> = Extract<D[number]['id'], string>;
 export function bars<const D extends readonly BarDatum[], const Id extends string = never>(data: D, opts?: BarsOpts & {id?: Id}): BarsBand & Declares<Id | BarIds<D>> & HandleOf<Id> & AnchorsOf<BarIds<D>>;
 export function bars(data: readonly BarDatum[], opts: BarsOpts = {}): BarsBand {
   assertTextRole(opts.labelRole, LABEL_ROLES, 'bars() labelRole');
   if (!Array.isArray(data) || data.length === 0) throw new Error('bars(data) needs at least one value');
   if (opts.height !== undefined && (!(opts.height > 0) || !Number.isFinite(opts.height))) throw new Error(`bars(): height must be a finite number > 0 (got ${opts.height})`);
+  const grouped = barGroups(data, opts.groups);
+  data = grouped.data;
   for (const d of data) {
     if (d.runs !== undefined) checkRuns(d, opts);
     if (d.runs === undefined && (d.value === undefined) === (d.range === undefined)) throw new Error(`bars(): "${d.label}" needs exactly one of value and range`);
@@ -75,7 +80,7 @@ export function bars(data: readonly BarDatum[], opts: BarsOpts = {}): BarsBand {
     if (d.value < 0) throw new Error(`bars(): value for "${d.label}" must be >= 0 (got ${d.value})`);
     }
     if (d.series !== undefined && !['a', 'b', 'c'].includes(d.series)) throw new Error(`bars(): series for "${d.label}" must be a, b, or c (got ${d.series})`);
-    if (d.tone !== undefined && !['accent', 'danger', 'muted'].includes(d.tone)) throw new Error(`bars(): tone for "${d.label}" must be accent, danger, or muted (got ${d.tone})`);
+    if (d.tone !== undefined && !BAR_TONES.includes(d.tone)) throw new Error(`bars(): tone for "${d.label}" must be accent, danger, muted, or c1 to c6 (got ${d.tone})`);
     if (d.tone !== undefined && d.series !== undefined) throw new Error(`bars(): "${d.label}" has both series and tone; use one`);
   }
   if (opts.plotInset !== undefined) {
@@ -106,6 +111,8 @@ export function bars(data: readonly BarDatum[], opts: BarsOpts = {}): BarsBand {
   if (opts.id !== undefined && ids.includes(opts.id)) throw new Error(`bars(): the band's id "${opts.id}" is also a bar's id — each id must be unique`);
   const band: BarsBand = {type: 'bars', data: [...data], max, unit: opts.unit, dir: opts.dir ?? 'h', stack, height: opts.height, ...(opts.id === undefined ? {} : {id: opts.id}), ...scopeOpt(opts, 'bars()'), ...revealOf(opts)};
   for (const k of ['plotInset', 'labels', 'axis', 'grid', 'baseline', 'barRatio', 'labelRole', 'hideZero', 'lines', 'vlines', 'curve', 'cumulative', 'edges', 'valueFormat', 'rangeMark'] as const) if (opts[k] !== undefined) Object.assign(band, {[k]: opts[k]});
+  // the groups some bar uses go on the band as its owners: legend: 'auto' lists them as it lists the owners of steps (ADR 0113)
+  if (grouped.used.length) Object.assign(band, {owners: grouped.used});
   return withHandle(withAnchors(band, data.map(d => d.id)), opts.id);
 }
 /** A bar for each item from its low to its high (a minimum and a maximum, a confidence interval): `rangeBars([{label: '開発', range: [3.2, 5.8]}], {unit: '万円'})`. The same as bars() with `range` data; the value text reads `3.2〜5.8万円`. */
@@ -114,7 +121,7 @@ export function rangeBars(items: readonly (Omit<BarDatum, 'value' | 'range'> & {
   for (const d of items ?? []) if ((d as BarDatum).value !== undefined) throw new Error(`rangeBars(): "${d.label}" has a value; every item of rangeBars() is a range (use bars() for plain values)`);
   return bars(items as never, opts) as BarsBand;
 }
-export interface ParetoOpts extends Omit<BarsOpts, 'dir' | 'stack' | 'cumulative' | 'lines' | 'vlines' | 'curve' | 'edges' | 'max'> {
+export interface ParetoOpts extends Omit<BarsOpts, 'dir' | 'stack' | 'cumulative' | 'lines' | 'vlines' | 'curve' | 'edges' | 'max' | 'groups'> {
   /** Keep the largest N items and fold the rest into `other`. */
   top?: number;
   /** The label of the fold-in item, always last whatever its size (default 'その他'). */
@@ -142,7 +149,7 @@ export function pareto<const Id extends string = never>(items: readonly {label: 
   const data: BarDatum[] = ordered.map((i, k) => ({label: i.label, value: i.value, ...(ids.get(i.label) ? {id: ids.get(i.label)} : {}), ...(highlight === false ? {} : k < vital ? {} : {series: 'c' as const})}));
   return bars(data, {...rest, dir: 'v', barRatio: 1, max: total, cumulative: guide === undefined ? {} : {guide}}) as never;
 }
-export interface HistogramOpts extends Omit<BarsOpts, 'dir' | 'stack' | 'cumulative' | 'lines' | 'vlines' | 'curve' | 'edges' | 'max' | 'barRatio'> {
+export interface HistogramOpts extends Omit<BarsOpts, 'dir' | 'stack' | 'cumulative' | 'lines' | 'vlines' | 'curve' | 'edges' | 'max' | 'barRatio' | 'groups'> {
   /** About how many classes (Sturges' rule when omitted). The class width is a round number. */
   bins?: number;
   /** The class width. */
