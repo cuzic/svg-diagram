@@ -121,9 +121,41 @@ test('icon shapes: the place and size iconSvg gives; a filled project icon is fi
   const el = (s: string) => parseXml(`<svg xmlns="http://www.w3.org/2000/svg">${s}</svg>`).children.find(c => typeof c !== 'string') as ReturnType<typeof parseXml>;
   const placed = iconElementXml(el('<g transform="translate(10 20) scale(2)" fill="#123456" aria-hidden="true" data-icon="key"><path d="M2 2h4" fill="none" stroke="#123456" stroke-width="2"/></g>'), () => n++);
   assert.deepEqual(placed?.rect, {x: 14, y: 24, w: 8, h: 0});
-  assert.match(placed?.xml ?? '', /<a:ln w="\d+" cap="rnd"><a:solidFill><a:srgbClr val="123456"\/>/);
+  assert.match(placed?.xml ?? '', /<a:ln w="\d+" cap="flat"><a:solidFill><a:srgbClr val="123456"\/>/);
   assert.equal(iconElementXml(el('<g transform="translate(0 0) scale(1)" fill="#123456" data-icon="x"><circle r="2"/></g>'), () => n++), null);
   assert.equal(iconElementXml(el('<g transform="rotate(5)" fill="#123456" data-icon="x"><path d="M0 0h1" stroke="#123456"/></g>'), () => n++), null);
   const svg = '<svg xmlns="http://www.w3.org/2000/svg"><g transform="translate(0 0) scale(1)" fill="#123456" data-icon="logo"><circle r="2"/></g><g transform="translate(0 0) scale(1)" fill="#123456" data-icon="logo"><circle r="2"/></g><path d="M0 0h2" transform="translate(0 0) scale(1)" fill="#123456" data-icon="ok"/></svg>';
   assert.deepEqual(iconPictureWarnings(svg).map(w => w.split(' cannot')[0]), ['icon "logo"']);
+});
+
+test('icon shapes from a project\'s icon: packed arc flags, a cut-short path, hit areas, line ends; a box keeps its icon by being a picture', async () => {
+  // svgo packs an arc's flags into the next number ("0118" is flags 0 and 1, then 18)
+  const packed = svgPathSteps('M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z').steps.flatMap(s => s.pts);
+  assert.ok(packed.every(p => Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 2.9 && p.x <= 21.1 && p.y >= 2.9 && p.y <= 21.1));
+  assert.throws(() => svgPathSteps('M0 0L5'), /a number is missing/);
+  assert.equal(iconPaths({vb: [0, 0, 24], d: 'M0 0L5'}, 0, 0, 24), null, 'not NaN shapes: a picture');
+  // a path that draws nothing (fill none, no line) is no shape, here and in the figure's SVG alike
+  const hit = {vb: [0, 0, 24] as [number, number, number], body: '<path fill="none" d="M0 0h24v24H0z"/><path d="M4 4h16v16H4z"/>'};
+  assert.equal(iconPaths(hit, 0, 0, 24)?.length, 1);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"><g transform="translate(0 0) scale(1)" fill="#123456" data-icon="hit"><path fill="none" d="M0 0h24v24H0z"/><path d="M4 4h16v16H4z"/></g></svg>';
+  assert.deepEqual(iconPictureWarnings(svg), []);
+  // the line's ends and corners are the path's own (SVG's defaults butt and miter when it says none)
+  let n = 1;
+  const butt = iconShapesXml(() => n++, 'x', {vb: [0, 0, 24], body: '<path d="M2 2h20" fill="none" stroke="currentColor"/>'}, 0, 0, 24, '#000000') ?? '';
+  assert.match(butt, /cap="flat">.*<a:miter lim="800000"\/><\/a:ln>/);
+  assert.match(iconShapesXml(() => n++, 'key', BUNDLED_ICONS.key, 0, 0, 24, '#000000') ?? '', /cap="rnd">.*<a:round\/><\/a:ln>/);
+  // a box whose icon cannot be shapes: the band is a picture, not a box without its icon
+  icon.use({version: 1, icons: {ring: {vb: [0, 0, 24], body: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor"/>', from: 'file:ring.svg', license: 'local'}}});
+  try {
+    configureMeasure({measure: 'font', fonts: JA_FONTS});
+    const {emitPptx} = await import('../lib/pptx/emit.ts');
+    const slide = async (title: string, name: string) => {
+      const r = await renderDiagram(diagram({theme: 'blue', title: 't'}).add(box({title, icon: name})), {name: 'x.svg', budget: 'cacheOnly'});
+      return unzipEntry(Buffer.from(emitPptx(r.laidOut, {rasterFonts: []})), 'ppt/slides/slide1.xml').toString();
+    };
+    const ring = await slide('輪', 'ring'), key = await slide('鍵', 'key');
+    assert.equal((ring.match(/<p:pic>/g) ?? []).length, 1, 'the box with a circle icon is a picture');
+    assert.equal((key.match(/<p:pic>/g) ?? []).length, 0);
+    assert.match(key, /name="icon key"/);
+  } finally { icon.use(undefined); }
 });

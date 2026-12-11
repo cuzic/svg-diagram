@@ -23,7 +23,7 @@ export function box(opts: BoxOpts): BoxBand {
   assertOneOf(opts.tagTone, ['accent', 'muted', 'danger'], 'box() tagTone');
   for (const k of ['titleTone', 'bodyTone', 'noteTone', 'iconTone'] as const) assertOneOf(opts[k], TEXT_TONES, `box() ${k}`);
   const unknown = Object.keys(opts).filter(k => !(k in BOX_KEYS));
-  if (unknown.length) throw new Error(`box(): unknown option ${unknown.map(k => `'${k}'`).join(', ')} — the text goes in title / body / lines / note (all options: ${Object.keys(BOX_KEYS).join(', ')})`);
+  if (unknown.length) throw new Error(`box(): unknown option ${unknown.map(k => `'${k}'`).join(', ')} — the text goes in title / body / lines / note (all options: ${Object.keys(BOX_KEYS).filter(k => k !== 'iconGlyph').join(', ')})`);
   if (opts.size !== undefined) {
     assertFontSize(opts.size); // the px check stays; lint says the value has no effect (rule box-size-ignored)
   }

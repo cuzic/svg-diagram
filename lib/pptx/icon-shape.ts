@@ -9,7 +9,13 @@ import {emu, solidFill, sp} from './xml.ts';
 import {parseXml, type El} from '../svg-dom.ts';
 
 /** One path of an icon in slide px: its steps, and whether it is filled or stroked (with the line's width in px). */
-export interface IconPath {steps: PathStep[]; fill: boolean; strokePx?: number; evenodd?: boolean}
+export interface IconPath {steps: PathStep[]; fill: boolean; strokePx?: number; evenodd?: boolean; /** The line's ends and corners (SVG's stroke-linecap / -linejoin; SVG's defaults butt and miter when absent). */ cap?: string; join?: string}
+
+/** SVG's stroke-linecap and stroke-linejoin as DrawingML's line end (`cap`) and corner element. */
+const CAP: Readonly<Record<string, string>> = {butt: 'flat', round: 'rnd', square: 'sq'};
+const JOIN: Readonly<Record<string, string>> = {miter: '<a:miter lim="800000"/>', round: '<a:round/>', bevel: '<a:bevel/>'};
+/** The line style of a path's attributes. */
+const lineOf = (a: Record<string, string>): {cap?: string; join?: string} => ({...(a['stroke-linecap'] ? {cap: a['stroke-linecap']} : {}), ...(a['stroke-linejoin'] ? {join: a['stroke-linejoin']} : {})});
 
 const ATTR = /([a-zA-Z][\w:-]*)="([^"]*)"/g;
 /** The attributes a path of a body may have to be written as a shape. */
@@ -38,22 +44,27 @@ const paintOk = (v: string | undefined): boolean => v === undefined || v === 'no
 export function iconPaths(glyph: IconGlyph, x: number, y: number, size: number): IconPath[] | null {
   const [vx, vy, vs] = glyph.vb, k = size / vs;
   const place = (d: string): PathStep[] => svgPathSteps(d).steps.map(s => ({op: s.op, pts: s.pts.map(p => ({x: x + (p.x - vx) * k, y: y + (p.y - vy) * k}))}));
-  if (glyph.body === undefined) return glyph.d ? [{steps: place(glyph.d), fill: true, ...(glyph.rule ? {evenodd: true} : {})}] : null;
-  if (glyph.fixed) return null;
-  const paths = bodyPaths(glyph.body);
-  if (!paths || !paths.every(a => paintOk(a['fill']) && paintOk(a['stroke']))) return null;
-  return paths.map(a => {
-    const stroked = a['stroke'] !== undefined && a['stroke'] !== 'none', width = Number(a['stroke-width'] ?? 1);
-    return {steps: place(a['d'] as string), fill: a['fill'] !== 'none', ...(stroked ? {strokePx: (Number.isFinite(width) ? width : 1) * k} : {}), ...(a['fill-rule'] === 'evenodd' ? {evenodd: true} : {})};
-  });
+  try {
+    if (glyph.body === undefined) return glyph.d ? [{steps: place(glyph.d), fill: true, ...(glyph.rule ? {evenodd: true} : {})}] : null;
+    if (glyph.fixed) return null;
+    const paths = bodyPaths(glyph.body);
+    if (!paths || !paths.every(a => paintOk(a['fill']) && paintOk(a['stroke']))) return null;
+    const out = paths.flatMap((a): IconPath[] => {
+      const stroked = a['stroke'] !== undefined && a['stroke'] !== 'none', width = Number(a['stroke-width'] ?? 1), filled = a['fill'] !== 'none';
+      // a path with neither fill nor line draws nothing (a hit area some sets keep): no shape for it
+      if (!filled && !stroked) return [];
+      return [{steps: place(a['d'] as string), fill: filled, ...(stroked ? {strokePx: (Number.isFinite(width) ? width : 1) * k, ...lineOf(a)} : {}), ...(a['fill-rule'] === 'evenodd' ? {evenodd: true} : {})}];
+    });
+    return out.length ? out : null;
+  } catch { return null; } // a `d` the reader cannot read: the figure stays a picture
 }
 
-/** One icon path as a freeform shape in `color`: filled, or a line with round ends and joins. */
+/** One icon path as a freeform shape in `color`: filled, or a line with the path's ends and corners. */
 export function iconPathXml(id: number, name: string, p: IconPath, color: string): string {
   const all = p.steps.flatMap(s => s.pts), xs = all.map(q => q.x), ys = all.map(q => q.y);
   const x = Math.min(...xs), y = Math.min(...ys), w = Math.max(1, Math.max(...xs) - x), h = Math.max(1, Math.max(...ys) - y);
   const path = pathXml(p.steps, q => `<a:pt x="${emu(q.x - x)}" y="${emu(q.y - y)}"/>`);
-  const ln = p.strokePx !== undefined ? `<a:ln w="${emu(p.strokePx)}" cap="rnd">${solidFill(color)}<a:round/></a:ln>` : '<a:ln><a:noFill/></a:ln>';
+  const ln = p.strokePx !== undefined ? `<a:ln w="${emu(p.strokePx)}" cap="${CAP[p.cap ?? 'butt'] ?? 'flat'}">${solidFill(color)}${JOIN[p.join ?? 'miter'] ?? JOIN['miter']}</a:ln>` : '<a:ln><a:noFill/></a:ln>';
   return sp(id, name, `<a:xfrm><a:off x="${emu(x)}" y="${emu(y)}"/><a:ext cx="${emu(w)}" cy="${emu(h)}"/></a:xfrm><a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="l" t="t" r="r" b="b"/><a:pathLst><a:path w="${emu(w)}" h="${emu(h)}"${p.fill ? '' : ' fill="none"'}>${path}</a:path></a:pathLst></a:custGeom>${p.fill ? solidFill(color) : '<a:noFill/>'}${ln}`, EMPTY_TEXT_BODY);
 }
 
@@ -86,15 +97,17 @@ export function iconElementXml(el: El, next: () => number): {xml: string; rect: 
     if (p !== el && Object.keys(p.attrs).some(a => !ICON_ATTRS.has(a) || a === 'transform')) return null;
     const fill = p.attrs['fill'] ?? el.attrs['fill'], stroke = p.attrs['stroke'];
     const filled = fill !== undefined && fill !== 'none', stroked = stroke !== undefined && stroke !== 'none';
-    if ((filled && !HEX.test(fill)) || (stroked && !HEX.test(stroke)) || (filled && stroked && fill.toLowerCase() !== stroke.toLowerCase()) || (!filled && !stroked)) return null;
+    if ((filled && !HEX.test(fill)) || (stroked && !HEX.test(stroke)) || (filled && stroked && fill.toLowerCase() !== stroke.toLowerCase())) return null;
+    if (!filled && !stroked) continue; // draws nothing (as iconPaths)
     let steps: PathStep[];
     try { steps = svgPathSteps(p.attrs['d'] ?? '').steps; } catch { return null; }
     if (!steps.length) return null;
     const placed = steps.map(s => ({op: s.op, pts: s.pts.map(q => ({x: tx + q.x * k, y: ty + q.y * k}))}));
     all.push(...placed.flatMap(s => s.pts));
     const width = Number(p.attrs['stroke-width'] ?? 1);
-    shapes.push(iconPathXml(next(), `icon ${name}`, {steps: placed, fill: filled, ...(stroked ? {strokePx: (Number.isFinite(width) ? width : 1) * k} : {}), ...((p.attrs['fill-rule'] ?? el.attrs['fill-rule']) === 'evenodd' ? {evenodd: true} : {})}, (filled ? fill : stroke) as string));
+    shapes.push(iconPathXml(next(), `icon ${name}`, {steps: placed, fill: filled, ...(stroked ? {strokePx: (Number.isFinite(width) ? width : 1) * k, ...lineOf(p.attrs)} : {}), ...((p.attrs['fill-rule'] ?? el.attrs['fill-rule']) === 'evenodd' ? {evenodd: true} : {})}, (filled ? fill : stroke) as string));
   }
+  if (!shapes.length) return null;
   const xs = all.map(q => q.x), ys = all.map(q => q.y), x = Math.min(...xs), y = Math.min(...ys);
   return {xml: shapes.join(''), rect: {x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y}};
 }
@@ -113,5 +126,5 @@ export function iconPictureWarnings(svg: string): string[] {
     for (const c of e.children) if (typeof c !== 'string') walk(c);
   };
   walk(root);
-  return [...bad].map(n => `icon "${n}" cannot be drawn as PowerPoint shapes (it has shapes other than paths, or colours of its own): the figure is placed as a picture (in a box, the icon is left out). Use an icon of plain paths, such as a bundled one`);
+  return [...bad].map(n => `icon "${n}" cannot be drawn as PowerPoint shapes (it has shapes other than paths, or colours of its own): the band is placed as a picture. Use an icon of plain paths, such as a bundled one`);
 }

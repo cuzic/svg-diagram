@@ -8,14 +8,25 @@ import type {TextBox} from './shapes.ts';
 import {register} from './adapter.ts';
 import type {Ctx} from './adapter.ts';
 import {boxBadge, stampBadge, textOf} from './box-decoration.ts';
-import {iconShapesXml} from './icon-shape.ts';
+import {iconPaths, iconShapesXml} from './icon-shape.ts';
 import type {LaidOutBox} from '../types/text-bands.ts';
 import type {IconGlyph} from '../icon-store.ts';
 
 /** A box or banner, with the parts a box may carry beside its frame. */
 type BoxLike = TextBox & Pick<LaidOutOf<'box'>, 'id' | 'tag' | 'tagBox' | 'stamp' | 'stampW' | 'stampH' | 'stampLines' | 'step' | 'icon'>;
 
-export const boxPptx = (b: BoxLike, ctx: Ctx): string => {
+/**
+ * Whether a box's icon (if any) can be drawn as shapes. One that cannot (shapes other than paths, colours of its own) makes the band a
+ * picture (ADR 0096 D2): checked before a shape id is taken, so nothing half-drawn is left behind.
+ */
+export const boxIconDrawable = (b: BoxLike, ctx: Ctx): boolean => {
+  if (!b.icon || !('iconGlyph' in b) || !b.iconGlyph) return true;
+  const at = boxIconAt(b as LaidOutBox, ctx.ld.day, ctx.tones);
+  return iconPaths(b.iconGlyph as IconGlyph, at.x, at.y, at.size) !== null;
+};
+
+export const boxPptx = (b: BoxLike, ctx: Ctx): string | undefined => {
+  if (!boxIconDrawable(b, ctx)) return undefined;
   const id = ctx.next();
   register(ctx, b.id, id, b);
   const text = textOf(b), main = boxXml(id, namedAs('box', text, b.id), b, ctx.ld.day, ctx.tones, ctx.fonts);
@@ -23,7 +34,7 @@ export const boxPptx = (b: BoxLike, ctx: Ctx): string => {
   const extra: string[] = [];
   if (b.tag && b.tagBox) extra.push(boxBadge(ctx, b.tone, b.tag, b.tagBox, namedAs('tag', b.tag)));
   if (b.stamp) extra.push(stampBadge(ctx, b, b.stamp, b.stampLines));
-  // the icon as freeform shapes (ADR 0096 D2); an icon that cannot be written so (shapes other than paths, colours of its own) is left out
+  // the icon as freeform shapes (ADR 0096 D2; boxIconDrawable said it can be)
   if (b.icon && 'iconGlyph' in b && b.iconGlyph) {
     const at = boxIconAt(b as LaidOutBox, ctx.ld.day, ctx.tones), icon = iconShapesXml(ctx.next, b.icon, b.iconGlyph as IconGlyph, at.x, at.y, at.size, at.color);
     if (icon) extra.push(icon);

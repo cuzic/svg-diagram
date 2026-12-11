@@ -1399,7 +1399,7 @@ diagram({theme: 'blue', legend: 'auto'}).add(
 - **JSON spec**（MCP の `render_diagram` / `render_deck` など）: `steps` の項目、`flowchart` の処理ノード、`swimlane` のタスク、`sequence` の参加者、`board` の箱に `"icon": "person"` と書ける。名前は上の 14 個だけ（スキーマの enum。ほかの名前は位置付きのエラー）。spec は**どのプロジェクトで描いても同じ同梱アイコン**になる（プロジェクトに同じ名前のアイコンを入れていても使わない）。判断（decision）・開始/終了などの記号のノードには付けられない。
 - **TypeScript の DSL**: 入れていない名前のときだけ同梱のものを使う。`svg-diagram.icons.json` に同じ名前があれば、そちらが勝つ（今ある図の見た目は変わらない）。`icons add` で同梱と同じ名前を入れると、そう警告する。`icon.has(name)` は `{path, bundled, emoji}` を返す。ブラウザ向けの DSL（`svg-diagram/browser`）にはこの引き当てが無いので、JSON spec か `icon.use()` を使う。
 - 絵文字の名前（`icon.emoji('key')`）とは別物。同じ `key` でも、パスのアイコンは線画、絵文字は 🔑。
-- **PowerPoint**: 同梱のアイコンは、箱・状態・swimlane・sequence の中でも編集できる図形（フリーフォーム）になる。図形にできないプロジェクトのアイコン（パス以外の図形や自前の色を持つもの）は、CLI がそう警告し、図は画像になる（箱では、アイコンだけ描かない）。
+- **PowerPoint**: 同梱のアイコンは、箱・状態・swimlane・sequence の中でも編集できる図形（フリーフォーム）になる。図形にできないプロジェクトのアイコン（パス以外の図形や自前の色を持つもの）は、CLI がそう警告し、その帯は画像になる。
 - 例: `examples/bundled-icons.ts`。
 
 ```sh
