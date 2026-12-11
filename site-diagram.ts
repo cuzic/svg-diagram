@@ -28,8 +28,8 @@ for (const [i, arg] of args.entries()) {
   if (arg.startsWith('--') && !VALUED.includes(arg)) usage(`unknown option ${arg}`);
   if (VALUED.includes(arg) && (args[i + 1] === undefined || args[i + 1]?.startsWith('--'))) usage(`${arg} needs a value`);
 }
-const valueOf = (name: string): string | undefined => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1]; };
-const outArg = valueOf('--out'), pngArg = valueOf('--png'), scaleArg = valueOf('--scale');
+const optionOf = (name: string): string | undefined => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1]; };
+const outArg = optionOf('--out'), pngArg = optionOf('--png'), scaleArg = optionOf('--scale');
 if (outArg === undefined && pngArg === undefined) usage('--out DIR is needed: the folder the site is written to (or --png PNGDIR for the slides as PNGs only)');
 if (scaleArg !== undefined && pngArg === undefined) usage('--scale is for --png');
 const pngScale = scaleArg === undefined ? 2 : Number(scaleArg);
