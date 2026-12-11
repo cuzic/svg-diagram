@@ -3,7 +3,7 @@
 // fallback) and scaled onto its slide with the heading, lead, callouts, source and notes (lib/pptx/deck.ts).
 import {capped} from './spec-validation.ts';
 import type {SpecIssue} from './spec-kit.ts';
-import {autoColumns, columnFallbackWarning, columnFigurePath, columnSpec, figurePath, figureProblemMessages, fitOf, sharedColumns, withCalloutObjects, type DeckSpec} from './deck-spec-core.ts';
+import {autoColumns, cellPaths, columnFallbackWarning, columnFigurePath, columnSpec, figurePath, figureProblemMessages, fitOf, sharedColumns, withAreaColumns, withCalloutObjects, type DeckSpec} from './deck-spec-core.ts';
 import {DOC_LAYOUT_WIDTH, chooseColumns, columnWidths, figureRooms, fillSearch, maxScale, ruleIds, type FigureFit} from './deck-layout.ts';
 import {growFigure} from './deck-grow.ts';
 import {guardedEngine, type TextEngine} from './spec-edge-core.ts';
@@ -32,7 +32,7 @@ export interface DeckEdgeResult {
   slides: DeckSlideResult[];
 }
 
-const none = (issues: SpecIssue[]): DeckEdgeResult => ({pptx: null, issues: capped(issues), warnings: [], slides: []});
+const noneAt = (issues: SpecIssue[]): DeckEdgeResult => ({pptx: null, issues: capped(issues), warnings: [], slides: []});
 
 /**
  * The deck as a .pptx. A bad deck, a figure that cannot be laid out or a slide with no room for its figure comes back as issues; a failure of
@@ -47,8 +47,10 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
   const pngScale = opts.pngScale ?? 2;
   if (!(Number.isFinite(pngScale) && pngScale > 0)) throw new Error(`pngScale must be a positive number (got ${String(pngScale)})`);
   const invalid = services.validate(input);
-  if (invalid.length) return none(invalid);
-  const deck = withCalloutObjects(input) as DeckSpec, engine = guardedEngine(givenEngine), fonts = fontsOf(opts.font);
+  if (invalid.length) return noneAt(invalid);
+  // ADR 0096 D1: a slide's areas drawn as columns that know their places; their messages placed back on the cells
+  const written = withCalloutObjects(input) as DeckSpec, deck = withAreaColumns(written), paths = cellPaths(written), engine = guardedEngine(givenEngine), fonts = fontsOf(opts.font);
+  const none = (found: SpecIssue[]): DeckEdgeResult => noneAt(found.map(paths.issue));
   const issues: SpecIssue[] = [];
   /** A figure planned as PowerPoint shapes: slide i's own, or its column j's (ADR 0058). */
   const fallbacks: SpecIssue[] = [];
@@ -124,7 +126,7 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
     const cols0 = s.columns ? sharedColumns(s.columns) : undefined, rooms = figureRooms({...s, columns: cols0}, width);
     figures.push(await plan(i, s.figure, fit, rooms.figure));
     const cols: (DeckFigure & {native: number} | undefined)[] = [];
-    const px = columnWidths(cols0 ?? []);
+    const px = columnWidths(cols0 ?? [], s.grid);
     for (const [j, c] of (s.columns ?? []).entries()) cols.push(await plan(i, c.figure, fit, rooms.columns[j] ?? null, j, px[j]));
     columnFigures.push(cols);
     shares.push(undefined);
@@ -132,7 +134,7 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
   if (issues.length) return none(issues);
   const planned: PlannedSlide[] = deck.slides.map(({figure: _spec, columns, ...s}, i) => {
     const f = figures[i];
-    const cols = columns && sharedColumns(columns, shares[i]).map((c, j) => ({caption: c.caption, text: c.text, width: c.width, figure: columnFigures[i]?.[j]}));
+    const cols = columns && sharedColumns(columns, shares[i]).map((c, j) => ({caption: c.caption, text: c.text, width: c.width, figure: columnFigures[i]?.[j], ...(c.cell ? {cell: c.cell} : {})}));
     return planDeckSlide({...s, fit: fitOf(deck, deck.slides[i] ?? {}), ...(f ? {figure: f} : {}), ...(cols ? {columns: cols} : {})}, fonts, width);
   });
   const warnings: SpecIssue[] = [...fallbacks];
@@ -149,5 +151,5 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
     pngs.push(list);
   }
   const pptx = await zipPackage(deckEntries(planned, pngs, deck.title));
-  return {pptx, issues: [], warnings: capped(warnings), slides: planned.map((p, i) => ({scale: p.scale, minTextPt: p.minTextPt, native: (figures[i]?.native ?? 0) + (columnFigures[i] ?? []).reduce((n, f) => n + (f?.native ?? 0), 0), pictures: p.pictures.length, columns: (p.columns ?? []).map(c => ({scale: c.scale, minTextPt: c.minTextPt}))}))};
+  return {pptx, issues: [], warnings: capped(warnings.map(paths.issue)), slides: planned.map((p, i) => ({scale: p.scale, minTextPt: p.minTextPt, native: (figures[i]?.native ?? 0) + (columnFigures[i] ?? []).reduce((n, f) => n + (f?.native ?? 0), 0), pictures: p.pictures.length, columns: (p.columns ?? []).map(c => ({scale: c.scale, minTextPt: c.minTextPt}))}))};
 }

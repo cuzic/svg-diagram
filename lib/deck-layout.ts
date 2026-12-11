@@ -37,9 +37,13 @@ export const STYLE = {
 /** The width of `text` in px at `size` px, bold or not, in the font the slide is measured with. */
 export type TextWidth = (text: string, size: number, bold: boolean) => number;
 export interface DeckCalloutIn {label?: string; text: string}
-export interface DeckTextIn {title?: string; lead?: string; callouts?: readonly DeckCalloutIn[]; source?: string; /** ADR 0066: a cover, with its own fields. */ layout?: 'cover'; event?: string; date?: string; presenter?: string}
+/** Where a cell sits in a slide's areas (ADR 0096 D1): its first column and row, and how many it spans. */
+export interface CellPlace {col: number; row: number; cs: number; rs: number}
+/** A slide's areas: the column shares, and each row's share or 'auto' (as tall as the text of the cells in that row alone). */
+export interface GridIn {cols: readonly number[]; rows: readonly (number | 'auto')[]}
+export interface DeckTextIn {title?: string; lead?: string; callouts?: readonly DeckCalloutIn[]; source?: string; /** ADR 0096 D1: the columns are the cells of these areas. */ grid?: GridIn; /** ADR 0066: a cover, with its own fields. */ layout?: 'cover'; event?: string; date?: string; presenter?: string}
 /** A column to place (ADR 0058): a figure (its laid-out size) or text, under an optional caption; `width` its share of the row. */
-export interface ColumnIn {caption?: string; figure?: {w: number; h: number}; text?: string; width?: number}
+export interface ColumnIn {caption?: string; figure?: {w: number; h: number}; text?: string; width?: number; /** ADR 0096 D1: a cell of the slide's areas. */ cell?: CellPlace}
 /** Where a column's parts go: its caption, and its figure or its text (one block per paragraph); `noRoom` when its content does not fit. */
 export interface ColumnPlace {x: number; width: number; caption: TextBlock | null; figure: FigurePlace | null; text: TextBlock[]; noRoom: boolean; /** The room for the column's content (under the captions). */ box: {w: number; h: number}}
 
@@ -147,6 +151,7 @@ function planDeckLayoutInner(s: DeckTextIn, figure: {w: number; h: number} | und
   let place: FigurePlace | null = null, noRoom = false;
   if (columns?.length) {
     const roomTop = y + (s.title || s.lead ? GAP : 0) + FIG_PAD, roomH = low - (bottom.length ? GAP - 10 : 0) - roomTop - FIG_PAD;
+    if (s.grid) { const cells = planCells(columns, s.grid, roomTop, roomH, w, scale, maxScale(fit)); return {top, bottom, sourceError: null, sourceLines: 0, figure: null, noRoom: roomH < 48 || cells.short, columns: cells.places, room: {w: width, h: roomH}}; }
     return {top, bottom, sourceError: null, sourceLines: 0, figure: null, noRoom: roomH < 48, columns: planColumns(columns, roomTop, roomH, w, scale, maxScale(fit)), room: {w: width, h: roomH}};
   }
   if (figure) {
@@ -228,8 +233,20 @@ function planCover(s: DeckTextIn, w: TextWidth): DeckLayout {
   return {top, bottom, sourceError: null, sourceLines: 0, figure: null, noRoom: h > room || tooWide, columns: [], room: {w: SLIDE_W - 2 * MARGIN_X, h: Math.max(0, room - h)}};
 }
 
-/** Each column's width in px: the row (the slide less its margins and the gaps) shared by the columns' `width`. */
-export function columnWidths(columns: readonly {width?: number}[]): number[] {
+/** Track sizes: `room` less the gaps between `shares.length` tracks, shared by `shares`. */
+const shareOut = (shares: readonly number[], room: number): number[] => {
+  const total = shares.reduce((a, b) => a + b, 0), inner = room - COLUMN_GAP * (shares.length - 1);
+  return shares.map(v => inner * v / total);
+};
+/** Where a span of tracks starts and how long it is, given the tracks' sizes. */
+const span = (sizes: readonly number[], first: number, count: number): {at: number; size: number} => ({
+  at: sizes.slice(0, first).reduce((a, b) => a + b + COLUMN_GAP, 0),
+  size: sizes.slice(first, first + count).reduce((a, b) => a + b, 0) + COLUMN_GAP * (count - 1),
+});
+
+/** Each column's width in px: the row (the slide less its margins and the gaps) shared by the columns' `width`; with `grid` (ADR 0096 D1), each cell's width. */
+export function columnWidths(columns: readonly {width?: number; cell?: CellPlace}[], grid?: GridIn): number[] {
+  if (grid) { const cols = shareOut(grid.cols, SLIDE_W - 2 * MARGIN_X); return columns.map(c => c.cell ? span(cols, c.cell.col, c.cell.cs).size : 0); }
   const shares = columns.map(c => c.width ?? 1), total = shares.reduce((a, b) => a + b, 0);
   const inner = SLIDE_W - 2 * MARGIN_X - COLUMN_GAP * (columns.length - 1);
   return shares.map(share => inner * share / total);
@@ -262,20 +279,68 @@ function planColumns(columns: readonly ColumnIn[], top: number, height: number, 
       const fw = k.c.figure.w * kk, fh = k.c.figure.h * kk;
       return {x: k.x, width: k.width, caption: k.caption, figure: {x: k.x + (k.width - fw) / 2, y: contentTop, w: fw, h: fh, k: kk}, text: [], noRoom: false, box: {w: k.width, h: contentH}};
     }
-    // text: a paragraph a line of the input; a bullet's following lines hang under its text, not under the bullet
-    const st = STYLE.lead, pitch = Math.round(st.size * LINE), blocks: TextBlock[] = [];
-    let yy = contentTop;
-    for (const para of (k.c.text ?? '').split(/\r\n|\r|\n/)) {
-      if (!para.trim()) { yy += Math.round(pitch / 2); continue; }
-      const bullet = BULLET.exec(para), body = bullet ? para.slice(bullet[0].length).trimStart() : para;
-      const indent = bullet ? w('・', st.size, false) : 0;
-      const lines = wrapped(body, st.size, k.width - indent, w, false);
-      if (bullet) blocks.push(textBlock('column bullet', k.x, yy, indent, st.size, [[{text: '・', bold: false, color: '1F2328'}]]));
-      blocks.push(textBlock('column text', k.x + indent, yy, k.width - indent, st.size, lines.map(t => [{text: t, bold: false, color: '1F2328'}])));
-      yy += lines.length * pitch + 4;
-    }
-    return {x: k.x, width: k.width, caption: k.caption, figure: null, text: blocks, noRoom: yy - 4 > contentTop + contentH, box: {w: k.width, h: contentH}};
+    const {blocks, bottom} = columnText(k.c.text ?? '', k.x, contentTop, k.width, w);
+    return {x: k.x, width: k.width, caption: k.caption, figure: null, text: blocks, noRoom: bottom > contentTop + contentH, box: {w: k.width, h: contentH}};
   });
+}
+
+/** A column's (or cell's) text from `top`: a paragraph a line of the input; a bullet's following lines hang under its text, not under the bullet. `bottom`: where the last line ends. */
+function columnText(text: string, x: number, top: number, width: number, w: TextWidth): {blocks: TextBlock[]; bottom: number} {
+  const st = STYLE.lead, pitch = Math.round(st.size * LINE), blocks: TextBlock[] = [];
+  let yy = top;
+  for (const para of text.split(/\r\n|\r|\n/)) {
+    if (!para.trim()) { yy += Math.round(pitch / 2); continue; }
+    const bullet = BULLET.exec(para), body = bullet ? para.slice(bullet[0].length).trimStart() : para;
+    const indent = bullet ? w('・', st.size, false) : 0;
+    const lines = wrapped(body, st.size, width - indent, w, false);
+    if (bullet) blocks.push(textBlock('column bullet', x, yy, indent, st.size, [[{text: '・', bold: false, color: '1F2328'}]]));
+    blocks.push(textBlock('column text', x + indent, yy, width - indent, st.size, lines.map(t => [{text: t, bold: false, color: '1F2328'}])));
+    yy += lines.length * pitch + 4;
+  }
+  return {blocks, bottom: yy - 4};
+}
+
+/** A caption over a cell or column `width` wide at (x, top), and the height it takes (with the space under it). */
+function captionBlock(caption: string | undefined, x: number, top: number, width: number, w: TextWidth): {block: TextBlock | null; h: number} {
+  const lines = caption ? wrapped(caption, CAPTION.size, width, w, CAPTION.bold) : [];
+  if (!lines.length) return {block: null, h: 0};
+  const block = textBlock('column caption', x, top, width, CAPTION.size, lines.map(t => [{text: t, bold: true, color: CAPTION.color}]));
+  return {block, h: lines.length * block.pitch + 6};
+}
+
+/**
+ * The cells of a slide's areas (ADR 0096 D1) in the room (top, height) the slide's text leaves: the column tracks share the width, an 'auto'
+ * row is as tall as the tallest text (with its caption) of the cells in that row alone, and the other rows share what is left. Each cell is a
+ * column of its own rectangle: its caption at its top, its figure fitted under it (at the top, centred across), or its text. `short`: the
+ * 'auto' rows and the gaps leave the other rows no height.
+ */
+function planCells(columns: readonly ColumnIn[], grid: GridIn, top: number, height: number, w: TextWidth, scale: 'each' | 'same', cap: number): {places: ColumnPlace[]; short: boolean} {
+  const colW = shareOut(grid.cols, SLIDE_W - 2 * MARGIN_X);
+  const widthOf = (c: ColumnIn) => c.cell ? span(colW, c.cell.col, c.cell.cs).size : 0;
+  const textH = (c: ColumnIn) => captionBlock(c.caption, 0, 0, widthOf(c), w).h + Math.max(0, columnText(c.text ?? '', 0, 0, widthOf(c), w).bottom);
+  const autoH = grid.rows.map((r, row) => r !== 'auto' ? 0 : Math.max(0, ...columns.filter(c => c.text !== undefined && c.cell?.row === row && c.cell.rs === 1).map(textH)));
+  const shares = grid.rows.map(r => r === 'auto' ? 0 : r), total = shares.reduce((a, b) => a + b, 0);
+  const left = height - COLUMN_GAP * (grid.rows.length - 1) - autoH.reduce((a, b) => a + b, 0);
+  const rowH = grid.rows.map((r, row) => r === 'auto' ? autoH[row] ?? 0 : total > 0 ? Math.max(0, left) * r / total : 0);
+  const short = total > 0 && left < 48;
+  const cells = columns.map(c => {
+    const p = c.cell ?? {col: 0, row: 0, cs: 1, rs: 1}, x = MARGIN_X + span(colW, p.col, p.cs).at, y = top + span(rowH, p.row, p.rs).at;
+    const width = span(colW, p.col, p.cs).size, h = span(rowH, p.row, p.rs).size, cap0 = captionBlock(c.caption, x, y, width, w);
+    return {c, x, y, width, h, caption: cap0.block, contentTop: y + cap0.h, contentH: h - cap0.h};
+  });
+  const fits = cells.map(k => k.c.figure ? Math.min(k.width / k.c.figure.w, k.contentH / k.c.figure.h, cap) : 0);
+  const common = Math.min(...fits.filter((_, j) => cells[j]?.c.figure));
+  const places = cells.map((k, j): ColumnPlace => {
+    if (k.c.figure) {
+      const kk = scale === 'same' ? common : fits[j] ?? 0;
+      if (!(kk > 0) || k.contentH < 48) return {x: k.x, width: k.width, caption: k.caption, figure: null, text: [], noRoom: true, box: {w: k.width, h: Math.max(0, k.contentH)}};
+      const fw = k.c.figure.w * kk, fh = k.c.figure.h * kk;
+      return {x: k.x, width: k.width, caption: k.caption, figure: {x: k.x + (k.width - fw) / 2, y: k.contentTop, w: fw, h: fh, k: kk}, text: [], noRoom: false, box: {w: k.width, h: k.contentH}};
+    }
+    const {blocks, bottom} = columnText(k.c.text ?? '', k.x, k.contentTop, k.width, w);
+    return {x: k.x, width: k.width, caption: k.caption, figure: null, text: blocks, noRoom: bottom > k.contentTop + k.contentH + 0.5, box: {w: k.width, h: Math.max(0, k.contentH)}};
+  });
+  return {places, short};
 }
 
 /** Every text of the slide that is measured, at its size and weight: for a shell that measures in a batch first. */
@@ -430,8 +495,9 @@ export async function fillSearch<T>(box: {w: number; h: number}, cap: number, dr
 }
 
 /** The room each figure of a slide is fitted into (ADR 0060): the slide's figure's, and each figure column's (null for a text column). */
-export function figureRooms(s: DeckTextIn & {columns?: readonly {caption?: string; text?: string; width?: number}[]}, w: TextWidth): {figure: {w: number; h: number}; columns: ({w: number; h: number} | null)[]} {
-  const cols = s.columns?.map(c => ({caption: c.caption, text: c.text === undefined ? undefined : '', width: c.width, figure: c.text === undefined ? {w: 1, h: 1} : undefined}));
+export function figureRooms(s: DeckTextIn & {columns?: readonly {caption?: string; text?: string; width?: number; cell?: CellPlace}[]}, w: TextWidth): {figure: {w: number; h: number}; columns: ({w: number; h: number} | null)[]} {
+  // the texts count where they set a row's height ('auto' rows of areas); in columns they do not (each column's room is under its caption)
+  const cols = s.columns?.map(c => ({caption: c.caption, text: c.text === undefined ? undefined : s.grid ? c.text : '', width: c.width, figure: c.text === undefined ? {w: 1, h: 1} : undefined, ...(c.cell ? {cell: c.cell} : {})}));
   const l = planDeckLayout(s, cols ? undefined : {w: 1, h: 1}, w, cols);
   return {figure: l.room, columns: l.columns.map((c, j) => s.columns?.[j]?.text === undefined ? c.box : null)};
 }

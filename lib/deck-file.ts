@@ -46,7 +46,7 @@ export function readDeckFile(deckFile: string): DeckFileError | {ok: true; loade
   };
   const resolved0 = Array.isArray(slides) ? {...(raw as object), slides: slides.map((s: unknown, i) => {
     if (typeof s !== 'object' || s === null) return s;
-    const {figure, columns, ...rest} = s as DeckSlide;
+    const {figure, columns, cells, ...rest} = s as DeckSlide;
     const out: DeckSlide = {...rest};
     // a cover draws no figure (ADR 0066 D2): its figure is left as written, for validateDeck to say so (not read, so a bad path is not said first)
     if (figure !== undefined && rest.layout === 'cover') out.figure = figure;
@@ -56,6 +56,12 @@ export function readDeckFile(deckFile: string): DeckFileError | {ok: true; loade
       const {figure: cf, ...crest} = c, r = resolve(cf, `slides[${i}].columns[${j}].figure`, figureKey(i, j));
       return r.keep ? {...crest, figure: r.value} : crest;
     }) : columns;
+    // ADR 0096 D1: a cell's figure is keyed like the column it is drawn as (cell k is column k)
+    if (cells !== undefined) out.cells = Array.isArray(cells) ? cells.map((c, k) => {
+      if (typeof c !== 'object' || c === null || c.figure === undefined) return c;
+      const {figure: cf, ...crest} = c, r = resolve(cf, `slides[${i}].cells[${k}].figure`, figureKey(i, k));
+      return r.keep ? {...crest, figure: r.value} : crest;
+    }) : cells;
     return out;
   })} : raw;
   const resolved = withCalloutObjects(resolved0);
@@ -66,6 +72,7 @@ export function readDeckFile(deckFile: string): DeckFileError | {ok: true; loade
     ? {...(resolved0 as object), slides: (resolved0 as DeckSpec).slides.map((s, i) => s === null || typeof s !== 'object' ? s : ({
       ...(sources.has(figureKey(i)) && s.title === undefined ? {...s, title: '-'} : s),
       ...(Array.isArray(s.columns) ? {columns: s.columns.map((c, j) => sources.has(figureKey(i, j)) ? {...c, text: '-'} : c)} : {}),
+      ...(Array.isArray(s.cells) ? {cells: s.cells.map((c, k) => sources.has(figureKey(i, k)) ? {...c, text: '-'} : c)} : {}),
     }))} : resolved0;
   return {ok: true, loaded: {deck: resolved as DeckSpec, sources, files}, checked};
 }

@@ -1,0 +1,90 @@
+{
+  "title": "領域でスライドを割り付ける例(作り話の内容)",
+  "slides": [
+    {
+      "title": "6 月の件数は目標を下回った:段取りを見直す",
+      "areas": [
+        "chart steps",
+        "chart points",
+        "note note"
+      ],
+      "cols": [
+        3,
+        2
+      ],
+      "cells": [
+        {
+          "area": "chart",
+          "caption": "月ごとの件数",
+          "figure": {
+            "version": 1,
+            "title": "月ごとの件数",
+            "parts": [
+              {
+                "type": "bars",
+                "dir": "v",
+                "unit": "件",
+                "data": [
+                  {
+                    "label": "4月",
+                    "value": 120
+                  },
+                  {
+                    "label": "5月",
+                    "value": 150
+                  },
+                  {
+                    "label": "6月",
+                    "value": 95,
+                    "tone": "danger"
+                  }
+                ],
+                "lines": [
+                  {
+                    "at": 110,
+                    "label": "目標"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "area": "steps",
+          "caption": "承認の段取り",
+          "figure": {
+            "version": 1,
+            "title": "承認の段取り",
+            "parts": [
+              {
+                "type": "steps",
+                "numbered": true,
+                "items": [
+                  {
+                    "title": "申請"
+                  },
+                  {
+                    "title": "審査"
+                  },
+                  {
+                    "title": "承認"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "area": "points",
+          "caption": "見直す点",
+          "text": "・審査の前に在庫を確かめる\n・取り寄せは週に 1 回まとめる"
+        },
+        {
+          "area": "note",
+          "text": "・6 月は目標を下回った。取り寄せの待ちが増えたため\n・次の月は在庫の確認を受付の前に移す"
+        }
+      ],
+      "source": "数値はすべて例のための作り話"
+    }
+  ]
+}
