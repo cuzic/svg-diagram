@@ -4,10 +4,11 @@
 import {COMIC_ID, parseTemplate} from '../comic/template.ts';
 import {FONT_SIZE_MAX, FONT_SIZE_MIN} from '../comic/constants.ts';
 import {EXPRESSIONS, loadCharacter} from '../comic/character.ts';
+import {checkCastMember} from '../comic/cast.ts';
 import type {Declares, HandleOf} from '../strict.ts';
 import type {BubbleKind, ComicAspect, ComicAt, ComicBand, ComicDialogue, ComicOpts, ComicPanel, ComicSlotDef, ComicWorksheet} from '../types/comic.ts';
 import {revealOf, scopeOpt, withHandle} from './shared.ts';
-export type {BubbleKind, CharacterManifest, ComicAspect, ComicAt, ComicBand, ComicCast, ComicDialogue, ComicExpression, ComicFinding, ComicGeometry, ComicLayoutName, ComicOpts, ComicPanel, ComicSlotDef, ComicStage, ComicWorksheet, Values} from '../types/comic.ts';
+export type {BubbleKind, CharacterManifest, ComicAspect, ComicAt, ComicBand, ComicCast, ComicDialogue, ComicExpression, ComicFace, ComicFinding, ComicGeometry, ComicGlasses, ComicHair, ComicHairColor, ComicLayoutName, ComicOpts, ComicPanel, ComicPersonFace, ComicPreset, ComicRobotFace, ComicSkin, ComicSlotDef, ComicStage, ComicTop, ComicWorksheet, Values} from '../types/comic.ts';
 
 const LAYOUTS = ['1x4', '2x2', '1x3', '1x2', '2x1', '3x1', '4x1'] as const;
 const KINDS: readonly BubbleKind[] = ['say', 'think', 'shout', 'narration'];
@@ -76,11 +77,7 @@ export function comic(sheet: ComicWorksheet, opts: ComicOpts = {}): ComicBand {
   if (!sheet.cast || typeof sheet.cast !== 'object') throw new Error('comic(): cast is {id: {name}} of the people');
   for (const [k, c] of Object.entries(sheet.cast)) {
     assertId(k, 'comic(): cast');
-    const f = c?.face;
-    if (f !== undefined) {
-      if (!f || !Number.isInteger(f.hue) || f.hue < 0 || f.hue > 359) throw new Error(`comic(): cast の "${k}" の face.hue に 0〜359 の整数を指定してください`);
-      if (f.hair !== undefined && f.hair !== 'short' && f.hair !== 'long') throw new Error(`comic(): cast の "${k}" の face.hair に short か long を指定してください`);
-    }
+    checkCastMember('comic()', k, c);
     if (c?.asset !== undefined) assertId(c.asset, `comic(): cast ${k}: asset`);
   }
   if (!Array.isArray(sheet.panels)) throw new Error('comic(): panels is a list');

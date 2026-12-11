@@ -83,6 +83,9 @@ export function ruleLocationFixtures(): Case[] {
       {id: 'd1', who: 'me', kind: 'say', tpl: 'Internationalization-supportあ'},
       {id: 'd2', who: 'me', kind: 'say', tpl: '{a}なの？ご確認ください', slots: {a: {max: 8, prompt: '何か'}}}]},
     {id: 'p2', stage: [], dialogue: []}]}, {aspect: '1:1'})], {width: 480});
+  add(['comic-cast-similar'], [comic({version: 1, title: '図', layout: '1x2', cast: {me: {name: '私', preset: 'robot'}, you: {name: 'あなた', preset: 'robot'}}, panels: [
+    {id: 'p1', stage: [{who: 'me', at: 'left', expression: 'neutral'}, {who: 'you', at: 'right', expression: 'smile'}], dialogue: []},
+    {id: 'p2', stage: [], dialogue: []}]})], {width: 480});
   add(['bowtie-barrier-missing'], [bowtie({top: '頂上', threats: [{label: '脅威'}], consequences: [{label: '結果'}]})]);
   add(['term-variant', 'term-avoid', 'table-sum-mismatch', 'table-share-not-100', 'rowheader-tone-collides', 'semantic-table-warning'], [
     box({title: 'ユーザと担当者'}), box({title: 'ユーザー'}),

@@ -4,7 +4,7 @@ import {textWidth} from '../atoms.ts';
 import {ceil4} from '../connect-rules.ts';
 import {snap4} from '../emit-common.ts';
 import {FONT, f1, metricsOf} from '../comic/constants.ts';
-import {defaultHue} from '../comic/face.ts';
+import {builtInLook, similarCast, similarMessage} from '../comic/cast.ts';
 import {reserveDialogue} from '../comic/reserve.ts';
 import {checkDialogueSlots, slotInfo} from '../comic/slot-check.ts';
 import {fillTemplate, parseTemplate} from '../comic/template.ts';
@@ -37,6 +37,9 @@ export function layoutChat(band: ChatBand, x: number, y: number, w: number, widt
   const bubbles: ChatLaidBubble[] = [], avatars: ChatLaidAvatar[] = [], anchors: Anchor[] = [], texts: ComicText[] = [], separators: LaidOutChat['separators'] = [];
   const seenSlots = new Set<string>(), anchoredSlots = new Set<string>();
   if (noSelf) add('chat-self-missing', 'chat', `cast has no "${DEFAULT_SELF}", so every message is on the left (pass chat(sheet, {self: '<cast key>'}) for the speaker on the right)`);
+  // only the speakers drawn with a face are compared (the speaker on the right has none)
+  const faced = sheet.dialogue.flatMap(d => d.kind === 'narration' || d.who === undefined || d.who === self ? [] : [d.who]);
+  for (const pair of similarCast(sheet.cast, faced)) add('comic-cast-similar', 'chat', similarMessage(pair), 'advice');
   let cy = by + CHAT_MARGIN, prevWho: string | undefined, prevPanel: string | undefined, first = true;
 
   for (const m of sheet.dialogue) {
@@ -70,7 +73,7 @@ export function layoutChat(band: ChatBand, x: number, y: number, w: number, widt
       const ch = asset !== undefined && band.characters && Object.hasOwn(band.characters, asset) ? band.characters[asset] : undefined;
       if (asset !== undefined && !ch) add('comic-asset-missing', m.id, `${m.id} の素材 "${asset}" がありません。chat(sheet, {characters}) に素材を渡すか、cast の asset を外してください`);
       avatars.push({id: m.id, who, name: member.name, cx: left + AVATAR_D / 2, cy: cy + AVATAR_D / 2, r: AVATAR_D / 2, nameX: bubbleLeft, nameY: cy + nameH - 6,
-        look: ch ? {kind: 'asset', asset: ch.id} : {kind: 'face', hue: member.face?.hue ?? defaultHue(sheet.cast, who), hair: member.face?.hair ?? 'short'}});
+        look: ch ? {kind: 'asset', asset: ch.id} : builtInLook(sheet.cast, who)});
       texts.push({x: bubbleLeft, y: cy + nameH - 6, size: met.slotFont, text: member.name});
       const nameW = textWidth((atom, size) => comicAtomWidth(atom, widthOf, size), member.name, met.slotFont, 400);
       if (nameW > right - bubbleLeft) add('chat-name-wide', m.id, `the name "${member.name}" is ${f1(nameW)}px wide, but ${right - bubbleLeft}px are left beside the face (shorten the name, use a smaller fontSize, or widen the band with width)`);

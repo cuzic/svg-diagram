@@ -401,6 +401,11 @@
           "minLength": 1,
           "description": "マンガの穴の文字が 14px でも収まらず、穴の矩形で切れる。穴の値や飛ばしの文言を短くする（許容する理由を書く）"
         },
+        "comic-cast-similar": {
+          "type": "string",
+          "minLength": 1,
+          "description": "マンガ・チャットの cast の 2 人の内蔵の顔が全項目で同じ。どちらかの hair・glasses・top を変える（許容する理由を書く）"
+        },
         "fta-single-point": {
           "type": "string",
           "minLength": 1,

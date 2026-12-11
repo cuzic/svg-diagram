@@ -8,7 +8,7 @@ import {comicAtomWidth} from './width.ts';
 import {fillTemplate, parseTemplate} from './template.ts';
 import {balloonPath} from './balloon-path.ts';
 import {characterOverhang, mapPoint} from './character.ts';
-import {defaultHue} from './face.ts';
+import {builtInLook, similarCast, similarMessage} from './cast.ts';
 import {reserveDialogue} from './reserve.ts';
 import {checkDialogueSlots, slotInfo} from './slot-check.ts';
 import type {Reserved} from './reserve.ts';
@@ -79,6 +79,7 @@ export function layoutComic(band: ComicBand, x: number, y: number, w: number, wi
   const noRoom = budget < 1 && sheet.panels.some(p => p.dialogue.length > 0);
   if (noRoom) add('comic-text-budget', 'comic', `the ${PH}px panels leave no room for a bubble at fontSize ${fontSize} (the band over the heads is ${zone.bottom - zone.top}px): choose a taller aspect (aspect: '3:4'), fewer columns or a smaller fontSize`);
   if (sheet.panels.length !== cols * rows) add('comic-panel-count', 'comic', `layout ${sheet.layout} has ${cols * rows} panels, but panels has ${sheet.panels.length} (add or remove panels, or change layout)`);
+  for (const pair of similarCast(sheet.cast, sheet.panels.flatMap(p => p.stage.map(s => s.who)))) add('comic-cast-similar', 'comic', similarMessage(pair), 'advice');
 
   const panels: ComicLaidPanel[] = [], bubbles: ComicLaidBubble[] = [], anchors: Anchor[] = [], texts: ComicText[] = [];
   const seenSlots = new Set<string>();
@@ -96,7 +97,7 @@ export function layoutComic(band: ComicBand, x: number, y: number, w: number, wi
       const ch = asset !== undefined && band.characters && Object.hasOwn(band.characters, asset) ? band.characters[asset] : undefined;
       const head: ComicLaidHead = {
         id: `${p.id}.${s.who}`, who: s.who, name: cast?.name ?? s.who, expression: s.expression,
-        look: {kind: 'face', hue: cast?.face?.hue ?? defaultHue(sheet.cast, s.who), hair: cast?.face?.hair ?? 'short'},
+        look: builtInLook(sheet.cast, s.who),
         cx, cy: headCy, r: HEAD_R, mouth: [cx, f1(headCy + HEAD_R * 0.42)],
       };
       if (asset !== undefined && !ch) add('comic-asset-missing', head.id, `${head.id} の素材 "${asset}" がありません。comic(sheet, {characters}) に素材を渡すか、cast の asset を外してください`);
