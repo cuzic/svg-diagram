@@ -8,6 +8,7 @@ import {definitionOfBand, walkAnyBands as walkBands} from '../lib/full-definitio
 import {areas, box, connect, diagram, gantt, grid, group, image, raw, row} from '../lib/dsl.ts';
 import {row as unlocatedRow} from '../lib/dsl/containers.ts';
 import {detachData} from '../lib/dsl/diagram.ts';
+import {discussionModel} from '../lib/discussion-map.ts';
 import {checkDiagram, renderDiagram} from '../lib/dsl/render.ts';
 import {box as unlocatedBox} from '../lib/dsl/text-bands.ts';
 import {importDefine} from '../lib/load-source.ts';
@@ -55,6 +56,12 @@ function expectedBands(input: Diagram, laidOut: LaidOutDiagram): ExpectedBand[] 
     if (band.type === 'grid' && band.canvas?.title) expected.push({type: 'caption', owner: band});
     if (band.type === 'row' || band.type === 'grid') {
       expected.push({type: band.type, owner: band, children: band.children});
+      return;
+    }
+    // ADR 0107: a discussion map is placed as its graph (one flowchart) or, when that cannot be drawn, its trees (one mind map per root issue)
+    if (band.type === 'discussion') {
+      if (laidOut.laidOut[expected.length]?.type === 'states') expected.push({type: 'states', owner: band});
+      else for (const _ of discussionModel(band.nodes, band.edges).roots) expected.push({type: 'tree', owner: band});
       return;
     }
     // design B (ADR 0086): a `cols: 'auto'` swimlane figure is placed as a `bpmn` band

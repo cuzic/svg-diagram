@@ -26,6 +26,7 @@ import {connectDefinition} from './bands/connect.ts';
 import {curveDefinition} from './bands/curve.ts';
 import {cycleDefinition} from './bands/cycle.ts';
 import {dependencyDefinition} from './bands/dependency.ts';
+import {discussionDefinition} from './bands/discussion.ts';
 import {distplotDefinition} from './bands/distplot.ts';
 import {dotsDefinition} from './bands/dots.ts';
 import {emblemDefinition} from './bands/emblem.ts';
@@ -125,6 +126,7 @@ export const FULL_DEFINITIONS: FullDefinitions = {
   connect: connectDefinition,
   curve: curveDefinition,
   cycle: cycleDefinition,
+  discussion: discussionDefinition,
   dots: dotsDefinition,
   emblem: emblemDefinition,
   fta: ftaDefinition,

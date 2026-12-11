@@ -59,7 +59,7 @@ test('R2: spec parts reach the DSL barrel only through the known imports schedul
 
 test('the core-owned types and moved composer modules are accounted for', () => {
   assert.equal(new Set(CORE_OWNED).size, CORE_OWNED.length);
-  assert.deepEqual(COMPOSERS.sort(), ['compose/canvas', 'compose/hero', 'compose/icon-row', 'compose/versus']);
+  assert.deepEqual(COMPOSERS.sort(), ['compose/canvas', 'compose/discussion-map', 'compose/hero', 'compose/icon-row', 'compose/versus']);
   assert.ok(!files.includes('hero'));
   assert.ok(!files.includes('versus'));
 });

@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="802" viewBox="0 0 940 802" role="img" aria-labelledby="svg-title">
+  <title id="svg-title">論点・賛否マップ</title>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/discussion-map.ts","sourceSha256":"19811bce069bd6ace0b9d60ef0affb0fe65606b11ae3138f936e9648541ee1f6","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="940" height="802" fill="#ffffff"/>
+
+  <path d="M164,528 L208,528 L208,348 L260,348" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M272,348 L260,352 L260,340 z" fill="#22201b"/>
+  <path d="M164,544 L180,544 L180,632 L260,632" fill="none" stroke="#6f6659" stroke-width="2"/>
+  <path d="M272,632 L260,636 L260,628 z" fill="#6f6659"/>
+  <path d="M412,332 L484,332 L484,136 L504,136" fill="none" stroke="#22201b" stroke-width="4"/>
+  <path d="M520,136 L504,144 L504,128 z" fill="#22201b"/>
+  <path d="M412,360 L428,360 L428,540 L508,540" fill="none" stroke="#1d5fa8" stroke-width="2"/>
+  <path d="M520,540 L508,544 L508,536 z" fill="#1d5fa8"/>
+  <path d="M412,348 L508,348" fill="none" stroke="#b91c1c" stroke-width="2" stroke-dasharray="6,4"/>
+  <path d="M520,348 L508,352 L508,340 z" fill="#b91c1c"/>
+  <path d="M412,600 L508,600" fill="none" stroke="#1d5fa8" stroke-width="2"/>
+  <path d="M520,600 L508,604 L508,596 z" fill="#1d5fa8"/>
+  <path d="M412,640 L456,640 L456,724 L508,724" fill="none" stroke="#1d5fa8" stroke-width="2"/>
+  <path d="M520,724 L508,728 L508,720 z" fill="#1d5fa8"/>
+  <path d="M660,100 L764,100" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M772,100 L760,104 L760,92 z" fill="#22201b"/>
+  <path d="M660,172 L764,172" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M772,172 L760,176 L760,168 z" fill="#22201b"/>
+  <path d="M660,540 L756,540" fill="none" stroke="#b91c1c" stroke-width="2" stroke-dasharray="6,4"/>
+  <path d="M768,540 L756,544 L756,536 z" fill="#b91c1c"/>
+  <path d="M660,348 L764,348" fill="none" stroke="#22201b" stroke-width="2" stroke-dasharray="2,5" stroke-linecap="round"/>
+  <path d="M772,348 L760,352 L760,340 z" fill="#22201b"/>
+  <rect x="24" y="488" width="140" height="96" rx="8" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="272" y="308" width="140" height="76" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="272" y="596" width="140" height="76" rx="8" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5"/>
+  <rect x="520" y="88" width="140" height="96" rx="8" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="520" y="444" width="140" height="196" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="520" y="280" width="140" height="136" rx="8" fill="#ffffff" stroke="#b91c1c" stroke-width="2.5" stroke-dasharray="6,4"/>
+  <rect x="520" y="668" width="140" height="116" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="772" y="20" width="140" height="96" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="772" y="144" width="140" height="116" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="768" y="464" width="148" height="156" rx="8" fill="#ffffff" stroke="#b91c1c" stroke-width="2.5" stroke-dasharray="6,4"/>
+  <rect x="772" y="288" width="140" height="116" rx="8" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5"/>
+  <text x="94" y="509" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">新しい問い合わせ</text>
+  <text x="94" y="529" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">窓口をどの方法で</text>
+  <text x="94" y="549" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">試験導入するか</text>
+  <text x="94" y="569" text-anchor="middle" font-size="14" fill="#ffffff">論点 I1</text>
+  <text x="342" y="330" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">既存のフォームを</text>
+  <text x="342" y="350" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">改修する</text>
+  <text x="342" y="370" text-anchor="middle" font-size="14" fill="#22201b">案 P1 ・ 採用</text>
+  <text x="342" y="616" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">小規模な専用窓口</text>
+  <text x="342" y="636" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">を新設する</text>
+  <text x="342" y="656" text-anchor="middle" font-size="14" fill="#6f6659">案 P2 ・ 見送り</text>
+  <text x="590" y="109" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">まず既存フォーム</text>
+  <text x="590" y="129" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">の改修案で試験</text>
+  <text x="590" y="149" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">する</text>
+  <text x="590" y="169" text-anchor="middle" font-size="14" fill="#ffffff">■ 決定 D1</text>
+  <text x="590" y="464" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">受付後の確認と引</text>
+  <text x="590" y="484" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">き継ぎを同じ画面</text>
+  <text x="590" y="504" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">で見られ、当番が</text>
+  <text x="590" y="524" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">代わっても経緯を</text>
+  <text x="590" y="544" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">追いやすい</text>
+  <text x="590" y="564" text-anchor="middle" font-size="14" fill="#6f6659">＋ 賛成 R1（P1・</text>
+  <text x="590" y="584" text-anchor="middle" font-size="14" fill="#6f6659">P2 共通）</text>
+  <text x="590" y="604" text-anchor="middle" font-size="14" fill="#6f6659">参照 u-017</text>
+  <text x="590" y="624" text-anchor="middle" font-size="14" fill="#6f6659">（運用担当）</text>
+  <text x="590" y="300" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">入力項目が増える</text>
+  <text x="590" y="320" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">と、</text>
+  <text x="590" y="340" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">スマートフォンで</text>
+  <text x="590" y="360" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">の入力が途中で止</text>
+  <text x="590" y="380" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">まるおそれ</text>
+  <text x="590" y="400" text-anchor="middle" font-size="14" fill="#6f6659">− 懸念 R2</text>
+  <text x="590" y="688" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">試験期間の終了時</text>
+  <text x="590" y="708" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">に設定を独立して</text>
+  <text x="590" y="728" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">戻せる</text>
+  <text x="590" y="748" text-anchor="middle" font-size="14" fill="#6f6659">＋ 賛成 R4 ・</text>
+  <text x="590" y="768" text-anchor="middle" font-size="14" fill="#6f6659">反論なし</text>
+  <text x="842" y="42" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">試験は二週間に限</text>
+  <text x="842" y="62" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">り、従来の窓口も</text>
+  <text x="842" y="82" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">残す</text>
+  <text x="842" y="102" text-anchor="middle" font-size="14" fill="#6f6659">◇ 条件 C1</text>
+  <text x="842" y="166" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">試験後に</text>
+  <text x="842" y="186" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">入力完了率と引き</text>
+  <text x="842" y="206" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">継ぎ時間を確認</text>
+  <text x="842" y="226" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">する</text>
+  <text x="842" y="246" text-anchor="middle" font-size="14" fill="#6f6659">→ 対応 A1</text>
+  <text x="842" y="484" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">引き継ぎ画面の</text>
+  <text x="842" y="504" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">便利さは、どちら</text>
+  <text x="842" y="524" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">の案でも実測して</text>
+  <text x="842" y="544" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">いない</text>
+  <text x="842" y="564" text-anchor="middle" font-size="14" fill="#6f6659">− 反論 R3（R1 へ）</text>
+  <text x="842" y="584" text-anchor="middle" font-size="14" fill="#6f6659">参照 u-024</text>
+  <text x="842" y="604" text-anchor="middle" font-size="14" fill="#6f6659">（品質担当）</text>
+  <text x="842" y="310" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">スマートフォンで</text>
+  <text x="842" y="330" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">の入力完了率は変</text>
+  <text x="842" y="350" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">わるか</text>
+  <text x="842" y="370" text-anchor="middle" font-size="14" fill="#6f6659">？ 未解決の問い</text>
+  <text x="842" y="390" text-anchor="middle" font-size="14" fill="#6f6659">Q1</text>
+  <rect x="220" y="320" width="28" height="22" fill="#ffffff"/>
+  <text x="234" y="336" text-anchor="middle" font-size="14" fill="#22201b">案</text>
+  <rect x="208" y="608" width="28" height="22" fill="#ffffff"/>
+  <text x="220" y="624" text-anchor="middle" font-size="14" fill="#22201b">案</text>
+  <rect x="428" y="308" width="40" height="22" fill="#ffffff"/>
+  <text x="449" y="324" text-anchor="middle" font-size="14" fill="#22201b">採用</text>
+  <rect x="448" y="516" width="40" height="22" fill="#ffffff"/>
+  <text x="468" y="532" text-anchor="middle" font-size="14" fill="#22201b">賛成</text>
+  <rect x="444" y="336" width="40" height="22" fill="#ffffff"/>
+  <text x="466" y="352" text-anchor="middle" font-size="14" fill="#22201b">懸念</text>
+  <rect x="440" y="576" width="40" height="22" fill="#ffffff"/>
+  <text x="459" y="592" text-anchor="middle" font-size="14" fill="#22201b">賛成</text>
+  <rect x="460" y="700" width="40" height="22" fill="#ffffff"/>
+  <text x="482" y="716" text-anchor="middle" font-size="14" fill="#22201b">賛成</text>
+  <rect x="688" y="72" width="40" height="22" fill="#ffffff"/>
+  <text x="709" y="88" text-anchor="middle" font-size="14" fill="#22201b">条件</text>
+  <rect x="688" y="148" width="40" height="22" fill="#ffffff"/>
+  <text x="709" y="164" text-anchor="middle" font-size="14" fill="#22201b">対応</text>
+  <rect x="688" y="516" width="40" height="22" fill="#ffffff"/>
+  <text x="707" y="532" text-anchor="middle" font-size="14" fill="#22201b">反論</text>
+  <rect x="688" y="320" width="40" height="22" fill="#ffffff"/>
+  <text x="709" y="336" text-anchor="middle" font-size="14" fill="#22201b">問い</text>
+</svg>
