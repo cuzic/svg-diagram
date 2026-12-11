@@ -24,7 +24,7 @@ export interface DeckItem {id: string; kind: string; title: string; label?: stri
 export const MAX_ITEM_STATUSES = 12;
 /** What a status's id is made of (as a slide's id, ADR 0111 D1: a {ref:…} cannot be one). */
 const STATUS_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
-const TONES = new Set((BOX_TONE.enum ?? []) as readonly string[]);
+const TONES = (BOX_TONE.enum ?? []) as readonly unknown[];
 /** A status as a badge takes it (ADR 0114, ADR 0116 D2), else undefined: a label of 1 to 12 UTF-16 units on one line, a box's tone. */
 function wellFormedStatus(v: unknown, named = false): DeckItemStatus | undefined {
   // `id` belongs to a kind's status only (one written on the item has none)
@@ -32,7 +32,7 @@ function wellFormedStatus(v: unknown, named = false): DeckItemStatus | undefined
   const label = v['label'], tone = v['tone'];
   // an emoji is refused where it is written (ADR 0116 D2): it draws no badge, so the table does not count it again
   if (typeof label !== 'string' || !label.trim() || label.length > BADGE_MAX_CHARS || /[\p{Cc}\p{Cs}\ufffe\uffff]/u.test(label) || countEmoji(label)) return undefined;
-  if (tone !== undefined && (typeof tone !== 'string' || !TONES.has(tone))) return undefined;
+  if (tone !== undefined && (typeof tone !== 'string' || !TONES.includes(tone))) return undefined;
   return {label, ...(typeof tone === 'string' ? {tone} : {})};
 }
 const statusShape = (more: Record<string, JsonSchema>, required: string[], description: string): JsonSchema => object({
