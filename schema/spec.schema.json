@@ -7589,7 +7589,19 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 1000000000000,
-                "description": "The value, 0 or more."
+                "description": "The value, 0 or more. With runs, where the bar stands (default: the median of the runs)."
+              },
+              "runs": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000000000,
+                  "description": "One run, 0 or more."
+                },
+                "minItems": 2,
+                "maxItems": 20,
+                "description": "The same thing measured again and again (2 to 20 values): the bar stands at their median, a line runs from the least to the greatest, a dot per run. Then value may be left out."
               },
               "tone": {
                 "type": "string",
@@ -7602,8 +7614,7 @@
               }
             },
             "required": [
-              "label",
-              "value"
+              "label"
             ],
             "additionalProperties": false
           },
