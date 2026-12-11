@@ -19,6 +19,8 @@ test('userSpace: the viewBox, else width and height; overlayPlace: corners and e
   assert.deepEqual(userSpace('<svg viewBox="10 20 300 200" width="600">'), {x: 10, y: 20, w: 300, h: 200});
   assert.deepEqual(userSpace('<svg width="300px" height="200">'), {x: 0, y: 0, w: 300, h: 200});
   assert.equal(userSpace('<svg>'), null);
+  assert.deepEqual(userSpace(`<!-- <svg width="1" height="1"> --><svg aria-label="a > b" viewBox = '0 0 1e2 50' width="300">`), {x: 0, y: 0, w: 100, h: 50});
+  assert.throws(() => userSpace('<svg viewBox="0 0 x 50">'), /cannot be read/);
   const space = {x: 0, y: 0, w: 1000, h: 500}, box = {w: 100, ascent: 10, descent: 3};
   assert.deepEqual(OVERLAY_PLACES.map(at => overlayPlace(space, box, at, 16)), [
     {x: 16, y: 26}, {x: 450, y: 26}, {x: 884, y: 26}, {x: 16, y: 481}, {x: 450, y: 481}, {x: 884, y: 481},
@@ -39,6 +41,8 @@ test('overlaySvg: the line is outlined, added last, ends margin from the right; 
   const ids = [...two.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
   assert.equal(new Set(ids).size, ids.length, 'no id twice');
   assert.throws(() => overlaySvg('<svg xmlns="http://www.w3.org/2000/svg"></svg>', t, font, measure), /no viewBox/);
+  assert.throws(() => overlaySvg(BASE, {...t, text: ' a'}, font, measure), /one line/);
+  assert.throws(() => overlaySvg(BASE, {...t, text: 'a\nb'}, font, measure), /one line/);
 });
 
 test('the command: writes --out (or stdout); refuses a bad --at, --color or --weight', () => {
@@ -53,5 +57,8 @@ test('the command: writes --out (or stdout); refuses a bad --at, --color or --we
     assert.match(run('in.svg', '--text', 'x', '--at', '10,20').stdout, /^<svg[\s\S]*data-overlay="1"/);
     for (const bad of [['--at', 'middle'], ['--color', 'red'], ['--weight', '500']]) assert.equal(run('in.svg', '--text', 'x', ...bad).status, 2, bad.join(' '));
     assert.equal(run('in.svg').status, 2, '--text is needed');
+    assert.match(run('in.svg', '--text', '--draft', '--at', '-0,-0').stdout, /aria-label="--draft"/, 'a value that starts with - is the value');
+    assert.match(run('in.svg', '--text=-h').stdout, /aria-label="-h"/);
+    assert.equal(run('in.svg', '--text', 'a', '--text', 'b').status, 2, 'twice');
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });

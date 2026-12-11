@@ -11,7 +11,7 @@
 ## 決定
 
 - D1. **`svg-diagram overlay <in.svg> --text TEXT [--at …] [--size N] [--weight 400|700] [--color #RRGGBB] [--margin N] [--out FILE.svg]`**。`--out` がなければ標準出力に書く(元のファイルを黙って書き換えない)。
-- D2. **位置**: `--at` は `top-left`・`top`・`top-right`(既定)・`bottom-left`・`bottom`・`bottom-right`(端から `--margin`、既定 16)、または `X,Y`(文字の箱の左上、SVG の座標)。座標は SVG の `viewBox`(なければ `width`・`height`)。
+- D2. **位置**: `--at` は `top-left`・`top`・`top-right`(既定)・`bottom-left`・`bottom`・`bottom-right`(端から `--margin`、既定 16)、または `X,Y`(文字の箱の左上。`viewBox` の左上からの位置)。座標は SVG の `viewBox`(なければ px の `width`・`height`)。読めない `viewBox` は誤り。`preserveAspectRatio` の `slice` で切り取られる部分は考えない(角に置いた文字が切れることがある)。
 - D3. **見た目の既定**: 13px・細字・`#6B7280`(デッキの出典・道しるべと同じ)。
 - D4. **輪郭にする**: SVG の文字の輪郭の仕組み(`lib/svg-outline.ts`、スライドと同じ)で、プロジェクトの `.svg-diagram.json` の `fonts` から描く。どのフォントにもない字は誤り(終了コード 1)。足した文字は `<g data-overlay="N">` にまとめて最後(いちばん上)に置く。
 - D5. **id**: 輪郭の字形は `<path id>` と `<use href>` で持つ。元の SVG(スライドは字形を持つ)や、前に足した文字と名前がぶつからないよう、`overlayN-` の接頭辞を付ける(N は何回目の overlay か)。
@@ -26,3 +26,9 @@
 
 - テストは `test/overlay.test.ts`(座標の取り方と置き場所、輪郭になり右端から 16px で終わる、2 回足しても id が重ならない、コマンドの `--out`・標準出力・誤り)。
 - 問いのスライドの SVG に、右上の道しるべと右下の「配布用」を足して PNG で見た。
+
+## レビューで直したこと
+
+- オプションの値は、`-` で始まっても次の引数をそのまま取る(`--text --draft`、`--at -10,-5`)。`--text=…` の形も受ける。同じオプションの 2 回目は誤り。
+- ルートの `<svg>` は、コメント・DOCTYPE を飛ばし、引用符の中の `>` で切らずに読む。`viewBox` は `=` の前後の空白・単一引用符・指数表記も読み、読めなければ誤りにする(黙って `width`・`height` に頼らない)。
+- 文字は 1 行、両端に空白なし(輪郭は空白を残さないので、置き場所がずれる)。

@@ -11,12 +11,23 @@ export interface OverlayText {text: string; at: OverlayPlace; size: number; weig
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const n = (v: number): string => String(Math.round(v * 100) / 100);
 
-/** The SVG's user space: its viewBox, else 0 0 width height; null when it gives neither. */
+/** The root `<svg ...>` tag: the first one outside comments, processing instructions and the DOCTYPE, read with its quoted values whole. */
+function rootTag(svg: string): string {
+  const body = svg.replace(/<!--[\s\S]*?-->/g, '').replace(/<\?[\s\S]*?\?>/g, '').replace(/<!DOCTYPE(?:[^[>]|\[[\s\S]*?\])*>/i, '');
+  return /<svg\b(?:[^>"']|"[^"]*"|'[^']*')*>/.exec(body)?.[0] ?? '';
+}
+
+/** The SVG's user space: its viewBox, else 0 0 width height (in px); null when it gives neither. A viewBox that cannot be read is an error. */
 export function userSpace(svg: string): {x: number; y: number; w: number; h: number} | null {
-  const root = /<svg\b[^>]*>/.exec(svg)?.[0] ?? '';
-  const vb = /\sviewBox="\s*(-?[\d.]+)[\s,]+(-?[\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*"/.exec(root);
-  if (vb) return {x: Number(vb[1]), y: Number(vb[2]), w: Number(vb[3]), h: Number(vb[4])};
-  const num = (k: string) => Number(new RegExp(`\\s${k}="([\\d.]+)(?:px)?"`).exec(root)?.[1] ?? NaN);
+  const root = rootTag(svg);
+  const attr = (k: string): string | undefined => { const m = new RegExp(`\\s${k}\\s*=\\s*(["'])(.*?)\\1`).exec(root); return m?.[2]; };
+  const vb = attr('viewBox');
+  if (vb !== undefined) {
+    const n = vb.trim().split(/[\s,]+/).map(Number);
+    if (n.length !== 4 || !n.every(Number.isFinite) || !((n[2] as number) > 0 && (n[3] as number) > 0)) throw new Error(`the SVG's viewBox "${vb}" cannot be read`);
+    return {x: n[0] as number, y: n[1] as number, w: n[2] as number, h: n[3] as number};
+  }
+  const num = (k: string) => { const v = attr(k); return v !== undefined && /^\s*[\d.]+(?:e[-+]?\d+)?\s*(?:px)?\s*$/i.test(v) ? parseFloat(v) : NaN; };
   const w = num('width'), h = num('height');
   return w > 0 && h > 0 ? {x: 0, y: 0, w, h} : null;
 }
@@ -31,6 +42,7 @@ export function overlayPlace(space: {x: number; y: number; w: number; h: number}
 
 /** `svg` with the text added last (on top), outlined. Characters no font has and features outlines cannot draw are returned to be said. */
 export function overlaySvg(svg: string, t: OverlayText, font: OutlineFont, measure: TextBoxFn): {svg: string; missing: {text: string; char: string}[]} {
+  if (/[\r\n\t]/.test(t.text) || t.text !== t.text.trim()) throw new Error('the text is one line with no space at its ends (the outline would not keep them, and the place would be off)');
   const space = userSpace(svg);
   if (!space) throw new Error('the SVG gives no viewBox and no width and height on its root: there is no place to put the text');
   const box = measure(t.text, 'sans', t.size, t.weight), at = overlayPlace(space, box, t.at, t.margin);

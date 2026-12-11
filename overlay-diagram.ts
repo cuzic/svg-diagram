@@ -13,13 +13,22 @@ const USAGE = `Usage: svg-diagram overlay <in.svg> --text TEXT [--at ${OVERLAY_P
 const args = process.argv.slice(2);
 const usage = (m?: string): never => { console.error(m ? `✗ ${m}\n${USAGE}` : USAGE); process.exit(2); };
 const VALUED = ['--text', '--at', '--size', '--weight', '--color', '--margin', '--out'];
-for (const [i, a] of args.entries()) {
+// an option's value is the next argument whatever it looks like (--text "--draft", --at -10,-5); --name=value works too
+const opts = new Map<string, string>(), files: string[] = [];
+for (let i = 0; i < args.length; i++) {
+  const a = args[i] as string, eq = /^(--[a-z]+)=(.*)$/s.exec(a);
+  if (eq && VALUED.includes(eq[1] as string)) { if (opts.has(eq[1] as string)) usage(`${eq[1]} is given twice`); opts.set(eq[1] as string, eq[2] as string); continue; }
   if (a === '--help' || a === '-h') { console.log(USAGE); process.exit(0); }
-  if (a.startsWith('--') && !VALUED.includes(a)) usage(`unknown option ${a}`);
-  if (VALUED.includes(a) && (args[i + 1] === undefined || (args[i + 1]?.startsWith('--') && a !== '--text'))) usage(`${a} needs a value`);
+  if (VALUED.includes(a)) {
+    if (args[i + 1] === undefined) usage(`${a} needs a value`);
+    if (opts.has(a)) usage(`${a} is given twice`);
+    opts.set(a, args[++i] as string);
+    continue;
+  }
+  if (a.startsWith('--')) usage(`unknown option ${a}`);
+  files.push(a);
 }
-const value = (k: string): string | undefined => { const i = args.indexOf(k); return i < 0 ? undefined : args[i + 1]; };
-const files = args.filter((a, i) => !VALUED.includes(a) && !VALUED.includes(args[i - 1] ?? ''));
+const value = (k: string): string | undefined => opts.get(k);
 if (files.length !== 1 || !files[0]?.endsWith('.svg')) usage('overlay takes one .svg file');
 const text = value('--text');
 if (!text) usage('--text is needed: the line to add');
