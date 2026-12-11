@@ -211,3 +211,10 @@ test('D4 reviewed: one chip in a row of 5 with a way back widens only its own ga
   assert.deepEqual(verdict.problems, []);
   assert.deepEqual(verdict.warnings.filter(w => w.startsWith('[text-narrow-wrap')), []);
 });
+
+test('D4 reviewed, review fix: a hand-made cols row with chips is an error (its column edges are shared, one gap cannot widen)', async () => {
+  const {row: rowOf, box} = await import('../lib/dsl.ts');
+  const r = rowOf([box({title: 'a'}), box({title: 'b'})], {cols: 2});
+  const chip = {after: 1, label: '確認', icon: 'gate', glyph: BUNDLED_ICONS.gate, tone: 'changed' as const};
+  await assert.rejects(checkDiagram(diagram({theme: 'blue', title: 't'}).add({...r, approvals: [chip]} as never)), /approval chips go on a row without cols/);
+});

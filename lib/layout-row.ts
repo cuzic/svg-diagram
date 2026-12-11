@@ -34,7 +34,9 @@ export function registerRowSlots(ctx: Pick<LayoutCtx, 'anchors' | 'areaIds' | 'c
 /** The widths and x offsets of a row's children. With approval chips (ADR 0096 D4, reviewed) only the gaps that carry one widen: the boxes
  *  are laid out in the row's width less the widening, and each box right of a widened gap moves right by the widening before it. */
 function rowGeometry(band: RowBand, gap: number, cw: number, ctx: LayoutCtx): {widths: number[]; xOffsets: number[]} {
-  const extra = band.approvals?.length && !band.cols ? approvalGaps(band, gap, cw, ctx) : [];
+  // a cols row shares its column edges with the other rows of its grid: one gap cannot widen there (steps rows have no cols)
+  if (band.approvals?.length && band.cols) throw new Error('row(): approval chips go on a row without cols (steps({approvals}))');
+  const extra = band.approvals?.length ? approvalGaps(band, gap, cw, ctx) : [];
   const total = extra.reduce((s, e) => s + e, 0);
   if (!total) return rowChildGeometry({...band, gap}, cw);
   const {widths, xOffsets} = rowChildGeometry({...band, gap}, cw - total);
@@ -116,7 +118,7 @@ export function layoutRow(band: RowBand, ctx: LayoutCtx, padX: number, cw: numbe
     }
   }
 
-  // an approval chip sits on its arrow, in the middle of the line the arrowhead leaves (the gap is wide enough: approvalGap)
+  // an approval chip sits on its arrow, in the middle of the line the arrowhead leaves (that gap is wide enough: approvalGaps)
   const approvals = band.approvals?.map(a => {
     const l = must(placedChildren[a.after - 1]), r = must(placedChildren[a.after]);
     return {...approvalAt(a, (l.x + l.w + APPROVAL_ARM_IN + r.x - APPROVAL_ARM_OUT) / 2, top + rowHeight / 2, ctx.roles, ctx.widthOf), after: a.after};
