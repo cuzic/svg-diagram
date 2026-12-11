@@ -2,6 +2,8 @@ import type {LayoutCtx, RowLike} from './layout-ctx.ts';
 import {layoutBoxContent} from './layout-text.ts';
 import {BOX_PAD_X, TOP_ICON_GAP, gridColumns, rowChildGeometry, snapGrid, stepBadgeGeom} from './layout-util.ts';
 import {must} from './must.ts';
+import {approvalAt, approvalSize} from './approval.ts';
+import {TooWideError} from './too-wide.ts';
 import type {RowArrow, RowBand} from './types/containers.ts';
 import type {Rect} from './types/core.ts';
 import type {BoxBand} from './types/text-bands.ts';
@@ -39,7 +41,7 @@ function badgeAbove(c: RowBand['children'][number], w: number, ctx: LayoutCtx): 
 
 export function layoutRow(band: RowBand, ctx: LayoutCtx, padX: number, cw: number): void {
   const {d} = ctx, top = snapGrid(ctx.y); // the row sits on the grid; the cursor moves on from where it was
-  const rowGap = ctx.gapForLabels(band, cw);
+  const rowGap = Math.max(ctx.gapForLabels(band, cw), approvalGap(band, cw, ctx));
   const {widths, xOffsets} = rowChildGeometry({...band, gap: rowGap}, cw);
   // a steps() row: when one numbered box needs its badge above the title, every badge of the row goes above (the titles stay on one baseline).
   // A row with an icon box keeps every badge beside its title: moving the icon down with it is not done, and a mix would put the badges at two heights.
@@ -65,7 +67,31 @@ export function layoutRow(band: RowBand, ctx: LayoutCtx, padX: number, cw: numbe
     }
   }
 
+  // an approval chip sits on its arrow, in the middle of the line the arrowhead leaves (the gap is wide enough: approvalGap)
+  const approvals = band.approvals?.map(a => {
+    const l = must(placedChildren[a.after - 1]), r = must(placedChildren[a.after]);
+    return {...approvalAt(a, (l.x + l.w + APPROVAL_ARM_IN + r.x - APPROVAL_ARM_OUT) / 2, top + rowHeight / 2, ctx.roles, ctx.widthOf), after: a.after};
+  });
   registerRowSlots(ctx, band.id, band, top, rowHeight, padX, cw, rowGap, placedChildren);
-  ctx.laidOut.push({type: 'row', id: band.id, x: padX, y: top, w: cw, h: rowHeight, children: placedChildren, arrows});
+  ctx.laidOut.push({type: 'row', id: band.id, x: padX, y: top, w: cw, h: rowHeight, children: placedChildren, arrows, ...(approvals?.length ? {approvals} : {})});
   ctx.y += rowHeight + d.gap;
+}
+
+/** The room an approval chip leaves on its arrow: the line before it, and the line and the arrowhead (17.5px) after it (px). */
+export const APPROVAL_ARM_IN = 12, APPROVAL_ARM_OUT = 24;
+/** The smallest width a box of a row keeps when its gaps widen for approval chips. */
+const MIN_BOX_W = 80;
+
+/**
+ * The gap a row with approval chips needs (ADR 0096 D4): every gap is as wide as the widest chip and an arm of the arrow on each side, so the
+ * chips sit alike. A row too narrow for that (its boxes would be under MIN_BOX_W) is an error that says how wide the row must be.
+ */
+export function approvalGap(band: Pick<RowBand, 'approvals' | 'children' | 'gap'>, cw: number, ctx: Pick<LayoutCtx, 'roles' | 'widthOf'>): number {
+  if (!band.approvals?.length) return band.gap;
+  const widest = Math.max(...band.approvals.map(a => approvalSize(a.label, ctx.roles, ctx.widthOf).w));
+  const gap = Math.max(band.gap, Math.ceil((widest + APPROVAL_ARM_IN + APPROVAL_ARM_OUT) / 4) * 4), n = band.children.length;
+  if ((cw - (n - 1) * gap) / n < MIN_BOX_W) {
+    throw new TooWideError(`steps(): the approval chips need gaps of ${gap}px between the ${n} steps, which leaves the steps under ${MIN_BOX_W}px in a row ${Math.round(cw)}px wide: the row needs ${n * MIN_BOX_W + (n - 1) * gap}px. Shorten the approval labels, use fewer steps, or give the figure more width`);
+  }
+  return gap;
 }

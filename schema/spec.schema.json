@@ -12620,6 +12620,82 @@
             "accent"
           ]
         },
+        "approvals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "after": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5,
+                "description": "The step the arrow leaves, from 1: the chip sits on the arrow to the next step."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "What the chip says, one line, such as \"人が確認\".",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "icon": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "robot",
+                  "monitor",
+                  "browser",
+                  "mail",
+                  "calendar",
+                  "folder",
+                  "file",
+                  "clock",
+                  "note",
+                  "pin",
+                  "key",
+                  "gate",
+                  "dial"
+                ],
+                "description": "A small line icon before the label (default gate), drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
+              },
+              "by": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner (an id of the part's `owners`) who does this: drawn in that owner's tone.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "accent",
+                  "new",
+                  "changed",
+                  "removed",
+                  "muted",
+                  "danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
+                ]
+              }
+            },
+            "required": [
+              "after",
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 5,
+          "description": "Approval chips (\"a person checks here\", ADR 0096 D4): a gate icon and one short line on the arrow after a step. Every gap of the row widens to the widest chip."
+        },
         "loopBack": {
           "type": "array",
           "items": {

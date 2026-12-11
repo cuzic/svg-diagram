@@ -3,6 +3,7 @@
 // names: a spec draws the same icon in every project and in the Worker, without svg-diagram.icons.json. The TypeScript DSL takes them only
 // where the project has not installed an icon of the same name (lib/dsl.ts registers them as resolveIcon's fallback).
 import type {IconGlyph, InstalledIcon} from './icon-store.ts';
+import {GATE_PATH, lineGlyph as glyph} from './icon-gate.ts';
 
 /** The shapes of each bundled icon: the `d` of its one path, on a 24 x 24 grid. */
 const PATHS = {
@@ -18,7 +19,7 @@ const PATHS = {
   note: 'M5 4h14a1 1 0 0 1 1 1v10l-5 5H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z M20 15h-4a1 1 0 0 0-1 1v4 M8 9h8 M8 13h5',
   pin: 'M12 21C12 21 5 14.8 5 10a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z M14.5 10a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0Z',
   key: 'M12 15.5a4.5 4.5 0 1 1-9 0a4.5 4.5 0 1 1 9 0Z M10.7 12.3L20 3 M17 6l2.5 2.5 M14.5 8.5l2 2',
-  gate: 'M5 21V4 M19 21V4 M3 6h18 M5 11h14 M9 15.5l2 2l4-4',
+  gate: GATE_PATH,
   dial: 'M5.6 18.4a9 9 0 1 1 12.8 0 M12 12l4-4 M13.5 12a1.5 1.5 0 1 1-3 0a1.5 1.5 0 1 1 3 0Z',
 } as const;
 
@@ -27,11 +28,6 @@ export type BundledIconName = keyof typeof PATHS;
 /** The bundled icons' names, in the order of the ADR. */
 export const BUNDLED_ICON_NAMES = Object.keys(PATHS) as BundledIconName[];
 
-/** The attributes every bundled icon's path is drawn with: a line in the colour of where it is placed, no fill. */
-const STROKE = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
-
-/** The glyph of a bundled icon: its one path as the `body` (iconSvg draws `currentColor` in the tone's colour). */
-const glyph = (d: string): IconGlyph => ({vb: [0, 0, 24], body: `<path d="${d}" ${STROKE}/>`});
 
 /** Each bundled icon as a glyph (the shape the DSL and iconSvg draw). */
 export const BUNDLED_ICONS: Readonly<Record<BundledIconName, IconGlyph>> = Object.freeze(Object.fromEntries(

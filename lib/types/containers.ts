@@ -7,6 +7,7 @@ import type {CauseRole} from './diagrams.ts';
 import type {Band} from './index.ts';
 import type {BoxBand, BoxTone, CaptionTitleIcon, LaidOutBox, RichSpans, RichText} from './text-bands.ts';
 import type {Owner} from '../owners.ts';
+import type {ApprovalChip, LaidOutApproval} from '../approval.ts';
 
 /** A group frame's outline colour: one #rrggbb, or a light/dark pair (ADR 0088 D1). */
 export type GroupStroke = string | {light: string; dark: string};
@@ -182,6 +183,8 @@ export interface RowBand {
   type: 'row';
   /** The owners whose tones colour its boxes (steps({owners}), ADR 0096 D4): legend: 'auto' lists them. */
   owners?: readonly Owner[];
+  /** Approval chips on the arrows between its boxes (steps({approvals}), ADR 0096 D4): `after` is the 1-based box the arrow leaves. Every gap of the row widens to the widest chip. */
+  approvals?: readonly (ApprovalChip & {after: number})[];
   loopBack?: LoopBack | readonly LoopBack[];
   id?: string;
   cols?: number;
@@ -325,7 +328,7 @@ export interface LaidOutGroup extends Rect, Dimmed {type: 'group'; tone: BoxTone
 export interface LaidOutLegendItem extends LegendItem {textW: number; w: number; x: number; y: number; /** a `role` item's box, resolved by layout */ swatch?: {tone: EmphasisTone; double?: boolean; hex?: boolean; dashed?: boolean}}
 export interface LaidOutLegend extends Rect {type: 'legend'; items: LaidOutLegendItem[]}
 export interface RowArrow {x1: number; y1: number; x2: number; y2: number}
-export interface LaidOutRow extends Rect, Dimmed {type: 'row'; id?: string; children: LaidOutBox[]; arrows: RowArrow[]}
+export interface LaidOutRow extends Rect, Dimmed {type: 'row'; id?: string; children: LaidOutBox[]; arrows: RowArrow[]; /** The approval chips on its arrows (ADR 0096 D4), each centred on the arrow after box `after`. */ approvals?: (LaidOutApproval & {after: number})[]}
 /** Grids have no `h` of their own (children carry the geometry). */
 export interface LaidOutGrid extends Dimmed {type: 'grid'; x: number; y: number; w: number; children: LaidOutBox[]}
 export interface LaidOutRaw extends RawBand, Rect {}
