@@ -14,6 +14,8 @@ import type {LaidOutStates, StatesBand} from './types/diagrams.ts';
 
 import {must} from './must.ts';
 import {layoutLadder} from './ladder.ts';
+import {approvalSize} from './approval.ts';
+import type {ApprovalChip} from './approval.ts';
 export const STATE_ICON = 24;
 const ICON_H = STATE_ICON + 4; // an icon above the label: its size and a gap
 const ARROW = 14, GAP = 28, DOT = 8, LOOP = 26, LOOP_W = 12, CHIP_PAD = 6, INIT = '\u0000init';
@@ -22,6 +24,7 @@ export function statesTexts(band: StatesBand, roles: Roles): [string, number, nu
   const out: [string, number, number, FontFamily][] = [];
   for (const s of band.states) out.push([s.label, roles.body, 700, 'sans'], [s.sub ?? '', roles.note, 400, 'sans']);
   for (const t of band.transitions) if (t.label) out.push([t.label, roles.note, 400, 'sans']);
+  for (const t of band.transitions) if (t.approval) out.push([t.approval.label, roles.note, 700, 'sans']); // an approval chip (ADR 0096 D4)
   return out;
 }
 
@@ -66,14 +69,18 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
 
   const circles = new Set(band.states.filter(s => s.shape === 'circle').map(s => s.id)); // round nodes: arrows keep to the middle of their side (ADR 0016 D3)
   const labelW = (t: string): number => Math.ceil(textWidth(widthOf, t, S, 400)) + 2 * CHIP_PAD;
-  const widest = Math.max(0, ...band.transitions.map(t => t.label ? labelW(t.label) : 0));
+  // an arrow's label, or its approval chip (ADR 0096 D4): its width and height
+  const chipOf = (t: {approval?: ApprovalChip}) => t.approval ? approvalSize(t.approval.label, roles, widthOf) : undefined;
+  const edgeW = (t: {label?: string; approval?: ApprovalChip}): number => chipOf(t)?.w ?? (t.label ? labelW(t.label) : 0);
+  const chipH = Math.max(0, ...band.transitions.map(t => chipOf(t)?.h ?? 0));
+  const widest = Math.max(0, ...band.transitions.map(edgeW));
   const edges = band.transitions.map(t => ({from: t.from, to: t.to}));
   const loops = band.transitions.filter(t => t.from === t.to);
   // the most arrows that meet one state (each needs its own lane in the gap beside it)
   const degree = Math.max(1, ...band.states.map(s => Math.max(band.transitions.filter(t => t.from === s.id && t.from !== t.to).length, band.transitions.filter(t => t.to === s.id && t.from !== t.to).length)));
   if (band.initial) edges.push({from: INIT, to: band.initial});
   const swapSize = (s: {w: number; h: number}): {w: number; h: number} => ({w: s.h, h: s.w});
-  const loopLabelH = loops.some(t => t.label) ? S + 10 : 0;
+  const loopLabelH = loops.some(t => t.label || t.approval) ? Math.max(loops.some(t => t.label) ? S + 10 : 0, ...loops.map(t => (chipOf(t)?.h ?? 0) + 2)) : 0;
   // One whole attempt: the text wrapped at maxW, laid out running `dir`. Everything that depends on either is in here.
   const build = (dir: 'right' | 'down', maxW: number, floor: boolean) => {
     // a round node is as wide as its text needs and as tall as it is wide
@@ -91,13 +98,14 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
     const nodes = band.states.map(s => { const m = must(lines.get(s.id)); return {id: s.id, size: {w: m.w, h: m.h}}; });
     if (band.initial) nodes.unshift({id: INIT, size: {w: 2 * DOT, h: 2 * DOT}});
     // layered layout runs on a 'right' axis; a 'down' diagram is the same layout transposed
-    const reserve = dir === 'down' && loops.length ? LOOP + 4 + Math.max(...loops.map(t => t.label ? labelW(t.label) : 0)) : 0;
+    const reserve = dir === 'down' && loops.length ? LOOP + 4 + Math.max(...loops.map(edgeW)) : 0;
     const top = loops.length && dir === 'right' ? LOOP + loopLabelH + 6 : 0;
     const placeIn = (total: {w: number; h: number}) => (p: Pt): Pt => { const q = dir === 'down' ? swap(p) : p; return {x: q.x + x + (w - total.w - reserve) / 2, y: q.y + y + top}; };
     const run = layeredAttempt(dir === 'down' ? nodes.map(n => ({id: n.id, size: swapSize(n.size)})) : nodes, edges, {
       // a loop needs room beside its state (down) or between rows (right), so states do not crowd it
-      dir: 'right', gap: loops.length ? GAP + LOOP + (dir === 'down' ? Math.max(...loops.map(t => t.label ? labelW(t.label) : 0)) : 0) : Math.round(GAP * (env.space ?? 1)),
-      levelGap: Math.max(dir === 'down' ? Math.round(72 * (env.space ?? 1)) : widest ? widest + stubOf(env.space) + ARROW + 8 : Math.round(64 * (env.space ?? 1)), gapFor(degree, 0, env.space)), ...(band.initial ? {start: [INIT]} : {}),
+      dir: 'right', gap: loops.length ? GAP + LOOP + (dir === 'down' ? Math.max(...loops.map(edgeW)) : 0) : Math.round(GAP * (env.space ?? 1)),
+      // dir down: the layers are 72 apart, more when an approval chip (taller than a label) must fit between them with the arrow's ends
+      levelGap: Math.max(dir === 'down' ? Math.max(Math.round(72 * (env.space ?? 1)), chipH ? chipH + stubOf(env.space) + ARROW + 8 : 0) : widest ? widest + stubOf(env.space) + ARROW + 8 : Math.round(64 * (env.space ?? 1)), gapFor(degree, 0, env.space)), ...(band.initial ? {start: [INIT]} : {}),
     }, {transpose: dir === 'down', maxAcross: w + 0.5 - reserve, place: placeIn, tighten: true, round: id => circles.has(id), ...(env.space === undefined || env.space === 1 ? {} : {space: env.space}), ...(band.straighten === false ? {straighten: false} : {}), ...(band.returns === 'outer' ? {returns: 'all' as const} : {})});
     const at = (id: string) => { const p = must(run.lay.nodes.get(id)); return dir === 'down' ? {x: p.y, y: p.x, w: p.h, h: p.w} : p; };
     return {...run, dir, lines, reserve, top, at};
@@ -149,8 +157,8 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
   };
   const hit = (a: {x: number; y: number; w: number; h: number}, b: {x: number; y: number; w: number; h: number}): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   // a label sits on its arrow, in a chip: the middle of the arrow if free, else the nearest spot along it that clears the states and the other chips
-  const addLabel = (own: number, text: string, at: (t: number) => Pt, on: Pt[] = []): void => {
-    const lw = labelW(text), lh = S + 8;
+  const addLabel = (own: number, text: string, at: (t: number) => Pt, on: Pt[] = [], approval?: ApprovalChip): void => {
+    const chip = approval ? approvalSize(approval.label, roles, widthOf) : undefined, lw = chip?.w ?? labelW(text), lh = chip?.h ?? S + 8;
     const boxAt = (c: Pt) => ({x: c.x - lw / 2, y: c.y - lh / 2, w: lw, h: lh});
     const tip = on.length ? {x: must(on[on.length - 1]).x - ARROW, y: must(on[on.length - 1]).y - ARROW, w: 2 * ARROW, h: 2 * ARROW} : null; // the arrowhead
     // a chip is white: on another arrow it would cut that arrow, so it keeps off every arrow but its own
@@ -187,11 +195,11 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
     const crowd = (k: {p: Pt}): number => { const bx = boxAt(k.p); return out.labels.filter(o => hit(bx, o)).length * 4 + out.nodes.filter(n => hit(bx, n)).length * 2 + (tip && hit(bx, tip) ? 2 : 0) + (onOther(bx) ? 1 : 0) + (bx.x < out.x || bx.x + bx.w > out.x + out.w ? 5 : 0); };
     const c = must(cands.find(k => free(boxAt(k.p))) ?? cands.reduce((a, k) => (crowd(k) < crowd(a) ? k : a), must(cands[0]))).p;
     const b = boxAt(c);
-    out.labels.push({text, ...b, tx: c.x, ty: b.y + S + 2, size: S, edge: own});
+    out.labels.push({text, ...b, tx: c.x, ty: b.y + S + 2, size: S, edge: own, ...(approval ? {approval} : {})});
     out.labelBoxes.push({label: text, ...b});
   };
   // every arrow is routed first, then the labels are placed (a chip must know where the other arrows run)
-  const pending: {edge: number; text: string; at: (t: number) => Pt; on?: Pt[]}[] = [];
+  const pending: {edge: number; text: string; at: (t: number) => Pt; on?: Pt[]; approval?: ApprovalChip}[] = [];
   // the arrows that drop straight from a diamond start at its corners (one answer each) instead of at spots on its lower sides
   const drops = new Map<number, Pt[]>();
   for (const [id, dr] of diamonds) {
@@ -240,7 +248,8 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
     if (dTo && pts.length > 1) pts[pts.length - 1] = ontoDiamond(must(pts[pts.length - 1]), must(pts[pts.length - 2]), dTo);
     out.edges.push({from: e.from, to: e.to, points: pts, line: t?.line ?? 'solid', ...(t?.tone ? {tone: t.tone} : e.from === INIT && band.initialTone ? {tone: band.initialTone} : {}), ...(t?.strong ? {strong: true} : {})});
     if (t?.label) pending.push({edge: out.edges.length - 1, text: t.label, at: f => pointAt(pts, f), on: pts});
+    else if (t?.approval) pending.push({edge: out.edges.length - 1, text: t.approval.label, at: f => pointAt(pts, f), on: pts, approval: t.approval});
   }
-  for (const p of pending) addLabel(p.edge, p.text, p.at, p.on);
+  for (const p of pending) addLabel(p.edge, p.text, p.at, p.on, p.approval);
   return out;
 }

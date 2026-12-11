@@ -1,9 +1,11 @@
 
 import {resolveIcon} from '../icon-registry.ts';
 import type {SequenceActor, SequenceBand, SequenceOpts, SequenceStep} from '../types/sequence-table-swimlane.ts';
+import type {Approval} from '../approval.ts';
 import type {ActorIn, Declares, HandleOf, SeqStepIn} from '../strict.ts';
 import {assertBoxTone, revealOf, withHandle} from './shared.ts';
 import {resolveOwners} from '../owners.ts';
+import {approvalChip} from '../approval.ts';
 
 // UML-style sequence diagram. actors: [{id, label, tone?}]. steps (in time order):
 //   {from, to, label, line?: 'solid'|'dashed'|'dotted'|'double', arrow?, tone?, number?: false}
@@ -24,5 +26,17 @@ export function sequence(actors: SequenceActor[], steps: SequenceStep[], opts: S
   if (actors.some(a => a.iconTone !== undefined && a.icon === undefined)) throw new Error('sequence(): an actor has iconTone but no icon');
   actors = actors.map(a => a.icon === undefined ? a : {...a, iconGlyph: a.iconGlyph ?? resolveIcon(a.icon, `sequence() actor "${a.id}" icon`)});
   for (const st of steps) if ('note' in st) assertBoxTone((st as {tone?: string}).tone, 'sequence() note');
-  return withHandle({type: 'sequence', actors, steps, numbered: opts.numbered, id: opts.id, ...(owned.used.length ? {owners: owned.used} : {}), ...revealOf(opts)}, opts.id);
+  // a message's approval chip (ADR 0096 D4) in place of its label: checked, with its icon and colour; not on a self call
+  steps = steps.map((st, i) => {
+    const a = (st as {approval?: Approval}).approval;
+    if (a === undefined) return st;
+    const what = `sequence(): step ${i + 1}`;
+    if (!('from' in st) || st.from === undefined) throw new Error(`${what}: an approval goes on a message between two participants (not on a self call, a note or a divider)`);
+    if (st.label !== undefined) throw new Error(`${what} has a label and an approval: the chip says it (keep one)`);
+    return {...st, chip: approvalChip(what, a, opts.owners, resolveIcon)};
+  });
+  for (const [i, st] of steps.entries()) if ('from' in st && st.from !== undefined && st.chip === undefined && (typeof st.label !== 'string' || !st.label)) throw new Error(`sequence(): step ${i + 1} (${st.from} -> ${st.to}) needs a label or an approval`);
+  // an owner only an approval chip takes its colour from is in the legend too
+  const used = (opts.owners ?? []).filter(o => owned.used.includes(o) || steps.some(st => (st as {approval?: Approval}).approval?.by === o.id && (st as {approval?: Approval}).approval?.tone === undefined));
+  return withHandle({type: 'sequence', actors, steps, numbered: opts.numbered, id: opts.id, ...(used.length ? {owners: used} : {}), ...revealOf(opts)}, opts.id);
 }

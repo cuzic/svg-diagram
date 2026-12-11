@@ -1,4 +1,5 @@
 import type {SpotlightHooks} from './band-def.ts';
+import {renderApproval} from './emit-approval.ts';
 import {pillSvg} from './badge.ts';
 import {arrowMarkers, escapeXml, lineAttrs, resolveLineColor, snap4, tonedHead, trimPoints} from './emit-common.ts';
 import type {SvgBandDefs} from './emit-svg-core.ts';
@@ -46,6 +47,8 @@ export function renderConnect(c: LaidOutConnect, day: Theme, tones: ToneEnv, rol
   // labelX/labelY (and chipBox) are computed once in layout.ts's resolveConnect()
   // along with labelBox, which verify.ts checks for overlap — reusing them here
   // keeps emit and verify looking at the same point.
+  // an approval chip (a swimlane flow's, ADR 0096 D4) in the chip's place: the label's text after the icon's room
+  if (c.chipBox && c.approval) return `${path}\n  ${renderApproval({...c.approval, ...c.chipBox, size: roles.connectLabel ?? CONNECT_LABEL_SIZE}, day, tones, c.dim)}`;
   if (c.chipBox) {
     const b = c.chipBox;
     return `${path}\n  ${pillSvg({x: snap4(b.x), y: snap4(b.y), w: snap4(b.w), h: b.h, fill: PALETTE.bg, stroke: color, cx: c.labelX as number, baseline: c.labelY as number, rawY: b.y, text: color, size: (roles.connectLabel ?? CONNECT_LABEL_SIZE), weight: 400, labelHtml: escapeXml(c.label)})}`;

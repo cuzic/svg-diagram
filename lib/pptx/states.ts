@@ -13,6 +13,7 @@ import {connectorShapeXml, freeformPathXml} from './line-shapes.ts';
 import {boxTextFits, boxTextXml, geomShapeXml, linesText, namedAs, presetXml, prstGeomXml, roundGeomXml, textLineXml} from './prims.ts';
 import {NODE_TEXT_PAD_Y as PAD_Y, nodeRunsOf} from './node-runs.ts';
 import {iconShapesXml} from './icon-shape.ts';
+import {approvalXml} from './approval.ts';
 import type {Fonts, Rect} from './xml.ts';
 
 /** The tree's padding, which states lays its text out with (lib/tree.ts nodeRuns). */
@@ -81,6 +82,7 @@ export function statesXml(b: LaidOutStates, ld: LaidOutDiagram, tones: ToneEnv, 
   // a label: its white chip holds its text, one shape (ADR 0054)
   // (a word the measure says does not fit the chip stays a text box over it, as before, so it is never lost)
   for (const l of b.labels) {
+    if (l.approval) { out.push(approvalXml({...l.approval, x: l.x, y: l.y, w: l.w, h: l.h, size: l.size}, {ld, tones, fonts, next})); continue; } // ADR 0096 D4
     const line = {text: l.text, x: l.tx, y: l.ty, anchor: 'middle' as const, size: l.size, bold: false, color: PALETTE.text};
     if (boxTextFits(l, [line])) out.push(geomShapeXml(next(), namedAs('label', l.text), l, prstGeomXml('rect'), {fill: PALETTE.bg}, boxTextXml(l, [line], fonts, {noWrap: true})));
     else out.push(presetXml(next(), 'chip', 'rect', l, {fill: PALETTE.bg}), textLineXml(next(), namedAs('label', l.text), line, fonts));

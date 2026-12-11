@@ -34,7 +34,7 @@ export const APPROVAL_MAX = 16;
 /** The padding and the gap between icon and text (px). */
 export const APPROVAL_PAD_X = 8, APPROVAL_GAP = 4;
 /** The icon's size: as tall as the label's capitals and a little more (16px at the 14px note size). */
-export const approvalIcon = (roles: Roles): number => Math.max(16, Math.round(roles.note * 1.15));
+export const approvalIcon = (note: number): number => Math.max(16, Math.round(note * 1.15));
 /** The chip's default icon and tone. */
 export const APPROVAL_DEFAULT_ICON = 'gate', APPROVAL_DEFAULT_TONE: BoxTone = 'changed';
 
@@ -59,10 +59,14 @@ export function approvalChip(what: string, a: Approval, owners: readonly Owner[]
   return {label: a.label, icon, glyph, tone: a.tone ?? ownerTone ?? APPROVAL_DEFAULT_TONE};
 }
 
+/** In a label that the connector code lays out as a plain chip (a swimlane's flow with explicit columns): the room of the icon, the gap and
+ *  the wider padding, before the chip's text (two ideographic spaces, measured like the text). */
+export const APPROVAL_ROOM = '\u3000\u3000';
+
 /** The chip's size: the icon, the gap and the label (bold, the note size) between the paddings; as tall as the icon or a line of text. */
 export function approvalSize(label: string, roles: Roles, widthOf: WidthOf): {w: number; h: number} {
   const text = Math.ceil(textWidth(widthOf, label, roles.note, 700));
-  const icon = approvalIcon(roles);
+  const icon = approvalIcon(roles.note);
   return {w: Math.ceil((2 * APPROVAL_PAD_X + icon + APPROVAL_GAP + text) / 4) * 4, h: Math.ceil((Math.max(icon, Math.round(roles.note * 1.4)) + 10) / 4) * 4};
 }
 
@@ -73,7 +77,7 @@ export function approvalAt(chip: ApprovalChip, cx: number, cy: number, roles: Ro
 }
 
 /** Where the chip's icon and text go: the icon's top-left and the text's start and baseline. */
-export function approvalParts(c: LaidOutApproval, roles: Roles): {icon: {x: number; y: number; size: number}; text: {x: number; y: number; size: number}} {
-  const size = approvalIcon(roles), iy = c.y + (c.h - size) / 2;
-  return {icon: {x: c.x + APPROVAL_PAD_X, y: iy, size}, text: {x: c.x + APPROVAL_PAD_X + size + APPROVAL_GAP, y: Math.round(c.y + c.h / 2 + roles.note * 0.35), size: roles.note}};
+export function approvalParts(c: LaidOutApproval): {icon: {x: number; y: number; size: number}; text: {x: number; y: number; size: number}} {
+  const size = approvalIcon(c.size), iy = c.y + (c.h - size) / 2;
+  return {icon: {x: c.x + APPROVAL_PAD_X, y: iy, size}, text: {x: c.x + APPROVAL_PAD_X + size + APPROVAL_GAP, y: Math.round(c.y + c.h / 2 + c.size * 0.35), size: c.size}};
 }

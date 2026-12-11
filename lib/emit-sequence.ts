@@ -4,6 +4,7 @@ import type {ToneEnv} from './tokens.ts';
 import type {Theme, Roles} from './types/core.ts';
 import type {LaidOutSequence} from './types/sequence-table-swimlane.ts';
 import {iconSvg} from './icon-svg.ts';
+import {renderApproval} from './emit-approval.ts';
 import {snap4, resolveLineColor, strokeLine, textLines, resolveBoxStyle} from './emit-common.ts';
 
 export function renderSequence(band: LaidOutSequence, day: Theme, tones: ToneEnv, roles: Roles): string {
@@ -24,11 +25,12 @@ export function renderSequence(band: LaidOutSequence, day: Theme, tones: ToneEnv
     parts.push(textLines(h.lines, {x: h.cx, top: h.y + h.textDy, size: roles.title, weight: 700, anchor: 'middle', fill: runColorOf(tones, undefined, h.tone, day)}));
   }
   for (const [i, s] of band.steps.entries()) {
-    mark = s.kind === 'msg' || s.kind === 'self' ? partAttr(on, partStep('message', i, s.lines.join(''))) : s.kind === 'note' ? partAttr(on, partStep('note', i, s.lines.join(''))) : '';
+    mark = s.kind === 'msg' || s.kind === 'self' ? partAttr(on, partStep('message', i, s.kind === 'msg' && s.approval ? s.approval.label : s.lines.join(''))) : s.kind === 'note' ? partAttr(on, partStep('note', i, s.lines.join(''))) : '';
     if (s.kind === 'msg') {
       const color = resolveLineColor(tones, s.tone, day);
       parts.push(strokeLine(`M${Math.round(s.x1)},${Math.round(s.y)} L${Math.round(s.x2)},${Math.round(s.y)}`, color, s.line, s.arrow));
-      parts.push(textLines(s.lines, {x: s.lx, top: s.labelTop, size: roles.note, anchor: 'middle', fill: s.tone ? color : PALETTE.text}));
+      if (s.approval) parts.push(renderApproval(s.approval, day, tones)); // ADR 0096 D4
+      else parts.push(textLines(s.lines, {x: s.lx, top: s.labelTop, size: roles.note, anchor: 'middle', fill: s.tone ? color : PALETTE.text}));
     } else if (s.kind === 'self') {
       const color = resolveLineColor(tones, s.tone, day);
       const dir = s.side === 'left' ? -1 : 1;

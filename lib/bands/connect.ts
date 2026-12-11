@@ -81,6 +81,7 @@ export const connectDefinition: BandDef<ConnectBand, LaidOutConnect> = {
   loopBackConnectors,
   measure(data, {atoms, roles}) {
     if (data.label) atoms(data.label, roles.connectLabel ?? CONNECT_LABEL_SIZE, 400);
+    if (data.approval) atoms(data.approval.label, roles.connectLabel ?? CONNECT_LABEL_SIZE, 700); // a swimlane flow's approval chip (ADR 0096 D4) draws its text bold
   },
   emit: (laid, env) => renderConnect(laid, env.theme, env.tones, env.roles),
 };

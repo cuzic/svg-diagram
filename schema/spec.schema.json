@@ -3858,6 +3858,70 @@
               "strong": {
                 "type": "boolean",
                 "description": "A thick arrow."
+              },
+              "approval": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16,
+                    "description": "What the chip says, one line, such as \"人が確認\".",
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                    "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                  },
+                  "icon": {
+                    "type": "string",
+                    "enum": [
+                      "person",
+                      "robot",
+                      "monitor",
+                      "browser",
+                      "mail",
+                      "calendar",
+                      "folder",
+                      "file",
+                      "clock",
+                      "note",
+                      "pin",
+                      "key",
+                      "gate",
+                      "dial"
+                    ],
+                    "description": "A small line icon before the label (default gate), drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
+                  },
+                  "by": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "The owner (an id of the part's `owners`) who does this: drawn in that owner's tone.",
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                    "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                  },
+                  "tone": {
+                    "type": "string",
+                    "enum": [
+                      "plain",
+                      "accent",
+                      "new",
+                      "changed",
+                      "removed",
+                      "muted",
+                      "danger",
+                      "c1",
+                      "c2",
+                      "c3",
+                      "c4",
+                      "c5",
+                      "c6"
+                    ]
+                  }
+                },
+                "required": [
+                  "label"
+                ],
+                "additionalProperties": false,
+                "description": "An approval chip (\"a person checks here\", ADR 0096 D4) on the arrow, in place of its label: a gate icon and one short line."
               }
             },
             "required": [
@@ -7492,6 +7556,70 @@
                   "muted",
                   "danger"
                 ]
+              },
+              "approval": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16,
+                    "description": "What the chip says, one line, such as \"人が確認\".",
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                    "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                  },
+                  "icon": {
+                    "type": "string",
+                    "enum": [
+                      "person",
+                      "robot",
+                      "monitor",
+                      "browser",
+                      "mail",
+                      "calendar",
+                      "folder",
+                      "file",
+                      "clock",
+                      "note",
+                      "pin",
+                      "key",
+                      "gate",
+                      "dial"
+                    ],
+                    "description": "A small line icon before the label (default gate), drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
+                  },
+                  "by": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "The owner (an id of the part's `owners`) who does this: drawn in that owner's tone.",
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                    "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                  },
+                  "tone": {
+                    "type": "string",
+                    "enum": [
+                      "plain",
+                      "accent",
+                      "new",
+                      "changed",
+                      "removed",
+                      "muted",
+                      "danger",
+                      "c1",
+                      "c2",
+                      "c3",
+                      "c4",
+                      "c5",
+                      "c6"
+                    ]
+                  }
+                },
+                "required": [
+                  "label"
+                ],
+                "additionalProperties": false,
+                "description": "An approval chip (\"a person checks here\", ADR 0096 D4) on the arrow, in place of its label: a gate icon and one short line."
               }
             },
             "required": [
@@ -7851,7 +7979,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120,
-                    "description": "The message.",
+                    "description": "The message (leave it out when approval says it).",
                     "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
                     "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
                   },
@@ -7880,12 +8008,75 @@
                       "muted",
                       "danger"
                     ]
+                  },
+                  "approval": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 16,
+                        "description": "What the chip says, one line, such as \"人が確認\".",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      "icon": {
+                        "type": "string",
+                        "enum": [
+                          "person",
+                          "robot",
+                          "monitor",
+                          "browser",
+                          "mail",
+                          "calendar",
+                          "folder",
+                          "file",
+                          "clock",
+                          "note",
+                          "pin",
+                          "key",
+                          "gate",
+                          "dial"
+                        ],
+                        "description": "A small line icon before the label (default gate), drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
+                      },
+                      "by": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "The owner (an id of the part's `owners`) who does this: drawn in that owner's tone.",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      "tone": {
+                        "type": "string",
+                        "enum": [
+                          "plain",
+                          "accent",
+                          "new",
+                          "changed",
+                          "removed",
+                          "muted",
+                          "danger",
+                          "c1",
+                          "c2",
+                          "c3",
+                          "c4",
+                          "c5",
+                          "c6"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "label"
+                    ],
+                    "additionalProperties": false,
+                    "description": "An approval chip (\"a person checks here\", ADR 0096 D4) on the arrow, in place of its label: a gate icon and one short line."
                   }
                 },
                 "required": [
                   "from",
-                  "to",
-                  "label"
+                  "to"
                 ],
                 "additionalProperties": false
               },

@@ -1273,7 +1273,7 @@ diagram({theme: 'blue', legend: 'auto'}).add(
 
 ### 矢印の上の承認の札（`approvals`）
 
-「ここで人が確かめる」所を、項目の間の矢印の上に置く札で示す（ADR 0096 D4）。札は関所のアイコン（同梱の `gate`）と 1 行の短い文字（16 字まで）。今は `steps` で使える（flowchart・swimlane・sequence は後の段で足す）。
+「ここで人が確かめる」所を、項目の間の矢印の上に置く札で示す（ADR 0096 D4）。札は関所のアイコン（同梱の `gate`）と 1 行の短い文字（16 字まで）。`steps` の `approvals` のほか、flowchart の `edges[i].approval`・swimlane の `flows[i].approval`・sequence の通信の `approval` でも使える（下の「流れ図・レーン図・シーケンス図の札」）。
 
 ```ts
 const owners = [{id: 'ai', label: 'AI・機械の作業', tone: 'muted'}, {id: 'human', label: '人の判断', tone: 'accent'}] as const;
@@ -1286,6 +1286,20 @@ steps([{title: 'AI が下書き', by: 'ai'}, {title: '機械が照合', by: 'ai'
 - 札の**ある**間隔だけを、その札に合わせて広げる（札の前に線、後ろに線と矢じりが見える幅）。札の無い間隔は今の幅のままで、項目はみな同じ幅で少しずつ細くなる。広げると項目の幅が 80px を下回るときは、要る幅を添えた誤りになる。文字を短くする、項目を減らす、図を広くする（スライドなら `canvas`）のどれかで直す。例は `examples/approval-steps-loop.ts`（戻る線のある 5 項目に札 1 つ）。
 - PowerPoint では、札は矢印の上に重ねた角丸の図形（文字入り）とアイコンの自由図形のグループになる。
 - JSON spec でも同じ形で書ける（`"approvals": [{"after": 2, "label": "確認", "by": "human"}]`）。`after` が最後の矢印より後ろ・同じ矢印に 2 つ・`by` が担い手に無い、は位置付きの誤りになる。例は `examples/approval-steps.ts`。
+
+**流れ図・レーン図・シーケンス図の札（`approval`）**: 矢印 1 本ごとに `approval: {label, icon, by, tone}` を書く。札は矢印のラベルの代わりに置くので、`label` と一緒には書けない（誤り）。色の決まり・16 字・`by` の扱いは `steps` と同じ。
+
+```ts
+flowchart(nodes, [{from: 'calc', to: 'pay', approval: {label: '上長が承認', by: 'human'}}], {owners});
+swimlane(lanes, steps, {owners, colGap: 96, flows: [{from: 'check', to: 'ok', approval: {label: '長が確認', by: 'human'}}]});
+sequence(actors, [{from: 'desk', to: 'c', approval: {label: '担当が確認して送る', by: 'human'}}], {owners});
+```
+
+- flowchart: 札はラベルと同じく矢印の脇に置く。下向き（既定）では段の間を札の高さの分だけ広げる。自分に戻る矢印には付けられない。
+- swimlane: `cols: 'auto'`（横・縦 `dir: 'v'` とも）では条件の札と同じ置き方で、列の間は札の幅まで広がる。列を書いた形では、札は矢印の札（`chip`）の場所に描く。入らないと「箱の間を広げる」誤りになるので、`colGap` を広げる（2〜4 字の札で 96 が目安）。`chip` と一緒には書けない。同じ箱に戻る流れには付けられない。
+- sequence: 通信（`from` / `to`）の文字の代わりに札を矢印の上に置く。番号付き（既定）なら札の文字の前に番号が付く。`label` も `approval` も無い通信は誤り。自分への呼び出し・注記には付けられない。
+- PowerPoint では、flowchart は図形のグループ、swimlane と sequence も図形（絵にはならない）。
+- JSON spec でも同じ形（`"approval": {"label": "長が確認", "by": "human"}`）。`label` と両方・`by` が担い手に無い・`chip` と両方（swimlane）は位置付きの誤り。例は `examples/approval-flowchart.ts`・`examples/approval-swimlane.ts`・`examples/approval-sequence.ts`。
 
 ### 注釈のコネクタ（`bracket` / `callout`）
 

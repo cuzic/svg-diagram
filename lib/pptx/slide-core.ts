@@ -6,6 +6,8 @@ import type {LaidOutConnect} from '../types/containers.ts';
 import {fitConnector, siteIndex} from './geom.ts';
 import {attr, emu, hex, type Fonts} from './xml.ts';
 import {boxXml, plainBox} from './shapes.ts';
+import {approvalXml} from './approval.ts';
+import {CONNECT_LABEL_SIZE} from '../tokens.ts';
 import {connectorXml, freeformXml, type Glue} from './connectors.ts';
 import type {BandXml, Ctx, PlanSpan, PptxSpans} from './adapter.ts';
 import type {LaidOutBand} from '../types/index.ts';
@@ -43,6 +45,8 @@ function connectXml(c: LaidOutConnect, ctx: Ctx): string {
 function labelXml(c: LaidOutConnect, ctx: Ctx): string {
   const r = c.labelBox ?? (c.labelX !== undefined && c.labelY !== undefined ? {x: c.labelX - 60, y: c.labelY - 12, w: 120, h: 24} : undefined);
   if (!c.label || !r) return '';
+  // an approval chip (a swimlane flow's, ADR 0096 D4) in the chip's place, as shapes
+  if (c.approval && c.chipBox) return approvalXml({...c.approval, ...c.chipBox, size: ctx.ld.roles.connectLabel ?? CONNECT_LABEL_SIZE}, ctx, c.dim);
   const size = ctx.ld.roles.label;
   return boxXml(ctx.next(), namedAs('label', c.label), plainBox(r, c.label, {size, weight: 400, tone: undefined, frame: false, padX: 0, padY: 0}), ctx.ld.day, ctx.tones, ctx.fonts);
 }

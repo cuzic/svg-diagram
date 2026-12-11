@@ -116,7 +116,7 @@ function connectionMap(c: LaidOutConnect, resolve: ResolveSource, stage: number 
     const start = must(c.points[i]);
     return [start.x, start.y, end.x, end.y];
   });
-  return [{...at, kind: 'connect', ...(c.label === undefined ? {} : {label: c.label}), rect: {x, y, w, h}, segments, ...visibility(lifeOf(c), stage)}];
+  return [{...at, kind: 'connect', ...(c.label === undefined ? {} : {label: c.approval?.label ?? c.label}), rect: {x, y, w, h}, segments, ...visibility(lifeOf(c), stage)}];
 }
 
 export function locationsMap(diagram: LaidOutDiagram, source: string, provenance: LocationsProvenance, resolve: ResolveSource, issues?: readonly Issue[]) {

@@ -9,6 +9,7 @@ import {badgeSvg} from './badge.ts';
 import {DOUBLE_INSET} from './cause-roles.ts';
 
 import {must} from './must.ts';
+import {renderApproval} from './emit-approval.ts';
 
 export function renderStates(b: LaidOutStates, day: Theme, tones: ToneEnv): string {
   const out: string[] = [];
@@ -57,6 +58,7 @@ export function renderStates(b: LaidOutStates, day: Theme, tones: ToneEnv): stri
   for (const t of b.texts) out.push(`<text x="${Math.round(t.x)}" y="${Math.round(t.y)}" text-anchor="middle" font-size="${t.size}"${t.bold ? ' font-weight="700"' : ''} fill="${ink(t)}">${emojiSpan(t.text)}</text>`);
   for (const ic of b.icons) out.push(iconSvg({glyph: ic.glyph, name: ic.name, x: ic.x, y: ic.y, size: ic.size, color: b.dim ? PALETTE.muted : colorOf(toneStyle(tones, must(b.nodes[ic.node]).tone).text, day), dim: b.dim, labelled: true}));
   for (const l of b.labels) {
+    if (l.approval) { out.push(renderApproval({...l.approval, x: l.x, y: l.y, w: l.w, h: l.h, size: l.size}, day, tones, b.dim)); continue; } // ADR 0096 D4
     out.push(`<rect x="${snap4(l.x)}" y="${snap4(l.y)}" width="${snap4(l.w)}" height="${l.h}" fill="${PALETTE.bg}"/>`);
     out.push(`<text x="${Math.round(l.tx)}" y="${Math.round(l.ty + snap4(l.y) - l.y)}" text-anchor="middle" font-size="${l.size}" fill="${stroke}">${emojiSpan(l.text)}</text>`);
   }

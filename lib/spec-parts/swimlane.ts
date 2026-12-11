@@ -3,6 +3,7 @@ import {ARROW, BOX_TONE, MEANING_TONE, LINE, MAX_SWIMLANE_COLS, SpecError, TEXT_
 import type {PartDef, Json} from '../spec-kit.ts';
 import {iconField, withIconGlyphs} from '../spec-icon.ts';
 import {byField, checkOwners, checkOwnersAcross, ownersField} from '../spec-owners.ts';
+import {approvalField, checkApprovalArrow, withApprovalGlyphs} from '../spec-approval.ts';
 
 /** A business process as a spec: steps with `kind`, in-band flows, and `cols: 'auto'` for columns that follow the flow. */
 export const swimlaneAutoExample: Json = {type: 'swimlane', cols: 'auto', lanes: [{id: 'c', label: '顧客'}, {id: 's', label: '店舗'}], steps: [{id: 'st', lane: 'c', kind: 'start', title: '注文'}, {id: 'chk', lane: 's', title: '在庫を確認'}, {id: 'g', lane: 's', kind: 'xor', title: '在庫'}, {id: 'ship', lane: 's', title: '発送する'}, {id: 'e', lane: 'c', kind: 'end', title: '受け取り'}], flows: [{from: 'st', to: 'chk'}, {from: 'chk', to: 'g'}, {from: 'g', to: 'ship', label: 'あり'}, {from: 'ship', to: 'e', line: 'dashed'}]};
@@ -41,6 +42,7 @@ export function defineSwimlanePart<Result extends readonly {type: string; cols?:
         line: LINE,
         arrow: ARROW,
         tone: TEXT_TONE,
+        approval: approvalField(),
       }, ['from', 'to']), 60),
       phases: list(object({
         label: text('The name of the stage.', 60),
@@ -62,7 +64,13 @@ export function defineSwimlanePart<Result extends readonly {type: string; cols?:
     check(part, at, issues) {
       const lanes = uniqueIds(part, 'lanes', at, issues), steps = uniqueIds(part, 'steps', at, issues);
       const auto = part['cols'] === 'auto';
-      checkOwners(part, at, issues, items(part, 'steps').map((s, i) => ({by: s['by'], path: `${at}.steps[${i}].by`})));
+      const chips = items(part, 'flows').flatMap((f, i) => checkApprovalArrow(f, `${at}.flows[${i}]`, issues) ?? []);
+      items(part, 'flows').forEach((f, i) => {
+        if (f['approval'] === undefined) return;
+        if (f['chip'] !== undefined) issues.push({path: `${at}.flows[${i}].chip`, message: 'goes with no approval: the approval is a chip already'});
+        if (typeof f['from'] === 'string' && typeof f['to'] === 'string' && f['from'].split(':')[0] === f['to'].split(':')[0]) issues.push({path: `${at}.flows[${i}].approval`, message: 'does not go on a flow back to the same step'});
+      });
+      checkOwners(part, at, issues, [...items(part, 'steps').map((s, i) => ({by: s['by'], path: `${at}.steps[${i}].by`})), ...chips]);
       items(part, 'steps').forEach((s, i) => {
         mustExist(s['lane'], lanes, `${at}.steps[${i}].lane`, 'lane id', issues);
         if (typeof s['id'] === 'string' && /[:@]/.test(s['id'])) issues.push({path: `${at}.steps[${i}].id`, message: `"${s['id']}" must not contain ':' or '@' (a flow reads what follows them as a side and a position)`});
@@ -99,7 +107,7 @@ export function defineSwimlanePart<Result extends readonly {type: string; cols?:
         }
         if (auto) {
           for (const key of ['arrow', 'tone']) {
-            if (f[key] !== undefined) issues.push({path: `${at}.flows[${i}].${key}`, message: `needs explicit columns (with cols: 'auto' a flow takes from, to, label, line only)`});
+            if (f[key] !== undefined) issues.push({path: `${at}.flows[${i}].${key}`, message: `needs explicit columns (with cols: 'auto' a flow takes from, to, label, line, approval only)`});
           }
           if (f['line'] !== undefined && f['line'] !== 'solid' && f['line'] !== 'dashed') issues.push({path: `${at}.flows[${i}].line`, message: `"${String(f['line'])}" needs explicit columns (with cols: 'auto' a flow is solid or dashed)`});
           for (const end of ['from', 'to']) {
@@ -133,7 +141,8 @@ export function defineSwimlanePart<Result extends readonly {type: string; cols?:
       });
     },
     build(part, at) {
-      const {lanes, steps, ...opts} = withoutType(part);
+      const {lanes, steps, flows, ...rest} = withoutType(part);
+      const opts = flows === undefined ? rest : {...rest, flows: withApprovalGlyphs(flows as Json[])};
       // the spec counts rows from 1 (as it does col); swimlane() stacks sub-rows from 0
       const placed = (withIconGlyphs(steps) as Json[]).map(s => typeof s['row'] === 'number' ? {...s, row: s['row'] - 1} : s);
       const bands = builder(lanes as never, placed as never, opts as never);

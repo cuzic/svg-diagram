@@ -290,6 +290,8 @@ export interface ConnectBand {
   type: 'connect';
   /** @internal The board spec link and its template placement. */
   boardLink?: BoardLink;
+  /** Set by swimlane() (ADR 0096 D4): the approval chip drawn in the place of the label's chip; the label holds APPROVAL_ROOM before the chip's text, the room of its icon. */
+  approval?: ApprovalChip;
   /** Set by swimlane(): a way back under the boxes of a row (its number among the swimlane's ways back, from 1). Its depth and label place come from the swimlane's layout (resolveConnect throws without them), and it reserves no space of its own. */
   under?: number;
   /** Set by the loopBack pass: this is the arrow back of a row of steps, not an edge of a graph (graph-orphan-node / graph-disconnected leave it out). */
