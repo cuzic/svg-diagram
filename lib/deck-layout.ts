@@ -71,6 +71,8 @@ export interface DeckLayout {
   sourceError: string | null;
   /** How many lines the source wraps to (0 without one). */
   sourceLines: number;
+  /** ADR 0096 D1: set when the text of a slide's 'auto' rows leaves its other rows too little height, or (every row 'auto') runs past the room: the error to report at `slides[i].rows` (the slide is then `noRoom`). */
+  gridError?: string;
 }
 
 /** Between two columns, px. */
@@ -151,7 +153,7 @@ function planDeckLayoutInner(s: DeckTextIn, figure: {w: number; h: number} | und
   let place: FigurePlace | null = null, noRoom = false;
   if (columns?.length) {
     const roomTop = y + (s.title || s.lead ? GAP : 0) + FIG_PAD, roomH = low - (bottom.length ? GAP - 10 : 0) - roomTop - FIG_PAD;
-    if (s.grid) { const cells = planCells(columns, s.grid, roomTop, roomH, w, scale, maxScale(fit)); return {top, bottom, sourceError: null, sourceLines: 0, figure: null, noRoom: roomH < 48 || cells.short, columns: cells.places, room: {w: width, h: roomH}}; }
+    if (s.grid) { const cells = planCells(columns, s.grid, roomTop, roomH, w, scale, maxScale(fit)); return {top, bottom, sourceError: null, sourceLines: 0, figure: null, noRoom: roomH < 48 || cells.short !== null, columns: cells.places, room: {w: width, h: roomH}, ...(roomH >= 48 && cells.short ? {gridError: cells.short} : {})}; }
     return {top, bottom, sourceError: null, sourceLines: 0, figure: null, noRoom: roomH < 48, columns: planColumns(columns, roomTop, roomH, w, scale, maxScale(fit)), room: {w: width, h: roomH}};
   }
   if (figure) {
@@ -311,10 +313,10 @@ function captionBlock(caption: string | undefined, x: number, top: number, width
 /**
  * The cells of a slide's areas (ADR 0096 D1) in the room (top, height) the slide's text leaves: the column tracks share the width, an 'auto'
  * row is as tall as the tallest text (with its caption) of the cells in that row alone, and the other rows share what is left. Each cell is a
- * column of its own rectangle: its caption at its top, its figure fitted under it (at the top, centred across), or its text. `short`: the
- * 'auto' rows and the gaps leave the other rows no height.
+ * column of its own rectangle: its caption at its top, its figure fitted under it (at the top, centred across), or its text. `short`: what is
+ * wrong when the 'auto' rows leave the other rows under 48px, or (every row 'auto') their text runs past the room; null when it fits.
  */
-function planCells(columns: readonly ColumnIn[], grid: GridIn, top: number, height: number, w: TextWidth, scale: 'each' | 'same', cap: number): {places: ColumnPlace[]; short: boolean} {
+function planCells(columns: readonly ColumnIn[], grid: GridIn, top: number, height: number, w: TextWidth, scale: 'each' | 'same', cap: number): {places: ColumnPlace[]; short: string | null} {
   const colW = shareOut(grid.cols, SLIDE_W - 2 * MARGIN_X);
   const widthOf = (c: ColumnIn) => c.cell ? span(colW, c.cell.col, c.cell.cs).size : 0;
   const textH = (c: ColumnIn) => captionBlock(c.caption, 0, 0, widthOf(c), w).h + Math.max(0, columnText(c.text ?? '', 0, 0, widthOf(c), w).bottom);
@@ -322,7 +324,10 @@ function planCells(columns: readonly ColumnIn[], grid: GridIn, top: number, heig
   const shares = grid.rows.map(r => r === 'auto' ? 0 : r), total = shares.reduce((a, b) => a + b, 0);
   const left = height - COLUMN_GAP * (grid.rows.length - 1) - autoH.reduce((a, b) => a + b, 0);
   const rowH = grid.rows.map((r, row) => r === 'auto' ? autoH[row] ?? 0 : total > 0 ? Math.max(0, left) * r / total : 0);
-  const short = total > 0 && left < 48;
+  const autoTotal = Math.round(autoH.reduce((a, b) => a + b, 0));
+  const short = total > 0
+    ? left < 48 ? `the text of the "auto" rows takes ${autoTotal}px, which leaves the other rows ${Math.max(0, Math.round(left))}px (under 48px): shorten that text, give those rows a share (a number), or split the slide` : null
+    : left < -0.5 ? `the text of the cells needs ${Math.ceil(-left)}px more height than the heading, lead, callouts and source leave: shorten it, or split the slide` : null;
   const cells = columns.map(c => {
     const p = c.cell ?? {col: 0, row: 0, cs: 1, rs: 1}, x = MARGIN_X + span(colW, p.col, p.cs).at, y = top + span(rowH, p.row, p.rs).at;
     const width = span(colW, p.col, p.cs).size, h = span(rowH, p.row, p.rs).size, cap0 = captionBlock(c.caption, x, y, width, w);

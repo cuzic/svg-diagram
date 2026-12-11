@@ -30,6 +30,8 @@ export interface PlannedSlide {
   noRoom: boolean;
   /** The source wraps to too many lines (lib/deck-layout.ts SOURCE_MAX_LINES): the error to report, with noRoom. */
   sourceError?: string | null;
+  /** ADR 0096 D1: the 'auto' rows of the slide's areas do not fit (deck-layout's gridError). */
+  gridError?: string;
   /** How many lines the source wraps to. */
   sourceLines?: number;
   name: string;
@@ -150,7 +152,7 @@ function planColumnSlide(s: DeckSlideIn, columns: DeckColumnIn[], fonts: Fonts, 
   const bottom = layout.bottom.map(group => group.map(b => blockShape(id(), b, fonts)).join(''));
   const name = s.title ?? columns.find(c => c.figure)?.figure?.plan.title ?? '';
   const noRoom = layout.noRoom || stats.some(c => c.noRoom);
-  return {xml: slideXml(name, top.join('') + figures.join('') + texts.join('') + bottom.reverse().join('')), notes: s.notes ?? '', pictures: noRoom ? [] : pictures, scale: null, minTextPt: null, noRoom, sourceError: layout.sourceError, sourceLines: layout.sourceLines, name, columns: stats};
+  return {xml: slideXml(name, top.join('') + figures.join('') + texts.join('') + bottom.reverse().join('')), notes: s.notes ?? '', pictures: noRoom ? [] : pictures, scale: null, minTextPt: null, noRoom, sourceError: layout.sourceError, sourceLines: layout.sourceLines, name, columns: stats, ...(layout.gridError ? {gridError: layout.gridError} : {})};
 }
 
 const SLIDE_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide';
@@ -236,6 +238,7 @@ export function deckEntries(slides: readonly PlannedSlide[], pngs: readonly (rea
 export function slideIssues(p: PlannedSlide, i: number, hasFigure: boolean, kinds: readonly ('figure' | 'text')[] = [], parts: {figure?: readonly string[]; columns?: readonly (readonly string[])[]} = {}): {errors: {path: string; message: string}[]; warnings: {path: string; message: string}[]} {
   const errors: {path: string; message: string}[] = [], warnings: {path: string; message: string}[] = [];
   if (p.sourceError) return {errors: [{path: `slides[${i}].source`, message: p.sourceError}], warnings};
+  if (p.gridError) return {errors: [{path: `slides[${i}].rows`, message: p.gridError}], warnings};
   if (!kinds.length) {
     if (p.noRoom) errors.push({path: `slides[${i}]`, message: roomMessage(hasFigure, p.cover)});
     else { const w = smallTextWarning({...p, parts: parts.figure}); if (w) warnings.push({path: `slides[${i}].figure`, message: w}); }

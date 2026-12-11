@@ -1,8 +1,8 @@
 // Read deck files and resolve figure paths before choosing a spec validator.
 import fs from 'node:fs';
 import path from 'node:path';
-import {withCalloutObjects, type DeckSlide, type DeckSpec} from './deck-spec-core.ts';
-import {withoutSchemaField, type SpecIssue} from './spec-kit.ts';
+import {autoRowIssues, withCalloutObjects, type DeckSlide, type DeckSpec} from './deck-spec-core.ts';
+import {withoutSchemaField, type Json, type SpecIssue} from './spec-kit.ts';
 
 export interface LoadedDeck {
   deck: DeckSpec;
@@ -78,6 +78,15 @@ export function readDeckFile(deckFile: string): DeckFileError | {ok: true; loade
 }
 
 
-export function finishDeckFile(loaded: LoadedDeck, issues: readonly SpecIssue[]): LoadDeckResult {
+export function finishDeckFile(loaded: LoadedDeck, found: readonly SpecIssue[]): LoadDeckResult {
+  // ADR 0096 D1: a .ts figure in a cell was checked as a text, so an "auto" row that holds it alone is said here
+  const said = new Set(found.map(x => `${x.path}\n${x.message}`));
+  const slides: unknown[] = Array.isArray(loaded.deck?.slides) ? loaded.deck.slides : [];
+  const more = slides.flatMap((s, i) => {
+    const cells = typeof s === 'object' && s !== null ? (s as Json)['cells'] : undefined;
+    if (!Array.isArray(cells) || !cells.some((_, k) => loaded.sources.has(figureKey(i, k)))) return [];
+    return autoRowIssues(s as Json, i, k => (cells[k] as Json | null)?.['figure'] !== undefined || loaded.sources.has(figureKey(i, k)));
+  });
+  const issues = [...found, ...more.filter(x => !said.has(`${x.path}\n${x.message}`))];
   return issues.length ? {ok: false, errors: issues.map(x => `${x.path || '(deck)'}: ${x.message}`)} : {ok: true, loaded};
 }

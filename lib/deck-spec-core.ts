@@ -236,13 +236,28 @@ function areaIssues<T>(slide: Json, i: number, issues: (SpecIssue | T)[], valida
   if (!tpl) return;
   const missing = tpl.names.filter(n => !seen.has(n));
   if (missing.length) issues.push({path: at('cells'), message: `has no cell for ${missing.map(n => `"${n}"`).join(', ')}: write one cell {area, figure | text} per area name`});
-  const rows = Array.isArray(slide['rows']) && slide['rows'].length === tpl.rows ? slide['rows'] as (number | 'auto')[] : undefined;
-  if (!rows) return;
-  rows.forEach((r, row) => {
-    if (r !== 'auto') return;
-    const alone = cells.flatMap((c, k) => { const p = places[k]; return p && inRow(p, row) ? [c as Json] : []; });
-    if (alone.some(c => c['figure'] !== undefined)) issues.push({path: at(`rows[${row}]`), message: 'is "auto" (as tall as its text), but a figure cell sits in this row alone: give the row a share (a number)'});
-    else if (!alone.some(c => c['text'] !== undefined)) issues.push({path: at(`rows[${row}]`), message: 'is "auto" (as tall as its text), but no text cell sits in this row alone: give the row a share (a number)'});
+  issues.push(...autoRowIssues(slide, i, k => (cells[k] as Json | undefined)?.['figure'] !== undefined));
+}
+
+/**
+ * What is wrong with a slide's written "auto" rows (ADR 0096 D1): a figure cell sits in one alone, or no text cell does. `figure(k)`: cell k
+ * holds a figure (a deck file asks this of its .ts figures too, which its check stands in for with a text). None if the areas are not valid.
+ */
+export function autoRowIssues(slide: Json, i: number, figure: (k: number) => boolean): SpecIssue[] {
+  const t = Array.isArray(slide['areas']) ? slideTemplate(slide['areas']) : null, cells = slide['cells'];
+  if (!t || typeof t === 'string' || !Array.isArray(cells) || !Array.isArray(slide['rows']) || slide['rows'].length !== t.rows) return [];
+  const seen = new Set<string>();
+  const places = cells.map((c: unknown) => {
+    const area = typeof c === 'object' && c !== null ? (c as Json)['area'] : undefined;
+    if (typeof area !== 'string' || seen.has(area)) return null;
+    seen.add(area);
+    return t.place.get(area) ?? null;
+  });
+  return (slide['rows'] as unknown[]).flatMap((r, row) => {
+    if (r !== 'auto') return [];
+    const alone = places.flatMap((p, k) => p && inRow(p, row) ? [k] : []), path = `slides[${i}].rows[${row}]`;
+    if (alone.some(figure)) return [{path, message: 'is "auto" (as tall as its text), but a figure cell sits in this row alone: give the row a share (a number)'}];
+    return alone.length ? [] : [{path, message: 'is "auto" (as tall as its text), but no text cell sits in this row alone: give the row a share (a number)'}];
   });
 }
 
@@ -315,13 +330,14 @@ export function withAreaColumns<T extends DeckSpec>(deck: T): T {
 
 /**
  * A message's places on slides of areas put back as written (ADR 0096 D1): `slides[i].columns[k]` → `slides[i].cells[k]`, and "column" →
- * "cell" in what it says. `line` takes "place: message"; `issue` a SpecIssue.
+ * "cell" in what the deck itself says (not in a figure's own messages, placed inside `.figure.`). `line` takes "place: message"; `issue` a SpecIssue.
  */
 export function cellPaths(deck: DeckSpec): {line: (m: string) => string; issue: (x: SpecIssue) => SpecIssue} {
   const areaSlides = new Set(deck.slides.flatMap((s, i) => s.areas !== undefined ? [i] : []));
   const path = (p: string): string => p.replace(/^slides\[(\d+)\]\.columns(?=[[.]|$)/, (all, n: string) => areaSlides.has(Number(n)) ? `slides[${n}].cells` : all);
   const words = (m: string): string => m.replace(/give the column a larger width/g, 'give its area more room (cols / rows)').replace(/\bthe column's\b/g, "the cell's").replace(/\bthe column\b/g, 'the cell');
-  const issue = (x: SpecIssue): SpecIssue => { const p = path(x.path); return p === x.path ? x : {path: p, message: words(x.message)}; };
+  // only the deck's own messages say "column": a figure's own (at .figure.<its path>) keep their words
+  const issue = (x: SpecIssue): SpecIssue => { const p = path(x.path); return p === x.path ? x : {path: p, message: /\.figure\./.test(p) ? x.message : words(x.message)}; };
   const line = (m: string): string => { const cut = m.indexOf(': '); if (cut < 0) return m; const x = issue({path: m.slice(0, cut), message: m.slice(cut + 2)}); return `${x.path}: ${x.message}`; };
   return areaSlides.size ? {line, issue} : {line: m => m, issue: x => x};
 }

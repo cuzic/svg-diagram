@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {validateDeck} from '../lib/deck-spec.ts';
-import {cellFigurePath, cellPaths, rowShares, slideTemplate, withAreaColumns, type DeckSpec} from '../lib/deck-spec-core.ts';
+import {autoRowIssues, cellFigurePath, cellPaths, rowShares, slideTemplate, withAreaColumns, type DeckSpec} from '../lib/deck-spec-core.ts';
 import {COLUMN_GAP, columnWidths, figureRooms, MARGIN_X, planDeckLayout, SLIDE_W, type TextWidth} from '../lib/deck-layout.ts';
 import {renderDeckPptxEdge} from '../lib/pptx-deck-edge.ts';
 import {partCatalog} from '../lib/spec.ts';
@@ -168,4 +168,51 @@ test('examples/areas-deck.json: a chart over two rows, steps and text beside it,
   assert.deepEqual([r.errors, r.warnings], [[], []]);
   const p = await renderDeckPptxEdge(got.loaded.deck, realEngine(), {rasterize: () => PNG});
   assert.deepEqual([p.issues, p.warnings], [[], []]);
+});
+
+test('"auto" rows that do not fit are said at slides[i].rows, with the height, in the PowerPoint writer and in serve alike', async () => {
+  const lines = Array.from({length: 12}, (_, k) => `・${k + 1} 行目の要点`).join('\n');
+  // every row "auto" (the default for text cells): the text runs past the callouts
+  const allText = planDeckLayout({title: 'T', grid: {cols: [1], rows: ['auto', 'auto']}, callouts: [{text: '強調'}]}, undefined, width,
+    [{text: lines, cell: {col: 0, row: 0, cs: 1, rs: 1}}, {text: lines, cell: {col: 0, row: 1, cs: 1, rs: 1}}]);
+  assert.equal(allText.noRoom, true);
+  assert.match(allText.gridError ?? '', /^the text of the cells needs \d+px more height/);
+  // "auto" text that leaves the figure's row under 48px
+  const deck = {slides: [{title: 'T', areas: ['f', 'b'], cells: [{area: 'f', figure: spec('flowchart')}, {area: 'b', text: `${lines}\n${lines}`}]}]};
+  const r = await renderDeckPptxEdge(deck, realEngine(), {rasterize: () => PNG});
+  assert.deepEqual(r.issues.map(x => x.path), ['slides[0].rows']);
+  assert.match(r.issues[0]?.message ?? '', /^the text of the "auto" rows takes \d+px, which leaves the other rows \d+px \(under 48px\)/);
+  installResolveHook();
+  configureMeasure({measure: 'font', fonts: JA_FONTS});
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deck-areas-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'deck.json'), JSON.stringify(deck));
+    const got = loadDeck(path.join(dir, 'deck.json'));
+    assert.ok(got.ok, JSON.stringify(got));
+    const s = await renderDeck(got.loaded, {measure: 'font', fonts: JA_FONTS});
+    assert.deepEqual(s.errors.map(e => e.split(':')[0]), ['slides[0].rows']);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});
+
+test('a .ts figure in a cell counts as a figure for the "auto" rows; a figure\'s own words are not reworded', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deck-areas-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'fig.ts'), 'export default () => null;\n');
+    fs.writeFileSync(path.join(dir, 'deck.json'), JSON.stringify({slides: [{title: 'T', areas: ['a', 'b'], rows: [1, 'auto'], cells: [{area: 'a', text: '上'}, {area: 'b', figure: 'fig.ts'}]}]}));
+    const got = loadDeck(path.join(dir, 'deck.json'));
+    assert.ok(!got.ok);
+    assert.deepEqual(got.errors, ['slides[0].rows[1]: is "auto" (as tall as its text), but a figure cell sits in this row alone: give the row a share (a number)']);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+  const paths = cellPaths({slides: [{areas: ['a'], cells: [{area: 'a', text: 'x'}]}]} as DeckSpec);
+  assert.equal(paths.line('slides[0].columns[0].figure.parts[0]: the column label "x" is too long'), 'slides[0].cells[0].figure.parts[0]: the column label "x" is too long');
+  assert.equal(paths.line('slides[0].columns[0].figure: does not fit the column\'s 300px'), 'slides[0].cells[0].figure: does not fit the cell\'s 300px');
+});
+
+test('autoRowIssues: a written "auto" row holding a figure (as the caller counts figures) alone, or no text alone; none for areas that are not valid', () => {
+  const slide = {areas: ['a b', 'c c'], rows: [1, 'auto'], cells: [{area: 'a', text: 'x'}, {area: 'b', text: 'y'}, {area: 'c', text: 'z'}]};
+  assert.deepEqual(autoRowIssues(slide, 3, () => false), []);
+  assert.deepEqual(autoRowIssues(slide, 3, k => k === 2).map(x => x.path), ['slides[3].rows[1]']);
+  assert.deepEqual(autoRowIssues({...slide, areas: ['a b', 'c c'], rows: ['auto', 1]}, 0, () => false), []);
+  assert.deepEqual(autoRowIssues({...slide, areas: ['a', 'a'], rows: [1, 'auto'], cells: [{area: 'a', text: 'x'}]}, 0, () => false).map(x => x.message.split(':')[0]), ['is "auto" (as tall as its text), but no text cell sits in this row alone']);
+  assert.deepEqual(autoRowIssues({...slide, areas: ['a b', 'b a']}, 0, () => true), []);
 });
