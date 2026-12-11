@@ -17,6 +17,7 @@
 # svg-diagram lint  [file.svg|file.ts|glob ...] [--svg-dir DIR] [--strict] [--fix] [--engine geometry|browser]   (default: ./svg/*.svg; geometry needs no browser)
 # svg-diagram show <file.svg|file.ts>... [--png FILE] [--scale N] [--width PX] [--engine resvg|chromium] [--require-fresh]   (draw it in the terminal as sixel)
 # svg-diagram preview <in.svg> [out.png] [scale] [--engine resvg|chromium] [--gray] [--no-stale-banner] [--require-fresh]   (warns when the SVG is older than its source)
+# svg-diagram overlay <in.svg> --text TEXT [--at top-right|X,Y] [--size N] [--out FILE.svg]   (add a line of text, outlined with the project's fonts)
 # svg-diagram annotate <config.json> [--out FILE.svg] [--png FILE.png] [--scale N]   (a screenshot with numbered marks, notes and labels from a JSON file of image()'s options)
 # svg-diagram spec <spec.json> --part <name> [--part <name> ...]   (render JSON to SVG on stdout)
 # Diagram sources import the DSL as:  import {diagram, box, ...} from 'svg-diagram'
@@ -33,6 +34,7 @@ fi
 cmd="${1:-}"; shift || true
 case "$cmd" in
   spec)    exec node "$B/spec-diagram.$X" "$@" ;;
+  overlay) exec node "$B/overlay-diagram.$X" "$@" ;;
   annotate) exec node "$B/annotate-diagram.$X" "$@" ;;
   build)   exec node "$B/build-diagram.$X" "$@" ;;
   init)    exec node "$B/init-project.$X" "$@" ;;
