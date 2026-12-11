@@ -10,6 +10,7 @@ import {connectBand} from './defaults.ts';
 import {graphTones, litLink, resolveFocus} from '../focus.ts';
 import {assertFontSize, assertFrameTone, revealOf, scopeOpt, TREE_TONES, withAnchors} from './shared.ts';
 import {resolveOwners} from '../owners.ts';
+import {APPROVAL_ROOM, approvalChip} from '../approval.ts';
 
 // Swimlane diagram: who does what, in what order, and where the hand-offs are.
 //   lanes: [{id, label, tone?, fixed?}]  (fixed: svg-diagram check never suggests moving this lane)  — horizontal bands, top to bottom (an actor, a team, a system)
@@ -68,9 +69,29 @@ export function swimlane(lanesIn: SwimlaneLane[], stepsOwned: SwimlaneStep[], op
     // a step coloured by its owner keeps `by`, so the legend lists the owner and not the tone
     return {...rest, ...(tone === undefined ? {} : {tone}), ...(s.tone === undefined ? {by} : {})};
   });
-  const bands = swimlaneOwnedOf(lanesIn, stepsIn, optsIn);
+  // a flow's approval chip (ADR 0096 D4), checked: with cols 'auto' it stays on the flow; with explicit columns the flow's connector carries
+  // it as a chip label (the chip's text after the icon's room, so the connector code places and checks it like any chip)
+  const chips = (optsIn.flows ?? []).map(f => {
+    if (f.approval === undefined) return undefined;
+    const what = `swimlane(): flow ${f.from} -> ${f.to}`;
+    if (f.label !== undefined) throw new Error(`${what} has a label and an approval: the chip says it (keep one)`);
+    if (f.chip !== undefined) throw new Error(`${what}: an approval is always a chip (leave chip out)`);
+    if (String(f.from).split(':')[0] === String(f.to).split(':')[0]) throw new Error(`${what}: an approval does not go on a flow back to the same step`);
+    return approvalChip(what, f.approval, owners, resolveIcon);
+  });
+  const flowsIn = optsIn.flows?.map((f, i) => {
+    const c = chips[i];
+    if (!c) return f;
+    const {approval: _a, ...rest} = f;
+    return optsIn.cols === 'auto' ? {...rest, approval: c} as unknown as SwimlaneFlow : {...rest, label: APPROVAL_ROOM + c.label, chip: true};
+  });
+  const bands = swimlaneOwnedOf(lanesIn, stepsIn, flowsIn === undefined ? optsIn : {...optsIn, flows: flowsIn});
+  // the connectors come in the order of the flows, one each
+  if (optsIn.cols !== 'auto') bands.filter((b): b is ConnectBand => !('lanes' in b)).forEach((c, i) => { if (chips[i]) Object.assign(c, {approval: chips[i]}); });
   const band = bands.find((b): b is SwimlaneBand => 'lanes' in b); // the swimlane band (the rest are its flows)
-  if (band && owned.used.length) band.owners = owned.used;
+  // an owner only an approval chip takes its colour from is in the legend too
+  const used = (owners ?? []).filter(o => owned.used.includes(o) || (optsIn.flows ?? []).some(f => f.approval?.by === o.id && f.approval.tone === undefined));
+  if (band && used.length) band.owners = used;
   return bands;
 }
 function swimlaneOwnedOf(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], optsIn: SwimlaneOpts): (SwimlaneBand | ConnectBand)[] {
@@ -342,7 +363,7 @@ function swimlaneAutoOf(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], opts: 
       if (typeof end === 'string' && end.includes(':')) throw new Error(`swimlane(): flow ${String(rec['from'])} -> ${String(rec['to'])}: 'id:side@t' needs explicit columns; name plain step ids`);
     }
     if (rec['line'] !== undefined && rec['line'] !== 'solid' && rec['line'] !== 'dashed') throw new Error(`swimlane(): flow ${String(rec['from'])} -> ${String(rec['to'])} has line ${String(rec['line'])} (use solid | dashed)`);
-    return {from: f.from, to: f.to, ...(f.label === undefined ? {} : {label: f.label}), ...(f.line === undefined ? {} : {line: f.line as 'solid' | 'dashed'})};
+    return {from: f.from, to: f.to, ...(f.label === undefined ? {} : {label: f.label}), ...(f.line === undefined ? {} : {line: f.line as 'solid' | 'dashed'}), ...(rec['approval'] === undefined ? {} : {approval: rec['approval'] as SwimlaneAutoFlow['approval']})};
   });
   const focused = opts.focus === undefined ? undefined : resolveFocus(opts.focus, nodes.map(n => n.id), 'swimlane()');
   const toned = focused === undefined ? nodes : (() => {

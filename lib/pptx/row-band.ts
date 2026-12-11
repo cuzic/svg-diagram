@@ -12,7 +12,7 @@ import type {PptxAdapter} from './adapter.ts';
 
 export const rowPptx: PptxAdapter<LaidOutOf<'row'>> = (band, ctx) => {
   const shown = band.children.filter(c => visibleAt(c, ctx.stage));
-  if (!shown.every(c => boxIconDrawable(c, ctx)) || !(band.approvals ?? []).every(a => approvalDrawable(a, ctx))) return undefined; // a picture (ADR 0096 D2)
+  if (!shown.every(c => boxIconDrawable(c, ctx)) || !(band.approvals ?? []).every(a => approvalDrawable(a))) return undefined; // a picture (ADR 0096 D2)
   const gid = ctx.next();
   const inner = shown.map(c => boxPptx(c, ctx)).join('');
   const group = groupXml(gid, namedAs('row', '', band.id), band, inner);

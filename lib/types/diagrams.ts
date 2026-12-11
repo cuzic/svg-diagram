@@ -7,6 +7,7 @@ import type {BoxTone} from './text-bands.ts';
 import type {Band} from './index.ts';
 import type {GanttText} from './timeline.ts';
 import type {Owner} from '../owners.ts';
+import type {Approval, ApprovalChip} from '../approval.ts';
 
 export interface TreeItem {
   label: string;
@@ -111,6 +112,8 @@ export interface Transition {
   tone?: 'danger' | 'accent' | 'muted';
   /** A thick arrow. */
   strong?: boolean;
+  /** Internal (flowchart() edges' `approval`, ADR 0096 D4): the approval chip the arrow carries in place of a label. */
+  approval?: ApprovalChip;
 }
 /** What a flowchart() node is: a step (rounded box, the default), a decision (a diamond that holds the question) or a start / end (a pill). */
 export type FlowKind = 'process' | 'decision' | 'terminator';
@@ -130,7 +133,8 @@ export interface FlowNode {
   by?: string;
 }
 /** An arrow of a flowchart: the same as a state diagram's transition (`label` is Yes / No on an arrow that leaves a decision). */
-export type FlowEdge = Transition;
+/** An arrow of a flowchart: a transition that may carry an approval chip ("a person checks here", ADR 0096 D4) in place of its label. */
+export type FlowEdge = Omit<Transition, 'approval'> & {approval?: Approval};
 export interface FlowchartOpts extends Omit<StatesOpts, 'initial'> {
   /** Who does the work (2 to 4, ADR 0096 D4): a node names its owner with `by` and takes the owner's tone; legend: 'auto' lists them. `focus` wins over an owner's tone. */
   owners?: readonly Owner[];
@@ -445,6 +449,8 @@ export interface BpmnFlow {
   label?: string;
   /** 'dashed': a message flow between lanes (default: a sequence flow, solid). */
   line?: 'solid' | 'dashed';
+  /** Internal (swimlane() flows' `approval`, ADR 0096 D4): the approval chip on the flow in place of its label. */
+  approval?: ApprovalChip;
 }
 export interface BpmnOpts extends RevealOpts, ScopeOpts, FocusOpts {
   id?: string;
@@ -521,7 +527,7 @@ export interface LaidOutStates extends Rect, Dimmed {
   /** The icons of the states that have one (24px, above the label); `node` indexes `nodes`. */
   icons: {node: number; name: string; glyph: IconGlyph; x: number; y: number; size: number}[];
   /** Transition labels: a white chip (x, y, w, h) with its text baseline at (tx, ty), in `size` px. */
-  labels: (Rect & {text: string; tx: number; ty: number; size: number; /** index of its arrow in `edges` */ edge: number})[];
+  labels: (Rect & {text: string; tx: number; ty: number; size: number; /** index of its arrow in `edges` */ edge: number; /** an approval chip drawn here in place of the white chip (ADR 0096 D4) */ approval?: ApprovalChip})[];
   anchors: Anchor[];
   labelBoxes: (Rect & {label: string})[];
 }
@@ -591,7 +597,7 @@ export interface LaidOutClasses extends Rect, Dimmed {
   edges: {from: string; to: string; kind: RelationKind; line: 'solid' | 'dashed'; points: {x: number; y: number}[]}[];
   texts: GanttText[];
   /** Relation labels and multiplicities: a white chip with its text baseline at (tx, ty), in `size` px; `edge` is the index of its relation in `edges`. */
-  labels: (Rect & {text: string; tx: number; ty: number; size: number; edge: number})[];
+  labels: (Rect & {text: string; tx: number; ty: number; size: number; edge: number; /** an approval chip drawn here in place of the white chip (ADR 0096 D4) */ approval?: ApprovalChip})[];
   anchors: Anchor[];
   labelBoxes: (Rect & {label: string})[];
 }
@@ -617,7 +623,7 @@ export interface LaidOutBpmn extends Rect, Dimmed {
   edges: {from: string; to: string; line: 'solid' | 'dashed'; points: {x: number; y: number}[]}[];
   texts: GanttText[];
   /** Flow conditions: a white chip with its text baseline at (tx, ty), in `size` px; `edge` is the index of its flow in `edges`. */
-  labels: (Rect & {text: string; tx: number; ty: number; size: number; edge: number})[];
+  labels: (Rect & {text: string; tx: number; ty: number; size: number; edge: number; /** an approval chip drawn here in place of the white chip (ADR 0096 D4) */ approval?: ApprovalChip})[];
   anchors: Anchor[];
   labelBoxes: (Rect & {label: string})[];
 }

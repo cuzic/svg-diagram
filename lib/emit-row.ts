@@ -22,7 +22,7 @@ export function renderRow(band: LaidOutRow, day: Theme, tones: ToneEnv, roles: R
     `<path d="M${snap4(a.x1)},${Math.round(a.y1)} L${snap4(a.x2)},${Math.round(a.y2)}" fill="none" stroke="${band.dim ? PALETTE.muted : PALETTE.text}" stroke-width="2.5" marker-end="url(#${band.dim ? 'dsl-arrow-dim' : 'dsl-arrow'})"/>`,
   ).join('\n  ');
   // an approval chip (ADR 0096 D4) on its arrow, shown with the arrow
-  const chips = (band.approvals ?? []).filter(a => visibleAt(must(band.children[a.after - 1]), stage) && visibleAt(must(band.children[a.after]), stage)).map(a => renderApproval(a, day, tones, roles, band.dim || (!!band.children[a.after - 1]?.dim && !!band.children[a.after]?.dim))).join('\n  ');
+  const chips = (band.approvals ?? []).filter(a => visibleAt(must(band.children[a.after - 1]), stage) && visibleAt(must(band.children[a.after]), stage)).map(a => renderApproval(a, day, tones, band.dim || (!!band.children[a.after - 1]?.dim && !!band.children[a.after]?.dim))).join('\n  ');
   return `${boxes}${arrows ? `\n\n  ${arrows}` : ''}${chips ? `\n\n  ${chips}` : ''}`;
 }
 

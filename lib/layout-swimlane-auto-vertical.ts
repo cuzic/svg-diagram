@@ -1,6 +1,8 @@
 // swimlane({cols: 'auto', dir: 'v'}): the same business flow with the lanes as columns and the flow running down (ADR 0042). A node's row is its layer
 // along the flow; its column is its lane. A flow is routed by trying many orthogonal paths (out of the bottom or a side, into the top or
 // a side, along a channel between the rows) and taking the shortest that touches no node or text and runs on no other flow.
+import {approvalSize} from './approval.ts';
+import type {ApprovalChip} from './approval.ts';
 import {textWidth} from './atoms.ts';
 import {layoutLayered} from './graph-layout.ts';
 import type {Pt} from './graph-layout.ts';
@@ -239,8 +241,10 @@ export function layoutSwimlaneAutoVertical(band: SwimlaneAutoBand, x: number, y:
     + placed.filter(g => hits(g, b, 1)).length;
   /** The best spot for a flow's condition beside `pts` (and at `extra`: an edge the chip sits above (d −1) or below (d 1), moved
    *  sideways inside the figure), and what it runs into there. */
-  const chipSpot = (label: string, pts: Pt[], extra: Extra[] = []): {b: Box; at: Pt; n: number} => {
-    const lw = Math.ceil(textWidth(widthOf, label, S, 400)) + 2 * CHIP_PAD, lh = S + 8, spots: Pt[] = [];
+  const chipSpot = (label: string, pts: Pt[], extra: Extra[] = [], approval?: ApprovalChip): {b: Box; at: Pt; n: number} => {
+    // an approval chip (ADR 0096 D4) is placed like a condition's, at its own size
+    const size = approval ? approvalSize(approval.label, roles, widthOf) : undefined;
+    const lw = size?.w ?? Math.ceil(textWidth(widthOf, label, S, 400)) + 2 * CHIP_PAD, lh = size?.h ?? S + 8, spots: Pt[] = [];
     pts.slice(1).forEach((q, k) => {
       const a = must(pts[k]);
       if (a.y === q.y) { const d = q.x > a.x ? 1 : -1, near = a.x + d * (6 + lw / 2), mid = (a.x + q.x) / 2; for (const sx of k ? [mid] : [near, mid]) spots.push({x: sx, y: a.y - lh / 2 - 3}, {x: sx, y: a.y + lh / 2 + 3}); }
@@ -256,11 +260,12 @@ export function layoutSwimlaneAutoVertical(band: SwimlaneAutoBand, x: number, y:
     for (const p of spots) { const n = clash(box(p)); if (n < least) { at = p; least = n; } if (n === 0) break; }
     return {b: box(at), at, n: least};
   };
-  const placeChip = (f: {label?: string}, i: number, pts: Pt[], extra: Extra[] = []): void => {
-    if (!f.label) return;
-    const {b, at} = chipSpot(f.label, pts, extra);
-    out.labels.push({text: f.label, ...b, tx: at.x, ty: b.y + S + 2, size: S, edge: i});
-    out.labelBoxes.push({label: f.label, ...b});
+  const placeChip = (f: {label?: string; approval?: ApprovalChip}, i: number, pts: Pt[], extra: Extra[] = []): void => {
+    const word = f.label ?? f.approval?.label;
+    if (!word) return;
+    const {b, at} = chipSpot(word, pts, extra, f.approval);
+    out.labels.push({text: word, ...b, tx: at.x, ty: b.y + S + 2, size: S, edge: i, ...(f.approval ? {approval: f.approval} : {})});
+    out.labelBoxes.push({label: word, ...b});
     obstacles.push({...b, node: '', text: true});
   };
   const routed = new Map<number, Pt[]>();

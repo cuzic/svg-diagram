@@ -1,5 +1,6 @@
 // Types: sequence, table and swimlane.
 import type {IconGlyph} from '../icon-store.ts';
+import type {Approval, ApprovalChip, LaidOutApproval} from '../approval.ts';
 import type {IconName} from '../icons.ts';
 import type {Align, Arrow, Bend, Dimmed, LineStyle, Rect, RevealOpts, RcaInfo, ScopeOpts, TextTone, FocusOpts} from './core.ts';
 import type {BpmnFlow, BpmnNode} from './diagrams.ts';
@@ -20,7 +21,12 @@ export interface SequenceActor {
 export interface SeqMessage {
   from: string;
   to: string;
-  label: string;
+  /** The message (it may be left out when `approval` says it). */
+  label?: string;
+  /** An approval chip ("a person checks here", ADR 0096 D4) on the arrow, in place of its label; its number goes before the chip's text. Not with `label`. */
+  approval?: Approval;
+  /** Internal: the checked approval chip (sequence() fills it in). */
+  chip?: ApprovalChip;
   line?: LineStyle;
   arrow?: Arrow;
   tone?: TextTone;
@@ -185,6 +191,8 @@ export interface SwimlaneFlow {
   bendOffset?: number;
   labelAt?: number;
   tone?: TextTone;
+  /** An approval chip ("a person checks here", ADR 0096 D4) on the flow, in place of its label. Not with `label` or `chip`. */
+  approval?: Approval;
 }
 /** A heavy dashed line across the boundary after lane `after`, or between two lanes that must be next to each other (`between`: it throws when a lane was added or moved between them), optionally named in a chip on the label column (a service blueprint's line of interaction / visibility). */
 export type SwimlaneBoundary = {label?: string} & ({after: string; between?: undefined} | {between: readonly [string, string]; after?: undefined});
@@ -306,7 +314,7 @@ export interface LaidOutSeqHead extends Rect {
   textDy: number;
   icon?: {name: string; glyph: IconGlyph; x: number; y: number; size: number; tone?: TextTone};
 }
-export interface LaidOutSeqMsg {kind: 'msg'; x1: number; x2: number; y: number; lines: string[]; labelTop: number; lx: number; line: LineStyle; arrow: Arrow; tone?: TextTone}
+export interface LaidOutSeqMsg {kind: 'msg'; x1: number; x2: number; y: number; lines: string[]; labelTop: number; lx: number; line: LineStyle; arrow: Arrow; tone?: TextTone; /** The approval chip over the arrow in place of the label (ADR 0096 D4); its label holds the number. */ approval?: LaidOutApproval}
 export interface LaidOutSeqSelf {kind: 'self'; cx: number; y: number; loopH: number; lines: string[]; lx: number; side: 'left' | 'right'; labelTop: number; line: LineStyle; tone?: TextTone}
 export interface LaidOutSeqNote extends Rect {kind: 'note'; lines: string[]; tone: BoxTone}
 export interface LaidOutSeqDivider {kind: 'divider'; y: number; x1: number; x2: number; cx: number; chipW: number; text: string}

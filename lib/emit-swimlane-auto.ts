@@ -9,6 +9,7 @@ import {renderBoxRect} from './emit-box-frame.ts';
 import {must} from './must.ts';
 import {marked, partAttr, partsOn} from './parts.ts';
 import {focusInk} from './emit-focus.ts';
+import {renderApproval} from './emit-approval.ts';
 
 export function renderSwimlaneAuto(b: LaidOutBpmn, day: Theme, tones: ToneEnv): string {
   const out: string[] = [], on = partsOn(b), pa = (part?: string): string => part ? partAttr(on, part) : '';
@@ -49,6 +50,7 @@ export function renderSwimlaneAuto(b: LaidOutBpmn, day: Theme, tones: ToneEnv): 
   }
   for (const ic of b.icons) out.push(marked(iconSvg({glyph: ic.glyph, name: ic.name, x: ic.x, y: ic.y, size: ic.size, color: b.dim ? PALETTE.muted : ic.tone && !ownsFillText(must(b.nodes[ic.node]).tone) ? textColorOf(tones, ic.tone, day) : colorOf(toneStyle(tones, must(b.nodes[ic.node]).tone).text, day), dim: b.dim, labelled: true}), pa(b.nodes[ic.node]?.part))); // on a solid fill the icon is white, whatever iconTone says
   for (const l of b.labels) {
+    if (l.approval) { out.push(renderApproval({...l.approval, x: snap4(l.x), y: snap4(l.y), w: l.w, h: l.h, size: l.size}, day, tones, b.dim)); continue; } // ADR 0096 D4
     out.push(`<rect x="${snap4(l.x)}" y="${snap4(l.y)}" width="${snap4(l.w)}" height="${l.h}" fill="${bg}"/>`);
     out.push(`<text x="${Math.round(l.tx)}" y="${Math.round(l.ty + snap4(l.y) - l.y)}" text-anchor="middle" font-size="${l.size}" fill="${ink}">${emojiSpan(l.text)}</text>`);
   }

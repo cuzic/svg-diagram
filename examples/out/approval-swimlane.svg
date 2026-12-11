@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="324" viewBox="0 0 940 324" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">休暇の申請</title>
+  <desc id="svg-desc">レーン: 申請する人、受付の係、チームの長。手順: 申請を出す、日数を調べる、承認する、結果を見る</desc>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/approval-swimlane.ts","sourceSha256":"692bdfea23f2b14cb3be4b9d2b203b75f1b6347f6c38d09a0cfd8667043a0009","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <defs>
+    <marker id="dsl-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#22201b"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="940" height="324" fill="#ffffff"/>
+
+  <text x="20" y="35" font-size="15" font-weight="700" fill="#22201b">休暇の申請</text>
+
+  <path d="M28,56 H148  V125  H20  V64 A8,8 0 0 1 28,56 Z" fill="#f6f8fa"/>
+  <path d="M148,56 H912 A8,8 0 0 1 920,64 V125  H148  V56  Z" fill="#ffffff"/>
+  <text x="84" y="95" text-anchor="middle" font-size="15" font-weight="700" fill="#22201b">申請する人</text>
+  <path d="M20,125 H148  V194  H20  V125  Z" fill="#f6f8fa"/>
+  <path d="M148,125 H920  V194  H148  V125  Z" fill="#f6f8fa"/>
+  <path d="M20,125 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <text x="84" y="164" text-anchor="middle" font-size="15" font-weight="700" fill="#22201b">受付の係</text>
+  <path d="M20,194 H148  V263  H28 A8,8 0 0 1 20,255 V194  Z" fill="#f6f8fa"/>
+  <path d="M148,194 H920  V255 A8,8 0 0 1 912,263 H148  V194  Z" fill="#ffffff"/>
+  <path d="M20,194 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <text x="84" y="233" text-anchor="middle" font-size="15" font-weight="700" fill="#22201b">チームの長</text>
+  <path d="M148,56 V263" stroke="#22201b" stroke-width="2"/>
+  <path d="M28,56 H912 A8,8 0 0 1 920,64 V255 A8,8 0 0 1 912,263 H28 A8,8 0 0 1 20,255 V64 A8,8 0 0 1 28,56 Z" fill="none" stroke="#22201b" stroke-width="2.5"/>
+
+  <rect x="164" y="72" width="112" height="40" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="174" y="97" font-size="15" font-weight="700" fill="#22201b">申請を出す</text>
+
+  <rect x="372" y="140" width="116" height="40" rx="8" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5"/>
+  <text x="384" y="165" font-size="15" font-weight="700" fill="#22201b">日数を調べる</text>
+
+  <rect x="584" y="208" width="112" height="40" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
+  <text x="594" y="233" font-size="15" font-weight="700" fill="#22201b">承認する</text>
+
+  <rect x="792" y="72" width="116" height="40" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="804" y="97" font-size="15" font-weight="700" fill="#22201b">結果を見る</text>
+
+  <rect x="352" y="284" width="28" height="16" rx="4" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5"/>
+  <text x="393" y="297" font-size="14" fill="#22201b">機械の作業</text>
+  <rect x="496" y="284" width="28" height="16" rx="4" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
+  <text x="535" y="297" font-size="14" fill="#22201b">人の判断</text>
+
+  <path d="M276,93 L366,93 L366,161 L372,161" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+
+  <path d="M486,161 L576,161 L576,229 L582,229" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+  <rect x="486" y="149" width="100" height="24" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2"/>
+  <g transform="translate(494 153) scale(0.6667)" fill="#22201b" aria-hidden="true" data-icon="gate"><path d="M5 21V4 M19 21V4 M3 6h18 M5 11h14 M9 15.5l2 2l4-4" fill="none" stroke="#22201b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <text x="514" y="166" font-size="14" font-weight="700" fill="#22201b">長が確認</text>
+
+  <path d="M696,229 L786,229 L786,93 L792,93" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+</svg>

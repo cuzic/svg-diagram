@@ -2,6 +2,7 @@ import {ARROW, BOX_TONE, LINE, TEXT_TONE, id, items, list, mustExist, object, on
 import type {PartDef} from '../spec-kit.ts';
 import {iconField, withIconGlyphs} from '../spec-icon.ts';
 import {byField, checkOwners, checkOwnersAcross, ownersField} from '../spec-owners.ts';
+import {approvalField, checkApprovalArrow, withApprovalGlyphs} from '../spec-approval.ts';
 
 export function defineSequencePart<Result>(builder: (actors: never, steps: never, opts: never) => Result): PartDef<Result> {
   return {
@@ -18,7 +19,7 @@ export function defineSequencePart<Result>(builder: (actors: never, steps: never
       }, ['id', 'label']), 12, 1),
       owners: ownersField('participants (`actors`)'),
       steps: list({oneOf: [
-        object({from: id('An actor id.'), to: id('An actor id.'), label: text('The message.'), line: oneOf('solid', 'dashed', 'dotted'), arrow: ARROW, tone: TEXT_TONE}, ['from', 'to', 'label']),
+        object({from: id('An actor id.'), to: id('An actor id.'), label: text('The message (leave it out when approval says it).'), line: oneOf('solid', 'dashed', 'dotted'), arrow: ARROW, tone: TEXT_TONE, approval: approvalField()}, ['from', 'to']),
         object({self: id('An actor id.'), label: text('The call.'), line: LINE, tone: TEXT_TONE}, ['self', 'label']),
         object({note: text('The note.'), over: list(id('An actor id.'), 12, 1), tone: BOX_TONE}, ['note', 'over']),
         object({divider: text('The name of the phase.', 60)}, ['divider']),
@@ -29,16 +30,18 @@ export function defineSequencePart<Result>(builder: (actors: never, steps: never
     acrossParts: checkOwnersAcross,
     check(part, at, issues) {
       const actors = uniqueIds(part, 'actors', at, issues);
-      checkOwners(part, at, issues, items(part, 'actors').map((a, i) => ({by: a['by'], path: `${at}.actors[${i}].by`})));
+      const chips = items(part, 'steps').flatMap((s, i) => checkApprovalArrow(s, `${at}.steps[${i}]`, issues) ?? []);
+      checkOwners(part, at, issues, [...items(part, 'actors').map((a, i) => ({by: a['by'], path: `${at}.actors[${i}].by`})), ...chips]);
       items(part, 'steps').forEach((s, i) => {
         for (const key of ['from', 'to', 'self']) if (s[key] !== undefined) mustExist(s[key], actors, `${at}.steps[${i}].${key}`, 'actor id', issues);
+        if (s['from'] !== undefined && s['label'] === undefined && s['approval'] === undefined) issues.push({path: `${at}.steps[${i}]`, message: 'a message needs a label or an approval'});
         if (s['from'] !== undefined && s['from'] === s['to']) issues.push({path: `${at}.steps[${i}].to`, message: "is the same actor as from: write a self call (self, label) instead"});
         ((s['over'] as unknown[] | undefined) ?? []).forEach((a, j) => mustExist(a, actors, `${at}.steps[${i}].over[${j}]`, 'actor id', issues));
       });
     },
     build(part) {
       const {actors, steps, ...opts} = withoutType(part);
-      return builder(withIconGlyphs(actors) as never, steps as never, opts as never);
+      return builder(withIconGlyphs(actors) as never, withApprovalGlyphs(steps) as never, opts as never);
     },
   };
 }

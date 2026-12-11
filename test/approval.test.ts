@@ -49,22 +49,22 @@ test('approvalChip: one line of at most 16 characters; the tone is its own, else
 
 test('the chip\'s size and parts: the icon grows with the text, the chip sits on the 4px grid and holds the icon and the label', () => {
   const s = approvalSize('確認', ROLES, widthOf);
-  assert.equal(approvalIcon(ROLES), 16);
-  assert.equal(approvalIcon({...ROLES, note: 24}), 28);
+  assert.equal(approvalIcon(ROLES.note), 16);
+  assert.equal(approvalIcon(24), 28);
   assert.equal(s.w % 4, 0);
   assert.equal(s.h % 4, 0);
   assert.ok(s.w >= 2 * 8 + 16 + 4 + 2 * ROLES.note);
   const c = approvalAt({label: '確認', icon: 'gate', glyph: BUNDLED_ICONS.gate, tone: 'changed'}, 100, 50, ROLES, widthOf);
   assert.deepEqual([c.x + c.w / 2, c.y + c.h / 2].map(Math.round), [100, 50]);
-  const p = approvalParts(c, ROLES);
+  const p = approvalParts(c);
   assert.ok(p.icon.x >= c.x && p.icon.y >= c.y && p.icon.y + p.icon.size <= c.y + c.h);
   assert.ok(p.text.x > p.icon.x + p.icon.size && p.text.y < c.y + c.h);
-  const svg = renderApproval(c, 'blue', NO_TONES, ROLES);
+  const svg = renderApproval(c, 'blue', NO_TONES);
   assert.match(svg, /<rect [^>]*rx="8"[^>]*stroke-width="2"\/>/);
   assert.match(svg, /data-icon="gate"/);
   assert.match(svg, /font-weight="700"[^>]*>確認<\/text>/);
-  assert.match(renderApproval({...c, tone: 'danger'}, 'blue', NO_TONES, ROLES), /stroke-dasharray="6,4"/, 'a dashed tone stays dashed');
-  assert.doesNotMatch(renderApproval({...c, tone: 'danger'}, 'blue', NO_TONES, ROLES, true), /stroke-dasharray/, 'dimmed: muted, no dash');
+  assert.match(renderApproval({...c, tone: 'danger'}, 'blue', NO_TONES), /stroke-dasharray="6,4"/, 'a dashed tone stays dashed');
+  assert.doesNotMatch(renderApproval({...c, tone: 'danger'}, 'blue', NO_TONES, true), /stroke-dasharray/, 'dimmed: muted, no dash');
 });
 
 test('steps({approvals}): the chips on the band, the owner a chip takes its colour from in the legend, the errors', () => {
@@ -154,8 +154,8 @@ test('PowerPoint: the chip is native shapes over its arrow (a rounded frame hold
   assert.ok(xml.lastIndexOf('row-arrow-1') < xml.indexOf('name="approval: 人が確認"'));
   const c = approvalAt({label: '確認', icon: 'ring', glyph: {vb: [0, 0, 24], body: '<circle r="2"/>'}, tone: 'changed'}, 50, 50, ROLES, widthOf);
   const ctx = {ld: {day: 'blue', roles: ROLES}, tones: NO_TONES, fonts: {sans: 'x', mono: 'y'}, next: (() => { let n = 10; return () => n++; })()} as never;
-  assert.equal(approvalDrawable(c, ctx), false, 'a project icon of circles: the figure stays a picture');
-  assert.equal(approvalDrawable({...c, glyph: BUNDLED_ICONS.gate}, ctx), true);
+  assert.equal(approvalDrawable(c), false, 'a project icon of circles: the figure stays a picture');
+  assert.equal(approvalDrawable({...c, glyph: BUNDLED_ICONS.gate}), true);
   assert.match(approvalXml({...c, glyph: BUNDLED_ICONS.gate}, ctx), /name="approval: 確認"/);
 });
 

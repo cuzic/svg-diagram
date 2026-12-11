@@ -7,6 +7,7 @@ import type {Focus} from '../types/core.ts';
 import type {FlowEdge, FlowKind, FlowNode, FlowchartOpts, LadderEnd, LadderOpts, LadderStep, StateItem, StatesBand, StatesOpts, Transition} from '../types/diagrams.ts';
 import {revealOf, scopeOpt, withAnchors, withHandle} from './shared.ts';
 import {resolveOwners} from '../owners.ts';
+import {approvalChip} from '../approval.ts';
 import type {EmphasisTone} from '../types/core.ts';
 
 type StateIds<S extends readonly StateItem[]> = Extract<S[number]['id'], string>;
@@ -74,8 +75,18 @@ export function flowchart(nodes: readonly FlowNode[], edges: readonly FlowEdge[]
     const {kind: _kind, by: _by, ...rest} = n, kind: FlowKind = n.kind ?? 'process', shape = FLOW_SHAPE[kind], tone = n.tone ?? owned.tones[i];
     return {...rest, ...(tone === undefined ? {} : {tone: tone as EmphasisTone}), ...(shape === undefined ? {} : {shape})};
   });
-  const band = statesBandOf(items, edges, rest0, 'flowchart');
-  return owned.used.length ? Object.assign(band, {owners: owned.used}) : band;
+  // an approval chip (ADR 0096 D4) in place of the arrow's label: checked, with its icon and colour
+  const arrows: Transition[] = edges.map(e => {
+    if (e.approval === undefined) return e as Transition;
+    const what = `flowchart(): edge ${e.from} -> ${e.to}`;
+    if (e.label !== undefined) throw new Error(`${what} has a label and an approval: the chip says it (keep one)`);
+    if (e.from === e.to) throw new Error(`${what}: an approval does not go on an arrow back to the same node`);
+    return {...e, approval: approvalChip(what, e.approval, owners, resolveIcon)};
+  });
+  const band = statesBandOf(items, arrows, rest0, 'flowchart');
+  // an owner only an approval chip takes its colour from is in the legend too
+  const used = (owners ?? []).filter(o => owned.used.includes(o) || edges.some(e => e.approval?.by === o.id && e.approval.tone === undefined));
+  return used.length ? Object.assign(band, {owners: used}) : band;
 }
 
 type LadderIds<N extends number> = `q${N}` | `a${N}` | 'otherwise';

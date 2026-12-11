@@ -10,8 +10,8 @@ import {boxTextFits, boxTextXml, geomShapeXml, namedAs, prstGeomXml, textLineXml
 import {groupXml} from './shapes.ts';
 
 /** Whether the chip's icon can be drawn as shapes. */
-export const approvalDrawable = (c: LaidOutApproval, ctx: Pick<Ctx, 'ld'>): boolean => {
-  const {icon} = approvalParts(c, ctx.ld.roles);
+export const approvalDrawable = (c: LaidOutApproval): boolean => {
+  const {icon} = approvalParts(c);
   return iconPaths(c.glyph, icon.x, icon.y, icon.size) !== null;
 };
 
@@ -19,7 +19,7 @@ export const approvalDrawable = (c: LaidOutApproval, ctx: Pick<Ctx, 'ld'>): bool
 export function approvalXml(c: LaidOutApproval, ctx: Pick<Ctx, 'ld' | 'tones' | 'fonts' | 'next'>, dim = false): string {
   const day = ctx.ld.day, style = resolveBoxStyle(ctx.tones, c.tone, day);
   const ink = dim ? PALETTE.muted : colorOf(toneStyle(ctx.tones, c.tone).text, day);
-  const {icon, text} = approvalParts(c, ctx.ld.roles);
+  const {icon, text} = approvalParts(c);
   const line = {text: c.label, x: text.x, y: text.y, anchor: 'start' as const, size: text.size, bold: true, color: ink};
   const paint = {fill: dim ? PALETTE.bg : style.fill, stroke: dim ? PALETTE.muted : style.stroke, widthPx: 2, ...(style.dashed && !dim ? {dashed: true} : {})};
   const geom = prstGeomXml('roundRect', Math.min(8, c.h / 2) / Math.min(c.w, c.h) * 100000);
