@@ -44,6 +44,6 @@ test('mistakes: a PNGDIR inside the site, --scale without --png, a bad scale, ne
   const bad = (args: string[], re: RegExp) => { const r = run(...args); assert.equal(r.status, 2, r.stdout); assert.match(r.stderr, re); };
   bad([deck, '--out', 'site2', '--png', 'site2/png'], /is inside --out/);
   bad([deck, '--out', 'site2', '--scale', '2'], /--scale is for --png/);
-  bad([deck, '--png', 'p', '--scale', '0'], /--scale needs a number above 0/);
+  bad([deck, '--png', 'p', '--scale', '0'], /--scale needs a number from 0.25 to 4/);
   bad([deck], /--out DIR is needed/);
 });

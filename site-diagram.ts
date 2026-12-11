@@ -28,18 +28,25 @@ for (const [i, arg] of args.entries()) {
   if (arg.startsWith('--') && !VALUED.includes(arg)) usage(`unknown option ${arg}`);
   if (VALUED.includes(arg) && (args[i + 1] === undefined || args[i + 1]?.startsWith('--'))) usage(`${arg} needs a value`);
 }
+for (const name of VALUED) if (args.filter(a => a === name).length > 1) usage(`${name} is given twice`);
 const optionOf = (name: string): string | undefined => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1]; };
 const outArg = optionOf('--out'), pngArg = optionOf('--png'), scaleArg = optionOf('--scale');
 if (outArg === undefined && pngArg === undefined) usage('--out DIR is needed: the folder the site is written to (or --png PNGDIR for the slides as PNGs only)');
 if (scaleArg !== undefined && pngArg === undefined) usage('--scale is for --png');
 const pngScale = scaleArg === undefined ? 2 : Number(scaleArg);
-if (!(Number.isFinite(pngScale) && pngScale > 0 && pngScale <= 4)) usage(`--scale needs a number above 0, up to 4 (got ${scaleArg})`);
+if (!(Number.isFinite(pngScale) && pngScale >= 0.25 && pngScale <= 4)) usage(`--scale needs a number from 0.25 to 4 (got ${scaleArg})`);
 /** The site's folder, or null when only the PNGs are asked for (ADR 0100). */
 const siteOut = outArg === undefined ? null : path.resolve(outArg);
 const out = siteOut ?? path.resolve(pngArg as string);
 const pngOut = pngArg === undefined ? null : path.resolve(pngArg);
-if (siteOut && pngOut && isInside(pngOut, siteOut)) usage(`--png ${pngOut} is inside --out ${siteOut}: the site's folder is replaced at each run, so put the PNGs elsewhere`);
-if (siteOut && pngOut && isInside(siteOut, pngOut)) usage(`--out ${siteOut} is inside --png ${pngOut}: give them folders apart`);
+/** The path with its links followed as far as it exists: a link must not hide that one folder is inside the other. */
+const real = (p: string): string => {
+  let at = p, rest = '';
+  while (!fs.existsSync(at) && path.dirname(at) !== at) { rest = path.join(path.basename(at), rest); at = path.dirname(at); }
+  try { return path.join(fs.realpathSync(at), rest); } catch { return p; }
+};
+if (siteOut && pngOut && isInside(real(pngOut), real(siteOut))) usage(`--png ${pngOut} is inside --out ${siteOut}: the site's folder is replaced at each run, so put the PNGs elsewhere`);
+if (siteOut && pngOut && isInside(real(siteOut), real(pngOut))) usage(`--out ${siteOut} is inside --png ${pngOut}: give them folders apart`);
 const inputs = args.filter((_a, i) => !VALUED.includes(args[i] as string) && !VALUED.includes(args[i - 1] ?? ''));
 if (!inputs.length) usage('name the decks (deck.json files), or one site.json');
 const failNow = (lines: readonly string[]): never => { for (const l of lines) console.error(l.startsWith('✗') ? l : `✗ ${l}`); process.exit(1); };
@@ -157,8 +164,15 @@ if (chromium) console.error('⚠ a project measures text with Chromium: the resu
 if (errors.length) fail([...errors, 'nothing was written (the site is written only when every slide is drawn)']);
 
 // nothing read may be inside DIR: replacing DIR would delete it (D10)
-const inside = [...reads, ...(siteFile ? [siteFile] : []), ...plan.extra.map(x => x.from)].filter(f => isInside(f, out) || (pngOut !== null && isInside(f, pngOut)));
-if (inside.length) fail([`--out ${out} holds files the site is made from, which replacing it would delete: ${[...new Set(inside)].slice(0, 5).join(', ')}: write the site elsewhere`]);
+const used = [...reads, ...(siteFile ? [siteFile] : []), ...plan.extra.map(x => x.from)];
+if (siteOut) {
+  const inside = used.filter(f => isInside(real(f), real(siteOut)));
+  if (inside.length) fail([`--out ${siteOut} holds files the site is made from, which replacing it would delete: ${[...new Set(inside)].slice(0, 5).join(', ')}: write the site elsewhere`]);
+}
+// --png removes only the numbered PNGs of each deck's folder: only a file read from among those is in the way
+const numbered = (f: string): boolean => pngOut !== null && drawn.some(d => isInside(real(f), real(path.join(pngOut, d.slug)))) && /^\d{3,}\.png$/.test(path.basename(f));
+const clash = used.filter(numbered);
+if (clash.length) fail([`--png ${pngOut} would replace files the slides are made from: ${[...new Set(clash)].slice(0, 5).join(', ')}: put the PNGs elsewhere`]);
 
 // --- the slides as PNGs (ADR 0100): PNGDIR/<slug>/001.png, ... in the order of the deck, drawn in this one process -------------------
 if (pngOut) {
@@ -166,18 +180,19 @@ if (pngOut) {
   let n = 0;
   for (const d of drawn) {
     const dir = path.join(pngOut, d.slug), width = Math.max(3, String(d.slides.length).length);
-    fs.mkdirSync(dir, {recursive: true});
-    // the numbered PNGs of an earlier run go first, so a deck that got shorter leaves none behind (nothing else in the folder is touched)
-    for (const f of fs.readdirSync(dir)) if (/^\d{3,}\.png$/.test(f)) fs.rmSync(path.join(dir, f));
+    // every slide is drawn first; only then do the numbered PNGs of an earlier run go (a deck that got shorter leaves none behind,
+    // nothing else in the folder is touched), so a failed run leaves the earlier PNGs as they were
+    const pngs: Uint8Array[] = [];
     for (const [k, s] of d.slides.entries()) {
-      try {
-        const r = await rasterize(s.svg, {scale: pngScale, png: true, engine: 'resvg', ...(d.fonts ? {fonts: d.fonts} : {})});
-        fs.writeFileSync(path.join(dir, `${String(k + 1).padStart(width, '0')}.png`), r.png as Uint8Array);
-        n++;
-      } catch (e) { problems.push(`${d.slug} slide ${k + 1}: ${e instanceof Error ? e.message : String(e)}`); }
+      try { pngs.push((await rasterize(s.svg, {scale: pngScale, png: true, engine: 'resvg', ...(d.fonts ? {fonts: d.fonts} : {})})).png as Uint8Array); }
+      catch (e) { problems.push(`${d.slug} slide ${k + 1}: ${e instanceof Error ? e.message : String(e)}`); }
     }
+    if (pngs.length !== d.slides.length) continue;
+    fs.mkdirSync(dir, {recursive: true});
+    for (const f of fs.readdirSync(dir)) if (/^\d{3,}\.png$/.test(f)) fs.rmSync(path.join(dir, f));
+    for (const [k, png] of pngs.entries()) { fs.writeFileSync(path.join(dir, `${String(k + 1).padStart(width, '0')}.png`), png); n++; }
   }
-  if (problems.length) fail([...problems, `the PNGs that could be drawn are in ${pngOut}`]);
+  if (problems.length) fail([...problems, `the PNGs of the decks drawn whole are in ${pngOut}; the others were left as they were`]);
   console.log(`✓ ${pngOut}: ${n} PNGs at ${pngScale}x (${Date.now() - t0} ms)`);
   if (!siteOut) process.exit(0);
 }
