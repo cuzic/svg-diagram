@@ -7,11 +7,11 @@ const owners = [{id: 'ai', label: '機械の作業', tone: 'muted'}, {id: 'human
 export default function define() {
   return diagram({theme: 'blue', title: '会員登録の受付', showTitle: true, legend: 'auto'}).add(
     steps([
-      {title: '申込書を受け取る', by: 'ai'},
-      {title: '記入もれを調べる', by: 'ai'},
-      {title: '本人の確認書類を照らす', by: 'ai'},
-      {title: '登録の可否を決める', by: 'human'},
-      {title: '会員証を送る', by: 'ai'},
+      {title: '申込を受付', by: 'ai'},
+      {title: '記入を確認', by: 'ai'},
+      {title: '書類を照合', by: 'ai'},
+      {title: '可否を判断', by: 'human'},
+      {title: '会員証を送付', by: 'ai'},
     ], {numbered: true, owners, loopBack: {from: 4, to: 2, label: '差し戻し'}, approvals: [{after: 4, label: '承認', by: 'human'}]}),
   );
 }
