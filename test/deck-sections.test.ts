@@ -10,7 +10,7 @@ import path from 'node:path';
 import {CRUMB, crumbText, deckTexts, MARGIN_X, planDeckLayout, SLIDE_W, type TextBlock, type TextWidth} from '../lib/deck-layout.ts';
 import {deckSchema, validateDeck} from '../lib/deck-spec.ts';
 import {loadDeck} from '../lib/deck-load.ts';
-import {slideTrails, withTrails, type DeckSection} from '../lib/deck-sections.ts';
+import {deckSectionFields, sectionIssues, slideSectionFields, slideTrails, withTrails, type DeckSection} from '../lib/deck-sections.ts';
 import {outlineFontFromFiles, textBox} from '../lib/font-metrics.ts';
 import {renderDeckPptxEdge} from '../lib/pptx-deck-edge.ts';
 import {planDeckSlide} from '../lib/pptx/deck.ts';
@@ -50,6 +50,14 @@ test('validateDeck: sections nest three levels; ids are unique; a slide names on
   assert.deepEqual(validateDeck({sections: [{id: 'a'}], slides: [{title: 't'}]}).map(i => i.path), ['sections[0].title']);
   const deck = deckSchema.properties ?? {}, slide = deck['slides']?.items?.properties ?? {};
   for (const d of [deck['sections'], deck['breadcrumb'], slide['section'], slide['breadcrumb']]) assert.ok(d?.description);
+});
+
+test('sectionIssues: what the schema cannot say, on its own; deckSectionFields and slideSectionFields are the deck\'s and the slide\'s new fields', () => {
+  assert.deepEqual(sectionIssues(null), []);
+  assert.deepEqual(sectionIssues({slides: [{title: 't'}]}), [], 'a deck without sections has nothing to say');
+  assert.deepEqual(sectionIssues({sections: [{id: 'a', title: 'A'}, {id: 'a', title: 'B'}], slides: [{section: 'b'}]}).map(i => i.path), ['sections[1].id', 'slides[0].section']);
+  assert.deepEqual(Object.keys(deckSectionFields()), ['sections', 'breadcrumb']);
+  assert.deepEqual(Object.keys(slideSectionFields()), ['section', 'breadcrumb']);
 });
 
 test('slideTrails: a section carries on to the slides after it; covers and breadcrumb false show none; levels choose the names; progress counts the outermost section', () => {
