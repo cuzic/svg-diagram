@@ -260,7 +260,8 @@ test('a table and a why-why spec draw the same SVG as the DSL', async () => {
 
 test('tables, journeys and RACI charts must be as wide as their headings, and RACI letters are checked', () => {
   assert.deepEqual(pathsOf(spec({type: 'table', columns: [{label: 'a'}, {label: 'b'}], rows: [['1', '2'], ['1'], {cells: ['1', '2', '3']}]})), ['parts[0].rows[1]', 'parts[0].rows[2]']);
-  assert.deepEqual(pathsOf(spec({type: 'table', columns: [{label: 'a'}], rows: [[{text: 'x'}]]})), ['parts[0].rows[0][0]']);
+  // the only object a spec table cell takes is a badge (ADR 0114): an object cell is read as one
+  assert.deepEqual(pathsOf(spec({type: 'table', columns: [{label: 'a'}], rows: [[{text: 'x'}]]})), ['parts[0].rows[0][0].badge', 'parts[0].rows[0][0].text']);
   assert.deepEqual(pathsOf(spec({type: 'table', columns: [{label: 'a'}], rows: ['x']})), ['parts[0].rows[0]']);
   assert.deepEqual(pathsOf(spec({type: 'journeyMap', stages: ['a', 'b'], lanes: [{id: 'x', label: 'X', cells: ['1']}, {id: 'emotion', label: 'F', cells: [0, 3]}]})), ['parts[0].lanes[0].cells', 'parts[0].lanes[1].cells[1]']);
   assert.deepEqual(pathsOf(spec({type: 'journeyMap', stages: ['a', 'b'], lanes: [{id: 'emotion', label: 'F', cells: [0, 'ok']}]})), ['parts[0].lanes[0].cells[1]']);
