@@ -17,7 +17,7 @@ export {deckTexts, figurePartTypes, MAX_FIGURE_SCALE, MIN_FIGURE_TEXT_PX, MIN_TE
 export interface DeckFigure {plan: SlidePlan; /** Its laid-out size, px. */ w: number; h: number}
 /** A column of a slide (ADR 0058): its figure (laid out) or its text. */
 export interface DeckColumnIn {caption?: string; figure?: DeckFigure; text?: string; width?: number; /** ADR 0096 D1: a cell of the slide's areas. */ cell?: CellPlace}
-export interface DeckSlideIn {title?: string; lead?: string; callouts?: {label?: string; text: string}[]; source?: string; notes?: string; figure?: DeckFigure; columns?: DeckColumnIn[]; /** ADR 0096 D1: the columns are the cells of these areas. */ grid?: GridIn; columnScale?: 'each' | 'same'; /** ADR 0060; 'width' when not given. */ fit?: FigureFit; /** A cover (ADR 0066): no figure, columns or callouts. */ layout?: 'cover'; event?: string; date?: string; presenter?: string; /** ADR 0097: the breadcrumb and progress bar. */ trail?: TrailIn; /** ADR 0099: a question slide's answer. */ answer?: string}
+export interface DeckSlideIn {title?: string; lead?: string; callouts?: {label?: string; text: string}[]; source?: string; notes?: string; figure?: DeckFigure; columns?: DeckColumnIn[]; /** ADR 0096 D1: the columns are the cells of these areas. */ grid?: GridIn; columnScale?: 'each' | 'same'; /** ADR 0060; 'width' when not given. */ fit?: FigureFit; /** A cover (ADR 0066): no figure, columns or callouts. */ layout?: 'cover'; event?: string; date?: string; presenter?: string; /** ADR 0097: the breadcrumb and progress bar. */ trail?: TrailIn; /** ADR 0099: a question slide's answer. */ answer?: string; /** ADR 0111 D6: the page number it shows. */ page?: string}
 export interface PlannedSlide {
   xml: string;
   notes: string;
@@ -80,10 +80,15 @@ export function minTextRun(xml: string): {pt: number; text: string} | null {
   return best;
 }
 
+/** The id of the slide-number field (any GUID; one for every slide, as PowerPoint writes it). */
+const SLIDENUM_FIELD = '{8C3E0F27-5B1D-4A6E-9F42-3D7A1B6C0E95}';
+
 /** A text block as a PowerPoint text box: exact line spacing of the block's pitch, no autofit. */
 function textShape(id: number, b: Extract<Block, {kind: 'text'}>, fonts: Fonts): string {
   const rpr = (l: Run) => `<a:rPr lang="ja-JP" sz="${Math.round(b.size * 75)}" b="${l.bold ? 1 : 0}" kern="0" dirty="0"><a:solidFill><a:srgbClr val="${l.color}"/></a:solidFill><a:latin typeface="${attr(fonts.sans)}"/><a:ea typeface="${attr(fonts.sans)}"/></a:rPr>`;
-  const body = b.lines.map((runs, i) => (i ? `<a:br>${rpr(must(runs[0]))}</a:br>` : '') + runs.map(r => `<a:r>${rpr(r)}<a:t>${escapeXml(r.text)}</a:t></a:r>`).join('')).join('');
+  // the page number (ADR 0111 D6) is a slide-number field, its number drawn as the field's text until PowerPoint updates it
+  const run = (r: Run) => b.field === 'slidenum' ? `<a:fld id="${SLIDENUM_FIELD}" type="slidenum">${rpr(r)}<a:t>${escapeXml(r.text)}</a:t></a:fld>` : `<a:r>${rpr(r)}<a:t>${escapeXml(r.text)}</a:t></a:r>`;
+  const body = b.lines.map((runs, i) => (i ? `<a:br>${rpr(must(runs[0]))}</a:br>` : '') + runs.map(run).join('')).join('');
   const h = b.lines.length * b.pitch + b.inset.y * 2;
   const spPr = `<a:xfrm><a:off x="${emu(b.x)}" y="${emu(b.y)}"/><a:ext cx="${emu(b.width)}" cy="${emu(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln>`;
   // a centred block (a cover, ADR 0066 D6) does not wrap again: a font a little wider than the measured one does not add a line
