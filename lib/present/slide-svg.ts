@@ -33,8 +33,9 @@ function textSvg(b: TextBlock, box: TextBoxFn): string {
     // the baseline splits the pitch as the font's ascent and descent split its height (PowerPoint's exact line spacing does the same)
     const m = box('あ', 'sans', b.size, first.bold ? 700 : 400), base = top + b.pitch * m.ascent / (m.ascent + m.descent);
     // a centred line (a cover, ADR 0066) starts where its measured width leaves it in the middle of the box
-    const lineW = b.align === 'center' ? runs.reduce((sum, r) => sum + box(r.text, 'sans', b.size, r.bold ? 700 : 400).w, 0) : 0;
-    let x = b.x + b.inset.x + (b.align === 'center' ? (b.width - 2 * b.inset.x - lineW) / 2 : 0);
+    // a right-aligned line (the breadcrumb, ADR 0097) ends at the box's right edge
+    const lineW = b.align ? runs.reduce((sum, r) => sum + box(r.text, 'sans', b.size, r.bold ? 700 : 400).w, 0) : 0;
+    let x = b.x + b.inset.x + (b.align === 'center' ? (b.width - 2 * b.inset.x - lineW) / 2 : b.align === 'right' ? b.width - 2 * b.inset.x - lineW : 0);
     return runs.map(r => {
       const weight = r.bold ? 700 : 400;
       const out = `<text x="${n(x)}" y="${n(base)}" font-family="sans-serif" font-size="${b.size}" font-weight="${weight}" fill="#${r.color}">${esc(r.text)}</text>`;

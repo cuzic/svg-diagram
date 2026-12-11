@@ -23,6 +23,156 @@
       ],
       "description": "How the figures take the room the slide leaves: \"fill\" (default) lays each out at the width that draws it largest (up to 1.5 times), so little room is left empty; \"width\" keeps each at its own width (or its column's) and scales it up to 1.25 times."
     },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A name for the section, unique in the deck: a slide's \"section\" names it.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The section's name, such as 「第 4 部 テストで縛る」.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "short": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "description": "A shorter name for the breadcrumb, such as 「第 4 部」 (the title when left out).",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "A name for the section, unique in the deck: a slide's \"section\" names it.",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "description": "The section's name, such as 「第 4 部 テストで縛る」.",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "short": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 30,
+                  "description": "A shorter name for the breadcrumb, such as 「第 4 部」 (the title when left out).",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "sections": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "A name for the section, unique in the deck: a slide's \"section\" names it.",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "The section's name, such as 「第 4 部 テストで縛る」.",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      "short": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 30,
+                        "description": "A shorter name for the breadcrumb, such as 「第 4 部」 (the title when left out).",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A section inside the one above."
+                  },
+                  "minItems": 1,
+                  "maxItems": 200,
+                  "description": "The sections inside this one (up to 3 levels in all)."
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ],
+              "additionalProperties": false,
+              "description": "A section inside the one above."
+            },
+            "minItems": 1,
+            "maxItems": 200,
+            "description": "The sections inside this one (up to 3 levels in all)."
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "additionalProperties": false,
+        "description": "A part of the deck."
+      },
+      "minItems": 1,
+      "maxItems": 200,
+      "description": "The deck's parts and what is inside them (up to 3 levels): each slide names the one it belongs to with \"section\", and the slide shows the way to it (a breadcrumb) at its top right."
+    },
+    "breadcrumb": {
+      "type": "object",
+      "properties": {
+        "show": {
+          "type": "boolean",
+          "description": "false: draw no breadcrumb (the sections are still the deck's). Default true."
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "minItems": 1,
+          "maxItems": 3,
+          "description": "Which levels the breadcrumb shows, 1 being the outermost, such as [1, 2]. Default: every level."
+        },
+        "progress": {
+          "type": "boolean",
+          "description": "true: a thin bar along the top edge of each slide shows how far it is through its outermost section. Default false."
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "description": "How the breadcrumb is drawn."
+    },
     "slides": {
       "type": "array",
       "items": {
@@ -319,6 +469,18 @@
             "description": "Speaker notes. Lines are separated by \"\\n\".",
             "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]*$",
             "patternErrorMessage": "Write text: not blank, and no control character other than a line break or a tab."
+          },
+          "section": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The id of the section this slide is in (one of the deck's \"sections\", at any level). The slides after it are in it too, until one names another.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "breadcrumb": {
+            "type": "boolean",
+            "description": "false: no breadcrumb (and no progress bar) on this slide. A cover never has one."
           }
         },
         "required": [],

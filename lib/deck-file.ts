@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {autoRowIssues, withCalloutObjects, type DeckSlide, type DeckSpec} from './deck-spec-core.ts';
 import {withoutSchemaField, type Json, type SpecIssue} from './spec-kit.ts';
+import {withTrails} from './deck-sections.ts';
 
 export interface LoadedDeck {
   deck: DeckSpec;
@@ -79,6 +80,7 @@ export function readDeckFile(deckFile: string): DeckFileError | {ok: true; loade
 
 
 export function finishDeckFile(loaded: LoadedDeck, found: readonly SpecIssue[]): LoadDeckResult {
+  // each slide's breadcrumb, from the deck's sections (ADR 0097): what pptx-deck, serve and site draw
   // ADR 0096 D1: a .ts figure in a cell was checked as a text, so an "auto" row that holds it alone is said here
   const said = new Set(found.map(x => `${x.path}\n${x.message}`));
   const slides: unknown[] = Array.isArray(loaded.deck?.slides) ? loaded.deck.slides : [];
@@ -88,5 +90,5 @@ export function finishDeckFile(loaded: LoadedDeck, found: readonly SpecIssue[]):
     return autoRowIssues(s as Json, i, k => (cells[k] as Json | null)?.['figure'] !== undefined || loaded.sources.has(figureKey(i, k)));
   });
   const issues = [...found, ...more.filter(x => !said.has(`${x.path}\n${x.message}`))];
-  return issues.length ? {ok: false, errors: issues.map(x => `${x.path || '(deck)'}: ${x.message}`)} : {ok: true, loaded};
+  return issues.length ? {ok: false, errors: issues.map(x => `${x.path || '(deck)'}: ${x.message}`)} : {ok: true, loaded: {...loaded, deck: withTrails(loaded.deck)}};
 }
