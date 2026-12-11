@@ -36,11 +36,11 @@ const conn = (laidOut: Awaited<ReturnType<typeof checkDiagram>>['laidOut'], from
 const textOf = (b: LaidOutBpmn) => b.texts.map(t => ({text: t.text, x: t.x, y: t.y, anchor: t.anchor}));
 
 // ---- D1: the keys, the id, the flows
-test('D1: an event / gateway takes id, lane, kind, title, col, row, tone, reveal, until only', () => {
+test('D1: an event / gateway takes id, lane, kind, title, col, row, tone, reveal, until, by only', () => {
   const ok = (extra: object) => () => swimlane(LANES, [{id: 'g', lane: 'cust', kind: 'xor', ...extra} as SwimlaneStep]);
   assert.doesNotThrow(ok({title: 'T', col: 2, row: 0, tone: 'accent', reveal: 1, until: 3}));
   for (const [key, value] of [['body', 'b'], ['span', 2], ['icon', 'monitor'], ['tag', 'x'], ['note', 'n'], ['size', 12], ['padX', 4], ['dashed', true], ['stamp', 's']] as const) {
-    assert.throws(ok({[key]: value}), new RegExp(`step "g" is a xor event/gateway; it takes id, lane, kind, title, col, row, tone, reveal, until only \\(not ${key}\\)`), key);
+    assert.throws(ok({[key]: value}), new RegExp(`step "g" is a xor event/gateway; it takes id, lane, kind, title, col, row, tone, reveal, until, by only \\(not ${key}\\)`), key);
   }
   assert.throws(() => swimlane(LANES, [{lane: 'cust', kind: 'start'} as SwimlaneStep]), /step "" needs an id \(a start event\/gateway\)/);
   assert.throws(ok({title: ['T', em.accent('U')]}), /title must be a plain string on an event\/gateway/);
