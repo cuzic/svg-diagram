@@ -12824,7 +12824,7 @@
           },
           "minItems": 0,
           "maxItems": 5,
-          "description": "Approval chips (\"a person checks here\", ADR 0096 D4): a gate icon and one short line on the arrow after a step. Every gap of the row widens to the widest chip."
+          "description": "Approval chips (\"a person checks here\", ADR 0096 D4): a gate icon and one short line on the arrow after a step. Only the gap with a chip widens to fit it; the other gaps keep theirs."
         },
         "iconPosition": {
           "type": "string",

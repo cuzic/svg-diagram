@@ -15,7 +15,7 @@ export function defineStepsPart<Result>(builder: (items: never, opts: never) => 
       numbered: {type: 'boolean', description: 'true: number the steps 1, 2, 3.'},
       highlight: count('The step to emphasise, from 1.', 6),
       highlightTone: oneOf('danger', 'accent'),
-      approvals: {...list(object({after: count('The step the arrow leaves, from 1: the chip sits on the arrow to the next step.', 5), ...approvalProps()}, ['after', 'label']), 5), description: 'Approval chips ("a person checks here", ADR 0096 D4): a gate icon and one short line on the arrow after a step. Every gap of the row widens to the widest chip.'},
+      approvals: {...list(object({after: count('The step the arrow leaves, from 1: the chip sits on the arrow to the next step.', 5), ...approvalProps()}, ['after', 'label']), 5), description: 'Approval chips ("a person checks here", ADR 0096 D4): a gate icon and one short line on the arrow after a step. Only the gap with a chip widens to fit it; the other gaps keep theirs.'},
       iconPosition: {...oneOf('auto', 'left', 'top'), description: "Where the items' icons go: 'left' of the text, 'top' (above the title), or 'auto' (default): above the titles when beside the icons a title would break into 1 or 2 characters a line."},
       loopBack: list(object({from: count('The later step the arrow leaves, from 1.', 6), to: count('The earlier step it returns to, from 1.', 6), label: text('The text on the arrow.', 20), line: LINE}, ['from', 'to']), 3),
     }, ['type', 'items']),
