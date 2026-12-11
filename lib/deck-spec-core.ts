@@ -90,7 +90,7 @@ const slideShape = (figure: JsonSchema): JsonSchema => object({
     text: text('Short text for the cell: lines separated by "\\n"; a line starting with ・ or "- " is a bullet. Write either figure or text.', 600),
   }, ['area'], 'One cell: the area it fills, and a figure or short text.'), MAX_CELLS, 1), description: `With areas: one entry per area name, in the order they are read out (at most ${MAX_CELLS} cells, at most ${MAX_FIGURE_CELLS} of them figures).`},
   columnScale: {...oneOf('each', 'same'), description: '"each" (default): each column\'s (or cell\'s) figure as large as it fits; "same": every figure at one scale (to compare a before and an after). Not on a cover.'},
-  fit: {...oneOf('fill', 'width'), description: 'How the figures take the room the slide leaves: "fill" (default) lays each out at the width that draws it largest (up to 1.5 times), so little room is left empty; "width" keeps each at its own width (or its column\'s) and scales it up to 1.25 times. Not on a cover.'},
+  fit: {...oneOf('fill', 'width'), description: 'How the figures take the room the slide leaves: "fill" (default) lays out each figure that gives no width of its own at the width that draws it largest (up to 1.5 times), so little room is left empty; "width" keeps each at its own width (or its column\'s) and scales it up to 1.25 times. Not on a cover.'},
   callouts: {...list({oneOf: [
     object({
       label: text('Plain words before the emphasised text, such as 「足す一文：」.', CALLOUT_LABEL_MAX),
@@ -106,7 +106,7 @@ const slideShape = (figure: JsonSchema): JsonSchema => object({
 
 export const deckSchemaFor = (figure: JsonSchema): JsonSchema => object({
   title: text('The file\'s title (the presentation\'s properties).', 200),
-  fit: {...oneOf('fill', 'width'), description: 'How the figures take the room the slide leaves: "fill" (default) lays each out at the width that draws it largest (up to 1.5 times), so little room is left empty; "width" keeps each at its own width (or its column\'s) and scales it up to 1.25 times.'},
+  fit: {...oneOf('fill', 'width'), description: 'How the figures take the room the slide leaves: "fill" (default) lays out each figure that gives no width of its own at the width that draws it largest (up to 1.5 times), so little room is left empty; "width" keeps each at its own width (or its column\'s) and scales it up to 1.25 times.'},
   ...deckSectionFields(),
   slides: list(slideShape(figure), MAX_SLIDES, 1),
 }, ['slides'], 'A PowerPoint deck of 16:9 slides. A cover is a slide with "layout": "cover".');
