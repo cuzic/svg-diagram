@@ -9,6 +9,9 @@ export interface BarDatum extends RevealOpts {
   value?: number;
   /** A floating bar from `lo` up to `hi` (a minimum and a maximum, a confidence interval): `range: [lo, hi]` with 0 <= lo < hi. Its value text reads `lo〜hi`. Not with `stack`, `cumulative`, `hideZero` or `replaces`. Exactly one of `value` and `range`. */
   range?: readonly [lo: number, hi: number];
+  /** Repeated measurements of the same thing (ADR 0104): 2 to 20 values, 0 or more. The bar stands at `value`, else at their median; a line
+   *  from the least to the greatest crosses it, with a dot per run in the order given. Not with `range`, `stack`, `cumulative`, `replaces` or `reveal`. */
+  runs?: readonly number[];
   /** a: accent (blue), b: dark text colour, c: muted. */
   series?: BarSeries;
   /** The bar's colour by tone (accent / danger / muted); `danger` is the red. Not together with `series`. */
