@@ -412,7 +412,7 @@ try {
         measure: ({text, size}) => ({w: [...text].length * size * 0.6, h: size}),
         fontBox: size => ({ascent: size, descent: 0}),
       });
-    `, include: 'emit-image.js', budget: {esbuild: 70000, Vite: 92500}, bands: ['image.js'],
+    `, include: 'emit-image.js', budget: {esbuild: 80600, Vite: 106228}, bands: ['image.js'], // 画面写真の注記（PR #583）、オーナー承認 2026-12-11: esbuild 70000 -> 80600 (measured 80300); Vite 92500 -> 106228 (measured 105928)
       exclude: [...legacy, 'brand-palette.js', 'image-file.js', 'html-native.js', 'html-overlay.js', 'html-box-band.js', 'html-table.js'], draw: true},
     {name: 'Selective HTML grid', source: `
       import {renderBandsHtml} from 'svg-diagram/html/selective';
@@ -507,7 +507,7 @@ try {
         measure: ({text, size}) => ({w: [...text].length * size * 0.6, h: size}),
         rasterize: () => Uint8Array.from(atob(png), char => char.charCodeAt(0)),
       });
-    `, include: 'emit-image.js', budget: {esbuild: 111018, Vite: 132542}, bands: ['image.js'], // (measured 108868/129815, ADR 0088 U4); esbuild 108928 -> 109056 (measured 109046, ADR 0088 U9 + U4/U8 merged); Vite 129856 -> 130112 (measured 130074, ADR 0088 U9 + U4/U8 merged); ADR 0091 A1、オーナー承認 2026-12-10: esbuild 109568 -> 111018 (measured 110718); Vite 130560 -> 132542 (measured 132242)
+    `, include: 'emit-image.js', budget: {esbuild: 135675, Vite: 165240}, bands: ['image.js'], // 画面写真の注記（PR #583）、オーナー承認 2026-12-11: esbuild 111018 -> 135675 (measured 135375); Vite 132542 -> 165240 (measured 164940); (measured 108868/129815, ADR 0088 U4); esbuild 108928 -> 109056 (measured 109046, ADR 0088 U9 + U4/U8 merged); Vite 129856 -> 130112 (measured 130074, ADR 0088 U9 + U4/U8 merged); ADR 0091 A1、オーナー承認 2026-12-10: esbuild 109568 -> 111018 (measured 110718); Vite 130560 -> 132542 (measured 132242)
       exclude: [...legacy, 'brand-palette.js', 'image-file.js', 'pptx/bands.js', 'pptx/image-band.js', 'pptx/box-band.js', 'pptx/table-band.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js'], draw: true},
     {name: 'Selective PPTX Caption', source: `
       import {renderBandsPptx} from 'svg-diagram/pptx';
@@ -757,7 +757,7 @@ try {
       export const draw = () => renderSpecEdge({version: 1, title: 'Plan', parts: [
         {type: 'table', columns: [{label: 'Review'}], rows: [['Done']]},
       ]}, engine, {parts: [tablePart]});
-    `, include: 'spec-selective-edge.js', budget: {esbuild: 126357, Vite: 161106}, bands: ['table.js'], // 122040 -> 122100 esbuild (measured 122057): the shared rule catalog grows (ADR 0086's bpmn-deprecated); 122100 -> 123100 (measured 123047): text-narrow-wrap (narrow-wrap-findings.ts) joins the spec findings; (measured 123163, ADR 0088 U2); (measured 123426/157401, ADR 0088 U4); esbuild 123456 -> 123648 (measured 123622, ADR 0088 U9 + U4/U8 merged); Vite 157440 -> 157696 (measured 157683, ADR 0088 U9 + U4/U8 merged); esbuild 123648 -> 124544 (measured 124531), Vite 157696 -> 158912 (measured 158889): check both color schemes after rendering auto specs (ADR 0023 D4, PR #539 M1, owner-approved 2026-12-03); ADR 0091 A1、オーナー承認 2026-12-10: esbuild 124544 -> 126357 (measured 126057); Vite 158912 -> 161106 (measured 160806)
+    `, include: 'spec-selective-edge.js', budget: {esbuild: 126956, Vite: 162017}, bands: ['table.js'], // 画面写真の注記（PR #583）、オーナー承認 2026-12-11: esbuild 126357 -> 126956 (measured 126656); Vite 161106 -> 162017 (measured 161717); 122040 -> 122100 esbuild (measured 122057): the shared rule catalog grows (ADR 0086's bpmn-deprecated); 122100 -> 123100 (measured 123047): text-narrow-wrap (narrow-wrap-findings.ts) joins the spec findings; (measured 123163, ADR 0088 U2); (measured 123426/157401, ADR 0088 U4); esbuild 123456 -> 123648 (measured 123622, ADR 0088 U9 + U4/U8 merged); Vite 157440 -> 157696 (measured 157683, ADR 0088 U9 + U4/U8 merged); esbuild 123648 -> 124544 (measured 124531), Vite 157696 -> 158912 (measured 158889): check both color schemes after rendering auto specs (ADR 0023 D4, PR #539 M1, owner-approved 2026-12-03); ADR 0091 A1、オーナー承認 2026-12-10: esbuild 124544 -> 126357 (measured 126057); Vite 158912 -> 161106 (measured 160806)
       exclude: [...legacy, 'lib/spec.js', 'spec-edge.js', 'dsl-pure.js', 'bands/gantt.js', 'bands/box.js'], draw: true},
     {name: 'Selected table spec', source: `
       import {renderSpec} from 'svg-diagram/spec/selective';
@@ -922,7 +922,8 @@ try {
       ], {connectors: connectDefinition, measure: ({text, size}) => ({w: [...text].length * size * 0.6, h: size})});
     `, include: 'bands/row.js', budget: {esbuild: 131298, Vite: 168141}, bands: ['box.js', 'connect.js', 'row.js'], exclude: [...legacy, 'dsl/row.js', 'dsl/group.js', 'dsl/container-children.js', 'loop-back.js', 'layout-grid.js', 'gantt.js'], draw: true}, // limits raised (measured 129360/165522, ADR 0088 U5, owner OK 2026-12-01); ADR 0091 A1、オーナー承認 2026-12-10: esbuild 129536 -> 131298 (measured 130998); Vite 165888 -> 168141 (measured 167841)
     {name: 'Image', source: composedSource(['image'], "image('data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', {alt: 'Picture', width: 240, labels: [{text: 'Review', at: [0.3, 0.5]}]})"),
-      include: 'bands/image.js', budget: {esbuild: 68000, Vite: 91000}, exclude: [...legacy, 'verify-bars.js', 'dsl/io.js', 'image-file.js', 'charts.js', 'layout-connect.js'], draw: true},
+      include: 'bands/image.js', budget: {esbuild: 79132, Vite: 104720}, // 画面写真の注記（PR #583）、オーナー承認 2026-12-11: esbuild 68000 -> 79132 (measured 78832); Vite 91000 -> 104720 (measured 104420)
+      exclude: [...legacy, 'verify-bars.js', 'dsl/io.js', 'image-file.js', 'charts.js', 'layout-connect.js'], draw: true},
     {name: 'Spacer', source: composedSource(['spacer'], 'spacer(24)'),
       include: 'bands/spacer.js', budget: {esbuild: 40756, Vite: 53897}, bands: ['spacer.js'], // (measured 38777/51444, ADR 0088 U4); esbuild 38784 -> 38976 (measured 38952, ADR 0088 U9 + U4/U8 merged); Vite 51456 -> 51712 (measured 51705, ADR 0088 U9 + U4/U8 merged); ADR 0091 A1、オーナー承認 2026-12-10: esbuild 38976 -> 40756 (measured 40456); Vite 51712 -> 53897 (measured 53597)
       exclude: [...legacy, 'dsl/containers.js', 'dsl/row.js', 'dsl/grid.js', 'dsl/areas.js', 'bands/caption.js', 'bands/box.js', 'layout-box-like.js', 'emit-boxes.js', 'layout-connect.js'], draw: true},
@@ -1558,7 +1559,8 @@ try {
     // 121152 -> 121280 (measured 121271): ADR 0088 U9 + U4/U8 merged
     // 121280 -> 122176 (measured 122130): check both color schemes after rendering auto specs (ADR 0023 D4, PR #539 M1, owner-approved 2026-12-03)
     // esbuild 122176 -> 123966 (measured 123666, ADR 0091 A1、オーナー承認 2026-12-10).
-    const budget = bundler === 'esbuild' ? 123966 : 122176;
+    // esbuild 123966 -> 124565 (measured 124265, 画面写真の注記（PR #583）、オーナー承認 2026-12-11).
+    const budget = bundler === 'esbuild' ? 124565 : 122176;
     assert.ok(bytes <= budget, `${label}: ${bytes} bytes exceeds ${budget}`);
     console.log(`${label}: ${bytes} bytes`);
   }
@@ -1580,7 +1582,8 @@ try {
     assert.equal(result.verdict.ok, true);
     recordBandModules(bundler, files);
     const bytes = Buffer.byteLength(code);
-    assert.ok(bytes <= 70000, `${label}: ${bytes} bytes exceeds 70000`);
+    // 70000 -> 85728 (measured esbuild 85428 / Vite 84476, 画面写真の注記（PR #583）、オーナー承認 2026-12-11)
+    assert.ok(bytes <= 85728, `${label}: ${bytes} bytes exceeds 85728`);
     console.log(`${label}: ${bytes} bytes`);
   }
 
