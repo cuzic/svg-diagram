@@ -28,6 +28,9 @@ function validate(s: JsonSchema, v: unknown, at: string, out: SpecIssue[]): void
       if (typeof v !== 'number' || !Number.isFinite(v)) { out.push({path: at, message: `must be a number (got ${describe(v)})`}); return; }
       if ((s.minimum !== undefined && v < s.minimum) || (s.maximum !== undefined && v > s.maximum)) out.push({path: at, message: `must be between ${s.minimum} and ${s.maximum} (got ${v})`});
       return;
+    case 'null':
+      if (v !== null) out.push({path: at, message: `must be null (got ${describe(v)})`});
+      return;
     case 'boolean':
       if (typeof v !== 'boolean') out.push({path: at, message: `must be true or false (got ${describe(v)})`});
       return;
@@ -55,12 +58,12 @@ function validate(s: JsonSchema, v: unknown, at: string, out: SpecIssue[]): void
 function validateOneOf(branches: readonly JsonSchema[], v: unknown, at: string, out: SpecIssue[]): void {
   // a choice between kinds of value (a text or a list, a list or an object): the kind of the value says which
   const isObject = typeof v === 'object' && v !== null && !Array.isArray(v);
-  const kindOf = (b: JsonSchema): boolean => b.type === 'array' ? Array.isArray(v) : b.type === 'integer' || b.type === 'number' ? typeof v === 'number' : b.type !== 'object' && b.type !== undefined && typeof v === b.type;
+  const kindOf = (b: JsonSchema): boolean => b.type === 'null' ? v === null : b.type === 'array' ? Array.isArray(v) : b.type === 'integer' || b.type === 'number' ? typeof v === 'number' : b.type !== 'object' && b.type !== undefined && typeof v === b.type;
   const objects = branches.filter(b => b.type === 'object');
   if (!isObject || objects.length === 0) {
     const hit = branches.find(kindOf);
     if (hit) validate(hit, v, at, out);
-    else out.push({path: at, message: `must be ${[...new Set(branches.map(b => b.type === 'object' ? 'an object' : `a ${b.type}`))].join(' or ')} (got ${describe(v)})`});
+    else out.push({path: at, message: `must be ${[...new Set(branches.map(b => b.type === 'null' ? 'null' : b.type === 'object' ? 'an object' : `a ${b.type}`))].join(' or ')} (got ${describe(v)})`});
     return;
   }
   const o = v as Json;

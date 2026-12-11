@@ -262,7 +262,7 @@
               "A burnup chart: the work done by the end of each day climbing towards the scope, which can be one number or grow day by day. Days count from 0 (the start); give done values only for the days reached so far.",
               "A Mekko (Marimekko) chart: the width of a column is its total and the height of a part its share, so each area is its share of the whole, such as market size by segment and the share of each company in it.",
               "A butterfly chart: two groups compared row by row, bars running left and right from a shared middle column of labels, such as men and women by age or us and a competitor by criterion.",
-              "A combination chart: bars and lines over the same categories, the bars on the left axis and the lines on a right axis of their own, such as sales (bars) and profit margin in % (line). At most 3 bar and 3 line series.",
+              "A combination chart: bars, lines and filled areas over the same categories, with up to 3 series of each type. A series can use either value axis.",
               "A histogram (QC): the raw measurements are sorted into classes of a round width and drawn as touching bars. Give the specification limits (lsl, usl) to draw them and turn the classes outside red; the mean is drawn by default, the normal curve with normal: true.",
               "A scatter diagram (QC): one point per pair of values, to see whether two things move together. Points with a group get a colour and a shape per group (at most 4 groups). regression: true draws the least-squares line and writes the correlation coefficient r.",
               "A control chart (QC): the values in time order, the centre line and the 3-sigma limits worked out from the data; points outside the limits and runs of 7 are marked red. chart: x / mr / c take values; xbar / r take subgroups (2-10 measurements each); p / np / u take samples ({n inspected, d defective or defects}).",
@@ -3270,7 +3270,7 @@
           },
           {
             "label": "combo",
-            "description": "A combination chart: bars and lines over the same categories, the bars on the left axis and the lines on a right axis of their own, such as sales (bars) and profit margin in % (line). At most 3 bar and 3 line series.",
+            "description": "A combination chart: bars, lines and filled areas over the same categories, with up to 3 series of each type. A series can use either value axis.",
             "body": {
               "type": "combo",
               "categories": [
@@ -7948,10 +7948,17 @@
               "values": {
                 "type": "array",
                 "items": {
-                  "type": "number",
-                  "minimum": -1000000000000,
-                  "maximum": 1000000000000,
-                  "description": "One value per category."
+                  "oneOf": [
+                    {
+                      "type": "number",
+                      "minimum": -1000000000000,
+                      "maximum": 1000000000000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "One value per category (null is a gap)."
                 },
                 "minItems": 2,
                 "maxItems": 24
@@ -8029,6 +8036,20 @@
         "markers": {
           "type": "boolean",
           "description": "false: no marker at every point (only the ends)."
+        },
+        "stack": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string",
+              "enum": [
+                "percent"
+              ]
+            }
+          ],
+          "description": "true: cumulative lines (a null adds 0). percent: cumulative shares on a 0–100 scale. yMin/yMax bound the stacked values."
         }
       },
       "required": [
@@ -13550,19 +13571,27 @@
                 "type": "string",
                 "enum": [
                   "bar",
-                  "line"
+                  "line",
+                  "area"
                 ]
               },
               "values": {
                 "type": "array",
                 "items": {
-                  "type": "number",
-                  "minimum": -1000000000000,
-                  "maximum": 1000000000000
+                  "oneOf": [
+                    {
+                      "type": "number",
+                      "minimum": -1000000000000,
+                      "maximum": 1000000000000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "minItems": 2,
                 "maxItems": 16,
-                "description": "One per category."
+                "description": "One per category (null is a gap)."
               },
               "axis": {
                 "type": "string",
@@ -13570,7 +13599,7 @@
                   "left",
                   "right"
                 ],
-                "description": "A line only: the axis it reads on (default right)."
+                "description": "Defaults to left, except lines default to right when there are bars on the left."
               },
               "tone": {
                 "type": "string",
@@ -13590,7 +13619,7 @@
             "additionalProperties": false
           },
           "minItems": 1,
-          "maxItems": 6
+          "maxItems": 9
         },
         "y": {
           "type": "object",
@@ -13624,7 +13653,7 @@
           },
           "required": [],
           "additionalProperties": false,
-          "description": "The left axis (the bars)."
+          "description": "The left axis."
         },
         "y2": {
           "type": "object",
@@ -13658,7 +13687,7 @@
           },
           "required": [],
           "additionalProperties": false,
-          "description": "The right axis (the lines)."
+          "description": "The right axis."
         },
         "values": {
           "type": "boolean",
@@ -13666,7 +13695,11 @@
         },
         "stack": {
           "type": "boolean",
-          "description": "true: stack the bar series in one column per category (values >= 0)."
+          "description": "true: stack the bars per category and axis (values >= 0)."
+        },
+        "stackAreas": {
+          "type": "boolean",
+          "description": "true: stack the filled areas per axis (values >= 0)."
         }
       },
       "required": [
@@ -13675,7 +13708,7 @@
         "series"
       ],
       "additionalProperties": false,
-      "description": "A combination chart: bars and lines over the same categories, the bars on the left axis and the lines on a right axis of their own, such as sales (bars) and profit margin in % (line). At most 3 bar and 3 line series."
+      "description": "A combination chart: bars, lines and filled areas over the same categories, with up to 3 series of each type. A series can use either value axis."
     },
     "part.histogram": {
       "type": "object",

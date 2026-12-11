@@ -9,7 +9,7 @@
 | ウォーターフォール | `waterfall(steps, {unit})` | `{label, value}`（先頭が開始、あとは ± の差）、`{label, kind: 'subtotal'｜'total'}`（累計）。符号つきの値・コネクタは自動。`dir: 'h'` は横向き |
 | レーダー | `radar(axes, series, {max, values})` | 3〜12 軸、1〜4 系列 `{label, values}`。線の種類と印の形で見分ける |
 | ヒートマップ / コホート表 | `heatmap(rows, cols, values, {unit, corner})` | 数字の表。`null` は空欄。濃淡は段階で、凡例つき |
-| 折れ線・戦略キャンバス・バーンダウン | `lines(series, {x, y, target, annotate})` / `strategyCanvas(factors, series)` / `burndown({total, days, actual})` / `burnup({scope, days, done})` | 系列名は線の右端。`ideal: true` が計画線 |
+| 折れ線・戦略キャンバス・バーンダウン | `lines(series, {x, y, target, annotate})` / `strategyCanvas(factors, series)` / `burndown({total, days, actual})` / `burnup({scope, days, done})` | 系列名は線の右端。`ideal: true` が計画線。`stack: true` で積み上げ、`stack: 'percent'` で100%積み上げ |
 | 積み上げ・100%・マリメッコ | `stackedBars(columns, {percent})` / `mekko(columns)` | `{label, parts: [{label, value}]}`。マリメッコは幅が合計、高さが構成比 |
 | ツリーマップ | `treemap(tree)` | 葉 `{label, value}`、グループ `{label, children}` |
 | サンキー | `sankey(nodes, links)` | ノード（文字列か `{id, label}`）と `{from, to, value}`。層・並び・太さは自動。`values: false` でノードとリボンの数字を出さない（形だけ見せる）（リボンの数字も止まる。値は図に題名があるとき `<desc>` に入る。題名がないと警告） |
@@ -23,7 +23,7 @@
 | 箱ひげ・バイオリン・ストリップ・スウォーム・ポイント・誤差つき棒 | `boxplot` / `violinplot` / `stripplot` / `swarmplot` / `pointplot` / `barplot(groups, {label, dir})` / `catplot(groups, {kind: [..]})` | **生の値**を渡す（`{東京: [..], 大阪: [..]}`）。四分位・密度・95% 信頼区間は自動。`hues: [{name, values}]` で第二のカテゴリ、`kind: ['box', 'strip']` で重ねる |
 | バブル | `bubble(points, {x, y, sizeTitle, sizeUnit})` | `{label, x, y, size}`。円の**面積**が `size`。`x.line` / `y.line` は境目の破線。軸は円がはみ出さないよう自動で広がる |
 | バタフライ | `butterfly(rows, {leftLabel, rightLabel, unit})` | `{label, left, right}`。中央の名前をはさんで左右に同じ目盛りの棒 |
-| コンボ（棒 + 折れ線） | `combo(categories, series, {y, y2})` | `{label, type: 'bar'｜'line', values}`。折れ線は既定で右軸（`y2`）。`null` は欠測 |
+| 複合グラフ（縦棒・折れ線・面） | `combo(categories, series, {y, y2, stack, stackAreas})` | `{label, type: 'bar'｜'line'｜'area', axis: 'left'｜'right', values}`。棒と面は既定で左軸、左軸に棒がある場合の折れ線は既定で右軸。`null` は欠測 |
 | 比較表（○△× と理由） | `compare(rows, cols, cells, {corner})` | セルは `[マーク, 理由]`（マークは ◎ ○ △ × か best / ok / mid / ng）、`null` は未評価。マークはセル左の中央に置き、理由との間を破線で区切る。印のいらないセルは `['-', 理由]`（理由だけを幅いっぱいに書く）。推奨の列は `highlight: [列名]`（枠と塗り、`highlightLabel` の札つき。札は `推奨` が既定で 6 字まで） |
 | ハーベイボール | `harvey(rows, cols, values, {highlight})` | 値は 0〜4（四分円の数）、`null` は未評価。`[3, '理由']` で理由を併記できる。扇の形で示す |
 

@@ -5,6 +5,7 @@ import {layoutCombo, comboTexts} from '../charts-combo.ts';
 import type {ComboOpts, ComboSeries, ComboSpec} from '../charts-combo.ts';
 import type {ChartBand, LaidOutChart} from '../charts.ts';
 import {combo as build} from '../dsl/combo.ts';
+import {overlappingFigureRects} from '../verify-rects.ts';
 import {describeChart, chartIds, layoutSelectiveChart, measureChart, verifyChart} from '../selective-chart.ts';
 
 const definition = {
@@ -17,7 +18,8 @@ const definition = {
   measure: (data, env) => measureChart(data, env, comboTexts(data.spec as ComboSpec)),
   layout: (data, env) => layoutSelectiveChart(data, env, geom => layoutCombo(data.spec as ComboSpec, geom)),
   emit: emitSpotlightChart,
-  verify: verifyChart,
+  // the bounds of a combo's series (an area under a line, bars on two axes) cross: they still stand in the way of an outside connector
+  verify: {...verifyChart, rects: overlappingFigureRects},
 } satisfies BandDef<ChartBand, LaidOutChart>;
 
 export function combo<const S extends readonly ComboSeries[], const Id extends string = never>(

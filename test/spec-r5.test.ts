@@ -36,6 +36,12 @@ test('harvey, mekko, butterfly and combo specs draw the same SVG as the DSL', as
   await same({type: 'butterfly', leftLabel: '男性', rightLabel: '女性', rows, unit: '人', sort: 'left'}, butterfly(rows, {leftLabel: '男性', rightLabel: '女性', unit: '人', sort: 'left'}));
   const series = [{label: '売上', type: 'bar', values: [1, 2, 3]}, {label: '率', type: 'line', values: [5, 6, 4]}] as const;
   await same({type: 'combo', categories: ['a', 'b', 'c'], series, y: {unit: '億円'}, y2: {unit: '%', min: 0}}, combo(['a', 'b', 'c'], series, {y: {unit: '億円'}, y2: {unit: '%', min: 0}}));
+  const mixed = [
+    {label: '国内', type: 'area', values: [20, 30, 40]},
+    {label: '海外', type: 'area', values: [10, null, 15]},
+    {label: '件数', type: 'bar', axis: 'right', values: [2, 4, 5]},
+  ] as const;
+  await same({type: 'combo', categories: ['a', 'b', 'c'], series: mixed, stackAreas: true}, combo(['a', 'b', 'c'], mixed, {stackAreas: true}));
 });
 
 test('burndown and burnup specs draw the same SVG as the DSL, and English names the lines', async () => {
@@ -79,8 +85,15 @@ test('R5 mistakes are reported at their place', () => {
   assert.deepEqual(s({type: 'butterfly', leftLabel: 'L', rightLabel: 'R', rows: [{label: 'a', left: 0, right: 0}, {label: 'a', left: 0, right: 0}]}), ['parts[0].rows[1].label', 'parts[0].rows']);
   const cb = (series: object[], extra: object = {}) => s({type: 'combo', categories: ['a', 'b'], series, ...extra});
   assert.deepEqual(cb([{label: 'x', type: 'bar', values: [1]}]), ['parts[0].series[0].values']);
-  assert.deepEqual(cb([{label: 'x', type: 'bar', values: [1, 2], axis: 'right'}]), ['parts[0].series[0].axis']);
-  assert.deepEqual(cb([{label: 'x', type: 'bar', values: [1, -2]}], {stack: true}), ['parts[0].series[0].values']);
+  assert.deepEqual(cb([{label: 'x', type: 'bar', values: [1, 2], axis: 'right'}]), ['parts[0]']);
+  assert.deepEqual(cb([{label: 'x', type: 'bar', values: [1, -2]}, {label: 'y', type: 'bar', values: [1, 2]}], {stack: true}), ['parts[0].series[0].values']);
   assert.deepEqual(cb([1, 2, 3, 4].map(i => ({label: `s${i}`, type: 'line', values: [1, 2]}))), ['parts[0].series']);
   assert.deepEqual(cb([{label: 'x', type: 'line', values: [1, 2]}], {y2: {min: 5, max: 5}}), ['parts[0].y2.max']);
+  assert.deepEqual(cb([{label: 'x', type: 'area', values: [1, -2]}, {label: 'y', type: 'area', values: [1, 2]}], {stackAreas: true}), ['parts[0].series[0].values']);
+  assert.deepEqual(cb([{label: 'x', type: 'area', values: [1, 2]}, {label: 'y', type: 'area', axis: 'right', values: [1, 2]}], {stackAreas: true}), ['parts[0].stackAreas']);
+  assert.deepEqual(cb([{label: 'x', type: 'bar', values: [1, 2]}, {label: 'y', type: 'bar', axis: 'right', values: [1, 2]}], {stack: true}), ['parts[0].stack']);
+  assert.deepEqual(cb([1, 2, 3, 4].map(i => ({label: `s${i}`, type: 'area', values: [1, 2]}))), ['parts[0].series']);
+  assert.deepEqual(cb([{label: 'x', type: 'bar', values: [1, null]}]), []);
+  const bad = validateSpec(spec({type: 'combo', categories: ['a', 'b'], series: [{label: 'x', type: 'bar', values: [1, 'two']}]}));
+  assert.deepEqual(bad.map(i => [i.path, i.message]), [['parts[0].series[0].values[1]', 'must be a number or null (got "two")']]);
 });

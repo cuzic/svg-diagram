@@ -25,6 +25,9 @@ test('lines draw the same SVG as the DSL', async () => {
   const series = [{label: '実績', values: [3, -1, 4], smooth: true}, {label: '計画', values: [2, 2, 2], ideal: true}];
   assert.equal(await svgOf(specToDiagram(spec({type: 'lines', categories, series, xLabel: '月', yLabel: '利益', yMin: -5, yMax: 5, target: {at: 3, label: '目標'}, markers: false}))),
     await svgOf(dsl(lines(series as never, {x: {categories, label: '月'}, y: {label: '利益', min: -5, max: 5}, target: {at: 3, label: '目標'}, markers: false}))));
+  const shares = [{label: '国内', values: [3, null, 4]}, {label: '海外', values: [2, 2, 2]}];
+  assert.equal(await svgOf(specToDiagram(spec({type: 'lines', categories, series: shares, stack: 'percent'}))),
+    await svgOf(dsl(lines(shares, {x: {categories}, stack: 'percent'}))));
 });
 
 test('stacked bars draw the same SVG as the DSL, by value and by percent', async () => {
@@ -51,6 +54,10 @@ test('in English, a Pareto chart folds the rest into Other', async () => {
 });
 
 test('chart mistakes are reported at their place', () => {
+  const shares = {type: 'lines', categories: ['a', 'b'], series: [{label: 'x', values: [1, 3]}, {label: 'y', values: [1, null]}]};
+  assert.deepEqual(pathsOf(spec({...shares, stack: 'percent', yMax: 80})), ['parts[0].series[1].values[0]', 'parts[0].series[0].values[1]']);
+  assert.deepEqual(pathsOf(spec({...shares, stack: true, yMax: 3})), []);
+  assert.deepEqual(pathsOf(spec({...shares, stack: true, yMax: 2})), ['parts[0].series[0].values[1]']);
   assert.deepEqual(pathsOf(spec({type: 'bars', data: [{label: 'a', value: 1}, {label: 'a', value: 2}], lines: [{at: 1}]})), ['parts[0].data[1].label']);
   assert.deepEqual(pathsOf(spec({type: 'bars', dir: 'h', data: [{label: 'a', value: 1}], lines: [{at: 5}]})), ['parts[0].lines[0].at']);
   assert.deepEqual(pathsOf(spec({type: 'bars', dir: 'v', data: [{label: 'a', value: 1}], lines: [{at: 5}]})), ['parts[0].lines[0].at']);
