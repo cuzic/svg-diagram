@@ -295,7 +295,7 @@ const legacyDiagramFindings: CoreFindings = (diagram, _stage, definitionOf) => {
 function legacyDiagramAcceptHint(rule: string): string | undefined {
   if (rule === 'gray-tone-collision' || rule === 'legend-missing' || rule === 'legend-incomplete' || rule === 'concentric-label-crossing'
     || rule === 'stat-no-source' || rule === 'stat-tone-unused' || rule === 'term-variant' || rule === 'term-avoid'
-    || rule === 'cjk-line-long' || rule === 'text-mid-word-break' || rule === 'text-narrow-wrap'
+    || rule === 'cjk-line-long' || rule === 'text-mid-word-break' || rule === 'text-narrow-wrap' || rule === 'steps-icon-dropped'
     || /^(?:a11y-|toc-|fta-|isisnot-|whywhy-|bowtie-|layout-|edge-)/.test(rule)) return findingAcceptanceHint(rule);
   return documentAcceptHint(rule);
 }
