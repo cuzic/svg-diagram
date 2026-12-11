@@ -8,7 +8,7 @@ import {assertTextRole, revealOf, scopeOpt, withAnchors, withHandle} from './sha
 
 /** The overlay options of bars(): reference lines, the cumulative line, the curve and the edge labels. */
 /** The middle of the values: the middle one, or the mean of the middle two. */
-export function median(values: readonly number[]): number {
+function median(values: readonly number[]): number {
   const v = [...values].sort((a, b) => a - b), k = Math.floor(v.length / 2);
   return v.length % 2 ? v[k] as number : ((v[k - 1] as number) + (v[k] as number)) / 2;
 }

@@ -3,7 +3,6 @@ import test from 'node:test';
 import './helpers/strict-width.ts';
 import assert from 'node:assert/strict';
 import {bars, checkDiagram, closeMeasurer, diagram, renderDiagram} from '../lib/dsl.ts';
-import {median} from '../lib/dsl/bars.ts';
 import {specToDiagram, validateSpec} from '../lib/spec.ts';
 import type {Diagram} from '../lib/types/index.ts';
 import type {LaidOutBars} from '../lib/types/bars.ts';
@@ -14,9 +13,9 @@ const laid = async (band: unknown) => (await checkDiagram(diagram({theme: 'blue'
 const svgOf = async (d: unknown) => (await renderDiagram(d as Diagram, {name: 'x.svg', budget: 'cacheOnly'})).svg;
 const RUNS = [{label: 'A', runs: [0.48, 0.61, 0.55]}, {label: 'B', runs: [0.7, 0.7, 0.66, 0.72]}];
 
-test('median: the middle value, or the mean of the middle two', () => {
-  assert.equal(median([0.48, 0.61, 0.55]), 0.55);
-  assert.equal(median([4, 1, 3, 2]), 2.5);
+test('a bar of runs stands at their median: the middle value, or the mean of the middle two', () => {
+  assert.equal(bars([{label: 'a', runs: [0.48, 0.61, 0.55]}]).data[0]?.value, 0.55);
+  assert.equal(bars([{label: 'a', runs: [4, 1, 3, 2]}]).data[0]?.value, 2.5);
 });
 
 test('bars({runs}), vertical: the bar at the median, a line from the least to the greatest, a dot per run, the value above the line', async () => {
