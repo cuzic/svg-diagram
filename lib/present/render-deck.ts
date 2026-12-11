@@ -8,7 +8,7 @@ import {drawColumnFigure, growColumnFigure, renderDeckFigure} from '../deck-rend
 import {figureMinPt} from '../pptx/deck-figure.ts';
 import {measureAll, splitAtoms, textWidth} from '../measure.ts';
 import {outlineFontFromFiles, textBox} from '../font-metrics.ts';
-import {minTextPt, placeShapes} from '../pptx/deck.ts';
+import {minTextPt, minTextRun, placeShapes} from '../pptx/deck.ts';
 import {fontsOf, planSlide} from '../pptx/slide.ts';
 import type {MeasureRequest} from '../types/core.ts';
 import type {LaidOutDiagram} from '../types/index.ts';
@@ -119,7 +119,8 @@ export async function renderDeck(loaded: LoadedDeck, cfg: Config, opts: {fresh?:
   /** The smallest text of a figure scaled by k, counted as the .pptx counts it (ADR 0056 D2: the same warning on both). */
   const smallText = (f: DrawnFigure, k: number, sourceLines: number, spec: unknown, column = false): string | null => {
     const plan = planSlide(f.laidOut, pptxFonts), inner = /<\/p:grpSpPr>([\s\S]*)<\/p:spTree>/.exec(plan.xml)?.[1] ?? '';
-    return smallTextWarning({scale: k, minTextPt: minTextPt(placeShapes(inner, k, 0, 0)), sourceLines, parts: figurePartTypes(spec), column});
+    const placed = placeShapes(inner, k, 0, 0), run = minTextRun(placed)?.text;
+    return smallTextWarning({scale: k, minTextPt: minTextPt(placed), ...(run ? {minText: run} : {}), sourceLines, parts: figurePartTypes(spec), column});
   };
   const slides = shared.map((s, i): RenderedSlide | null => {
     const here = `slides[${i}]`;
