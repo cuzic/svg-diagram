@@ -13,6 +13,10 @@ import {ARROW, LINE, TEXT_TONE, id, items, list, object, oneOf, text} from '../s
 import type {Json, JsonSchema, PartDef, SpecIssue} from '../spec-kit.ts';
 import type {TrackPlace} from '../types/containers.ts';
 import {checkBoardLinks} from '../verify-board-links.ts';
+import {iconField, withIconGlyphs} from '../spec-icon.ts';
+
+/** A box's fields with the glyph of its bundled icon beside the name (ADR 0096 D2). */
+const withIcon = (box: Json): Json => (withIconGlyphs([box]) as Json[])[0] as Json;
 
 /** Nodes of a board, the nested ones included. */
 export const BOARD_MAX_NODES = 24;
@@ -26,7 +30,7 @@ const NAME = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
 type Kind = 'box' | 'group' | 'caption';
 const FIELDS: Record<Kind, readonly string[]> = {
-  box: ['id', 'kind', 'title', 'body', 'lines', 'tone', 'stamp'],
+  box: ['id', 'kind', 'title', 'body', 'lines', 'tone', 'stamp', 'icon'],
   group: ['id', 'kind', 'title', 'tone', 'dashed', 'valign', 'children', 'areas', 'cols', 'gap', 'rowGap'],
   caption: ['id', 'kind', 'text', 'bold', 'tone'],
 };
@@ -64,6 +68,7 @@ function nodeSchema(depth: number): JsonSchema {
     lines: d({...list(text('One line.', 60), 8, 1), description: 'box: lines under the title, drawn as a list.'}),
     tone: d({...oneOf(...new Set([...TONES.box, ...TONES.caption])), description: 'box: plain, accent, new, changed, removed, muted, danger, solid or solid-danger. group: the same without solid and solid-danger (default muted). caption: text, accent, muted (default) or danger.'}),
     stamp: d(text('box: a short tag on the corner.', 20)),
+    icon: d(iconField('box: beside the title')),
     ...(nests ? {
       dashed: d({type: 'boolean', description: 'group: a dashed frame.'}),
       valign: d({...oneOf('top', 'center', 'stretch'), description: 'group: where the children sit when the frame is taller than they are (default center).'}),
@@ -362,7 +367,7 @@ export function defineBoardPart<Result extends object>({areas, box, caption, con
   /** The band a node builds; a caption in a stack keeps no id (only an area names it). */
   function build(n: Json): Result {
     const kind = kindOf(n);
-    if (kind === 'box') return box(pick(n, ['id', 'title', 'body', 'lines', 'tone', 'stamp']) as never);
+    if (kind === 'box') return box(withIcon(pick(n, ['id', 'title', 'body', 'lines', 'tone', 'stamp', 'icon'])) as never);
     if (kind === 'caption') return caption(n['text'] as string, pick(n, ['bold', 'tone']) as never);
     const kids = items(n, 'children'), tpl = n['areas'] as string[] | undefined;
     const inner = tpl === undefined ? kids.map(build) : [areas(tpl, cellsOf(kids) as never, areasOpts(n) as never)];

@@ -125,7 +125,7 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
     if (st.size !== undefined) assertFontSize(st.size);
     const step = {...st, ...rich, type: 'box' as const, col, span} as SwimlaneStepBand;
     assertSolidText(step, 'swimlane() step');
-    if (step.icon !== undefined) step.iconGlyph = resolveIcon(step.icon, 'swimlane() step icon');
+    if (step.icon !== undefined) step.iconGlyph ??= resolveIcon(step.icon, 'swimlane() step icon');
     if ((step.iconAt !== undefined || step.iconSize !== undefined) && step.icon === undefined) throw new Error('swimlane() step: iconAt / iconSize need an icon');
     return step;
   });
@@ -295,7 +295,8 @@ function swimlaneAutoOf(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], opts: 
       if (rec[key] !== undefined) throw new Error(`swimlane(): step "${id}" has ${key}, which needs explicit columns; drop ${key} or drop cols: 'auto'${key === 'col' ? " (to set the columns yourself, drop cols: 'auto': kind works with explicit columns too, ADR 0089)" : ''}`);
     }
     for (const key of Object.keys(rec)) {
-      if (!AUTO_STEP_KEYS.includes(key)) throw new Error(`swimlane(): step "${id}" has ${key}; with cols: 'auto' a step takes ${AUTO_STEP_KEYS.join(', ')} only`);
+      // (iconGlyph: internal, the glyph a spec gives with its bundled icon, ADR 0096 D2)
+      if (!AUTO_STEP_KEYS.includes(key) && key !== 'iconGlyph') throw new Error(`swimlane(): step "${id}" has ${key}; with cols: 'auto' a step takes ${AUTO_STEP_KEYS.join(', ')} only`);
     }
     const kind = (rec['kind'] ?? 'task') as string;
     if (!AUTO_STEP_KINDS.includes(kind)) throw new Error(`swimlane(): step "${id}" has kind ${String(rec['kind'])} (use ${AUTO_STEP_KINDS.join(' | ')})`);
@@ -310,7 +311,7 @@ function swimlaneAutoOf(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], opts: 
       ...(typeof rec['title'] === 'string' ? {label: rec['title']} : {}),
       ...(typeof rec['body'] === 'string' ? {sub: rec['body']} : {}),
       ...(typeof rec['tone'] === 'string' ? {tone: rec['tone'] as EmphasisTone} : {}),
-      ...(st.icon === undefined ? {} : {icon: st.icon, iconGlyph: resolveIcon(st.icon, `swimlane() step "${id}" icon`)}),
+      ...(st.icon === undefined ? {} : {icon: st.icon, iconGlyph: st.iconGlyph ?? resolveIcon(st.icon, `swimlane() step "${id}" icon`)}),
       ...(st.iconTone === undefined ? {} : {iconTone: st.iconTone}),
     };
   });

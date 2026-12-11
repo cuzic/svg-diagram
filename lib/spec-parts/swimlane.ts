@@ -1,6 +1,7 @@
 import {MAX_LANES_TO_ORDER} from '../lane-order.ts';
 import {ARROW, BOX_TONE, LINE, MAX_SWIMLANE_COLS, SpecError, TEXT_TONE, checkFlowEnd, count, id, items, list, mustExist, object, oneOf, text, uniqueIds, withoutType} from '../spec-kit.ts';
 import type {PartDef, Json} from '../spec-kit.ts';
+import {iconField, withIconGlyphs} from '../spec-icon.ts';
 
 /** A business process as a spec: steps with `kind`, in-band flows, and `cols: 'auto'` for columns that follow the flow. */
 export const swimlaneAutoExample: Json = {type: 'swimlane', cols: 'auto', lanes: [{id: 'c', label: '顧客'}, {id: 's', label: '店舗'}], steps: [{id: 'st', lane: 'c', kind: 'start', title: '注文'}, {id: 'chk', lane: 's', title: '在庫を確認'}, {id: 'g', lane: 's', kind: 'xor', title: '在庫'}, {id: 'ship', lane: 's', title: '発送する'}, {id: 'e', lane: 'c', kind: 'end', title: '受け取り'}], flows: [{from: 'st', to: 'chk'}, {from: 'chk', to: 'g'}, {from: 'g', to: 'ship', label: 'あり'}, {from: 'ship', to: 'e', line: 'dashed'}]};
@@ -29,6 +30,7 @@ export function defineSwimlanePart<Result extends readonly {type: string; cols?:
         col: count('The column, from 1.', MAX_SWIMLANE_COLS),
         span: count('How many columns it covers.', MAX_SWIMLANE_COLS),
         row: count('Stacks overlapping work in one lane, from 1.', 8),
+        icon: iconField('in a task (not on an event or a gateway)'),
       }, ['lane']), 50, 1),
       flows: list(object({
         from: id("A step id, or 'id:side' (left, right, top, bottom, center)."),
@@ -71,6 +73,7 @@ export function defineSwimlanePart<Result extends readonly {type: string; cols?:
             if (s[key] !== undefined) issues.push({path: `${at}.steps[${i}].${key}`, message: `is not drawn on a ${String(s['kind'])} event/gateway (it takes id, lane, kind, title, col, row, tone only)`});
           }
         }
+        if (s['icon'] !== undefined && s['kind'] !== undefined && s['kind'] !== 'task') issues.push({path: `${at}.steps[${i}].icon`, message: `is drawn on a task only (this one is a ${String(s['kind'])} event/gateway)`});
         if ((s['kind'] === undefined || s['kind'] === 'task') && s['title'] === undefined) issues.push({path: `${at}.steps[${i}].title`, message: `is required on a task (an event/gateway may go without)`});
       });
       items(part, 'phases').forEach((p, i) => {
@@ -127,7 +130,7 @@ export function defineSwimlanePart<Result extends readonly {type: string; cols?:
     build(part, at) {
       const {lanes, steps, ...opts} = withoutType(part);
       // the spec counts rows from 1 (as it does col); swimlane() stacks sub-rows from 0
-      const placed = (steps as Json[]).map(s => typeof s['row'] === 'number' ? {...s, row: s['row'] - 1} : s);
+      const placed = (withIconGlyphs(steps) as Json[]).map(s => typeof s['row'] === 'number' ? {...s, row: s['row'] - 1} : s);
       const bands = builder(lanes as never, placed as never, opts as never);
       // with cols: 'auto' the band carries no cols (the layers follow the flow), so the column limit below never fires for it (ADR 0086 D9)
       const cols = bands.find(b => b.type === 'swimlane')?.cols ?? 0;

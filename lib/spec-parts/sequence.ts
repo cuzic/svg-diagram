@@ -1,5 +1,6 @@
 import {ARROW, BOX_TONE, LINE, TEXT_TONE, id, items, list, mustExist, object, oneOf, text, uniqueIds, withoutType} from '../spec-kit.ts';
 import type {PartDef} from '../spec-kit.ts';
+import {iconField, withIconGlyphs} from '../spec-icon.ts';
 
 export function defineSequencePart<Result>(builder: (actors: never, steps: never, opts: never) => Result): PartDef<Result> {
   return {
@@ -11,6 +12,7 @@ export function defineSequencePart<Result>(builder: (actors: never, steps: never
         id: id('Referred to by steps.'),
         label: text('The name of the participant.', 60),
         tone: BOX_TONE,
+        icon: iconField('above the name in the header'),
       }, ['id', 'label']), 12, 1),
       steps: list({oneOf: [
         object({from: id('An actor id.'), to: id('An actor id.'), label: text('The message.'), line: oneOf('solid', 'dashed', 'dotted'), arrow: ARROW, tone: TEXT_TONE}, ['from', 'to', 'label']),
@@ -31,7 +33,7 @@ export function defineSequencePart<Result>(builder: (actors: never, steps: never
     },
     build(part) {
       const {actors, steps, ...opts} = withoutType(part);
-      return builder(actors as never, steps as never, opts as never);
+      return builder(withIconGlyphs(actors) as never, steps as never, opts as never);
     },
   };
 }

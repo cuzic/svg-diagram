@@ -6,7 +6,8 @@ import type {Glue} from './connector-geometry-xml.ts';
 //   - a line whose end touches a box is a connector glued to that box (a bent connector where the route is orthogonal), so it follows;
 //   - a small filled triangle at the end of a line is that line's arrowhead, not a shape of its own.
 // Everything else is a shape of its own: a path that closes or is filled a freeform, an open one a line, a text a text box at its baseline.
-// Anything outside the small set of elements and attributes read here (a transform, a <use>, a <tspan> other than an emoji's, a gradient, ...) returns null, and
+// An icon (a `data-icon` element iconSvg wrote) becomes freeform shapes, read through its transform (ADR 0096 D2).
+// Anything outside the small set of elements and attributes read here (any other transform, a <use>, a <tspan> other than an emoji's, a gradient, ...) returns null, and
 // the band is placed as a picture instead: a piece is never dropped or drawn wrong.
 import {estimatedWidth} from './fill.ts';
 import {parseXml, type El} from '../svg-dom.ts';
@@ -15,6 +16,7 @@ import {connectorShapeXml, freeformPathXml, type EndType} from './line-shapes.ts
 import type {PathStep} from './free-line.ts';
 import {boxTextFits, boxTextXml, dashOfSvg, geomShapeXml, nameOf, outlineGeomXml, pathShapeXml, polygonXml, prstGeomXml, roundGeomXml, textLineXml, type Paint, type TextLine} from './prims.ts';
 import {svgPathSteps} from './svg-path.ts';
+import {iconElementXml} from './icon-shape.ts';
 import {assembleParts, type Geo, type Piece} from './parts-group.ts';
 import type {Fonts, Rect} from './xml.ts';
 
@@ -159,6 +161,15 @@ export function svgShapesXml(svg: string, fonts: Fonts, next: () => number): str
   for (const c of root.children) {
     if (typeof c === 'string') { if (c.trim()) return null; continue; }
     if (SKIP.has(c.tag)) continue;
+    // an icon (ADR 0096 D2): its paths as freeform shapes, placed by its transform; one that cannot be written so keeps the band a picture
+    if (c.attrs['data-icon'] !== undefined) {
+      const icon = iconElementXml(c, next);
+      if (!icon) return null;
+      const it: Item = {kind: 'other', xml: icon.xml, geo: {kind: 'rect', r: icon.rect}};
+      if (c.attrs['data-part']) it.part = (c.attrs['data-part'] as string).split('/');
+      items.push(it);
+      continue;
+    }
     if (!DRAWN.has(c.tag) || Object.keys(c.attrs).some(k => !KNOWN.has(k))) return null;
     const it: Item | null | undefined = c.tag === 'text' ? readText(c) : read(c);
     if (it === null) return null;

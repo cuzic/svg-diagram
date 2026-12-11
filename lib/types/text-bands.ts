@@ -102,6 +102,8 @@ export interface BoxStyleOpts extends BoxChrome {
   size?: number;
 }
 export interface BoxOpts extends BoxStyleOpts {
+  /** Internal (a spec's bundled icon, ADR 0096 D2): the glyph of `icon`, given so box() does not look the name up. Not for the DSL's users. */
+  iconGlyph?: IconGlyph;
   title?: RichText;
   body?: RichText;
   lines?: BoxLineIn[];

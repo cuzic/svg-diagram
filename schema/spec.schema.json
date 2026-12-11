@@ -3715,6 +3715,26 @@
                   "solid",
                   "solid-danger"
                 ]
+              },
+              "icon": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "robot",
+                  "monitor",
+                  "browser",
+                  "mail",
+                  "calendar",
+                  "folder",
+                  "file",
+                  "clock",
+                  "note",
+                  "pin",
+                  "key",
+                  "gate",
+                  "dial"
+                ],
+                "description": "A small line icon above the label of a process node (not on a decision or a start / end pill), drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
               }
             },
             "required": [
@@ -7118,6 +7138,26 @@
                 "minimum": 1,
                 "maximum": 8,
                 "description": "Stacks overlapping work in one lane, from 1."
+              },
+              "icon": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "robot",
+                  "monitor",
+                  "browser",
+                  "mail",
+                  "calendar",
+                  "folder",
+                  "file",
+                  "clock",
+                  "note",
+                  "pin",
+                  "key",
+                  "gate",
+                  "dial"
+                ],
+                "description": "A small line icon in a task (not on an event or a gateway), drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
               }
             },
             "required": [
@@ -7369,6 +7409,26 @@
                   "muted",
                   "danger"
                 ]
+              },
+              "icon": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "robot",
+                  "monitor",
+                  "browser",
+                  "mail",
+                  "calendar",
+                  "folder",
+                  "file",
+                  "clock",
+                  "note",
+                  "pin",
+                  "key",
+                  "gate",
+                  "dial"
+                ],
+                "description": "A small line icon above the name in the header, drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
               }
             },
             "required": [
@@ -12062,6 +12122,26 @@
                   "muted",
                   "danger"
                 ]
+              },
+              "icon": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "robot",
+                  "monitor",
+                  "browser",
+                  "mail",
+                  "calendar",
+                  "folder",
+                  "file",
+                  "clock",
+                  "note",
+                  "pin",
+                  "key",
+                  "gate",
+                  "dial"
+                ],
+                "description": "A small line icon before the title, drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
               }
             },
             "required": [
@@ -14239,6 +14319,26 @@
                 "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
                 "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
               },
+              "icon": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "robot",
+                  "monitor",
+                  "browser",
+                  "mail",
+                  "calendar",
+                  "folder",
+                  "file",
+                  "clock",
+                  "note",
+                  "pin",
+                  "key",
+                  "gate",
+                  "dial"
+                ],
+                "description": "A small line icon box: beside the title, drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
+              },
               "dashed": {
                 "type": "boolean",
                 "description": "group: a dashed frame."
@@ -14322,6 +14422,25 @@
                       "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
                       "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
                     },
+                    "icon": {
+                      "type": "string",
+                      "enum": [
+                        "person",
+                        "robot",
+                        "monitor",
+                        "browser",
+                        "mail",
+                        "calendar",
+                        "folder",
+                        "file",
+                        "clock",
+                        "note",
+                        "pin",
+                        "key",
+                        "gate",
+                        "dial"
+                      ]
+                    },
                     "dashed": {
                       "type": "boolean"
                     },
@@ -14401,6 +14520,25 @@
                             "maxLength": 20,
                             "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
                             "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          },
+                          "icon": {
+                            "type": "string",
+                            "enum": [
+                              "person",
+                              "robot",
+                              "monitor",
+                              "browser",
+                              "mail",
+                              "calendar",
+                              "folder",
+                              "file",
+                              "clock",
+                              "note",
+                              "pin",
+                              "key",
+                              "gate",
+                              "dial"
+                            ]
                           },
                           "text": {
                             "type": "string",

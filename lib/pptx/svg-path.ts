@@ -39,6 +39,12 @@ export function svgPathSteps(d: string): {steps: PathStep[]; closed: boolean} {
   const steps: PathStep[] = [];
   let i = 0, cmd = '', cur: P = {x: 0, y: 0}, start: P = {x: 0, y: 0}, lastCtrl: P | undefined, lastCmd = '', closed = false;
   const num = (): number => Number(tokens[i++]);
+  // an arc's flags are one digit each and may run into what follows (svgo writes `a9 9 0 0118 0`: flags 0 and 1, then 18)
+  const flag = (): boolean => {
+    const t = tokens[i] ?? '';
+    if (/^[01]\d/.test(t)) { tokens[i] = t.slice(1); return t[0] === '1'; }
+    return num() !== 0;
+  };
   while (i < tokens.length) {
     if (/[a-zA-Z]/.test(tokens[i] ?? '')) cmd = tokens[i++] ?? '';
     const rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase();
@@ -57,11 +63,13 @@ export function svgPathSteps(d: string): {steps: PathStep[]; closed: boolean} {
       const e = pt();
       steps.push({op: 'Q', pts: [c, e]}); lastCtrl = c; cur = e; lastCmd = 'Q'; continue;
     } else if (C === 'A') {
-      const rx = num(), ry = num(), rot = num(), large = num() !== 0, sweep = num() !== 0, e = pt();
+      const rx = num(), ry = num(), rot = num(), large = flag(), sweep = flag(), e = pt();
       for (const c of arcToCubics(cur, rx, ry, rot, large, sweep, e)) steps.push({op: 'C', pts: c});
       cur = e;
     } else throw new Error(`svgPathSteps: unsupported path command "${cmd}"`);
     lastCmd = C;
   }
+  // a `d` cut short ("M0 0L5") reads a missing number as NaN: no step is written from it
+  if (steps.some(s => s.pts.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y)))) throw new Error(`svgPathSteps: a number is missing in "${d.slice(0, 60)}"`);
   return {steps, closed};
 }

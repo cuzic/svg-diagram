@@ -20,6 +20,7 @@ import {fontFilesOf, rasterize} from './lib/pptx/emit.ts';
 import {zipStore} from './lib/pptx/zip-node.ts';
 import type {MeasureRequest} from './lib/types/core.ts';
 import type {RenderResult} from './lib/types/verdicts.ts';
+import {iconPictureWarnings} from './lib/pptx/icon-shape.ts';
 
 installResolveHook();
 const USAGE = 'Usage: svg-diagram pptx-deck <deck.json> [--out FILE] [--png-scale N] [--font NAME]';
@@ -63,7 +64,7 @@ try {
     if (!r.ok) { errors.push(...r.errors); return undefined; }
     const place = j === undefined ? figurePath(i, '') : columnFigurePath(i, j, '');
     if (r.result.verdict.problems.length) { errors.push(...figureProblemErrors(j === undefined ? figurePath(i, null) : columnFigurePath(i, j, null), r.result.verdict.problems)); return undefined; }
-    for (const warning of [...(r.fallback ? [r.fallback] : []), ...r.result.verdict.warnings]) console.error(`⚠ ${placed(`${place}: ${warning}`)}`);
+    for (const warning of [...(r.fallback ? [r.fallback] : []), ...r.result.verdict.warnings, ...iconPictureWarnings(r.result.svg)]) console.error(`⚠ ${placed(`${place}: ${warning}`)}`);
     return {plan: planSlide(r.result.laidOut, fonts), w: Math.max(96, r.result.laidOut.width), h: Math.max(96, r.result.laidOut.canvasHeight)};
   };
   const figures: (DeckFigure | undefined)[] = [], columnFigures: (DeckFigure | undefined)[][] = [], shares: (number[] | undefined)[] = [];

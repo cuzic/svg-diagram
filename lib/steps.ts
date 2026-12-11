@@ -6,6 +6,7 @@ import type {Focus, TagTone} from './types/core.ts';
 import {resolveFocus, sequenceTones} from './focus.ts';
 import type {BoxBand, BoxTone} from './types/text-bands.ts';
 import type {IconName} from './icons.ts';
+import type {IconGlyph} from './icon-store.ts';
 import type {Declares, RowHandleOf} from './strict.ts';
 
 /** One step of steps(): what happened, in a box with an optional icon, body and tag. */
@@ -13,6 +14,8 @@ export interface StepItem {
   title: string;
   body?: string;
   icon?: IconName;
+  /** Internal (a spec's bundled icon, ADR 0096 D2): the glyph of `icon`, given so it is not looked up. */
+  iconGlyph?: IconGlyph;
   tag?: string;
   tagTone?: TagTone;
   tone?: BoxTone;
@@ -55,7 +58,7 @@ export function steps(items: StepItem[], opts: StepsOpts = {}): RowBand {
     assertBoxTone(it.tone, `steps() item ${i + 1}`); // a solid tone would put the title's dark text on a solid fill
     const hot = opts.highlight === i + 1;
     const tone = focusTones ? focusTones[i] : hot ? opts.highlightTone ?? 'danger' : it.tone;
-    return box({title: it.title, ...(it.body === undefined ? {} : {body: it.body}), ...(it.icon === undefined ? {} : {icon: it.icon}), ...(it.tag === undefined ? {} : {tag: it.tag, ...(it.tagTone ? {tagTone: it.tagTone} : {})}), ...(tone ? {tone} : {}), ...(opts.numbered ? {step: i + 1, ...(opts.stepWord === undefined ? {} : {stepWord: opts.stepWord})} : {})});
+    return box({title: it.title, ...(it.body === undefined ? {} : {body: it.body}), ...(it.icon === undefined ? {} : {icon: it.icon, ...(it.iconGlyph ? {iconGlyph: it.iconGlyph} : {})}), ...(it.tag === undefined ? {} : {tag: it.tag, ...(it.tagTone ? {tagTone: it.tagTone} : {})}), ...(tone ? {tone} : {}), ...(opts.numbered ? {step: i + 1, ...(opts.stepWord === undefined ? {} : {stepWord: opts.stepWord})} : {})});
   });
   if (opts.numbered) for (const b of boxes) Object.assign(b, {stepRow: true}); // for layoutRow: the badges of one steps row sit alike
   return row(boxes, {arrows: opts.arrows === false ? 'none' : 'between', ...(opts.gap === undefined ? {} : {gap: opts.gap}), ...(opts.id === undefined ? {} : {id: opts.id}), ...(opts.loopBack === undefined ? {} : {loopBack: opts.loopBack})});
