@@ -12,6 +12,7 @@ import {boxXml, groupXml, type TextBox} from './shapes.ts';
 import {connectorShapeXml, freeformPathXml} from './line-shapes.ts';
 import {boxTextFits, boxTextXml, geomShapeXml, linesText, namedAs, presetXml, prstGeomXml, roundGeomXml, textLineXml} from './prims.ts';
 import {NODE_TEXT_PAD_Y as PAD_Y, nodeRunsOf} from './node-runs.ts';
+import {iconShapesXml} from './icon-shape.ts';
 import type {Fonts, Rect} from './xml.ts';
 
 /** The tree's padding, which states lays its text out with (lib/tree.ts nodeRuns). */
@@ -52,7 +53,7 @@ export function statesXml(b: LaidOutStates, ld: LaidOutDiagram, tones: ToneEnv, 
       : freeformPathXml(id, name, e.points.map((p, i) => ({op: i ? 'L' as const : 'M' as const, pts: [p]})), inkOf(e.tone), e.strong ? 4 : 2, opts));
   }
   if (dot) out.push(geomShapeXml(dot.id, 'start', dot.rect, roundGeomXml('ellipse', dot.rect.w, dot.rect.h), {fill: PALETTE.text}));
-  for (const {n, id, rect, dslId} of nodes) {
+  nodes.forEach(({n, id, rect, dslId}, i) => {
     const runs = nodeRunsOf(n, b.texts, tones), text = linesText(runs.flatMap(r => r.lines));
     const box: TextBox = {...rect, tone: n.tone, padX: PAD_X, padY: PAD_Y, align: 'center', wrappedRuns: runs};
     const shape = boxXml(id, namedAs('box', text, dslId), box, day, tones, fonts, geomOf(n));
@@ -63,7 +64,9 @@ export function statesXml(b: LaidOutStates, ld: LaidOutDiagram, tones: ToneEnv, 
       const line = {text: k.label, x: k.cx, y: k.cy + k.size * INK_MID, anchor: 'middle' as const, size: k.size, bold: true, color: PALETTE[badgeTextKey(fill)]};
       return geomShapeXml(next(), namedAs('step', k.label), r, roundGeomXml('ellipse', r.w, r.h), {fill}, boxTextXml(r, [line], fonts));
     })() : '';
-    if (badge) out.push(groupXml(next(), namedAs('node', text, dslId), rect, shape + badge));
+    // the node's icon (ADR 0096 D2) as freeform shapes in the node's text colour, grouped with its node (statesPptx keeps a figure whose icon cannot be written so as a picture)
+    const icons = b.icons.filter(ic => ic.node === i).map(ic => iconShapesXml(next, ic.name, ic.glyph, ic.x, ic.y, ic.size, colorOf(toneStyle(tones, n.tone).text, day)) ?? '').join('');
+    if (badge || (icons && !n.final)) out.push(groupXml(next(), namedAs('node', text, dslId), rect, shape + badge + icons));
     else if (!n.final) out.push(shape);
     else {
       // the inner outline of an end state; on a solid fill it is drawn in the text colour (white), as the svg draws it
@@ -72,9 +75,9 @@ export function statesXml(b: LaidOutStates, ld: LaidOutDiagram, tones: ToneEnv, 
       const stroke = isSolidTone(n.tone) ? colorOf(ts.text, day) : ts.stroke === null ? colorOf(ts.fill, day) : colorOf(ts.stroke, day);
       const frame = presetXml(next(), 'inner frame', 'roundRect', inner, {stroke, widthPx: 2.5}, Math.min(inner.w, inner.h) > 0 ? 5 / Math.min(inner.w, inner.h) * 100000 : 0);
       // an end state: its box and inner frame are one part (ADR 0054)
-      out.push(groupXml(next(), namedAs('state', text, dslId), rect, shape + frame));
+      out.push(groupXml(next(), namedAs('state', text, dslId), rect, shape + frame + icons));
     }
-  }
+  });
   // a label: its white chip holds its text, one shape (ADR 0054)
   // (a word the measure says does not fit the chip stays a text box over it, as before, so it is never lost)
   for (const l of b.labels) {

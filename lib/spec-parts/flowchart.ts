@@ -1,5 +1,6 @@
 import {LINE, id, items, list, mustExist, object, oneOf, text, uniqueIds, withoutType} from '../spec-kit.ts';
 import type {PartDef} from '../spec-kit.ts';
+import {iconField, withIconGlyphs} from '../spec-icon.ts';
 
 export function defineFlowchartPart<Result>(builder: (nodes: never, edges: never, opts: never) => Result): PartDef<Result> {
   return {
@@ -14,6 +15,7 @@ export function defineFlowchartPart<Result>(builder: (nodes: never, edges: never
         sub: text('A second, muted line.'),
         kind: {...oneOf('process', 'decision', 'terminator'), description: 'process: a step (default). decision: a diamond. terminator: a start / end pill.'},
         tone: oneOf('plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger', 'solid', 'solid-danger'),
+        icon: iconField('above the label of a process node (not on a decision or a start / end pill)'),
       }, ['id', 'label']), 40, 1),
       edges: list(object({
         from: id('A node id.'),
@@ -28,6 +30,9 @@ export function defineFlowchartPart<Result>(builder: (nodes: never, edges: never
     example: {type: 'flowchart', nodes: [{id: 'start', kind: 'terminator', label: '受付'}, {id: 'q', kind: 'decision', label: '在庫はある？'}, {id: 'ship', label: '発送する'}, {id: 'order', label: '取り寄せる'}], edges: [{from: 'start', to: 'q'}, {from: 'q', to: 'ship', label: 'Yes'}, {from: 'q', to: 'order', label: 'No'}]},
     check(part, at, issues) {
       const nodes = uniqueIds(part, 'nodes', at, issues);
+      items(part, 'nodes').forEach((n, i) => {
+        if (n['icon'] !== undefined && n['kind'] !== undefined && n['kind'] !== 'process') issues.push({path: `${at}.nodes[${i}].icon`, message: `is drawn on a process node only (this one is a ${String(n['kind'])})`});
+      });
       items(part, 'edges').forEach((e, i) => {
         mustExist(e['from'], nodes, `${at}.edges[${i}].from`, 'node id', issues);
         mustExist(e['to'], nodes, `${at}.edges[${i}].to`, 'node id', issues);
@@ -35,7 +40,7 @@ export function defineFlowchartPart<Result>(builder: (nodes: never, edges: never
     },
     build(part) {
       const {nodes, edges, ...opts} = withoutType(part);
-      return builder(nodes as never, edges as never, opts as never);
+      return builder(withIconGlyphs(nodes) as never, edges as never, opts as never);
     },
   };
 }

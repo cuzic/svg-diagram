@@ -1392,7 +1392,15 @@ diagram({theme: 'blue', legend: 'auto'}).add(
 
 ### メタファー用の絵記号（icon）
 
-人・書類・鍵・橋・柵・階段などの小さな絵記号を 2 系統で出せる。**SVG パスのアイコンは本体に同梱しない。** 使うものを、プロジェクトごとに `svg-diagram icons add` で入れる（ライセンスの違う無料セットから選ぶので、出典とライセンスをプロジェクト側に残すため）。絵文字は文字なので本体に入っている（`EmojiName`）。
+人・書類・鍵・橋・柵・階段などの小さな絵記号を 2 系統で出せる。SVG パスのアイコンは、本体に**自前の線画 14 個**が入っている（下の「同梱のアイコン」）。それ以外は、プロジェクトごとに `svg-diagram icons add` で入れる（ライセンスの違う無料セットから選ぶので、出典とライセンスをプロジェクト側に残すため）。絵文字は文字なので本体に入っている（`EmojiName`）。
+
+**同梱のアイコン**（ADR 0096 D2）: `person` `robot` `monitor` `browser` `mail` `calendar` `folder` `file` `clock` `note` `pin` `key` `gate` `dial`。24 の格子に描いた線画（線幅 2、端は丸）で、svg-diagram 自身が描いたもの（外部セットのライセンスは付かない）。トーンの色で描くので、ダークテーマや `appearance: 'auto'` にも従う。
+
+- **JSON spec**（MCP の `render_diagram` / `render_deck` など）: `steps` の項目、`flowchart` の処理ノード、`swimlane` のタスク、`sequence` の参加者、`board` の箱に `"icon": "person"` と書ける。名前は上の 14 個だけ（スキーマの enum。ほかの名前は位置付きのエラー）。spec は**どのプロジェクトで描いても同じ同梱アイコン**になる（プロジェクトに同じ名前のアイコンを入れていても使わない）。判断（decision）・開始/終了などの記号のノードには付けられない。
+- **TypeScript の DSL**: 入れていない名前のときだけ同梱のものを使う。`svg-diagram.icons.json` に同じ名前があれば、そちらが勝つ（今ある図の見た目は変わらない）。`icons add` で同梱と同じ名前を入れると、そう警告する。`icon.has(name)` は `{path, bundled, emoji}` を返す。ブラウザ向けの DSL（`svg-diagram/browser`）にはこの引き当てが無いので、JSON spec か `icon.use()` を使う。
+- 絵文字の名前（`icon.emoji('key')`）とは別物。同じ `key` でも、パスのアイコンは線画、絵文字は 🔑。
+- **PowerPoint**: 同梱のアイコンは、箱・状態・swimlane・sequence の中でも編集できる図形（フリーフォーム）になる。図形にできないプロジェクトのアイコン（パス以外の図形や自前の色を持つもの）は、CLI がそう警告し、図は画像になる（箱では、アイコンだけ描かない）。
+- 例: `examples/bundled-icons.ts`。
 
 ```sh
 svg-diagram icons find key bridge --png sheet.png   # 欲しい絵記号（英語）から、入れられる候補を絵つきで出す
@@ -1417,7 +1425,7 @@ svg-diagram icons notice                        # 入れたアイコンのクレ
 - **取り込み時に拒否するもの**: 図形以外(`<script>` `<style>` `<text>` `<image>`)、グラデーション・マスク・クリップ、`url(...)`、イベント属性、許可リスト外の属性。`svg-diagram.icons.json` は手で書き換えられるので、読み込むたびに同じ検査をする。
 - **多色(固定色)**: グラデーション（`<linearGradient>` `<radialGradient>`）と `<clipPath>` も、アイコンの中で定義したものなら使える。 自前の色(`#hex`)を持つアイコン(flat-color-icons、logos など)は **`--color` を付けたときだけ**入る。`icons list` に「固定色」と出る。**トーンにもダークテーマにも従わない**(色トークンの外)ので、検査はこの色を見ない。spotlight で薄くする箱では、色を変えずに透明度 0.35 に落とす。使うのは、色そのものに意味がある 1〜2 枚に留める。
 - ライセンス: MIT / ISC / Apache-2.0 / CC0 / 0BSD / Unlicense / BSD は黙って入る。それ以外（CC BY など）は `--allow-license <SPDX>` が要る。出典・ライセンスは各アイコンに記録され、`icons notice` で一覧にできる。
-- 入れていない名前を `box({icon})` に渡すと、入れ方つきで throw する。`icon.use(manifest)` で、ファイルでなくオブジェクトを使わせることもできる（テストや複数プロジェクトを描くツール向け）。
+- 入れておらず同梱にも無い名前を `box({icon})` に渡すと、入れ方つきで throw する。`icon.use(manifest)` で、ファイルでなくオブジェクトを使わせることもできる（テストや複数プロジェクトを描くツール向け）。
 
 ```ts
 // 図形として出す（入れたパスのアイコン）
@@ -1431,7 +1439,7 @@ box({title: `${icon.emoji('key')} 鍵の管理`})
 |---|---|---|
 | 置ける場所 | 箱の左端（32px）・swimlane の step・table のセル・状態・sankey のノード・bpmn のタスク・sequence の参加者。文字列の中には置けない | タイトル・本文・ラベルなど文字列の中 |
 | 見た目 | 入れたセットのとおり（固定）。色は `iconTone`（text / accent / muted / danger）で、spotlight で薄くする箱は muted | 環境の絵文字フォント（Noto Color Emoji / Segoe UI Emoji）で変わる。色は色トークンの外 |
-| 数 | プロジェクトが入れた分 | 18（`EMOJI_RE` の範囲内でフォントに実在するものだけ。U+FE0F が要る ⚠️ ⚙️ ☁️ ✅ は無い） |
+| 数 | 同梱の 14 とプロジェクトが入れた分 | 18（`EMOJI_RE` の範囲内でフォントに実在するものだけ。U+FE0F が要る ⚠️ ⚙️ ☁️ ✅ は無い） |
 
 - **アイコンを付けられる場所**: `box({icon})`（箱の左端 32px、`iconAt: 'top'` で上）と `iconRow()` / `node()`、**swimlane の step**（`{lane, title, icon}`。box の項目はそのまま効く）、**table のセル**（`cell('鍵', {icon: 'key', iconTone?})`。文字の前に 18px。文字が無ければアイコンだけが中身で `role="img"`）、**stateDiagram の状態**（`{id, label, icon}`。ラベルの上に 24px、box も circle も）、**sankey のノード**（`{id, icon}`。ラベルの前に 1 行の高さで）、**bpmn のタスク**（`{id, lane, label, icon, iconTone?}`。ラベルの上に 20px、タスクがその分（24px）高くなる。イベント・ゲートウェイには付けられず throw。`fit: 'shrink'` はそのまま効く）、**sequence の参加者**（`{id, label, icon, iconTone?}`。ヘッダーのラベルの上に 20px。ヘッダーは全員同じ高さのまま、アイコンの無い参加者のラベルは余白の中央）。bpmn のタスクと sequence の参加者はラベルが必須なので、アイコンは常に装飾（`aria-hidden`）。入っていない名前はどこでも入れ方つきで throw する。
 - **`step` と `icon` は併用できる**: 左からアイコン、丸番号、タイトルの順（`iconAt: 'top'` ならアイコンは上、番号はタイトルの左）。

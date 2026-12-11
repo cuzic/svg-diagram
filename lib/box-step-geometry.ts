@@ -1,7 +1,7 @@
-import {BOX_PAD_X, BOX_PAD_Y, ICON_INDENT, STEP_BADGE_BASELINE_OFFSET, STEP_BADGE_R, STEP_INDENT, stepBadgeGeom} from './layout-util.ts';
+import {BOX_PAD_X, BOX_PAD_Y, ICON_INDENT, ICON_SIZE, STEP_BADGE_BASELINE_OFFSET, STEP_BADGE_R, STEP_INDENT, TOP_ICON_SIZE, stepBadgeGeom} from './layout-util.ts';
 import {must} from './must.ts';
-import {isSolidTone} from './tokens.ts';
-import type {Roles} from './types/core.ts';
+import {PALETTE, isSolidTone, runColorOf, type ToneEnv} from './tokens.ts';
+import type {Roles, Theme} from './types/core.ts';
 import type {LaidOutBox} from './types/text-bands.ts';
 
 // Numbered circle badge for box({step}) — solid accent fill, white number,
@@ -27,4 +27,11 @@ export function stepBadgeAt(band: Pick<LaidOutBox, 'x' | 'y' | 'w' | 'wrappedRun
   const textX = band.titleW === undefined || align === 'left' ? undefined : align === 'center' ? (left + right) / 2 - band.titleW / 2 : right - band.titleW;
   const cx = textX !== undefined ? textX - g.indent + R : band.x + px + R + (band.icon && band.iconAt !== 'top' ? ICON_INDENT : 0);
   return {cx, cy: titleBaselineY - g.offset, r: R, size: g.size, baseline: titleBaselineY};
+}
+
+/** Where a box's icon goes (its top-left and size) and its colour: what the SVG draws, and what PowerPoint draws as shapes (ADR 0096 D2). */
+export function boxIconAt(band: LaidOutBox, day: Theme, tones: ToneEnv): {x: number; y: number; size: number; color: string} {
+  const top = band.iconAt === 'top', size = top ? band.iconSize ?? TOP_ICON_SIZE : ICON_SIZE;
+  const x = top ? band.x + band.w / 2 - size / 2 : band.x + (band.padX ?? BOX_PAD_X), y = band.y + (band.padY ?? BOX_PAD_Y);
+  return {x, y, size, color: band.dim ? PALETTE.muted : runColorOf(tones, band.iconTone, band.tone, day)};
 }

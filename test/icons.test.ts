@@ -27,12 +27,13 @@ test('this repo\'s own svg-diagram.icons.json (what the examples and tests draw)
   }
 });
 
-test('svg-diagram ships no icons: with none installed, box({icon}) throws and says how to install one', () => {
+test('svg-diagram ships only its own bundled icons: with none installed, another name throws and says how to install one', () => {
   icon.use({version: 1, icons: {}});
   try {
-    assert.throws(() => box({icon: 'key', title: 'x'}), /icon "key" is not installed.*svg-diagram icons add mdi:<icon>=key/);
+    assert.throws(() => box({icon: 'stairs', title: 'x'}), /icon "stairs" is not installed.*svg-diagram icons add mdi:<icon>=stairs/);
+    assert.doesNotThrow(() => box({icon: 'key', title: 'x'}), 'key is bundled');
     assert.deepEqual(icon.pathNames, []);
-    assert.deepEqual(icon.has('key'), {path: false, emoji: true});
+    assert.deepEqual(icon.has('key'), {path: false, bundled: true, emoji: true});
   } finally { icon.use(undefined); }
   assert.ok(icon.has('key').path, 'back to the file');
 });
@@ -59,10 +60,10 @@ test('every emoji has a glyph in the emoji font and measures as an emoji, not th
 });
 
 test('icon.has says which set has a name; unknown names throw', () => {
-  assert.deepEqual(icon.has('key'), {path: true, emoji: true});
-  assert.deepEqual(icon.has('stairs'), {path: true, emoji: false});
-  assert.deepEqual(icon.has('ladder'), {path: false, emoji: true});
-  assert.deepEqual(icon.has('toString'), {path: false, emoji: false});
+  assert.deepEqual(icon.has('key'), {path: true, bundled: true, emoji: true});
+  assert.deepEqual(icon.has('stairs'), {path: true, bundled: false, emoji: false});
+  assert.deepEqual(icon.has('ladder'), {path: false, bundled: false, emoji: true});
+  assert.deepEqual(icon.has('toString'), {path: false, bundled: false, emoji: false});
   assert.throws(() => icon.emoji('nope' as EmojiName), /unknown emoji icon "nope"/);
   assert.throws(() => icon.emoji('toString' as EmojiName), /unknown emoji icon/);
   assert.throws(() => box({icon: 'nope' as IconName, title: 'x'}), /icon "nope" is not installed/);

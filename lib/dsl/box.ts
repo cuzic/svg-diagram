@@ -13,7 +13,7 @@ import {ALIGNS, assertFontSize, assertOneOf, EMPHASIS_TONES, TEXT_TONES, withHan
 // Every key box() takes. `satisfies` makes tsc fail when BoxOpts gains or loses a key without this list following.
 const BOX_KEYS = {
   id: 1, tone: 1, dashed: 1, align: 1, tag: 1, tagTone: 1, tagAt: 1, stamp: 1, padX: 1, padY: 1, flex: 1, width: 1, col: 1, span: 1, reveal: 1, until: 1,
-  titleTone: 1, titleMono: 1, bodyTone: 1, bodyMono: 1, noteTone: 1, step: 1, stepWord: 1, icon: 1, iconTone: 1, iconAt: 1, iconSize: 1, frame: 1, size: 1,
+  titleTone: 1, titleMono: 1, bodyTone: 1, bodyMono: 1, noteTone: 1, step: 1, stepWord: 1, icon: 1, iconTone: 1, iconAt: 1, iconSize: 1, iconGlyph: 1, frame: 1, size: 1,
   title: 1, body: 1, lines: 1, note: 1,
 } as const satisfies Record<keyof BoxOpts | 'id', 1>;
 export function box<const Id extends string = never>(opts: BoxInput<Id>): BoxBand & Declares<Id> & HandleOf<Id>;
@@ -32,7 +32,8 @@ export function box(opts: BoxOpts): BoxBand {
   assertSolidText(band, 'box()');
   if (band.step != null && !band.title) throw new Error('box({step}) needs a title — the badge aligns to the title\'s first line');
   // the glyph is resolved here (the shell) and carried on the band, so emit stays free of I/O
-  if (band.icon !== undefined) band.iconGlyph = resolveIcon(band.icon, 'box({icon})');
+  // (a glyph given with the name, as a spec gives its bundled icon, is drawn as given: ADR 0096 D2)
+  if (band.icon !== undefined) band.iconGlyph ??= resolveIcon(band.icon, 'box({icon})');
   if ((band.iconAt !== undefined || band.iconSize !== undefined) && band.icon === undefined) throw new Error('box({iconAt, iconSize}) needs an icon');
   if (band.iconAt !== undefined && band.iconAt !== 'left' && band.iconAt !== 'top') throw new Error(`box({iconAt}) is 'left' or 'top' (got ${JSON.stringify(band.iconAt)})`);
   return withHandle(band, opts.id);

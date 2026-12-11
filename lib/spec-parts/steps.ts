@@ -1,5 +1,6 @@
 import {BOX_TONE, LINE, count, items, list, object, oneOf, text, withoutType} from '../spec-kit.ts';
 import type {PartDef} from '../spec-kit.ts';
+import {iconField, withIconGlyphs} from '../spec-icon.ts';
 
 export function defineStepsPart<Result>(builder: (items: never, opts: never) => Result): PartDef<Result> {
   return {
@@ -7,7 +8,7 @@ export function defineStepsPart<Result>(builder: (items: never, opts: never) => 
     description: 'Things done in order, with no dates: a row of boxes (title, body, tag) joined by arrows, numbered if wanted, one of them emphasised, and arrows back to earlier steps (loopBack) for rework.',
     schema: object({
       type: {const: 'steps'},
-      items: list(object({title: text('The step.', 30), body: text('A second, smaller line.', 80), tag: text('A short tag on the corner.', 12), tone: BOX_TONE}, ['title']), 6, 2),
+      items: list(object({title: text('The step.', 30), body: text('A second, smaller line.', 80), tag: text('A short tag on the corner.', 12), tone: BOX_TONE, icon: iconField('before the title')}, ['title']), 6, 2),
       numbered: {type: 'boolean', description: 'true: number the steps 1, 2, 3.'},
       highlight: count('The step to emphasise, from 1.', 6),
       highlightTone: oneOf('danger', 'accent'),
@@ -24,7 +25,7 @@ export function defineStepsPart<Result>(builder: (items: never, opts: never) => 
     },
     build(part) {
       const {items: list, ...opts} = withoutType(part);
-      return builder(list as never, opts as never);
+      return builder(withIconGlyphs(list) as never, opts as never);
     },
     en: {stepWord: 'Step'},
   };

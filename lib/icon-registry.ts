@@ -16,6 +16,10 @@ const nodeFs = (): typeof import('node:fs') | undefined => globalThis.process?.g
 const nodePath = (): typeof import('node:path') | undefined => globalThis.process?.getBuiltinModule?.('node:path');
 
 let explicit: IconManifest | undefined;
+/** The icons used where the project has none of that name: the bundled ones (lib/icons-bundled.ts), set by the Node entry (lib/dsl.ts). Not imported here, so a bundle that draws boxes does not carry them. */
+let fallback: ((name: string) => IconGlyph | undefined) | undefined;
+/** ADR 0096 D2: the icons resolveIcon takes where the project has not installed one of that name (the Node entry sets the bundled ones). */
+export function setIconFallback(f: ((name: string) => IconGlyph | undefined) | undefined): void { fallback = f; }
 const found = new Map<string, IconManifest>();
 
 /** Path of the manifest that applies from `from`, or undefined. */
@@ -54,9 +58,9 @@ function installedNames(): string[] {
 
 export const icon = {
   ...emojiIcons,
-  /** Which sets have this name: `path` for box({icon}) / iconRow() (installed in the project), `emoji` for icon.emoji(). */
-  has(name: string): {path: boolean; emoji: boolean} {
-    return {path: glyphOf(name) !== undefined, emoji: own(EMOJIS, name)};
+  /** Which sets have this name: `path` for box({icon}) / iconRow() (installed in the project), `bundled` for one svg-diagram ships (used where the project has none of that name; known where the bundled icons are registered, as from the Node entry), `emoji` for icon.emoji(). */
+  has(name: string): {path: boolean; bundled: boolean; emoji: boolean} {
+    return {path: glyphOf(name) !== undefined, bundled: fallback?.(name) !== undefined, emoji: own(EMOJIS, name)};
   },
   /** The path icons this project installed. */
   get pathNames(): IconName[] { return installedNames(); },
@@ -68,7 +72,7 @@ export const icon = {
 
 /** box({icon}) / iconRow(): the installed glyph, or a throw that says how to install it. */
 export function resolveIcon(name: string, caller: string): IconGlyph {
-  const g = glyphOf(name);
+  const g = glyphOf(name) ?? fallback?.(name);
   if (g) return g;
   const have = installedNames();
   if (!nodeFs()) {

@@ -123,6 +123,8 @@ export interface FlowNode {
   /** Default 'plain'. */
   tone?: EmphasisTone;
   icon?: IconName;
+  /** Internal (a spec's bundled icon, ADR 0096 D2): the glyph of `icon`, given so it is not looked up. */
+  iconGlyph?: IconGlyph;
 }
 /** An arrow of a flowchart: the same as a state diagram's transition (`label` is Yes / No on an arrow that leaves a decision). */
 export type FlowEdge = Transition;
