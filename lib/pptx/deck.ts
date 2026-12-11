@@ -26,6 +26,8 @@ export interface PlannedSlide {
   /** How much the figure was scaled, and the size of its smallest text after (pt); null without a figure. */
   scale: number | null;
   minTextPt: number | null;
+  /** ADR 0102: the smallest text itself (the first run at that size). */
+  minText?: string;
   /** The slide's text leaves the figure no room, or (without a figure) the text from the top runs into the text from the bottom. */
   noRoom: boolean;
   /** The source wraps to too many lines (lib/deck-layout.ts SOURCE_MAX_LINES): the error to report, with noRoom. */
@@ -36,7 +38,7 @@ export interface PlannedSlide {
   /** A cover (ADR 0066): its no-room message is its own. */
   cover?: boolean;
   /** Per column (ADR 0058): how much its figure was scaled and its smallest text after (null for a text column), and whether its content has no room. */
-  columns?: {scale: number | null; minTextPt: number | null; noRoom: boolean}[];
+  columns?: {scale: number | null; minTextPt: number | null; minText?: string; noRoom: boolean}[];
 }
 
 const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
@@ -64,6 +66,16 @@ export function placeShapes(xml: string, k: number, dx: number, dy: number): str
 export function minTextPt(xml: string): number | null {
   const sizes = [...xml.matchAll(/<a:rPr\b[^>]*?\bsz="(\d+)"/g)].map(m => Number(m[1]) / 100);
   return sizes.length ? Math.min(...sizes) : null;
+}
+
+/** The first run of the smallest text size in a slide's XML, with its text (ADR 0102: to say which text is small), or null when it has none. */
+export function minTextRun(xml: string): {pt: number; text: string} | null {
+  let best: {pt: number; text: string} | null = null;
+  for (const m of xml.matchAll(/<a:r><a:rPr\b[^>]*?\bsz="(\d+)"[\s\S]*?<a:t>([^<]*)<\/a:t><\/a:r>/g)) {
+    const pt = Number(m[1]) / 100, text = (m[2] ?? '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+    if (text.trim() && (!best || pt < best.pt)) best = {pt, text};
+  }
+  return best;
 }
 
 /** A text block as a PowerPoint text box: exact line spacing of the block's pitch, no autofit. */
@@ -96,7 +108,7 @@ export function planDeckSlide(s: DeckSlideIn, fonts: Fonts, w: TextWidth): Plann
   const id = () => ++next;
   const top = layout.top.map(b => blockShape(id(), b, fonts));
   const bottom = layout.bottom.map(group => group.map(b => blockShape(id(), b, fonts)).join(''));
-  let figureXml = '', scale: number | null = null, small: number | null = null;
+  let figureXml = '', scale: number | null = null, small: number | null = null, smallText: string | undefined;
   if (fig && layout.figure) {
     const {x: x0, y: y0, w: fw, h: fh, k} = layout.figure;
     const inner = must(/<\/p:grpSpPr>([\s\S]*)<\/p:spTree>/.exec(fig.plan.xml))[1] ?? '';
@@ -104,13 +116,15 @@ export function planDeckSlide(s: DeckSlideIn, fonts: Fonts, w: TextWidth): Plann
     const bg = /<p:bg>[\s\S]*?<a:srgbClr val="([0-9A-F]{6})"/.exec(fig.plan.xml)?.[1];
     figureXml = (bg ? rectShape(id(), 'figure background', x0, y0, fw, fh, bg) : '') + placeShapes(inner, k, emu(x0), emu(y0));
     scale = k;
-    small = minTextPt(placeShapes(inner, k, 0, 0));
+    const placed = placeShapes(inner, k, 0, 0);
+    small = minTextPt(placed);
+    smallText = minTextRun(placed)?.text;
   }
   const name = s.title ?? fig?.plan.title ?? '';
   // drawn in this order: the heading and lead, the figure (its dark panel first), then the callouts and source on top
   const tree = top.join('') + figureXml + bottom.reverse().join('');
   const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sld ${NS}><p:cSld${name ? ` name="${attr(name)}"` : ''}><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${tree}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
-  return {xml, notes: s.notes ?? '', pictures: fig && !layout.noRoom ? fig.plan.pictures : [], scale, minTextPt: small, noRoom: layout.noRoom, sourceError: layout.sourceError, sourceLines: layout.sourceLines, name, columns: [], ...(s.layout === 'cover' ? {cover: true} : {})};
+  return {xml, notes: s.notes ?? '', pictures: fig && !layout.noRoom ? fig.plan.pictures : [], scale, minTextPt: small, ...(smallText ? {minText: smallText} : {}), noRoom: layout.noRoom, sourceError: layout.sourceError, sourceLines: layout.sourceLines, name, columns: [], ...(s.layout === 'cover' ? {cover: true} : {})};
 }
 
 const slideXml = (name: string, tree: string): string => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sld ${NS}><p:cSld${name ? ` name="${attr(name)}"` : ''}><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${tree}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
@@ -142,7 +156,8 @@ function planColumnSlide(s: DeckSlideIn, columns: DeckColumnIn[], fonts: Fonts, 
     const inner = must(/<\/p:grpSpPr>([\s\S]*)<\/p:spTree>/.exec(own))[1] ?? '';
     const {x, y, w: fw, h: fh, k} = place.figure;
     const bg = /<p:bg>[\s\S]*?<a:srgbClr val="([0-9A-F]{6})"/.exec(fig.plan.xml)?.[1];
-    stats.push({scale: k, minTextPt: minTextPt(placeShapes(inner, k, 0, 0)), noRoom: place.noRoom});
+    const placed = placeShapes(inner, k, 0, 0), run = minTextRun(placed)?.text;
+    stats.push({scale: k, minTextPt: minTextPt(placed), ...(run ? {minText: run} : {}), noRoom: place.noRoom});
     return {bg, x, y, fw, fh, shapes: placeShapes(inner, k, emu(x), emu(y))};
   });
   const id = () => ++next;
@@ -235,7 +250,7 @@ export function deckEntries(slides: readonly PlannedSlide[], pngs: readonly (rea
  * What stops a planned slide (no room), and what it is warned about (small text), each with its place: the slide's figure, or each column's
  * (ADR 0058). `kinds`: what each column holds.
  */
-export function slideIssues(p: PlannedSlide, i: number, hasFigure: boolean, kinds: readonly ('figure' | 'text')[] = [], parts: {figure?: readonly string[]; columns?: readonly (readonly string[])[]} = {}): {errors: {path: string; message: string}[]; warnings: {path: string; message: string}[]} {
+export function slideIssues(p: PlannedSlide, i: number, hasFigure: boolean, kinds: readonly ('figure' | 'text')[] = [], parts: {figure?: readonly string[]; columns?: readonly (readonly string[])[]; /** columnScale 'same' (ADR 0102). */ same?: boolean} = {}): {errors: {path: string; message: string}[]; warnings: {path: string; message: string}[]} {
   const errors: {path: string; message: string}[] = [], warnings: {path: string; message: string}[] = [];
   if (p.sourceError) return {errors: [{path: `slides[${i}].source`, message: p.sourceError}], warnings};
   if (!kinds.length) {
@@ -248,7 +263,7 @@ export function slideIssues(p: PlannedSlide, i: number, hasFigure: boolean, kind
     if (c.noRoom) errors.push(kinds[j] === 'text'
       ? {path: `${at}.text`, message: 'the text does not fit the column: shorten it, or give the column a larger width'}
       : {path: at, message: 'the heading, lead, callouts and source leave the column\'s figure no room: shorten them, or split the slide'});
-    else { const w = smallTextWarning({...c, sourceLines: p.sourceLines, parts: parts.columns?.[j], column: true}); if (w) warnings.push({path: `${at}.figure`, message: w}); }
+    else { const w = smallTextWarning({...c, sourceLines: p.sourceLines, parts: parts.columns?.[j], column: true, same: parts.same === true}); if (w) warnings.push({path: `${at}.figure`, message: w}); }
   });
   if (p.noRoom && !errors.length) errors.push({path: `slides[${i}]`, message: roomMessage(true)});
   return {errors, warnings};
