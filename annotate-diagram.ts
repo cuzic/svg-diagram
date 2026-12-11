@@ -38,21 +38,22 @@ const source = path.join(work, `${base}.ts`);
 let status = 1;
 try {
   fs.writeFileSync(source, annotateSource(parsed.config));
-  const root = path.dirname(new URL(import.meta.url).pathname), ext = import.meta.url.endsWith('.js') ? 'js' : 'ts';
+  const root = import.meta.dirname, ext = import.meta.url.endsWith('.js') ? 'js' : 'ts';
   const build = [path.join(root, `build-diagram.${ext}`), source, '--out', out, ...(png ? ['--png', work, ...(value('--scale') ? ['--scale', value('--scale') as string] : [])] : [])];
   const r = spawnSync(process.execPath, build, {stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', cwd: process.cwd()});
   // the messages name the source only as the config: it is the file the writer has
   const said = (t: string) => t.split(source).join(configFile).replace(new RegExp(`${configFile.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:\\d+:\\d+`, 'g'), configFile).split(work + path.sep).join('');
-  process.stdout.write(said(r.stdout ?? ''));
+  // build's line for the PNG names the one in the work folder, which goes: the line for the PNG copied out follows below
+  process.stdout.write(said((r.stdout ?? '').split('\n').filter(l => !(l.includes(work) && /\.png\b/.test(l))).join('\n')));
   process.stderr.write(said(r.stderr ?? ''));
   status = r.status ?? 1;
   if (status === 0) {
     const sha = createHash('sha256').update(fs.readFileSync(configFile)).digest('hex');
-    fs.writeFileSync(out, withConfigSource(fs.readFileSync(out, 'utf8'), path.relative(path.dirname(out), configFile).split(path.sep).join('/'), sha));
+    fs.writeFileSync(out, withConfigSource(fs.readFileSync(out, 'utf8'), path.relative(process.cwd(), configFile).split(path.sep).join('/'), sha));
   }
   if (status === 0 && png) {
     fs.mkdirSync(path.dirname(png), {recursive: true});
-    fs.copyFileSync(path.join(work, `${base}.png`), png);
+    fs.copyFileSync(path.join(work, `${path.parse(out).name}.png`), png);
     console.log(`wrote ${path.relative(process.cwd(), png) || png}`);
   }
 } finally {

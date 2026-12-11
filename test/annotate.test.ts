@@ -55,6 +55,12 @@ test('the command: the SVG and the PNG, the config as the source, nothing left i
     assert.ok(svg.includes('火の元'));
     assert.equal(fs.readFileSync(path.join(dir, 'out', 'shot.png')).subarray(1, 4).toString(), 'PNG');
     assert.deepEqual(fs.readdirSync(dir).sort(), ['.svg-diagram.json', 'kitchen.png', 'out', 'shot.json', 'shot.svg'], 'the source written for build is gone');
+    assert.doesNotMatch(r.stdout, /✓ shot\.png/, 'no line for the PNG of the work folder');
+    // --out of another name, written in a folder below: the PNG is still found, the source is recorded from the cwd (as build does)
+    const other = run(config, '--out', path.join(dir, 'svg', 'other.svg'), '--png', path.join(dir, 'other.png'));
+    assert.equal(other.status, 0, other.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, 'other.png')).subarray(1, 4).toString(), 'PNG');
+    assert.match(fs.readFileSync(path.join(dir, 'svg', 'other.svg'), 'utf8'), /"source":"shot\.json"/);
     fs.writeFileSync(config, JSON.stringify({image: 'kitchen.png', alt: '台所', width: 480, height: 300}));
     const bad = run(config);
     assert.notEqual(bad.status, 0);
