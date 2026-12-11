@@ -30,6 +30,8 @@ export const SOURCE_MAX_LINES = 12;
 export const STYLE = {
   title: {size: 37, bold: true, color: '1F2328'},
   lead: {size: 19, bold: false, color: '5B6370'},
+  /** A question slide's answer (ADR 0099): in place of the lead, larger, bold and in the accent colour. */
+  answer: {size: 24, bold: true, color: '1F5FA8'},
   callout: {size: 16, bold: false, color: '3A4A5A', strong: '1A2A3A', fill: 'EEF4FB', bar: '1F5FA8', padX: 16, padY: 8},
   source: {size: 13, bold: false, color: '6B7280'},
 } as const;
@@ -37,7 +39,9 @@ export const STYLE = {
 /** The width of `text` in px at `size` px, bold or not, in the font the slide is measured with. */
 export type TextWidth = (text: string, size: number, bold: boolean) => number;
 export interface DeckCalloutIn {label?: string; text: string}
-export interface DeckTextIn {title?: string; lead?: string; callouts?: readonly DeckCalloutIn[]; source?: string; /** ADR 0066: a cover, with its own fields. */ layout?: 'cover'; event?: string; date?: string; presenter?: string}
+export interface DeckTextIn {title?: string; lead?: string; callouts?: readonly DeckCalloutIn[]; source?: string; /** ADR 0066: a cover, with its own fields. */ layout?: 'cover'; event?: string; date?: string; presenter?: string; /** ADR 0097: the breadcrumb and progress bar (lib/deck-sections.ts). */ trail?: TrailIn; /** ADR 0099: a question slide's answer, under its heading. */ answer?: string}
+/** What a slide shows of where it is in the deck (ADR 0097): the sections' names, outermost first, and its place in its outermost section. */
+export interface TrailIn {crumb: readonly string[]; progress?: {at: number; of: number}}
 /** A column to place (ADR 0058): a figure (its laid-out size) or text, under an optional caption; `width` its share of the row. */
 export interface ColumnIn {caption?: string; figure?: {w: number; h: number}; text?: string; width?: number}
 /** Where a column's parts go: its caption, and its figure or its text (one block per paragraph); `noRoom` when its content does not fit. */
@@ -45,7 +49,7 @@ export interface ColumnPlace {x: number; width: number; caption: TextBlock | nul
 
 export interface Run {text: string; bold: boolean; color: string}
 /** A text box: lines of runs, each line `pitch` px below the last, inside an inset; `align` 'center' puts each line in the middle of the box (ADR 0066). */
-export interface TextBlock {kind: 'text'; name: string; x: number; y: number; width: number; size: number; pitch: number; lines: Run[][]; inset: {x: number; y: number}; align?: 'center'; /** 'none': the lines are already broken (a cover, the source): the box does not wrap them again. */ wrap?: 'none'}
+export interface TextBlock {kind: 'text'; name: string; x: number; y: number; width: number; size: number; pitch: number; lines: Run[][]; inset: {x: number; y: number}; align?: 'center' | 'right'; /** 'none': the lines are already broken (a cover, the source): the box does not wrap them again. */ wrap?: 'none'}
 export interface RectBlock {kind: 'rect'; name: string; x: number; y: number; w: number; h: number; fill: string}
 export type Block = TextBlock | RectBlock;
 export interface FigurePlace {x: number; y: number; w: number; h: number; k: number}
@@ -107,7 +111,8 @@ const textBlock = (name: string, x: number, y: number, width: number, size: numb
  * the room the figure would have, side by side; `scale` 'same' puts every column figure at one scale.
  */
 export function planDeckLayout(s: DeckTextIn, figure: {w: number; h: number} | undefined, w: TextWidth, columns?: readonly ColumnIn[], scale: 'each' | 'same' = 'each', fit: FigureFit = 'width'): DeckLayout {
-  const l = planDeckLayoutInner(s, figure, w, columns, scale, fit);
+  const l0 = planDeckLayoutInner(s, figure, w, columns, scale, fit);
+  const l = s.trail && s.layout !== 'cover' ? {...l0, top: [...l0.top, ...trailBlocks(s.trail, w)]} : l0;
   const lines = (l.bottom.flat().find(b => b.kind === 'text' && b.name === 'source') as TextBlock | undefined)?.lines.length ?? 0;
   if (lines <= SOURCE_MAX_LINES) return {...l, sourceLines: lines};
   return {...l, sourceLines: lines, noRoom: true, sourceError: sourceMessage((s.source ?? '').length, lines)};
@@ -126,6 +131,11 @@ function planDeckLayoutInner(s: DeckTextIn, figure: {w: number; h: number} | und
     const st = STYLE.title, lines = wrappedTitle(s.title, st.size, width, w, st.bold);
     top.push(textBlock('title', MARGIN_X, y, width, st.size, lines.map(t => [{text: t, bold: st.bold, color: st.color}])));
     y += lines.length * Math.round(st.size * LINE) + 6;
+  }
+  if (s.answer) {
+    const st = STYLE.answer, lines = wrappedTitle(s.answer, st.size, width, w, st.bold);
+    top.push(textBlock('answer', MARGIN_X, y, width, st.size, lines.map(t => [{text: t, bold: st.bold, color: st.color}])));
+    y += lines.length * Math.round(st.size * LINE) + 4;
   }
   if (s.lead) {
     const st = STYLE.lead, lines = wrapped(s.lead, st.size, width, w, st.bold);
@@ -146,12 +156,12 @@ function planDeckLayoutInner(s: DeckTextIn, figure: {w: number; h: number} | und
   }
   let place: FigurePlace | null = null, noRoom = false;
   if (columns?.length) {
-    const roomTop = y + (s.title || s.lead ? GAP : 0) + FIG_PAD, roomH = low - (bottom.length ? GAP - 10 : 0) - roomTop - FIG_PAD;
+    const roomTop = y + (s.title || s.lead || s.answer ? GAP : 0) + FIG_PAD, roomH = low - (bottom.length ? GAP - 10 : 0) - roomTop - FIG_PAD;
     return {top, bottom, sourceError: null, sourceLines: 0, figure: null, noRoom: roomH < 48, columns: planColumns(columns, roomTop, roomH, w, scale, maxScale(fit)), room: {w: width, h: roomH}};
   }
   if (figure) {
     // FIG_PAD on each side: a figure's ink may reach a few px past its laid-out size (a shadow, a label's overhang)
-    const roomTop = y + (s.title || s.lead ? GAP : 0) + FIG_PAD, roomH = low - (bottom.length ? GAP - 10 : 0) - roomTop - FIG_PAD;
+    const roomTop = y + (s.title || s.lead || s.answer ? GAP : 0) + FIG_PAD, roomH = low - (bottom.length ? GAP - 10 : 0) - roomTop - FIG_PAD;
     const k = Math.min(width / figure.w, roomH / figure.h, maxScale(fit));
     if (!(k > 0) || roomH < 48) noRoom = true;
     else {
@@ -159,8 +169,35 @@ function planDeckLayoutInner(s: DeckTextIn, figure: {w: number; h: number} | und
       place = {x: MARGIN_X + (width - fw) / 2, y: roomTop + (roomH - fh) / 2, w: fw, h: fh, k};
     }
   } else if (y > low + 10) noRoom = true;
-  const roomTop = y + (s.title || s.lead ? GAP : 0) + FIG_PAD, roomH = low - (bottom.length ? GAP - 10 : 0) - roomTop - FIG_PAD;
+  const roomTop = y + (s.title || s.lead || s.answer ? GAP : 0) + FIG_PAD, roomH = low - (bottom.length ? GAP - 10 : 0) - roomTop - FIG_PAD;
   return {top, bottom, sourceError: null, sourceLines: 0, figure: place, noRoom, columns: [], room: {w: width, h: roomH}};
+}
+
+/** The breadcrumb (ADR 0097 D5): small, muted, right-aligned, in the top margin above the heading, so the rest of the slide does not move. */
+export const CRUMB = {size: 13, bold: false, color: '6B7280', y: 8, separator: ' › ', elided: '…'} as const;
+/** The progress bar (ADR 0097 D6): along the top edge, the track and the part done. */
+export const PROGRESS = {h: 4, track: 'E5E7EB', fill: '1F5FA8'} as const;
+
+/** The breadcrumb's text: the names joined, the outer ones left out (an "…" first) until it fits the slide's width. */
+export function crumbText(crumb: readonly string[], w: TextWidth): string {
+  const width = SLIDE_W - 2 * MARGIN_X, fits = (t: string) => w(t, CRUMB.size, CRUMB.bold) <= width;
+  for (let k = 0; k < crumb.length; k++) {
+    const t = (k ? [CRUMB.elided, ...crumb.slice(k)] : crumb).join(CRUMB.separator);
+    if (fits(t) || k === crumb.length - 1) return t;
+  }
+  return '';
+}
+
+function trailBlocks(trail: TrailIn, w: TextWidth): Block[] {
+  const out: Block[] = [];
+  const p = trail.progress;
+  if (p && p.of > 0) {
+    out.push({kind: 'rect', name: 'progress track', x: 0, y: 0, w: SLIDE_W, h: PROGRESS.h, fill: PROGRESS.track});
+    out.push({kind: 'rect', name: 'progress', x: 0, y: 0, w: Math.round(SLIDE_W * Math.min(1, p.at / p.of) * 100) / 100, h: PROGRESS.h, fill: PROGRESS.fill});
+  }
+  const t = crumbText(trail.crumb, w);
+  if (t) out.push({...textBlock('breadcrumb', MARGIN_X, CRUMB.y, SLIDE_W - 2 * MARGIN_X, CRUMB.size, [[{text: t, bold: CRUMB.bold, color: CRUMB.color}]]), align: 'right', wrap: 'none'});
+  return out;
 }
 
 /** The source line at the bottom, pushed to `bottom`; the y above it that the rest of the slide may reach. */
@@ -295,9 +332,12 @@ export function deckTexts(s: DeckTextIn & {columns?: readonly {caption?: string;
       ...(c.text ? [{text: c.text.replace(/\r\n|\r|\n/g, ' '), size: STYLE.lead.size, bold: false}, {text: '・', size: STYLE.lead.size, bold: false}] : []),
     ]),
     ...(s.title ? [{text: s.title, size: STYLE.title.size, bold: STYLE.title.bold}] : []),
+    ...(s.answer ? [{text: s.answer, size: STYLE.answer.size, bold: STYLE.answer.bold}] : []),
     ...(s.lead ? [{text: s.lead, size: STYLE.lead.size, bold: false}] : []),
     ...(s.source ? [{text: s.source, size: STYLE.source.size, bold: false}] : []),
     ...(s.callouts ?? []).map(c => ({text: (c.label ?? '') + c.text, size: STYLE.callout.size, bold: true})),
+    // the breadcrumb, whole and with its outer names left out (crumbText), every variant measured (ADR 0097 D5)
+    ...(s.trail?.crumb ?? []).map((_, k, crumb) => ({text: (k ? [CRUMB.elided, ...crumb.slice(k)] : crumb).join(CRUMB.separator), size: CRUMB.size, bold: CRUMB.bold})),
   ];
 }
 
