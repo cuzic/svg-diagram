@@ -4,8 +4,8 @@ import type {IconName} from '../icons.ts';
 import type {RICH} from '../rich.ts';
 import type {Align, Dimmed, EmphasisTone, FontWeight, HeadlineRole, Rect, RevealOpts, Role, TagTone, TextTone} from './core.ts';
 
-/** Box fill/stroke tone (emit.ts resolveBoxStyle). 'plain' = white with a dark border (default for box). */
-export type BoxTone = 'plain' | 'accent' | 'new' | 'changed' | 'removed' | 'muted' | 'danger';
+/** Box fill/stroke tone (emit.ts resolveBoxStyle). 'plain' = white with a dark border (default for box). c1..c6: colours with no meaning (ADR 0109). */
+export type BoxTone = 'plain' | 'accent' | 'new' | 'changed' | 'removed' | 'muted' | 'danger' | 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6';
 /** One piece of a line in one style. Consecutive spans of a text concatenate to its plain text. */
 export interface Span {text: string; bold?: boolean; tone?: TextTone}
 /** A bold / coloured piece, made by em.b() / em.danger() / ... (the brand keeps a BoxLine or any other object from passing for one). */

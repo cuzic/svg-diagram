@@ -1,5 +1,5 @@
 import {readDataImage} from '../image-sniff.ts';
-import {LABEL_ROLES} from '../tokens.ts';
+import {EMPHASIS_TONES, LABEL_ROLES} from '../tokens.ts';
 import type {ImageBand, ImageMark, ImageOpts, ImageRect, ImageZoom} from '../types/image.ts';
 import type {Band} from '../types/index.ts';
 import type {AnchorsOf, Declares, IdsOf, HandleOf, Refers, RefsOf} from '../strict.ts';
@@ -7,7 +7,7 @@ import {assertTextRole, revealOf, scopeOpt, withAnchors, withHandle} from './sha
 
 type MarkIds<M extends readonly ImageMark[]> = Extract<M[number]['id'], string>;
 type ZoomIds<Z extends readonly ImageZoom[]> = Extract<Z[number]['id'], string>;
-const IMAGE_TONES = ['plain', 'accent', 'danger', 'muted', 'new', 'changed', 'removed', 'solid', 'solid-danger'];
+const IMAGE_TONES: readonly string[] = EMPHASIS_TONES;
 /**
  * A picture (PNG / JPEG / GIF / WebP) as a part, embedded as a data URI (a file is read when the diagram is drawn or checked) so the SVG stays one file. `marks` outline regions
  * (spotlight and connect() can point at their ids); `labels` put words on opaque plates. Positions are fractions of the picture.

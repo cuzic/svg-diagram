@@ -11,10 +11,9 @@
 import {partCatalog, specSchema, type JsonSchema} from './spec.ts';
 import {deckSchema} from './deck-spec.ts';
 import {DEFAULT_LEGEND_LABELS, RULE_DOCS} from './rules.ts';
-import {MIN_FONT_SIZE, MIN_TEXT_ABSOLUTE, TONES} from './tokens.ts';
+import {GROUP_TONES, MIN_FONT_SIZE, MIN_TEXT_ABSOLUTE, TONES} from './tokens.ts';
 import {RESERVED_SLUGS, SLUG} from './site.ts';
 import type {FontFamily, TextTone} from './types/core.ts';
-import type {BoxTone} from './types/text-bands.ts';
 import type {Config} from './types/project.ts';
 
 /** A JSON Schema as written to a file: the subset lib/spec-kit.ts checks with, and the few keywords only the files use. */
@@ -118,7 +117,7 @@ const every = <T>() => <const A extends readonly T[]>(values: A & ([T] extends [
 const WRAPS = every<NonNullable<Config['wrap']>>()(['phrase', 'char', 'bunsetsu', 'bunsetsu-soft']);
 const MEASURES = every<NonNullable<Config['measure']>>()(['font', 'chromium']);
 const FONT_FAMILIES = every<FontFamily>()(['sans', 'mono', 'emoji']);
-const BOX_TONES = every<BoxTone>()(['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger']);
+const BOX_TONES = GROUP_TONES; // tokens.ts: one list of the tones
 const TEXT_TONES = every<TextTone>()(['text', 'accent', 'muted', 'danger']);
 const COLOR = {type: 'string', pattern: '^#[0-9a-fA-F]{6}$', description: 'A #rrggbb colour.'};
 const COLORS = {fill: COLOR, stroke: COLOR, text: COLOR, ink: COLOR};

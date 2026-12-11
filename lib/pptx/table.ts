@@ -1,4 +1,4 @@
-import {PALETTE, colorOf, textColorOf, type ToneEnv} from '../tokens.ts';
+import {PALETTE, colorOf, runColorOf, type ToneEnv} from '../tokens.ts';
 import type {Theme} from '../types/core.ts';
 import {resolveBoxStyle} from '../box-style.ts';
 import type {ChartTable, TableCell, TableRule} from './chart-table.ts';
@@ -50,7 +50,7 @@ export function tableXml(id: number, b: LaidOutTable, ld: LaidOutDiagram, tones:
       const col = Math.max(0, b.colX.findIndex(x => Math.abs(x - c.x) < 1)), span = spanOf(b, c);
       return cell(c.lines, {
         col, span, first: ri === 0 && !t, last: ri === b.rows.length - 1, top: c.top, rowY: row.y,
-        fill: b.rowHeader && !row.header && col === 0 ? PALETTE[day].soft : rowFill, color: textColorOf(tones, c.tone, day),
+        fill: b.rowHeader && !row.header && col === 0 ? PALETTE[day].soft : rowFill, color: runColorOf(tones, c.tone, b.rowHeader && !row.header && col === 0 ? undefined : row.tone, day),
         bold: c.bold, mono: c.mono, align: c.align === 'center' ? 'ctr' : c.align === 'right' ? 'r' : 'l', size, marL: 12, body: ri >= firstBody && firstBody >= 0,
       });
     }).join('');

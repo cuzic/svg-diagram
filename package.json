@@ -104,6 +104,7 @@
     "./dist/lib/icons-bundled.js",
     "./dist/lib/icons.js",
     "./dist/lib/markdown-it.js",
+    "./dist/lib/owners.js",
     "./dist/lib/parts.js",
     "./dist/lib/pptx/zip.js",
     "./dist/lib/present/qr.js",

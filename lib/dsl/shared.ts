@@ -1,5 +1,5 @@
 import {copyBand} from '../band-def.ts';
-import {MIN_FONT_SIZE, isSolidTone} from '../tokens.ts';
+import {EMPHASIS_TONES as TONE_EMPHASIS, MIN_FONT_SIZE, isSolidTone} from '../tokens.ts';
 import {assertScope, scopeOf} from '../scope-name.ts';
 import type {Band} from '../types/index.ts';
 import type {TreeItem} from '../types/diagrams.ts';
@@ -50,7 +50,7 @@ export function assertOneOf(value: unknown, allowed: readonly string[], what: st
 }
 export const ALIGNS = ['left', 'center', 'right'] as const;
 export const TEXT_TONES = ['text', 'accent', 'muted', 'danger'] as const;
-export const EMPHASIS_TONES = ['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger', 'solid', 'solid-danger'] as const;
+export const EMPHASIS_TONES = TONE_EMPHASIS;
 export function assertTextRole(role: string | undefined, allowed: readonly string[], what: string): void {
   if (role !== undefined && !allowed.includes(role)) throw new Error(`${what} must be ${allowed.map(r => `'${r}'`).join(' | ')} (got ${JSON.stringify(role)})`);
 }
@@ -89,4 +89,4 @@ export function assertFontSize(size: number): void {
   }
 }
 
-export const TREE_TONES: readonly string[] = ['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger', 'solid', 'solid-danger'];
+export const TREE_TONES: readonly string[] = TONE_EMPHASIS;

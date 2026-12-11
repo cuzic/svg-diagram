@@ -1,6 +1,6 @@
 import {escapeHtmlText as esc, px, type FontBox} from './html-adapter.ts';
 import {must} from './must.ts';
-import {PALETTE, runColorOf} from './tokens.ts';
+import {PALETTE, isColourTone, runColorOf} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {Theme, Align, EmphasisTone} from './types/core.ts';
 import type {WrappedRun, Span} from './types/text-bands.ts';
@@ -22,7 +22,7 @@ export function textRuns(runs: WrappedRun[], o: {originX: number; originY: numbe
     run.lines.forEach((line, i) => {
       const top = o.originY + must(run.lineYs[i]) - ascent; // one y per line
       const lineSpans = run.lineSpans?.[i];
-      const content = lineSpans ? spans(lineSpans, run, color, o.day, o.tones, o.dim) : esc(line).trim();
+      const content = lineSpans ? spans(lineSpans, run, color, o.day, o.tones, o.dim || isColourTone(o.boxTone)) : esc(line).trim();
       out.push(`<div class="sd-t${run.mono ? ' sd-m' : ''}" style="left:${px(o.originX + indent)};top:${px(top)};width:${px(o.w - indent)};text-align:${o.align};font-size:${run.size}px;font-weight:${run.weight};line-height:${ascent + descent}px;color:${color}">${content}</div>`);
     });
   }

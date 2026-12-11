@@ -1,3 +1,4 @@
+import {EMPHASIS_TONES, GROUP_TONES} from './tokens.ts';
 // The pieces every spec part is written with (lib/spec.ts and lib/spec-parts/*.ts): the JSON Schema subset, the issue type, the schema
 // helpers and the checks shared between parts. Like lib/spec.ts, nothing here touches the disk or a process.
 export const SPEC_VERSION = 1;
@@ -79,10 +80,10 @@ export const list = (items: JsonSchema, maxItems: number, minItems = 0): JsonSch
 export const oneOf = (...values: readonly string[]): JsonSchema => ({type: 'string', enum: values});
 export const count = (description: string, maximum: number): JsonSchema => ({type: 'integer', minimum: 1, maximum, description});
 
-export const BOX_TONE = oneOf('plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger');
+export const BOX_TONE = oneOf(...GROUP_TONES);
 export const TEXT_TONE = oneOf('text', 'accent', 'muted', 'danger');
 export const LINE = oneOf('solid', 'dashed', 'dotted');
-export const EMPHASIS_TONE = oneOf('plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger', 'solid', 'solid-danger');
+export const EMPHASIS_TONE = oneOf(...EMPHASIS_TONES);
 export const MAX_NODE_WIDTH: JsonSchema = {type: 'integer', minimum: 120, maximum: 400, description: 'The widest a box may grow, in px.'};
 export const ARROW = oneOf('end', 'start', 'both', 'none');
 

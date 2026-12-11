@@ -1,6 +1,6 @@
 // Assembles the SVG document using renderers provided by the caller.
 
-import {PALETTE, PALETTE_TOKEN_KEYS, FONT_STACKS, STRONG_HEAD, STRONG_HEAD_REF_X, recolor, MIN_FONT_SIZE, customColors, isDarkAppearance, toneEnv, toneColors} from './tokens.ts';
+import {PALETTE, PALETTE_TOKEN_KEYS, FONT_STACKS, STRONG_HEAD, STRONG_HEAD_REF_X, recolor, MIN_FONT_SIZE, customColors, isDarkAppearance, toneEnv, toneColors, COLOUR_TONE_COLORS} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import {strokeEnvDefOf} from './band-def.ts';
 import type {LaidOutConnect} from './types/containers.ts';
@@ -84,7 +84,6 @@ export function emitSvgWith(services: SvgServices, laidOutDiagram: LaidOutDiagra
   const palette = customColors(appearance);
   const paletteAttr = brand ? ` data-palette-${side}="${PALETTE_TOKEN_KEYS.map(k => brand[side][k]).join(' ')}"`
     : palette.length ? ` data-palette="${[...new Set(palette)].join(' ')}"` : '';
-  const tonesAttr = toneColors(tones).length ? ` data-tone-colors="${[...new Set(toneColors(tones))].join(' ')}"` : '';
   const svgText = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${canvasHeight}" viewBox="0 0 ${width} ${canvasHeight}"${assumed}${a11y}>${head}${defs}
   <style>${style}
   </style>${bgRect}
@@ -96,6 +95,9 @@ export function emitSvgWith(services: SvgServices, laidOutDiagram: LaidOutDiagra
   let out = opts.noRecolor ? svgText : recolor(tones, svgText, appearance);
   const isAuto = appearance === 'auto';
   if (isAuto) out = out.replace('\n  </style>', `${autoBlock(out, tones)}\n  </style>`); // ADR 0023 D2: the dark side, for the colours this figure uses
+  // a brand palette allows only its own colours: the c1..c6 colours this figure draws join the tone colours (ADR 0109 D1)
+  const tc = [...new Set([...toneColors(tones), ...(brand ? COLOUR_TONE_COLORS.filter(c => out.includes(c)) : [])])];
+  const tonesAttr = tc.length ? ` data-tone-colors="${tc.join(' ')}"` : '';
   const darkAttr = isAuto ? ' data-appearance="auto"' : side === 'dark' ? ' data-appearance="dark"' : '';
   // a canvas figure that lowered its text floor below 14px says so, for lint-svg (ADR 0017); every other figure is unchanged
   const minTextAttr = laidOutDiagram.canvas && laidOutDiagram.canvas.minText < MIN_FONT_SIZE ? ` data-min-text="${laidOutDiagram.canvas.minText}"` : '';

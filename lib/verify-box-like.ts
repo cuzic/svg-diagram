@@ -2,7 +2,7 @@ import {at} from './finding-rules.ts';
 import type {Band, LaidOutBand, LaidOutDiagram} from './types/index.ts';
 import type {Finding} from './types/verdicts.ts';
 import {resolveBoxStyle, resolveTextColor} from './emit-common.ts';
-import {luminance as lightLuminance, paintOf, PALETTE, runColorOf} from './tokens.ts';
+import {isColourTone, luminance as lightLuminance, paintOf, PALETTE, runColorOf} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {Appearance, EmphasisTone, Theme} from './types/core.ts';
 import type {LaidOutBanner, LaidOutBox, LaidOutCaption} from './types/text-bands.ts';
@@ -30,7 +30,7 @@ export function boxLikeContrastProblems(band: LaidOutBox | LaidOutBanner | LaidO
       problems.push(`"${run.text.slice(0, 20)}" (${fg} on ${boxFill}, in "${labelOf(band)}") has low contrast (delta=${delta.toFixed(0)}, want >= ${CONTRAST_THRESHOLD})`);
     }
     // a coloured piece of the run is its own text colour on the same fill (a dimmed box paints every piece muted: the run's check covers it)
-    if (!band.dim) for (const sp of run.spans ?? []) {
+    if (!band.dim && !isColourTone(boxTone ?? undefined)) for (const sp of run.spans ?? []) { // on c1..c6 a coloured piece is drawn in the fill's text colour
       if (!sp.tone) continue;
       const spanFg = resolveTextColor(tones, sp.tone, theme), spanDelta = Math.abs(luminance(spanFg) - luminance(boxFill));
       if (spanDelta < CONTRAST_THRESHOLD) problems.push(`"${sp.text.slice(0, 20)}" (${spanFg} on ${boxFill}, in "${labelOf(band)}") has low contrast (delta=${spanDelta.toFixed(0)}, want >= ${CONTRAST_THRESHOLD})`);

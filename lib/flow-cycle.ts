@@ -1,12 +1,16 @@
 import {partStep} from './parts.ts';
 import {assertScope} from './scope-name.ts';
-import {isSolidTone} from './tokens.ts';
+import {isColourTone, isSolidTone} from './tokens.ts';
 import {katakanaWidth} from './tree.ts';
 import type {FontFamily, Rect, Roles, TextTone} from './types/core.ts';
 import {must} from './must.ts';
 import type {FlowStep, CycleLink, CycleOpts, CycleBand, LaidOutFlowShape} from './flow-types.ts';
 import {BOX_TONES, common, focusItems, onItem, checkTones, WIDEN, refIndex, nodeOf, g4} from './flow-layout-core.ts';
 import type {TextSpec, Pt, AnchorFn, Texts} from './flow-layout-core.ts';
+import type {FlowTextTone} from './flow-types.ts';
+
+/** The text in a step's circle: a c1..c6 step is a tinted ring (ADR 0109), so its text stays as given; a solid one is filled. */
+const onRing = (tone: string | undefined, base: FlowTextTone): FlowTextTone => isColourTone(tone) ? base : onItem(tone, base);
 
 export function cycleBand(steps: readonly FlowStep[], opts: CycleOpts = {}): CycleBand {
   if (steps.length < 3 || steps.length > 8) throw new Error(`cycle(): needs 3..8 steps (got ${steps.length})`);
@@ -77,12 +81,12 @@ function layoutCycle(b: CycleBand, out: LaidOutFlowShape, t: Texts, anchor: Anch
   b.steps.forEach((s, i) => {
     const [ax, ay] = at(angle(i)), nx = g4(ax), ny = g4(ay);
     const tone: TextTone = s.tone === 'danger' || s.tone === 'removed' ? 'danger' : s.tone === 'muted' ? 'muted' : 'accent';
-    // a solid step is a filled circle (white text); the others keep the tinted ring
-    out.primitives.push({k: 'circle', cx: nx, cy: ny, r: nr, tone, ...(isSolidTone(s.tone) ? {fill: s.tone} : {}), ...nodeOf(s), part: stepPart(i)});
+    // a solid step is a filled circle (white text); the others keep the tinted ring (c1..c6: in the tone's own outline colour)
+    out.primitives.push({k: 'circle', cx: nx, cy: ny, r: nr, tone, ...(isSolidTone(s.tone) ? {fill: s.tone} : isColourTone(s.tone) ? {ring: s.tone} : {}), ...nodeOf(s), part: stepPart(i)});
     anchor(s.id, {x: nx - nr, y: ny - nr, w: 2 * nr, h: 2 * nr}, stepPart(i));
     const label = t.wrap(s.label, nr * 1.5), sub = s.sub ? t.wrap(s.sub, nr * 1.5, 400) : undefined, top = ny - (label.h + (sub?.h ?? 0)) / 2;
-    t.place(label, nx, top, onItem(s.tone, 'text'), 'middle', stepPart(i));
-    if (sub) t.place(sub, nx, top + label.h, onItem(s.tone, 'muted'), 'middle', stepPart(i));
+    t.place(label, nx, top, onRing(s.tone, 'text'), 'middle', stepPart(i));
+    if (sub) t.place(sub, nx, top + label.h, onRing(s.tone, 'muted'), 'middle', stepPart(i));
   });
   if (b.centre) { const c = t.wrap(b.centre, 1.5 * (R - nr), 700, roles.label); t.place(c, cx, cy - c.h / 2); }
 }
@@ -146,11 +150,11 @@ function layoutLinked(b: CycleBand, out: LaidOutFlowShape, t: Texts, anchor: Anc
   b.steps.forEach((x, i) => {
     const [px, py] = must(pos[i]), k = must(blocks[i]), part = stepPart(i);
     const tone: TextTone = x.tone === 'danger' || x.tone === 'removed' ? 'danger' : x.tone === 'muted' ? 'muted' : 'accent';
-    out.primitives.push({k: 'circle', cx: px, cy: py, r: nr, tone, ...(isSolidTone(x.tone) ? {fill: x.tone} : {}), ...nodeOf(x), part});
+    out.primitives.push({k: 'circle', cx: px, cy: py, r: nr, tone, ...(isSolidTone(x.tone) ? {fill: x.tone} : isColourTone(x.tone) ? {ring: x.tone} : {}), ...nodeOf(x), part});
     anchor(x.id, {x: px - nr, y: py - nr, w: 2 * nr, h: 2 * nr}, part);
     const top = py - (k.label.h + (k.sub?.h ?? 0)) / 2;
-    t.place(k.label, px, top, onItem(x.tone, 'text'), 'middle', part);
-    if (k.sub) t.place(k.sub, px, top + k.label.h, onItem(x.tone, 'muted'), 'middle', part);
+    t.place(k.label, px, top, onRing(x.tone, 'text'), 'middle', part);
+    if (k.sub) t.place(k.sub, px, top + k.label.h, onRing(x.tone, 'muted'), 'middle', part);
   });
   if (centre) {
     out.primitives.push({k: 'circle', cx, cy, r: g4(centreR), tone: 'text', fill: 'plain'});

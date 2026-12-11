@@ -5,7 +5,7 @@ import type {Declares, HandleOf} from '../strict.ts';
 import {assertBoxTone, revealOf, withHandle} from './shared.ts';
 
 // Table with a header row. columns: [{label, flex?, mono?, bold?, align?: 'left'|'center'|'right'}].
-// rows: [cell, ...] or {cells: [...], tone?: 'accent'|'new'|'changed'|'removed'|'muted'|'danger'};
+// rows: [cell, ...] or {cells: [...], tone?: BoxTone (accent, new, changed, removed, muted, danger, c1..c6)};
 // a cell is a string or {text, tone?: 'accent'|'muted'|'danger', bold?, mono?, align?}.
 // title adds an accent bar on top (an ER entity name, a table caption); header: false hides
 // the column-label row; width narrows the table (centered); cellH fixes every row's height (text centred; throws if a cell needs more),

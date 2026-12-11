@@ -1,3 +1,4 @@
+import {GROUP_TONES} from '../tokens.ts';
 import type {AnchorsOf, Declares, HandleOf} from '../strict.ts';
 import type {CloudBand, CloudBox, CloudOpts} from '../types/diagrams.ts';
 import {checkTags} from './tags.ts';
@@ -24,7 +25,7 @@ export function cloud(boxes: {a: CloudBox; b: CloudBox; c: CloudBox; d: CloudBox
       if (v.tags !== undefined) checkTags(v.tags, 2, 4, `cloud(): 箱 ${LETTER[k]} の`);
     }
     const t = typeof boxes[k] === 'string' ? undefined : (boxes[k] as {tone?: string}).tone;
-    if (t !== undefined && !['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger'].includes(t)) throw new Error(`cloud(): box ${k} has tone ${String(t)}`);
+    if (t !== undefined && !(GROUP_TONES as readonly string[]).includes(t)) throw new Error(`cloud(): box ${k} has tone ${String(t)}`);
   }
   for (const [i, a] of (opts.assumptions ?? []).entries()) { // ADR 0087
     if (a.tone !== undefined && a.tone !== 'plain' && a.tone !== 'muted') throw new Error(`cloud(): 前提 ${i + 1} の tone は plain か muted`);

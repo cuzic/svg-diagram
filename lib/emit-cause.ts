@@ -1,4 +1,4 @@
-import {PALETTE, colorOf, toneStyle, isSolidTone} from './tokens.ts';
+import {PALETTE, colorOf, toneStyle, isSolidTone, ownsFillText} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {Theme} from './types/core.ts';
 import type {LaidOutCause} from './types/diagrams.ts';
@@ -64,7 +64,7 @@ export function renderCause(b: LaidOutCause, day: Theme, tones: ToneEnv): string
   const ink = (t: LaidOutCause['texts'][number]): string => {
     if (b.dim) return PALETTE.muted;
     const n = b.nodes.find(r => t.x >= r.x && t.x <= r.x + r.w && t.y > r.y && t.y <= r.y + r.h);
-    if (n && isSolidTone(n.tone)) return colorOf(toneStyle(tones, n.tone).text, day); // white on the fill, the sub line too
+    if (n && ownsFillText(n.tone)) return colorOf(toneStyle(tones, n.tone).text, day); // the fill's own text colour (white on solid), the sub line too
     if (t.muted) return n && toneStyle(tones, n.tone).fill === 'soft' ? PALETTE.text : PALETTE.muted;
     return colorOf(toneStyle(tones, n?.tone).text, day);
   };

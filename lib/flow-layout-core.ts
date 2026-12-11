@@ -1,12 +1,12 @@
 import {textWidth} from './atoms.ts';
-import {isSolidTone} from './tokens.ts';
+import {EMPHASIS_TONES, TONES, ownsFillText, type ToneName} from './tokens.ts';
 import {resolveFocus, sequenceTones} from './focus.ts';
 import {wrapText} from './wrap.ts';
 import type {Focus, Rect, Roles, WidthOf, WrapMode} from './types/core.ts';
 import {must} from './must.ts';
 import type {FlowShapeBand, FlowText, FlowTextTone, LaidOutFlowShape} from './flow-types.ts';
 
-export const BOX_TONES: ReadonlySet<string> = new Set<string>(['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger', 'solid', 'solid-danger']);
+export const BOX_TONES: ReadonlySet<string> = new Set<string>(EMPHASIS_TONES);
 export const TEXT_TONES: ReadonlySet<string> = new Set<string>(['text', 'accent', 'muted', 'danger']);
 
 export function common(name: string, xs: readonly {label?: string; id?: string}[], id?: string): void {
@@ -24,8 +24,8 @@ export function focusItems<T extends {id?: string; tone?: string}>(name: string,
   const tones = sequenceTones(items.length, resolveFocus(focus, items.map(x => x.id), `${name}()`, true));
   return items.map((x, i) => ({...x, tone: must(tones[i])}));
 }
-/** The text tone on a filled (solid) item: white; otherwise the tone given. */
-export const onItem = (tone: string | undefined, base: FlowTextTone): FlowTextTone => isSolidTone(tone) ? 'bg' : base;
+/** The text tone on a filled item: the fill's own text colour (white on solid / c5 / c6, the body colour on c1..c4), the sub line too; otherwise the tone given. */
+export const onItem = (tone: string | undefined, base: FlowTextTone): FlowTextTone => ownsFillText(tone) ? TONES[tone as ToneName].text as FlowTextTone : base;
 export function checkTones(name: string, xs: readonly {tone?: string}[], allowed: ReadonlySet<string>): void {
   xs.forEach((x, i) => { if (x.tone && !allowed.has(x.tone)) throw new Error(`${name}(): item ${i + 1} has unknown tone "${x.tone}" (${[...allowed].join(' | ')})`); });
 }

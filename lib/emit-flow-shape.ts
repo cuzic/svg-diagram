@@ -23,7 +23,7 @@ export function renderFlowShape(b: LaidOutFlowShape, day: Theme, tones: ToneEnv)
       const st = resolveBoxStyle(tones, p.fill, day);
       out.push(`<circle cx="${n(p.cx)}" cy="${n(p.cy)}" r="${n(p.r)}" fill="${paper(st.fill)}" stroke="${ink(st.stroke)}" stroke-width="2"${st.dashed ? ' stroke-dasharray="6,4"' : ''}${dn(p)}/>`);
     } else if (p.k === 'circle') {
-      const c = ink(colorOf(p.tone, day)); // a tinted ring: the same translucent fill, in muted
+      const c = ink(p.ring ? resolveBoxStyle(tones, p.ring, day).stroke : colorOf(p.tone, day)); // a tinted ring: the same translucent fill, in muted
       out.push(`<circle cx="${n(p.cx)}" cy="${n(p.cy)}" r="${n(p.r)}" fill="${c}" fill-opacity="${p.opacity ?? .16}" stroke="${c}" stroke-width="2"${p.dash ? ` stroke-dasharray="${p.dash}"` : ''}${dn(p)}/>`);
     } else if (p.k === 'rect') {
       out.push(`<rect x="${n(p.x)}" y="${n(p.y)}" width="${n(p.w)}" height="${n(p.h)}" rx="8" fill="none" stroke="${ink(colorOf(p.tone, day))}" stroke-width="2"/>`);

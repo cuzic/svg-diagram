@@ -1,5 +1,5 @@
 import {escapeXml} from './xml-escape.ts';
-import {PALETTE, EMOJI_RE, FILLED_ARROW_LENGTH, STRONG_TRIM, textColorOf, runColorOf} from './tokens.ts';
+import {PALETTE, EMOJI_RE, FILLED_ARROW_LENGTH, STRONG_TRIM, isColourTone, textColorOf, runColorOf} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {Point, Theme, EmphasisTone, LineStyle, Arrow, Align} from './types/core.ts';
 import type {WrappedRun, Span} from './types/text-bands.ts';
@@ -79,7 +79,7 @@ export function renderTextRuns(
     const anchorAttr = anchor === 'start' ? '' : ` text-anchor="${anchor}"`;
     run.lines.forEach((line, i) => {
       const y = originY + must(run.lineYs[i]);
-      const content = run.lineSpans ? spanTspans(must(run.lineSpans[i]), run, color, day, tones, dim) : emojiSpan(line);
+      const content = run.lineSpans ? spanTspans(must(run.lineSpans[i]), run, color, day, tones, dim || isColourTone(boxTone)) : emojiSpan(line); // on c1..c6 an em.* colour takes the fill's text colour
       parts.push(`<text x="${lx}" y="${y}"${anchorAttr}${cls} font-size="${run.size}" font-weight="${run.weight}" fill="${color}">${content}</text>`);
     });
   }

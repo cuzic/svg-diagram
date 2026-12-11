@@ -20,7 +20,7 @@ import {emitPptx} from '../lib/pptx/emit.ts';
 import {renderBandsPptx} from '../lib/pptx/selective.ts';
 import {boxPptx} from '../lib/pptx/box-band.ts';
 import type {DiagramOpts} from '../lib/types/core.ts';
-import {checkPalettePair, DARK_PALETTE, isDarkAppearance, LIGHT_COLORS, luminance, PALETTE, wcagRatio} from '../lib/tokens.ts';
+import {checkPalettePair, COLOUR_TONE_COLORS, DARK_PALETTE, isDarkAppearance, LIGHT_COLORS, luminance, PALETTE, wcagRatio} from '../lib/tokens.ts';
 import {unzipEntry} from './helpers/pptx/unzip.ts';
 
 test.after(() => closeMeasurer());
@@ -162,7 +162,7 @@ test('light palette maps built-in colours and leaves dark tone overrides out of 
   assert.match(svg, new RegExp(`data-palette-light="${Object.values(light).join(' ')}"`));
   assert.doesNotMatch(svg, /data-appearance=|data-palette-dark=/);
   for (const [, hex = ''] of svg.matchAll(/ (?:fill|stroke)="(#[0-9a-f]{6})"/g)) {
-    assert.ok(!LIGHT_COLORS.has(hex) || Object.values(light).includes(hex), hex);
+    assert.ok(!LIGHT_COLORS.has(hex) || Object.values(light).includes(hex) || COLOUR_TONE_COLORS.includes(hex), hex); // c1..c6 keep their own colours (ADR 0109)
   }
   assert.match(svg, fill('#decbaa'));
   assert.doesNotMatch(svg, fill('#543210'));
@@ -171,6 +171,9 @@ test('light palette maps built-in colours and leaves dark tone overrides out of 
   assert.match(night.svg, fill(dark.accent));
   assert.match(night.svg, new RegExp(`data-palette-dark="${Object.values(dark).join(' ')}"`));
   assert.doesNotMatch(night.svg, /data-palette-light=/);
+  // the c1..c6 colours keep their own dark pair under a palette, and are allowed through data-tone-colors
+  assert.match(night.svg, fill(COLOUR_TONE_COLORS[2] ?? ''));
+  assert.match(night.svg, new RegExp(`data-tone-colors="[^"]*${COLOUR_TONE_COLORS[2]}`));
 });
 
 test('dark maps generated literals and composes through an overlapping built-in hex only once', async () => {
