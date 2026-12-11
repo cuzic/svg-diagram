@@ -55,8 +55,8 @@ export function slideIdPages(slides: readonly unknown[]): Map<string, number> {
 
 /** What the schema cannot say (D4): the references name slides of the deck, each is closed, the ids are unique, the format has its page. */
 export function refIssues(input: unknown): SpecIssue[] {
-  if (!isObj(input)) return [];
-  const issues: SpecIssue[] = [], slides = Array.isArray(input['slides']) ? input['slides'] as unknown[] : [];
+  if (!isObj(input) || !Array.isArray(input['slides'])) return []; // no slides to name: the schema says so
+  const issues: SpecIssue[] = [], slides = input['slides'] as unknown[];
   const seen = new Map<string, number>();
   slides.forEach((s, i) => {
     const id = isObj(s) ? s['id'] : undefined;
@@ -79,7 +79,7 @@ export function refIssues(input: unknown): SpecIssue[] {
       if (said.has(id)) continue; // once per text (a renamed id written many times hides no other issue)
       said.add(id);
       if (!id) issues.push({path: at, message: 'has {ref:} with no slide id in it: write {ref:<the id of a slide>}'});
-      else if (!seen.has(id)) issues.push({path: at, message: seen.size ? `{ref:${id}}: "${id}" is not the id of a slide (${some})` : `{ref:${id}}: no slide has an id: give the slide it names "id": "${id}"`});
+      else if (!seen.has(id)) issues.push({path: at, message: seen.size ? `{ref:${id}}: "${id}" is not the id of a slide (${some})` : `{ref:${id}}: no slide has an id (a text): give the slide it names "id": "${id}"`});
     }
     if (s.split(OPEN).length - 1 > closed) issues.push({path: at, message: 'has a {ref: that is not closed: write {ref:<the id of a slide>}'});
     return s;

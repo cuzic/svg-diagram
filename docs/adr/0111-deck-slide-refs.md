@@ -65,3 +65,12 @@ ADR 0110 のレビュー(M7)で、今のスライドにはページ番号が描�
 - U1(Edge の束にも入る。束の予算を測る). `lib/deck-refs.ts`(Schema の欄、`refIssues`、`replaceRefs`、`withRefs`、`withPageNumbers`)。`deck-spec-core.ts` の Schema・検証(置き換えた後のデッキで)・型、`deck-prepare.ts` の並び。
 - U2. ページ番号の配置(`lib/deck-layout.ts` の `planDeckLayout`・`deckTexts`)。SVG は道しるべの右揃えの道をそのまま使う。.pptx はスライド番号のフィールド。
 - U3. テスト(`test/deck-refs.test.ts`): 置き換え(各欄、図の中、節・項目の文字、文字列の強調の枠、`refFormat`)、誤りの場所、ページ番号の配置(下の余白、他のブロックが動かない、表紙にない)、.pptx と `serve`/`site` の SVG で同じ番号、2 度通しても同じ。Schema、README。
+
+## レビューで直したこと
+
+コードのレビュー(Opus、1 巡)で見つかったもの。テストは `test/deck-refs.test.ts` の review fixes。
+
+- 文字列で書いた強調の枠の `{ref: x}`(空白つき)が、枠の「ラベル: 文字」の区切りの「: 」で切られ、「閉じていない参照」の誤りになった。参照の中のコロンでは区切らない(`calloutOf`)。
+- 文字列の強調の枠は、検証のときはラベルと文字の 2 つの文字列になるので、同じ誤りが同じ場所に 2 度出た。場所と文が同じ誤りは 1 度にする。
+- `slides` が配列でないデッキにも参照の誤りを出していた。出さない(Schema の誤りだけ)。
+- 置き換えた後のデッキで検証するので、値を引く誤り(`layout` の値など)の文は、書いた参照でなくページを示す。場所は正しいので、そのままにする(D4)。

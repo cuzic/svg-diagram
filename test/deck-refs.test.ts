@@ -65,7 +65,7 @@ test('slideIdPages: the page of each slide id, the cover counted', () => {
 test('refIssues: an id no slide has, a reference not closed or with no id, ids twice or not ASCII, a format without its page; each where it is written', () => {
   const at = (deck: unknown) => validateDeck(deck).map(i => `${i.path}: ${i.message}`);
   assert.deepEqual(at({slides: [{id: 'a', title: 'a'}, {title: '{ref:b}'}]}), ['slides[1].title: {ref:b}: "b" is not the id of a slide (a)']);
-  assert.deepEqual(at({slides: [{title: '{ref:b}'}]}), ['slides[0].title: {ref:b}: no slide has an id: give the slide it names "id": "b"']);
+  assert.deepEqual(at({slides: [{title: '{ref:b}'}]}), ['slides[0].title: {ref:b}: no slide has an id (a text): give the slide it names "id": "b"']);
   assert.deepEqual(at({slides: [{id: 'a', title: 'a', lead: '{ref:} と {ref:a'}]}), ['slides[0].lead: has {ref:} with no slide id in it: write {ref:<the id of a slide>}', 'slides[0].lead: has a {ref: that is not closed: write {ref:<the id of a slide>}']);
   assert.deepEqual(at({slides: [{id: 'a', title: 'a'}, {id: 'a', title: 'b'}]}), ['slides[1].id: "a" is slides[0]\'s id too: give each slide its own']);
   assert.deepEqual(at({slides: [{id: '参考', title: 'a'}]}).map(m => m.split(':')[0]), ['slides[0].id']);
@@ -138,5 +138,25 @@ test('the .pptx and the SVG slides (serve, site) show the same pages', async () 
     const drawn = await renderDeck(got.loaded, cfg);
     assert.deepEqual(drawn.errors, []);
     assert.ok(drawn.slides[1]?.text.includes('数字は 3 ページ の表から'));
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});
+
+test('review fixes: {ref: x} in a string callout is not cut at its colon; one issue per string callout; no reference issues without slides; the SVG slide draws its number', async () => {
+  const {calloutOf} = await import('../lib/deck-spec-core.ts');
+  assert.deepEqual(calloutOf('詳細は {ref: x}'), {text: '詳細は {ref: x}'});
+  assert.deepEqual(calloutOf('出どころ: {ref: x} を見る'), {label: '出どころ: ', text: '{ref: x} を見る'});
+  assert.deepEqual(validateDeck({slides: [{title: 'a', callouts: ['詳細は {ref: x}', '{ref: x} を見る']}, {id: 'x', title: 'x'}]}), []);
+  assert.deepEqual(validateDeck({slides: [{title: 'a', callouts: ['{ref:zz}: see {ref:zz}']}]}).map(i => i.path), ['slides[0].callouts[0]']);
+  assert.deepEqual(refIssues({slides: 'x {ref:y}'}), []);
+  // serve / site: the number changes the drawn slide (its text is outlined, so the SVG is compared)
+  const cfg: Config = {measure: 'font', fonts: JA_FONTS};
+  installResolveHook();
+  configureMeasure(cfg);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deck-refs-svg-'));
+  try {
+    const svgOf = async (deck: unknown) => { const f = path.join(dir, 'deck.json'); fs.writeFileSync(f, JSON.stringify(deck)); const got = loadDeck(f); assert.ok(got.ok); return (await renderDeck(got.loaded, cfg)).slides[0]?.svg ?? ''; };
+    const plain = await svgOf({slides: [{title: '題'}]}), numbered = await svgOf({pageNumbers: true, slides: [{title: '題'}]});
+    assert.notEqual(plain, numbered);
+    assert.ok(numbered.length > plain.length, 'the number is drawn as more outline');
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
