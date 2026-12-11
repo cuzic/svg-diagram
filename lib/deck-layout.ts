@@ -335,18 +335,20 @@ function smallFigureAdvice(parts: readonly string[], column: boolean): string {
  * A warning for a slide whose figure's smallest text is under MIN_TEXT_PT, or (ADR 0085 D1) under MIN_FIGURE_TEXT_PX on the slide, or null.
  * `parts`: the part types of the figure, to say what helps.
  */
-export function smallTextWarning(p: {scale: number | null; minTextPt: number | null; sourceLines?: number; parts?: readonly string[]; /** The figure is in a column of its slide. */ column?: boolean; /** ADR 0102: the smallest text itself, to say where it is. */ minText?: string}): string | null {
+export function smallTextWarning(p: {scale: number | null; minTextPt: number | null; sourceLines?: number; parts?: readonly string[]; /** The figure is in a column of its slide. */ column?: boolean; /** The slide's columnScale is 'same': the column with the least room sets every figure's scale. */ same?: boolean; /** ADR 0102: the smallest text itself, to say where it is. */ minText?: string}): string | null {
   if (p.minTextPt === null || p.scale === null) return null;
   const how = p.scale < 1 ? `scaled to ${Math.round(p.scale * 100)}% to fit the slide, its` : 'its';
   const where = p.minText ? `, in 「${clipText(p.minText, 30)}」` : '';
+  // with columnScale 'same' this figure's room may not be what sets its scale: say so, or the fix points at the wrong column
+  const same = p.same ? ' (columnScale "same": every column\'s figure is drawn at the scale of the one with the least room, so make that one smaller or give it more room, or use columnScale "each")' : '';
   if (p.minTextPt < MIN_TEXT_PT) {
     const fix = (p.sourceLines ?? 0) > 4 ? 'split the figure, move text off the slide, or move part of the source to the notes' : 'split the figure, or move text off the slide';
-    return `${how} smallest text is ${p.minTextPt.toFixed(1)}pt (under ${MIN_TEXT_PT}pt)${where}; ${howMuch(p.minTextPt, MIN_TEXT_PT, 'pt')}: ${fix}`;
+    return `${how} smallest text is ${p.minTextPt.toFixed(1)}pt (under ${MIN_TEXT_PT}pt)${where}; ${howMuch(p.minTextPt, MIN_TEXT_PT, 'pt')}${same}: ${fix}`;
   }
   const px = p.minTextPt * 96 / 72;
   if (px >= MIN_FIGURE_TEXT_PX - 0.02) return null;
   const scaled = p.scale < 1 ? `, scaled to ${Math.round(p.scale * 100)}% to fit the slide` : '';
-  return `figure text is ~${px.toFixed(1)}px on the slide (under ${MIN_FIGURE_TEXT_PX}px, the figure's text size at scale 1)${scaled}${where}; ${howMuch(px, MIN_FIGURE_TEXT_PX, 'px')}: ${smallFigureAdvice(p.parts ?? [], p.column === true)}`;
+  return `figure text is ~${px.toFixed(1)}px on the slide (under ${MIN_FIGURE_TEXT_PX}px, the figure's text size at scale 1)${scaled}${where}; ${howMuch(px, MIN_FIGURE_TEXT_PX, 'px')}${same}: ${smallFigureAdvice(p.parts ?? [], p.column === true)}`;
 }
 
 const clipText = (t: string, n: number): string => [...t].length <= n ? t : `${[...t].slice(0, n - 1).join('')}…`;
@@ -357,7 +359,8 @@ const clipText = (t: string, n: number): string => [...t].length <= n ? t : `${[
  * (the one that limits it) that much smaller, or its room that much larger.
  */
 export function howMuch(now: number, goal: number, unit: 'pt' | 'px'): string {
-  const larger = Math.ceil((goal / now - 1) * 100), smaller = Math.ceil((1 - now / goal) * 100);
+  // 1e-9 off: (1 - 8.1 / 9) * 100 is 10.000000000000009 in floating point, which is 10 %, not 11 %
+  const larger = Math.ceil((goal / now - 1) * 100 - 1e-9), smaller = Math.ceil((1 - now / goal) * 100 - 1e-9);
   return `to reach ${goal}${unit} it has to be drawn ${larger}% larger (the figure about ${smaller}% narrower or shorter, whichever limits it, or ${larger}% more room for it)`;
 }
 

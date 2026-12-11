@@ -188,6 +188,11 @@ test('minTextRun names the first run of the smallest size (escaped text read bac
   assert.deepEqual(minTextRun(r(1200, '大') + r(800, 'A &amp; B') + r(800, '後') + r(700, ' ')), {pt: 8, text: 'A & B'}, 'a blank run is not named');
   assert.equal(minTextRun('<a:p/>'), null);
   assert.equal(howMuch(8, 9, 'pt'), 'to reach 9pt it has to be drawn 13% larger (the figure about 12% narrower or shorter, whichever limits it, or 13% more room for it)');
+  // floating point: (1 - 8.1 / 9) * 100 is 10.000000000000009, which is 10 %
+  assert.match(howMuch(8.1, 9, 'pt'), / 12% larger \(the figure about 10% narrower/);
+  const {smallTextWarning} = await import('../lib/deck-layout.ts');
+  assert.match(smallTextWarning({scale: 0.6, minTextPt: 7, column: true, same: true}) ?? '', /columnScale "same": every column's figure is drawn at the scale of the one with the least room/);
+  assert.doesNotMatch(smallTextWarning({scale: 0.6, minTextPt: 7, column: true}) ?? '', /columnScale/);
   assert.match(howMuch(12, 14, 'px'), /drawn 17% larger \(the figure about 15% narrower/);
   assert.match(smallTextWarning({scale: 0.8, minTextPt: 6, minText: 'あ'.repeat(40)}) ?? '', /in 「あ{29}…」/, 'a long text is clipped');
 });
