@@ -491,6 +491,11 @@
           "minLength": 1,
           "description": "stat() の数字に出典(source)が無い。diagram({evidenceCheck: \"info\" | \"strict\"}) を書いた図だけで検査する(strict で warn)。stat({source, confidence}) で足す（許容する理由を書く）"
         },
+        "stat-tone-unused": {
+          "type": "string",
+          "minLength": 1,
+          "description": "stat() の tone に、stat では色を変えない値(new・changed など、または打ち間違い)が書かれている。色分けなら c1〜c6(ADR 0109)（許容する理由を書く）"
+        },
         "stat-fit-shrunk": {
           "type": "string",
           "minLength": 1,

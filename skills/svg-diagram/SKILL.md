@@ -70,7 +70,7 @@ Web ページに貼る図は、DSL の `diagram({width: 440, ...})` か JSON spe
 | `banner({text, tone})` | 帯（章の見出しや結論の 1 行） |
 | `versus(left, right, {shared})` | 左右の対比。各側は `{title, children, tone, id}` |
 | `discussionMap(nodes, edges, {form})` | 会議の論点・案・賛否・決定のマップ。ノード `{id, kind, label, evidence}`（kind: issue / position / argument / decision / condition / question / action）、エッジ `{from, to, kind}`（responds_to / supports / objects_to / resolves / adopts / assigns / sub_issue_of / evidence）。採用した案は `adopts`。既定はグラフで、描けない幅・20 項目超はツリー（README「会議の論点・賛否マップ」） |
-| `stat(value, label, {source, confidence})` | 大きな数字。数字の出典は `source` / `confidence` |
+| `stat(value, label, {source, confidence})` | 大きな数字。数字の出典は `source` / `confidence`。タイルの色分けは `tone: 'c1'`〜`'c6'` |
 | `spacer(h)` | 縦の余白 |
 | `chevron(steps, {rows, perRow})` | 横の矢羽根が多いとき（16:9 のスライドに 7 つ以上など）の折り返し。`rows: 2`（段数）か `perRow: 4`（1 段の数）。`rows: 'auto'` は文字が折れない最少の段数。段の間に続きの矢印がつく。縦・`loopBack` とは併用不可。`rows` と `perRow` も同時に書けない |
 | `image(src, {alt, marks, notes, badge, crop, units, zooms})` | 画面写真に番号つきの枠と、枠から線を引いた説明（`marks[].note`）を付ける。説明は写真の空いた所か横の列（`notes: 'right'`）に自動で置く。`units: 'px'` で元の画像のピクセルで書ける。`zooms` で拡大の小窓（README「画面写真に説明を付ける」）。吹き出しを `callout()` で枠に向けると、写真が障害物になって止まるので、`note` を使う |
