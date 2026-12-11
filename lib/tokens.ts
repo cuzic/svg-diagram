@@ -466,3 +466,10 @@ export function wcagRatio(a: string, b: string): number {
   const la = relativeLuminance(a), lb = relativeLuminance(b);
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
+
+// ---- the built-in comic people (ADR 0076 D4 / ADR 0117 D1) ----------------------------------------------------------------
+// The named colours a `face` may pick (no #rrggbb is taken from the data). The comic draws them as rgb() (it keeps its colours in the
+// dark appearance), so these hexes are never recoloured. `fair` is the skin comic() has always used (PALETTE.amber.soft, written out so an unused table is dropped from a bundle).
+export const COMIC_SKIN = {fair: '#f1e3d3', light: '#f6d9bd', medium: '#e2b68c', tan: '#c99468', brown: '#9a6743', dark: '#5f3d28'} as const;
+export const COMIC_HAIR = {black: '#26231f', brown: '#6b4a2f', chestnut: '#8e4a26', blond: '#dcb65e', gray: '#a3a09a', navy: '#2e3a5c'} as const;
+export const COMIC_TOP = {navy: '#35507c', blue: '#4f84c4', teal: '#3b9a93', green: '#5c9b4b', yellow: '#e3bb3f', orange: '#e2883a', red: '#c8534a', purple: '#8b65b2', gray: '#9ba1a7'} as const;

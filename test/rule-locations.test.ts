@@ -314,6 +314,7 @@ const EXPECTED_SCOPE = {
   'comic-value-invalid': 'band',
   'comic-values-unknown': 'band',
   'slot-overflow': 'band',
+  'comic-cast-similar': 'band',
   'fta-single-point': 'band',
   'toc-source-has-cause': 'band',
   'toc-chain-only': 'band',

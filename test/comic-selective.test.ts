@@ -4,6 +4,8 @@ import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {band} from '../lib/band-def.ts';
 import {box} from '../lib/bands/box.ts';
+import {captionDefinition} from '../lib/bands/caption.ts';
+import {chatDefinition} from '../lib/bands/chat.ts';
 import {comic, comicDefinition} from '../lib/bands/comic.ts';
 import {connect} from '../lib/bands/connect.ts';
 import {comicAcceptHint, comicAdvice, comicProblems} from '../lib/comic/findings.ts';
@@ -34,10 +36,15 @@ for (const file of globSync('comic-*.ts', {cwd: fileURLToPath(examples)}).sort()
   test(`${file} keeps its diagnostics in selective rendering`, async () => {
     const define = await importDefine(fileURLToPath(new URL(file, examples)));
     const input = define();
-    const [source] = input.bands;
-    assert.ok(source?.type === 'comic');
-    assert.equal(input.bands.length, 1);
-    const selected = await renderBands([band(comicDefinition, source)], {
+    // one comic, or (comic-cast.ts) comics with the captions and the chat between them: each band with its own definition
+    assert.ok(input.bands.some(b => b.type === 'comic'));
+    const selectedBands = input.bands.map(b => {
+      if (b.type === 'comic') return band(comicDefinition, b);
+      if (b.type === 'chat') return band(chatDefinition, b);
+      assert.ok(b.type === 'caption', `${file}: a ${b.type} band`);
+      return band(captionDefinition, b);
+    });
+    const selected = await renderBands(selectedBands, {
       ...drawOpts, width: input.canvas === undefined ? input.width : undefined, title: input.title, theme: input.day, accept: input.accept, ...(input.canvas === undefined ? {} : {canvas: input.canvas}),
     });
     const legacy = await renderInBrowser(input, {measure});
@@ -79,7 +86,7 @@ test('selective comic reports worksheet problems and lint advice', async () => {
 
 test('selective comic publishes the same documented rule ids, guidance and scope', () => {
   const rules = ['comic-bubble-wide', 'comic-orphan-line', 'comic-follower-split',
-    'comic-value-invalid', 'comic-values-unknown', 'slot-overflow'] as const;
+    'comic-value-invalid', 'comic-values-unknown', 'comic-cast-similar', 'slot-overflow'] as const;
   assert.deepEqual(Object.keys(comicDefinition.rules ?? {}), [...rules]);
   for (const rule of rules) {
     assert.deepEqual(comicDefinition.rules?.[rule], {doc: RULE_DOCS[rule], scope: RULE_LOCATION[rule]});

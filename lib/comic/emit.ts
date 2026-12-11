@@ -6,6 +6,7 @@ import {balloonPath} from './balloon-path.ts';
 import {BADGE_OVERHANG, COLOR, FONT, FRAME, TAIL_HALF, metricsOf} from './constants.ts';
 import {characterSvg} from './character.ts';
 import {faceSvg} from './face.ts';
+import {robotSvg} from './robot.ts';
 import {slotSvg} from './slot-svg.ts';
 import {slotValue} from './slot-values.ts';
 import type {ValueTable} from './slot-values.ts';
@@ -21,14 +22,19 @@ function personSvg(h: ComicLaidHead, p: ComicLaidPanel, characters: LaidOutComic
   // Dots are reserved in comic ids. Escaping hyphens keeps the two components distinct when joined.
   const prefix = `ch-${namespace}${p.id.replaceAll('-', '.')}-${h.who.replaceAll('-', '.')}`;
   const look = h.look;
-  if (look.kind === 'asset') {
-    const ch = characters[look.asset];
-    const svg = ch && characterSvg(ch, h.expression, h, `${prefix}-`);
-    if (svg) return `<g data-head="${h.id}" clip-path="url(#${clipId})">${svg}</g>`;
-  }
-  const face = look.kind === 'face' ? look : {hue: 210, hair: 'short' as const};
   // the shoulders are 112px wide: a person standing closer than 56px to a side of a narrow (row) panel is clipped to the panel's inner edge (see panelSvg)
-  return `<g data-head="${h.id}"${shouldersOut(h, p) ? ` clip-path="url(#${clipId}-in)"` : ''}>${faceSvg(h, face.hue, face.hair, p.y + p.h, prefix)}</g>`;
+  const builtIn = (drawing: string): string => `<g data-head="${h.id}"${shouldersOut(h, p) ? ` clip-path="url(#${clipId}-in)"` : ''}>${drawing}</g>`;
+  switch (look.kind) {
+    case 'asset': {
+      const ch = characters[look.asset];
+      const svg = ch && characterSvg(ch, h.expression, h, `${prefix}-`);
+      // the layout names an asset only when it has the expression; a character that is not there after all is drawn as the default person
+      return svg ? `<g data-head="${h.id}" clip-path="url(#${clipId})">${svg}</g>` : builtIn(faceSvg(h, {kind: 'face', hue: 210, hair: 'short'}, p.y + p.h, prefix));
+    }
+    case 'face': return builtIn(faceSvg(h, look, p.y + p.h, prefix));
+    case 'robot': return builtIn(robotSvg(h, look.hue, p.y + p.h, prefix));
+    default: { const unknown: never = look; throw new Error(`no drawing for the look ${JSON.stringify(unknown)}`); }
+  }
 }
 
 function panelSvg(p: ComicLaidPanel, characters: LaidOutComic['characters'], namespace: string, node: string, font: number = FONT): string {

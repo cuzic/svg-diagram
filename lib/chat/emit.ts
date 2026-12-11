@@ -5,6 +5,7 @@ import {qualify, scopeOf} from '../scope-name.ts';
 import {characterSvg} from '../comic/character.ts';
 import {COLOR, FONT, FRAME, HEAD_FROM_BOTTOM, HEAD_R, f1, metricsOf} from '../comic/constants.ts';
 import {faceSvg} from '../comic/face.ts';
+import {robotSvg} from '../comic/robot.ts';
 import {slotSvg} from '../comic/slot-svg.ts';
 import {slotValue} from '../comic/slot-values.ts';
 import type {ValueTable} from '../comic/slot-values.ts';
@@ -33,11 +34,19 @@ export function bubblePath(b: Pick<ChatLaidBubble, 'x' | 'y' | 'w' | 'h' | 'tail
 function avatarSvg(a: ChatLaidAvatar, characters: LaidOutChat['characters'], namespace: string, font: number): string {
   // the message id is a unique anchor, so the ids stay unique across chats in one SVG (hex: ids may hold . and -)
   const prefix = `av-${namespace}${[...a.id].map(c => c.charCodeAt(0).toString(16)).join('_')}`, clip = `${prefix}-c`;
-  const look = a.look;
-  const ch = look.kind === 'asset' ? characters[look.asset] : undefined;
-  const inner = ch ? characterSvg(ch, 'neutral', HEAD_LOCAL, `${prefix}-`) : undefined;
-  const face = look.kind === 'face' ? look : {hue: 210, hair: 'short' as const};
-  const body = inner ?? faceSvg({cx: 0, cy: 0, expression: 'neutral'}, face.hue, face.hair, HEAD_FROM_BOTTOM, prefix);
+  const look = a.look, head = {cx: 0, cy: 0, expression: 'neutral' as const};
+  let body: string;
+  switch (look.kind) {
+    case 'asset': {
+      const ch = characters[look.asset];
+      // a character that is not there after all is drawn as the default person
+      body = (ch && characterSvg(ch, 'neutral', HEAD_LOCAL, `${prefix}-`)) ?? faceSvg(head, {kind: 'face', hue: 210, hair: 'short'}, HEAD_FROM_BOTTOM, prefix);
+      break;
+    }
+    case 'face': body = faceSvg(head, look, HEAD_FROM_BOTTOM, prefix); break;
+    case 'robot': body = robotSvg(head, look.hue, HEAD_FROM_BOTTOM, prefix); break;
+    default: { const unknown: never = look; throw new Error(`no drawing for the look ${JSON.stringify(unknown)}`); }
+  }
   // the head's own frame (centre at the origin, radius HEAD_R) is placed by a nested viewBox, not a transform; the circle clips it and the ring is drawn over it
   const {cx, cy, r} = a;
   return `<g data-avatar="${escapeAttr(a.id)}"><clipPath id="${clip}"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath>`
