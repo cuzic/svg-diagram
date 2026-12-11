@@ -57,7 +57,7 @@ test('sectionIssues: what the schema cannot say, on its own; deckSectionFields a
   assert.deepEqual(sectionIssues({slides: [{title: 't'}]}), [], 'a deck without sections has nothing to say');
   assert.deepEqual(sectionIssues({sections: [{id: 'a', title: 'A'}, {id: 'a', title: 'B'}], slides: [{section: 'b'}]}).map(i => i.path), ['sections[1].id', 'slides[0].section']);
   assert.deepEqual(Object.keys(deckSectionFields()), ['sections', 'breadcrumb']);
-  assert.deepEqual(Object.keys(slideSectionFields()), ['section', 'breadcrumb']);
+  assert.deepEqual(Object.keys(slideSectionFields()), ['section', 'breadcrumb', 'map']);
 });
 
 test('slideTrails: a section carries on to the slides after it; covers and breadcrumb false show none; levels choose the names; progress counts the outermost section', () => {
