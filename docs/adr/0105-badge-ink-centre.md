@@ -13,6 +13,7 @@ badge(`lib/badge.ts`。手順の番号、ワイヤーフレームの印、質問
 - D1. **輪郭にする経路で、badge の文字をインクの中心で合わせる**。`outlineText`(`lib/svg-outline.ts`)は、`<g data-badge>` の中の `<text>` を輪郭にするとき、字形のインクの箱(曲線は制御点でなく曲線そのものをたどる。`pathInk`)の中心が、同じ group の図形の中心(円は中心、四角・丸い札は真ん中、三角は内接円の中心)に来るように、`<g transform="translate(dx dy)">` で動かす。対象はスライド(serve・site・pptx の画像)と、JSON spec を edge で描く経路(MCP)。
 - D2. **輪郭にしない SVG(`svg-diagram build` の `<text>`)は変えない**。数字を輪郭にするにはビルドの時にフォントのファイルが要り(`.svg-diagram.json` の `fonts`)、いまの build は要らない。また、すべての example の badge の出力が変わる。ずれの残りは、見る側のフォント(どのフォントで描かれるかは見る環境が決める)と、Chromium が基線を整数ピクセルに丸めること(ADR 0043。縦 0.5px が下限)による。輪郭にしない限り、ここは直せない。
 - D3. **badge 以外の文字は動かさない**。
+- D4. **自分の基線を与えられた badge は、縦は動かさない**。`box({step})` の番号は題の基線に揃えて置く(`baseline`)。縦の中心に合わせると、題から最大約 2px ずれる。文字の y が `badgeSvg` 自身の基線(`Math.round(cy + size × INK_MID)`)でなければ、横だけ合わせる。
 
 ## 測ったこと
 
@@ -21,6 +22,6 @@ badge(`lib/badge.ts`。手順の番号、ワイヤーフレームの印、質問
 
 ## 回帰確認
 
-- `test/spec-edge.test.ts` の「輪郭は文字のあった所に落ちる」(edge の輪郭とフォントで描いた `<text>` を画素で比べる)は、badge の数字が最大 0.3px 動くぶん、140060 画素中 139 画素が変わった。badge の group を除いて比べるようにした(badge の位置は `test/badge-ink-centre.test.ts` が確かめる)。
+- `test/spec-edge.test.ts` の「輪郭は文字のあった所に落ちる」(edge の輪郭とフォントで描いた `<text>` を画素で比べる)は、そのまま通る。最初の版は手順の番号も縦に動かして 139 画素変わり、テストのほうで badge を除いていた。レビューで、それが題の基線からのずれ(最大約 2px)を隠していると分かり、D4 にした。
 - `pnpm golden:pptx`: 変更前の main と同じ結果(`icons` の変化と 2 件の新規は main でも同じ)。
 - 全テスト: 失敗は変更前の main と同じ 8 件(フォント・Chromium・絵文字・example の lint。この環境によるもの)。

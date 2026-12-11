@@ -4,6 +4,7 @@ import {computeStyles, elements, parseXml, textOf, type El, type Style} from './
 import {familyKind, placeRuns, type TextBoxFn} from './svg-geom.ts';
 import type {FontFamily} from './types/core.ts';
 import {EMOJI_EM, emojiParts} from './emoji-edge.ts';
+import {INK_MID} from './badge.ts';
 
 export interface ShapedGlyph {id: number; xAdvance: number; xOffset: number; yOffset: number}
 /** The font the outlines come from. `shape` and `path` are in font units; the path is SVG path data with y up, as a font has it. */
@@ -198,7 +199,10 @@ export function outlineText(svg: string, font: OutlineFont, measure: TextBoxFn, 
     uses = strokes + uses;
     const open = groupOpen(text, styles.get(text) as Style, label, !!text.parent && (styles.get(text.parent) as Style).stroke !== 'none');
     if (centre && ink.x0 <= ink.x1 && !/<text\b/.test(uses)) {
-      const dx = centre[0] - (ink.x0 + ink.x1) / 2, dy = centre[1] - (ink.y0 + ink.y1) / 2;
+      // a badge given its own baseline (box({step}) puts its number on its title's baseline) keeps it: only the across is centred.
+      // badgeSvg's own baseline is Math.round(cy + size * INK_MID): any other y was given
+      const y = Number(text.attrs['y']), size = (styles.get(text) as Style).fontSize, own = y === Math.round(centre[1] + size * INK_MID);
+      const dx = centre[0] - (ink.x0 + ink.x1) / 2, dy = own ? centre[1] - (ink.y0 + ink.y1) / 2 : 0;
       if (Math.abs(dx) >= 0.005 || Math.abs(dy) >= 0.005) return `${open}<g transform="translate(${n(dx)} ${n(dy)})">${uses}</g></g>`;
     }
     return `${open}${uses}</g>`;

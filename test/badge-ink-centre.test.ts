@@ -56,3 +56,12 @@ test('text outside a badge is outlined where it was (no shift)', () => {
   const o = outlineText(wrap('<text x="10" y="30" font-size="14">1</text>'), font, measure);
   assert.doesNotMatch(o.svg, /<g transform="translate/);
 });
+
+test('a badge given its own baseline (box({step}) on its title\'s baseline) keeps it: only the across is centred', () => {
+  const g = badgeSvg({cx: 101.3, cy: 45, shape: 'circle', r: 11, w: 22, label: '3', aria: '手順 3', size: 14, fill: '#1F5FA8', baseline: 51, snap: snap4, esc});
+  const o = outlineText(wrap(g), font, measure).svg;
+  const shift = /<g transform="translate\((-?[\d.]+) (-?[\d.]+)\)">/.exec(o);
+  assert.ok(shift, 'the across is still centred');
+  assert.equal(Number(shift[2]), 0, 'no shift down or up');
+  assert.ok(Math.abs(inkOf(o).cx - snap4(101.3)) < 0.02);
+});
