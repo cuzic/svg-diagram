@@ -74,6 +74,7 @@
     "vitepress": "^1.6.4"
   },
   "sideEffects": [
+    "./dist/annotate-diagram.js",
     "./dist/build-diagram.js",
     "./dist/check-diagram.js",
     "./dist/contact-sheet.js",

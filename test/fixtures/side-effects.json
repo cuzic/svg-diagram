@@ -1,4 +1,5 @@
 {
+  "annotate-diagram.ts": {"count": 116, "reason": "Runs the annotate CLI: writes a temporary diagram source, builds it, and copies the outputs."},
   "build-diagram.ts": {"count": 322, "reason": "Runs the build CLI, writes diagrams, and lints the outputs."},
   "check-diagram.ts": {"count": 563, "reason": "Runs the check CLI and reports diagram and drift findings."},
   "contact-sheet.ts": {"count": 81, "reason": "Runs the contact CLI and writes contact sheets."},
@@ -139,7 +140,7 @@
   "preview-svg.ts": {"count": 63, "reason": "Runs the preview CLI and renders a PNG or terminal image."},
   "serve-diagram.ts": {"count": 170, "reason": "Runs the serve CLI and starts the presenter server."},
   "show-diagram.ts": {"count": 222, "reason": "Runs the show CLI and displays or writes diagram previews."},
-  "site-diagram.ts": {"count": 296, "reason": "Runs the site CLI and writes the deck website."},
+  "site-diagram.ts": {"count": 379, "reason": "Runs the site CLI and writes the deck website."},
   "spec-diagram.ts": {"count":10,"reason":"Runs the JSON spec CLI and reports its exit code."},
   "typecheck.ts": {"count": 101, "reason": "Runs the typecheck CLI and launches the project compiler."}
 }
