@@ -7,6 +7,24 @@ import type {AnchorsOf, Declares, HandleOf} from '../strict.ts';
 import {assertTextRole, revealOf, scopeOpt, withAnchors, withHandle} from './shared.ts';
 
 /** The overlay options of bars(): reference lines, the cumulative line, the curve and the edge labels. */
+/** The middle of the values: the middle one, or the mean of the middle two. */
+export function median(values: readonly number[]): number {
+  const v = [...values].sort((a, b) => a - b), k = Math.floor(v.length / 2);
+  return v.length % 2 ? v[k] as number : ((v[k - 1] as number) + (v[k] as number)) / 2;
+}
+
+/** runs (ADR 0104): 2 to 20 finite values of 0 or more, on a plain bar that is not stacked, revealed or replacing another. */
+function checkRuns(d: BarDatum, opts: BarsOpts): void {
+  const r = d.runs;
+  if (!Array.isArray(r) || r.length < 2 || r.length > 20 || !r.every(v => typeof v === 'number' && Number.isFinite(v))) throw new Error(`bars(): runs for "${d.label}" must be 2 to 20 finite numbers (got ${JSON.stringify(r)})`);
+  if (r.some(v => v < 0)) throw new Error(`bars(): runs for "${d.label}" must be >= 0 (the axis of bars() starts at 0)`);
+  if (d.range !== undefined) throw new Error(`bars(): "${d.label}" has both runs and range: runs draw their own spread (write one)`);
+  if (opts.stack) throw new Error(`bars(): "${d.label}" has runs, which do not stack`);
+  if (opts.cumulative) throw new Error(`bars(): "${d.label}" has runs, which a Pareto's cumulative line does not take`);
+  if (d.replaces !== undefined) throw new Error(`bars(): "${d.label}" has both runs and replaces`);
+  if (d.reveal !== undefined || d.until !== undefined) throw new Error(`bars(): "${d.label}" has runs and reveal / until: the runs' line and dots are shown with the whole chart (reveal the chart instead)`);
+}
+
 function validateBarsOverlays(data: readonly BarDatum[], opts: BarsOpts, max: number): void {
   const tones = ['accent', 'danger', 'muted', 'text'];
   const count = new Set(data.map((d, i) => d.replaces ?? d.id ?? i)).size;
@@ -42,7 +60,8 @@ export function bars(data: readonly BarDatum[], opts: BarsOpts = {}): BarsBand {
   if (!Array.isArray(data) || data.length === 0) throw new Error('bars(data) needs at least one value');
   if (opts.height !== undefined && (!(opts.height > 0) || !Number.isFinite(opts.height))) throw new Error(`bars(): height must be a finite number > 0 (got ${opts.height})`);
   for (const d of data) {
-    if ((d.value === undefined) === (d.range === undefined)) throw new Error(`bars(): "${d.label}" needs exactly one of value and range`);
+    if (d.runs !== undefined) checkRuns(d, opts);
+    if (d.runs === undefined && (d.value === undefined) === (d.range === undefined)) throw new Error(`bars(): "${d.label}" needs exactly one of value and range`);
     if (d.range !== undefined) {
       const [lo, hi] = Array.isArray(d.range) && d.range.length === 2 ? d.range : [NaN, NaN];
       if (!Number.isFinite(lo) || !Number.isFinite(hi)) throw new Error(`bars(): range for "${d.label}" must be [lo, hi], two finite numbers (got ${JSON.stringify(d.range)})`);
@@ -51,7 +70,7 @@ export function bars(data: readonly BarDatum[], opts: BarsOpts = {}): BarsBand {
       if (d.replaces !== undefined) throw new Error(`bars(): "${d.label}" has both range and replaces; a floating bar cannot take the place of another`);
       if (opts.stack) throw new Error(`bars(): "${d.label}" has a range, which does not stack (a floating bar has no place in a total)`);
       if (opts.hideZero) throw new Error(`bars(): hideZero does not apply to range (a range is never 0)`);
-    } else {
+    } else if (d.value !== undefined || d.runs === undefined) {
     if (d.value === undefined || !Number.isFinite(d.value)) throw new Error(`bars(): value for "${d.label}" must be finite (got ${d.value})`);
     if (d.value < 0) throw new Error(`bars(): value for "${d.label}" must be >= 0 (got ${d.value})`);
     }
@@ -64,7 +83,9 @@ export function bars(data: readonly BarDatum[], opts: BarsOpts = {}): BarsBand {
     if (opts.dir === 'v') throw new Error("bars(): plotInset is for horizontal bars (dir: 'h')");
   }
   if (opts.dir !== undefined && opts.dir !== 'h' && opts.dir !== 'v') throw new Error(`bars(): dir must be 'h' or 'v' (got ${opts.dir})`);
-  if (data.every(d => barSpan(d).hi === 0)) throw new Error('bars(): all values are 0');
+  // a bar of runs with no value of its own stands at their median (ADR 0104)
+  data = data.map(d => d.runs !== undefined && d.value === undefined ? {...d, value: median(d.runs)} : d);
+  if (data.every(d => barSpan(d).hi === 0 && !(d.runs ?? []).some(v => v > 0))) throw new Error('bars(): all values are 0');
   if (opts.labels !== undefined && !['all', 'category', 'none'].includes(opts.labels)) throw new Error(`bars(): labels must be 'all', 'category' or 'none' (got ${opts.labels})`);
   for (const k of ['axis', 'grid', 'baseline'] as const) if (opts[k] !== undefined && typeof opts[k] !== 'boolean') throw new Error(`bars(): ${k} must be true or false (got ${opts[k]})`);
   if (opts.axis === false && opts.grid === true) throw new Error('bars(): grid needs axis (axis: false removes the ticks the grid lines belong to)');
@@ -75,7 +96,7 @@ export function bars(data: readonly BarDatum[], opts: BarsOpts = {}): BarsBand {
   // `lines` also works on horizontal bars (vertical lines at a value); the other overlays need vertical bars
   const overlay = (['lines', 'vlines', 'curve', 'cumulative', 'edges'] as const).filter(k => opts[k] !== undefined && !(k === 'lines' && opts.dir !== 'v' && !stack));
   if (overlay.length && (opts.dir !== 'v' || stack)) throw new Error(`bars(): ${overlay.join(' / ')} need vertical bars that are not stacked (dir: 'v')`);
-  const extent = stack ? data.reduce((n, d) => n + barSpan(d).hi, 0) : Math.max(...data.map(d => barSpan(d).hi));
+  const extent = stack ? data.reduce((n, d) => n + barSpan(d).hi, 0) : Math.max(...data.map(d => Math.max(barSpan(d).hi, ...(d.runs ?? []))));
   const max = opts.max ?? extent;
   if (!(max > 0) || !Number.isFinite(max)) throw new Error(`bars(): max must be a finite number > 0 (got ${max})`);
   if (extent > max) throw new Error(`bars(): ${stack ? 'stack total' : 'a value'} (${extent}) exceeds max (${max})`);
