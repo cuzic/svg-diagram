@@ -73,6 +73,51 @@ function placedPath(d: string, k: number, tx: number, ty: number): string {
   return out;
 }
 
+/** The box a font's glyph path (absolute M L Q C Z, font units) covers: its ink, curves followed (not their control points). */
+export function pathInk(d: string): {x0: number; y0: number; x1: number; y1: number} | null {
+  const toks = d.match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) ?? [];
+  const arity: Record<string, number> = {M: 1, L: 1, Q: 2, C: 3, Z: 0};
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, i = 0, cmd = '', at: Pt = [0, 0];
+  const add = ([x, y]: Pt) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+  while (i < toks.length) {
+    if (/[A-Za-z]/.test(toks[i] as string)) cmd = (toks[i++] as string).toUpperCase();
+    if (!(cmd in arity)) return null;
+    const ps: Pt[] = [];
+    for (let j = 0; j < (arity[cmd] as number); j++) ps.push([Number(toks[i++]), Number(toks[i++])]);
+    const end = ps[ps.length - 1];
+    if (cmd === 'Q' || cmd === 'C') {
+      // a curve's ink lies between its ends, inside its control points: follow it in small steps
+      const pts = [at, ...ps];
+      for (let t = 1 / 16; t < 1; t += 1 / 16) {
+        let q = pts;
+        while (q.length > 1) q = q.slice(1).map((p, k) => [(q[k] as Pt)[0] + (p[0] - (q[k] as Pt)[0]) * t, (q[k] as Pt)[1] + (p[1] - (q[k] as Pt)[1]) * t] as Pt);
+        add(q[0] as Pt);
+      }
+    }
+    if (end) { add(end); at = end; }
+    if (cmd === 'M') cmd = 'L';
+  }
+  return x0 <= x1 ? {x0, y0, x1, y1} : null;
+}
+
+/**
+ * Where a badge's label should have the middle of its ink (lib/badge.ts): the centre of the shape drawn before it in the same
+ * `<g data-badge>`: a circle's centre, a rect's middle, a triangle's inscribed circle's centre. Undefined for any other text.
+ */
+function badgeCentre(text: El): Pt | undefined {
+  const g = text.parent;
+  if (!g || g.attrs['data-badge'] === undefined) return undefined;
+  const shape = g.children.find((c): c is El => typeof c !== 'string' && c !== text && c.tag !== 'text');
+  const num = (k: string) => Number(shape?.attrs[k]);
+  if (shape?.tag === 'circle') return [num('cx'), num('cy')];
+  if (shape?.tag === 'rect') return [num('x') + num('width') / 2, num('y') + num('height') / 2];
+  const v = [...(shape?.attrs['d'] ?? '').matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])] as Pt);
+  if (shape?.tag !== 'path' || v.length !== 3) return undefined;
+  const [A, B, C] = v as [Pt, Pt, Pt], len = (p: Pt, q: Pt) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  const a = len(B, C), b = len(A, C), c = len(A, B), sum = a + b + c;
+  return [(a * A[0] + b * B[0] + c * C[0]) / sum, (a * A[1] + b * B[1] + c * C[1]) / sum];
+}
+
 function groupOpen(el: El, style: Style, label: string, inheritedStroke: boolean): string {
   const raw = (k: string) => el.attrs[k] === undefined ? '' : ` ${k}="${attr(el.attrs[k] as string)}"`;
   const fillOpacity = style.fillOpacity < 1 ? ` fill-opacity="${style.fillOpacity}"` : '';
@@ -107,6 +152,8 @@ export function outlineText(svg: string, font: OutlineFont, measure: TextBoxFn, 
     }
     let strokes = '', uses = '', label = '';
     const own = styles.get(text) as Style;
+    // a badge's label (ADR 0105): its ink is centred on its shape, which a <text> cannot be (its box is the font's, its baseline rounded)
+    const centre = badgeCentre(text), ink = {x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity};
     for (const e of elements(text)) {
       const st = styles.get(e) as Style;
       if (st.stroke !== 'none') for (const [k, v] of [['stroke-dasharray', st.strokeDasharray], ['stroke-dashoffset', st.strokeDashoffset]] as const) if (v !== undefined && v !== 'none' && !/^0(?:px)?$/.test(v)) unsupported.add(k);
@@ -136,7 +183,8 @@ export function outlineText(svg: string, font: OutlineFont, measure: TextBoxFn, 
           const key = `${family[0]}${weight >= 600 ? 'b' : 'r'}${g.id}`;
           if (!defs.has(key)) defs.set(key, font.path(g.id, family, weight));
           const d = defs.get(key);
-          const gx = x + g.xOffset * k, gy = run.y - g.yOffset * k;
+          const gx = x + g.xOffset * k, gy = run.y - g.yOffset * k, box = centre && d ? pathInk(d) : null;
+          if (box) { ink.x0 = Math.min(ink.x0, gx + box.x0 * k); ink.x1 = Math.max(ink.x1, gx + box.x1 * k); ink.y0 = Math.min(ink.y0, gy - box.y1 * k); ink.y1 = Math.max(ink.y1, gy - box.y0 * k); }
           // a gradient fill or stroke is read in the user space of the shape it paints: draw those glyphs as paths in the text's own space
           if (d) els += baked ? `<path d="${placedPath(d, k, gx, gy)}"/>` : `<use href="#${GLYPH_PREFIX}${key}" transform="translate(${n(gx)} ${n(gy)}) scale(${scaleOf(k)} ${scaleOf(-k)})"/>`;
           x += g.xAdvance * k;
@@ -148,7 +196,12 @@ export function outlineText(svg: string, font: OutlineFont, measure: TextBoxFn, 
       uses += recoloured ? `<g fill="${attr(run.style.fill)}"${run.style.fillOpacity < 1 ? ` fill-opacity="${run.style.fillOpacity}"` : ''}>${fills}</g>` : fills;
     }
     uses = strokes + uses;
-    return `${groupOpen(text, styles.get(text) as Style, label, !!text.parent && (styles.get(text.parent) as Style).stroke !== 'none')}${uses}</g>`;
+    const open = groupOpen(text, styles.get(text) as Style, label, !!text.parent && (styles.get(text.parent) as Style).stroke !== 'none');
+    if (centre && ink.x0 <= ink.x1 && !/<text\b/.test(uses)) {
+      const dx = centre[0] - (ink.x0 + ink.x1) / 2, dy = centre[1] - (ink.y0 + ink.y1) / 2;
+      if (Math.abs(dx) >= 0.005 || Math.abs(dy) >= 0.005) return `${open}<g transform="translate(${n(dx)} ${n(dy)})">${uses}</g></g>`;
+    }
+    return `${open}${uses}</g>`;
   });
   let i = 0;
   const body = svg.replace(/<text\b[^>]*?(?:\/>|>[\s\S]*?<\/text>)/g, () => replacement[i++] as string)
