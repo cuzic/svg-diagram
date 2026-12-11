@@ -80,9 +80,10 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
     const lines = new Map<string, NodeLines>(band.states.map(s => {
       const iconH = s.icon ? ICON_H : 0;
       if (s.shape === 'diamond') return [s.id, diamondLines(s.label, s.sub, maxW, iconH, widthOf, roles, env.wrap, floor)];
-      const l = measureNode(s.label, s.sub, maxW, widthOf, roles, env.wrap, floor, {keepWords: s.shape !== 'circle'});
+      const fixed = (s.shape === undefined || s.shape === 'box') && band.nodeW && Object.hasOwn(band.nodeW, s.id) ? band.nodeW[s.id] : undefined; // ADR 0115 D3: a box of a given width
+      const l = measureNode(s.label, s.sub, fixed ?? maxW, widthOf, roles, env.wrap, floor, {keepWords: s.shape !== 'circle'});
       if (s.shape === 'pill') return [s.id, pillLines(l, iconH)];
-      if (s.shape !== 'circle') return [s.id, {...l, h: l.h + iconH}];
+      if (s.shape !== 'circle') return [s.id, {...l, ...(fixed === undefined ? {} : {w: Math.max(l.w, fixed)}), h: l.h + iconH}];
       const text = Math.max(...l.label.map(t => textWidth(widthOf, t, roles.body, 700)), ...l.sub.map(t => textWidth(widthOf, t, roles.note, 400))), inner = l.h - 16 + iconH;
       const d = Math.max(44, Math.ceil((Math.hypot(text, inner) + 10) / 8) * 8); // a multiple of 8: the radius sits on the 4px grid
       return [s.id, {...l, w: d, h: d}];

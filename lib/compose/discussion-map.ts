@@ -15,6 +15,6 @@ export function discussionMap(nodes: readonly DiscussionNode[], edges: readonly 
   if (contentWidth !== undefined && (typeof contentWidth !== 'number' || !Number.isFinite(contentWidth) || contentWidth <= 0)) throw new Error('discussionMap(): contentWidth must be a positive number');
   discussionModel(nodes, edges);
   discussionForms(form, nodes.length);
-  const copyNode = (n: DiscussionNode): DiscussionNode => ({id: n.id, kind: n.kind, label: n.label, ...(n.evidence ? {evidence: n.evidence.map(e => ({...e}))} : {})});
+  const copyNode = (n: DiscussionNode): DiscussionNode => ({id: n.id, kind: n.kind, label: n.label, ...(n.evidence ? {evidence: n.evidence.map(e => ({...e}))} : {}), ...(n.recommended === undefined ? {} : {recommended: n.recommended})});
   return [{type: 'discussion', nodes: nodes.map(copyNode), edges: edges.map(e => ({...e})), ...(form === undefined ? {} : {form})}];
 }
