@@ -4,6 +4,7 @@ import path from 'node:path';
 import {withCalloutObjects, type DeckSlide, type DeckSpec} from './deck-spec-core.ts';
 import {withoutSchemaField, type SpecIssue} from './spec-kit.ts';
 import {withMaps, withTrails} from './deck-sections.ts';
+import {withQuestions} from './deck-question.ts';
 
 export interface LoadedDeck {
   deck: DeckSpec;
@@ -68,7 +69,8 @@ export function readDeckFile(deckFile: string): DeckFileError | {ok: true; loade
   // as the author wrote it (a string callout is converted by the check itself, so its issues are placed on the string)
   const checked = Array.isArray((resolved0 as {slides?: unknown} | null)?.slides)
     ? {...(resolved0 as object), slides: (resolved0 as DeckSpec).slides.map((s, i) => s === null || typeof s !== 'object' ? s : ({
-      ...(sources.has(figureKey(i)) && s.title === undefined ? {...s, title: '-'} : s),
+      // a question slide's heading is its question (ADR 0099): it gets no stand-in title, which would be refused there
+      ...(sources.has(figureKey(i)) && s.title === undefined && (s as {layout?: string}).layout !== 'question' ? {...s, title: '-'} : s),
       ...(Array.isArray(s.columns) ? {columns: s.columns.map((c, j) => sources.has(figureKey(i, j)) ? {...c, text: '-'} : c)} : {}),
     }))} : resolved0;
   return {ok: true, loaded: {deck: resolved as DeckSpec, sources, files}, checked};
@@ -77,5 +79,5 @@ export function readDeckFile(deckFile: string): DeckFileError | {ok: true; loade
 
 export function finishDeckFile(loaded: LoadedDeck, issues: readonly SpecIssue[]): LoadDeckResult {
   // each slide's breadcrumb, from the deck's sections (ADR 0097): what pptx-deck, serve and site draw
-  return issues.length ? {ok: false, errors: issues.map(x => `${x.path || '(deck)'}: ${x.message}`)} : {ok: true, loaded: {...loaded, deck: withTrails(withMaps(loaded.deck))}};
+  return issues.length ? {ok: false, errors: issues.map(x => `${x.path || '(deck)'}: ${x.message}`)} : {ok: true, loaded: {...loaded, deck: withTrails(withQuestions(withMaps(loaded.deck)))}};
 }
