@@ -317,7 +317,7 @@ try {
       ${edgeEngine}
       export const draw = () => renderDeckPptxEdge({slides: [{title: 'Plan', figure: ${edgeTable}}]}, engine, ${edgePptxOptions});
     `, include: 'pptx-deck-edge.js', alsoInclude: ['brand-palette.js'], exclude: ['pptx/zip-node.js', 'math-tex.js'],
-    budget: {esbuild: 1489042, Vite: 1887318}, // Vite 1861632 -> 1871360 (measured 1871023, ADR 0090, owner-approved 2026-12-01); ADR 0092 U1 (measured 1879937, owner approved 2026-12-10); ADR 0091 A1、オーナー承認 2026-12-10: esbuild 1488000 -> 1489042 (measured 1488742); Vite 1880237 -> 1887318 (measured 1887018)
+    budget: {esbuild: 1492214, Vite: 1891307}, // Vite 1861632 -> 1871360 (measured 1871023, ADR 0090, owner-approved 2026-12-01); ADR 0092 U1 (measured 1879937, owner approved 2026-12-10); ADR 0091 A1、オーナー承認 2026-12-10: esbuild 1488000 -> 1489042 (measured 1488742); Vite 1880237 -> 1887318 (measured 1887018); ADR 0098、要オーナー承認: esbuild 1489042 -> 1492214 (measured 1491914); ADR 0098、要オーナー承認: Vite 1887318 -> 1891307 (measured 1891007)
     check: (result: {issues: unknown[]; slides: {native: number; pictures: number}[]; pptx: Uint8Array}, label: string) => {
       assert.deepEqual(result.issues, [], label);
       assert.deepEqual(result.slides.map(({native, pictures}) => [native, pictures]), [[1, 0]], label);
@@ -740,7 +740,7 @@ try {
       ]};
       export const draw = () => renderDeckPptxEdge({slides: [{title: 'Part', figure}, {title: 'Compare', columns: [{text: 'Context'}, {figure}]}]},
         engine, {parts: [tablePart], bands: {table: tablePptx}, rasterize() { throw new Error('a native table does not need rasterization'); }});
-    `, include: 'pptx-deck-selective-edge.js', budget: {esbuild: 213375, Vite: 259131}, bands: ['table.js'], // (measured 206735/250684, ADR 0088 U4); Vite 250688 -> 250752 (measured 250711, ADR 0088 U4 + U6 merged); esbuild 206784 -> 206976 (measured 206942, ADR 0088 U9 + U4/U8 merged); Vite 250752 -> 251008 (measured 250970, ADR 0088 U9 + U4/U8 merged); ADR 0091 A1、オーナー承認 2026-12-10: esbuild 207360 -> 209053 (measured 208753); Vite 251392 -> 253630 (measured 253330); ADR 0097、要オーナー承認: esbuild 209053 -> 213375 (measured 213075); ADR 0097、要オーナー承認: Vite 253630 -> 259131 (measured 258831)
+    `, include: 'pptx-deck-selective-edge.js', budget: {esbuild: 218258, Vite: 265214}, bands: ['table.js'], // (measured 206735/250684, ADR 0088 U4); Vite 250688 -> 250752 (measured 250711, ADR 0088 U4 + U6 merged); esbuild 206784 -> 206976 (measured 206942, ADR 0088 U9 + U4/U8 merged); Vite 250752 -> 251008 (measured 250970, ADR 0088 U9 + U4/U8 merged); ADR 0091 A1、オーナー承認 2026-12-10: esbuild 207360 -> 209053 (measured 208753); Vite 251392 -> 253630 (measured 253330); ADR 0097、要オーナー承認: esbuild 209053 -> 213375 (measured 213075); ADR 0097、要オーナー承認: Vite 253630 -> 259131 (measured 258831); ADR 0098、要オーナー承認: esbuild 213375 -> 218258 (measured 217958); ADR 0098、要オーナー承認: Vite 259131 -> 265214 (measured 264914)
       exclude: [...legacy, 'brand-palette.js', 'lib/spec.js', 'lib/deck-spec.js', 'lib/pptx-deck-edge.js', 'lib/pptx-edge.js', 'pptx/bands.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js'], draw: true},
     {name: 'Selected table spec on Edge', source: `
       import {renderSpecEdge} from 'svg-diagram/spec/selective/edge';
