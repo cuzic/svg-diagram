@@ -83,7 +83,7 @@ CI で「SVG が最新か」だけ見るなら `svg-diagram check --drift diagra
 - **図の文字が小さいときの警告**（`pptx-deck` / `serve` / `site` も同じ。ADR 0085 D1）: スライドに置いた図のいちばん小さい文字が、スライド上で **14px 未満**（約 10.5pt。倍率 1 のときの図の文字の大きさ）になると、`slides[i].figure: figure text is ~Npx on the slide (under 14px, …)` の警告が出る（描画は変わらない。スライドにリードや強調の枠があるかは関係しない。段の図は `slides[i].columns[j].figure`）。9pt 未満まで縮んだ図には、**この警告の代わりに**上の「smallest text」の警告だけが出る（2 つは重ならない）。直し方は図の部品で変わる。concentric・venn・cycle のように図の高さが部品で決まるものは「図の高さを増やす（強調の枠を減らす、または段に置いて本文を横に置く。すでに段の図は「強調の枠を減らす」だけ）」、行を積む部品は「項目を減らす、またはスライドを分ける」、両方が混ざった図は両方、部品の種類が分からない `.ts` の図は「図に場所を与える、項目を減らす、または分ける」という一般の文になる。MCP の `render_deck` は図を文書の図として描くので、この警告は出ない（`export_deck_pptx` は出す）。 警告には、いちばん小さい文字そのもの（「…」、30 字まで）と、9pt（または 14px）に届くには図を何 % 大きく描く必要があるか（図の幅か高さのうち効いているほうを何 % 小さくするか、置き場所を何 % 広げるか）も出す（ADR 0102）。
 - **デッキの図の部品の文字を大きくする**（`pptx-deck` / `serve` / `site` も同じ。ADR 0085 D2）: スライドに置いた concentric（`labels: 'inside'`、`sectors` なし）・venn・cycle（`links` なし）の文字は、図をスライドに縮めたとき実効が約 21px（`floor(21 / 倍率)`、最大 22px）になるまで大きく描き直される。14px 未満にはしない。輪の帯・円・節の中にラベルが収まる（使える幅の 0.92 倍）最大の大きさを選び、収まらなければ 14px のまま（その場合は上の 14px 未満の警告が出うる）。図が高くなる大きさは採らない（`frame` のある cycle は枠の題も大きくなって図が高くなるので、14px のまま）。文書の図（`build`・`renderSpec`）と `.ts` の図は変わらない。MCP の `render_deck` は図を文書の図として描くので、この引き上げは受けない（`export_deck_pptx` は受ける）。
 
-**複数のデッキをサイトにする（`svg-diagram site`）**: `svg-diagram site site.json --out dist`（またはデッキを並べて `svg-diagram site a/deck.json b/deck.json --out dist`）は、デッキを静的なサイトに書き出す（ADR 0067）。一覧のページと、デッキごとに `serve` の聴き手と同じ画面（発表者なし）・印刷のページ・スライドの SVG を作る。ノートは書き出さない。ネットワークには触れないので、置くのは自分で行う（Cloudflare なら `npx wrangler deploy`。手順は `docs/deck-site-deploy.md`）。
+**複数のデッキをサイトにする（`svg-diagram site`）**: `svg-diagram site site.json --out dist`（またはデッキを並べて `svg-diagram site a/deck.json b/deck.json --out dist`）は、デッキを静的なサイトに書き出す（ADR 0067）。一覧のページと、デッキごとに `serve` の聴き手と同じ画面（発表者なし）・印刷のページ・スライドの SVG を作る。ノートは書き出さない。ネットワークには触れないので、置くのは自分で行う（Cloudflare なら `npx wrangler deploy`。手順は `docs/deck-site-deploy.md`）。 `--png PNGDIR [--scale N]` を足すと、同じ 1 回の実行で全部のスライドを `PNGDIR/<slug>/001.png`… の PNG にも書き出す（既定 2 倍。`--out` なしなら PNG だけ。前の回の番号の PNG は消し、ほかのファイルには触れない。ADR 0100）。
 
 - 中のリンクはすべて相対なので、サイトの根でも `/slides/` の下でも動く。ページの CSP は `<meta>` に、スライドの CSP と長いキャッシュは `_headers`（Cloudflare・Netlify が読む）に入る。
 - どれか 1 枚でも描けなければ何も書かない。`dist/` は丸ごと置き換えるが、`site` が書いていないファイルがあれば止まる（足したいファイルは `site.json` の `extra`）。
@@ -1294,6 +1294,8 @@ d.add(kitchen, row([box({id: 'note', title: '見る所'})]), connect(kitchen.anc
 例は `examples/image.ts`、`examples/image-spotlight.ts`。
 
 #### 画面写真に説明を付ける（note・badge・crop・zooms）
+
+**JSON から作る（`svg-diagram annotate`）**: TypeScript を書かずに、`image()` の設定を JSON に書いて 1 枚を作る（ADR 0101）。`svg-diagram annotate shot.json [--out shot.svg] [--png shot.png] [--scale N]`。JSON は `image()` の欄そのもの（`alt`・`marks`・`labels`・`units`・`crop`・`zooms`・`notes`・`badge` など）に、`image`（画像のパス。JSON の隣から）、任意の `title`（既定は `alt`）・`theme`（既定 `blue`）を足したもの。`build` と同じ検査と配置で描き、SVG はその JSON をソースとして記録する（JSON を直すと `preview` が「古い」と言う）。`over`・`reveal` は JSON に書けない（部品を持つので .ts で書く）。例: `{"image": "kitchen.png", "alt": "台所", "units": "px", "badge": "auto", "marks": [{"rect": [34, 62, 66, 54], "tone": "danger", "label": "1", "note": "火の元"}]}`。
 
 Excel や Web の画面写真に、番号つきの枠と、枠から線を引いた説明を付ける。説明・拡大の小窓・番号の置き場所は自動で決まる。避けるのは、枠・板・ほかの説明と線・`avoid` に書いた範囲と、**写真の中の字や線**（画像を読むときに画素から求める。隣り合う画素の明るさが大きく違う所。Excel の薄い枠線や JPEG のノイズは数えない）。
 
