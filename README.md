@@ -1292,6 +1292,8 @@ d.add(kitchen, row([box({id: 'note', title: '見る所'})]), connect(kitchen.anc
 
 #### 画面写真に説明を付ける（note・badge・crop・zooms）
 
+**JSON から作る（`svg-diagram annotate`）**: TypeScript を書かずに、`image()` の設定を JSON に書いて 1 枚を作る（ADR 0101）。`svg-diagram annotate shot.json [--out shot.svg] [--png shot.png] [--scale N]`。JSON は `image()` の欄そのもの（`alt`・`marks`・`labels`・`units`・`crop`・`zooms`・`notes`・`badge` など）に、`image`（画像のパス。JSON の隣から）、任意の `title`（既定は `alt`）・`theme`（既定 `blue`）を足したもの。`build` と同じ検査と配置で描き、SVG はその JSON をソースとして記録する（JSON を直すと `preview` が「古い」と言う）。`over`・`reveal` は JSON に書けない（部品を持つので .ts で書く）。例: `{"image": "kitchen.png", "alt": "台所", "units": "px", "badge": "auto", "marks": [{"rect": [34, 62, 66, 54], "tone": "danger", "label": "1", "note": "火の元"}]}`。
+
 Excel や Web の画面写真に、番号つきの枠と、枠から線を引いた説明を付ける。説明・拡大の小窓・番号の置き場所は自動で決まる。避けるのは、枠・板・ほかの説明と線・`avoid` に書いた範囲と、**写真の中の字や線**（画像を読むときに画素から求める。隣り合う画素の明るさが大きく違う所。Excel の薄い枠線や JPEG のノイズは数えない）。
 
 ```ts
