@@ -254,9 +254,10 @@
             "type": "string",
             "enum": [
               "cover",
-              "here"
+              "here",
+              "question"
             ],
-            "description": "\"cover\": a cover (title slide): the event, title, lead (as the subtitle), date and presenter, large and centred. A cover needs a title and has no figure, columns, columnScale, fit or callouts. \"here\": where the deck is now, made from the slide's section (ADR 0098): its title, its question as the lead, the map of the deck as the figure, what it receives and passes as callouts (each where the slide does not write its own). Leave it out for an ordinary slide."
+            "description": "\"question\": a question and its answer (ADR 0099): the question where the heading is, the answer under it, larger and in the accent colour, the notes headed by the question; write question and answer, not title or lead. \"cover\": a cover (title slide): the event, title, lead (as the subtitle), date and presenter, large and centred. A cover needs a title and has no figure, columns, columnScale, fit or callouts. \"here\": where the deck is now, made from the slide's section (ADR 0098): its title, its question as the lead, the map of the deck as the figure, what it receives and passes as callouts (each where the slide does not write its own). Leave it out for an ordinary slide."
           },
           "title": {
             "type": "string",
@@ -482,6 +483,22 @@
             "required": [],
             "additionalProperties": false,
             "description": "A map of the deck in place of the figure, drawn from its sections: the parts in a row, the current one marked. Not with figure or columns."
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Question layout only: the question the slide answers, drawn where the heading is (and copied to the head of the notes).",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "answer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Question layout only: the answer, drawn under the question in place of the lead, larger and in the accent colour.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
           }
         },
         "required": [],
