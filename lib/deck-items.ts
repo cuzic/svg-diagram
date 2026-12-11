@@ -69,20 +69,28 @@ function ordered(deck: ItemDeck, kind: string, first: Map<string, number>): Deck
  */
 export function itemLabels(deck: ItemDeck): Map<string, string | undefined> {
   const first = firstSlides(deck), out = new Map<string, string | undefined>();
+  // every label of the deck, written or given: a number is skipped when any item has its label already (of any kind)
+  const taken = new Set((deck.items ?? []).map(it => it.label));
   for (const it of deck.items ?? []) out.set(it.id, it.label);
   for (const kind of deck.itemKinds ?? []) {
-    const items = ordered(deck, kind.id, first), taken = new Set(items.map(it => it.label));
     let n = 0;
-    for (const it of items) {
+    for (const it of ordered(deck, kind.id, first)) {
       if (it.label !== undefined || !kind.prefix) continue;
       do n++; while (taken.has(`${kind.prefix}${n}`));
+      taken.add(`${kind.prefix}${n}`);
       out.set(it.id, `${kind.prefix}${n}`);
     }
   }
   return out;
 }
 
-const clip = (t: string, n: number): string => [...t].length <= n ? t : `${[...t].slice(0, n - 1).join('')}…`;
+/** `t` cut to `n` UTF-16 units with an "…" (as a spec counts text), never between the halves of a character. */
+const clip = (t: string, n: number): string => {
+  if (t.length <= n) return t;
+  let out = '';
+  for (const ch of t) { if (out.length + ch.length > n - 1) break; out += ch; }
+  return `${out}…`;
+};
 /** The text of a table, kept well under a spec's 6000 characters with its headings. */
 const TABLE_TEXT = 5000;
 /** How long each text column is written for `rows` rows (D5): what is left of a row's share after the label and the page, shared by the columns' own limits. */
@@ -110,7 +118,21 @@ export function itemTableFigure(deck: ItemDeck, kinds: readonly string[]): Json 
 }
 
 /** A title (or a question) that already starts with the label: the label would be written twice. */
-const headedBy = (title: string, label: string): boolean => title === label || title.startsWith(`${label} `) || title.startsWith(`${label}　`);
+const headedBy = (title: string, label: string): boolean => title.startsWith(label) && !/^[0-9A-Za-z]/.test(title.slice(label.length));
+
+/** The deck's items and kinds as far as they are well formed (unchecked input: what is not is left out), for a table to be drawn and checked. */
+export function itemDeckOf(input: unknown): ItemDeck {
+  const deck = isObj(input) ? input : {}, str = (v: unknown) => typeof v === 'string' ? v : undefined;
+  const kinds = (Array.isArray(deck['itemKinds']) ? deck['itemKinds'] : []).filter(isObj).flatMap(k => {
+    const id = str(k['id']), title = str(k['title']), prefix = str(k['prefix']);
+    return id && title ? [{id, title, ...(prefix ? {prefix} : {})}] : [];
+  });
+  const items = (Array.isArray(deck['items']) ? deck['items'] : []).filter(isObj).flatMap(x => {
+    const id = str(x['id']), kind = str(x['kind']), title = str(x['title']), more = Object.fromEntries((['label', 'owner', 'due'] as const).flatMap(k => str(x[k]) ? [[k, str(x[k])]] : []));
+    return id && kind && title ? [{id, kind, title, ...more}] : [];
+  });
+  return {itemKinds: kinds, items, slides: (Array.isArray(deck['slides']) ? deck['slides'] : []).map(s => isObj(s) ? s as Slide : {})};
+}
 
 /** What the schema cannot say (D8): the ids are unique and named, every item is shown somewhere, the labels differ, a table lists known kinds. */
 export function itemIssues(input: unknown): SpecIssue[] {
@@ -135,6 +157,7 @@ export function itemIssues(input: unknown): SpecIssue[] {
     const prefix = isObj(k) ? k['prefix'] : undefined;
     if (typeof prefix !== 'string') return;
     const before = prefixes.get(prefix);
+    if (/[0-9]$/.test(prefix)) issues.push({path: `itemKinds[${i}].prefix`, message: `"${prefix}" ends in a digit: its labels would run into the number ("${prefix}1" reads as another prefix's 11): end it with a letter or a sign`});
     if (before !== undefined) issues.push({path: `itemKinds[${i}].prefix`, message: `"${prefix}" is itemKinds[${before}]'s prefix too: their labels would be the same (give each kind its own)`});
     else prefixes.set(prefix, i);
   });
@@ -192,7 +215,7 @@ export function itemIssues(input: unknown): SpecIssue[] {
       if (before !== undefined) issues.push({path: x['label'] !== undefined ? `items[${i}].label` : `items[${i}]`, message: `its label "${label}" is items[${before}]'s too: give each item a label of its own`});
       else byLabel.set(label, i);
     }
-    if (!onSlide.has(x['id']) && !tabled.has(x['kind'] as string)) issues.push({path: `items[${i}]`, message: 'is on no slide and in no table of items: give a slide "item": "' + x['id'] + '", list its kind in a slide\'s "map": {"items": …}, or take it out'});
+    if (!onSlide.has(x['id']) && !tabled.has(x['kind'] as string) && kindIds.has(x['kind'] as string)) issues.push({path: `items[${i}]`, message: 'is on no slide and in no table of items: give a slide "item": "' + x['id'] + '", list its kind in a slide\'s "map": {"items": …}, or take it out'});
   });
   slides.forEach((s, i) => {
     if (typeof s.item !== 'string') return;

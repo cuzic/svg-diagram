@@ -8,7 +8,7 @@ import {must} from './must.ts';
 import type {TrackPlace} from './types/containers.ts';
 import {columnLayoutWidth, SOURCE_MAX_CHARS, SOURCE_MAX_LINES} from './deck-layout.ts';
 import {questionFields, questionIssues} from './deck-question.ts';
-import {deckItemFields, itemIssues, slideItemFields} from './deck-items.ts';
+import {deckItemFields, itemDeckOf, itemIssues, itemTableFigure, mapKinds, slideItemFields} from './deck-items.ts';
 import type {DeckItem, DeckItemKind} from './deck-items.ts';
 import {deckSectionFields, sectionIssues, slideSectionFields, type DeckBreadcrumb, type DeckMap, type DeckSection, type SlideTrail} from './deck-sections.ts';
 
@@ -173,6 +173,12 @@ function deckIssues<T>(input: unknown, validateFigure: (figure: unknown, at: Fig
     }
     if (slide['layout'] === undefined || slide['layout'] === 'here' || slide['layout'] === 'question') for (const k of COVER_ONLY) if (slide[k] !== undefined) issues.push({path: `slides[${i}].${k}`, message: 'is drawn only on a cover: add "layout": "cover" to the slide, or take it out'});
     // a "here" slide takes its title from its section, and a map is a figure (ADR 0098): lib/deck-sections.ts checks them
+    // a table of items (ADR 0110 D5) is checked as the spec it becomes, its issues placed on the map's items (the deck checks no more after)
+    const kinds = mapKinds(slide['map']), said = (x: unknown) => typeof x === 'object' && x !== null && typeof (x as SpecIssue).path === 'string' && (x as SpecIssue).path.startsWith(`slides[${i}].map`);
+    if (kinds && slide['layout'] !== 'here' && !issues.some(said)) {
+      const table = itemTableFigure(itemDeckOf(flat), kinds);
+      if (table) checkFigure(table, () => `slides[${i}].map.items`, issues, validateFigure);
+    }
     if (slide['layout'] === 'here' || slide['map'] !== undefined) return;
     // a question slide's heading is its question (ADR 0099, lib/deck-question.ts says when it is missing)
     if (slide['title'] === undefined && slide['item'] === undefined && slide['layout'] !== 'question' && slide['figure'] === undefined && slide['columns'] === undefined && slide['areas'] === undefined) issues.push({path: `slides[${i}]`, message: 'needs a title, a figure, columns or areas'});

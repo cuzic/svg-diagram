@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {deckItemFields, ITEM_TABLE_TITLE, itemIssues, itemLabels, itemTableFigure, mapItemsField, mapKinds, slideItemFields, withItems, type DeckItem, type DeckItemKind} from '../lib/deck-items.ts';
+import {deckItemFields, itemDeckOf, ITEM_TABLE_TITLE, itemIssues, itemLabels, itemTableFigure, mapItemsField, mapKinds, slideItemFields, withItems, type DeckItem, type DeckItemKind} from '../lib/deck-items.ts';
 import {slidePages} from '../lib/deck-pages.ts';
 import {prepareDeck} from '../lib/deck-prepare.ts';
 import {validateDeck} from '../lib/deck-spec.ts';
@@ -96,6 +96,10 @@ test('mapKinds and the schema fields', () => {
   assert.deepEqual(Object.keys(deckItemFields()), ['itemKinds', 'items']);
   assert.deepEqual(Object.keys(slideItemFields()), ['item']);
   assert.ok(mapItemsField().oneOf);
+  // what the check draws a table from: the well-formed kinds and items only
+  assert.deepEqual(itemDeckOf({itemKinds: [{id: 'k', title: 'K', prefix: 7}, {id: 'x'}], items: [{id: 'a', kind: 'k', title: 'A', owner: 'o', due: 3}, {id: 'b', kind: 'k'}], slides: [null, {item: 'a'}]}),
+    {itemKinds: [{id: 'k', title: 'K'}], items: [{id: 'a', kind: 'k', title: 'A', owner: 'o'}], slides: [{}, {item: 'a'}]});
+  assert.deepEqual(itemDeckOf(null), {itemKinds: [], items: [], slides: []});
 });
 
 const at = (deck: unknown) => validateDeck(deck).map(i => `${i.path}: ${i.message}`);
@@ -180,5 +184,32 @@ test('the .pptx and the SVG slides (serve, site) draw the same labels, titles an
     assert.deepEqual(drawn.slides.map(s => s?.title), ['定例の打合せ', '本日の協議事項', 'K1 新しい梱包材の試験', 'K2 時間帯の案', '承認・決定事項']);
     const figure = got.loaded.deck.slides[1]?.figure;
     assert.deepEqual(table(figure).rows.map(row => [row[0], row.at(-1)]), [['K1', '3'], ['K2', '4']], 'the pages are the slide numbers, the cover counted');
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});
+
+test('review fixes: a table checked as the spec it becomes; text counted as a spec counts it; labels never clash across kinds; titles headed without a space; one error per mistake', async () => {
+  // 1: 60 emoji in the table is said at the map's items, not at a figure the author never wrote
+  const emoji = {itemKinds: KINDS, items: Array.from({length: 30}, (_, k) => ({id: `i${k}`, kind: 'discussion', title: `🚚 配送 ${k}`, owner: '👤'})), slides: [{title: 'list', map: {items: 'discussion'}}]};
+  assert.deepEqual(validateDeck(emoji).map(i => i.path), ['slides[0].map.items']);
+  // 2: characters outside the BMP count twice, as the spec counts them
+  const wide = {itemKinds: KINDS, items: Array.from({length: 30}, (_, k) => ({id: `w${k}`, kind: k % 2 ? 'discussion' : 'decision', label: `ラベル${String(k).padStart(4, '0')}`, title: '𠮷'.repeat(40), owner: '𠮷'.repeat(20), due: '𠮷'.repeat(15)})), slides: []};
+  assert.deepEqual(validateSpec(itemTableFigure(wide, ['decision', 'discussion'])), []);
+  assert.equal(table(itemTableFigure({...wide, items: wide.items.slice(0, 2)}, ['decision', 'discussion'])).rows[0]?.[1], '𠮷'.repeat(40), 'a short table is not cut');
+  // 3: a label written on one kind is skipped by the numbers of another; a prefix ending in a digit is refused
+  const across = {itemKinds: KINDS, items: [{id: 'a', kind: 'approval', title: 'a', label: 'K1'}, {id: 'b', kind: 'discussion', title: 'b'}], slides: [{item: 'a'}, {item: 'b'}]};
+  assert.deepEqual([at(across), itemLabels(across).get('b')], [[], 'K2']);
+  assert.deepEqual(paths({itemKinds: [{id: 'k', title: 'K', prefix: 'K'}, {id: 'k1', title: 'K1', prefix: 'K1'}], items: [{id: 'a', kind: 'k', title: 'a'}, {id: 'b', kind: 'k1', title: 'b'}], slides: [{item: 'a'}, {item: 'b'}]}), ['itemKinds[1].prefix']);
+  // 5: 「K1配送」 is headed by K1 too; 「K10 …」 and 「K1a」 are not
+  assert.deepEqual(paths({itemKinds: KINDS, items: ITEMS, slides: [{map: {items: ['decision', 'approval', 'discussion']}}, {item: 'route', title: 'K1配送の見直し'}]}), ['slides[1].title']);
+  assert.deepEqual(paths({itemKinds: KINDS, items: ITEMS, slides: [{map: {items: ['decision', 'approval', 'discussion']}}, {item: 'route', title: 'K1a 案'}]}), []);
+  // 6: an item of an unknown kind is told about its kind only
+  assert.deepEqual(paths({itemKinds: KINDS, items: [{id: 'a', kind: 'report', title: 'a'}], slides: [{title: 't'}]}), ['items[0].kind']);
+  // 4: an item's slide with a .ts figure and no title gets no stand-in title (which a label "-" would have said is headed by it)
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deck-items-ts-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'deck.json'), JSON.stringify({itemKinds: KINDS, items: [{id: 'a', kind: 'discussion', title: 'あ', label: '-'}], slides: [{item: 'a', figure: path.resolve(import.meta.dirname, '../examples/bars.ts')}]}));
+    const got = loadDeck(path.join(dir, 'deck.json'));
+    assert.ok(got.ok, got.ok ? '' : got.errors.join('\n'));
+    assert.equal(got.loaded.deck.slides[0]?.title, '- あ');
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });

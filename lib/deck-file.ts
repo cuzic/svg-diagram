@@ -74,8 +74,8 @@ export function readDeckFile(deckFile: string): DeckFileError | {ok: true; loade
   // as the author wrote it (a string callout is converted by the check itself, so its issues are placed on the string)
   const checked = Array.isArray((resolved0 as {slides?: unknown} | null)?.slides)
     ? {...(resolved0 as object), slides: (resolved0 as DeckSpec).slides.map((s, i) => s === null || typeof s !== 'object' ? s : ({
-      // a question slide's heading is its question (ADR 0099): it gets no stand-in title, which would be refused there
-      ...(sources.has(figureKey(i)) && s.title === undefined && (s as {layout?: string}).layout !== 'question' ? {...s, title: '-'} : s),
+      // a question slide's heading is its question (ADR 0099), an item's slide has the item's (ADR 0110): neither gets a stand-in title
+      ...(sources.has(figureKey(i)) && s.title === undefined && s.item === undefined && (s as {layout?: string}).layout !== 'question' ? {...s, title: '-'} : s),
       ...(Array.isArray(s.columns) ? {columns: s.columns.map((c, j) => sources.has(figureKey(i, j)) ? {...c, text: '-'} : c)} : {}),
       ...(Array.isArray(s.cells) ? {cells: s.cells.map((c, k) => sources.has(figureKey(i, k)) ? {...c, text: '-'} : c)} : {}),
     }))} : resolved0;
