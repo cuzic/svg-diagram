@@ -64,6 +64,7 @@ Web ページに貼る図は、DSL の `diagram({width: 440, ...})` か JSON spe
 | deck.json のスライドの `areas` / `cells` | 1 枚のスライドに図を 2〜4 つと短い文を自由な大きさで並べるとき（大きな図 1 つと小さな図・下の帯の文など）。`areas` は図の `board` と同じ書き方、`cols` / `rows` で大きさ、`cells` に `{area, figure | text, caption}`。2〜3 つを横に並べるだけなら `columns`。README「名前つきの領域でスライドを割り付ける」 |
 | spec の `board`（deck.json・MCP の JSON） | JSON で自由な図を描くなら `board`。型のある部品が合えばそちらを先に。`areas` と `nodes`（`kind`: box / group / caption）と `links`（辺は位置から決まる。`via` も書ける。下端の行がそろう箱を飛び越えるなら `loop-under`、端の列がそろう箱の側面を回るなら `loop-side`）。README「JSON で自由な図を描く」 |
 | `steps([{title, body, icon}], {numbered: true, highlight: 2})` | 日付のない順序だけの出来事。番号バッジと矢印つき |
+| `{owners: [{id, label, tone}]}` とノードの `by` | 担い手の色分け（「AI の作業」と「人の確認」など）。steps・flowchart・swimlane・sequence と JSON spec で使え、`legend: 'auto'` が担い手の名前で凡例に載せる |
 | `table(columns, rows, {title})` / `cell(text, {mark})` | 見出し付き表（列の幅は `flex` 1〜12 の比）。`mark: 'ok' / 'mid' / 'ng' / 'best'` で ○△×◎ |
 | `banner({text, tone})` | 帯（章の見出しや結論の 1 行） |
 | `versus(left, right, {shared})` | 左右の対比。各側は `{title, children, tone, id}` |

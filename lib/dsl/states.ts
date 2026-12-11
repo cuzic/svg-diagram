@@ -5,6 +5,8 @@ import type {AnchorsOf, Declares, HandleOf} from '../strict.ts';
 import type {Focus} from '../types/core.ts';
 import type {FlowEdge, FlowKind, FlowNode, FlowchartOpts, LadderEnd, LadderOpts, LadderStep, StateItem, StatesBand, StatesOpts, Transition} from '../types/diagrams.ts';
 import {revealOf, scopeOpt, withAnchors, withHandle} from './shared.ts';
+import {resolveOwners} from '../owners.ts';
+import type {EmphasisTone} from '../types/core.ts';
 
 type StateIds<S extends readonly StateItem[]> = Extract<S[number]['id'], string>;
 /**
@@ -49,7 +51,7 @@ function statesBandOf(states: readonly StateItem[], transitions: readonly Transi
 }
 type FlowIds<N extends readonly FlowNode[]> = Extract<N[number]['id'], string>;
 const FLOW_SHAPE = {process: undefined, decision: 'diamond', terminator: 'pill'} as const;
-const FLOW_NODE_KEYS: readonly string[] = ['id', 'label', 'sub', 'kind', 'tone', 'icon', 'iconGlyph'];
+const FLOW_NODE_KEYS: readonly string[] = ['id', 'label', 'sub', 'kind', 'tone', 'icon', 'iconGlyph', 'by'];
 /**
  * A flowchart: steps, decisions (a diamond that holds the question) and start / end pills, joined by arrows; Yes / No go on the arrows that
  * leave a decision. It places itself like stateDiagram() and runs down unless `dir` says otherwise; a return to an earlier node goes round
@@ -61,14 +63,18 @@ export function flowchart<const N extends readonly FlowNode[], const Id extends 
 export function flowchart(nodes: readonly FlowNode[], edges: readonly FlowEdge[], opts: FlowchartOpts = {}): StatesBand {
   if (!Array.isArray(nodes) || nodes.length === 0) throw new Error('flowchart(nodes, edges) needs at least one node');
   if ('initial' in opts) throw new Error("flowchart(): has no `initial`: start with a node of kind 'terminator'");
-  const items: StateItem[] = nodes.map(n => {
+  const {owners, ...rest0} = opts;
+  // focus gives every node its tone: owners colour nothing then
+  const owned = resolveOwners('flowchart()', owners, nodes.map(n => opts.focus === undefined ? n : {...n, tone: 'plain'}), i => `node "${nodes[i]?.id}"`);
+  const items: StateItem[] = nodes.map((n, i) => {
     const extra = Object.keys(n).filter(k => !FLOW_NODE_KEYS.includes(k));
-    if (extra.length) throw new Error(`flowchart(): node "${n.id}" has an unknown option ${extra.map(k => `'${k}'`).join(', ')} (id, label, sub, kind, tone, icon)`);
+    if (extra.length) throw new Error(`flowchart(): node "${n.id}" has an unknown option ${extra.map(k => `'${k}'`).join(', ')} (id, label, sub, kind, tone, icon, by)`);
     if (n.kind !== undefined && !(n.kind in FLOW_SHAPE)) throw new Error(`flowchart(): node "${n.id}" has kind ${String(n.kind)} (use 'process', 'decision' or 'terminator')`);
-    const {kind: _kind, ...rest} = n, kind: FlowKind = n.kind ?? 'process', shape = FLOW_SHAPE[kind];
-    return {...rest, ...(shape === undefined ? {} : {shape})};
+    const {kind: _kind, by: _by, ...rest} = n, kind: FlowKind = n.kind ?? 'process', shape = FLOW_SHAPE[kind], tone = n.tone ?? owned.tones[i];
+    return {...rest, ...(tone === undefined ? {} : {tone: tone as EmphasisTone}), ...(shape === undefined ? {} : {shape})};
   });
-  return statesBandOf(items, edges, opts, 'flowchart');
+  const band = statesBandOf(items, edges, rest0, 'flowchart');
+  return owned.used.length ? Object.assign(band, {owners: owned.used}) : band;
 }
 
 type LadderIds<N extends number> = `q${N}` | `a${N}` | 'otherwise';

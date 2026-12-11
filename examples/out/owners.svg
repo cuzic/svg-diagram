@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="170" viewBox="0 0 940 170" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">下書きから公開まで</title>
+  <desc id="svg-desc">要素: 依頼、下書き、確認、整形、公開</desc>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/owners.ts","sourceSha256":"b9d7dff38833f441c70a65087967e90fffeab14c0c0773d76eeb6a4afb1004b0","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <defs>
+    <marker id="dsl-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#22201b"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="940" height="170" fill="#ffffff"/>
+
+  <text x="20" y="35" font-size="15" font-weight="700" fill="#22201b">下書きから公開まで</text>
+
+  <rect x="20" y="56" width="164" height="52" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <text x="80" y="87" font-size="15" font-weight="700" fill="#22201b">依頼</text>
+  <g role="img" aria-label="手順 1" data-badge="">
+  <circle cx="56" cy="80" r="15" fill="#1d5fa8"/>
+  <text x="56" y="87" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">1</text>
+  </g>
+
+  <rect x="204" y="56" width="164" height="52" rx="8" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5"/>
+  <text x="264" y="87" font-size="15" font-weight="700" fill="#22201b">下書き</text>
+  <g role="img" aria-label="手順 2" data-badge="">
+  <circle cx="240" cy="80" r="15" fill="#1d5fa8"/>
+  <text x="240" y="87" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">2</text>
+  </g>
+
+  <rect x="388" y="56" width="164" height="52" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <text x="448" y="87" font-size="15" font-weight="700" fill="#22201b">確認</text>
+  <g role="img" aria-label="手順 3" data-badge="">
+  <circle cx="424" cy="80" r="15" fill="#1d5fa8"/>
+  <text x="424" y="87" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">3</text>
+  </g>
+
+  <rect x="572" y="56" width="164" height="52" rx="8" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5"/>
+  <text x="632" y="87" font-size="15" font-weight="700" fill="#22201b">整形</text>
+  <g role="img" aria-label="手順 4" data-badge="">
+  <circle cx="608" cy="80" r="15" fill="#1d5fa8"/>
+  <text x="608" y="87" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">4</text>
+  </g>
+
+  <rect x="756" y="56" width="164" height="52" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <text x="816" y="87" font-size="15" font-weight="700" fill="#22201b">公開</text>
+  <g role="img" aria-label="手順 5" data-badge="">
+  <circle cx="792" cy="80" r="15" fill="#1d5fa8"/>
+  <text x="792" y="87" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">5</text>
+  </g>
+
+  <path d="M184,83 L204,83" fill="none" stroke="#22201b" stroke-width="2.5" marker-end="url(#dsl-arrow)"/>
+  <path d="M368,83 L388,83" fill="none" stroke="#22201b" stroke-width="2.5" marker-end="url(#dsl-arrow)"/>
+  <path d="M552,83 L572,83" fill="none" stroke="#22201b" stroke-width="2.5" marker-end="url(#dsl-arrow)"/>
+  <path d="M736,83 L756,83" fill="none" stroke="#22201b" stroke-width="2.5" marker-end="url(#dsl-arrow)"/>
+
+  <rect x="360" y="132" width="28" height="16" rx="4" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5"/>
+  <text x="399" y="145" font-size="14" fill="#22201b">AI の作業</text>
+  <rect x="488" y="132" width="28" height="16" rx="4" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <text x="529" y="145" font-size="14" fill="#22201b">人の確認</text>
+</svg>

@@ -101,20 +101,22 @@ MCP のサーバーは別のリポジトリ(Cloudflare Worker)にあり、core �
 - 置き方は ADR 0093 の横の列(`notes: 'right' | 'left'`)の作りを使う(列の中で、対象の高さに近い所から順に積む)。
 - 対象が無い id は誤り。10 個以上は誤り(番号の板が読めなくなる)。
 
-### D4: 矢印の上の承認の札 `approval` と、担い手の色分け `actors`
+### D4: 矢印の上の承認の札 `approval` と、担い手の色分け `owners`
 
-(レビューを受けて、名前を `check` から `approval` に、`roles` / `role` から `actors` / `by` に変えた。`role` は原因ツリーの欄と凡例の鍵 `role:*` が使っている。`check` は CLI の `check` と紛れる。)
+(レビューを受けて、名前を `check` から `approval` に、`roles` / `role` から `owners` / `by` に変えた。`role` は原因ツリーの欄と凡例の鍵 `role:*` が使っている。`check` は CLI の `check` と紛れる。)
 
-- **担い手 `actors`**: 部品ごと(flowchart・swimlane・sequence・steps)に `actors: [{id, label, tone}]`(2〜4 個)を書き、ノード(sequence は参加者、steps は項目)に `by: <id>` を書く。
-  - `tone` は `BOX_TONE` から `plain` を除いたもの。2 つの担い手に同じ tone は誤り。`label` は必須(図の言葉で書くので、英語の既定の文字は要らない)。
+(実装のときに、名前を `actors` から `owners` に変えた(オーナーの決定 2026-12-11)。sequence の部品では `actors` が既に参加者の一覧のキーで、同じ部品に 2 つの意味が重なるため。ノードの `by` はそのまま。)
+
+- **担い手 `owners`**: 部品ごと(flowchart・swimlane・sequence・steps)に `owners: [{id, label, tone}]`(2〜4 個)を書き、ノード(sequence は参加者、steps は項目)に `by: <id>` を書く。
+  - `tone` は `BOX_TONE` から `plain` を除いたもの。2 つの担い手に同じ tone、または同じに見える tone(`accent` と `new` は塗りも枠も同じ)は誤り。`label` は必須(図の言葉で書くので、英語の既定の文字は要らない)。
   - `by` のあるノードは担い手の tone で塗る。ノードに `tone` も書いてあれば `tone` が勝つ(原因ツリーの役割と同じ。`lib/cause-roles.ts`)。
-  - 凡例は鍵 `actor:<id>` で、`label` の文字で載せる。帯は `by` を持ち、凡例の集計(`usedNotation`)はそれを読む。担い手の tone と同じ tone の凡例(`tone:<t>`)は載せない(担い手の行が同じ色を表す)。`legend: false` なら載せない。
+  - 凡例は鍵 `owner:<id>` で、`label` の文字で載せる。帯は `by` を持ち、凡例の集計(`usedNotation`)はそれを読む。担い手の色で塗ったノードは `tone:<t>` に数えない(実装のレビューで変えた: 担い手の無い箱が同じ tone を使うと、その意味の行が消えるため。見本が同じに見えるときは `legend-swatch-identical` が警告する)。`legend: false` なら載せない。
   - 1 つの図の中で、同じ id の担い手を別々の部品に書くときは、`label` と `tone` が同じであること(違えば誤り)。
-  - 例: `actors: [{"id": "ai", "label": "AI の作業", "tone": "accent"}, {"id": "human", "label": "人の確認", "tone": "changed"}]`。
+  - 例: `owners: [{"id": "ai", "label": "AI の作業", "tone": "accent"}, {"id": "human", "label": "人の確認", "tone": "changed"}]`。
 - **承認の札 `approval`**: `{label, icon, by, tone}`。`label` は必須で 1 行・16 文字まで。`icon` の既定は `gate`(D2)。色は `tone`、なければ `by` の担い手の tone、なければ `changed`。
   - 札は、その部品で矢印のラベルが受ける検査をそのまま受ける(ノードと重ならない、ラベルどうし重ならない)。札の大きさは、アイコンの高さを含めて間隔の計算に入れる。
   - 1 本の矢印に `label` と `approval` の両方は誤り(札が文字を持つ)。`label` が必須の部品(sequence)では、`approval` があれば `label` を省ける。
-  - `by` に `actors` に無い id を書くと誤り(`actors` が無いときも誤り)。
+  - `by` に `owners` に無い id を書くと誤り(`owners` が無いときも誤り)。
   - **flowchart**: `edges[i].approval`。札は今のラベルの札と同じく、矢印の中ほどか近くの空いた所に置き、`labelBoxes` に入れる(`lib/states.ts`)。横向きの層の間隔は札の幅で、`dir: 'down'` の層の間隔(今は 72 で固定)は札の高さが入るように広げる。
   - **swimlane**: `flows[i].approval`。`cols: 'auto'` ではラベルと同じに置き、`labelBoxes` に入れる。列を書いた形では今の流れのラベルと同じに置き、札が入らないときは `colGap` を広げるよう案内する誤りにする。
   - **sequence**: メッセージ(spec の `steps[i]` のメッセージの形)の `approval`。メッセージの形の必須は「`from`・`to` と、`label` か `approval` のどちらか」に変える。番号(`n. `)は札の文字の前に付ける。札は今のラベルの場所(矢印の上)に置き、その行の高さは札の高さで計算する(`lib/layout-sequence.ts` の `labelH` を札の高さにする)。自分への呼び出しには付けられない。
@@ -174,7 +176,7 @@ MCP のサーバーは別のリポジトリ(Cloudflare Worker)にあり、core �
 ## テスト方針
 
 - 各部品の例を golden(`examples/out`)に入れ、`lint --strict` が通ること。
-- **変わらないこと**: `figure`・`columns` のデッキと、`icon`・`actors`・`approval` を使わない spec は、バイト列が変わらない(ADR 0058 D8 と同じ)。
+- **変わらないこと**: `figure`・`columns` のデッキと、`icon`・`owners`・`approval` を使わない spec は、バイト列が変わらない(ADR 0058 D8 と同じ)。
 - **D1**: セルの大きさと位置、`"auto"` の行、広いセル。誤り(名前・軸の本数・セルの数・図のセルの数、`areas` と `figure` / `columns` / 表紙の同時指定、セルに `figure` と `text` の両方、誤りの場所の書き方)。PPTX のセルごとのネイティブの図形と id。最悪の大きさの `areas` のスライドが ADR 0094 の CPU の予算に収まること。
 - **D2**: 同梱の名前の一覧、未知の名前の誤り、spec の純粋さ(上のバイト列のテスト)、TS ではプロジェクトのアイコンが勝つこと、暗い表示と `auto` の表示、各部品の PPTX(アイコンがあってもネイティブの図形。swimlane と sequence を含む)、写せないプロジェクトのアイコンの警告。
 - **D4**: 札がほかの要素と重ならないこと(各部品のラベルの検査)、`label` と `approval` の同時指定の誤り、sequence の `label` の省略、swimlane の入らないときの誤り、steps のすべての間隔が広がることと、入らないときの誤り、`by` の未知の id の誤り、担い手の凡例(`legend: false`、同じ tone の `tone:*` を載せない、部品をまたいだ食い違いの誤り)、`tone` が勝つこと、同じ tone の誤り、暗い表示、各部品の PPTX。

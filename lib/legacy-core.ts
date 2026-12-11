@@ -277,7 +277,7 @@ const legacyDiagramFindings: CoreFindings = (diagram, _stage, definitionOf) => {
       : []);
   const length: Finding[] = [];
   headlineLength(diagram, length);
-  return [...colors, ...legendFindings(notation, worded, diagram.legendLabels, dimmedBands(diagram)),
+  return [...colors, ...legendFindings(notation, worded, diagram.legendLabels, dimmedBands(diagram), diagram.legend === false ? [] : bands),
     ...termFindings(diagram.bands, diagram.terms), ...documentFindings(diagram), ...evidence, ...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...length,
     ...(diagram.status && diagram.accept?.['draft-status'] ? [draftStatusFinding(diagram.status)] : [])];
 };

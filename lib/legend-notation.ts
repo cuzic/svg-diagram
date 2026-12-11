@@ -11,6 +11,7 @@ import type {CauseRole, FtaGate, FtaKind, TreeItem} from './types/diagrams.ts';
 import type {Band} from './types/index.ts';
 import type {SwimlaneAutoBand} from './types/sequence-table-swimlane.ts';
 import type {BoxBand} from './types/text-bands.ts';
+import {figureOwners, type Owner} from './owners.ts';
 
 /** A `cols: 'auto'` swimlane figure: its tones and flows are read like a bpmn figure's. */
 const isAutoFigure = (b: Band): b is SwimlaneAutoBand => b.type === 'swimlane' && b.arrange === 'auto';
@@ -43,13 +44,17 @@ export function walkBands(bands: Band[], out: Band[] = [], definitionOf?: Defini
 function bandTones(bands: Band[]): string[] {
   const out: string[] = [];
   const walk = (it: TreeItem): void => { out.push(it.tone ?? 'plain'); it.children?.forEach(walk); };
+  // a node coloured by its owner (ADR 0096 D4) is the owner's row, not a tone's
   for (const b of bands) {
     if (b.type === 'tree') walk(b.root);
     else if (b.type === 'classes') for (const c of b.classes) out.push(c.tone ?? 'plain');
-    else if (isAutoFigure(b)) for (const n of b.nodes) out.push(n.tone ?? 'plain');
+    else if (isAutoFigure(b)) for (const n of b.nodes) out.push(n.by === undefined ? n.tone ?? 'plain' : 'plain');
   }
   return out;
 }
+
+/** The owners a band colours its nodes with (steps / flowchart / swimlane / sequence with `owners`, ADR 0096 D4). */
+const ownersOf = (b: Band): readonly Owner[] => (b as {owners?: readonly Owner[]}).owners ?? [];
 
 // A canvas region with a pill says its tone in words.
 export function wordedCanvasBands(all: Band[]): Set<Band> {
@@ -69,6 +74,7 @@ function usedBandNotation(all: readonly Band[], dimmed: ReadonlySet<Band>, worde
   const byStyle = new Map<string, {n: number; labels: Set<string>; bare: boolean}>(); // per non-solid line style: its lines and their labels
   for (const b of all) {
     if (dimmed.has(b) || worded.has(b)) continue;
+    for (const o of ownersOf(b)) used.add(`owner:${o.id}`);
     if (b.type === 'connect') {
       lines.add(b.line ?? 'solid');
       if (b.line !== undefined && b.line !== 'solid') {
@@ -79,7 +85,7 @@ function usedBandNotation(all: readonly Band[], dimmed: ReadonlySet<Band>, worde
       }
       if (b.arrow === 'both') used.add('arrow:both');
       if (b.weight) used.add(`weight:${b.weight}`);
-    } else if (b.type === 'box' && b.tone && b.tone !== 'plain') used.add(`tone:${b.tone}`);
+    } else if (b.type === 'box' && b.tone && b.tone !== 'plain' && b.by === undefined) used.add(`tone:${b.tone}`);
     else if (withCause && (b.type === 'tree' || b.type === 'classes' || isAutoFigure(b))) { // only legend: 'auto' reads these (a lone accent root would make legend-missing / gray-tone noisy in the lint); an auto figure also a dashed message flow
       for (const t of bandTones([b])) if (t !== 'plain') used.add(`tone:${t}`);
       if (isAutoFigure(b)) for (const f of b.flows) lines.add(f.line === 'dashed' ? 'dashed' : 'solid');
@@ -117,7 +123,8 @@ function listedNotation(bands: readonly Band[]): Set<string> {
   for (const b of bands) {
     if (b.type !== 'legend') continue;
     for (const it of b.items) {
-      if (it.role) keys.add(`role:${it.role}`);
+      if (it.owner) keys.add(`owner:${it.owner}`);
+      else if (it.role) keys.add(`role:${it.role}`);
       else if (it.edge) keys.add(`edge:${it.edge}`);
       else if (it.mark) keys.add(`mark:${it.mark}`);
       else if (it.ftaEvent) keys.add(`fta-event:${it.ftaEvent}`);
@@ -142,7 +149,7 @@ export function missingLegendItems(bands: Band[], custom?: Partial<Record<string
   const used = usedNotation(bands, dimmed, true), have = legendKeys(bands);
   const missing = [...used].filter(k => !have.has(k));
   if (!missing.length) return [];
-  const labels = legendLabelsFor(used, custom);
+  const labels = legendLabelsFor(used, custom), owners = figureOwners(walkBands(bands).map(ownersOf));
   // a tone whose boxes are ALL dashed gets a dashed swatch
   const boxes = walkBands(bands).filter((b): b is BoxBand => b.type === 'box');
   const allDashed = (tone: string) => { const bs = boxes.filter(b => b.tone === tone); return bs.length > 0 && bs.every(b => b.dashed); };
@@ -152,7 +159,8 @@ export function missingLegendItems(bands: Band[], custom?: Partial<Record<string
     return label;
   };
   return missing.map((k): LegendItem => {
-    const [kind, v = ''] = k.split(':');
+    const cut = k.indexOf(':'), kind = k.slice(0, cut), v = k.slice(cut + 1);
+    if (kind === 'owner') { const o = owners.get(v) as Owner; return {tone: o.tone, owner: o.id, label: custom?.[k] ?? o.label}; }
     // v comes from our own `tone:<tone>` / `line:<style>` keys (usedNotation), so the casts hold
     if (kind === 'tone') return allDashed(v) ? {tone: v as EmphasisTone, dashed: true, label: labelOf(k)} : {tone: v as EmphasisTone, label: labelOf(k)};
     if (kind === 'role') return {role: v as CauseRole, label: labelOf(k)};
@@ -167,8 +175,11 @@ export function missingLegendItems(bands: Band[], custom?: Partial<Record<string
 }
 
 /** Check notation gathered from the participating bands in source order. */
-export function legendFindings(all: readonly LegendNotationBand[], worded: ReadonlySet<Band>, custom?: Partial<Record<string, string>>, dim = new Set<Band>()): Finding[] {
+export function legendFindings(all: readonly LegendNotationBand[], worded: ReadonlySet<Band>, custom?: Partial<Record<string, string>>, dim = new Set<Band>(), ownerBands: readonly Band[] = []): Finding[] {
   const used = usedBandNotation(all, dim, worded, false, true), have = listedNotation(all);
+  // the owners nodes are coloured by (ADR 0096 D4): their bands are not box / connect bands, so the caller hands them in
+  const owners = figureOwners(ownerBands.filter(b => !dim.has(b)).map(ownersOf));
+  for (const id of owners.keys()) used.add(`owner:${id}`);
   if (!used.size) return [];
   const missing = [...used].filter(k => !have.has(k));
   if (!missing.length) return [];
@@ -179,11 +190,12 @@ export function legendFindings(all: readonly LegendNotationBand[], worded: Reado
   const parts = new Set<Band>();
   const where = (k: string): string => {
     if (k.startsWith('tone:')) {
-      const boxes = all.filter((b): b is BoxBand => b.type === 'box' && `tone:${b.tone}` === k && !dim.has(b));
+      const boxes = all.filter((b): b is BoxBand => b.type === 'box' && `tone:${b.tone}` === k && b.by === undefined && !dim.has(b));
       for (const b of boxes) if (!worded.has(b)) parts.add(b);
       const ex = boxes.slice(0, 3).map(b => quote(b.title ?? b.body)).filter(Boolean).join('');
       return boxes.length ? `${k.slice(5)} の色の箱 ${boxes.length} 枚${ex ? `: ${ex}${boxes.length > 3 ? ' ほか' : ''}` : ''}` : '';
     }
+    if (k.startsWith('owner:')) return `担い手「${owners.get(k.slice(6))?.label ?? k.slice(6)}」の色のノード`;
     if (k.startsWith('line:') || k.startsWith('weight:') || k === 'arrow:both') {
       const lines = all.filter(b => b.type === 'connect' && (k === 'arrow:both' ? b.arrow === 'both' : k.startsWith('weight:') ? `weight:${b.weight}` === k : `line:${b.line ?? 'solid'}` === k));
       for (const b of lines) if (!dim.has(b)) parts.add(b);
@@ -191,7 +203,7 @@ export function legendFindings(all: readonly LegendNotationBand[], worded: Reado
     }
     return '';
   };
-  const names = missing.map(k => { const w = where(k); return `${k}（${w ? `${w}。` : ''}凡例の例: ${labels[k] ?? k}）`; }).join('、');
+  const names = missing.map(k => { const w = where(k); return `${k}（${w ? `${w}。` : ''}凡例の例: ${labels[k] ?? owners.get(k.slice(6))?.label ?? k}）`; }).join('、');
   const location = hasLegend ? fromSources(all.filter(b => parts.has(b)).map(b => sourceOf(b))) : {};
   return [{...location, rule: hasLegend ? 'legend-incomplete' : 'legend-missing', severity: 'warn', message: `凡例にない記法: ${names}。凡例に項目を足す（legend: 'auto' なら自動）か、凡例が要らない図なら legend: false`}];
 }

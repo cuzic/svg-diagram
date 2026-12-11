@@ -6,6 +6,7 @@ import type {Align, Arrow, DiagramStatus, ArrowWeight, Bend, Dimmed, EmphasisTon
 import type {CauseRole} from './diagrams.ts';
 import type {Band} from './index.ts';
 import type {BoxBand, BoxTone, CaptionTitleIcon, LaidOutBox, RichSpans, RichText} from './text-bands.ts';
+import type {Owner} from '../owners.ts';
 
 /** A group frame's outline colour: one #rrggbb, or a light/dark pair (ADR 0088 D1). */
 export type GroupStroke = string | {light: string; dark: string};
@@ -116,6 +117,8 @@ export interface LegendItem {
   ftaEvent?: 'basic' | 'undeveloped' | 'house' | 'condition';
   /** A fault-tree gate symbol sample. */
   ftaGate?: 'and' | 'or' | 'vote' | 'inhibit';
+  /** An owner's row (ADR 0096 D4): the id of the owner it stands for, drawn as a box of its `tone`. legend: 'auto' writes these. */
+  owner?: string;
 }
 export interface LegendOpts {align?: 'left' | 'center'}
 export interface LegendBand {
@@ -177,6 +180,8 @@ export interface RowOpts {
 }
 export interface RowBand {
   type: 'row';
+  /** The owners whose tones colour its boxes (steps({owners}), ADR 0096 D4): legend: 'auto' lists them. */
+  owners?: readonly Owner[];
   loopBack?: LoopBack | readonly LoopBack[];
   id?: string;
   cols?: number;

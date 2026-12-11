@@ -112,6 +112,8 @@ export interface BoxOpts extends BoxStyleOpts {
 /** A box band holds plain text only; the pieces of a rich text are in `spans`. */
 export interface BoxBand extends BoxStyleOpts {
   type: 'box';
+  /** Internal (ADR 0096 D4): the owner whose tone the box takes; legend: 'auto' lists the owner, not the tone. */
+  by?: string;
   /** Internal: the installed path of `icon`, resolved by box(). */
   iconGlyph?: IconGlyph;
   title?: string;

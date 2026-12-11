@@ -90,6 +90,7 @@ function assemble(written: unknown, options: PartOptions) {
   }) : doc.parts;
   list.forEach((part, index) => must(partOf(part['type'])).check(part, `parts[${index}]`, issues));
   checkAnchors(list, issues, partOf);
+  for (const across of new Set(list.map(p => partOf(p['type'])?.acrossParts))) across?.(list, issues);
   if (issues.length) return {doc, bands, issues: capped(issues)};
   list.forEach((part, index) => {
     const at = `parts[${index}]`;

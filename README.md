@@ -1209,6 +1209,24 @@ const s = steps([{title: '1回目', body: '原因は不明'}, {title: '4回目',
 
 **前の箱へ戻る線（`loopBack`）**: `steps(items, {loopBack: {from: 4, to: 2, label: '差し戻し'}})` は、4 番目から 2 番目へ戻る線を、箱の下に弧（コの字）で描く（`row()` の箱の列、横向きの `chevron()` も同じ。`chevron` は番号のほか項目の `id` でも指せる）。`from` は `to` より後ろ。複数書けて、**入れ子（一方のスパンが他方の内側）なら高さが自動でずれて重ならない**。`4→2` と `3→1` のように範囲が半端に重なる 2 本は交差するので、書くとエラーになる（戻り先か戻り元を変えるか、1 本にまとめる）。`chip: true`（ラベルを線の上の札に）、`tone`、`line: 'dashed'`（例外の経路）も書ける。中身は `connect(…, {route: 'loop-under'})` なので、検査（箱を貫かない・ラベルが矢印を覆わない）も同じように効く。縦向きの `chevron` と、group を含む `row` には書けない。例は `examples/steps-loop-back.ts`。
 
+### 担い手の色分け（`owners` と `by`）
+
+「AI がする作業」と「人が確かめる作業」のように、**誰がする手順か**を色で分ける（ADR 0096 D4）。`steps`・`flowchart`・`swimlane`・`sequence` の部品ごとに担い手を 2〜4 個並べ、ノードに `by` で担い手を書く。
+
+```ts
+const owners = [{id: 'ai', label: 'AI の作業', tone: 'muted'}, {id: 'human', label: '人の確認', tone: 'accent'}] as const;
+diagram({theme: 'blue', legend: 'auto'}).add(
+  steps([{title: '依頼', by: 'human'}, {title: '下書き', by: 'ai'}, {title: '確認', by: 'human'}, {title: '公開'}], {owners}),
+);
+```
+
+- `by` のノードは担い手の `tone` で描く。ノードに `tone` もあれば、そちらが勝つ。`steps` の `focus`・`highlight`、`flowchart` / `swimlane` の `focus` も担い手の色より勝つ。
+- `tone` は `plain` 以外の箱の色（`accent` `new` `changed` `removed` `muted` `danger`）。1 つの部品の 2 つの担い手に、同じに見える色（同じ tone、または同じ描き方の `accent` と `new`）は付けられない。白黒でも見分けられる組（`accent` と `muted` など）を選ぶ（`check` の `gray-tone-collision` が見る）。`label` は必須（凡例に出る文字）。
+- `legend: 'auto'` は、使われた担い手を `label` の文字で凡例に載せる（鍵は `owner:<id>`）。担い手の色で塗ったノードは「色の意味」の行に数えない。担い手の無い箱に同じ色を使うと、その色の行も載り、見本が同じに見えると `legend-swatch-identical` が警告する。`legend: false` なら載せない。凡例を手で書く図で担い手の行が無ければ、`check` が `legend-missing` / `legend-incomplete` で知らせる。担い手の id に `:` は使えない。
+- 1 つの図の別々の部品で同じ id の担い手を書くときは、`label` と `tone` を揃える（違えば誤り。凡例には 1 行だけ出る）。
+- `sequence` では参加者（`actors` の要素）に `by` を書く。`swimlane` は `cols: 'auto'` でも列を書いた形でも使える。
+- JSON spec でも同じ形で書ける（`"owners": [...]` と、ノードの `"by"`）。`by` が担い手に無い・担い手が無い・色が重なる・図の中で同じ id の中身が違う、はどれも位置付きの誤りになる。
+
 ### 注釈のコネクタ（`bracket` / `callout`）
 
 - `bracket(a.left, b.right, {label, side: 'below' | 'above'})` は、2 つの箱（行の列でも可）の下（`above` なら上）に、左の端点の x から右の端点の x まで括弧を引き、ラベルを括弧の外に書く。下に付けるときは、括弧とラベルの分の高さを空ける。`connect(arrow: 'none', line: 'dotted')` を 2 本引く代わり。
