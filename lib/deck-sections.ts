@@ -78,7 +78,7 @@ export function sectionIssues(input: unknown): SpecIssue[] {
   return issues;
 }
 
-interface SectionDeck {sections?: DeckSection[]; breadcrumb?: DeckBreadcrumb; slides: readonly {section?: string; breadcrumb?: boolean; layout?: string}[]}
+interface SectionDeck {sections?: DeckSection[]; breadcrumb?: DeckBreadcrumb; slides: readonly {title?: string; section?: string; breadcrumb?: boolean; layout?: string}[]}
 
 /**
  * Each slide's trail (D2, D3, D5): the section it is in (its own `section`, else the last one named before it), shown at the levels asked;
