@@ -1,4 +1,4 @@
-import {PALETTE, colorOf, toneStyle, isSolidTone} from './tokens.ts';
+import {PALETTE, colorOf, toneStyle, isSolidTone, ownsFillText} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {Theme} from './types/core.ts';
 import type {LaidOutStates} from './types/diagrams.ts';
@@ -49,7 +49,7 @@ export function renderStates(b: LaidOutStates, day: Theme, tones: ToneEnv): stri
   const ink = (t: LaidOutStates['texts'][number]): string => {
     if (b.dim) return PALETTE.muted;
     const n = b.nodes.find(r => t.x >= r.x && t.x <= r.x + r.w && t.y > r.y && t.y <= r.y + r.h);
-    if (n && isSolidTone(n.tone)) return colorOf(toneStyle(tones, n.tone).text, day); // white on the fill, the sub line too
+    if (n && ownsFillText(n.tone)) return colorOf(toneStyle(tones, n.tone).text, day); // the fill's own text colour (white on solid), the sub line too
     if (t.muted) return n && toneStyle(tones, n.tone).fill === 'soft' ? PALETTE.text : PALETTE.muted; // muted on a soft fill is 4.48:1, under 4.5
     return colorOf(toneStyle(tones, n?.tone).text, day);
   };

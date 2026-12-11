@@ -7,11 +7,13 @@ import type {Finding} from './types/verdicts.ts';
 import {must} from './must.ts';
 import type {ConnectBand, LegendBand, LegendItem} from './types/containers.ts';
 import type {ArrowWeight, EmphasisTone, LineStyle} from './types/core.ts';
+import type {ColourTone} from './tokens.ts';
 import type {CauseRole, FtaGate, FtaKind, TreeItem} from './types/diagrams.ts';
 import type {Band} from './types/index.ts';
 import type {SwimlaneAutoBand} from './types/sequence-table-swimlane.ts';
 import type {BoxBand} from './types/text-bands.ts';
 import {figureOwners, type Owner} from './owners.ts';
+import {isColourTone} from './tokens.ts';
 
 /** A `cols: 'auto'` swimlane figure: its tones and flows are read like a bpmn figure's. */
 const isAutoFigure = (b: Band): b is SwimlaneAutoBand => b.type === 'swimlane' && b.arrange === 'auto';
@@ -29,7 +31,7 @@ export const DEFAULT_LEGEND_LABELS = {
   // a faultTree() figure (ADR 0025 D6): the symbol of each kind of event and of each gate
   'fta-event:basic': '基本事象', 'fta-event:undeveloped': '未展開の事象', 'fta-event:house': '家形事象(常に起きる/起きない)', 'fta-event:condition': '条件事象',
   'fta-gate:and': 'AND ゲート', 'fta-gate:or': 'OR ゲート', 'fta-gate:vote': '多数決ゲート(k/n)', 'fta-gate:inhibit': '禁止ゲート',
-} satisfies Record<`line:${LineStyle}` | 'arrow:both' | `weight:${ArrowWeight}` | `tone:${Exclude<EmphasisTone, 'plain'>}` | `role:${Exclude<CauseRole, 'effect' | 'step'>}` | 'edge:and' | 'edge:back' | 'edge:blocks' | 'mark:core' | `fta-event:${Exclude<FtaKind, 'event'>}` | `fta-gate:${FtaGate}`, string>; // `satisfies`: a new line style / tone without a label (or a stale key) fails tsc; NotationKey derives from this table
+} satisfies Record<`line:${LineStyle}` | 'arrow:both' | `weight:${ArrowWeight}` | `tone:${Exclude<EmphasisTone, 'plain' | ColourTone>}` | `role:${Exclude<CauseRole, 'effect' | 'step'>}` | 'edge:and' | 'edge:back' | 'edge:blocks' | 'mark:core' | `fta-event:${Exclude<FtaKind, 'event'>}` | `fta-gate:${FtaGate}`, string>; // `satisfies`: a new line style / tone without a label (or a stale key) fails tsc; NotationKey derives from this table
 
 // every band, including those nested in groups, rows, grids and swimlanes
 export function walkBands(bands: Band[], out: Band[] = [], definitionOf?: DefinitionOf): Band[] {
@@ -61,6 +63,10 @@ export function wordedCanvasBands(all: Band[]): Set<Band> {
   return new Set(all.flatMap(b => b.type === 'grid' && b.canvas ? b.children.filter((_, i) => must(b.canvas).worded[i]) : []));
 }
 
+// A tone that says something: not plain, and not c1..c6 (colours with no meaning, ADR 0109 D3: no auto legend entry, no legend-missing).
+// An author who gives c2 a meaning lists it in the legend; an owner's c tone is the owner's row (owner:<id>).
+const meaningfulTone = (t: string | undefined): t is string => t !== undefined && t !== 'plain' && !isColourTone(t);
+
 // notation keys a diagram uses: 'line:dashed', 'arrow:both', 'weight:strong', 'tone:new', ...
 export function usedNotation(bands: Band[], dimmed = new Set<Band>(), withCause = false, definitionOf?: DefinitionOf): Set<string> {
   const all = walkBands(bands, [], definitionOf);
@@ -85,15 +91,15 @@ function usedBandNotation(all: readonly Band[], dimmed: ReadonlySet<Band>, worde
       }
       if (b.arrow === 'both') used.add('arrow:both');
       if (b.weight) used.add(`weight:${b.weight}`);
-    } else if (b.type === 'box' && b.tone && b.tone !== 'plain' && b.by === undefined) used.add(`tone:${b.tone}`);
+    } else if (b.type === 'box' && meaningfulTone(b.tone) && b.by === undefined) used.add(`tone:${b.tone}`);
     else if (withCause && (b.type === 'tree' || b.type === 'classes' || isAutoFigure(b))) { // only legend: 'auto' reads these (a lone accent root would make legend-missing / gray-tone noisy in the lint); an auto figure also a dashed message flow
-      for (const t of bandTones([b])) if (t !== 'plain') used.add(`tone:${t}`);
+      for (const t of bandTones([b])) if (meaningfulTone(t)) used.add(`tone:${t}`);
       if (isAutoFigure(b)) for (const f of b.flows) lines.add(f.line === 'dashed' ? 'dashed' : 'solid');
     }
     else if (b.type === 'cause' && withCause) { // only legend: 'auto' reads these (the legend-* checks keep their old count)
       // a role that roleTags writes in words on the node needs no swatch: two double-frame swatches side by side would only blur it
       // with focus the tones are focus's (solid / accent / muted), not the roles': a role swatch would show a colour no node has
-      if (b.focused) { for (const n of b.nodes) if (n.tone && n.tone !== 'plain') used.add(`tone:${n.tone}`); }
+      if (b.focused) { for (const n of b.nodes) if (meaningfulTone(n.tone)) used.add(`tone:${n.tone}`); }
       else for (const n of b.nodes) if (n.role && n.role !== 'effect' && n.role !== 'step' && !b.roleTags?.[n.role as keyof typeof b.roleTags]) used.add(`role:${n.role}`);
       if (b.links.some(l => typeof l.from !== 'string' && l.from.length > 1)) used.add('edge:and');
       if (b.links.some(l => l.back)) used.add('edge:back');

@@ -1,4 +1,4 @@
-import {LINE, id, items, list, mustExist, object, oneOf, text, uniqueIds, withoutType} from '../spec-kit.ts';
+import {EMPHASIS_TONE, LINE, id, items, list, mustExist, object, oneOf, text, uniqueIds, withoutType} from '../spec-kit.ts';
 import type {PartDef} from '../spec-kit.ts';
 import {iconField, withIconGlyphs} from '../spec-icon.ts';
 import {byField, checkOwners, checkOwnersAcross, ownersField} from '../spec-owners.ts';
@@ -15,7 +15,7 @@ export function defineFlowchartPart<Result>(builder: (nodes: never, edges: never
         label: text('The text of the node.'),
         sub: text('A second, muted line.'),
         kind: {...oneOf('process', 'decision', 'terminator'), description: 'process: a step (default). decision: a diamond. terminator: a start / end pill.'},
-        tone: oneOf('plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger', 'solid', 'solid-danger'),
+        tone: EMPHASIS_TONE,
         icon: iconField('above the label of a process node (not on a decision or a start / end pill)'),
         by: byField(),
       }, ['id', 'label']), 40, 1),

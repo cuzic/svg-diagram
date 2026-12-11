@@ -4,6 +4,7 @@
 //
 // A node is one flat object with a `kind` (box by default) rather than a oneOf per kind: validateOneOf picks an object branch by a
 // const or required field, and a box leaves its kind out. check() turns away the fields that do not belong to the kind, at their place.
+import {EMPHASIS_TONES, GROUP_TONES} from '../tokens.ts';
 import {headAt, loopSpan, otherSide} from '../board-link.ts';
 import type {BoardLink, BoardLoop, LoopRoute, LoopSide, LoopSpan} from '../board-link.ts';
 import type {Arrow} from '../types/core.ts';
@@ -36,8 +37,8 @@ const FIELDS: Record<Kind, readonly string[]> = {
 };
 const REQUIRED: Record<Kind, string> = {box: 'title', group: 'children', caption: 'text'};
 const TONES: Record<Kind, readonly string[]> = {
-  box: ['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger', 'solid', 'solid-danger'],
-  group: ['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger'],
+  box: EMPHASIS_TONES,
+  group: GROUP_TONES.filter(t => t !== 'c5' && t !== 'c6'), // a frame's title and captions are dark (ADR 0109)
   caption: ['text', 'accent', 'muted', 'danger'],
 };
 const SIDE = oneOf('left', 'right', 'top', 'bottom');

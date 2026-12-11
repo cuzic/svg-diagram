@@ -7,7 +7,8 @@
 //
 // See docs/diagram-tone-and-manner.md for the narrative rules this encodes.
 
-import type {ColorKey, PlainColorKey, Palette, Role, Roles, Theme, TextTone, Appearance} from './types/core.ts';
+import type {ColorKey, PlainColorKey, Palette, Role, Roles, Theme, TextTone, Appearance, EmphasisTone} from './types/core.ts';
+import type {BoxTone} from './types/text-bands.ts';
 import type {ResolvedPalette} from './brand-palette.ts';
 
 import {must} from './must.ts';
@@ -37,12 +38,28 @@ export const DARK_PALETTE = {
   teal: {accent: '#5fc1c6', soft: '#1f3a3b'},
   blue: {accent: '#7ab2ee', soft: '#1f3350'},
 } as const;
+// The colour tones c1..c6 (ADR 0109): fixed colours with no meaning, a lightness step each so they stay apart in grey. Four colours a
+// tone, in order: light fill, light outline / ink, dark fill, dark outline (L* and contrast are held in test/colour-tones.test.ts).
+export const COLOUR_TONES = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'] as const;
+export type ColourTone = typeof COLOUR_TONES[number];
+export const COLOUR_TONE_COLORS = (
+  'f7e18b817201241f069e8c10' + // c1 yellow: L* 89.6 / 47.9, dark 11.7 / 58.1
+  '99d3932d772f1d3b1c5ea65a' + // c2 green:  79.3 / 44.2, dark 21.8 / 62.0
+  '5bb4d5015c7404536908b4df' + // c3 sky:    69.2 / 35.8, dark 32.3 / 68.0
+  'cd7939944a07955524fdb07a' + // c4 orange: 58.9 / 39.9, dark 42.8 / 78.1
+  '7f5ea75735839f7bc7d3b5f3' + // c5 purple: 46.1 / 29.9, dark 57.7 / 78.1
+  '244e9501336e98a9e8cdd5fe' //   c6 indigo: 34.0 / 21.9, dark 70.1 / 85.9
+).match(/.{6}/g)?.map(h => `#${h}` as const) ?? [];
+/** The colour tones' light→dark pairs (part of DARK_OF and of a brand palette's dark table). */
+const COLOUR_TONE_DARK: Record<string, string> = {};
+COLOUR_TONE_COLORS.forEach((c, j) => { if (j % 4 < 2) COLOUR_TONE_DARK[c] = COLOUR_TONE_COLORS[j + 2] as string; });
 const DARK_OF: Record<string, string> = {
   [PALETTE.bg]: DARK_PALETTE.bg, [PALETTE.text]: DARK_PALETTE.text, [PALETTE.muted]: DARK_PALETTE.muted,
   [PALETTE.border]: DARK_PALETTE.border, [PALETTE.code]: DARK_PALETTE.code, [PALETTE.danger]: DARK_PALETTE.danger,
   [PALETTE.amber.accent]: DARK_PALETTE.amber.accent, [PALETTE.amber.soft]: DARK_PALETTE.amber.soft,
   [PALETTE.teal.accent]: DARK_PALETTE.teal.accent, [PALETTE.teal.soft]: DARK_PALETTE.teal.soft,
   [PALETTE.blue.accent]: DARK_PALETTE.blue.accent, [PALETTE.blue.soft]: DARK_PALETTE.blue.soft,
+  ...COLOUR_TONE_DARK,
 };
 /** Every light token hex (the keys of the light→dark map). */
 export const LIGHT_COLORS: ReadonlySet<string> = new Set(Object.keys(DARK_OF));
@@ -75,7 +92,7 @@ function paletteMapOf(env: ToneEnv, {light, dark}: ResolvedPalette, isDark: bool
   }
   out = l;
   if (isDark) {
-    const t: Record<string, string> = {...env.pairs};
+    const t: Record<string, string> = {...COLOUR_TONE_DARK, ...env.pairs}; // the colour tones keep their own dark pair under a brand palette
     for (const k of PALETTE_TOKEN_KEYS) t[light[k]] = dark[k];
     // T also handles authored literals. For built-in keys, compose T(L(hex)) even if the key occurs in T.
     out = {...t};
@@ -120,7 +137,7 @@ export const recolor = (env: ToneEnv, text: string, appearance: Appearance | und
 // Every place that turns a tone into colours reads this table (boxes, banners, legend swatches, tag pills, connector and text
 // colours, wireframe chips / alerts / insight levels, plane() labels), so adding or changing a tone is one edit here, and one
 // test (test/tones.test.ts) can check the contrast of every tone against every theme.
-export type ToneName = 'plain' | 'accent' | 'danger' | 'muted' | 'new' | 'changed' | 'removed' | 'solid' | 'solid-danger';
+export type ToneName = 'plain' | 'accent' | 'danger' | 'muted' | 'new' | 'changed' | 'removed' | 'solid' | 'solid-danger' | ColourTone;
 export interface ToneStyle {
   /** Fill of a shape in this tone. */
   fill: ColorKey;
@@ -149,7 +166,31 @@ export const TONES: Record<ToneName, ToneStyle> = {
   danger:         {fill: 'bg',     stroke: 'danger',                      text: 'danger', ink: 'danger', dashed: true,  asText: true},
   solid:          {fill: 'accent', stroke: null,                          text: 'bg',     ink: 'accent', dashed: false, asText: false},
   'solid-danger': {fill: 'danger', stroke: null,                          text: 'bg',     ink: 'danger', dashed: false, asText: false},
+  // c1..c6 (ADR 0109): colours with no meaning; the text on c1..c4 is the body colour, on c5 / c6 the page colour (white)
+  ...Object.fromEntries(COLOUR_TONES.map((c, i) => {
+    const [fill, stroke] = COLOUR_TONE_COLORS.slice(4 * i) as [ColorKey, ColorKey];
+    return [c, {fill, stroke, text: i < 4 ? 'text' : 'bg', ink: stroke, dashed: false, asText: false}];
+  })) as Record<ColourTone, ToneStyle>,
 };
+/** The colour tones c1..c6 (no meaning: the auto legend leaves them out). */
+/** Whether a tone is one of c1..c6. */
+/** A filled emphasis tone: the box is an accent / danger fill, so its text is white unless a run says otherwise (it may not). Also what
+ *  gives solid its meaning marks (the ring, the double frame); for the colour of text on a fill use ownsFillText. */
+export const isSolidTone = (tone: string | undefined): boolean => tone === 'solid' || tone === 'solid-danger';
+/** The tone's own text colour is used on its fill, and the sub / note lines and coloured runs on it take that colour too (solid,
+ *  solid-danger, c1..c6: a muted grey or an accent run would not read on these fills). */
+export const ownsFillText = (tone: string | undefined): boolean => isSolidTone(tone) || isColourTone(tone);
+export const isColourTone = (tone: string | undefined): tone is ColourTone => (COLOUR_TONES as readonly unknown[]).includes(tone);
+/** The tones an emphasised item takes (EmphasisTone): every tone of the table, in its order. */
+export const EMPHASIS_TONES = Object.keys(TONES) as readonly EmphasisTone[];
+/** The tones a box takes (BoxTone): every tone but the filled solid ones. */
+export const BOX_TONES = EMPHASIS_TONES.filter((t): t is BoxTone => !isSolidTone(t));
+/** The tones a group / frame / table row / lane takes: the box tones, no solid (a solid group would put dark text on its fill). */
+export const GROUP_TONES: readonly BoxTone[] = BOX_TONES;
+// The tone table and the tone types name the same tones (a tone added to one and not the other fails tsc).
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type Expect<T extends true> = T;
+export type ToneTypesAgree = Expect<Same<ToneName, EmphasisTone>>;
 /** Wireframe spellings of a tone: ok = accent, warn = danger, off = muted. */
 export const TONE_ALIAS: Record<string, ToneName> = {ok: 'accent', warn: 'danger', off: 'muted'};
 /** The style of a tone name (aliases resolved; an unknown or missing tone is 'plain'). */
@@ -265,11 +306,9 @@ export function checkPalettePair(palette: ResolvedPalette | undefined, light: st
 export const toneColors = (env: ToneEnv): readonly string[] => env.colors;
 /** The colour key text in this tone uses ('text' unless the tone is one text can be set in). */
 export const textKeyOf = (env: ToneEnv, tone: string | undefined): ColorKey => { const t = toneStyle(env, tone); return t.asText ? t.ink : 'text'; };
-/** A filled emphasis tone: the box is an accent / danger fill, so its text is white unless a run says otherwise (it may not). */
-export const isSolidTone = (tone: string | undefined): boolean => tone === 'solid' || tone === 'solid-danger';
-/** The colour of a box's text run: `bg` (white) when the box is solid and the run has no tone of its own, else the run's tone. */
+/** The colour of a box's text run: the tone's text colour on a solid box when the run has no tone of its own, and on a c1..c6 box always; else the run's tone. */
 export function runColorOf(env: ToneEnv, runTone: TextTone | undefined, boxTone: string | undefined, theme: Theme): string {
-  return isSolidTone(boxTone) && runTone === undefined ? colorOf(toneStyle(env, boxTone).text, theme) : textColorOf(env, runTone, theme);
+  return ownsFillText(boxTone) && (runTone === undefined || isColourTone(boxTone)) ? colorOf(toneStyle(env, boxTone).text, theme) : textColorOf(env, runTone, theme);
 }
 /** A colour key resolved against a theme ('accent' and 'soft' are theme colours). */
 export function colorOf(key: ColorKey, theme: Theme): string {
@@ -289,6 +328,7 @@ const THEME_KEYS = THEMES as unknown as Theme[];
 export const ALLOWED_COLORS: ReadonlySet<string> = new Set([
   PALETTE.bg, PALETTE.text, PALETTE.muted, PALETTE.border, PALETTE.code, PALETTE.danger,
   ...THEME_KEYS.flatMap(k => [PALETTE[k].accent, PALETTE[k].soft]),
+  ...Object.keys(COLOUR_TONE_DARK),
 ]);
 /** The built-in dark set's colours: allowed in a diagram that says it is dark (root data-appearance="dark"), not in a light one. */
 export const DARK_COLORS: ReadonlySet<string> = new Set(Object.values(DARK_OF));

@@ -54,7 +54,7 @@ Web ページに貼る図は、DSL の `diagram({width: 440, ...})` か JSON spe
 |---|---|
 | `diagram({theme, title, sourceLine})` | 図の入れ物。`.add(...)` に部品を並べる。`sourceLine` は出典行 |
 | `caption(text, {bold, tone: 'text'})` | 図の見出し・一言。ほぼ全部の図の 1 行目 |
-| `box({title, body, icon, tone, id})` | 箱。`tone`: plain / accent / new / changed / removed / muted / danger（`solid`、`solid-danger` は強調） |
+| `box({title, body, icon, tone, id})` | 箱。`tone`: plain / accent / new / changed / removed / muted / danger（`solid`、`solid-danger` は強調）。`c1`〜`c6` は意味の無い色分け（凡例に自動では載らない。色に意味を持たせるなら凡例の項目を書くか、箱の言葉で分かるようにする） |
 | `row([a, b], {cols})` | 横並び。`cols: [6, 6]`（12 列）。子は `box` / `group` / `caption` / `banner` ほか。子の `span` / `col` は `cols` のある行だけ（無いと throw） |
 | `areas(template, cells, {cols, gap})` | 名前の領域で置く（CSS の grid-template-areas）。行をまたいで列をそろえるときは `span` / `col` を数えずにこれ。名前が id になる（`references/freeform.md`） |
 | `group(children, {title, tone})` | ラベル付きの枠。入れ子可 |

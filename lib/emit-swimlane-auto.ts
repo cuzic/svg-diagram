@@ -1,4 +1,4 @@
-import {PALETTE, colorOf, textColorOf, toneStyle, isSolidTone} from './tokens.ts';
+import {PALETTE, colorOf, textColorOf, toneStyle, isSolidTone, ownsFillText} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {Theme} from './types/core.ts';
 import type {LaidOutBpmn} from './types/diagrams.ts';
@@ -45,9 +45,9 @@ export function renderSwimlaneAuto(b: LaidOutBpmn, day: Theme, tones: ToneEnv): 
   }
   for (const t of b.texts) {
     const n = b.nodes.find(r => r.kind === 'task' && t.x >= r.x && t.x <= r.x + r.w && t.y > r.y && t.y <= r.y + r.h);
-    out.push(`<text x="${Math.round(t.x)}" y="${Math.round(t.y)}"${t.anchor === 'middle' ? ' text-anchor="middle"' : t.anchor === 'end' ? ' text-anchor="end"' : ''} font-size="${t.size}"${t.bold ? ' font-weight="700"' : ''} fill="${b.dim ? PALETTE.muted : n && isSolidTone(n.tone) ? colorOf(toneStyle(tones, n.tone).text, day) : t.muted ? (n && toneStyle(tones, n.tone).fill === 'soft' ? PALETTE.text : PALETTE.muted) : colorOf(toneStyle(tones, n?.tone).text, day)}"${pa(t.part)}>${emojiSpan(t.text)}</text>`);
+    out.push(`<text x="${Math.round(t.x)}" y="${Math.round(t.y)}"${t.anchor === 'middle' ? ' text-anchor="middle"' : t.anchor === 'end' ? ' text-anchor="end"' : ''} font-size="${t.size}"${t.bold ? ' font-weight="700"' : ''} fill="${b.dim ? PALETTE.muted : n && ownsFillText(n.tone) ? colorOf(toneStyle(tones, n.tone).text, day) : t.muted ? (n && toneStyle(tones, n.tone).fill === 'soft' ? PALETTE.text : PALETTE.muted) : colorOf(toneStyle(tones, n?.tone).text, day)}"${pa(t.part)}>${emojiSpan(t.text)}</text>`);
   }
-  for (const ic of b.icons) out.push(marked(iconSvg({glyph: ic.glyph, name: ic.name, x: ic.x, y: ic.y, size: ic.size, color: b.dim ? PALETTE.muted : ic.tone && !isSolidTone(must(b.nodes[ic.node]).tone) ? textColorOf(tones, ic.tone, day) : colorOf(toneStyle(tones, must(b.nodes[ic.node]).tone).text, day), dim: b.dim, labelled: true}), pa(b.nodes[ic.node]?.part))); // on a solid fill the icon is white, whatever iconTone says
+  for (const ic of b.icons) out.push(marked(iconSvg({glyph: ic.glyph, name: ic.name, x: ic.x, y: ic.y, size: ic.size, color: b.dim ? PALETTE.muted : ic.tone && !ownsFillText(must(b.nodes[ic.node]).tone) ? textColorOf(tones, ic.tone, day) : colorOf(toneStyle(tones, must(b.nodes[ic.node]).tone).text, day), dim: b.dim, labelled: true}), pa(b.nodes[ic.node]?.part))); // on a solid fill the icon is white, whatever iconTone says
   for (const l of b.labels) {
     out.push(`<rect x="${snap4(l.x)}" y="${snap4(l.y)}" width="${snap4(l.w)}" height="${l.h}" fill="${bg}"/>`);
     out.push(`<text x="${Math.round(l.tx)}" y="${Math.round(l.ty + snap4(l.y) - l.y)}" text-anchor="middle" font-size="${l.size}" fill="${ink}">${emojiSpan(l.text)}</text>`);

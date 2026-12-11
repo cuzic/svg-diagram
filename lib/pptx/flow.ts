@@ -3,7 +3,7 @@
 // arrow path an open freeform with a head). A text inside a shape is that shape's text (fill.ts), so it moves and wraps with it; any other
 // is a text box at its baseline. Items with an id stay glueable through an invisible rectangle over their anchor. A dimmed band stays a
 // picture.
-import {PALETTE, colorOf, type ToneEnv} from '../tokens.ts';
+import {PALETTE, colorOf, isColourTone, toneStyle, type ToneEnv} from '../tokens.ts';
 import {resolveBoxStyle} from '../box-style.ts';
 import type {LaidOutDiagram} from '../types/index.ts';
 import type {LaidOutFlowShape} from '../flow-shapes.ts';
@@ -36,7 +36,7 @@ export function flowShapeXml(b: LaidOutFlowShape, ld: LaidOutDiagram, tones: Ton
       const pts = p.points.map(([x, y]) => ({x, y}));
       drawn.push({d: polygonHolder(id, name('shape'), pts, boxPaint(p.tone, p.strong ? 3.5 : 2)), geo: box(bboxOf(pts)), ...part});
     } else if (p.k === 'circle') {
-      const rect = {x: p.cx - p.r, y: p.cy - p.r, w: 2 * p.r, h: 2 * p.r}, c = colorOf(p.tone, day);
+      const rect = {x: p.cx - p.r, y: p.cy - p.r, w: 2 * p.r, h: 2 * p.r}, c = p.ring ? resolveBoxStyle(tones, p.ring, day).stroke : colorOf(p.tone, day);
       const paint: Paint = p.fill ? boxPaint(p.fill, 2) : {fill: c, fillOpacity: p.opacity ?? .16, stroke: c, widthPx: 2, ...dashOfSvg(p.dash)};
       drawn.push({d: geomHolder(id, name('circle'), rect, roundGeomXml('ellipse', rect.w, rect.h), paint, q => Math.hypot(q.x - p.cx, q.y - p.cy) <= p.r), geo: box(rect), ...part});
     } else if (p.k === 'rect') drawn.push({d: presetXml(id, 'frame', 'roundRect', p, {stroke: colorOf(p.tone, day), widthPx: 2}, Math.min(p.w, p.h) > 0 ? 8 / Math.min(p.w, p.h) * 100000 : 0), geo: box(p), ...part});
@@ -47,7 +47,7 @@ export function flowShapeXml(b: LaidOutFlowShape, ld: LaidOutDiagram, tones: Ton
       else drawn.push({d: freeformPathXml(id, 'line', steps, colorOf(p.tone, day), p.thin ? 1.5 : 2, {arrow: p.arrow}), geo: {kind: 'poly', pts, w: p.thin ? 1.5 : 2}, ...part});
     }
   }
-  const texts = b.texts.map((t): Placed => ({t: {text: t.text, x: t.tx, y: t.ty, anchor: t.anchor, size: t.size, bold: t.weight === 700, color: t.tone === 'bg' ? PALETTE.bg : colorOf(t.tone, day)}, w: t.w, ...(t.part ? {part: t.part} : {})}));
+  const texts = b.texts.map((t): Placed => ({t: {text: t.text, x: t.tx, y: t.ty, anchor: t.anchor, size: t.size, bold: t.weight === 700, color: t.tone === 'bg' ? PALETTE.bg : isColourTone(t.tone) ? colorOf(toneStyle(tones, t.tone).text, day) : colorOf(t.tone, day)}, w: t.w, ...(t.part ? {part: t.part} : {})}));
   // the anchors last (over everything, as before), each in its item's part: a connector glued to it follows the item's group (ADR 0054)
   const anchors = anchorsXml(b.anchors, next);
   anchors.glue.forEach((g, i) => { const a = b.anchors[i]; // (an anchor is invisible: its geometry is a point at its centre, so it never crosses a shape and never moves a group)

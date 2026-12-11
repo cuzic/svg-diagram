@@ -1,3 +1,4 @@
+import {EMPHASIS_TONES} from '../tokens.ts';
 import {graphTones, litLink, resolveFocus} from '../focus.ts';
 import {resolveIcon} from '../icon-registry.ts';
 import {statesWords} from '../states-words.ts';
@@ -39,7 +40,7 @@ function statesBandOf(states: readonly StateItem[], transitions: readonly Transi
   if (opts.straighten !== undefined && typeof opts.straighten !== 'boolean') throw new Error(`${w.who}: straighten must be true or false (got ${String(opts.straighten)})`);
   if (opts.returns !== undefined && opts.returns !== 'inline' && opts.returns !== 'outer') throw new Error(`${w.who}: returns must be 'inline' or 'outer' (got ${String(opts.returns)})`);
   for (const t of transitions) if (t.line !== undefined && !['solid', 'dashed', 'dotted'].includes(t.line)) throw new Error(`${w.who}: ${w.edge} ${t.from} -> ${t.to} has line ${String(t.line)}`);
-  for (const s of states) if (s.tone !== undefined && !['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger', 'solid', 'solid-danger'].includes(s.tone)) throw new Error(`${w.who}: ${w.node} "${s.id}" has tone ${String(s.tone)} (use plain, accent, new, changed, removed, muted, danger, solid or solid-danger)`);
+  for (const s of states) if (s.tone !== undefined && !(EMPHASIS_TONES as readonly string[]).includes(s.tone)) throw new Error(`${w.who}: ${w.node} "${s.id}" has tone ${String(s.tone)} (use ${EMPHASIS_TONES.join(', ')})`);
   for (const s of states) if (s.shape !== undefined && !['box', 'circle', 'diamond', 'pill'].includes(s.shape)) throw new Error(`${w.who}: ${w.node} "${s.id}" has shape ${String(s.shape)} (use 'box', 'circle', 'diamond' or 'pill')`);
   for (const s of states) if ((s.shape === 'diamond' || s.shape === 'pill') && s.final) throw new Error(`${w.who}: ${w.node} "${s.id}" is a ${s.shape} and final: the double outline is a rectangle's (use a box)`);
   for (const t of transitions) { const s = states.find(x => x.id === t.from); if (t.from === t.to && (s?.shape === 'diamond' || s?.shape === 'pill')) throw new Error(`${w.who}: a ${s.shape} cannot loop to itself ("${t.from}": the loop leaves from the side of a rectangle)`); }

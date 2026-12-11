@@ -8,7 +8,7 @@ import type {AnchorsOf, Declares, FlowCheck, FlowIn, LaneCheck, StepCheck, StepI
 import {must} from '../must.ts';
 import {connectBand} from './defaults.ts';
 import {graphTones, litLink, resolveFocus} from '../focus.ts';
-import {assertBoxTone, assertFontSize, revealOf, scopeOpt, TREE_TONES, withAnchors} from './shared.ts';
+import {assertFontSize, assertFrameTone, revealOf, scopeOpt, TREE_TONES, withAnchors} from './shared.ts';
 import {resolveOwners} from '../owners.ts';
 
 // Swimlane diagram: who does what, in what order, and where the hand-offs are.
@@ -93,7 +93,7 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
   for (const st of steps) if (isMark(st.kind)) checkMarkStep(st);
   if (opts.labelW !== undefined && opts.labelW !== 'fit' && !(typeof opts.labelW === 'number' && Number.isFinite(opts.labelW) && opts.labelW > 0)) throw new Error(`swimlane(): labelW must be a positive number or 'fit' (got ${JSON.stringify(opts.labelW)})`);
   const lanes = opts.laneOrder === undefined ? lanesIn : orderLanes(lanesIn, steps, opts);
-  for (const l of lanes) assertBoxTone(l.tone, `swimlane() lane "${l.id}"`);
+  for (const l of lanes) assertFrameTone(l.tone, `swimlane() lane "${l.id}"`, true);
   let boundaries: {after: string; label?: string}[] | undefined;
   if (opts.boundaries !== undefined) {
     if (!Array.isArray(opts.boundaries)) throw new Error('swimlane(): boundaries must be a list, e.g. [{after: \'cust\', label: \'相互作用線\'}]');
@@ -303,7 +303,7 @@ function swimlaneAutoOf(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], opts: 
   if (opts.fit !== undefined && opts.fit !== 'shrink') throw new Error(`swimlane(): fit must be 'shrink' (got ${String(opts.fit)})`);
   if (opts.dir === 'v' && opts.fit !== undefined) throw new Error("swimlane(): fit: 'shrink' is for the horizontal figure; a vertical one (dir: 'v') takes its column width from the lanes");
   const lanes = opts.laneOrder === undefined ? lanesIn : orderLanes(lanesIn, stepsIn, opts);
-  for (const l of lanes) assertBoxTone(l.tone, `swimlane() lane "${l.id}"`);
+  for (const l of lanes) assertFrameTone(l.tone, `swimlane() lane "${l.id}"`, true);
   const nodes: SwimlaneAutoNode[] = stepsIn.map(st => {
     const rec = st as unknown as Record<string, unknown>;
     const id = typeof rec['id'] === 'string' ? rec['id'] : '(missing id)';

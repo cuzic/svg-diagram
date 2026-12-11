@@ -1,10 +1,10 @@
-import {BOX_TONE, items, list, object, text} from '../spec-kit.ts';
+import {BOX_TONE, FRAME_TONE, items, list, object, text} from '../spec-kit.ts';
 import type {PartDef, Json, JsonSchema} from '../spec-kit.ts';
 /** The `n` of 'parts[n]', to give the bands a part builds ids of their own. */
 const partNo = (at: string): string => /\d+/.exec(at)?.[0] ?? '0';
 
 const sideItems = (description: string): JsonSchema => ({...list(object({title: text('The point.', 60), body: text('A second, smaller line.', 120), tone: BOX_TONE}, ['title']), 5, 1), description});
-const side = (description: string): JsonSchema => object({title: text('The heading of the side.', 40), tone: BOX_TONE, items: sideItems(description)}, ['title', 'items'], description);
+const side = (description: string): JsonSchema => object({title: text('The heading of the side.', 40), tone: FRAME_TONE, items: sideItems(description)}, ['title', 'items'], description);
 const versusSide = (s: Json, id: string, box: (opts: never) => unknown): Json => ({id, title: s['title'], ...(s['tone'] === undefined ? {} : {tone: s['tone']}), children: items(s, 'items').map(i => box(i as never))});
 
 export function defineVersusPart<Result>(builder: (left: never, right: never, opts?: {shared: never; connectLabels?: {left?: string; right?: string}}) => Result, box: (opts: never) => unknown): PartDef<Result> {
@@ -15,7 +15,7 @@ export function defineVersusPart<Result>(builder: (left: never, right: never, op
       type: {const: 'versus'},
       left: side('The left side.'),
       right: side('The right side.'),
-      shared: object({title: text('The heading.', 40), tone: BOX_TONE, items: sideItems('What both sides share.'), leftLabel: text('The text on the arrow from the left side.', 20), rightLabel: text('The text on the arrow from the right side.', 20)}, ['title', 'items'], 'A frame under both sides, joined to each.'),
+      shared: object({title: text('The heading.', 40), tone: FRAME_TONE, items: sideItems('What both sides share.'), leftLabel: text('The text on the arrow from the left side.', 20), rightLabel: text('The text on the arrow from the right side.', 20)}, ['title', 'items'], 'A frame under both sides, joined to each.'),
     }, ['type', 'left', 'right']),
     example: {type: 'versus', left: {title: '導入前', tone: 'muted', items: [{title: '紙で申請する'}, {title: '承認に 3 日かかる'}]}, right: {title: '導入後', tone: 'accent', items: [{title: 'スマホで申請する'}, {title: '当日中に承認される'}]}},
     check() {},

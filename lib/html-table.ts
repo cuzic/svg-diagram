@@ -1,7 +1,7 @@
 import {resolveBoxStyle} from './box-style.ts';
 import {escapeHtmlText as esc, px, type FontBox, type HtmlBandAdapter} from './html-adapter.ts';
 import {must} from './must.ts';
-import {PALETTE, textColorOf, type ToneEnv} from './tokens.ts';
+import {PALETTE, runColorOf, type ToneEnv} from './tokens.ts';
 import type {Align, Roles, Theme} from './types/core.ts';
 import type {LaidOutTable} from './types/sequence-table-swimlane.ts';
 
@@ -37,7 +37,7 @@ function tablePlain(b: LaidOutTable, day: Theme, tones: ToneEnv, fb: FontBox, ro
       // a collapsed border takes half its width out of the cell on each side it has: shift the text back by that much
       const edge = j === 1 && b.rowHeader && i >= firstBody && firstBody >= 0 ? 3 : j > 0 ? 2 : 0;
       const topRule = i > 0 || b.titleBar ? 2 : 0;
-      const lines = c.lines.map((l, k) => lineDiv({fb, left: left - edge / 2, baseline: c.top - row.y - topRule / 2 + b.bodySize + k * b.bodySize * LH, width: c.w - left - right, align: c.align, size: b.bodySize, weight: c.bold ? 700 : 400, mono: c.mono, color: textColorOf(tones, c.tone, day), html: esc(l)})).join('');
+      const lines = c.lines.map((l, k) => lineDiv({fb, left: left - edge / 2, baseline: c.top - row.y - topRule / 2 + b.bodySize + k * b.bodySize * LH, width: c.w - left - right, align: c.align, size: b.bodySize, weight: c.bold ? 700 : 400, mono: c.mono, color: runColorOf(tones, c.tone, heading ? undefined : row.tone, day), html: esc(l)})).join('');
       const style = heading ? `background:${PALETTE[day].soft};` : '';
       const borderL = edge === 3 ? `border-left:3px solid ${PALETTE.text};` : edge ? `border-left:${rule};` : '';
       return `<${tag}${scope} style="${style}${borderL}">${lines}</${tag}>`;

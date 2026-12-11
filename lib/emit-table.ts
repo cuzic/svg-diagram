@@ -1,11 +1,11 @@
-import {PALETTE} from './tokens.ts';
+import {PALETTE, runColorOf} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {Theme, Roles} from './types/core.ts';
 import type {LaidOutTable} from './types/sequence-table-swimlane.ts';
 import {TBL} from './layout-table.ts';
 import {lineH} from './seq-table-text.ts';
 import {iconSvg} from './icon-svg.ts';
-import {snap4, resolveTextColor, textLines, rrPath, resolveBoxStyle} from './emit-common.ts';
+import {snap4, textLines, rrPath, resolveBoxStyle} from './emit-common.ts';
 import {must} from './must.ts';
 
 export function renderTable(band: LaidOutTable, day: Theme, tones: ToneEnv, roles: Roles): string {
@@ -43,11 +43,13 @@ export function renderTable(band: LaidOutTable, day: Theme, tones: ToneEnv, role
   }
   for (const row of band.rows) {
     for (const c of row.cells) {
+      // on a c1..c6 row the text is the row tone's text colour (a row-heading cell keeps its soft fill and the cell's own tone)
+      const onRow = band.rowHeader && !row.header && c === row.cells[0] ? undefined : row.tone;
       const withIcon = c.icon !== undefined, indent = withIcon ? TBL.iconSize + TBL.iconGap : 0;
       const left = c.x + 12 + indent, right = c.x + c.w - 12;
       const anchor = c.align === 'center' ? 'middle' : c.align === 'right' ? 'end' : 'start';
       const x = c.align === 'center' ? (left + right) / 2 : c.align === 'right' ? right : left;
-      if (c.lines.length) parts.push(textLines(c.lines, {x, top: c.top, size: roles.body, weight: c.bold ? 700 : 400, anchor, fill: resolveTextColor(tones, c.tone, day), mono: c.mono}));
+      if (c.lines.length) parts.push(textLines(c.lines, {x, top: c.top, size: roles.body, weight: c.bold ? 700 : 400, anchor, fill: runColorOf(tones, c.tone, onRow, day), mono: c.mono}));
       if (c.icon) {
         // beside left-aligned text: at the cell's left edge; beside centred / right-aligned text: just before its first line; alone: where the text would stand
         const before = (tx: number) => tx - TBL.iconGap - TBL.iconSize;
@@ -55,7 +57,7 @@ export function renderTable(band: LaidOutTable, day: Theme, tones: ToneEnv, role
           : c.lines.length ? (c.align === 'center' ? before(x - (c.lineW ?? 0) / 2) : before(right - (c.lineW ?? 0)))
           : c.align === 'center' ? c.x + (c.w - TBL.iconSize) / 2 : right - TBL.iconSize;
         const iy = c.top + (lineH(roles.body) - TBL.iconSize) / 2;
-        parts.push(iconSvg({glyph: c.icon.glyph, name: c.icon.name, x: ix, y: iy, size: TBL.iconSize, color: resolveTextColor(tones, c.icon.tone ?? c.tone, day), labelled: c.lines.length > 0}));
+        parts.push(iconSvg({glyph: c.icon.glyph, name: c.icon.name, x: ix, y: iy, size: TBL.iconSize, color: runColorOf(tones, c.icon.tone ?? c.tone, onRow, day), labelled: c.lines.length > 0}));
       }
     }
   }

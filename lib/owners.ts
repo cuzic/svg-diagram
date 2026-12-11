@@ -1,14 +1,14 @@
 // Who does each step (ADR 0096 D4): a part lists its owners ({id, label, tone}) and a node names its owner with `by`. The node is drawn in
 // its owner's tone (a node's own `tone` wins), and legend: 'auto' lists each owner a node uses under its label (key `owner:<id>`).
 import type {BoxTone} from './types/text-bands.ts';
-import {TONES} from './tokens.ts';
+import {BOX_TONES, TONES} from './tokens.ts';
 
 /** An owner's colour: a box tone other than plain (two owners of one part never share one). */
 export type OwnerTone = Exclude<BoxTone, 'plain'>;
 /** One owner of a part's steps: `label` is what the legend says (in the figure's words). */
 export interface Owner {id: string; label: string; tone: OwnerTone}
 
-export const OWNER_TONES: readonly OwnerTone[] = ['accent', 'new', 'changed', 'removed', 'muted', 'danger'];
+export const OWNER_TONES: readonly OwnerTone[] = BOX_TONES.filter((t): t is OwnerTone => t !== 'plain');
 /** How a tone looks (its fill, outline and dash): two owners must look apart, and accent and new look the same. */
 export const toneLook = (t: string): string => { const s = TONES[t as OwnerTone]; return s ? `${s.fill}/${s.stroke}/${s.dashed}` : t; };
 
