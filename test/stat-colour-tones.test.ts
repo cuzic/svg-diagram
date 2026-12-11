@@ -36,8 +36,8 @@ test('stat-tone-unused: a tone stat does not act on (a box tone, a typo) is said
     assert.equal(f[0]?.severity, 'info');
     assert.match(f[0]?.message ?? '', /c1〜c6/);
   }
-  for (const tone of ['accent', 'muted', 'solid', 'c3'] as const) {
-    const r = await svgOf(stat('42%', '仮の指標', {tone}));
+  for (const tone of ['accent', 'muted', 'solid', 'c3', 'ok', 'warn', 'off']) {
+    const r = await svgOf(stat('42%', '仮の指標', {tone: tone as never}));
     assert.deepEqual(r.verdict.findings.filter(x => x.rule === 'stat-tone-unused'), [], tone);
   }
 });

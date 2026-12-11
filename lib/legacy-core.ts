@@ -33,8 +33,6 @@ import {statusText, withStatus} from './status.ts';
 import {termFindings} from './term-rules.ts';
 import {colorOf, isColourTone, paintOf, PALETTE, rolesAt, runColorOf, toneEnv, toneStyle, wcagRatio} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
-/** The tones stat() acts on (ADR 0109 D4): its type, TextTone | solid | solid-danger | c1..c6. */
-const STAT_TONES: ReadonlySet<string> = new Set(['text', 'accent', 'muted', 'danger', 'solid', 'solid-danger', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6']);
 import {collectGroupStrokes, toneEnvWithStrokes} from './group-strokes.ts';
 import type {CollectedStroke} from './group-strokes.ts';
 import type {DiagramData, EmphasisTone} from './types/core.ts';
@@ -45,6 +43,8 @@ import type {Finding} from './types/verdicts.ts';
 import {fullWidthUnits} from './verify-caption.ts';
 import {grayToneFindings} from './verify-gray-tones.ts';
 import {xmlProblems} from './xml-check.ts';
+/** The tones stat() acts on (ADR 0109 D4): its type, TextTone | solid | solid-danger | c1..c6, and the aliases ok / warn / off (TONE_ALIAS) that colour the value too. */
+const STAT_TONES: ReadonlySet<string> = new Set(['text', 'accent', 'muted', 'danger', 'solid', 'solid-danger', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'ok', 'warn', 'off']);
 
 type DefinedBand = Band & {readonly [DEF]: object};
 
