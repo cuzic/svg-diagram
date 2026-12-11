@@ -273,6 +273,58 @@
             "description": "The head of the labels of its items, such as \"K\": an item without a label of its own is labelled K1, K2, … in the order of the slides. Each kind its own.",
             "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
             "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "statuses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32,
+                  "description": "A name for the status, unique in the kind, of ASCII letters, digits, _, - and ., such as \"approved\": an item's \"status\" names it.",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 12,
+                  "description": "The status as a badge, such as 「承認済」 (up to 12 characters, one line).",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "tone": {
+                  "type": "string",
+                  "enum": [
+                    "plain",
+                    "accent",
+                    "new",
+                    "changed",
+                    "removed",
+                    "muted",
+                    "danger",
+                    "c1",
+                    "c2",
+                    "c3",
+                    "c4",
+                    "c5",
+                    "c6"
+                  ],
+                  "description": "The badge's tone (a box's: plain, accent, new, changed, removed, muted, danger, c1–c6). Default plain."
+                }
+              },
+              "required": [
+                "id",
+                "label"
+              ],
+              "additionalProperties": false,
+              "description": "A status the items of the kind name by id."
+            },
+            "minItems": 1,
+            "maxItems": 12,
+            "description": "The statuses its items name (\"status\": \"<id>\"), so that one status is the same badge on every row."
           }
         },
         "required": [
@@ -338,6 +390,56 @@
             "description": "When it is due, drawn as written: a column of the table.",
             "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
             "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "description": "The id of one of its kind's \"statuses\".",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 12,
+                    "description": "The status as a badge, such as 「承認済」 (up to 12 characters, one line).",
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                    "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                  },
+                  "tone": {
+                    "type": "string",
+                    "enum": [
+                      "plain",
+                      "accent",
+                      "new",
+                      "changed",
+                      "removed",
+                      "muted",
+                      "danger",
+                      "c1",
+                      "c2",
+                      "c3",
+                      "c4",
+                      "c5",
+                      "c6"
+                    ],
+                    "description": "The badge's tone (a box's: plain, accent, new, changed, removed, muted, danger, c1–c6). Default plain."
+                  }
+                },
+                "required": [
+                  "label"
+                ],
+                "additionalProperties": false,
+                "description": "The status written here: {label, tone}."
+              }
+            ],
+            "description": "Its status, such as the outcome on the day: a badge in the table's 状態 column (the column is drawn when an item of the table has one)."
           }
         },
         "required": [
@@ -350,7 +452,7 @@
       },
       "minItems": 1,
       "maxItems": 100,
-      "description": "The agenda items (up to 30 of a kind), each defined once: a slide names one with \"item\" (its title is headed by the label), and a slide's \"map\": {\"items\": \"<kind>\"} draws them as a table with the page of each."
+      "description": "The agenda items (up to 30 of a kind), each defined once: a slide names one with \"item\" (its title is headed by the label), and a slide's \"map\": {\"items\": \"<kind>\"} draws them as a table with the page of each (and a 状態 column of badges when an item has a status)."
     },
     "refFormat": {
       "type": "string",
@@ -719,7 +821,7 @@
                     "maxItems": 10
                   }
                 ],
-                "description": "A table of the deck's items of this kind (or these kinds) in place of the map of sections: label, item, (kind), (owner), (due) and the page of its first slide. Not with current or detail."
+                "description": "A table of the deck's items of this kind (or these kinds) in place of the map of sections: label, item, (kind), (owner), (due), (status) and the page of its first slide. Not with current or detail."
               }
             },
             "required": [],
