@@ -1,9 +1,10 @@
 import type {LayoutCtx, RowLike} from './layout-ctx.ts';
 import {layoutBoxContent} from './layout-text.ts';
-import {BOX_PAD_X, TOP_ICON_GAP, gridColumns, rowChildGeometry, snapGrid, stepBadgeGeom} from './layout-util.ts';
+import {BOX_PAD_X, ICON_SIZE, TOP_ICON_GAP, gridColumns, rowChildGeometry, snapGrid, stepBadgeGeom, topIcon} from './layout-util.ts';
 import {must} from './must.ts';
 import {approvalAt, approvalSize} from './approval.ts';
 import {TooWideError} from './too-wide.ts';
+import {narrowRun} from './narrow-wrap-findings.ts';
 import type {RowArrow, RowBand} from './types/containers.ts';
 import type {Rect} from './types/core.ts';
 import type {BoxBand} from './types/text-bands.ts';
@@ -31,22 +32,59 @@ export function registerRowSlots(ctx: Pick<LayoutCtx, 'anchors' | 'areaIds' | 'c
 }
 
 /** A step box of a steps() row whose title the badge's indent breaks into a 1-character piece where the title alone wraps into fewer lines
- *  (a title that wraps into whole pieces beside the badge keeps it there). */
+ *  (a title that wraps into whole pieces beside the badge keeps it there; with the icon on top, also one that reads as vertical text). */
 function badgeAbove(c: RowBand['children'][number], w: number, ctx: LayoutCtx): boolean {
   const b = c as BoxBand, lines = (x: BoxBand) => layoutBoxContent(x, w - 2 * (b.padX ?? BOX_PAD_X), ctx.widthOf, ctx.roles, ctx.wrap).wrappedRuns[0]?.lines ?? [];
   if (b.step == null || !b.title) return false;
   const beside = lines(b);
-  return beside.length > 1 && lines({...b, step: undefined}).length < beside.length && beside.some(l => [...l.trim()].length <= 1);
+  const fewer = lines({...b, step: undefined}).length < beside.length;
+  // a steps box with its icon on top (ADR 0112): also where the title beside the badge reads as vertical text (text-narrow-wrap)
+  return beside.length > 1 && fewer && (beside.some(l => [...l.trim()].length <= 1) || (topIcon(b) && narrowRun({text: b.title, lines: beside}) !== undefined));
+}
+
+type Child = RowBand['children'][number];
+/** ADR 0112: a steps() box whose icon goes on top ('top', iconPosition 'top') or is decided here ('auto'). */
+const stepIconOf = (c: Child): true | 'auto' | undefined => (c as {stepIcon?: true | 'auto'}).stepIcon;
+
+/**
+ * Where the icons of a steps() row go (ADR 0112), once the boxes' widths are known. First a box ('auto' or 'top') whose inside is narrower
+ * than the icon cannot hold it anywhere: the icon is left out (`iconDropped`, the steps-icon-dropped warning). Then 'auto', in a row
+ * where every step has an icon: on top for every icon box of the row when beside its icon some text run of a box reads as vertical text
+ * (narrowRun, as text-narrow-wrap reads it) and on top that run takes fewer lines; else they stay on the left. A row with no steps icon
+ * is returned as it is.
+ */
+export function placeStepIcons(children: readonly Child[], widths: readonly number[], ctx: Pick<LayoutCtx, 'widthOf' | 'roles' | 'wrap'>): readonly Child[] {
+  if (!children.some(stepIconOf)) return children;
+  const inner = (i: number, c: Child) => must(widths[i]) - 2 * ((c as BoxBand).padX ?? BOX_PAD_X);
+  const onTop = (c: Child): BoxBand => ({...(c as BoxBand), iconAt: 'top', iconSize: ICON_SIZE, align: (c as BoxBand).align ?? 'center'});
+  const runs = (b: BoxBand, w: number) => layoutBoxContent(b, w, ctx.widthOf, ctx.roles, ctx.wrap).wrappedRuns;
+  const fits = (c: Child, i: number) => inner(i, c) >= ICON_SIZE;
+  const top = children.every(c => stepIconOf(c) === 'auto') && children.some((c, i) => {
+    if (!fits(c, i)) return false;
+    const beside = runs(c as BoxBand, inner(i, c)), above = runs(onTop(c), inner(i, c));
+    return beside.some((r, k) => narrowRun(r) !== undefined && (above[k]?.lines.length ?? Infinity) < r.lines.length);
+  });
+  return children.map((c, i) => {
+    const how = stepIconOf(c);
+    if (how === undefined) return c;
+    const {stepIcon: _m, ...box} = c as BoxBand & {stepIcon?: unknown}; // the marker stays out of the laid-out box
+    if (fits(c, i)) return how === 'auto' && !top ? box : onTop(box);
+    // the icon left out: the box as one without an icon (the centring 'top' wrote with the icon goes with it; steps() writes no align of its own)
+    const {icon, iconGlyph: _g, iconAt: _a, iconSize: _s, iconTone: _t, align: _al, ...rest} = box as BoxBand;
+    return {...rest, iconDropped: icon} as BoxBand;
+  });
 }
 
 export function layoutRow(band: RowBand, ctx: LayoutCtx, padX: number, cw: number): void {
   const {d} = ctx, top = snapGrid(ctx.y); // the row sits on the grid; the cursor moves on from where it was
   const rowGap = Math.max(ctx.gapForLabels(band, cw), approvalGap(band, cw, ctx));
   const {widths, xOffsets} = rowChildGeometry({...band, gap: rowGap}, cw);
+  const children = placeStepIcons(band.children, widths, ctx);
   // a steps() row: when one numbered box needs its badge above the title, every badge of the row goes above (the titles stay on one baseline).
-  // A row with an icon box keeps every badge beside its title: moving the icon down with it is not done, and a mix would put the badges at two heights.
-  const above = !band.children.some(c => (c as BoxBand).icon) && band.children.some((c, i) => (c as {stepRow?: boolean}).stepRow && badgeAbove(c, must(widths[i]), ctx));
-  const placedChildren = band.children.map((child, i) => {
+  // A row with a left icon keeps every badge beside its title: moving the icon down with it is not done, and a mix would put the badges at two
+  // heights. An icon on top (ADR 0112) has the badge below it, on a line of its own (stepBadgeAt).
+  const above = !children.some(c => (c as BoxBand).icon && !topIcon(c as BoxBand)) && children.some((c, i) => (c as {stepRow?: boolean}).stepRow && badgeAbove(c, must(widths[i]), ctx));
+  const placedChildren = children.map((child, i) => {
     if (!above || !(child as {stepRow?: boolean}).stepRow ) return ctx.placeBoxLike(child, padX + must(xOffsets[i]), top, must(widths[i]), true);
     // the badge on a line of its own: the title is laid out without the badge's indent (as a box without a step), then the title and the box move down by the badge's height
     const p = ctx.placeBoxLike({...child, step: undefined}, padX + must(xOffsets[i]), top, must(widths[i]), true), shift = 2 * stepBadgeGeom(ctx.roles).r + TOP_ICON_GAP;

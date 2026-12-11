@@ -11,6 +11,7 @@ import type {Declares, RowHandleOf} from './strict.ts';
 import {resolveOwners, type Owner} from './owners.ts';
 import {approvalChip, type Approval} from './approval.ts';
 import {resolveIcon} from './icon-registry.ts';
+import {ICON_SIZE} from './layout-util.ts';
 
 /** One step of steps(): what happened, in a box with an optional icon, body and tag. */
 export interface StepItem {
@@ -53,6 +54,9 @@ export interface StepsOpts {
    * error that says the width it needs. The chip takes its `tone`, else its owner's (`by`), else `changed`.
    */
   approvals?: readonly StepApproval[];
+  /** Where a step's icon goes (ADR 0112): 'left' of the text, on 'top' of the title (centred), or 'auto' (default): on top for the
+   *  whole row when beside the icon a title would break into 1 or 2 characters a line (text-narrow-wrap), else on the left. */
+  iconPosition?: 'auto' | 'left' | 'top';
 }
 
 /**
@@ -65,6 +69,7 @@ export function steps(items: StepItem[], opts: StepsOpts = {}): RowBand {
   if (!Array.isArray(items) || items.length < 2) throw new Error('steps(): needs at least 2 items');
   if (opts.highlight !== undefined && (!Number.isInteger(opts.highlight) || opts.highlight < 1 || opts.highlight > items.length)) throw new Error(`steps(): highlight must be a step number 1..${items.length} (got ${String(opts.highlight)})`);
   if (opts.highlightTone !== undefined && opts.highlightTone !== 'danger' && opts.highlightTone !== 'accent') throw new Error(`steps(): highlightTone must be 'danger' or 'accent' (got ${String(opts.highlightTone)})`);
+  if (opts.iconPosition !== undefined && !['auto', 'left', 'top'].includes(opts.iconPosition)) throw new Error(`steps(): iconPosition must be 'auto', 'left' or 'top' (got ${JSON.stringify(opts.iconPosition)})`);
   if (opts.focus !== undefined && opts.highlight !== undefined) throw new Error('steps(): highlight and focus both mark a step: keep focus (the step filled, the others muted) or highlight (the step in its tone)');
   if (opts.focus !== undefined && (Array.isArray(opts.focus) ? opts.focus : [opts.focus]).some(f => typeof f === 'string')) throw new Error(`steps(): a step has no id: focus names it by its number 1..${items.length}`);
   const focusTones = opts.focus === undefined ? undefined : sequenceTones(items.length, resolveFocus(opts.focus, items.map(() => undefined), 'steps()', true));
@@ -81,6 +86,9 @@ export function steps(items: StepItem[], opts: StepsOpts = {}): RowBand {
   });
   // a box coloured by its owner says so, for the legend (it lists the owner, not the tone)
   items.forEach((it, i) => { if (it.by !== undefined && marked(i) === undefined && it.tone === undefined) Object.assign(boxes[i] as BoxBand, {by: it.by}); });
+  // the icon's place (ADR 0112): on top as box({iconAt: 'top'}) at the left icon's size; 'auto' is decided by layoutRow once the widths are known
+  const at = opts.iconPosition ?? 'auto';
+  if (at !== 'left') for (const b of boxes) if (b.icon !== undefined) Object.assign(b, at === 'top' ? {iconAt: 'top', iconSize: ICON_SIZE, align: 'center', stepIcon: true} : {stepIcon: 'auto'});
   if (opts.numbered) for (const b of boxes) Object.assign(b, {stepRow: true}); // for layoutRow: the badges of one steps row sit alike
   // an owner only an approval chip takes its colour from is in the legend too
   const used = (opts.owners ?? []).filter(o => owned.used.includes(o) || (opts.approvals ?? []).some(a => a.by === o.id && a.tone === undefined));

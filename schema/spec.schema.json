@@ -12696,6 +12696,15 @@
           "maxItems": 5,
           "description": "Approval chips (\"a person checks here\", ADR 0096 D4): a gate icon and one short line on the arrow after a step. Every gap of the row widens to the widest chip."
         },
+        "iconPosition": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "left",
+            "top"
+          ],
+          "description": "Where the items' icons go: 'left' of the text, 'top' (above the title), or 'auto' (default): above the titles when beside the icons a title would break into 1 or 2 characters a line."
+        },
         "loopBack": {
           "type": "array",
           "items": {

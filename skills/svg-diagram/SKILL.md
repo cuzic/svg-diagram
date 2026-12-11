@@ -64,7 +64,7 @@ Web ページに貼る図は、DSL の `diagram({width: 440, ...})` か JSON spe
 | deck.json のスライドの `areas` / `cells` | 1 枚のスライドに図を 2〜4 つと短い文を自由な大きさで並べるとき（大きな図 1 つと小さな図・下の帯の文など）。`areas` は図の `board` と同じ書き方、`cols` / `rows` で大きさ、`cells` に `{area, figure | text, caption}`。2〜3 つを横に並べるだけなら `columns`。README「名前つきの領域でスライドを割り付ける」 |
 | deck.json に置く図（.ts も JSON も） | 図に幅を書かない（`diagram()` に `width` を書かない、spec に `"width"` を書かない）。`fit: "fill"`（既定）が、マスにいちばん大きく描ける幅を探して組む（表や文の多い箱のように、幅で高さが変わる図も）。幅を書くと、その幅に固定される。README「デッキの図には幅を書かない」 |
 | spec の `board`（deck.json・MCP の JSON） | JSON で自由な図を描くなら `board`。型のある部品が合えばそちらを先に。`areas` と `nodes`（`kind`: box / group / caption）と `links`（辺は位置から決まる。`via` も書ける。下端の行がそろう箱を飛び越えるなら `loop-under`、端の列がそろう箱の側面を回るなら `loop-side`）。README「JSON で自由な図を描く」 |
-| `steps([{title, body, icon}], {numbered: true, highlight: 2})` | 日付のない順序だけの出来事。番号バッジと矢印つき |
+| `steps([{title, body, icon}], {numbered: true, highlight: 2})` | 日付のない順序だけの出来事。番号バッジと矢印つき。5〜6 項目で箱が狭いと、アイコンは自動で題の上に移る（`iconPosition`） |
 | `{owners: [{id, label, tone}]}` とノードの `by` | 担い手の色分け（「AI の作業」と「人の確認」など）。steps・flowchart・swimlane・sequence と JSON spec で使え、`legend: 'auto'` が担い手の名前で凡例に載せる |
 | `steps(items, {approvals: [{after: 2, label: '確認', by: 'human'}]})` | 矢印の上の承認の札（関所のアイコンと 16 字までの 1 行）。「ここで人が確かめる」所に。札の分だけ全部の間隔が広がり、入らないと要る幅を添えた誤り。JSON spec も同じ形（README「矢印の上の承認の札」） |
 | `table(columns, rows, {title})` / `cell(text, {mark})` | 見出し付き表（列の幅は `flex` 1〜12 の比）。`mark: 'ok' / 'mid' / 'ng' / 'best'` で ○△×◎ |

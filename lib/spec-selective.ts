@@ -138,7 +138,7 @@ function prepareSpec(input: unknown, options: PrepareOptions) {
 export function specFindings(terms?: SpecProject['terms']): Pick<RenderOptions, 'diagramFindings' | 'diagramAcceptHint'> {
   return {
     diagramFindings: (diagram, stage) => [...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...termFindings(diagram.bands, terms), ...documentFindings(diagram, stage)],
-    diagramAcceptHint: rule => rule === 'term-variant' || rule === 'term-avoid' || rule === 'text-mid-word-break' || rule === 'text-narrow-wrap' ? findingAcceptanceHint(rule) : documentAcceptHint(rule),
+    diagramAcceptHint: rule => rule === 'term-variant' || rule === 'term-avoid' || rule === 'text-mid-word-break' || rule === 'text-narrow-wrap' || rule === 'steps-icon-dropped' ? findingAcceptanceHint(rule) : documentAcceptHint(rule),
   };
 }
 

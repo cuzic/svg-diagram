@@ -334,6 +334,7 @@ const EXPECTED_SCOPE = {
   'stat-no-source': 'band',
   'stat-tone-unused': 'band',
   'stat-fit-shrunk': 'band',
+  'steps-icon-dropped': 'band',
   'text-narrow-wrap': 'band',
   'slide-canvas-overflow': 'diagram',
   'aspect-tall': 'diagram',

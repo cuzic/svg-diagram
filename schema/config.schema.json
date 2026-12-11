@@ -501,6 +501,11 @@
           "minLength": 1,
           "description": "stat() の値が箱の幅に収まらないので、自動で小さい文字にした(隣の stat と大きさがそろわない。箱を広げるか、値を短くするとそろう)（許容する理由を書く）"
         },
+        "steps-icon-dropped": {
+          "type": "string",
+          "minLength": 1,
+          "description": "steps の箱が、アイコンを題の上に置いても入らないほど狭く(中の幅が 32px 未満)、アイコンを外して描いた(ADR 0112。項目を減らすか図を広げる)（許容する理由を書く）"
+        },
         "text-narrow-wrap": {
           "type": "string",
           "minLength": 1,
