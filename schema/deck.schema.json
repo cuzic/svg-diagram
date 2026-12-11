@@ -372,13 +372,110 @@
             "maxItems": 3,
             "description": "Two or three columns side by side, in place of the figure. Not on a cover."
           },
+          "areas": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+              "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+            },
+            "minItems": 1,
+            "maxItems": 12,
+            "description": "Named areas, in place of the figure or columns (as CSS grid-template-areas): one string per row, one name or '.' (empty) per cell, the same number of cells in every row. A name written in several cells covers them, and they must form a rectangle, so an area can span columns or rows (e.g. [\"main side\", \"strip strip\"]). Names are ASCII letters, digits, _ and -, starting with a letter. At most 12 columns and 12 rows. Each name needs one entry in cells. Not on a cover."
+          },
+          "cols": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 100
+            },
+            "minItems": 1,
+            "maxItems": 12,
+            "description": "With areas: the width share of each column of the template (default: equal), one per column, such as [7, 3]."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 100
+                },
+                {
+                  "type": "string",
+                  "const": "auto"
+                }
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 12,
+            "description": "With areas: the height share of each row of the template, or \"auto\" (as tall as the text of the cells that sit in that row alone), one per row, such as [3, \"auto\"]. Default: \"auto\" for a row whose cells are all text cells that sit in that row alone, equal shares of the rest for the others."
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "area": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The name of the area (in areas) this cell fills.",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "caption": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "A small bold heading over the cell, one line.",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "figure": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "\\.(ts|json)$",
+                      "patternErrorMessage": "A figure path ends in .ts or .json (relative to this deck); or write the spec itself.",
+                      "description": "The path of a diagram source (.ts) or of a figure file (.json), relative to this deck file."
+                    },
+                    {
+                      "$ref": "#/definitions/figure"
+                    }
+                  ],
+                  "description": "The cell's figure (a JSON spec). Write either figure or text."
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 600,
+                  "description": "Short text for the cell: lines separated by \"\\n\"; a line starting with ・ or \"- \" is a bullet. Write either figure or text.",
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write text: not blank, and no control character other than a line break or a tab."
+                }
+              },
+              "required": [
+                "area"
+              ],
+              "additionalProperties": false,
+              "description": "One cell: the area it fills, and a figure or short text."
+            },
+            "minItems": 1,
+            "maxItems": 8,
+            "description": "With areas: one entry per area name, in the order they are read out (at most 8 cells, at most 4 of them figures)."
+          },
           "columnScale": {
             "type": "string",
             "enum": [
               "each",
               "same"
             ],
-            "description": "\"each\" (default): each column's figure as large as it fits; \"same\": every figure at one scale (to compare a before and an after). Not on a cover."
+            "description": "\"each\" (default): each column's (or cell's) figure as large as it fits; \"same\": every figure at one scale (to compare a before and an after). Not on a cover."
           },
           "fit": {
             "type": "string",
@@ -482,7 +579,7 @@
             },
             "required": [],
             "additionalProperties": false,
-            "description": "A map of the deck in place of the figure, drawn from its sections: the parts in a row, the current one marked. Not with figure or columns."
+            "description": "A map of the deck in place of the figure, drawn from its sections: the parts in a row, the current one marked. Not with figure, columns or areas."
           },
           "question": {
             "type": "string",
@@ -503,7 +600,7 @@
         },
         "required": [],
         "additionalProperties": false,
-        "description": "One 16:9 slide. Every field is optional, but a slide needs a title, a figure or columns. figure and columns do not go together. With \"layout\": \"cover\" it is a cover: title (required), lead, event, date, presenter, source and notes only."
+        "description": "One 16:9 slide. Every field is optional, but a slide needs a title, a figure, columns or areas. figure, columns and areas do not go together. With \"layout\": \"cover\" it is a cover: title (required), lead, event, date, presenter, source and notes only."
       },
       "minItems": 1,
       "maxItems": 300

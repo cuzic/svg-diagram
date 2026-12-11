@@ -1,8 +1,8 @@
 // Read deck files and resolve figure paths before choosing a spec validator.
 import fs from 'node:fs';
 import path from 'node:path';
-import {withCalloutObjects, type DeckSlide, type DeckSpec} from './deck-spec-core.ts';
-import {withoutSchemaField, type SpecIssue} from './spec-kit.ts';
+import {autoRowIssues, withCalloutObjects, type DeckSlide, type DeckSpec} from './deck-spec-core.ts';
+import {withoutSchemaField, type Json, type SpecIssue} from './spec-kit.ts';
 import {withMaps, withTrails} from './deck-sections.ts';
 import {withQuestions} from './deck-question.ts';
 
@@ -48,7 +48,7 @@ export function readDeckFile(deckFile: string): DeckFileError | {ok: true; loade
   };
   const resolved0 = Array.isArray(slides) ? {...(raw as object), slides: slides.map((s: unknown, i) => {
     if (typeof s !== 'object' || s === null) return s;
-    const {figure, columns, ...rest} = s as DeckSlide;
+    const {figure, columns, cells, ...rest} = s as DeckSlide;
     const out: DeckSlide = {...rest};
     // a cover draws no figure (ADR 0066 D2): its figure is left as written, for validateDeck to say so (not read, so a bad path is not said first)
     // a map is the figure of its slide (ADR 0098): a figure or columns written there are left as written too, for validateDeck to say so
@@ -61,6 +61,12 @@ export function readDeckFile(deckFile: string): DeckFileError | {ok: true; loade
       const {figure: cf, ...crest} = c, r = resolve(cf, `slides[${i}].columns[${j}].figure`, figureKey(i, j));
       return r.keep ? {...crest, figure: r.value} : crest;
     }) : columns;
+    // ADR 0096 D1: a cell's figure is keyed like the column it is drawn as (cell k is column k)
+    if (cells !== undefined) out.cells = Array.isArray(cells) ? cells.map((c, k) => {
+      if (typeof c !== 'object' || c === null || c.figure === undefined) return c;
+      const {figure: cf, ...crest} = c, r = resolve(cf, `slides[${i}].cells[${k}].figure`, figureKey(i, k));
+      return r.keep ? {...crest, figure: r.value} : crest;
+    }) : cells;
     return out;
   })} : raw;
   const resolved = withCalloutObjects(resolved0);
@@ -72,12 +78,22 @@ export function readDeckFile(deckFile: string): DeckFileError | {ok: true; loade
       // a question slide's heading is its question (ADR 0099): it gets no stand-in title, which would be refused there
       ...(sources.has(figureKey(i)) && s.title === undefined && (s as {layout?: string}).layout !== 'question' ? {...s, title: '-'} : s),
       ...(Array.isArray(s.columns) ? {columns: s.columns.map((c, j) => sources.has(figureKey(i, j)) ? {...c, text: '-'} : c)} : {}),
+      ...(Array.isArray(s.cells) ? {cells: s.cells.map((c, k) => sources.has(figureKey(i, k)) ? {...c, text: '-'} : c)} : {}),
     }))} : resolved0;
   return {ok: true, loaded: {deck: resolved as DeckSpec, sources, files}, checked};
 }
 
 
-export function finishDeckFile(loaded: LoadedDeck, issues: readonly SpecIssue[]): LoadDeckResult {
+export function finishDeckFile(loaded: LoadedDeck, found: readonly SpecIssue[]): LoadDeckResult {
   // each slide's breadcrumb, from the deck's sections (ADR 0097): what pptx-deck, serve and site draw
+  // ADR 0096 D1: a .ts figure in a cell was checked as a text, so an "auto" row that holds it alone is said here
+  const said = new Set(found.map(x => `${x.path}\n${x.message}`));
+  const slides: unknown[] = Array.isArray(loaded.deck?.slides) ? loaded.deck.slides : [];
+  const more = slides.flatMap((s, i) => {
+    const cells = typeof s === 'object' && s !== null ? (s as Json)['cells'] : undefined;
+    if (!Array.isArray(cells) || !cells.some((_, k) => loaded.sources.has(figureKey(i, k)))) return [];
+    return autoRowIssues(s as Json, i, k => (cells[k] as Json | null)?.['figure'] !== undefined || loaded.sources.has(figureKey(i, k)));
+  });
+  const issues = [...found, ...more.filter(x => !said.has(`${x.path}\n${x.message}`))];
   return issues.length ? {ok: false, errors: issues.map(x => `${x.path || '(deck)'}: ${x.message}`)} : {ok: true, loaded: {...loaded, deck: withTrails(withQuestions(withMaps(loaded.deck)))}};
 }

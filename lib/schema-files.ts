@@ -88,11 +88,13 @@ function deckFile(): SchemaNode {
   const columns = slideProps['columns'] as JsonSchema;
   const column = columns.items as JsonSchema;
   const columnProps = column.properties as Record<string, JsonSchema>;
+  const cells = slideProps['cells'] as JsonSchema, cell = cells.items as JsonSchema, cellProps = cell.properties as Record<string, JsonSchema>;
   const figure = (description: string | undefined): SchemaNode => ({anyOf: [FIGURE_PATH, {$ref: '#/definitions/figure'}], ...(description ? {description} : {})});
-  // notes and a column's text may hold line breaks (lib/deck-spec.ts takes them out before checking): not one-line texts
+  // notes and a column's (or a cell's, ADR 0096 D1) text may hold line breaks (lib/deck-spec.ts takes them out before checking): not one-line texts
   const deck = oneLine(deckSchema) as {properties: {slides: {items: {properties: Record<string, {items: {properties: Record<string, unknown>}}>}}}};
   const oneLineSlide = deck.properties.slides.items.properties;
   const oneLineColumn = (oneLineSlide['columns'] as {items: {properties: Record<string, unknown>}}).items.properties;
+  const oneLineCell = (oneLineSlide['cells'] as {items: {properties: Record<string, unknown>}}).items.properties;
   return {
     $schema: DRAFT,
     title: 'svg-diagram deck',
@@ -103,6 +105,7 @@ function deckFile(): SchemaNode {
         notes: {...slideProps['notes'], ...MULTI_LINE},
         figure: figure(slideProps['figure']?.description),
         columns: {...columns, items: {...column, properties: {...oneLineColumn, text: {...columnProps['text'], ...MULTI_LINE}, figure: figure(columnProps['figure']?.description)}}},
+        cells: {...cells, items: {...cell, properties: {...oneLineCell, text: {...cellProps['text'], ...MULTI_LINE}, figure: figure(cellProps['figure']?.description)}}},
       }}},
     }}, 'deck.schema.json'),
     definitions: {figure: {...(specTop('spec.schema.json#/definitions/parts', false) as object), description: FIGURE_DESCRIPTION}},

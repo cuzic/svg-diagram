@@ -41,7 +41,7 @@ export const slideSectionFields = (): Record<string, JsonSchema> => ({
   map: object({
     current: text('The id of the section the map is drawn for (the slide\'s own section when left out): its part is marked, the parts before it are plain, the ones after muted.', 64),
     detail: {type: 'string', enum: ['parts', 'chapters', 'questions'], description: '"parts": the parts only; "chapters" (default when the part has sections): the parts, and a table of the part\'s sections, each 済 / いまここ / これから; "questions": the parts, and a table of the questions (third level) of the current section, each answered (all its slides are before this one), being answered, or not yet.'},
-  }, [], 'A map of the deck in place of the figure, drawn from its sections: the parts in a row, the current one marked. Not with figure or columns.'),
+  }, [], 'A map of the deck in place of the figure, drawn from its sections: the parts in a row, the current one marked. Not with figure, columns or areas.'),
 });
 
 /** Every section of the tree with its path of sections from the outermost (itself last), in the order written. */
@@ -90,7 +90,7 @@ export function sectionIssues(input: unknown): SpecIssue[] {
     if (typeof s !== 'object' || s === null) return;
     const slide = s as Json, here = slide['layout'] === 'here', map = slide['map'] as Json | undefined;
     if (!here && map === undefined) return;
-    for (const k of ['figure', 'columns'] as const) if (slide[k] !== undefined) issues.push({path: `slides[${i}].${k}`, message: `is not drawn on a slide with ${here ? 'layout "here"' : 'a map'}: the map is its figure (put the ${k} on a slide of its own)`});
+    for (const k of ['figure', 'columns', 'areas', 'cols', 'rows', 'cells'] as const) if (slide[k] !== undefined) issues.push({path: `slides[${i}].${k}`, message: `is not drawn on a slide with ${here ? 'layout "here"' : 'a map'}: the map is its figure (put the ${k} on a slide of its own)`});
     const current = map?.['current'];
     if (typeof current === 'string') return; // checked as a section id below
     if (!trail[i]) issues.push({path: here ? `slides[${i}].layout` : `slides[${i}].map`, message: 'has no section to draw the map for: give the slide a "section" (or one before it), or the map a "current"'});
