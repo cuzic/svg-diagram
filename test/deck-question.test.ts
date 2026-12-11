@@ -80,7 +80,7 @@ test('review fix: a question slide with a map keeps its question as the title an
   const {withMaps, withTrails} = await import('../lib/deck-sections.ts');
   const {withQuestions} = await import('../lib/deck-question.ts');
   const deck = {sections: [{id: 'p1', title: 'P'}, {id: 'p2', title: 'Q'}], slides: [{layout: 'question' as const, question: 'Q?', answer: 'A', section: 'p1', map: {}, notes: 'n'}]};
-  const s = withTrails(withQuestions(withMaps(deck as never))).slides[0] as {title?: string; notes?: string; figure?: {parts: {type: string}[]}};
+  const s = (withTrails(withQuestions(withMaps(deck as never))) as {slides: unknown[]}).slides[0] as {title?: string; notes?: string; figure?: {parts: {type: string}[]}};
   assert.equal(s.title, 'Q?');
   assert.equal(s.notes, '問い: Q?\nn');
   assert.equal(s.figure?.parts[0]?.type, 'chevron');
