@@ -82,6 +82,8 @@ test('validateDeck: a map or a "here" slide has no figure or columns of its own,
   assert.deepEqual(at([{layout: 'here'}]), ['slides[0].layout: has no section to draw the map for: give the slide a "section" (or one before it), or the map a "current"']);
   assert.deepEqual(at([{title: 't', map: {}}]).map(m => m.split(':')[0]), ['slides[0].map']);
   assert.deepEqual(at([{title: 't', section: 'p1', map: {current: 'zz'}}]), ['slides[0].map.current: "zz" is not a section of the deck']);
+  // ADR 0096 D1: a slide's areas are not drawn on a map slide either
+  assert.deepEqual(at([{layout: 'here', section: 'p2', areas: ['a'], cells: [{area: 'a', text: 'x'}]}]).map(m => m.split(':')[0]), ['slides[0].areas', 'slides[0].cells']);
   assert.deepEqual(at([{section: 'p1', map: {}, columns: [{text: 'a'}, {text: 'b'}]}]).map(m => m.split(':')[0]), ['slides[0].columns']);
   assert.deepEqual(validateDeck({sections: SECTIONS, slides: [{section: 'p1', map: {detail: 'all'}}]}).map(i => i.path), ['slides[0].map.detail']);
 });
