@@ -59,10 +59,12 @@ test('renderDeck: dir auto takes the one row when the room is short and wide (th
   assert.ok(auto.textPx >= 15, `${auto.textPx}px`);
 });
 
-test('renderDeck: dir auto stays stacked where that draws the text larger (a tall room)', async () => {
+test('renderDeck: dir auto in a tall room takes the layout that draws the text larger (ADR 0106 D2: the row just past 940, not the stack)', async () => {
+  // the stack at 940 is held back by its height (about 15.4px on the slide), the row at 1056 by its width (about 15.5px): the widths
+  // between are bisected, and the narrowest row found there is drawn larger than both
   const auto = await onSlide('auto');
-  assert.ok(auto.layout && auto.layout.h > 400, JSON.stringify(auto.layout));
-  assert.ok(auto.textPx >= 15.5, `${auto.textPx}px`);
+  assert.ok(auto.layout && auto.layout.h < 100 && auto.layout.w < 1056, JSON.stringify(auto.layout));
+  assert.ok(auto.textPx >= 16, `${auto.textPx}px`);
 });
 
 test('the pptx edge writer takes the same wide layout (dir right)', async () => {

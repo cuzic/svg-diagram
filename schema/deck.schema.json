@@ -21,7 +21,7 @@
         "fill",
         "width"
       ],
-      "description": "How the figures take the room the slide leaves: \"fill\" (default) lays each out at the width that draws it largest (up to 1.5 times), so little room is left empty; \"width\" keeps each at its own width (or its column's) and scales it up to 1.25 times."
+      "description": "How the figures take the room the slide leaves: \"fill\" (default) lays out each figure that gives no width of its own at the width that draws it largest (up to 1.5 times), so little room is left empty; \"width\" keeps each at its own width (or its column's) and scales it up to 1.25 times."
     },
     "sections": {
       "type": "array",
@@ -483,7 +483,7 @@
               "fill",
               "width"
             ],
-            "description": "How the figures take the room the slide leaves: \"fill\" (default) lays each out at the width that draws it largest (up to 1.5 times), so little room is left empty; \"width\" keeps each at its own width (or its column's) and scales it up to 1.25 times. Not on a cover."
+            "description": "How the figures take the room the slide leaves: \"fill\" (default) lays out each figure that gives no width of its own at the width that draws it largest (up to 1.5 times), so little room is left empty; \"width\" keeps each at its own width (or its column's) and scales it up to 1.25 times. Not on a cover."
           },
           "callouts": {
             "type": "array",

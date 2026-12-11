@@ -77,6 +77,7 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
     legend: opts.legend, legendLabels: opts.legendLabels, // legend: 'auto' adds entries for every notation used but not listed
     width: opts.width === 'fit' ? 940 : opts.width ?? canvas?.width ?? 940,
     ...(opts.width === 'fit' ? {fitWidth: true} : {}),
+    ...(opts.width !== undefined || opts.canvas !== undefined || opts.fill || opts.slide ? {widthSet: true as const} : {}), // ADR 0106 D1
     ...(opts.maxWidth === undefined ? {} : {maxWidth: opts.maxWidth}), // the doc-width threshold (not the layout width), the project's maxWidth is used only when this is left out
     canvas,
     pad: opts.pad ?? 20,

@@ -238,6 +238,8 @@ export interface DiagramData {
   width: number;
   /** diagram({width: 'fit'}): renderDiagram narrows `width` to the content. */
   fitWidth?: boolean;
+  /** The author chose the layout width (`width`, `canvas`, `fill` or `slide` given): a deck's 'fill' does not search another (ADR 0106 D1). */
+  widthSet?: true;
   pad: number;
   gap: number;
   maxDisplayHeight?: number;
