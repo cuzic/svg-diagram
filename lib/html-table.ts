@@ -4,7 +4,7 @@ import {must} from './must.ts';
 import {PALETTE, runColorOf, type ToneEnv} from './tokens.ts';
 import type {Align, Roles, Theme} from './types/core.ts';
 import type {LaidOutTable, TableBadgeBox} from './types/sequence-table-swimlane.ts';
-import {tableBadgeColors} from './table-badge.ts';
+import {tableBadgeColors, tableBadgeRect} from './table-badge.ts';
 
 // One line of text at an absolute spot: `baseline` is where the glyphs sit (as the SVG <text> y would be), relative to the parent.
 function lineDiv(o: {fb: FontBox; left: number; baseline: number; width: number; align: Align; size: number; weight: number; mono: boolean; color: string; html: string}): string {
@@ -13,10 +13,12 @@ function lineDiv(o: {fb: FontBox; left: number; baseline: number; width: number;
 }
 
 // A table cell's badge (ADR 0114) as a box over its cell: (x0, y0) is the cell's content origin, as for its lines. The box's border is
-// inside it (box-sizing), so its lines start where the SVG puts them: 3px below its top, one line box (LH) each.
+// inside it (box-sizing), so its lines start about where the SVG puts them: half the box's room above its lines, one line box (LH) each.
 function badgeDiv(b: TableBadgeBox, x0: number, y0: number, c: {fill: string; stroke: string | null; dashed: boolean; text: string}): string {
-  const border = c.stroke ? `border:2px ${c.dashed ? 'dashed' : 'solid'} ${c.stroke};padding-top:1px;` : `padding-top:3px;`;
-  return `<div class="sd-t" style="left:${px(b.x - x0)};top:${px(b.y - y0)};width:${px(b.w)};height:${px(b.h)};box-sizing:border-box;white-space:normal;${border}border-radius:${px(b.lines.length === 1 ? b.h / 2 : 10)};background:${c.fill};text-align:center;font-size:${b.size}px;font-weight:700;line-height:${px(b.size * 1.4)};color:${c.text}">${b.lines.map(esc).join('<br>')}</div>`;
+  const r = tableBadgeRect(b);
+  const room = (b.h - b.lines.length * b.size * 1.4) / 2, edge = c.stroke ? 2 : 0;
+  const border = `${c.stroke ? `border:2px ${c.dashed ? 'dashed' : 'solid'} ${c.stroke};` : ''}padding-top:${px(room - edge)};`;
+  return `<div class="sd-t" style="left:${px(r.x - x0)};top:${px(r.y - y0)};width:${px(r.w)};height:${px(r.h)};box-sizing:border-box;white-space:${b.lines.length === 1 ? 'nowrap' : 'normal'};${border}border-radius:${px(b.lines.length === 1 ? b.h / 2 : 10)};background:${c.fill};text-align:center;font-size:${b.size}px;font-weight:700;line-height:${px(b.size * 1.4)};color:${c.text}">${b.lines.map(esc).join('<br>')}</div>`;
 }
 
 // A real <table> (header cells are <th>, so assistive technology reads rows and columns) with fixed column widths and row heights;

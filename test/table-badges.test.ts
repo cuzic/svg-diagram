@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {checkDiagram, closeMeasurer, diagram, renderDiagram, table} from '../lib/dsl.ts';
 import {cellOf, layoutTable} from '../lib/layout-table.ts';
 import {validateSpec, specToDiagram} from '../lib/spec.ts';
-import {tableBadgeColors, BADGE_MAX_CHARS} from '../lib/table-badge.ts';
+import {tableBadgeColors, tableBadgeRect, BADGE_MAX_CHARS} from '../lib/table-badge.ts';
 import {renderPptxEdge} from '../lib/pptx-edge.ts';
 import {unzipEntry} from './helpers/pptx/unzip.ts';
 import {realEngine} from './helpers/text-engine.ts';
@@ -65,6 +65,28 @@ test('a badge too wide for its column wraps inside a box as wide as the cell (no
   assert.ok(t.rows[1]!.h >= b.h + 16);
 });
 
+test('a word that cannot break is cut between letters, so the badge stays in its cell; a cell too narrow for a letter is an error', () => {
+  const widthOf = (atom: string, size: number) => [...atom].length * size * 0.6;
+  const band: TableBand = {type: 'table', columns: [{label: 'a', flex: 12}, {label: 'b'}], rows: [['x', {badge: 'Superseded'}]]};
+  const c = layoutTable(band, 0, 0, 13 * 60, widthOf as never, ROLES, 'phrase').rows[1]!.cells[1]!, b = c.badge!;
+  assert.ok(b.lines.length > 1, JSON.stringify(b.lines));
+  assert.equal(b.lines.join(''), 'Superseded');
+  assert.ok(b.x >= c.x && b.x + b.w <= c.x + c.w);
+  for (const l of b.lines) assert.ok(widthOf(l, 14) <= b.w - 12);
+  const tiny: TableBand = {type: 'table', columns: [{label: 'a', flex: 12}, {label: 'b'}], rows: [['x', {badge: 'Superseded'}]]};
+  assert.throws(() => layoutTable(tiny, 0, 0, 13 * 30, widthOf as never, ROLES, 'phrase'), /even one letter a line/);
+});
+
+test('the badge keeps the baseline of the row\'s other cells in the SVG (y is not moved to the grid)', async () => {
+  const d = diagram({theme: 'blue'}).add(table(cols, [['a', {badge: '承認済'}], ['bb', {badge: '保留'}], ['ccc', {badge: '決定'}]], {dense: true}));
+  const {svg} = await renderDiagram(d, {name: 't.svg', budget: 'cacheOnly'});
+  for (const [text, word] of [['a', '承認済'], ['bb', '保留'], ['ccc', '決定']] as const) {
+    const y = (w: string) => Number(new RegExp(`<text [^>]*y="([\\d.]+)"[^>]*>${w}</text>`).exec(svg)?.[1]);
+    assert.ok(Number.isFinite(y(word)) && Number.isFinite(y(text)), word);
+    assert.equal(y(word), y(text), word);
+  }
+});
+
 test('a badge is a short word alone in its cell, in a box tone', () => {
   assert.throws(() => cellOf({badge: ' '}), /needs a word/);
   assert.throws(() => cellOf({badge: 'a\nb'}), /one line/);
@@ -101,6 +123,8 @@ test('JSON spec: a table cell takes {badge, tone}; journeyMap cells do not', () 
   specToDiagram(ok);
   const bad = {version: 1, title: 't', parts: [{type: 'table', columns: [{label: '議題'}, {label: '結果'}], rows: [['受付', {badge: '承認済', tone: 'text'}]]}]};
   assert.ok(validateSpec(bad).length > 0);
+  const rh = {version: 1, title: 't', parts: [{type: 'table', rowHeader: true, columns: [{label: '議題'}, {label: '結果'}], rows: [[{badge: '済'}, 'x']]}]};
+  assert.deepEqual(validateSpec(rh).map(p => p.path), ['parts[0].rows[0][0]']);
   const jm = {version: 1, title: 't', parts: [{type: 'journeyMap', stages: ['a'], rows: [{label: 'b', cells: [{badge: '済'}]}]}]};
   assert.ok(validateSpec(jm).length > 0);
 });
@@ -114,4 +138,8 @@ test('PPTX: the table cell is empty and the badge is a pill shape over it holdin
   assert.match(shape.slice(0, shape.indexOf('</p:sp>')), /<a:custGeom>[\s\S]*<a:t>承認済<\/a:t>/);
   const tbl = xml.slice(xml.indexOf('<a:tbl>'), xml.indexOf('</a:tbl>'));
   assert.ok(!tbl.includes('承認済'), 'not in the table');
+});
+
+test('tableBadgeRect: x and width on the 4px grid, y only rounded, the height kept', () => {
+  assert.deepEqual(tableBadgeRect({x: 801.3, y: 65.6, w: 61.2, h: 28}), {x: 800, y: 66, w: 64, h: 28});
 });

@@ -4,7 +4,7 @@ import type {PptxAdapter, Ctx} from './adapter.ts';
 import {PALETTE} from '../tokens.ts';
 import {boxTextXml, geomShapeXml, lineXml, namedAs, presetXml, prstGeomXml, roundGeomXml} from './prims.ts';
 import {LINE_HEIGHT_EM} from '../layout-util.ts';
-import {tableBadgeColors} from '../table-badge.ts';
+import {tableBadgeColors, tableBadgeRect} from '../table-badge.ts';
 import {groupXml} from './shapes.ts';
 import {freeformPathXml} from './line-shapes.ts';
 import {tableXml} from './table.ts';
@@ -25,7 +25,7 @@ function badgesXml(band: LaidOutOf<'table'>, ctx: Ctx): string {
   for (const c of band.rows.flatMap(r => r.cells)) {
     const b = c.badge;
     if (!b) continue;
-    const k = tableBadgeColors(b.tone, day, ctx.tones), r = {x: b.x, y: b.y, w: b.w, h: b.h};
+    const k = tableBadgeColors(b.tone, day, ctx.tones), r = tableBadgeRect(b);
     const geom = b.lines.length === 1 ? roundGeomXml('pill', r.w, r.h) : prstGeomXml('roundRect', 10 / Math.min(r.w, r.h) * 100000);
     const lines = b.lines.map((text, i) => ({text, x: r.x + r.w / 2, y: c.top + b.size + i * b.size * LINE_HEIGHT_EM, anchor: 'middle' as const, size: b.size, bold: true, color: k.text}));
     out.push(geomShapeXml(ctx.next(), namedAs('badge', c.text), r, geom, {fill: k.fill, ...(k.stroke ? {stroke: k.stroke, widthPx: 2, dashed: k.dashed} : {})}, boxTextXml(r, lines, ctx.fonts, {noWrap: b.lines.length === 1})));

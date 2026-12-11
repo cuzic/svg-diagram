@@ -25,6 +25,9 @@ export function defineTablePart<Result>(builder: (columns: never, rows: never, o
       (part['rows'] as unknown[]).forEach((r, i) => {
         const cells = Array.isArray(r) ? r : (r as Json)['cells'];
         if (Array.isArray(cells) && cells.length !== n) issues.push({path: `${at}.rows[${i}]`, message: `has ${cells.length} cells; the table has ${n} columns`});
+        // a row heading is not a status (ADR 0114)
+        const first: unknown = Array.isArray(cells) ? cells[0] : undefined;
+        if (part['rowHeader'] === true && typeof first === 'object' && first !== null && 'badge' in first) issues.push({path: `${at}.rows[${i}]${Array.isArray(r) ? '' : '.cells'}[0]`, message: 'is a badge in the row-heading column (rowHeader: true): put the badge in another column'});
       });
     },
     build(part) {

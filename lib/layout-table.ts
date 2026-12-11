@@ -51,16 +51,27 @@ export function cellOf(cell: TableCell, col: TableColumn = {}): ResolvedCell {
 
 /**
  * A badge's box in its cell (ADR 0114), on the cell's alignment, and its word's lines: one line with 10px each side, or 6px in a narrow
- * column; a word wider than that wraps inside a box as wide as the cell's inside. y and the lines' top are set with the row.
+ * column; a word wider than that wraps inside a box as wide as the cell's inside (a word that cannot break, such as a Latin word, is cut
+ * between letters), so the box never leaves its cell. y is set with the row. Throws when the cell is too narrow for one letter.
  */
 function badgeBox(word: string, tone: TableBadgeBox['tone'], align: ResolvedCell['align'], x: number, w: number, size: number, widthOf: WidthOf, mode: WrapMode): TableBadgeBox {
   const inner = w - 2 * TBL.padX, tw = textWidth(widthOf, word, size, 700);
-  const pad = tw + 2 * TABLE_BADGE.padX <= inner ? TABLE_BADGE.padX : TABLE_BADGE.minPadX;
-  const lines = tw + 2 * pad <= inner ? [word] : wrap(word, size, 700, 'sans', inner - 2 * pad, widthOf, mode);
+  const pad = tw + 2 * TABLE_BADGE.padX <= inner ? TABLE_BADGE.padX : TABLE_BADGE.minPadX, room = inner - 2 * pad;
+  const width = (t: string) => textWidth(widthOf, t, size, 700);
+  if ([...word].some(ch => width(ch) > room)) throw new Error(`table(): the badge "${word}" does not fit its column even one letter a line (${Math.floor(inner)}px inside): widen the column (flex)`);
+  const lines = tw <= room ? [word] : wrap(word, size, 700, 'sans', room, widthOf, mode).flatMap(l => width(l) <= room ? [l] : cutToFit(l, room, width));
   const bw = lines.length === 1 ? Math.ceil(tw + 2 * pad) : inner;
   const bx = align === 'center' ? x + (w - bw) / 2 : align === 'right' ? x + w - TBL.padX - bw : x + TBL.padX;
-  // the box on the 4px grid, as the figure's other shapes: its height a multiple of 4 (28 for one line of 14px text)
+  // the box's height on the 4px grid, as the figure's other shapes (28 for one line of 14px text)
   return {x: bx, y: 0, w: bw, h: Math.ceil((lines.length * lineH(size) + 2 * TABLE_BADGE.padY) / 4) * 4, tone, lines, size};
+}
+
+/** A line cut between letters into pieces no wider than `room` (each letter fits: badgeBox checks). */
+function cutToFit(line: string, room: number, width: (t: string) => number): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (const ch of line) { if (cur && width(cur + ch) > room) { out.push(cur); cur = ''; } cur += ch; }
+  return cur ? [...out, cur] : out;
 }
 
 export function layoutTable(band: TableBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, mode: WrapMode): LaidOutTable {

@@ -7,18 +7,18 @@ import {lineH} from './seq-table-text.ts';
 import {iconSvg} from './icon-svg.ts';
 import {emojiSpan, snap4, textLines, rrPath, resolveBoxStyle} from './emit-common.ts';
 import {pillSvg} from './badge.ts';
-import {tableBadgeColors} from './table-badge.ts';
+import {tableBadgeColors, tableBadgeRect} from './table-badge.ts';
 import {must} from './must.ts';
 
 /** A table cell's badge (ADR 0114): its word in a rounded box of its tone (the pill primitive for one line; a rounded box when it wraps). */
 function tableBadgeSvg(b: TableBadgeBox, top: number, day: Theme, tones: ToneEnv): string {
-  // on the 4px grid (the text moves with the box: rawY)
-  const c = tableBadgeColors(b.tone, day, tones), x = snap4(b.x), y = snap4(b.y), w = snap4(b.x + b.w) - x, h = b.h;
+  // x and width on the 4px grid; y only rounded, so the word keeps the baseline of the row's other cells
+  const c = tableBadgeColors(b.tone, day, tones), {x, y, w, h} = tableBadgeRect(b);
   const stroke = {stroke: c.stroke, sw: 2, ...(c.dashed ? {dash: '6,4'} : {})};
   // the lines sit as a cell's text does: the first baseline a text size below the cell's top
-  if (b.lines.length === 1) return pillSvg({x, y, w, h, fill: c.fill, ...stroke, cx: x + w / 2, baseline: top + b.size, rawY: b.y, text: c.text, size: b.size, labelHtml: emojiSpan(must(b.lines[0]))});
+  if (b.lines.length === 1) return pillSvg({x, y, w, h, fill: c.fill, ...stroke, cx: x + w / 2, baseline: top + b.size, text: c.text, size: b.size, labelHtml: emojiSpan(must(b.lines[0]))});
   const st = c.stroke ? ` stroke="${c.stroke}" stroke-width="2"${c.dashed ? ' stroke-dasharray="6,4"' : ''}` : '';
-  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${c.fill}"${st}/>\n  ${textLines(b.lines, {x: x + w / 2, top: top + (y - b.y), size: b.size, weight: 700, anchor: 'middle', fill: c.text})}`;
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${c.fill}"${st}/>\n  ${textLines(b.lines, {x: x + w / 2, top, size: b.size, weight: 700, anchor: 'middle', fill: c.text})}`;
 }
 
 export function renderTable(band: LaidOutTable, day: Theme, tones: ToneEnv, roles: Roles): string {
