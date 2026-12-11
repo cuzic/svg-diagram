@@ -352,6 +352,18 @@
       "maxItems": 100,
       "description": "The agenda items (up to 30 of a kind), each defined once: a slide names one with \"item\" (its title is headed by the label), and a slide's \"map\": {\"items\": \"<kind>\"} draws them as a table with the page of each."
     },
+    "refFormat": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20,
+      "description": "How {ref:<slide id>} is written in the text: {page} is the page of the slide (default \"p.{page}\"), such as \"{page} ページ\".",
+      "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+      "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+    },
+    "pageNumbers": {
+      "type": "boolean",
+      "description": "Whether each slide but a cover shows its page number at its bottom right (the page that {ref:…} and the table of items name). Default: true in a deck with a {ref:…} or a table of items (\"map\": {\"items\": …}), else false."
+    },
     "slides": {
       "type": "array",
       "items": {
@@ -735,6 +747,14 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "The id of the agenda item this slide is about (one of the deck's \"items\"): its label heads the title (the item's title when the slide has none). Each slide of the item names it; it is not passed on to the slides after.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A name for the slide, unique in the deck, of ASCII letters, digits, _, - and . (starting with a letter or digit): {ref:<id>} in any text of the deck is replaced by its page (such as 「p.23」). Not drawn.",
             "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
             "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
           }

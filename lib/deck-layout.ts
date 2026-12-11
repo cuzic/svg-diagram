@@ -43,7 +43,7 @@ export interface DeckCalloutIn {label?: string; text: string}
 export interface CellPlace {col: number; row: number; cs: number; rs: number}
 /** A slide's areas: the column shares, and each row's share or 'auto' (as tall as the text of the cells in that row alone). */
 export interface GridIn {cols: readonly number[]; rows: readonly (number | 'auto')[]}
-export interface DeckTextIn {title?: string; lead?: string; callouts?: readonly DeckCalloutIn[]; source?: string; /** ADR 0096 D1: the columns are the cells of these areas. */ grid?: GridIn; /** ADR 0066: a cover, with its own fields. */ layout?: 'cover'; event?: string; date?: string; presenter?: string; /** ADR 0097: the breadcrumb and progress bar (lib/deck-sections.ts). */ trail?: TrailIn; /** ADR 0099: a question slide's answer, under its heading. */ answer?: string}
+export interface DeckTextIn {title?: string; lead?: string; callouts?: readonly DeckCalloutIn[]; source?: string; /** ADR 0096 D1: the columns are the cells of these areas. */ grid?: GridIn; /** ADR 0066: a cover, with its own fields. */ layout?: 'cover'; event?: string; date?: string; presenter?: string; /** ADR 0097: the breadcrumb and progress bar (lib/deck-sections.ts). */ trail?: TrailIn; /** ADR 0099: a question slide's answer, under its heading. */ answer?: string; /** ADR 0111 D6: the page number it shows at its bottom right (lib/deck-refs.ts). */ page?: string}
 /** What a slide shows of where it is in the deck (ADR 0097): the sections' names, outermost first, and its place in its outermost section. */
 export interface TrailIn {crumb: readonly string[]; progress?: {at: number; of: number}}
 /** A column to place (ADR 0058): a figure (its laid-out size) or text, under an optional caption; `width` its share of the row. */
@@ -53,7 +53,7 @@ export interface ColumnPlace {x: number; width: number; caption: TextBlock | nul
 
 export interface Run {text: string; bold: boolean; color: string}
 /** A text box: lines of runs, each line `pitch` px below the last, inside an inset; `align` 'center' puts each line in the middle of the box (ADR 0066). */
-export interface TextBlock {kind: 'text'; name: string; x: number; y: number; width: number; size: number; pitch: number; lines: Run[][]; inset: {x: number; y: number}; align?: 'center' | 'right'; /** 'none': the lines are already broken (a cover, the source): the box does not wrap them again. */ wrap?: 'none'}
+export interface TextBlock {kind: 'text'; name: string; x: number; y: number; width: number; size: number; pitch: number; lines: Run[][]; inset: {x: number; y: number}; align?: 'center' | 'right'; /** 'none': the lines are already broken (a cover, the source): the box does not wrap them again. */ wrap?: 'none'; /** ADR 0111 D6: the text is the slide's number (a slide-number field in the .pptx). */ field?: 'slidenum'}
 export interface RectBlock {kind: 'rect'; name: string; x: number; y: number; w: number; h: number; fill: string}
 export type Block = TextBlock | RectBlock;
 export interface FigurePlace {x: number; y: number; w: number; h: number; k: number}
@@ -118,7 +118,8 @@ const textBlock = (name: string, x: number, y: number, width: number, size: numb
  */
 export function planDeckLayout(s: DeckTextIn, figure: {w: number; h: number} | undefined, w: TextWidth, columns?: readonly ColumnIn[], scale: 'each' | 'same' = 'each', fit: FigureFit = 'width'): DeckLayout {
   const l0 = planDeckLayoutInner(s, figure, w, columns, scale, fit);
-  const l = s.trail && s.layout !== 'cover' ? {...l0, top: [...l0.top, ...trailBlocks(s.trail, w)]} : l0;
+  const l1 = s.trail && s.layout !== 'cover' ? {...l0, top: [...l0.top, ...trailBlocks(s.trail, w)]} : l0;
+  const l = s.page && s.layout !== 'cover' ? {...l1, top: [...l1.top, pageBlock(s.page)]} : l1;
   const lines = (l.bottom.flat().find(b => b.kind === 'text' && b.name === 'source') as TextBlock | undefined)?.lines.length ?? 0;
   if (lines <= SOURCE_MAX_LINES) return {...l, sourceLines: lines};
   return {...l, sourceLines: lines, noRoom: true, sourceError: sourceMessage((s.source ?? '').length, lines)};
@@ -206,6 +207,11 @@ function trailBlocks(trail: TrailIn, w: TextWidth): Block[] {
   if (t) out.push({...textBlock('breadcrumb', MARGIN_X, CRUMB.y, SLIDE_W - 2 * MARGIN_X, CRUMB.size, [[{text: t, bold: CRUMB.bold, color: CRUMB.color}]]), align: 'right', wrap: 'none'});
   return out;
 }
+
+/** The page number (ADR 0111 D6): in the bottom margin, under the source, right-aligned as the breadcrumb is in the top one. */
+export const PAGE_NUMBER = {size: 13, bold: false, color: '6B7280', y: SLIDE_H - 20} as const;
+const pageBlock = (page: string): TextBlock =>
+  ({...textBlock('page number', MARGIN_X, PAGE_NUMBER.y, SLIDE_W - 2 * MARGIN_X, PAGE_NUMBER.size, [[{text: page, bold: PAGE_NUMBER.bold, color: PAGE_NUMBER.color}]]), align: 'right', wrap: 'none', field: 'slidenum'});
 
 /** The source line at the bottom, pushed to `bottom`; the y above it that the rest of the slide may reach. */
 function sourceBlock(s: DeckTextIn, w: TextWidth, bottom: Block[][]): number {
@@ -408,6 +414,7 @@ export function deckTexts(s: DeckTextIn & {columns?: readonly {caption?: string;
     ...(s.callouts ?? []).map(c => ({text: (c.label ?? '') + c.text, size: STYLE.callout.size, bold: true})),
     // the breadcrumb, whole and with its outer names left out (crumbText), every variant measured (ADR 0097 D5)
     ...(s.trail?.crumb ?? []).map((_, k, crumb) => ({text: (k ? [CRUMB.elided, ...crumb.slice(k)] : crumb).join(CRUMB.separator), size: CRUMB.size, bold: CRUMB.bold})),
+    ...(s.page ? [{text: s.page, size: PAGE_NUMBER.size, bold: PAGE_NUMBER.bold}] : []),
   ];
 }
 
