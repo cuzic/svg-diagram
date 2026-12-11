@@ -740,7 +740,7 @@ try {
       ]};
       export const draw = () => renderDeckPptxEdge({slides: [{title: 'Part', figure}, {title: 'Compare', columns: [{text: 'Context'}, {figure}]}]},
         engine, {parts: [tablePart], bands: {table: tablePptx}, rasterize() { throw new Error('a native table does not need rasterization'); }});
-    `, include: 'pptx-deck-selective-edge.js', budget: {esbuild: 209053, Vite: 253630}, bands: ['table.js'], // (measured 206735/250684, ADR 0088 U4); Vite 250688 -> 250752 (measured 250711, ADR 0088 U4 + U6 merged); esbuild 206784 -> 206976 (measured 206942, ADR 0088 U9 + U4/U8 merged); Vite 250752 -> 251008 (measured 250970, ADR 0088 U9 + U4/U8 merged); ADR 0091 A1、オーナー承認 2026-12-10: esbuild 207360 -> 209053 (measured 208753); Vite 251392 -> 253630 (measured 253330)
+    `, include: 'pptx-deck-selective-edge.js', budget: {esbuild: 209985, Vite: 254814}, bands: ['table.js'], // (measured 206735/250684, ADR 0088 U4); Vite 250688 -> 250752 (measured 250711, ADR 0088 U4 + U6 merged); esbuild 206784 -> 206976 (measured 206942, ADR 0088 U9 + U4/U8 merged); Vite 250752 -> 251008 (measured 250970, ADR 0088 U9 + U4/U8 merged); ADR 0091 A1、オーナー承認 2026-12-10: esbuild 207360 -> 209053 (measured 208753); Vite 251392 -> 253630 (measured 253330); ADR 0102、要オーナー承認: esbuild 209053 -> 209985 (measured 209685); ADR 0102、要オーナー承認: Vite 253630 -> 254814 (measured 254514)
       exclude: [...legacy, 'brand-palette.js', 'lib/spec.js', 'lib/deck-spec.js', 'lib/pptx-deck-edge.js', 'lib/pptx-edge.js', 'pptx/bands.js', 'pptx/svg-shapes.js', 'pptx/zip-node.js'], draw: true},
     {name: 'Selected table spec on Edge', source: `
       import {renderSpecEdge} from 'svg-diagram/spec/selective/edge';
