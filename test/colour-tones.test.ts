@@ -10,7 +10,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {banner, box, checkDiagram, closeMeasurer, cycle, diagram, em, legend, renderDiagram, row, steps, table} from '../lib/dsl.ts';
 import {
-  ALLOWED_COLORS, BOX_TONES, COLOUR_TONES, COLOUR_TONE_COLORS, COLOUR_TONE_HEX, DARK_COLORS, DARK_PALETTE, EMPHASIS_TONES, GROUP_TONES, LIGHT_COLORS, NO_TONES, PALETTE, TONES, TONE_NAMES,
+  ALLOWED_COLORS, BOX_TONES, COLOUR_TONES, COLOUR_TONE_COLORS, DARK_COLORS, DARK_PALETTE, EMPHASIS_TONES, GROUP_TONES, LIGHT_COLORS, NO_TONES, PALETTE, TONES,
   colorOf, darkOf, isColourTone, isSolidTone, ownsFillText, relativeLuminance, runColorOf, toneStyle, wcagRatio,
 } from '../lib/tokens.ts';
 import {OWNER_TONES} from '../lib/owners.ts';
@@ -20,6 +20,12 @@ import {generatePalette} from '../lib/brand-palette.ts';
 import type {LaidOutLegend} from '../lib/types/containers.ts';
 
 test.after(() => closeMeasurer());
+
+// the four colours of each tone (tokens.ts COLOUR_TONE_COLORS: light fill, light outline, dark fill, dark outline)
+const COLOUR_TONE_HEX = Object.fromEntries(COLOUR_TONES.map((c, i) => {
+  const [fill, stroke, darkFill, darkStroke] = COLOUR_TONE_COLORS.slice(4 * i, 4 * i + 4) as [string, string, string, string];
+  return [c, {fill, stroke, darkFill, darkStroke}];
+})) as Record<typeof COLOUR_TONES[number], {fill: string; stroke: string; darkFill: string; darkStroke: string}>;
 
 const lstar = (hex: string): number => { const y = relativeLuminance(hex); return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y; };
 const near = (a: number, b: number, d: number, what: string) => assert.ok(Math.abs(a - b) <= d, `${what}: ${a.toFixed(1)} is not within ${d} of ${b}`);
@@ -79,8 +85,8 @@ test('the colours are tokens: allowed by the lint, with a dark pair no light col
 
 test('the tone lists come from the table: box, emphasis and group tones, owners, the JSON schemas', () => {
   assert.deepEqual([...COLOUR_TONES], ['c1', 'c2', 'c3', 'c4', 'c5', 'c6']);
-  assert.deepEqual([...EMPHASIS_TONES], [...TONE_NAMES]);
-  assert.deepEqual([...BOX_TONES], TONE_NAMES.filter(t => !isSolidTone(t)));
+  assert.deepEqual([...EMPHASIS_TONES], Object.keys(TONES));
+  assert.deepEqual([...BOX_TONES], EMPHASIS_TONES.filter(t => !isSolidTone(t)));
   assert.deepEqual([...GROUP_TONES], [...BOX_TONES]);
   for (const c of COLOUR_TONES) assert.ok(BOX_TONES.includes(c) && OWNER_TONES.includes(c) && isColourTone(c));
   assert.ok(!isColourTone('accent') && !isColourTone(undefined) && !isColourTone('toString'));

@@ -126,7 +126,7 @@
   "lib/spec-parts/treemap.ts": {"count": 7, "reason": "Builds shared schema fragments for these parts."},
   "lib/spec.ts": {"count": 21, "reason": "Builds the spec schema and its part tables."},
   "lib/svg-outline.ts": {"count": 1, "reason": "Builds the unsupported CSS property pattern from the property list."},
-  "lib/tokens.ts": {"count": 21, "reason": "Builds sets and lists of palette tokens, theme names and the tone lists (c1..c6 colours, box / emphasis / group tones)."},
+  "lib/tokens.ts": {"count": 14, "reason": "Builds sets and lists of palette tokens, theme names and the tone lists (c1..c6 colours, box / emphasis / group tones)."},
   "lib/web.ts": {"count": 2, "reason": "Creates the browser stubs for Node-only builders."},
   "lib/wireframe-layout-core.ts": {"count": 1, "reason": "Builds the native widget renderer table."},
   "lib/wireframe.ts": {"count": 2, "reason": "Builds a private runtime and installs the complete wireframe parts."},

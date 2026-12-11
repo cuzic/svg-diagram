@@ -162,7 +162,7 @@ test('light palette maps built-in colours and leaves dark tone overrides out of 
   assert.match(svg, new RegExp(`data-palette-light="${Object.values(light).join(' ')}"`));
   assert.doesNotMatch(svg, /data-appearance=|data-palette-dark=/);
   for (const [, hex = ''] of svg.matchAll(/ (?:fill|stroke)="(#[0-9a-f]{6})"/g)) {
-    assert.ok(!LIGHT_COLORS.has(hex) || Object.values(light).includes(hex) || COLOUR_TONE_COLORS.includes(hex), hex); // c1..c6 keep their own colours (ADR 0109)
+    assert.ok(!LIGHT_COLORS.has(hex) || Object.values(light).includes(hex) || (COLOUR_TONE_COLORS as readonly string[]).includes(hex), hex); // c1..c6 keep their own colours (ADR 0109)
   }
   assert.match(svg, fill('#decbaa'));
   assert.doesNotMatch(svg, fill('#543210'));

@@ -96,8 +96,8 @@ export function emitSvgWith(services: SvgServices, laidOutDiagram: LaidOutDiagra
   const isAuto = appearance === 'auto';
   if (isAuto) out = out.replace('\n  </style>', `${autoBlock(out, tones)}\n  </style>`); // ADR 0023 D2: the dark side, for the colours this figure uses
   // a brand palette allows only its own colours: the c1..c6 colours this figure draws join the tone colours (ADR 0109 D1)
-  const tc = [...new Set([...toneColors(tones), ...(brand ? COLOUR_TONE_COLORS.filter(c => out.includes(c)) : [])])];
-  const tonesAttr = tc.length ? ` data-tone-colors="${tc.join(' ')}"` : '';
+  const tc = new Set([...toneColors(tones), ...(brand ? COLOUR_TONE_COLORS.filter(c => out.includes(c)) : [])]);
+  const tonesAttr = tc.size ? ` data-tone-colors="${[...tc].join(' ')}"` : '';
   const darkAttr = isAuto ? ' data-appearance="auto"' : side === 'dark' ? ' data-appearance="dark"' : '';
   // a canvas figure that lowered its text floor below 14px says so, for lint-svg (ADR 0017); every other figure is unchanged
   const minTextAttr = laidOutDiagram.canvas && laidOutDiagram.canvas.minText < MIN_FONT_SIZE ? ` data-min-text="${laidOutDiagram.canvas.minText}"` : '';
