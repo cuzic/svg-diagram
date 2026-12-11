@@ -245,6 +245,113 @@
       "additionalProperties": false,
       "description": "How the breadcrumb is drawn."
     },
+    "itemKinds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "A name for the kind, such as \"discussion\": an item's \"kind\" and a map's \"items\" name it.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "The kind's name, such as 「協議事項」: the title of its table of items.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "prefix": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 7,
+            "description": "The head of the labels of its items, such as \"K\": an item without a label of its own is labelled K1, K2, … in the order of the slides. Each kind its own.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "additionalProperties": false,
+        "description": "A kind of agenda item."
+      },
+      "minItems": 1,
+      "maxItems": 10,
+      "description": "The kinds of agenda item, in the order a table of several kinds lists them."
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A name for the item, unique in the deck: a slide's \"item\" names it.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "The id of its kind (one of \"itemKinds\").",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The item's name: the title of its slides (after the label) and its row of the table.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10,
+            "description": "Its label written by hand, such as \"K2\" (otherwise the kind's prefix and the next number in the order of the slides that no label of the kind has taken).",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "Who owns it: a column of the table.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "due": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "description": "When it is due, drawn as written: a column of the table.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title"
+        ],
+        "additionalProperties": false,
+        "description": "An agenda item."
+      },
+      "minItems": 1,
+      "maxItems": 100,
+      "description": "The agenda items (up to 30 of a kind), each defined once: a slide names one with \"item\" (its title is headed by the label), and a slide's \"map\": {\"items\": \"<kind>\"} draws them as a table with the page of each."
+    },
     "slides": {
       "type": "array",
       "items": {
@@ -575,11 +682,37 @@
                   "questions"
                 ],
                 "description": "\"parts\": the parts only; \"chapters\" (default when the part has sections): the parts, and a table of the part's sections, each 済 / いまここ / これから; \"questions\": the parts, and a table of the questions (third level) of the current section, each answered (all its slides are before this one), being answered, or not yet."
+              },
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32,
+                    "description": "A kind (one of the deck's \"itemKinds\").",
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                    "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32,
+                      "description": "A kind.",
+                      "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                      "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                    },
+                    "minItems": 1,
+                    "maxItems": 10
+                  }
+                ],
+                "description": "A table of the deck's items of this kind (or these kinds) in place of the map of sections: label, item, (kind), (owner), (due) and the page of its first slide. Not with current or detail."
               }
             },
             "required": [],
             "additionalProperties": false,
-            "description": "A map of the deck in place of the figure, drawn from its sections: the parts in a row, the current one marked. Not with figure, columns or areas."
+            "description": "A map of the deck in place of the figure, drawn from its sections (or, with items, a table of its agenda items, ADR 0110): the parts in a row, the current one marked. Not with figure, columns or areas."
           },
           "question": {
             "type": "string",
@@ -594,6 +727,14 @@
             "minLength": 1,
             "maxLength": 300,
             "description": "Question layout only: the answer, drawn under the question in place of the lead, larger and in the accent colour.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The id of the agenda item this slide is about (one of the deck's \"items\"): its label heads the title (the item's title when the slide has none). Each slide of the item names it; it is not passed on to the slides after.",
             "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
             "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
           }

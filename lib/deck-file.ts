@@ -3,8 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {autoRowIssues, withCalloutObjects, type DeckSlide, type DeckSpec} from './deck-spec-core.ts';
 import {withoutSchemaField, type Json, type SpecIssue} from './spec-kit.ts';
-import {withMaps, withTrails} from './deck-sections.ts';
-import {withQuestions} from './deck-question.ts';
+import {prepareDeck} from './deck-prepare.ts';
 
 export interface LoadedDeck {
   deck: DeckSpec;
@@ -95,5 +94,5 @@ export function finishDeckFile(loaded: LoadedDeck, found: readonly SpecIssue[]):
     return autoRowIssues(s as Json, i, k => (cells[k] as Json | null)?.['figure'] !== undefined || loaded.sources.has(figureKey(i, k)));
   });
   const issues = [...found, ...more.filter(x => !said.has(`${x.path}\n${x.message}`))];
-  return issues.length ? {ok: false, errors: issues.map(x => `${x.path || '(deck)'}: ${x.message}`)} : {ok: true, loaded: {...loaded, deck: withTrails(withQuestions(withMaps(loaded.deck)))}};
+  return issues.length ? {ok: false, errors: issues.map(x => `${x.path || '(deck)'}: ${x.message}`)} : {ok: true, loaded: {...loaded, deck: prepareDeck(loaded.deck)}};
 }
