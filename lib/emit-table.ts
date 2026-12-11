@@ -1,12 +1,25 @@
 import {PALETTE, runColorOf} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {Theme, Roles} from './types/core.ts';
-import type {LaidOutTable} from './types/sequence-table-swimlane.ts';
+import type {LaidOutTable, TableBadgeBox} from './types/sequence-table-swimlane.ts';
 import {TBL} from './layout-table.ts';
 import {lineH} from './seq-table-text.ts';
 import {iconSvg} from './icon-svg.ts';
-import {snap4, textLines, rrPath, resolveBoxStyle} from './emit-common.ts';
+import {emojiSpan, snap4, textLines, rrPath, resolveBoxStyle} from './emit-common.ts';
+import {pillSvg} from './badge.ts';
+import {tableBadgeColors} from './table-badge.ts';
 import {must} from './must.ts';
+
+/** A table cell's badge (ADR 0114): its word in a rounded box of its tone (the pill primitive for one line; a rounded box when it wraps). */
+function tableBadgeSvg(b: TableBadgeBox, top: number, day: Theme, tones: ToneEnv): string {
+  // on the 4px grid (the text moves with the box: rawY)
+  const c = tableBadgeColors(b.tone, day, tones), x = snap4(b.x), y = snap4(b.y), w = snap4(b.x + b.w) - x, h = b.h;
+  const stroke = {stroke: c.stroke, sw: 2, ...(c.dashed ? {dash: '6,4'} : {})};
+  // the lines sit as a cell's text does: the first baseline a text size below the cell's top
+  if (b.lines.length === 1) return pillSvg({x, y, w, h, fill: c.fill, ...stroke, cx: x + w / 2, baseline: top + b.size, rawY: b.y, text: c.text, size: b.size, labelHtml: emojiSpan(must(b.lines[0]))});
+  const st = c.stroke ? ` stroke="${c.stroke}" stroke-width="2"${c.dashed ? ' stroke-dasharray="6,4"' : ''}` : '';
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${c.fill}"${st}/>\n  ${textLines(b.lines, {x: x + w / 2, top: top + (y - b.y), size: b.size, weight: 700, anchor: 'middle', fill: c.text})}`;
+}
 
 export function renderTable(band: LaidOutTable, day: Theme, tones: ToneEnv, roles: Roles): string {
   const parts: string[] = [];
@@ -49,6 +62,7 @@ export function renderTable(band: LaidOutTable, day: Theme, tones: ToneEnv, role
       const left = c.x + 12 + indent, right = c.x + c.w - 12;
       const anchor = c.align === 'center' ? 'middle' : c.align === 'right' ? 'end' : 'start';
       const x = c.align === 'center' ? (left + right) / 2 : c.align === 'right' ? right : left;
+      if (c.badge) parts.push(tableBadgeSvg(c.badge, c.top, day, tones));
       if (c.lines.length) parts.push(textLines(c.lines, {x, top: c.top, size: roles.body, weight: c.bold ? 700 : 400, anchor, fill: runColorOf(tones, c.tone, onRow, day), mono: c.mono}));
       if (c.icon) {
         // beside left-aligned text: at the cell's left edge; beside centred / right-aligned text: just before its first line; alone: where the text would stand

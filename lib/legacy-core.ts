@@ -42,6 +42,7 @@ import type {BoxBand, CaptionBand} from './types/text-bands.ts';
 import type {Finding} from './types/verdicts.ts';
 import {fullWidthUnits} from './verify-caption.ts';
 import {grayToneFindings} from './verify-gray-tones.ts';
+import {tableBadgeColors} from './table-badge.ts';
 import {xmlProblems} from './xml-check.ts';
 /** The tones stat() acts on (ADR 0109 D4): its type, TextTone | solid | solid-danger | c1..c6, and the aliases ok / warn / off (TONE_ALIAS) that colour the value too. */
 const STAT_TONES: ReadonlySet<string> = new Set(['text', 'accent', 'muted', 'danger', 'solid', 'solid-danger', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'ok', 'warn', 'off']);
@@ -143,6 +144,8 @@ function textContrast(d: LaidOutDiagram, tones: ToneEnv, out: Finding[]): void {
         const heading = row.header || (b.rowHeader && c === row.cells[0]);
         const bg = heading ? PALETTE[d.day].soft : row.tone ? resolveBoxStyle(tones, row.tone, d.day).fill : PALETTE.bg;
         if (c.lines.length) check(b, runColorOf(tones, c.tone, heading ? undefined : row.tone, d.day), bg, `表のセル「${must(c.lines[0]).slice(0, 12)}」`);
+        // a badge (ADR 0114): its word on its own fill
+        if (c.badge) { const k = tableBadgeColors(c.badge.tone, d.day, tones); check(b, k.text, k.fill, `表のセルの札「${c.text}」`); }
       }
     }
   }

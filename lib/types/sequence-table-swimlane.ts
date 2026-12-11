@@ -97,7 +97,16 @@ export interface TableCellSpec {
   /** Internal: the installed path of `icon`, resolved by table(). */
   iconGlyph?: IconGlyph;
 }
-export type TableCell = string | number | TableCellSpec;
+/** A status badge (ADR 0114): a short word in a small rounded box of a box tone, alone in its cell: `{badge: '承認済', tone: 'new'}`. */
+export interface TableBadgeCell {
+  badge: string;
+  /** A box tone (default plain); the badge is drawn as a box of it (fill, outline, text colour). */
+  tone?: BoxTone;
+  align?: Align;
+  /** Vertical alignment in a fixed-height row. The default is center. */
+  vAlign?: 'top' | 'center';
+}
+export type TableCell = string | number | TableCellSpec | TableBadgeCell;
 /** `h`: this row's fixed height (wins over `cellH`; text centred vertically; throws when a cell needs more). */
 export type TableRow = readonly TableCell[] | {cells: readonly TableCell[]; tone?: BoxTone; h?: number};
 export interface TableOpts extends RevealOpts {
@@ -141,7 +150,7 @@ export interface TableBand {
   rowCurve?: {row: number; values: readonly number[]; min: number; max: number};
 }
 /** cellOf(): a cell with column defaults applied. */
-export interface ResolvedCell {text: string; tone?: TextTone; bold: boolean; mono: boolean; align: Align; vAlign?: 'top' | 'center'; icon?: CellIcon}
+export interface ResolvedCell {text: string; tone?: TextTone; bold: boolean; mono: boolean; align: Align; vAlign?: 'top' | 'center'; icon?: CellIcon; /** A badge cell (ADR 0114): `text` is the badge's word, drawn in the badge, not as lines. */ badge?: {tone: BoxTone}}
 /** The icon of a table cell: what to draw and in which tone. */
 export interface CellIcon {name: string; glyph: IconGlyph; tone?: TextTone}
 export interface SwimlaneLane {
@@ -312,7 +321,9 @@ export interface LaidOutSequence extends Rect {
   lifeTop: number;
   lifeBottom: number;
 }
-export interface LaidOutTableCell {text: string; tone?: TextTone; bold: boolean; mono: boolean; align: Align; vAlign?: 'top' | 'center'; lines: string[]; x: number; w: number; top: number; icon?: CellIcon; /** With an icon and centred / right-aligned text: the first line's width (the icon goes just before it). */ lineW?: number}
+export interface LaidOutTableCell {text: string; tone?: TextTone; bold: boolean; mono: boolean; align: Align; vAlign?: 'top' | 'center'; lines: string[]; x: number; w: number; top: number; icon?: CellIcon; /** A badge cell (ADR 0114): its rounded box and the baseline of its word. */ badge?: TableBadgeBox; /** With an icon and centred / right-aligned text: the first line's width (the icon goes just before it). */ lineW?: number}
+/** Where a table cell's badge is drawn (ADR 0114). */
+export interface TableBadgeBox extends Rect {tone: BoxTone; /** Its word, wrapped when the column is narrower than it; drawn at the cell's `top`, as a cell's text. */ lines: string[]; size: number}
 export interface LaidOutTableRow {y: number; h: number; cells: LaidOutTableCell[]; header?: boolean; tone?: BoxTone}
 export interface LaidOutTable extends Rect, Dimmed {
   type: 'table';
