@@ -33,6 +33,8 @@ import {statusText, withStatus} from './status.ts';
 import {termFindings} from './term-rules.ts';
 import {colorOf, isColourTone, paintOf, PALETTE, rolesAt, runColorOf, toneEnv, toneStyle, wcagRatio} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
+/** The tones stat() acts on (ADR 0109 D4): its type, TextTone | solid | solid-danger | c1..c6. */
+const STAT_TONES: ReadonlySet<string> = new Set(['text', 'accent', 'muted', 'danger', 'solid', 'solid-danger', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6']);
 import {collectGroupStrokes, toneEnvWithStrokes} from './group-strokes.ts';
 import type {CollectedStroke} from './group-strokes.ts';
 import type {DiagramData, EmphasisTone} from './types/core.ts';
@@ -279,16 +281,20 @@ const legacyDiagramFindings: CoreFindings = (diagram, _stage, definitionOf) => {
     b.type === 'box' && b.statValue !== undefined && !b.evidence
       ? [{...at(b), rule: 'stat-no-source', severity: diagram.evidenceCheck === 'strict' ? 'warn' as const : 'info' as const, message: `数字 ${b.statValue} に出典がない(stat の source を足す)`}]
       : []);
+  // ADR 0109 D4: a stat tone outside its type changes nothing (it was never checked); say so rather than refuse a figure that drew before
+  const statTones = bands.flatMap(b => 'statTone' in b && typeof b.statTone === 'string' && !STAT_TONES.has(b.statTone)
+    ? [{...at(b), rule: 'stat-tone-unused', severity: 'info' as const, message: `stat の tone "${b.statTone}" は色を変えない(使えるのは text・accent・muted・danger・solid・solid-danger・c1〜c6。色分けなら c1〜c6)`}]
+    : []);
   const length: Finding[] = [];
   headlineLength(diagram, length);
   return [...colors, ...legendFindings(notation, worded, diagram.legendLabels, dimmedBands(diagram), diagram.legend === false ? [] : bands),
-    ...termFindings(diagram.bands, diagram.terms), ...documentFindings(diagram), ...evidence, ...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...length,
+    ...termFindings(diagram.bands, diagram.terms), ...documentFindings(diagram), ...evidence, ...statTones, ...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...length,
     ...(diagram.status && diagram.accept?.['draft-status'] ? [draftStatusFinding(diagram.status)] : [])];
 };
 
 function legacyDiagramAcceptHint(rule: string): string | undefined {
   if (rule === 'gray-tone-collision' || rule === 'legend-missing' || rule === 'legend-incomplete' || rule === 'concentric-label-crossing'
-    || rule === 'stat-no-source' || rule === 'term-variant' || rule === 'term-avoid'
+    || rule === 'stat-no-source' || rule === 'stat-tone-unused' || rule === 'term-variant' || rule === 'term-avoid'
     || rule === 'cjk-line-long' || rule === 'text-mid-word-break' || rule === 'text-narrow-wrap'
     || /^(?:a11y-|toc-|fta-|isisnot-|whywhy-|bowtie-|layout-|edge-)/.test(rule)) return findingAcceptanceHint(rule);
   return documentAcceptHint(rule);
