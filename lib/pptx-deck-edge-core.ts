@@ -7,6 +7,7 @@ import type {SpecIssue} from './spec-kit.ts';
 import {autoColumns, cellPaths, columnFallbackWarning, columnFigurePath, columnSpec, figurePath, figureProblemMessages, fitOf, sharedColumns, withAreaColumns, withCalloutObjects, type DeckSpec} from './deck-spec-core.ts';
 import {DOC_LAYOUT_WIDTH, chooseColumns, columnWidths, figureRooms, fillSearch, maxScale, ruleIds, type FigureFit} from './deck-layout.ts';
 import {growFigure} from './deck-grow.ts';
+import {fillWidthMessage, fillWidthNote} from './deck-fill-width.ts';
 import {guardedEngine, type TextEngine} from './spec-edge-core.ts';
 import {zipPackage, type FigurePlan, type PptxEdgeOptions} from './pptx-edge-core.ts';
 import {figurePartTypes, deckEntries, minTextPt, placeShapes, planDeckSlide, slideIssues, type DeckFigure, type PlannedSlide, type TextWidth} from './pptx/deck.ts';
@@ -65,6 +66,16 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
     });
     return out.f;
   };
+  /** ADR 0106 D5: the `deck-fill-width` warning for a spec that gives its own width, planned as `f` in `room` on a 'fill' slide (no `accept` here: the project's is not read). */
+  const fillWidth = async (spec: unknown, f: FigurePlan, room: {w: number; h: number}, cap: number, path: string): Promise<void> => {
+    if (typeof spec !== 'object' || spec === null || Array.isArray(spec) || (spec as {width?: unknown}).width === undefined) return;
+    const {width: _own, ...rest} = spec as Record<string, unknown>;
+    const note = await fillWidthNote(room, cap, {w: f.width, h: f.height, flags: ruleIds(f.findings)}, async w => {
+      const g = await (w === null ? services.plan(rest, engine) : w > DOC_LAYOUT_WIDTH ? services.plan(rest, engine, w) : services.plan({...rest, width: w}, engine));
+      return 'issues' in g ? {ok: false, why: g.issues[0]?.message ?? ''} : {ok: true, w: g.width, h: g.height, value: null, flags: ruleIds(g.findings)};
+    });
+    if (note) fallbacks.push({path, message: fillWidthMessage(note, false, DOC_LAYOUT_WIDTH)});
+  };
   const plan = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number): Promise<DeckFigure & {native: number} | undefined> => {
     if (spec === undefined) return undefined;
     const place = (p: string | null) => j === undefined ? figurePath(i, p) : columnFigurePath(i, j, p);
@@ -93,7 +104,10 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
       f = wide;
       drewNarrow = false;
     }
-    if (drewNarrow && !('issues' in f) && !f.problems.length) f = await grownPlan(narrow.spec, f, room, maxScale(fit));
+    if (drewNarrow && !('issues' in f) && !f.problems.length) {
+      if (fit === 'fill' && room && narrow.auto === null) await fillWidth(spec, f, room, maxScale(fit), place(''));
+      f = await grownPlan(narrow.spec, f, room, maxScale(fit));
+    }
     if ('issues' in f) { issues.push(...f.issues.map(x => ({path: j === undefined ? figurePath(i, x.path) : columnFigurePath(i, j, x.path), message: x.message}))); return undefined; }
     if (f.problems.length) { issues.push(...figureProblemMessages(f.problems).map(message => ({path: place(''), message}))); return undefined; }
     return {plan: f.plan, w: f.width, h: f.height, native: f.native};
@@ -120,6 +134,8 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
       // ADR 0085 D2: each column's figure planned again with larger labels where its room (now the shares are chosen) makes that worthwhile
       const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
       const grownColumns = await Promise.all(chosen.figures.map((f, j) => f ? grownPlan(columns[j]?.figure, f.value, room.columns[j] ?? null, maxScale(fit), f.value.width) : undefined));
+      // ADR 0106 D5: a column figure that keeps the width it gives, in the room its chosen share leaves
+      for (const [j, f] of chosen.figures.entries()) { const box = room.columns[j]; if (f && box) await fillWidth(columns[j]?.figure, f.value, box, maxScale(fit), columnFigurePath(i, j, '')); }
       columnFigures.push(grownColumns.map(f => f ? {plan: f.plan, w: f.width, h: f.height, native: f.native} : undefined));
       shares.push(chosen.shares);
       continue;
