@@ -7,7 +7,12 @@ import os from 'node:os';
 import path from 'node:path';
 import {configureMeasure} from '../lib/measure.ts';
 import {installResolveHook} from '../lib/resolve-hook.ts';
+import {spawnSync} from 'node:child_process';
 import {renderDeckFigure} from '../lib/deck-render-figure.ts';
+import {renderDeckPptxEdgeWith} from '../lib/pptx-deck-edge-core.ts';
+import {validateDeck} from '../lib/deck-spec.ts';
+import {planFigureEdge} from '../lib/pptx-edge.ts';
+import {realEngine} from './helpers/text-engine.ts';
 import {loadDeck} from '../lib/deck-load.ts';
 import {renderDeck} from '../lib/present/render-deck.ts';
 import {FILL_WIDTH_GAIN, fillWidthMessage, fillWidthNote, fillWidthWorthSearching} from '../lib/deck-fill-width.ts';
@@ -58,13 +63,14 @@ test('D5: the note comes at 1.1 times the scale as written, not under it; nothin
 });
 
 test('D5: the wording names a width for a .ts figure, and only leaving it out for a spec', () => {
-  assert.equal(fillWidthMessage({width: 1100, gain: 1.234}, true, 940), '[deck-fill-width] width を 1100 にする(または書かない)と、マスをもっと埋めて描ける(文字が約 1.2 倍)');
+  assert.equal(fillWidthMessage({width: 1100, gain: 1.234}, true, 940), '[deck-fill-width] width を 1100 にする(maxWidth も 1100 に。または書かない)と、マスをもっと埋めて描ける(文字が約 1.2 倍)');
+  assert.equal(fillWidthMessage({width: 728, gain: 1.3}, true, 940), '[deck-fill-width] width を 728 にする(または書かない)と、マスをもっと埋めて描ける(文字が約 1.3 倍)');
   assert.equal(fillWidthMessage({width: null, gain: 1.5}, true, 940), '[deck-fill-width] width を 940 にする(または書かない)と、マスをもっと埋めて描ける(文字が約 1.5 倍)');
   assert.equal(fillWidthMessage({width: 1100, gain: 1.5}, false, 940), '[deck-fill-width] width を書かないと、マスをもっと埋めて描ける(文字が約 1.5 倍)');
   assert.ok(RULE_DOCS['deck-fill-width'], 'check --explain deck-fill-width');
 });
 
-const say = /^\[deck-fill-width\] width を (\d+) にする\(または書かない\)と、マスをもっと埋めて描ける\(文字が約 [\d.]+ 倍\)$/;
+const say = /^\[deck-fill-width\] width を (\d+) にする\((?:maxWidth も \d+ に。)?または書かない\)と、マスをもっと埋めて描ける\(文字が約 [\d.]+ 倍\)$/;
 
 test('D5: a .ts figure held back by its height with empty sides is told a wider width, and still drawn at its own', async () => {
   const r = await renderDeckFigure(0, undefined, file('wide-600.ts', tableSource(', width: 600')), cfg, {fill: {box: wide, cap}});
@@ -124,11 +130,58 @@ test('D5: renderDeck lists the warning at the figure on a fill slide only, and t
 
 test('D5: the edge writer (MCP render_deck) returns the warning in its warnings, at the figure, on a fill slide only', async () => {
   const {renderDeckPptxEdge} = await import('../lib/pptx-deck-edge.ts');
-  const {realEngine} = await import('./helpers/text-engine.ts');
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
   const r = await renderDeckPptxEdge({slides: [{title: '表', figure: tableSpec({width: 600})}, {title: '表', figure: tableSpec()}, {title: '表', figure: tableSpec({width: 600}), fit: 'width'}]}, realEngine(), {rasterize: () => png});
   assert.deepEqual(r.issues, []);
   const told = r.warnings.filter(w => w.message.includes('[deck-fill-width]'));
   assert.deepEqual(told.map(w => w.path), ['slides[0].figure']);
   assert.match(told[0]?.message ?? '', /^\[deck-fill-width\] width を書かないと、/);
+});
+
+test('D5: the search counts its checks from the figure as written, and a written 940 is not drawn again', async () => {
+  const box = {w: 1000, h: 500}, written = {w: 500, h: 500, flags: ['text-narrow-wrap']};
+  const tried: (number | null)[] = [];
+  // 940 drops the written figure's check, a wider width brings it back: that is no new check, so the wider width is still taken
+  const draw = async (width: number | null): Promise<Drawn<null>> => { tried.push(width); return width === null ? {ok: true, w: 600, h: 500, value: null, flags: []} : {ok: true, w: 900, h: 400, value: null, flags: ['text-narrow-wrap']}; };
+  const note = await fillWidthNote(box, cap, written, draw);
+  assert.ok(note && note.width === 1000, JSON.stringify(note));
+  tried.length = 0;
+  await fillWidthNote(box, cap, {w: 500, h: 500, flags: []}, draw, true);
+  assert.ok(!tried.includes(null), `the default width was drawn again: ${tried}`);
+});
+
+test('D5: the edge writer warns a column figure wider than its column (the narrower side)', async () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+  const {renderDeckPptxEdge} = await import('../lib/pptx-deck-edge.ts');
+  const r = await renderDeckPptxEdge({slides: [{title: '表', columns: [{figure: tableSpec({width: 940}), width: 1}, {text: '仮の説明の文がここに入ります。', width: 1}]}]}, realEngine(), {rasterize: () => png});
+  assert.deepEqual(r.issues, []);
+  const told = r.warnings.filter(w => w.message.includes('[deck-fill-width]'));
+  assert.deepEqual(told.map(w => w.path), ['slides[0].columns[0].figure'], JSON.stringify(r.warnings));
+});
+
+test('D5: no drawing is added for a figure that gives no width, nor on a fit "width" slide', async () => {
+  const calls: string[] = [];
+  const services = {validate: (i: unknown) => validateDeck(i), plan: (spec: unknown, engine: Parameters<typeof planFigureEdge>[1], width?: number, textSize?: number) => {
+    calls.push(JSON.stringify([(spec as {width?: number}).width ?? null, width ?? null, textSize ?? null]));
+    return planFigureEdge(spec, engine, {}, width, textSize);
+  }};
+  const opts = {rasterize: () => new Uint8Array([0])};
+  await renderDeckPptxEdgeWith({slides: [{title: '表', figure: tableSpec()}]}, realEngine(), opts, services);
+  assert.ok(calls.length > 1);
+  assert.equal(new Set(calls).size, calls.length, `a width drawn twice (a second search): ${calls}`);
+  calls.length = 0;
+  await renderDeckPptxEdgeWith({slides: [{title: '表', figure: tableSpec({width: 600}), fit: 'width'}]}, realEngine(), opts, services);
+  assert.ok(calls.length > 0 && calls.every(c => c.startsWith('[600,null,')), `a drawing at another width: ${calls}`);
+});
+
+test('D5: pptx-deck writes the warning to stderr, and still writes the file', () => {
+  const sub = fs.mkdtempSync(path.join(dir, 'cli-'));
+  fs.writeFileSync(path.join(sub, 'fixed.ts'), tableSource(', width: 600'));
+  fs.writeFileSync(path.join(sub, '.svg-diagram.json'), JSON.stringify({measure: 'font', fonts: JA_FONTS}));
+  fs.writeFileSync(path.join(sub, 'deck.json'), JSON.stringify({slides: [{title: '表', figure: 'fixed.ts'}]}));
+  const out = path.join(sub, 'o.pptx');
+  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, '../pptx-deck-diagram.ts'), path.join(sub, 'deck.json'), '--out', out], {encoding: 'utf8'});
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /⚠ slides\[0\]\.figure: \[deck-fill-width\] width を \d+ にする/);
+  assert.ok(fs.existsSync(out));
 });

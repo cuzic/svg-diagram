@@ -18,7 +18,7 @@ import {figurePartTypes, deckEntries, deckTexts, planDeckSlide, slideIssues, typ
 import {planSlide, fontsOf} from './lib/pptx/slide.ts';
 import {fontFilesOf, rasterize} from './lib/pptx/emit.ts';
 import {zipStore} from './lib/pptx/zip-node.ts';
-import type {MeasureRequest} from './lib/types/core.ts';
+import type {Diagram, MeasureRequest} from './lib/types/core.ts';
 import type {RenderResult} from './lib/types/verdicts.ts';
 import {iconPictureWarnings} from './lib/pptx/icon-shape.ts';
 
@@ -49,6 +49,7 @@ try {
   configureMeasure(cfg);
   const fonts = fontsOf(font), rasterFonts = fontFilesOf(cfg.fonts);
   const errors: string[] = [];
+  const read = new Map<string, Promise<Diagram>>(); // ADR 0106 D1: each .ts figure read once in this render
   // the slide's own text is measured as the figures are: in one batch, by atoms (lib/atoms.ts); first, as it decides each figure's room
   const requests = new Map<string, MeasureRequest>();
   const key = (atom: string, size: number, weight: number) => `${size}|${weight}|${atom}`;
@@ -60,7 +61,7 @@ try {
   const drawFigure = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number): Promise<DeckFigure | undefined> => {
     const source = sources.get(figureKey(i, j));
     if (spec === undefined && !source) return undefined;
-    const r = await renderDeckFigure(i, spec, source, cfg, {column: j, ...(fit === 'fill' && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {})});
+    const r = await renderDeckFigure(i, spec, source, cfg, {column: j, loaded: read, ...(fit === 'fill' && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {})});
     if (!r.ok) { errors.push(...r.errors); return undefined; }
     const place = j === undefined ? figurePath(i, '') : columnFigurePath(i, j, '');
     if (r.result.verdict.problems.length) { errors.push(...figureProblemErrors(j === undefined ? figurePath(i, null) : columnFigurePath(i, j, null), r.result.verdict.problems)); return undefined; }
@@ -76,7 +77,7 @@ try {
       const columns = s.columns, failures: string[][] = [];
       const chosen = await chooseColumns({...s, columns}, width, maxScale(fit), async (j, w) => {
         const c = columns[j];
-        const d = await drawColumnFigure(i, j, c?.figure, sources.get(figureKey(i, j)), cfg, w, figureMinPt);
+        const d = await drawColumnFigure(i, j, c?.figure, sources.get(figureKey(i, j)), cfg, w, figureMinPt, undefined, read);
         if (!d.ok && w === null && d.errors) failures[j] = d.errors;
         return d;
       });
@@ -88,7 +89,7 @@ try {
       const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
       const results = await Promise.all(chosen.figures.map((f, j) => f ? growColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, room.columns[j] ?? null, maxScale(fit)) : undefined));
       // ADR 0106 D5: a column figure that keeps the width it gives, in the room its chosen share leaves
-      const said = await Promise.all(chosen.figures.map((f, j) => { const box = room.columns[j]; return f && box ? fillWidthWarning(i, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, {box, cap: maxScale(fit)}, {column: j}) : undefined; }));
+      const said = await Promise.all(chosen.figures.map((f, j) => { const box = room.columns[j]; return f && box ? fillWidthWarning(i, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, {box, cap: maxScale(fit)}, {column: j, loaded: read}) : undefined; }));
       results.forEach((r, j) => { if (r) for (const warning of [...(said[j] ? [said[j]] : []), ...r.verdict.warnings]) console.error(`⚠ ${placed(`${columnFigurePath(i, j, '')}: ${warning}`)}`); });
       columnFigures.push(results.map(r => r ? asDeckFigure(r) : undefined));
       shares.push(chosen.shares);

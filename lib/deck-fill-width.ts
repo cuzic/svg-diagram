@@ -25,12 +25,18 @@ export interface FillWidthNote {width: number | null; gain: number}
 /**
  * The search a figure with a width of its own is spared (fillSearch on the figure with its width left out, `draw`), run only when
  * fillWidthWorthSearching says so. A note when the width found draws it at least FILL_WIDTH_GAIN times larger than `written` (the figure as
- * drawn at its own width) and raises no check that one does not; else null. The figure is still drawn at its own width.
+ * drawn at its own width) and raises no check that one does not (the search's baseline: a check only the default width raises passes over
+ * no width); else null. The figure is still drawn at its own width. `sameAsDefault`: its own width is the default one, so the search's
+ * first drawing is `written` itself. The scales compared are those before ADR 0085's larger labels, on both sides.
  */
-export async function fillWidthNote<T>(box: {w: number; h: number}, cap: number, written: {w: number; h: number; flags: readonly string[]}, draw: (width: number | null) => Promise<Drawn<T>>): Promise<FillWidthNote | null> {
+export async function fillWidthNote<T>(box: {w: number; h: number}, cap: number, written: {w: number; h: number; flags: readonly string[]}, draw: (width: number | null) => Promise<Drawn<T>>, sameAsDefault = false): Promise<FillWidthNote | null> {
   if (!fillWidthWorthSearching(box, cap, written)) return null;
   const flags = new Map<number | null, readonly string[]>();
-  const found = await fillSearch(box, cap, async width => { const d = await draw(width); if (d.ok) flags.set(width, d.flags); return d; });
+  const found = await fillSearch<T | null>(box, cap, async width => {
+    const d: Drawn<T | null> = width === null && sameAsDefault ? {ok: true, ...written, value: null} : await draw(width);
+    if (d.ok) flags.set(width, d.flags);
+    return d;
+  }, written.flags);
   if (!found.ok) return null;
   if ((flags.get(found.width) ?? []).some(f => !written.flags.includes(f))) return null;
   const gain = found.k / scaleIn(box, cap, written);
@@ -39,6 +45,8 @@ export async function fillWidthNote<T>(box: {w: number; h: number}, cap: number,
 
 /** The warning: for a .ts figure (`source`), the width to write (or to leave out); for a spec, whose `width` stops at 940, only to leave it out. */
 export function fillWidthMessage(note: FillWidthNote, source: boolean, defaultWidth: number): string {
-  const how = source ? `width を ${note.width ?? defaultWidth} にする(または書かない)と` : 'width を書かないと';
+  // past the default, the deck lays it out wider (widenDiagram) and does not report doc-width; written so, check / build would, unless maxWidth goes with it
+  const width = note.width ?? defaultWidth;
+  const how = !source ? 'width を書かないと' : width > defaultWidth ? `width を ${width} にする(maxWidth も ${width} に。または書かない)と` : `width を ${width} にする(または書かない)と`;
   return `[${FILL_WIDTH_RULE}] ${how}、マスをもっと埋めて描ける(文字が約 ${note.gain.toFixed(1)} 倍)`;
 }

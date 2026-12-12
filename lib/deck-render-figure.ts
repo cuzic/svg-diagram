@@ -85,7 +85,8 @@ export async function renderDeckFigure(i: number, spec: unknown, source: string 
   const first = await draw(narrow.spec, opts.wide, opts.textSize);
   if (narrow.auto === null) {
     if (!first.ok) return {ok: false, errors: first.errors};
-    // ADR 0106 D5: a 'fill' figure that keeps the width it gives, told when leaving that out would fill its room better
+    // ADR 0106 D5: a 'fill' figure that keeps the width it gives, told when leaving that out would fill its room better (compared as
+    // drawn, before ADR 0085's larger labels)
     const said = opts.fill && !first.result.verdict.problems.length ? await fillWidthWarning(i, spec, source, cfg, first.result, opts.fill, {fresh: opts.fresh, column: j, loaded}) : undefined;
     return {ok: true, result: await grown(narrow.spec, first.result, opts.grow, undefined), ...(said ? {fillWidth: said} : {})};
   }
@@ -118,11 +119,13 @@ function loadOnce(loaded: Map<string, Promise<Diagram>>, cfg: Config, fresh?: bo
 export async function fillWidthWarning(i: number, spec: unknown, source: string | undefined, cfg: Config, written: RenderResult, room: {box: {w: number; h: number}; cap: number}, opts: {fresh?: boolean; column?: number; loaded?: Map<string, Promise<Diagram>>} = {}): Promise<string | undefined> {
   if (cfg.accept?.[FILL_WIDTH_RULE]) return undefined;
   const loaded = opts.loaded ?? new Map<string, Promise<Diagram>>(), base = {fresh: opts.fresh, loaded, ...(opts.column === undefined ? {} : {column: opts.column})};
-  let own: Record<string, unknown> = {};
+  let own: Record<string, unknown> = {}, sameAsDefault = false;
   if (source) {
     let d: Diagram;
     try { d = await loadOnce(loaded, cfg, opts.fresh)(source); } catch { return undefined; }
+    // canvas, fill and slide size the figure in more ways than its width: leaving them out is not the deck's to suggest
     if (!d.widthSet || d.accept?.[FILL_WIDTH_RULE] || d.canvas || d.fill || d.slide) return undefined;
+    sameAsDefault = d.width === DOC_LAYOUT_WIDTH && !d.fitWidth; // drawn at its own width, it is already the search's first drawing
   } else {
     if (typeof spec !== 'object' || spec === null || Array.isArray(spec) || (spec as {width?: unknown}).width === undefined) return undefined;
     const {width: _own, ...rest} = spec as Record<string, unknown>;
@@ -133,7 +136,7 @@ export async function fillWidthWarning(i: number, spec: unknown, source: string 
       : await renderDeckFigure(i, width === null || width > DOC_LAYOUT_WIDTH ? own : {...own, width}, undefined, cfg, {...base, ...(width !== null && width > DOC_LAYOUT_WIDTH ? {wide: width} : {})});
     if (!r.ok) return {ok: false, why: r.errors[0] ?? ''};
     return {ok: true, w: Math.max(96, r.result.laidOut.width), h: Math.max(96, r.result.laidOut.canvasHeight), value: null, flags: ruleIds([...r.result.verdict.warnings, ...r.result.verdict.problems])};
-  });
+  }, sameAsDefault);
   return note ? fillWidthMessage(note, !!source, DOC_LAYOUT_WIDTH) : undefined;
 }
 

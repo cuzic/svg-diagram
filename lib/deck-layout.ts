@@ -517,10 +517,10 @@ type DrawnOk<T> = Extract<Drawn<T>, {ok: true}>;
  * it is (else the first width drawn) does not, is passed over and the search goes on: a figure's height is a step function of its
  * width, and a check can come at one width only. The width found that draws the figure largest.
  */
-async function wideSearch<T>(box: {w: number; h: number}, cap: number, from: DrawnOk<T> | null, draw: (width: number) => Promise<Drawn<T>>, tried: () => void): Promise<{width: number; d: DrawnOk<T>; k: number} | null> {
+async function wideSearch<T>(box: {w: number; h: number}, cap: number, from: DrawnOk<T> | null, draw: (width: number) => Promise<Drawn<T>>, tried: () => void, baseline?: readonly string[]): Promise<{width: number; d: DrawnOk<T>; k: number} | null> {
   const scale = (d: {w: number; h: number}) => Math.min(box.w / d.w, box.h / d.h, cap);
   const heightBound = (d: {w: number; h: number}) => box.h / d.h <= box.w / d.w;
-  let base: readonly string[] | null = from?.flags ?? null, found: {width: number; d: DrawnOk<T>; k: number} | null = null;
+  let base: readonly string[] | null = baseline ?? from?.flags ?? null, found: {width: number; d: DrawnOk<T>; k: number} | null = null;
   // the bracket is of wide widths only (D2): the widths between 940 and the first wide one are not tried
   let lo: number | null = null, hi: number | null = null;
   const at = async (width: number): Promise<DrawnOk<T> | null> => {
@@ -559,9 +559,10 @@ async function wideSearch<T>(box: {w: number; h: number}, cap: number, from: Dra
  * its height does (`wideSearch`, ADR 0106 D2). On the narrower side a width that cannot be laid out ends the search, and so does one that
  * raises a check the figure as it is does not (a narrower box breaking a word in the middle, text crowding: a larger figure that reads worse
  * is not wanted). The scale is min(box width / figure width, box height / figure height, cap); another width is taken only when it draws
- * the figure at least 1 % larger.
+ * the figure at least 1 % larger. `baseline`: the checks a width may raise without being passed over, in place of the figure as it is
+ * (ADR 0106 D5: those of the figure drawn at its own width).
  */
-export async function fillSearch<T>(box: {w: number; h: number}, cap: number, draw: (width: number | null) => Promise<Drawn<T>>): Promise<FillResult<T> | {ok: false; why: string}> {
+export async function fillSearch<T>(box: {w: number; h: number}, cap: number, draw: (width: number | null) => Promise<Drawn<T>>, baseline?: readonly string[]): Promise<FillResult<T> | {ok: false; why: string}> {
   const scale = (d: {w: number; h: number}) => Math.min(box.w / d.w, box.h / d.h, cap);
   const heightBound = (d: {w: number; h: number}) => box.h / d.h <= box.w / d.w;
   const first = await draw(null);
@@ -569,14 +570,14 @@ export async function fillSearch<T>(box: {w: number; h: number}, cap: number, dr
   const count = () => { tried++; };
   // a figure that does not fit the document's 940 (a flowchart in one row) may fit a slide room wider than that (B6)
   if (!first.ok) {
-    const found = await wideSearch(box, cap, null, draw, count);
+    const found = await wideSearch(box, cap, null, draw, count, baseline);
     return found ? {ok: true, value: found.d.value, width: found.width, k: found.k, tried, narrower: null} : first;
   }
   let best: FillResult<T> = {ok: true, value: first.value, width: null, k: scale(first), tried: 1, narrower: null};
   if (best.k >= cap) return best;
   if (heightBound(first)) {
     // held back by its height: a wider layout is flatter, and its text (which does not change with the layout width) is drawn larger
-    const found = await wideSearch(box, cap, first, draw, count);
+    const found = await wideSearch(box, cap, first, draw, count, baseline);
     if (found && found.k > best.k * 1.01) best = {...best, value: found.d.value, width: found.width, k: found.k};
     return {...best, tried};
   }
@@ -585,7 +586,7 @@ export async function fillSearch<T>(box: {w: number; h: number}, cap: number, dr
     const d = await draw(width);
     best.tried++;
     if (!d.ok) { best.narrower = {width, why: d.why}; break; }
-    if (d.flags.some(f => !first.flags.includes(f))) break;
+    if (d.flags.some(f => !(baseline ?? first.flags).includes(f))) break;
     const k = scale(d);
     if (k > best.k * 1.01) best = {...best, value: d.value, width, k};
     if (heightBound(d) || k >= cap) break;
