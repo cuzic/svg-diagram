@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {chooseColumns, columnWidths, deckTexts, figurePartTypes, figureRooms, maxScale, planDeckLayout, roomMessage, smallTextWarning, type FigureFit, type TextWidth} from '../deck-layout.ts';
 import {autoColumns, cellPaths, columnFigurePath, figurePath, figureProblemErrors, fitOf, sharedColumns, withAreaColumns} from '../deck-spec-core.ts';
 import {figureKey, hasSource, type LoadedDeck} from '../deck-file.ts';
-import {drawColumnFigure, growColumnFigure, renderDeckFigure} from '../deck-render-figure.ts';
+import {drawColumnFigure, fillWidthWarning, growColumnFigure, renderDeckFigure} from '../deck-render-figure.ts';
 import {figureMinPt} from '../pptx/deck-figure.ts';
 import {measureAll, splitAtoms, textWidth} from '../measure.ts';
 import {outlineFontFromFiles, textBox} from '../font-metrics.ts';
@@ -80,7 +80,7 @@ export async function renderDeck(loaded: LoadedDeck, cfg: Config, opts: {fresh?:
     if (!r.ok) { errors.push(...r.errors); return null; }
     if (r.result.verdict.problems.length) { errors.push(...figureProblemErrors(j === undefined ? figurePath(i, null) : columnFigurePath(i, j, null), r.result.verdict.problems)); return null; }
     const lo = r.result.laidOut;
-    return {svg: r.result.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: [...(r.fallback ? [r.fallback] : []), ...r.result.verdict.warnings]};
+    return {svg: r.result.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: [...(r.fallback ? [r.fallback] : []), ...(r.fillWidth ? [r.fillWidth] : []), ...r.result.verdict.warnings]};
   };
   // the columns' shares chosen from what they hold where they are left to choice (ADR 0061)
   const shares: (number[] | undefined)[] = deck.slides.map(() => undefined);
@@ -99,10 +99,12 @@ export async function renderDeck(loaded: LoadedDeck, cfg: Config, opts: {fresh?:
     // ADR 0085 D2: each column's figure drawn again with larger labels where its room (now the shares are chosen) makes that worthwhile
     const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
     const results = await Promise.all(chosen.figures.map((f, j) => f ? growColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, room.columns[j] ?? null, maxScale(fitOf(deck, s)), opts.fresh) : undefined));
-    return results.map(r => {
+    // ADR 0106 D5: a column figure that keeps the width it gives, in the room its chosen share leaves
+    const said = await Promise.all(chosen.figures.map((f, j) => { const box = room.columns[j]; return f && box ? fillWidthWarning(i, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, {box, cap: maxScale(fitOf(deck, s))}, {fresh: opts.fresh, column: j, loaded: read}) : undefined; }));
+    return results.map((r, j) => {
       if (!r) return undefined;
-      const lo = r.laidOut;
-      return {svg: r.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: r.verdict.warnings};
+      const lo = r.laidOut, note = said[j];
+      return {svg: r.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: [...(note ? [note] : []), ...r.verdict.warnings]};
     });
   }));
   const shared = deck.slides.map((s, i) => ({...s, columns: s.columns && sharedColumns(s.columns, shares[i])}));

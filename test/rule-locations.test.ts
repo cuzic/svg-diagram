@@ -233,6 +233,7 @@ const OUTSIDE_FIGURE = {
   'doc-orphan-png': DOC_LOCATION,
   'doc-svg-no-source': DOC_LOCATION,
   'doc-orphan-svg': DOC_LOCATION,
+  'deck-fill-width': 'a deck warning (ADR 0106 D5): reported at slides[i].figure by the deck, not by checkDiagram',
 } satisfies Partial<Record<RuleId, string>>;
 
 // This table pins the location contract independently of the rule producers.
@@ -338,6 +339,7 @@ const EXPECTED_SCOPE = {
   'steps-icon-dropped': 'band',
   'text-narrow-wrap': 'band',
   'slide-canvas-overflow': 'diagram',
+  'deck-fill-width': 'diagram',
   'aspect-tall': 'diagram',
   'doc-width': 'diagram',
   'flowchart-decision-edges': 'band',

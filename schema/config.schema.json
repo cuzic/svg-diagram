@@ -521,6 +521,11 @@
           "minLength": 1,
           "description": "スライド用キャンバス(16:9)の高さに収まらない（許容する理由を書く）"
         },
+        "deck-fill-width": {
+          "type": "string",
+          "minLength": 1,
+          "description": "デッキの fill のスライドで、幅を書いた図がマスを埋めていない。幅を外すと大きく描ける(ADR 0106 D5。描く幅は変えない)（許容する理由を書く）"
+        },
         "aspect-tall": {
           "type": "string",
           "minLength": 1,
