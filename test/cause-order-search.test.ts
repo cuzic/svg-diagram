@@ -7,6 +7,9 @@ import path from 'node:path';
 import {register} from 'node:module';
 import {causeTree, checkDiagram, closeMeasurer, diagram} from '../lib/dsl.ts';
 import type {Diagram} from '../lib/dsl.ts';
+import {band} from '../lib/band-def.ts';
+import {causeDefinition} from '../lib/bands/cause.ts';
+import {prepareBands} from '../lib/core.ts';
 import {fitLineScale} from '../lib/layout-cause-fit.ts';
 import {crossingsOf} from '../lib/polyline-metrics.ts';
 import {inFrame, layerRank, layoutCauseBand, layoutCauseBandOnce, mayBeTaller, passesHeight, pickFinal, searchStats} from '../lib/toc.ts';
@@ -167,6 +170,38 @@ test('canvas #70: 何をしても収まらない図は、交換なしで描い�
   assert.ok(r, '描ける (帯の予算は通る)');
   assert.ok(r.laidOut.contentHeight! > H, '前提: 収まらない');
   assert.equal(r.laidOut.contentHeight, cOff, '交換なしの図 (main が残す図) のまま。交換ありの図 ' + cOn + ' ではない');
+});
+
+test('canvas #23: 倍率を両方外すとはみ出すが、先頭の帯だけ外すと収まる (#553)', async () => {
+  const f = figures[23]!;
+  const nodes = ['a', 'b', 'c', 'd', 'e'].map(id => ({id, label: 'ああ'}));
+  const links = [{from: 'a', to: 'd'}, {from: 'b', to: 'd'}, {from: 'c', to: 'd'}, {from: 'd', to: 'e'}];
+  const trees = [
+    causeTree(nodes, links, {dir: 'up'}),
+    causeTree(f.nodes, f.links.filter(link => typeof link.from === 'string'), {tree: 'crt', dir: f.dir}),
+  ];
+  const canvas = {width: 1413, height: 719, minText: 22, fit: 'content'} as const;
+  const draw = async (fit: typeof fitLineScale) => {
+    const def = {...causeDefinition, fitLineScale: fit};
+    const {placed} = await prepareBands(trees.map(tree => band(def, tree)), {
+      canvas, density: 'compact', measure: ({text, size}) => ({w: text.length * size, h: size}),
+    });
+    return placed;
+  };
+  const allDropped = await draw((_data, layout) => layout({seen: 0, drop: 2, exchange: false, taller: false}));
+  assert.ok(allDropped.contentHeight! > canvas.height, '両方外すとはみ出す');
+
+  const fitted = await draw((data, layout) => fitLineScale(data, lines => {
+    const placed = layout(lines);
+    if (lines.exchange) {
+      assert.equal(lines.seen, 2);
+      assert.equal(lines.taller, false, '最初の配置に高い並びはない');
+      assert.ok(placed.contentHeight! > canvas.height, '倍率つきでもはみ出す');
+    }
+    return placed;
+  }));
+  assert.equal(fitted.contentHeight, canvas.height);
+  assert.deepEqual(droppedAt({laidOut: fitted}), [true, false]);
 });
 
 test('fitLineScale (旗の単体): はみ出す配置に対して、交換あり → 交換なし・倍率つき → 倍率を 1 つずつ外す、の順に呼ぶ。収まらなければ交換なしの最初の図', () => {
