@@ -72,7 +72,7 @@ Web ページに貼る図は、DSL の `diagram({width: 440, ...})` か JSON spe
 | `banner({text, tone})` | 帯（章の見出しや結論の 1 行） |
 | `versus(left, right, {shared})` | 左右の対比。各側は `{title, children, tone, id}` |
 | `discussionMap(nodes, edges, {form})` | 会議の論点・案・賛否・決定のマップ。ノード `{id, kind, label, evidence}`（kind: issue / position / argument / decision / condition / question / action）、エッジ `{from, to, kind}`（responds_to / supports / objects_to / resolves / adopts / assigns / sub_issue_of / evidence）。採用した案は `adopts`、決める前の推す案は案のノードに `recommended: true`。既定はグラフ（余った幅は箱に配る。スライドでは `width` を書かずにデッキの探索に任せる）で、描けない幅・20 項目超はツリー（README「会議の論点・賛否マップ」） |
-| `bars(data, {unit, max, dir, stack})` | 棒グラフ。既定は横棒（`dir: 'v'` で縦棒、`stack: true` で積み上げ）。`data` は `{label, value}` の配列、`unit` は値の後ろに付く。色の付け方は 1 つの図で 1 つ: 系列の区別は `series: 'a' \| 'b' \| 'c'`（accent / text / muted）、1 本を目立たせるなら `tone: 'accent' \| 'danger' \| 'muted'`（`series` と併用不可）、色の意味を凡例に出すなら `groups`。下の例。範囲・繰り返し・折れ線ほかは `references/charts.md` |
+| `bars(data, {unit, max, dir, stack})` | 棒グラフ。既定は横棒（`dir: 'v'` で縦棒、`stack: true` で積み上げ）。`data` は `{label, value}` の配列、`unit` は値の後ろに付く。色: 系列の区別は `series: 'a' \| 'b' \| 'c'`（accent / text / muted）、1 本を目立たせるなら `tone: 'accent' \| 'danger' \| 'muted'`（1 本の棒に `series` と `tone` を同時に付けない）、色の意味を凡例に出すなら option の `groups` と項目の `group`（ADR 0113、`examples/bars-groups.ts`、README の bars の節）。下の例。範囲・繰り返し・折れ線ほかは `references/charts.md` |
 | `stat(value, label, {source, confidence})` | 大きな数字。数字の出典は `source` / `confidence`。タイルの色分けは `tone: 'c1'`〜`'c6'` |
 | `spacer(h)` | 縦の余白 |
 | `chevron(steps, {rows, perRow})` | 横の矢羽根が多いとき（16:9 のスライドに 7 つ以上など）の折り返し。`rows: 2`（段数）か `perRow: 4`（1 段の数）。`rows: 'auto'` は文字が折れない最少の段数。段の間に続きの矢印がつく。縦・`loopBack` とは併用不可。`rows` と `perRow` も同時に書けない |
