@@ -179,14 +179,15 @@ export function strokeLine(d: string, color: string, line: LineStyle | undefined
 }
 
 
+/** Lines of text from `top`, each baseline a whole pixel; or one line on an exact `baseline` (a word centred on its chip, ADR 0118 D5). */
 export function textLines(
   lines: string[],
-  {x, top, size, weight = 400, anchor = 'start', fill, mono = false}: {x: number; top: number; size: number; weight?: number; anchor?: 'start' | 'middle' | 'end'; fill: string; mono?: boolean},
+  {x, top, size, weight = 400, anchor = 'start', fill, mono = false, baseline}: {x: number; top: number; size: number; weight?: number; anchor?: 'start' | 'middle' | 'end'; fill: string; mono?: boolean; baseline?: number},
 ): string {
   const a = anchor === 'middle' ? ' text-anchor="middle"' : anchor === 'end' ? ' text-anchor="end"' : '';
   const cls = mono ? ' class="mono"' : '';
   return lines.map((l, k) =>
-    `<text x="${Math.round(x)}" y="${Math.round(top + size + k * size * LH_EM)}"${a}${cls} font-size="${size}" font-weight="${weight}" fill="${fill}">${emojiSpan(l)}</text>`).join('\n  ');
+    `<text x="${Math.round(x)}" y="${baseline !== undefined && k === 0 ? baseline : Math.round(top + size + k * size * LH_EM)}"${a}${cls} font-size="${size}" font-weight="${weight}" fill="${fill}">${emojiSpan(l)}</text>`).join('\n  ');
 }
 
 

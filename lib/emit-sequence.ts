@@ -1,3 +1,4 @@
+import {inkBaseline} from './badge.ts';
 import {PALETTE, runColorOf} from './tokens.ts';
 import {marked, partAttr, partStep, partsOn} from './parts.ts';
 import type {ToneEnv} from './tokens.ts';
@@ -44,7 +45,8 @@ export function renderSequence(band: LaidOutSequence, day: Theme, tones: ToneEnv
     } else {
       parts.push(`<path d="M${Math.round(s.x1)},${Math.round(s.y)} L${Math.round(s.x2)},${Math.round(s.y)}" fill="none" stroke="${PALETTE.muted}" stroke-width="2" stroke-dasharray="6,4"/>`);
       parts.push(`<rect x="${snap4(s.cx - s.chipW / 2)}" y="${snap4(s.y - 12)}" width="${snap4(s.chipW)}" height="24" rx="12" fill="${PALETTE.bg}" stroke="${PALETTE.muted}" stroke-width="2"/>`);
-      parts.push(textLines([s.text], {x: s.cx, top: s.y - 12 + 1, size: roles.note, weight: 700, anchor: 'middle', fill: PALETTE.text}));
+      // the word centred on the chip as drawn (snapped), by its ink (ADR 0118 D5)
+      parts.push(textLines([s.text], {x: s.cx, top: s.y - 12 + 1, baseline: inkBaseline(snap4(s.y - 12) + 12, roles.note), size: roles.note, weight: 700, anchor: 'middle', fill: PALETTE.text}));
     }
   }
   return all.join('\n  ');

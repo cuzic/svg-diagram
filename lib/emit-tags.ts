@@ -26,6 +26,6 @@ export function tagRowSvg(tags: readonly LaidOutTreeTag[], itemTone: EmphasisTon
   return tags.map(t => {
     // any rounding other than snap4 = the assumption list: not on a box, so never inverted
     const c = treeTagColors(itemTone, t.tone, dim, day, tones, sn === snap4), g = {x: rowX + Math.round(t.x - (first as typeof t).x), y: sn(t.y), w: Math.round(t.w), h: t.h};
-    return pillSvg({...g, fill: c.fill, cx: g.x + g.w / 2, baseline: t.baseline, rawY: t.y, text: c.text, size: t.size, labelHtml: emojiSpan(t.text)});
+    return pillSvg({...g, fill: c.fill, cx: g.x + g.w / 2, text: c.text, size: t.size, labelHtml: emojiSpan(t.text)});
   });
 }

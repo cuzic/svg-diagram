@@ -6,6 +6,7 @@ import {configureMeasure} from '../lib/measure.ts';
 import {installResolveHook} from '../lib/resolve-hook.ts';
 import {renderDeckFigure} from '../lib/deck-render-figure.ts';
 import {boxIconAt, stepBadgeAt} from '../lib/box-step-geometry.ts';
+import {INK_MID} from '../lib/badge.ts';
 import {placeStepIcons} from '../lib/layout-row.ts';
 import {renderPptxEdge} from '../lib/pptx-edge.ts';
 import {unzipEntry} from './helpers/pptx/unzip.ts';
@@ -97,6 +98,8 @@ test('numbered: with the icons on top, the badges go on a line of their own belo
     assert.ok(badge.cy - badge.r >= icon.y + icon.size, `badge ${badge.cy} under icon ${icon.y}+${icon.size}`);
     const ascent = b.y + (b.padY ?? BOX_PAD_Y) + b.wrappedRuns[0]!.lineYs[0]! - b.wrappedRuns[0]!.size * 0.8;
     assert.ok(ascent >= badge.cy + badge.r, `title top ${ascent} below the badge ${badge.cy + badge.r}`);
+    // the number's ink centred on the circle, as beside a title (ADR 0118 D3)
+    assert.ok(Math.abs(badge.baseline - badge.size * INK_MID - badge.cy) < 1e-9, `number ${badge.baseline} on circle ${badge.cy}`);
   }
 });
 

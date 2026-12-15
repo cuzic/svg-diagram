@@ -335,7 +335,7 @@ export interface LaidOutRow extends Rect, Dimmed {type: 'row'; id?: string; chil
 export interface LaidOutGrid extends Dimmed {type: 'grid'; x: number; y: number; w: number; children: LaidOutBox[]}
 export interface LaidOutRaw extends RawBand, Rect {}
 /** The strip across the top: the badge (`pill`, at the right end) and its text size. */
-export interface LaidOutStatus extends StatusBand, Rect {pill: Rect; size: number; textY: number}
+export interface LaidOutStatus extends StatusBand, Rect {pill: Rect; size: number}
 /** A connect() once its endpoints are known. `from` / `to` are resolved points; the original refs live in fromLabel / toLabel. */
 export interface LaidOutConnect extends Omit<ConnectBand, 'from' | 'to'> {
   dim?: boolean;

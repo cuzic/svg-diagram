@@ -4,6 +4,7 @@ import {must} from './must.ts';
 import {PALETTE, runColorOf, type ToneEnv} from './tokens.ts';
 import type {Align, Roles, Theme} from './types/core.ts';
 import type {LaidOutTable, TableBadgeBox} from './types/sequence-table-swimlane.ts';
+import {inkBaseline} from './badge.ts';
 import {tableBadgeColors, tableBadgeRect} from './table-badge.ts';
 
 // One line of text at an absolute spot: `baseline` is where the glyphs sit (as the SVG <text> y would be), relative to the parent.
@@ -13,11 +14,14 @@ function lineDiv(o: {fb: FontBox; left: number; baseline: number; width: number;
 }
 
 // A table cell's badge (ADR 0114) as a box over its cell: (x0, y0) is the cell's content origin, as for its lines. The box's border is
-// inside it (box-sizing), so its lines start about where the SVG puts them: half the box's room above its lines, one line box (LH) each.
-function badgeDiv(b: TableBadgeBox, x0: number, y0: number, c: {fill: string; stroke: string | null; dashed: boolean; text: string}): string {
-  const r = tableBadgeRect(b);
-  const room = (b.h - b.lines.length * b.size * 1.4) / 2, edge = c.stroke ? 2 : 0;
-  const border = `${c.stroke ? `border:2px ${c.dashed ? 'dashed' : 'solid'} ${c.stroke};` : ''}padding-top:${px(room - edge)};`;
+// inside it (box-sizing). One line: the padding puts the word's baseline where the SVG's pill puts it (its ink on the box's middle, ADR
+// 0118 D4; the baseline of a CSS line box is half its leading plus the font's ascent below its top). Wrapped: half the box's room above
+// its lines, one line box (LH) each.
+function badgeDiv(b: TableBadgeBox, x0: number, y0: number, c: {fill: string; stroke: string | null; dashed: boolean; text: string}, fb: FontBox): string {
+  const r = tableBadgeRect(b), lh = b.size * 1.4, edge = c.stroke ? 2 : 0;
+  const {ascent, descent} = fb(b.size, 700, false);
+  const top = b.lines.length === 1 ? inkBaseline(r.y + r.h / 2, b.size) - r.y - (lh - ascent - descent) / 2 - ascent : (b.h - b.lines.length * lh) / 2;
+  const border = `${c.stroke ? `border:2px ${c.dashed ? 'dashed' : 'solid'} ${c.stroke};` : ''}padding-top:${px(top - edge)};`;
   return `<div class="sd-t" style="left:${px(r.x - x0)};top:${px(r.y - y0)};width:${px(r.w)};height:${px(r.h)};box-sizing:border-box;white-space:${b.lines.length === 1 ? 'nowrap' : 'normal'};${border}border-radius:${px(b.lines.length === 1 ? b.h / 2 : 10)};background:${c.fill};text-align:center;font-size:${b.size}px;font-weight:700;line-height:${px(b.size * 1.4)};color:${c.text}">${b.lines.map(esc).join('<br>')}</div>`;
 }
 
@@ -49,7 +53,7 @@ function tablePlain(b: LaidOutTable, day: Theme, tones: ToneEnv, fb: FontBox, ro
       const topRule = i > 0 || b.titleBar ? 2 : 0;
       const lines = c.lines.map((l, k) => lineDiv({fb, left: left - edge / 2, baseline: c.top - row.y - topRule / 2 + b.bodySize + k * b.bodySize * LH, width: c.w - left - right, align: c.align, size: b.bodySize, weight: c.bold ? 700 : 400, mono: c.mono, color: runColorOf(tones, c.tone, heading ? undefined : row.tone, day), html: esc(l)})).join('');
       // a badge (ADR 0114): its word in a rounded box of its tone, at the place the SVG draws it
-      const badge = c.badge ? badgeDiv(c.badge, c.x + edge / 2, row.y + topRule / 2, tableBadgeColors(c.badge.tone, day, tones)) : '';
+      const badge = c.badge ? badgeDiv(c.badge, c.x + edge / 2, row.y + topRule / 2, tableBadgeColors(c.badge.tone, day, tones), fb) : '';
       const style = heading ? `background:${PALETTE[day].soft};` : '';
       const borderL = edge === 3 ? `border-left:3px solid ${PALETTE.text};` : edge ? `border-left:${rule};` : '';
       return `<${tag}${scope} style="${style}${borderL}">${lines}${badge}</${tag}>`;

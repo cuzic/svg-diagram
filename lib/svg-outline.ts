@@ -199,9 +199,11 @@ export function outlineText(svg: string, font: OutlineFont, measure: TextBoxFn, 
     uses = strokes + uses;
     const open = groupOpen(text, styles.get(text) as Style, label, !!text.parent && (styles.get(text.parent) as Style).stroke !== 'none');
     if (centre && ink.x0 <= ink.x1 && !/<text\b/.test(uses)) {
-      // a badge given its own baseline (box({step}) puts its number on its title's baseline) keeps it: only the across is centred.
-      // badgeSvg's own baseline is Math.round(cy + size * INK_MID): any other y was given
-      const y = Number(text.attrs['y']), size = (styles.get(text) as Style).fontSize, own = y === Math.round(centre[1] + size * INK_MID);
+      // a label whose baseline is not badgeSvg's keeps it: only the across is centred. badgeSvg's own is within a quarter pixel of
+      // cy + size * INK_MID (its quarter-pixel rounding, plus a triangle's centre worked out here from its rounded corners: ADR 0118 D6),
+      // or, in an SVG built before ADR 0118, Math.round(cy + size * 0.38). box({step})'s circle follows its number (ADR 0118 D3): its own too
+      const y = Number(text.attrs['y']), size = (styles.get(text) as Style).fontSize;
+      const own = Math.abs(y - (centre[1] + size * INK_MID)) <= 0.25 + 1e-6 || y === Math.round(centre[1] + size * 0.38);
       const dx = centre[0] - (ink.x0 + ink.x1) / 2, dy = own ? centre[1] - (ink.y0 + ink.y1) / 2 : 0;
       if (Math.abs(dx) >= 0.005 || Math.abs(dy) >= 0.005) return `${open}<g transform="translate(${n(dx)} ${n(dy)})">${uses}</g></g>`;
     }

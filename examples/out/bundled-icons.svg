@@ -18,7 +18,7 @@
   <rect x="20" y="56" width="164" height="76" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="124" y="93" font-size="15" font-weight="700" fill="#22201b">依頼</text>
   <g role="img" aria-label="手順 1" data-badge="">
-  <circle cx="100" cy="88" r="15" fill="#1d5fa8"/>
+  <circle cx="100" cy="87" r="15" fill="#1d5fa8"/>
   <text x="100" y="93" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">1</text>
   </g>
   <g transform="translate(40 72) scale(1.3333)" fill="#22201b" aria-hidden="true" data-icon="note"><path d="M5 4h14a1 1 0 0 1 1 1v10l-5 5H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z M20 15h-4a1 1 0 0 0-1 1v4 M8 9h8 M8 13h5" fill="none" stroke="#22201b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
@@ -27,7 +27,7 @@
   <text x="308" y="87" font-size="15" font-weight="700" fill="#22201b">下書</text>
   <text x="308" y="108" font-size="15" font-weight="700" fill="#22201b">き</text>
   <g role="img" aria-label="手順 2" data-badge="">
-  <circle cx="284" cy="80" r="15" fill="#1d5fa8"/>
+  <circle cx="284" cy="81" r="15" fill="#1d5fa8"/>
   <text x="284" y="87" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">2</text>
   </g>
   <g transform="translate(224 72) scale(1.3333)" fill="#22201b" aria-hidden="true" data-icon="robot"><path d="M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z M12 8V5 M13 4a1 1 0 1 1-2 0a1 1 0 1 1 2 0Z M9 12.5v1.5 M15 12.5v1.5 M9.5 17h5 M2 13v2 M22 13v2" fill="none" stroke="#22201b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
@@ -35,7 +35,7 @@
   <rect x="388" y="56" width="164" height="76" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="492" y="93" font-size="15" font-weight="700" fill="#22201b">確認</text>
   <g role="img" aria-label="手順 3" data-badge="">
-  <circle cx="468" cy="88" r="15" fill="#1d5fa8"/>
+  <circle cx="468" cy="87" r="15" fill="#1d5fa8"/>
   <text x="468" y="93" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">3</text>
   </g>
   <g transform="translate(408 72) scale(1.3333)" fill="#22201b" aria-hidden="true" data-icon="gate"><path d="M5 21V4 M19 21V4 M3 6h18 M5 11h14 M9 15.5l2 2l4-4" fill="none" stroke="#22201b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
@@ -43,7 +43,7 @@
   <rect x="572" y="56" width="164" height="76" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="676" y="93" font-size="15" font-weight="700" fill="#22201b">公開</text>
   <g role="img" aria-label="手順 4" data-badge="">
-  <circle cx="652" cy="88" r="15" fill="#1d5fa8"/>
+  <circle cx="652" cy="87" r="15" fill="#1d5fa8"/>
   <text x="652" y="93" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">4</text>
   </g>
   <g transform="translate(592 72) scale(1.3333)" fill="#22201b" aria-hidden="true" data-icon="browser"><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M3 9h18 M6 6.5h0.5 M9.5 6.5h0.5" fill="none" stroke="#22201b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
@@ -51,7 +51,7 @@
   <rect x="756" y="56" width="164" height="76" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="860" y="93" font-size="15" font-weight="700" fill="#22201b">保管</text>
   <g role="img" aria-label="手順 5" data-badge="">
-  <circle cx="836" cy="88" r="15" fill="#1d5fa8"/>
+  <circle cx="836" cy="87" r="15" fill="#1d5fa8"/>
   <text x="836" y="93" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">5</text>
   </g>
   <path d="M20 18H4V8h16m0-2h-8l-2-2H4c-1.11 0-2 .89-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2" transform="translate(776 72) scale(1.3333)" fill="#22201b" aria-hidden="true" data-icon="folder"/>

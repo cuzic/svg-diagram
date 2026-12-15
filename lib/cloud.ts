@@ -148,7 +148,7 @@ export function layoutCloudBand(band: CloudBand, x: number, y: number, w: number
       const tone = a.tone === 'muted' ? 'muted' as const : undefined, top = ty;
       out.texts.push({text: `${i + 1}.`, x: x0, y: ty + S, size: S, bold: false, muted: false, anchor: 'start', ...(tone ? {tone} : {})});
       let tx = x0 + numW;
-      if (rows[i]?.row.length) (out.listTags ??= []).push({tone: tone ?? 'plain', tags: rows[i].row.map(t => { const o = {text: t.text, tone: t.tone, x: tx, y: ty + S - m.base, w: t.w, h: m.h, size: m.f, baseline: ty + S}; tx += t.w + m.gap; return o; })});
+      if (rows[i]?.row.length) (out.listTags ??= []).push({tone: tone ?? 'plain', tags: rows[i].row.map(t => { const o = {text: t.text, tone: t.tone, x: tx, y: ty + S - m.base, w: t.w, h: m.h, size: m.f}; tx += t.w + m.gap; return o; })});
       for (const [text, tn] of [[a.text, tone], ...(a.injection ? [[injectionText(a.injection), tone ?? 'accent' as const]] as const : [])] as const) {
         for (const line of wrap(text)) { out.texts.push({text: line, x: x0 + numW + tagW, y: ty + S, size: S, bold: false, muted: false, anchor: 'start', ...(tn ? {tone: tn} : {})}); ty += lh; }
       }
