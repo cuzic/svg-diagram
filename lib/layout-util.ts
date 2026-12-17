@@ -2,6 +2,7 @@
 // box padding, icon / step-badge sizes, the row() / grid() width distribution and the group title caption. No text metrics, no state.
 
 import {textWidth} from './atoms.ts';
+import {INK_MID} from './badge.ts';
 import {wrapAtoms, wrapText} from './wrap.ts';
 import type {GroupBand, RowBand, GridBand} from './types/containers.ts';
 import type {Roles, TextTone, WidthOf, Rect} from './types/core.ts';
@@ -14,13 +15,10 @@ export const BOX_PAD_X = 20;
 export const BOX_PAD_Y = 16;
 export const BOX_INNER_GAP = 8;      // vertical gap between title/body/note runs within one box
 
-// box({step}) badge geometry — a solid-fill numbered circle sitting on the
-// title's own baseline (cy = titleBaselineY - STEP_BADGE_BASELINE_OFFSET,
-// matching the offset every hand-authored "① foo" box in this deck already
-// used between its badge circle and its own number glyph's baseline).
+// box({step}) badge geometry — a solid-fill numbered circle whose number sits on the title's own baseline; the circle is centred on the
+// number's ink (cy = titleBaselineY - size * INK_MID: 6 for the 16px number, ADR 0118 D3).
 export const STEP_BADGE_R = 15;
 export const STEP_BADGE_GAP = 10;
-export const STEP_BADGE_BASELINE_OFFSET = 6;
 export const STEP_INDENT = 2 * STEP_BADGE_R + STEP_BADGE_GAP; // how far the title's first line is pushed right to clear the badge
 /** How much a canvas diagram scales the step badge with its text (the canvas sets `roles.tag`; a document figure: 1, so its output is unchanged). */
 export const stepBadgeScale = (roles: Roles): number => (roles.tag ?? STEP_TAG_BASE) / STEP_TAG_BASE;
@@ -29,13 +27,13 @@ const STEP_TAG_BASE = 14; // TAG_SIZE (tokens.ts): the tag text a canvas scales 
  *  further than its line: the box's gaps do not scale, so a badge scaled whole would reach into the body line under the title. */
 export function stepBadgeGeom(roles: Roles): {r: number; offset: number; indent: number; size: number} {
   const k = stepBadgeScale(roles);
-  if (k === 1) return {r: STEP_BADGE_R, offset: STEP_BADGE_BASELINE_OFFSET, indent: STEP_INDENT, size: 16};
+  if (k === 1) return {r: STEP_BADGE_R, offset: 16 * INK_MID, indent: STEP_INDENT, size: 16};
   // never below the document badge (a canvas with a small minText keeps it, so no text drops under the floor and nothing jumps at k = 1);
   // the number is the canvas's tag size (its text floor) when the circle holds it
   const round1 = (v: number) => Math.round(v * 10) / 10;
   const r = round1(Math.max(STEP_BADGE_R, Math.min(STEP_BADGE_R * k, 0.75 * roles.title)));
   const size = round1(Math.max(16, Math.min(roles.tag ?? 16, 1.3 * r)));
-  return {r, offset: round1(Math.max(STEP_BADGE_BASELINE_OFFSET, 0.35 * roles.title)), indent: round1(Math.max(STEP_INDENT, 2 * r + STEP_BADGE_GAP * k)), size};
+  return {r, offset: size * INK_MID, indent: round1(Math.max(STEP_INDENT, 2 * r + STEP_BADGE_GAP * k)), size};
 }
 /** The title indent that clears the badge, at the diagram's scale. */
 export const stepIndent = (roles: Roles): number => stepBadgeGeom(roles).indent;

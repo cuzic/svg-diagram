@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="229" viewBox="0 0 940 229" role="img" aria-labelledby="svg-title svg-desc">
   <title id="svg-title">再発から遮断まで</title>
   <desc id="svg-desc">要素: 1回目、2回目、3回目、4回目、5回目</desc>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/steps.ts","sourceSha256":"fba973ddab3523e687788d9b98031ac15bbf9c2c6341067bcbee7ebbdd61ad18"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/steps.ts","sourceSha256":"fba973ddab3523e687788d9b98031ac15bbf9c2c6341067bcbee7ebbdd61ad18","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <defs>
     <marker id="dsl-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#22201b"/>
@@ -19,7 +19,7 @@
   <text x="80" y="87" font-size="15" font-weight="700" fill="#22201b">1回目</text>
   <text x="40" y="115" font-size="14" font-weight="400" fill="#22201b">原因は不明</text>
   <g role="img" aria-label="手順 1" data-badge="">
-  <circle cx="56" cy="80" r="15" fill="#1d5fa8"/>
+  <circle cx="56" cy="81" r="15" fill="#1d5fa8"/>
   <text x="56" y="87" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">1</text>
   </g>
 
@@ -27,7 +27,7 @@
   <text x="264" y="87" font-size="15" font-weight="700" fill="#22201b">2回目</text>
   <text x="224" y="115" font-size="14" font-weight="400" fill="#22201b">手で復旧</text>
   <g role="img" aria-label="手順 2" data-badge="">
-  <circle cx="240" cy="80" r="15" fill="#1d5fa8"/>
+  <circle cx="240" cy="81" r="15" fill="#1d5fa8"/>
   <text x="240" y="87" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">2</text>
   </g>
 
@@ -35,7 +35,7 @@
   <text x="448" y="87" font-size="15" font-weight="700" fill="#22201b">3回目</text>
   <text x="408" y="115" font-size="14" font-weight="400" fill="#22201b">手で復旧</text>
   <g role="img" aria-label="手順 3" data-badge="">
-  <circle cx="424" cy="80" r="15" fill="#1d5fa8"/>
+  <circle cx="424" cy="81" r="15" fill="#1d5fa8"/>
   <text x="424" y="87" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">3</text>
   </g>
 
@@ -43,17 +43,17 @@
   <text x="632" y="87" font-size="15" font-weight="700" fill="#22201b">4回目</text>
   <text x="592" y="115" font-size="14" font-weight="400" fill="#22201b">同じ原因と判明</text>
   <g role="img" aria-label="手順 4" data-badge="">
-  <circle cx="608" cy="80" r="15" fill="#1d5fa8"/>
+  <circle cx="608" cy="81" r="15" fill="#1d5fa8"/>
   <text x="608" y="87" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">4</text>
   </g>
   <rect x="668" y="44" width="60" height="24" rx="12" fill="#1d5fa8"/>
-  <text x="695" y="61" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">気づく</text>
+  <text x="695" y="61.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">気づく</text>
 
   <rect x="756" y="56" width="164" height="80" rx="8" fill="#ffffff" stroke="#b91c1c" stroke-width="2.5" stroke-dasharray="6,4"/>
   <text x="860" y="87" font-size="15" font-weight="700" fill="#22201b">5回目</text>
   <text x="820" y="115" font-size="14" font-weight="400" fill="#22201b">自動で遮断</text>
   <g role="img" aria-label="手順 5" data-badge="">
-  <circle cx="836" cy="80" r="15" fill="#1d5fa8"/>
+  <circle cx="836" cy="81" r="15" fill="#1d5fa8"/>
   <text x="836" y="87" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">5</text>
   </g>
   <path d="M21 11c0 5.55-3.84 10.74-9 12c-5.16-1.26-9-6.45-9-12V5l9-4l9 4zm-9 10c3.75-1 7-5.46 7-9.78V6.3l-7-3.12L5 6.3v4.92C5 15.54 8.25 20 12 21" transform="translate(776 72) scale(1.3333)" fill="#22201b" aria-hidden="true" data-icon="shield"/>

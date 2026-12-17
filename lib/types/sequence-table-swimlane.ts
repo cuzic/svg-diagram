@@ -331,7 +331,12 @@ export interface LaidOutSequence extends Rect {
 }
 export interface LaidOutTableCell {text: string; tone?: TextTone; bold: boolean; mono: boolean; align: Align; vAlign?: 'top' | 'center'; lines: string[]; x: number; w: number; top: number; icon?: CellIcon; /** A badge cell (ADR 0114): its rounded box and the baseline of its word. */ badge?: TableBadgeBox; /** With an icon and centred / right-aligned text: the first line's width (the icon goes just before it). */ lineW?: number}
 /** Where a table cell's badge is drawn (ADR 0114). */
-export interface TableBadgeBox extends Rect {tone: BoxTone; /** Its word, wrapped when the column is narrower than it; drawn at the cell's `top`, as a cell's text. */ lines: string[]; size: number}
+export interface TableBadgeBox extends Rect {
+  tone: BoxTone; /** Its word, wrapped when the column is narrower than it; drawn at the cell's `top`, as a cell's text. */ lines: string[]; size: number;
+  /** The cell's `top` (its lines' first baseline is `top + size`, rounded as drawn), and the highest the box's top may go (1px below the
+   *  row's rule, its outline included): what `tableBadgeRect` places the drawn box from (ADR 0118 D4). */
+  top: number; minY: number;
+}
 export interface LaidOutTableRow {y: number; h: number; cells: LaidOutTableCell[]; header?: boolean; tone?: BoxTone}
 export interface LaidOutTable extends Rect, Dimmed {
   type: 'table';

@@ -31,8 +31,8 @@ export interface TreeItem {
   /** ADR 0081: coloured tags in the node's top row (up to 3, 8 characters each). A string is an accent tag. Not on a band node. */
   tags?: readonly ItemTag[];
 }
-/** A tag as the layout places it in a tree node (ADR 0081 D4); `size` and `baseline` are for the text. */
-export interface LaidOutTreeTag extends Rect {text: string; tone: TagTone; size: number; baseline: number}
+/** A tag as the layout places it in a tree node (ADR 0081 D4); `size` is the text's (its word is centred on the pill, ADR 0118 D4). */
+export interface LaidOutTreeTag extends Rect {text: string; tone: TagTone; size: number}
 export interface TreeOpts extends RevealOpts, ScopeOpts {
   /** 'down' (default): levels run top to bottom. 'right': left to right, which fits more siblings in a narrow figure.
    *  'auto' (and leaving it out) lets the layout narrow the nodes and turn to the other direction when the figure is wider than the diagram

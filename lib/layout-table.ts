@@ -6,6 +6,7 @@ import type {TableBadgeBox, TableBadgeCell, TableBand, TableCell, TableCellSpec,
 import type {BoxTone} from './types/text-bands.ts';
 import {lineH, wrap} from './seq-table-text.ts';
 import {BADGE_MAX_CHARS} from './table-badge.ts';
+import {INK_MID} from './badge.ts';
 
 export function tableTexts(band: TableBand, roles: Roles): TextRequest[] {
   const out: TextRequest[] = [];
@@ -63,7 +64,7 @@ function badgeBox(word: string, tone: TableBadgeBox['tone'], align: ResolvedCell
   const bw = lines.length === 1 ? Math.ceil(tw + 2 * pad) : inner;
   const bx = align === 'center' ? x + (w - bw) / 2 : align === 'right' ? x + w - TBL.padX - bw : x + TBL.padX;
   // the box's height on the 4px grid, as the figure's other shapes (28 for one line of 14px text)
-  return {x: bx, y: 0, w: bw, h: Math.ceil((lines.length * lineH(size) + 2 * TABLE_BADGE.padY) / 4) * 4, tone, lines, size};
+  return {x: bx, y: 0, top: 0, minY: 0, w: bw, h: Math.ceil((lines.length * lineH(size) + 2 * TABLE_BADGE.padY) / 4) * 4, tone, lines, size};
 }
 
 /** A line cut between letters into pieces no wider than `room` (each letter fits: badgeBox checks). */
@@ -118,8 +119,10 @@ export function layoutTable(band: TableBand, x: number, y: number, w: number, wi
     // fixed-height rows centre their text; content-height rows keep it top-aligned (the output before cellH existed)
     for (const c of placed) {
       c.top = fixed === undefined || c.vAlign === 'top' ? cy + padY + lift : cy + (h - linesOf(c) * lineH(roles.body)) / 2;
-      // the badge's lines sit where a cell's text lines sit (the same baselines as the row's text), its box around them
-      if (c.badge) c.badge = {...c.badge, y: c.top - (c.badge.h - c.badge.lines.length * lineH(roles.body)) / 2};
+      // the badge's lines sit where a cell's text lines sit (the same baselines as the row's text); its box is centred on their ink
+      // (the middle of the first and last baselines, INK_MID above: ADR 0118 D4), about 1px above the middle of their line boxes
+      // (the 2px rule at the row's top and the box's 2px outline: the box starts at least 3px below the rule's middle, so 1px stays clear)
+      if (c.badge) c.badge = {...c.badge, y: c.top + c.badge.size * (1 - INK_MID) + (c.badge.lines.length - 1) * lineH(c.badge.size) / 2 - c.badge.h / 2, top: c.top, minY: cy + 3};
     }
     const row: LaidOutTableRow = {y: cy, h, cells: placed, header, tone};
     cy += h;

@@ -2,6 +2,7 @@
 // the arrow between two steps. Its colour is its own `tone`, else the tone of the owner it names with `by`, else `changed`. This file is the
 // pure part every figure shares: the checks, the chip's size and the tone; emit-approval.ts draws it, pptx/approval.ts writes it as shapes.
 import {textWidth} from './atoms.ts';
+import {inkBaseline} from './badge.ts';
 import {GATE_GLYPH} from './icon-gate.ts';
 import type {IconGlyph} from './icon-store.ts';
 import type {IconName} from './icons.ts';
@@ -79,5 +80,5 @@ export function approvalAt(chip: ApprovalChip, cx: number, cy: number, roles: Ro
 /** Where the chip's icon and text go: the icon's top-left and the text's start and baseline. */
 export function approvalParts(c: LaidOutApproval): {icon: {x: number; y: number; size: number}; text: {x: number; y: number; size: number}} {
   const size = approvalIcon(c.size), iy = c.y + (c.h - size) / 2;
-  return {icon: {x: c.x + APPROVAL_PAD_X, y: iy, size}, text: {x: c.x + APPROVAL_PAD_X + size + APPROVAL_GAP, y: Math.round(c.y + c.h / 2 + c.size * 0.35), size: c.size}};
+  return {icon: {x: c.x + APPROVAL_PAD_X, y: iy, size}, text: {x: c.x + APPROVAL_PAD_X + size + APPROVAL_GAP, y: inkBaseline(c.y + c.h / 2, c.size), size: c.size}};
 }

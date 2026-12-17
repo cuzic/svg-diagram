@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="612" viewBox="0 0 940 612" role="img" aria-labelledby="svg-title svg-desc">
   <title id="svg-title">宅配ミールキットのビジネスモデル</title>
   <desc id="svg-desc">要素: 主要パートナー、主要活動、主要リソース、提供価値、顧客との関係、チャネル、顧客セグメント、コスト構造、収益の流れ</desc>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/canvas-bmc.ts","sourceSha256":"9f3a9ff4070ea476bc82ae527c54d58b103d11fd124e99ac568a793cfa0264f0"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/canvas-bmc.ts","sourceSha256":"9f3a9ff4070ea476bc82ae527c54d58b103d11fd124e99ac568a793cfa0264f0","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
@@ -37,7 +37,7 @@
   <text x="404" y="193.79999999999998" font-size="14" font-weight="400" fill="#22201b">・余らせず、捨てず</text>
   <text x="404" y="213.39999999999998" font-size="14" font-weight="400" fill="#22201b">に済む</text>
   <rect x="500" y="48" width="44" height="24" rx="12" fill="#1d5fa8"/>
-  <text x="522" y="65" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">重点</text>
+  <text x="522" y="65.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">重点</text>
 
   <rect x="568" y="60" width="168" height="148" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="588" y="91" font-size="15" font-weight="700" fill="#22201b">顧客との関係</text>
@@ -72,7 +72,7 @@
   <text x="496" y="474.6" font-size="14" font-weight="400" fill="#22201b">・単品の追加注文</text>
   <text x="496" y="502.2" font-size="14" font-weight="400" fill="#22201b">・企業向けの福利厚生プラン</text>
   <rect x="844" y="528" width="68" height="24" rx="4" fill="#ffffff" stroke="#e0d6c5" stroke-width="1"/>
-  <text x="880" y="545" font-size="14" text-anchor="middle" fill="#6f6659">架空の例</text>
+  <text x="880" y="545.25" font-size="14" text-anchor="middle" fill="#6f6659">架空の例</text>
 
   <text x="20" y="586" font-size="14" font-weight="400" fill="#6f6659">出典: 説明用の例</text>
 </svg>

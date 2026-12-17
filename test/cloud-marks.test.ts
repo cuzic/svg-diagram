@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import './helpers/strict-width.ts';
 import {box, checkDiagram, closeMeasurer, cloud, diagram, renderDiagram} from '../lib/dsl.ts';
 import {tagRowSvg} from '../lib/emit-tags.ts';
+import {INK_MID} from '../lib/badge.ts';
 import {normalizeTags, tagMetrics, tagRowOf} from '../lib/tree.ts';
 import {PALETTE, ROLES, toneEnv} from '../lib/tokens.ts';
 import type {CloudAssumption, LaidOutCloud} from '../lib/types/diagrams.ts';
@@ -62,7 +63,8 @@ test('tags: a column between the number and the text, texts start at one x, tags
   assert.ok(nth(t1, 0).y + nth(t1, 0).h <= y2 - ROLES.note, 'tag 1 ends above the top of the next row');
   assert.ok(nth(t1, 0).y + nth(t1, 0).h <= nth(t3, 0).y, 'tag 1 ends above the next tag');
   assert.ok(nth(t3, 0).y >= y2, 'tag 3 starts below assumption 2 baseline');
-  assert.equal(nth(t3, 0).baseline, y3, 'the tag baseline is the text baseline');
+  // the tag's word is centred on the tag (ADR 0118 D4): the tag sits on the text line, so its ink middle is within a quarter pixel of the line's
+  assert.ok(Math.abs(nth(t3, 0).y + nth(t3, 0).h / 2 - (y3 - nth(t3, 0).size * INK_MID)) <= 0.5, 'the tag is centred on the ink of its text line');
   const svg = await render(withA([{tags: ['推測']}, {}, {tags: ['要確認']}]));
   assert.match(svg, />推測<\/text>/);
 });

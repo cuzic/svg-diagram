@@ -57,11 +57,19 @@ test('text outside a badge is outlined where it was (no shift)', () => {
   assert.doesNotMatch(o.svg, /<g transform="translate/);
 });
 
-test('a badge given its own baseline (box({step}) on its title\'s baseline) keeps it: only the across is centred', () => {
+test('a badge given its own baseline (box({step})): its circle follows the number, so the outline centres it both ways (ADR 0118 D6)', () => {
   const g = badgeSvg({cx: 101.3, cy: 45, shape: 'circle', r: 11, w: 22, label: '3', aria: '手順 3', size: 14, fill: '#1F5FA8', baseline: 51, snap: snap4, esc});
-  const o = outlineText(wrap(g), font, measure).svg;
+  const cy = Number(/<circle [^>]*cy="([\d.]+)"/.exec(g)?.[1]);
+  assert.equal(cy, 51 - 14 * 0.375);
+  const o = outlineText(wrap(g), font, measure).svg, ink = inkOf(o);
+  assert.ok(Math.abs(ink.cx - snap4(101.3)) < 0.02 && Math.abs(ink.cy - cy) < 0.02, `ink at ${ink.cx},${ink.cy}`);
   const shift = /<g transform="translate\((-?[\d.]+) (-?[\d.]+)\)">/.exec(o);
+  assert.ok(Math.abs(Number(shift?.[2] ?? 0)) <= 0.2, 'the number moves off the title\'s baseline by its own ink only');
+});
+
+test('a label whose y is not the badge\'s own (more than the quarter-pixel rounding off) keeps its baseline', () => {
+  const g = badgeSvg({cx: 101.3, cy: 45, shape: 'circle', r: 11, w: 22, label: '3', aria: '3', size: 14, fill: '#1F5FA8', snap: snap4, esc}).replace(/(<text [^>]*y=")[\d.]+"/, '$1' + '52"');
+  const shift = /<g transform="translate\((-?[\d.]+) (-?[\d.]+)\)">/.exec(outlineText(wrap(g), font, measure).svg);
   assert.ok(shift, 'the across is still centred');
   assert.equal(Number(shift[2]), 0, 'no shift down or up');
-  assert.ok(Math.abs(inkOf(o).cx - snap4(101.3)) < 0.02);
 });

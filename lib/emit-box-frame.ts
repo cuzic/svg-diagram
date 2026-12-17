@@ -1,3 +1,4 @@
+import {inkBaseline} from './badge.ts';
 import {PALETTE} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {EmphasisTone, Rect, Roles, Theme} from './types/core.ts';
@@ -35,7 +36,7 @@ export function renderStamp(band: Rect & {stamp?: string; stampW?: number; stamp
     const rows = band.stampLines.map((l, i) => `\n  <text x="${cx}" y="${y + 17 + i * pitch}" font-size="${roles.note}" text-anchor="middle" fill="${PALETTE.muted}">${emojiSpan(l)}</text>`).join('');
     return `\n  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${PALETTE.bg}" stroke="${PALETTE.border}" stroke-width="1"/>${rows}`;
   }
-  return `\n  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${PALETTE.bg}" stroke="${PALETTE.border}" stroke-width="1"/>\n  <text x="${cx}" y="${y + 17}" font-size="${roles.note}" text-anchor="middle" fill="${PALETTE.muted}">${emojiSpan(band.stamp)}</text>`;
+  return `\n  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${PALETTE.bg}" stroke="${PALETTE.border}" stroke-width="1"/>\n  <text x="${cx}" y="${inkBaseline(y + h / 2, roles.note)}" font-size="${roles.note}" text-anchor="middle" fill="${PALETTE.muted}">${emojiSpan(band.stamp)}</text>`;
 }
 
 export function tagGeometry({x, y, w, h}: Rect): Rect {

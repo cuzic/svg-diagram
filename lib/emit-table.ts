@@ -12,11 +12,11 @@ import {must} from './must.ts';
 
 /** A table cell's badge (ADR 0114): its word in a rounded box of its tone (the pill primitive for one line; a rounded box when it wraps). */
 function tableBadgeSvg(b: TableBadgeBox, top: number, day: Theme, tones: ToneEnv): string {
-  // x and width on the 4px grid; y only rounded, so the word keeps the baseline of the row's other cells
+  // x and width on the 4px grid; y a whole pixel, the box centred on the ink of the row's text line (tableBadgeRect)
   const c = tableBadgeColors(b.tone, day, tones), {x, y, w, h} = tableBadgeRect(b);
   const stroke = {stroke: c.stroke, sw: 2, ...(c.dashed ? {dash: '6,4'} : {})};
-  // the lines sit as a cell's text does: the first baseline a text size below the cell's top
-  if (b.lines.length === 1) return pillSvg({x, y, w, h, fill: c.fill, ...stroke, cx: x + w / 2, baseline: top + b.size, text: c.text, size: b.size, labelHtml: emojiSpan(must(b.lines[0]))});
+  // one line: the word centred on the box (pillSvg); wrapped lines sit as a cell's text does: the first baseline a text size below the cell's top
+  if (b.lines.length === 1) return pillSvg({x, y, w, h, fill: c.fill, ...stroke, cx: x + w / 2, text: c.text, size: b.size, labelHtml: emojiSpan(must(b.lines[0]))});
   const st = c.stroke ? ` stroke="${c.stroke}" stroke-width="2"${c.dashed ? ' stroke-dasharray="6,4"' : ''}` : '';
   return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${c.fill}"${st}/>\n  ${textLines(b.lines, {x: x + w / 2, top, size: b.size, weight: 700, anchor: 'middle', fill: c.text})}`;
 }

@@ -322,10 +322,10 @@ export interface PrimBadge {
   k: 'badge'; cx: number; cy: number; r: number; w: number; shape: 'circle' | 'square' | 'triangle';
   label: string; aria: string; size: number; fill: ColorKey;
 }
-/** A word in a rounded label (a wireframe chip), drawn as one pill (see badge.ts). `base` is the text baseline. */
+/** A word in a rounded label (a wireframe chip), drawn as one pill (see badge.ts), its word centred on it. */
 export interface PrimPill {
   k: 'pill'; x: number; y: number; w: number; h: number;
-  label: string; size: number; base: number; fill: ColorKey; stroke: ColorKey | null; text: ColorKey;
+  label: string; size: number; fill: ColorKey; stroke: ColorKey | null; text: ColorKey;
 }
 export type Prim = PrimRect | PrimCircle | PrimPath | PrimText | PrimBadge | PrimPill;
 /** Options of the rect / circle / path / line drawing helpers. `fill` / `stroke` default to null (none). */

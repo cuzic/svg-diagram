@@ -6,6 +6,7 @@ import type {Theme, ColorKey} from './types/core.ts';
 import type {LaidOutImage, ImageBand} from './types/image.ts';
 import {visibleAt} from './reveal-visibility.ts';
 import {MARK_STROKE, plateStyle} from './image.ts';
+import {inkBaseline} from './badge.ts';
 import {snap4, escapeAttr, emojiSpan} from './emit-common.ts';
 
 /** A pointer (tip at 0,0) in the shape of the usual arrow cursor. */
@@ -77,7 +78,7 @@ export function renderImage(b: LaidOutImage, day: Theme, tones: ToneEnv, stage?:
     const st = plateStyle(tones, p.tone), dim = p.dim || b.dim;
     const x = snap4(p.x), y = snap4(p.y), w = snap4(p.x + p.w) - x;
     out.push(`<rect x="${x}" y="${y}" width="${w}" height="${p.h}" rx="${p.h / 2}" fill="${dim ? PALETTE.bg : col(st.fill)}" stroke="${dim ? PALETTE.muted : col(st.stroke)}" stroke-width="2"/>`);
-    out.push(`<text x="${Math.round(x + w / 2)}" y="${Math.round(y + p.h / 2 + p.size * 0.36)}" text-anchor="middle" font-size="${p.size}" font-weight="700" fill="${dim ? PALETTE.muted : col(st.text)}">${emojiSpan(p.text)}</text>`);
+    out.push(`<text x="${Math.round(x + w / 2)}" y="${inkBaseline(y + p.h / 2, p.size)}" text-anchor="middle" font-size="${p.size}" font-weight="700" fill="${dim ? PALETTE.muted : col(st.text)}">${emojiSpan(p.text)}</text>`);
   }
   for (const c0 of b.clicks.filter(c => visibleAt(c, stage))) {
     const c = {...c0, x: snap4(c0.x), y: snap4(c0.y)}, ink = inkOf(c.tone, c.dim);

@@ -19,16 +19,16 @@ test('a state label keeps one distance from its snapped plate, wherever the plat
   assert.deepEqual([...new Set(pairs)], [16]);
 });
 
-test('pillSvg moves the baseline with the snapped rect when it is told the unsnapped y', () => {
-  const o = {x: 0, w: 40, h: 24, fill: '#fff', cx: 20, baseline: 17, text: '#000', size: 14, labelHtml: 'x'};
-  assert.match(pillSvg({...o, y: 4}), /y="17"/); // no rawY: as before
-  assert.match(pillSvg({...o, y: 4, rawY: 2}), /y="19"/); // the rect moved down 2: so does the text
-  assert.match(pillSvg({...o, y: 0, rawY: 2}), /y="15"/);
+test('pillSvg centres its word on the rect as drawn, by its ink (ADR 0118 D4)', () => {
+  const o = {x: 0, w: 40, h: 24, fill: '#fff', cx: 20, text: '#000', size: 14, labelHtml: 'x'};
+  assert.match(pillSvg({...o, y: 4}), /<text [^>]*y="21.25"/); // 4 + 12 + 14 * 0.375
+  assert.match(pillSvg({...o, y: 0}), /<text [^>]*y="17.25"/);
+  assert.match(pillSvg({...o, y: 0, h: 22, size: 15}), /<text [^>]*y="16.75"/); // 11 + 5.625, on the quarter-pixel grid
 });
 
 test('badgeSvg centres its number on the circle as drawn (snapped), not on the unsnapped centre', () => {
   const snap = (n: number) => Math.round(n / 4) * 4;
   const o = {shape: 'circle' as const, r: 11, w: 22, label: '1', aria: 'a', size: 14, fill: '#1d5fa8', snap, esc: (s: string) => s};
-  assert.match(badgeSvg({...o, cx: 40, cy: 157}), /<circle [^>]*cy="156"[^>]*\/>\s*<text [^>]*y="161"/); // 156 + 14 * 0.36, rounded
-  assert.match(badgeSvg({...o, cx: 40, cy: 154}), /<circle [^>]*cy="156"[^>]*\/>\s*<text [^>]*y="161"/);
+  assert.match(badgeSvg({...o, cx: 40, cy: 157}), /<circle [^>]*cy="156"[^>]*\/>\s*<text [^>]*y="161.25"/); // 156 + 14 * 0.375
+  assert.match(badgeSvg({...o, cx: 40, cy: 154}), /<circle [^>]*cy="156"[^>]*\/>\s*<text [^>]*y="161.25"/);
 });
