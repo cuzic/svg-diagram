@@ -36,11 +36,11 @@ MCP サーバーは core の `svg-diagram/spec/edge` で図を描き(文字は�
 | ブラウザ・文書への埋め込み(`build` の SVG) | `<text>` のまま(見る人のフォント) | `<tspan class="emoji">` | 制約なし |
 | デッキの配信(ADR 0056) | 輪郭 | `<text>`(liveEmoji) | 1 の許可リスト |
 | MCP ウィジェット(ChatGPT・Claude) | 輪郭 | `<text>`(liveEmoji) | 2 の許可リスト |
-| M365 Copilot | 同上(同じウィジェットを指す) | 同上 | **未確認**(下記) |
+| M365 Copilot | 同上(同じウィジェットを表示する) | 同上 | 2 の許可リスト(2026-12-17 に実物で確認。D6) |
 | PPTX(`pptx` / `pptx/edge`) | 図形はネイティブの文字。図として入れる絵は輪郭 | ネイティブはシステムの絵文字フォント、絵は `<text>` | `lib/pptx/svg-shapes.ts` が読める形だけネイティブにし、残りは絵(SVG + PNG の予備) |
 | PNG(resvg。`preview`・`site --png`) | 輪郭か、渡したフォント | `lib/emoji-color.ts` が COLR の層を `<path>`、CBDT/sbix を `<image>` に描き直す | 制約なし |
 
-### M365 Copilot について分かっていること(未確認として扱う)
+### M365 Copilot について分かっていたこと(U6 の前。結果は D6)
 宣言型エージェントの API プラグイン(`ai-plugin.json` v2.4、`RemoteMCPServer`)。ツールの定義はパッケージに固定され(`mcp_tool_description`)、Copilot は `tools/list` を読まない。だからツールの引数を変えるとパッケージの作り直しが要る。`render_diagram` などは `_meta.ui.resourceUri`(ウィジェット)を持つが、**Copilot が実際にウィジェットを表示するのか、画像・Adaptive Card・文字のどれで見せるのかは確かめられていない**。要素ごとに壊れる例も、Copilot 側の CSP・大きさ・時間の制限も分かっていない。試験はツールの呼び出しの手前で止まっている(古いパッケージでのトークン取得の失敗、管理者が公開したエージェントで関数が 0 個と読まれる。公開の報告と同じ症状)。サーバー側の CPU 時間の上限(`cpu_ms`)はどのクライアントにも効く。
 
 ## 決定
@@ -153,6 +153,12 @@ profile は `renderSpecEdge(spec, engine, {profile})` に渡し、次の段で�
 ### D6: M365 Copilot は、確かめるまで `mcp-widget` と同じに扱う
 Copilot も同じウィジェットを指す(`_meta.ui.resourceUri`)ので、今は何も分けない。profile の `m365-copilot`、ホストからの既定の選び分け、`target` 引数は作らない(「後で決めること」)。U6 で次のチェックリストを実物で確かめ、結果(どのクライアントで・いつ・何を見たか。画面写真は架空のデータの図で)をこの ADR に追記する。
 
+**U6 の結果(2026-12-17、実物の ChatGPT(Web)と M365 Copilot(Web、宣言型エージェント)、Windows の Edge で)**: Copilot は **ChatGPT と同じ MCP Apps のウィジェット**(「Diagram viewer」)で図を見せる。画像・Adaptive Card・文字ではない。だから `mcp-widget` の前提は Copilot にもそのまま当てはまり、`m365-copilot` の profile は作らない。
+- #46 の前: 絵文字のラベルの図は、両方で同じように壊れた(図が出ず、`content` の「The figure is fine (WxH).」だけ)。絵文字のない同じ図は、両方で出た。
+- #46 をデプロイした後: 同じ絵文字の図が、両方のウィジェットに出た。
+- ChatGPT は、デプロイ前に読んだウィジェットをしばらく使い続けた。ページの読み直し(または設定の「ツールを更新」)で、同じ URI の新しい中身に替わった。D5 のハッシュの URI はこれを待たずに済ませるためのもの。
+- 下のチェックリストの 1〜3 は確かめた。4(CSP・`DOMParser` の違い)と 5(大きさ・時間の上限)は、まだ確かめていない。
+
 `m365-copilot` のチェックリスト:
 1. ツールの呼び出しが届き、`host=copilot` のログが出る(関数 0 個・トークン取得の失敗が解けていること)
 2. 返答がウィジェットで表示されるか、画像・Adaptive Card・文字のどれで出るか
@@ -170,7 +176,7 @@ Copilot も同じウィジェットを指す(`_meta.ui.resourceUri`)ので、今
 | U1 | core | `lib/profiles/`: 型・`PATTERNS`・`PROFILES['mcp-widget']`(#46 のウィジェットと同じ中身)・`checkSvg`(D2 の床を含む)・共有コーパス。`svg-diagram/profiles` を公開。適合テスト(この段では変換なしなので、`auto` を除く組み合わせ)。`WIDGET_ELEMENTS` を消す。リリースして tgz を作る | core がウィジェットに合わない出力を足すと core のテストで落ちる |
 | U2 | plugin | U1 の tgz で同梱し直し(`chore/vendor-core`)、`widgetHtml` での注入(D4)、手書きの一覧を消す、ハッシュの URI(D5)、`_meta` の直前の検査と、呼び直しても直らない種類の返し方(D3)、D5 の plugin のテスト | 許可リストの情報源が 1 つになる |
 | U3 | core | 描画に profile を渡す(D3 の段 1〜4)。適合テストに `auto` を足す。U0 の plugin 側の `lightSideOf` を外す | 合わない表現を core が変換する |
-| U6 | 両方 | Copilot のチェックリスト(D6)を実物で確かめ、結果を追記する | Copilot の扱いが推定でなくなる |
+| U6 | 両方 | Copilot のチェックリスト(D6)を実物で確かめ、結果を追記する(1〜3 は 2026-12-17 に済み) | Copilot の扱いが推定でなくなる |
 
 **U1 と U2 は続けて出す**。U1 だけでは core の中で写しが 1 つ減って 1 つ増えるだけで、ウィジェットとのずれは U2 で初めて防げる。U2 まで出れば、#20・#42 の種類のずれは起きなくなる。(U4・U5・U7 は 1 巡目の版にあった段で、下の「後で決めること」に移した。番号は 1 巡目の記録と合わせるため詰めない。)
 
