@@ -14,7 +14,7 @@ export const RULE_IDS: ReadonlySet<string> = new Set([
   'isisnot-no-hypothesis-stands', 'isisnot-no-isnot', 'ladder-height-bound', 'layout-align-mixed', 'layout-edge-misalign', 'layout-figure-narrow',
   'layout-figure-offset', 'layout-gutter-uneven', 'layout-sibling-size', 'layout-unused-space', 'legend-incomplete', 'legend-missing',
   'legend-swatch-identical', 'one-story', 'quadrant-empty-cell', 'quadrant-item-moved', 'quadrant-size-floor', 'quadrant-tone-only',
-  'rowheader-tone-collides', 'semantic-table-warning', 'shrink-narrow-text', 'slide-canvas-overflow', 'slide-min-text', 'slot-overflow',
+  'ref-in-figure', 'rowheader-tone-collides', 'semantic-table-warning', 'shrink-narrow-text', 'slide-canvas-overflow', 'slide-min-text', 'slot-overflow',
   'source-wraps', 'stat-fit-shrunk', 'stat-no-source', 'stat-tone-unused', 'steps-icon-dropped', 'swimlane-hand-offs', 'swimlane-lane-order',
   'swimlane-lanes', 'swimlane-shared-end', 'table-share-not-100', 'table-sum-mismatch', 'term-avoid', 'term-variant', 'text-mid-word-break',
   'text-narrow-wrap', 'text-stock-phrase', 'title-duplicated', 'toc-chain-only', 'toc-cycle-undeclared', 'toc-injection-to-obstacle',
