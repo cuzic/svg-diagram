@@ -1,9 +1,10 @@
 // node --test test/   — term spelling variants, glossary terms and table sums.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {termVariants, termFindings, textsOf} from '../lib/term-rules.ts';
+import {locatedTexts, termVariants, termFindings, textsOf} from '../lib/term-rules.ts';
 import {parseNum, tableNumberFindings} from '../lib/table-number-rules.ts';
 import {box, table} from '../lib/dsl.ts';
+import {SourceRef, withSource} from '../lib/source-ref.ts';
 
 test('parseNum: units, commas, signs; not a number', () => {
   assert.deepEqual(parseNum('1,200円'), {value: 1200, decimals: 0, unit: '円'});
@@ -22,6 +23,12 @@ test('termVariants: a trailing long vowel mark or a letter-case class differs; T
 test('textsOf reads labels and table cells, not ids', () => {
   const t = textsOf([box({id: 'secret-id', title: 'A', body: 'b'}), table([{label: '項目'}], [['x'], [{text: 'y'}]])]);
   assert.deepEqual(t.sort(), ['A', 'b', 'x', 'y', '項目'].sort());
+});
+
+test('locatedTexts carries the nearest source of each visible text field', () => {
+  const loc = new SourceRef();
+  const band = withSource(box({title: 'TBD', id: 'XXX'}), loc);
+  assert.deepEqual(locatedTexts([band]), [{text: 'TBD', loc}]);
 });
 
 test('termFindings: glossary terms to avoid, and variants the glossary already settles are not reported twice', () => {
