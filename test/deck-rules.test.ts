@@ -236,9 +236,9 @@ test('deckAcceptFor keeps a valid figure valid: the deck\'s ids are added only w
   const ids = (p: string, n: number) => Object.fromEntries(Array.from({length: n}, (_, i) => [`${p}${i}`, 'r']));
   const figure = {version: 1, title: 'f', accept: ids('own-', 60), parts: [{type: 'steps', items: [{title: 'a'}, {title: 'b'}]}]};
   const got = deckAcceptFor({accept: ids('deck-x', 30), slides: [{title: 't', figure}]} as unknown as DeckSpec);
-  const accept = (got.slides[0]?.figure as {accept: Record<string, string>}).accept;
+  const accept = (got.slides[0]!.figure as {accept: Record<string, string>}).accept;
   assert.equal(Object.keys(accept).length, 60);
   assert.ok(Object.keys(accept).every(k => k.startsWith('own-')));
-  assert.equal(Object.keys((deckAcceptFor({accept: ids('deck-x', 30), slides: [{title: 't', figure: {...figure, accept: ids('own-', 40)}}]} as unknown as DeckSpec).slides[0]?.figure as {accept: object}).accept).length, 60);
+  assert.equal(Object.keys((deckAcceptFor({accept: ids('deck-x', 30), slides: [{title: 't', figure: {...figure, accept: ids('own-', 40)}}]} as unknown as DeckSpec).slides[0]!.figure as {accept: object}).accept).length, 60);
   assert.ok(!validateSpec({...figure, accept}).some(i => i.path === 'accept'), 'still within the limit');
 });
