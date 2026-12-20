@@ -1,6 +1,6 @@
 # ADR 0122: Claude のスライド(Slides)への書き出し
 
-- 状態: 提案(Opus レビュー round 4 を反映)
+- 状態: 提案(Opus レビュー round 5 を反映)
 - 日付: 2026-12-20
 - 基点: `origin/main`
 - 関連: ADR 0027(PowerPoint への書き出し), ADR 0055(PPTX のデッキ), ADR 0057(スライドの大きさの canvas), ADR 0085(デッキの図の文字の大きさ)
@@ -52,7 +52,7 @@ ADR 0027 は、帯ごとに「図形・線・表・画像」を決める表と�
 - 読むのは、このリポジトリが書く部分集合だけにする: `p:sp`(`prstGeom` の rect / roundRect / ellipse と `custGeom`)、`p:cxnSp`(straightConnector1・bentConnector2〜5)、`p:grpSp`、`p:pic`(`asvg:svgBlip`)、`a:tbl`。
 - 読み戻しで保つ属性: 段落ごとの揃え、右タブ(PERT の ES と EF の行)、文字の領域の内側の余白(`lIns` など)、行送り(`spcPts`)、段落の前の間隔、`marL`、run ごとの大きさ・太さ・色・等幅、塗りと線の色・透明度(alpha)・太さ・破線、表の結合(`hMerge`・`gridSpan`)とセルごとの塗り・文字色・罫線、暗い表示の背景(`p:bg`)。保てない属性に出会ったら、その帯を D5 にする。
 - **読めない要素が 1 つでもあれば、その帯を画像(D5)にする**(黙って落とさない)。テストで、全 examples の要素がすべて読まれることを確かめる(読めずに画像にした数を 0 に保つ)。
-- DrawingML には、部品がどの帯から来たかが書かれていない。そこで、読み戻しの前に次の 2 つを記録する: (1) 帯の種類。`planSlideWith` に渡す `bandXml` を包み(`lib/pptx/selective.ts` と同じやり方)、帯ごとに出た部品の id の範囲と帯の種類を残す。(2) 注釈の線。`freeformXml` が `c.annot` のある線に、それとわかる名前(`annot-…`)を付ける。
+- DrawingML には、部品がどの帯から来たかが書かれていない。そこで、読み戻しの前に次の 2 つを記録する: (1) 帯の種類。`planSlideWith` に渡す `bandXml` を包み(`lib/pptx/selective.ts` と同じやり方)、帯ごとに出た部品の id の範囲と帯の種類を残す。(2) 注釈の線。帯の後ろに `ld.connects` の順で 1 本ずつ書かれるので、その順に `c.annot` を引く(名前は変えない。変えると PPTX の golden が変わる)。
 - 線の経路は、ADR 0027 のスパイクで確かめた評価器(`lib/pptx/geom.ts`)で、プリセット・回転・反転・`adj` から折れ点の列に戻す。
 
 却下した案:
@@ -65,7 +65,7 @@ ADR 0027 は、帯ごとに「図形・線・表・画像」を決める表と�
 
 線は 2 つの形で来る: コネクタ(`p:cxnSp`)と、custGeom で描いた線(`p:sp` で塗りがないもの)。線の頭は、どちらも線自身の `a:ln` から取る(`a:headEnd` が始点側、`a:tailEnd` が終点側)。
 
-custGeom の線を `<x-connector>` にするかは、まず**帯で**決める(D1 で記録した帯の種類による)。`<x-connector>` の候補になるのは、次の一覧の帯の線と、帯をつなぐ線(`connects`)のうち注釈でないものだけ: box・banner・caption・row・grid・group・swimlane・sequence・bpmn・classes・states・tree・cause・fta・bowtie・gantt・flow の図形(chevron など)・legend。**一覧にない帯の線**(chart・bars・plane・dots・curve の系列や目盛り、timeline の括弧、cloud の対立のジグザグ、journey-map の感情の線、screens の線など)と、**注釈の線**(`annot` の bracket・callout)は、形によらず `<svg>` のパス(1 つの絵)にする。1 本ずつの線として編集するものではないため。一覧に帯を足すのは、その帯の線を S1 の画面で確かめてから。一覧の帯では、**部分路が 1 つで、直線の区間だけで、区間が 5 つ以下で、輪郭が開いている**ものを `<x-connector>` にし、当たらないもの(曲線の区間、複数の部分路、6 区間以上)は `<svg>` にする。
+線を `<x-connector>` にするかは、**形(`p:cxnSp` か custGeom か)によらず**、まず**どこから来たか**で決める(D1 で記録した帯の種類と注釈の印による。PPTX はグラフの目盛りの直線なども `p:cxnSp` で書くので、形では決められない)。`<x-connector>` の候補になるのは、次の一覧の帯の線と、帯をつなぐ線(`connects`)のうち注釈でないものだけ: box・banner・caption・row・grid・group・swimlane・sequence・bpmn・classes・states・tree・cause・fta・bowtie・gantt・chevron・funnel・cycle・venn・concentric・emblem・valueChain・legend。**一覧にない帯の線**(chart・bars・plane・dots・curve の系列や目盛り、timeline の括弧、cloud の対立のジグザグ、journey-map の感情の線、screens の線など)と、**注釈の線**(`annot` の bracket・callout)は、形によらず `<svg>` のパス(1 つの絵)にする。1 本ずつの線として編集するものではないため。一覧に帯を足すのは、その帯の線を S1 の画面で確かめてから。一覧の帯の `p:cxnSp` はすべて `<x-connector>` にし、custGeom の線は、**部分路が 1 つで、直線の区間だけで、区間が 5 つ以下で、輪郭が開いている**ものを `<x-connector>` にし、当たらないもの(曲線の区間、複数の部分路、6 区間以上)は `<svg>` にする。
 
 `<x-connector>` にする線は、折れ点の列にして次のように写す。**斜めの区間を 1 つでも含む線**は、`hv` / `vh` / `elbow` を使わず、区間ごとの `route="straight"` をつなぐ(`hv` などは直角に描き直してしまう)。区間をつなぐときは、区間の数によらず、始点の頭は最初の区間の始点に、終点の頭は最後の区間の終点に付け、ほかの端は `none` にする。
 
