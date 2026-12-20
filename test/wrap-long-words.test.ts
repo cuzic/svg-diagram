@@ -52,3 +52,9 @@ test('the mid-word rule: a line that is one overlong word is not reported; one l
   assert.deepEqual(midWordBreaks(wrap('Supercalifragilistic', 80), 'Supercalifragilistic'), []);
   assert.equal(midWordBreaks(wrap('abcdefgh）', 80), 'abcdefgh）').length, 1);
 });
+
+test('review round 1: no line starts with white space and a mark; a line of brackets only keeps them; a vertical run of marks moves on', () => {
+  assert.deepEqual(wrap('（ 任意 ）。', 60), ['（ 任', '意 ）。']);
+  assert.deepEqual(wrap('（（（（（（あ', 30), ['（（（', '（（（', 'あ']);
+  assert.equal(midWordBreaks(wrap('abcdefghi jk', 80), 'abcdefghi jk').length, 0, 'a word broken before a space is not a mid-word warning');
+});

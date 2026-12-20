@@ -1,7 +1,7 @@
 import {splitAtoms, textWidth} from './atoms.ts';
 import {EMPHASIS_TONES, isColourTone, ownsFillText} from './tokens.ts';
 import {resolveFocus, sequenceTones} from './focus.ts';
-import {longestUnitWidth, wrapText} from './wrap.ts';
+import {wrapText} from './wrap.ts';
 import type {Focus, Rect, Roles, WidthOf, WrapMode} from './types/core.ts';
 import {must} from './must.ts';
 import type {FlowShapeBand, FlowText, FlowTextTone, LaidOutFlowShape} from './flow-types.ts';
@@ -71,11 +71,11 @@ export type AnchorFn = (id: string | undefined, r: Rect, part?: string) => void;
 export class Texts {
   private out: LaidOutFlowShape; readonly widthOf: WidthOf; private roles: Roles; private mode: WrapMode;
   constructor(out: LaidOutFlowShape, widthOf: WidthOf, roles: Roles, mode: WrapMode) { this.out = out; this.widthOf = widthOf; this.roles = roles; this.mode = mode; }
-  /** `word`: the widest unit the text has (a word wider than `maxW` comes back broken into lines, ADR 0120 D1; this says that it was). */
+  /** `word`: the widest word (atom) the text has: wider than `maxW`, it comes back broken into lines (ADR 0120 D1), and this says that it was. */
   wrap(text: string, maxW: number, weight: 400 | 700 = 700, size = this.roles.note): {text: string; lines: string[]; h: number; w: number; word: number; size: number; weight: 400 | 700} {
     const atomWidth = (a: string) => this.widthOf(a, size, weight, 'sans');
     const lines = wrapText(text, {maxWidth: Math.max(24, maxW), atomWidth, mode: this.mode});
-    return {text, lines, h: lines.length * size * LINE, w: Math.max(...lines.map(l => textWidth(this.widthOf, l, size, weight))), word: longestUnitWidth(splitAtoms(text), atomWidth, this.mode), size, weight};
+    return {text, lines, h: lines.length * size * LINE, w: Math.max(...lines.map(l => textWidth(this.widthOf, l, size, weight))), word: Math.max(0, ...splitAtoms(text).map(atomWidth)), size, weight};
   }
   width(text: string, weight: 400 | 700 = 700, size = this.roles.note): number { return textWidth(this.widthOf, text, size, weight); }
   /** The height of one line of note text. */

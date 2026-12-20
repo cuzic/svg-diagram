@@ -50,7 +50,7 @@ test('kinsoku hold in the corners: no column starts with a closing mark or ends 
   assert.deepEqual(cols('あ「ABC」'), ['あ', '「ABC」'], 'the bracket goes with its word, the closing one hangs');
   assert.deepEqual(cols('あいう。。'), ['あい', 'う。。'], 'the second stop takes the first one and the cell before it along');
   assert.deepEqual(cols('あいう。」'), ['あい', 'う。」']);
-  assert.deepEqual(cols('あい」」」'), ['あい', '」」」'], 'a run of marks takes two cells along, the rest stays together');
+  assert.deepEqual(cols('あい」」」'), ['あ', 'い」」」'], 'a run of marks goes on with the cell before it, as the horizontal wrap does (ADR 0120 D2); a run longer than the column hangs');
   assert.deepEqual(cols('「「「「あ'), ['「「「', '「あ'], 'brackets only: nothing to carry them with');
   assert.deepEqual(cols('あいうー'), ['あい', 'うー'], 'a long vowel takes the cell before it along');
   assert.deepEqual(cols('あいうえーー'), ['あいう', 'えーー']);

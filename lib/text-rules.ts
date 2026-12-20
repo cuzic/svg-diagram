@@ -45,7 +45,7 @@ export function midWordBreaks(lines: readonly string[], text?: string): MidWordB
     if (spaced) continue;
     // a word wider than the line, broken where it had to be (ADR 0120 D1: such a word starts its own line); but one letter sent on
     // with a mark that may not start a line ('abcdefg' / 'h）', D2) is a column too narrow, and is reported
-    if (matched && /^[A-Za-z0-9]+$/.test(left) && !/^[A-Za-z0-9](?![A-Za-z0-9])/.test(right)) continue;
+    if (matched && /^[A-Za-z0-9]+$/.test(left) && !/^[A-Za-z0-9][、。，．・：；！？」』）〕】〉》,.:;!?)\]]/.test(right)) continue;
     const a = left.slice(-1), b = right.slice(0, 1);
     const word = matched ? sameWord(a, b) : KATAKANA.test(a) && KATAKANA.test(b);
     if (word) out.push({before: left.slice(-4), after: right.slice(0, 4), word: wordAround(left, right)});

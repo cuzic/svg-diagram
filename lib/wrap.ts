@@ -150,7 +150,7 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
   function pushOut(): {carry: A[]; at: number[]} | null {
     while (starts.length && isWhitespace(must(cur[must(starts.at(-1))]).text)) cur.length = must(starts.pop());
     let b = starts.length - 1;
-    while (b > 0 && CANNOT_START_LINE.has(must(cur[must(starts[b])]).text)) b--;
+    while (b > 0 && (CANNOT_START_LINE.has(must(cur[must(starts[b])]).text) || isWhitespace(must(cur[must(starts[b])]).text))) b--; // (not a line that starts with white space)
     // opening brackets before it go too, over any white space between (not the line's first unit: the line would be empty)
     for (let c = b; c > 1;) {
       const t = must(cur[must(starts[c - 1])]).text;
@@ -158,26 +158,26 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
       else if (CANNOT_END_LINE.has(t)) b = c = c - 1;
       else break;
     }
-    if (b > 0) {
-      const from = must(starts[b]);
-      return {carry: cur.splice(from), at: starts.splice(b).map(s => s - from)};
-    }
-    // the line is one unit (and the marks after it): its last atom goes, or, for a unit of one atom, the atom's last piece
-    const end = starts[1] ?? cur.length, rest = starts.slice(1);
-    if (end >= 2) { const from = end - 1; starts = [0]; return {carry: cur.splice(from), at: [0, ...rest.map(s => s - from)]}; }
-    const only = cur[0];
+    // the line keeps what stands before unit b, unless that is only opening brackets and white space (a bracket would end the line)
+    const from = must(starts[b]);
+    if (b > 0 && !cur.slice(0, from).every(a => CANNOT_END_LINE.has(a.text) || isWhitespace(a.text))) return {carry: cur.splice(from), at: starts.splice(b).map(s => s - from)};
+    // else unit b (with the marks after it) is the line: its last atom goes, or, for a unit of one atom, the atom's last piece
+    const end = starts[b + 1] ?? cur.length, rest = starts.slice(b + 1);
+    if (end - from >= 2) { const at = end - 1; starts = starts.slice(0, b + 1); return {carry: cur.splice(at), at: [0, ...rest.map(s => s - at)]}; }
+    const only = cur[from];
     if (!only || !breakLong) return null;
     const gs = graphemes(only.text);
     if (gs.length < 2) return null;
     let k = gs.length - 1;
     for (let x = gs.length - 1; x >= 1; x--) if (BREAK_AFTER.has(must(gs[x - 1]))) { k = x; break; }
-    cur[0] = {...only, text: gs.slice(0, k).join('')};
-    starts = [0];
-    return {carry: [{...only, text: gs.slice(k).join(''), glue: false}, ...cur.splice(1)], at: [0, ...rest]};
+    cur[from] = {...only, text: gs.slice(0, k).join('')};
+    starts = starts.slice(0, b + 1);
+    return {carry: [{...only, text: gs.slice(k).join(''), glue: false}, ...cur.splice(from + 1)], at: [0, ...rest.map(s => s - from)]};
   }
   /** Opening brackets at the end of the line go to the next line with what follows them. */
   function bracketsOut(): {carry: A[]; at: number[]} {
     while (starts.length > 1 && isWhitespace(must(cur[must(starts.at(-1))]).text)) cur.length = must(starts.pop());
+    if (cur.every(a => CANNOT_END_LINE.has(a.text))) return {carry: [], at: []}; // a line of brackets only: nothing to carry them with
     let b = starts.length;
     while (b > 1 && CANNOT_END_LINE.has(must(cur[must(starts[b - 1])]).text)) b--;
     const from = starts[b];

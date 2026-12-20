@@ -220,3 +220,8 @@ test("'auto': an explicit newline is not an extra line, and a trailing newline i
 test("'auto' with loopBack throws", () => {
   assert.throws(() => chevronBand(steps(4), {rows: 'auto', loopBack: {from: 3, to: 1}}), /loopBack/);
 });
+
+test('a long kanji label is wrapped per character, not taken for a word wider than the chevron (ADR 0120 D1, review round 1 M2)', async () => {
+  const st: FlowStep[] = [{id: 'a', label: '情報処理推進機構申請手続審査'}, {id: 'b', label: '確認'}];
+  for (const o of [{perRow: 2}, {rows: 1}] as ChevronOpts[]) assert.ok((await svgOf(chevron(st, o))).includes('<svg'));
+});

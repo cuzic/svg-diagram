@@ -39,7 +39,7 @@ export function cloudTexts(band: CloudBand, roles: Roles): [string, number, numb
   return out;
 }
 
-/** A box text wrapped to the column `maxW` itself: no widening for the longest unit, a word that does not fit breaks per grapheme. A line may still run one character past the edge (kinsoku, an opening bracket pulled down), as everywhere. The width of a line is what the wrapper packed (a piece of a cut word was never measured as such, a whole word keeps its shaped width). */
+/** A box text wrapped to the column `maxW` itself: no widening for the longest unit, a word that does not fit breaks per grapheme. A line runs past the edge only when a closing mark has nothing to go with it (a line of one character, ADR 0120 D2). The width of a line is what the wrapper packed (a piece of a cut word was never measured as such, a whole word keeps its shaped width). */
 export function measureHardWidth(text: string, maxW: number, widthOf: WidthOf, roles: Roles, mode: WrapMode): ReturnType<typeof measureNode> {
   const inner = maxW - 2 * PAD_X, atomWidth = (a: string): number => widthOf(a, roles.body, 700, 'sans');
   const atoms = breakOverlongAtoms(splitAtoms(text), atomWidth, inner);
