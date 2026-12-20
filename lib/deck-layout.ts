@@ -1,7 +1,8 @@
 // Where everything goes on a 16:9 deck slide (ADR 0055, ADR 0056 D2): the heading and lead from the top, the source and callouts from the
 // bottom, the figure scaled into what is left; a cover centred (ADR 0066). One calculation for the PowerPoint writer (lib/pptx/deck.ts) and the slide SVG
 // (lib/present/slide-svg.ts), so a slide shown by `serve` and the same slide in the .pptx sit the same. Pure: the widths come in as a function.
-import {wrapBalanced, wrapText} from './wrap.ts';
+import {longestUnitWidth, wrapBalanced, wrapText} from './wrap.ts';
+import {splitAtoms} from './atoms.ts';
 
 /** The slide, in px at 96 dpi: 13.333 × 7.5 in, PowerPoint's 16:9. */
 export const SLIDE_W = 1280, SLIDE_H = 720;
@@ -91,7 +92,10 @@ function wrapped(text: string, size: number, width: number, w: TextWidth, bold: 
 
 /** A title wrapped to `width` px with its lines alike in length (no stub on the last line); `\n` forces a break. */
 function wrappedTitle(text: string, size: number, width: number, w: TextWidth, bold: boolean): string[] {
-  return wrapBalanced(text, {maxWidth: width, atomWidth: a => w(a, size, bold), mode: 'phrase'});
+  const atomWidth = (a: string) => w(a, size, bold);
+  // between bunsetsu (not 咲き終わっ／ている) when every bunsetsu fits a line; else as before (a long run of kana is one bunsetsu)
+  const fits = text.split('\n').every(p => longestUnitWidth(splitAtoms(p), atomWidth, 'bunsetsu') <= width);
+  return wrapBalanced(text, {maxWidth: width, atomWidth, mode: fits ? 'bunsetsu' : 'phrase'});
 }
 
 /** A callout's text split into lines, each line's runs: the label's characters plain, the rest bold. */
