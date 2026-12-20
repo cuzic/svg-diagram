@@ -503,3 +503,10 @@ test('placeElbowLabel: a 3-point elbow rides the longer leg', async () => {
   // a nearly straight L keeps the labelAt spot on the diagonal (it lies on the line)
   assert.deepEqual(placeElbowLabel(true, [{x: 0, y: 0}, {x: 0, y: 98}, {x: 4, y: 98}], 20, far, 0.4), {labelX: 2, labelY: 44});
 });
+
+test('placeElbowLabel: a chip of a large text is tested at the height labelRects draws it', async () => {
+  const {placeElbowLabel} = await import('../lib/connect-geometry.ts');
+  const L = [{x: 100, y: 140}, {x: 100, y: 160}, {x: 200, y: 160}], ends = {from: {x: 50, y: 80, w: 100, h: 60}, to: {x: 1000, y: 1000, w: 10, h: 10}};
+  assert.deepEqual(placeElbowLabel(true, L, 20, ends, 0.5, 14), {labelX: 150, labelY: 165}); // a 24px pill clears the from box (bottom 140)
+  assert.deepEqual(placeElbowLabel(true, L, 20, ends, 0.5, 32), {labelX: 168, labelY: 165}); // a 46px pill (137..183) would cut it: moved right past it
+});

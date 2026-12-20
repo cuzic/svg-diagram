@@ -376,7 +376,10 @@ if (noticeFindings.length) {
   console.log('');
 }
 
-if (totalError === 0) {
+if (totalError === 0 && strict && totalAdvisory) {
+  // --strict fails on advisories too: the line says so, not "✓" over a failing exit code
+  console.log(`✗ --strict: ${totalAdvisory} advisory finding(s), 0 error(s) (--strict fails on advisories too) — see above`);
+} else if (totalError === 0) {
   console.log(`✓ 0 error(s)${totalAdvisory ? ` (${totalAdvisory} advisory finding(s), see above)` : ''}`);
 } else {
   console.log(`✗ ${totalError} error(s)${totalAdvisory ? ` + ${totalAdvisory} advisory finding(s)` : ''} — see above`);
