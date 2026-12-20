@@ -27,7 +27,7 @@ export function canAutoElbow(c: LaidOutConnect, rects: CheckRect[]): boolean {
   if (c.annot || c.under !== undefined || c.fan || c.plumb || c.via) return false;
   const cells = endCells(c, rects);
   if (!cells || !across(c, ...cells)) return false;
-  return c.pathSegments.some(seg => rects.some(r => r.title === true && connectSegmentHits(c, seg, r) !== null));
+  return c.pathSegments.some((_, i) => rects.some(r => r.title === true && connectSegmentHits(c, i, r) !== null));
 }
 
 /**
@@ -58,8 +58,8 @@ export function gapBend(c: LaidOutConnect, rects: CheckRect[], frames: readonly 
   return bend > 0 && bend < 1 ? bend : undefined;
 }
 
-function clearOf(c: LaidOutConnect, segs: readonly Rect[], rects: CheckRect[]): boolean {
-  return !rects.some(r => segs.some(seg => connectSegmentHits(c, seg, r) !== null));
+function clearOf(c: LaidOutConnect, rects: CheckRect[]): boolean {
+  return !rects.some(r => c.pathSegments.some((_, i) => connectSegmentHits(c, i, r) !== null));
 }
 
 /** The label width back out of a laid-out label box (labelRects() is exactly invertible). */
@@ -84,16 +84,16 @@ function relabelled(c: LaidOutConnect, points: Point[], roles: Roles, ends: {fro
 /** An elbow candidate over c's own endpoints: its legs, or null when any leg hits an obstacle. */
 function tryBend(c: LaidOutConnect, bend: Bend, rects: CheckRect[], roles: Roles, ends: {from: Rect; to: Rect}, mark: boolean): LaidOutConnect | null {
   const points = elbowPoints(bend, c.bendOffset, c.from, c.to, sideOf(c.fromLabel));
-  const segments = pathSegments(points);
-  if (!clearOf(c, segments, rects)) return null;
-  return {...c, route: 'elbow', bend, points, pathSegments: segments, ...relabelled(c, points, roles, ends), ...(mark ? {autoRoute: 'elbow' as const} : {})};
+  const elbow: LaidOutConnect = {...c, route: 'elbow', bend, points, pathSegments: pathSegments(points)};
+  if (!clearOf(elbow, rects)) return null;
+  return {...elbow, ...relabelled(c, points, roles, ends), ...(mark ? {autoRoute: 'elbow' as const} : {})};
 }
 
 /** R2: a bend: 'auto' whose path crosses a title is re-picked among the same 5 bends in the same order, now avoiding titles too. Written route/bend stay as the author set them (no autoRoute mark: auto means any bend). This also covers DSL-made autos (swimlane() flows default to bend: 'auto'): only erroring figures change either way. */
 function repickAuto(c: LaidOutConnect, rects: CheckRect[], roles: Roles, ends: {from: Rect; to: Rect}): LaidOutConnect | null {
   if (!(c.route === 'elbow' && c.bend === 'auto')) return null;
   if (c.fan || c.plumb || c.via) return null;
-  if (!c.pathSegments.some(seg => rects.some(r => r.title === true && connectSegmentHits(c, seg, r) !== null))) return null;
+  if (!c.pathSegments.some((_, i) => rects.some(r => r.title === true && connectSegmentHits(c, i, r) !== null))) return null;
   for (const bend of ['end', 'start', 0.5, 0.25, 0.75] as const) {
     const switched = tryBend(c, bend, rects, roles, ends, false);
     if (switched) return switched;

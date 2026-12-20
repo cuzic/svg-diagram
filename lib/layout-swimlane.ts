@@ -152,7 +152,7 @@ export function layoutSwimlane(band: SwimlaneTimedBand, ctx: LayoutCtx, padX: nu
     rowBottoms.set(`${st.lane}|${st.row ?? 0}`, rowTop + ln.maxStep); // where the ways back under this row start
     if ('mark' in st) { placeMark(st, rowTop, ln.maxStep); continue; }
     st.y = snapGrid(rowTop + (ln.maxStep - st.h) / 2);
-    if (st.id) ctx.anchors.set(qualify(scopeOf(band), st.id), {x: st.x, y: st.y, w: st.w, h: st.h}); // placeBoxLike already claimed (and checked) the id; this moves it to the lane row
+    if (st.id) ctx.setBox(qualify(scopeOf(band), st.id), st, st.h); // placeBoxLike already claimed (and checked) the id; this moves it (and a frameless node's bottom) to the lane row
     if (st.tagBox) st.tagBox.y = st.y - st.tagBox.h / 2;
     ctx.laidOut.push(st);
   }
