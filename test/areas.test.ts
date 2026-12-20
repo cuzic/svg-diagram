@@ -353,3 +353,11 @@ test('areas(): an areas() among the parts over a picture is not widened (the pic
   assert.equal(boxOf(laidOut, 'b').y - (boxOf(laidOut, 'a').y + boxOf(laidOut, 'a').h), 8, 'the declared row gap');
   assert.ok(verdict.problems.some(p => p.includes('overlaps its own end')), verdict.problems.join('\n'));
 });
+
+test('PowerPoint: a caption in an areas() cell gets no frame — its frameless wrapper is an invisible anchor, as in the SVG', async () => {
+  const r = await render(areas('a b', {a: caption('見出し', {bold: true, tone: 'text'}), b: box({title: 'B'})}));
+  const xml = planSlide(r, fontsOf()).xml;
+  const f = /<p:sp><p:nvSpPr><p:cNvPr id="\d+" name="frame \[a\]"\/>[\s\S]*?<\/p:sp>/.exec(xml)?.[0] ?? '';
+  assert.ok(f, 'the cell keeps a shape connectors glue to');
+  assert.match(f, /<a:noFill\/><a:ln><a:noFill\/><\/a:ln>/, 'no fill and no outline');
+});

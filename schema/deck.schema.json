@@ -466,6 +466,27 @@
       "type": "boolean",
       "description": "Whether each slide but a cover shows its page number at its bottom right (the page that {ref:…} and the table of items name). Default: true in a deck with a {ref:…} or a table of items (\"map\": {\"items\": …}), else false."
     },
+    "accept": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "Why the finding is fine here.",
+        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+      },
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+      },
+      "maxProperties": 30,
+      "description": "Findings you keep on purpose, for the whole deck: a rule id and why. A deck rule (deck-…) is accepted here; any other id is handed to every figure (a figure's own accept wins). The finding stays, as information with your reason."
+    },
     "slides": {
       "type": "array",
       "items": {
@@ -955,6 +976,27 @@
             false
           ],
           "description": "'auto' lists the notation used; false shows no legend."
+        },
+        "accept": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Why the finding is fine here.",
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+          },
+          "maxProperties": 60,
+          "description": "Findings kept on purpose: rule id → why. They stay, as information with the reason."
         },
         "parts": {
           "$ref": "spec.schema.json#/definitions/parts"

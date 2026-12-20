@@ -2,6 +2,7 @@
 // Worker ("svg-diagram/pptx/deck/edge", ADR 0055). Each figure is drawn as renderPptxEdge draws one (native shapes, pictures with a PNG
 // fallback) and scaled onto its slide with the heading, lead, callouts, source and notes (lib/pptx/deck.ts).
 import {prepareDeck} from './deck-prepare.ts';
+import {deckAcceptFor, deckFindings, deckOutline, type DeckFinding} from './deck-rules.ts';
 import {capped} from './spec-validation.ts';
 import type {SpecIssue} from './spec-kit.ts';
 import {autoColumns, cellPaths, columnFallbackWarning, columnFigurePath, columnSpec, figurePath, figureProblemMessages, fitOf, sharedColumns, withAreaColumns, withCalloutObjects, type DeckSpec} from './deck-spec-core.ts';
@@ -32,9 +33,13 @@ export interface DeckEdgeResult {
   /** The file is made, but a slide may be hard to read (a figure scaled until its text is small). */
   warnings: SpecIssue[];
   slides: DeckSlideResult[];
+  /** ADR 0095 C5: what the deck as a whole says to fix, by rule (accepted ones as info, with the reason). Empty without a file. */
+  findings: DeckFinding[];
+  /** ADR 0095 D1: the slides' titles in order, the cover left out: read them alone to see whether they make the argument. */
+  outline: string[];
 }
 
-const noneAt = (issues: SpecIssue[]): DeckEdgeResult => ({pptx: null, issues: capped(issues), warnings: [], slides: []});
+const noneAt = (issues: SpecIssue[]): DeckEdgeResult => ({pptx: null, issues: capped(issues), warnings: [], slides: [], findings: [], outline: []});
 
 /**
  * The deck as a .pptx. A bad deck, a figure that cannot be laid out or a slide with no room for its figure comes back as issues; a failure of
@@ -51,7 +56,8 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
   const invalid = services.validate(input);
   if (invalid.length) return noneAt(invalid);
   // ADR 0096 D1: a slide's areas drawn as columns that know their places; their messages placed back on the cells
-  const written = withCalloutObjects(input) as DeckSpec, deck = withAreaColumns(prepareDeck(written)), paths = cellPaths(written), engine = guardedEngine(givenEngine), fonts = fontsOf(opts.font);
+  // ADR 0095 C6: the deck's accept handed to its figures, the ones prepareDeck makes (maps) too; the caller checks each figure with renderSpecEdge first: hand it deckAcceptFor's too
+  const written = withCalloutObjects(input) as DeckSpec, prepared = deckAcceptFor(prepareDeck(written)), deck = withAreaColumns(prepared), paths = cellPaths(written), engine = guardedEngine(givenEngine), fonts = fontsOf(opts.font);
   const none = (found: SpecIssue[]): DeckEdgeResult => noneAt(found.map(paths.issue));
   const issues: SpecIssue[] = [];
   /** A figure planned as PowerPoint shapes: slide i's own, or its column j's (ADR 0058). */
@@ -168,5 +174,5 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
     pngs.push(list);
   }
   const pptx = await zipPackage(deckEntries(planned, pngs, deck.title));
-  return {pptx, issues: [], warnings: capped(warnings.map(paths.issue)), slides: planned.map((p, i) => ({scale: p.scale, minTextPt: p.minTextPt, native: (figures[i]?.native ?? 0) + (columnFigures[i] ?? []).reduce((n, f) => n + (f?.native ?? 0), 0), pictures: p.pictures.length, columns: (p.columns ?? []).map(c => ({scale: c.scale, minTextPt: c.minTextPt}))}))};
+  return {pptx, issues: [], warnings: capped(warnings.map(paths.issue)), findings: deckFindings(prepared, written.accept, written), outline: deckOutline(prepared), slides: planned.map((p, i) => ({scale: p.scale, minTextPt: p.minTextPt, native: (figures[i]?.native ?? 0) + (columnFigures[i] ?? []).reduce((n, f) => n + (f?.native ?? 0), 0), pictures: p.pictures.length, columns: (p.columns ?? []).map(c => ({scale: c.scale, minTextPt: c.minTextPt}))}))};
 }
