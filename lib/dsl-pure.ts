@@ -185,6 +185,7 @@ export const discussionMap = located(discussionMapPart);
 
 export {styled} from './dsl/styled.ts';
 export {rewrite, isType, within, when} from './dsl/rewrite.ts';
+export {groupFindings} from './finding-rules.ts';
 export type {BandPatch, RewriteFn, Predicate} from './dsl/rewrite.ts';
 export {wf} from './wireframe.ts';
 export {icon} from './icon-registry.ts';
