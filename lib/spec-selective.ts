@@ -2,12 +2,14 @@ import {midWordFindings} from './mid-word-findings.ts';
 import {narrowWrapFindings} from './narrow-wrap-findings.ts';
 import {findingAcceptanceHint} from './finding-rules.ts';
 import {termFindings} from './term-rules.ts';
+import {markDefaultLegendLabels, stockPhraseFindings} from './stock-phrase-rules.ts';
 import {placeholderFindings} from './placeholder-rules.ts';
 import {cloneData} from './clone-data.ts';
 import {documentAcceptHint, documentFindings} from './document-findings.ts';
 import {markSpecPart} from './source-ref.ts';
 import {walkDefinedBands} from './band-def.ts';
 import {oneLine} from './diagram-description.ts';
+import type {LegendItem} from './types/containers.ts';
 import type {Config} from './types/project.ts';
 import type {Band} from './types/index.ts';
 import {must} from './must.ts';
@@ -31,7 +33,7 @@ type PartOptions = {
 const SCHEMA_KEYS = {
   type: true, description: true, const: true, enum: true, properties: true, required: true,
   additionalProperties: true, items: true, oneOf: true, minItems: true, maxItems: true,
-  minLength: true, maxLength: true, minimum: true, maximum: true,
+  minLength: true, maxLength: true, minimum: true, maximum: true, propertyNames: true, maxProperties: true,
 } satisfies Record<keyof JsonSchema, true>;
 
 function checkSchema(schema: JsonSchema, path: string): void {
@@ -67,8 +69,9 @@ export function partCatalog({parts}: PartOptions) {
 }
 
 type RenderOptions = Parameters<typeof renderBands>[1];
-type SpecDocument = Pick<RenderOptions, 'theme' | 'width' | 'appearance' | 'density' | 'desc' | 'showTitle' | 'sourceLine' | 'canvas'>
-  & {title: string; lang?: 'en' | 'ja'; legend?: 'auto' | false; parts: Json[]};
+type FindingOptions = Pick<RenderOptions, 'diagramFindings' | 'diagramAcceptHint'>;
+type SpecDocument = Pick<RenderOptions, 'theme' | 'width' | 'appearance' | 'density' | 'desc' | 'showTitle' | 'sourceLine' | 'canvas' | 'pad'>
+  & {title: string; lang?: 'en' | 'ja'; legend?: 'auto' | false; parts: Json[]; accept?: RenderOptions['accept']};
 
 function assemble(written: unknown, options: PartOptions) {
   const parts = registry(options.parts);
@@ -116,38 +119,54 @@ type PrepareOptions = PartOptions & Pick<RenderOptions, 'captions'>;
 
 type SpecProject = Pick<Config, 'wrap' | 'keepWords' | 'tones' | 'legend' | 'legendLabels' | 'maxWidth' | 'accept' | 'terms'>;
 
-function addLegend(bands: SelectedBand[], doc: SpecDocument, options: PrepareOptions, project?: SpecProject) {
-  if ((doc.legend ?? project?.legend) !== 'auto') return;
-  const labels = doc.lang === 'en'
-    ? {...project?.legendLabels, ...Object.assign({}, ...options.parts.map(part => part.legendEn ?? {})), ...LEGEND_EN}
-    : project?.legendLabels;
+function addLegend(bands: SelectedBand[], doc: SpecDocument, options: PrepareOptions, project?: SpecProject): RenderOptions['addAutoLegend'] {
+  if ((doc.legend ?? project?.legend) !== 'auto') return undefined;
+  const written = project?.legendLabels ?? {};
+  const defaults = doc.lang === 'en' ? {...Object.assign({}, ...options.parts.map(part => part.legendEn ?? {})), ...LEGEND_EN} : undefined;
+  const labels = defaults ? {...written, ...defaults} : project?.legendLabels;
   if (!options.autoLegend) throw new Error("svg-diagram: legend: 'auto' needs autoLegend from svg-diagram/bands/legend (pass it as the autoLegend option)");
   const legend = options.autoLegend(bands, labels);
-  if (legend) bands.push(legend);
+  if (!legend) return undefined;
+  bands.push(legend);
+  return diagram => {
+    // The legend is still last after core copies the bands and expands loopbacks.
+    const copy = diagram.bands.at(-1);
+    if (copy && 'items' in copy && Array.isArray(copy.items)) {
+      markDefaultLegendLabels(copy.items as LegendItem[], key => Object.hasOwn(written, key) && !Object.hasOwn(defaults ?? {}, key));
+    }
+  };
 }
 
 function prepareSpec(input: unknown, options: PrepareOptions) {
   const {doc, bands, issues} = assemble(input, options);
   if (issues.length) throw new SpecError(issues);
   const connectors = options.parts.find(part => part.connectors)?.connectors;
-  const {title, theme, width, appearance, density, showTitle, sourceLine, canvas, lang, desc} = doc;
-  return {doc, bands, drawOptions: {captions: options.captions, title, theme, width, appearance, density, showTitle,
-    sourceLine, canvas, legend: doc.legend, desc: desc ?? (lang === 'en' ? title : undefined), connectors}};
+  const {title, theme, width, appearance, density, showTitle, sourceLine, canvas, lang, desc, accept, pad} = doc;
+  return {doc, bands, drawOptions: {captions: options.captions, title, theme, width, appearance, density, showTitle, pad,
+    sourceLine, canvas, accept, legend: doc.legend, desc: desc ?? (lang === 'en' ? title : undefined), connectors}};
 }
 
-/** Document findings (mid-word breaks, terms, placeholders, page-level checks) for `renderSpec`: spread into its options to opt in, `renderSpec(spec, {parts, measure, ...specFindings()})`. */
-export function specFindings(terms?: SpecProject['terms']): Pick<RenderOptions, 'diagramFindings' | 'diagramAcceptHint'> {
+/** Document findings (mid-word breaks, terms, placeholders, stock phrases, page-level checks) for `renderSpec`: spread into its options to opt in, `renderSpec(spec, {parts, measure, ...specFindings()})`. */
+export function specFindings(terms?: SpecProject['terms']): FindingOptions {
   return {
-    diagramFindings: (diagram, stage) => [...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...termFindings(diagram.bands, terms), ...placeholderFindings(diagram.bands), ...documentFindings(diagram, stage)],
-    diagramAcceptHint: rule => rule === 'term-variant' || rule === 'term-avoid' || rule === 'text-mid-word-break' || rule === 'text-narrow-wrap' || rule === 'steps-icon-dropped' || rule === 'text-placeholder' ? findingAcceptanceHint(rule) : documentAcceptHint(rule),
+    diagramFindings: (diagram, stage) => [...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...termFindings(diagram.bands, terms), ...placeholderFindings(diagram.bands), ...stockPhraseFindings(diagram.bands, diagram.lang), ...documentFindings(diagram, stage)],
+    diagramAcceptHint: rule => rule === 'term-variant' || rule === 'term-avoid' || rule === 'text-mid-word-break' || rule === 'text-narrow-wrap' || rule === 'steps-icon-dropped' || rule === 'text-placeholder' || rule === 'text-stock-phrase' ? findingAcceptanceHint(rule) : documentAcceptHint(rule),
   };
 }
 
+// The selective core does not need the spec language to lay out the bands.
+function withSpecLanguage(lang: SpecDocument['lang'], options: FindingOptions = {}): FindingOptions {
+  const {diagramFindings} = options;
+  if (!lang || !diagramFindings) return options;
+  return {...options, diagramFindings: (diagram, stage, definitionOf) => diagramFindings({...diagram, lang}, stage, definitionOf)};
+}
+
 /** @internal Validate before drawing so Edge can distinguish validation from layout errors. */
-function prepareSpecRender(input: unknown, options: PrepareOptions, findings?: ReturnType<typeof specFindings>) {
+function prepareSpecRender(input: unknown, options: PrepareOptions, findings: FindingOptions) {
   const {doc, bands, drawOptions} = prepareSpec(input, options);
-  addLegend(bands, doc, options);
-  return (measure: RenderOptions['measure'], maxHeight?: number) => renderBands(bands, {...drawOptions, ...findings, measure, maxHeight});
+  const addAutoLegend = addLegend(bands, doc, options);
+  const checks = withSpecLanguage(doc.lang, findings);
+  return (measure: RenderOptions['measure'], maxHeight?: number) => renderBands(bands, {...drawOptions, ...checks, measure, maxHeight, addAutoLegend});
 }
 
 /** @internal Include document diagnostics in the Node and Edge spec results. */
@@ -163,11 +182,11 @@ export function prepareSpecLayout(input: unknown, options: PrepareOptions & {pro
   const {wrap, keepWords, tones, accept, terms} = options.project ?? {};
   // a layout the deck widened is not "wider than the text column" (doc-width): the slide has the room
   const maxWidth = wideWidth === undefined ? options.project?.maxWidth : Math.max(wideWidth, options.project?.maxWidth ?? 0);
-  addLegend(bands, doc, options, options.project);
+  const addAutoLegend = addLegend(bands, doc, options, options.project);
   return async (measurement: RenderOptions['measure'] | BatchMeasurement, maxHeight?: number) => {
     const prepared = await prepareBands(bands, {
-      ...drawOptions, wrap, keepWords, tones, maxWidth, maxHeight, accept, legend: doc.legend ?? options.project?.legend,
-      ...specFindings(terms),
+      ...drawOptions, wrap, keepWords, tones, maxWidth, maxHeight, accept: accept ? {...accept, ...doc.accept} : doc.accept, legend: doc.legend ?? options.project?.legend, addAutoLegend,
+      ...withSpecLanguage(doc.lang, specFindings(terms)),
       ...(typeof measurement === 'function' ? {measure: measurement} : measurement),
     });
     const {emit} = prepared;

@@ -99,18 +99,53 @@ export async function browserChecks(page: Page, src: string): Promise<RenderChec
     // a cropped picture (an <image> clipped to one rect) counts only as far as its clip
     let bbAll: {x: number; y: number; width: number; height: number} | null;
     // (and so does a group clipped to one rect: a zoom window, a blurred region, which draw the picture again, larger, inside the clip)
-    const croppedPics = ([...svg.querySelectorAll('image[clip-path], g[clip-path]')] as SVGGraphicsElement[]).filter(e => !e.closest('defs, clipPath, mask, pattern, marker, symbol'));
-    for (const im of croppedPics) im.style.display = 'none';
+    const croppedPics = ([...svg.querySelectorAll('image[clip-path], g[clip-path]')] as SVGGraphicsElement[])
+      // (only those in the root's own space: getBBox() is in the element's user space, so one inside a nested <svg> (a chat avatar's face) stays in the root's box)
+      .filter(e => !e.closest('defs, clipPath, mask, pattern, marker, symbol') && e.ownerSVGElement === svg);
+    // a nested <svg> that clips (overflow not visible: a chat avatar's face) counts only inside its viewport: getBBox() does not clip, so it is
+    // measured on the screen (its content, and its viewport through its parent's matrix) and brought back into the root's user space
+    const toUser = svg.getScreenCTM()?.inverse();
+    const clipping = ([...svg.querySelectorAll('svg')] as SVGSVGElement[]).filter(e => toUser && !e.closest('defs, clipPath, mask, pattern, marker, symbol')
+      && getComputedStyle(e).display !== 'none' && !/^(visible|auto)$/.test(getComputedStyle(e).overflow) && e.width.baseVal.value > 0 && e.height.baseVal.value > 0);
+    const ports = clipping.filter(e => !clipping.some(o => o !== e && o.contains(e))); // the outermost clipping one cuts everything inside it
+    const userBox = (pts: DOMPoint[]) => {
+      const q = pts.map(p => p.matrixTransform(toUser!)), xs = q.map(p => p.x), ys = q.map(p => p.y);
+      return {x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys)};
+    };
+    const corners = (r: {x: number; y: number; width: number; height: number}) => [new DOMPoint(r.x, r.y), new DOMPoint(r.x + r.width, r.y), new DOMPoint(r.x, r.y + r.height), new DOMPoint(r.x + r.width, r.y + r.height)];
+    const portBoxes = ports.map(e => {
+      const parent = (e.parentElement as unknown as SVGGraphicsElement).getScreenCTM(), own = e.getScreenCTM();
+      if (!parent || !own) return null;
+      let inner: {x: number; y: number; width: number; height: number};
+      try { inner = e.getBBox(); } catch { return null; }
+      if (!inner.width && !inner.height) return null;
+      const v = userBox(corners({x: e.x.baseVal.value, y: e.y.baseVal.value, width: e.width.baseVal.value, height: e.height.baseVal.value}).map(p => p.matrixTransform(parent)));
+      const c = userBox(corners(inner).map(p => p.matrixTransform(own)));
+      const x = Math.max(v.x, c.x), y = Math.max(v.y, c.y), w = Math.min(v.x + v.width, c.x + c.width) - x, h = Math.min(v.y + v.height, c.y + c.height) - y;
+      return w < 0 || h < 0 ? null : {x, y, width: w, height: h};
+    });
+    const hiddenForBox = [...croppedPics, ...ports] as (SVGGraphicsElement | SVGSVGElement)[];
+    const written = new Map(hiddenForBox.map(e => [e, e.style.display])); // an author's own inline display is put back as it was
+    for (const im of hiddenForBox) im.style.display = 'none';
     try { bbAll = svg.getBBox(); } catch { bbAll = null; }
+    for (const e of ports) e.style.display = written.get(e) ?? '';
+    for (const q of portBoxes) {
+      if (!q) continue;
+      if (!bbAll?.width) { bbAll = q; continue; }
+      const x = Math.min(bbAll.x, q.x), y = Math.min(bbAll.y, q.y);
+      bbAll = {x, y, width: Math.max(bbAll.x + bbAll.width, q.x + q.width) - x, height: Math.max(bbAll.y + bbAll.height, q.y + q.height) - y};
+    }
     for (const im of croppedPics) {
-      im.style.display = '';
+      im.style.display = written.get(im) ?? '';
       const q = picBox(im);
       if (!bbAll?.width) { bbAll = {x: q.x, y: q.y, width: q.width, height: q.height}; continue; }
       const x = Math.min(bbAll.x, q.x), y = Math.min(bbAll.y, q.y);
       bbAll = {x, y, width: Math.max(bbAll.x + bbAll.width, q.x + q.width) - x, height: Math.max(bbAll.y + bbAll.height, q.y + q.height) - y};
     }
-    const overflow = bbAll && (bbAll.y + bbAll.height > H + 2 || bbAll.x + bbAll.width > W + 2)
-      ? {dx: +(bbAll.x + bbAll.width - W).toFixed(0), dy: +(bbAll.y + bbAll.height - H).toFixed(0)}
+    // on all four sides, from the viewBox's origin (as lib/svg-lint.ts)
+    const left = !!bbAll && bbAll.x < vb.x - 2, top = !!bbAll && bbAll.y < vb.y - 2;
+    const overflow = bbAll && (left || top || bbAll.y + bbAll.height > vb.y + H + 2 || bbAll.x + bbAll.width > vb.x + W + 2)
+      ? {dx: +(bbAll.x + bbAll.width - vb.x - W).toFixed(0), dy: +(bbAll.y + bbAll.height - vb.y - H).toFixed(0), ...(left ? {left: +(vb.x - bbAll.x).toFixed(0)} : {}), ...(top ? {top: +(vb.y - bbAll.y).toFixed(0)} : {})}
       : null;
 
     const texts = [...svg.querySelectorAll('text')].map(t => {

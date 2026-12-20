@@ -114,6 +114,8 @@ export interface DiagramOpts {
   palette?: BrandPaletteInput | false;
   /** Defaults to 'slide' when built from `day`, 'doc' when from `theme` or `palette`. */
   medium?: Medium;
+  /** Language for writing checks. When absent, the language is inferred for each text. */
+  lang?: 'ja' | 'en';
   /** 'dark' draws with the dark token set (light text on a dark page). Contrast checks use the dark colours. */
   appearance?: Appearance;
   /** true: no page-colour background rectangle (the diagram sits on whatever is behind it). Checks assume the page colour of `appearance`. */
@@ -145,7 +147,10 @@ export interface DiagramOpts {
   /** The widest this figure may be before `check` warns `doc-width` (default 940, or the project's `maxWidth`). It does not make the figure wider: that is `width`.
    *  Writing `maxWidth: 1200` alone leaves the width at 940; write `width: 1200` too. Not for `canvas` figures. */
   maxWidth?: number;
-  pad?: number;
+  /** The margin around the figure in px: a number for all four sides, or `{x, y}` (x: left and right, y: top and bottom; a side left out is 20). Default 20, 0 or more.
+   *  On a `canvas`, `slide` or `fill` figure it grows with the text (minText 26: 20 → 37px). Each side keeps at least 4px, so a frame line is never cut.
+   *  `pad: {x: 0}` lines the figure's left edge up with a slide's body text and keeps the top and bottom margin (a box's tag runs above the box). */
+  pad?: number | {x?: number; y?: number};
   gap?: number;
   /** Slide room for the <img> (fit.ts). */
   maxDisplayHeight?: number;
@@ -218,6 +223,7 @@ export interface DiagramData {
   day: Theme;
   palette?: ResolvedPalette;
   medium: Medium;
+  lang?: DiagramOpts['lang'];
   appearance?: Appearance;
   transparent?: boolean;
   title?: string;
@@ -227,6 +233,8 @@ export interface DiagramData {
   terms?: Readonly<Record<string, readonly string[]>>;
   legend?: 'auto' | false;
   legendLabels?: Partial<Record<NotationKey, string>>;
+  /** @internal Legend words supplied by the spec language defaults. */
+  templateLegendKeys?: readonly string[];
   tones?: ToneOverrides;
   frameStyles?: FrameStyles;
   /** Where a long label may break: 'phrase' (default) keeps a katakana run and a kanji run whole ('アプリ' is never ア/プ/リ); 'char' lets any CJK character end a line; 'bunsetsu-soft' is 'bunsetsu', and a figure that does not fit that way is laid out as 'phrase' instead of failing (check says so: wrap-fell-back); 'bunsetsu' also keeps a hiragana with the character before it (breaks only after a hiragana that a non-hiragana follows, or after 、。) and widens tree-like boxes to their longest unit. */
@@ -240,7 +248,9 @@ export interface DiagramData {
   fitWidth?: boolean;
   /** The author chose the layout width (`width`, `canvas`, `fill` or `slide` given): a deck's 'fill' does not search another (ADR 0106 D1). */
   widthSet?: true;
-  pad: number;
+  /** The margins left and right (padX) and top and bottom (padY): as written in diagram(); once laid out, scaled and at least 4px (lib/core.ts). */
+  padX: number;
+  padY: number;
   gap: number;
   maxDisplayHeight?: number;
   minEffectiveFont?: number;

@@ -71,3 +71,30 @@ test('review round 3: a two-character word does not send a mark on alone; a drop
   assert.deepEqual(wrap('あ ）', 20), ['あ）'], 'a hanging mark takes no space before it');
   assert.deepEqual(wrapAtoms(splitAtoms('データベース）'), {maxWidth: 60, atomWidth: w10, mode: 'phrase', breakLong: false}), ['データベース）']);
 });
+
+test('D2 in phrase: a mark takes the whole bunsetsu before it when that fits, not its last hiragana', () => {
+  assert.deepEqual(wrap('悪用が確認されていて、外部に公開している？', 100), ['悪用が', '確認されていて、外部', 'に公開している？']);
+  assert.deepEqual(wrap('Claude が変更した部分を見て、確かめる', 90), ['Claude が', '変更した部分を', '見て、確かめる']);
+  assert.deepEqual(wrap('確認されていて、', 50), ['確認されて', 'いて、'], 'the bunsetsu does not fit a line: the hiragana before the mark go, as before');
+});
+
+test('D2 in phrase: the bunsetsu is carried only when it fits with its opening brackets and the marks after the mark, and two characters stay', () => {
+  const mixed = (a: string): number => [...a].reduce((s, c) => s + (c.codePointAt(0)! > 0xff ? 10 : 5), 0);
+  assert.deepEqual(wrapAtoms(splitAtoms('a「確認されて、'), {maxWidth: 65, atomWidth: mixed, mode: 'phrase'}), ['a「確認され', 'て、'], 'with its bracket it would not fit');
+  assert.deepEqual(wrap('あ確認されて、」', 60), ['あ確認され', 'て、」'], 'with the 」 after the mark it would not fit');
+  assert.deepEqual(wrap('ア確認されて、', 60), ['ア確認され', 'て、'], 'one character would stay');
+});
+
+test('D2 in phrase: the bunsetsu is not carried across an ASCII bracket, nor when only marks would stay', () => {
+  const mixed = (a: string): number => [...a].reduce((s, c) => s + (c.codePointAt(0)! > 0xff ? 10 : 5), 0);
+  const ph = (t: string, m: number) => wrapAtoms(splitAtoms(t), {maxWidth: m, atomWidth: mixed, mode: 'phrase'});
+  for (const [t, m] of [['移行(太い矢印)でつなぎ、場面', 110], ['矢印)です、', 50], ['あい(確認されて、', 80], ['』」スれゃ、', 40]] as const) {
+    const got = ph(t, m);
+    assert.ok(got.every((l, k) => !/^[)\]}]/.test(l) && (k === got.length - 1 || !/[([{]$/.test(l))), `${t}: ${JSON.stringify(got)}`);
+    assert.ok(!(got[0] && /^[』」]+$/.test(got[0])), `${t}: ${JSON.stringify(got)}`);
+  }
+});
+
+test('D2 in phrase: no line ends with an ASCII quote because of the carry', () => {
+  assert.deepEqual(wrap('これは"確認されて、"です', 90), ['これは"確認され', 'て、"です']);
+});

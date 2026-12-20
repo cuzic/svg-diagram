@@ -325,6 +325,8 @@ const EXPECTED_SCOPE = {
   'graph-disconnected': 'band-grouped',
   'term-variant': 'band-grouped',
   'term-avoid': 'band-grouped',
+  'text-stock-phrase': 'band-grouped',
+  'accept-unknown-rule': 'diagram',
   'text-placeholder': 'band-grouped',
   'table-sum-mismatch': 'band',
   'table-share-not-100': 'band',

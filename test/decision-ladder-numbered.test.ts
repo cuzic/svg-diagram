@@ -195,3 +195,15 @@ test('the width search is cheap: a handful of re-layouts, one for a figure no wi
   const short = await laid(decisionLadder(STEPS.slice(0, 2), END), {width: 900});
   assert.equal(short.t.searched, undefined);
 });
+
+test('numbered, PowerPoint: a question\'s text is set right of its badge (marL), centred in what the badge leaves as the SVG does', async () => {
+  const {planSlide, fontsOf} = await import('../lib/pptx/slide.ts');
+  const r = await renderDiagram(diagram({theme: 'blue', title: 't'}).add(decisionLadder(STEPS, END, {numbered: true})), {name: 'x.svg', budget: 'cacheOnly'});
+  const t = r.laidOut.laidOut.find((x): x is LaidOutStates => x.type === 'states')!, b = t.badges![0]!, q = rect(t, 'q1');
+  const xml = planSlide(r.laidOut, fontsOf()).xml;
+  const sp = /<p:sp><p:nvSpPr><p:cNvPr id="\d+" name="box: [^"]*"\/>[\s\S]*?<\/p:sp>/.exec(xml)![0];
+  assert.match(sp, new RegExp(`<a:pPr algn="ctr" marL="${Math.round((b.cx + b.r - q.x) * 9525)}"`), 'the paragraph starts right of the badge');
+  const answer = /<p:sp><p:nvSpPr><p:cNvPr id="\d+" name="box: [^"]*\[a1\]"\/>[\s\S]*?<\/p:sp>/.exec(xml)?.[0] ?? '';
+  assert.ok(answer, 'the first answer is drawn');
+  assert.doesNotMatch(answer, /marL=/, 'an answer has no badge and no indent');
+});

@@ -63,7 +63,7 @@ test('the last line is never a single character (a character moves down from the
   const o = {maxWidth: 90, atomWidth: () => 10, mode: 'phrase' as const};
   assert.deepEqual(wrapAtoms([...'月曜は報告を書いて出'], o), ['月曜は報告を書い', 'て出']);
   assert.deepEqual(wrapAtoms([...'月曜は報告を書いて出す'], o), ['月曜は報告を書いて', '出す'], 'two already: unchanged');
-  assert.deepEqual(wrapAtoms([...'月曜は報告を書いて」'], o), ['月曜は報告を書い', 'て」'], 'closing punctuation takes the character before it along (ADR 0120 D2)');
+  assert.deepEqual(wrapAtoms([...'月曜は報告を書いて」'], o), ['月曜は報告を', '書いて」'], 'closing punctuation takes the bunsetsu before it along (ADR 0120 D2)');
   assert.deepEqual(wrapAtoms([...'月曜は報告を書いて\n出'], o), ['月曜は報告を書いて', '出'], 'a line the author broke is theirs');
   assert.deepEqual(wrapAtoms([...'月曜は報告を書いて（出'], o), ['月曜は報告を書いて', '（出'].length ? wrapAtoms([...'月曜は報告を書いて（出'], o) : [], 'an opening bracket is never left at a line end');
 });

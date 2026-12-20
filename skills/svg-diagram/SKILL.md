@@ -132,6 +132,7 @@ bars([                                     // 1 本を目立たせる: tone
 | 穴(空欄)のあるマンガ(`comic()`。台詞のテンプレートと、コマ・ふきだしの置き方)、チャット画面(`chat()`)、内蔵の人物(`preset: 'person1'`〜`'person6'`)とロボット(`preset: 'robot'`)、顔の項目(髪型・眼鏡・色の名前) | `references/comic.md` |
 | クラウド・ネットワークの構成図（`node` / `group` / VPC） | `references/cloud.md` |
 | ビルド・検査・目視・文書との整合・渡し方の細かい指定、`draft` / `appearance` / `canvas` の最小文字など | `references/workflow.md` |
+| 完成した図・デッキを、作り方を知らない読み手に読ませるレビュー | `references/review.md` |
 
 ## 公開してよい内容か
 

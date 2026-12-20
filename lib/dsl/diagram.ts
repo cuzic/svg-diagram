@@ -35,6 +35,7 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
   const medium: Medium = opts.medium ?? (opts.theme !== undefined || palette ? 'doc' : 'slide');
   if (theme === undefined) throw new Error('diagram() に theme、day、または palette を指定してください。');
   if (!THEMES.map(String).includes(String(theme))) throw new Error(`diagram({theme}) must be one of ${THEMES.join(', ')} (or legacy day: 1|2)`);
+  if (opts.lang !== undefined && opts.lang !== 'ja' && opts.lang !== 'en') throw new Error(`diagram({lang}) に ${JSON.stringify(opts.lang)} は使えない。'ja' または 'en' を指定する`);
   if (typeof spot === 'object' && spot.mutedOk !== undefined && typeof spot.mutedOk !== 'boolean') throw new Error(`diagram({spotlight: {mutedOk}}) must be true or false (got ${String(spot.mutedOk)})`);
   if (typeof spot === 'object' && spot.dim !== undefined && !['outline', 'fill'].includes(spot.dim)) throw new Error(`diagram({spotlight: {dim}}) must be 'outline' or 'fill' (got ${String(spot.dim)})`);
   if (opts.appearance !== undefined && !['light', 'dark', 'auto'].includes(opts.appearance as string) && !(typeof opts.appearance === 'object' && opts.appearance && typeof opts.appearance.dark === 'object')) throw new Error(`diagram({appearance}) must be 'light', 'dark', 'auto' or {dark: {bg, text, ...}} (got ${JSON.stringify(opts.appearance)})`);
@@ -52,6 +53,7 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
   if (opts.tocCheck !== undefined && opts.tocCheck !== 'info' && opts.tocCheck !== 'strict') throw new Error(`diagram({tocCheck}) must be 'info' or 'strict' (got ${JSON.stringify(opts.tocCheck)})`);
   if (opts.rcaCheck !== undefined && opts.rcaCheck !== 'info' && opts.rcaCheck !== 'strict') throw new Error(`diagram({rcaCheck}) must be 'info' or 'strict' (got ${JSON.stringify(opts.rcaCheck)})`);
   if (opts.evidenceCheck !== undefined && opts.evidenceCheck !== 'info' && opts.evidenceCheck !== 'strict') throw new Error(`diagram({evidenceCheck}) must be 'info' or 'strict' (got ${JSON.stringify(opts.evidenceCheck)})`);
+  if (opts.pad !== undefined && !(typeof opts.pad === 'number' || (typeof opts.pad === 'object' && opts.pad !== null && !Array.isArray(opts.pad) && Object.keys(opts.pad).every(k => k === 'x' || k === 'y')))) throw new Error(`diagram({pad}) must be a number (all four sides) or {x, y} (x: left and right, y: top and bottom), e.g. pad: {x: 0} (got ${JSON.stringify(opts.pad)})`);
   if (opts.maxWidth !== undefined && !(typeof opts.maxWidth === 'number' && Number.isFinite(opts.maxWidth) && opts.maxWidth > 0)) throw new Error(`diagram({maxWidth}) must be a positive number (got ${JSON.stringify(opts.maxWidth)})`);
   if (opts.legend !== undefined && opts.legend !== 'auto' && opts.legend !== false) throw new Error(`diagram({legend}) must be 'auto' or false (got ${JSON.stringify(opts.legend)})`);
   if (opts.canvas !== undefined && (opts.slide || opts.fill)) throw new Error('diagram({canvas}) is a whole slide drawn 1:1; it cannot be combined with `slide` / `fill` (those fit a figure into a measured slot of a Slidev slide)');
@@ -61,6 +63,7 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
   if (opts.canvas !== undefined && opts.canvas !== 'slide' && opts.canvas.fit !== undefined && opts.canvas.fit !== 'content') throw new Error(`diagram({canvas: {fit}}) must be 'content' (the canvas shrinks to its content, up to height) or left out (got ${JSON.stringify(opts.canvas.fit)})`);
   const canvas = opts.canvas === undefined ? undefined : {...SLIDE_CANVAS, ...(opts.canvas === 'slide' ? {} : opts.canvas)};
   const d: DiagramData = {
+    ...(opts.lang === undefined ? {} : {lang: opts.lang}),
     day: theme as Theme,
     ...(palette ? {palette} : {}),
     appearance: opts.appearance, transparent: opts.transparent,
@@ -80,7 +83,8 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
     ...(opts.width !== undefined || opts.canvas !== undefined || opts.fill || opts.slide ? {widthSet: true as const} : {}), // ADR 0106 D1
     ...(opts.maxWidth === undefined ? {} : {maxWidth: opts.maxWidth}), // the doc-width threshold (not the layout width), the project's maxWidth is used only when this is left out
     canvas,
-    pad: opts.pad ?? 20,
+    padX: typeof opts.pad === 'object' ? opts.pad.x ?? 20 : opts.pad ?? 20,
+    padY: typeof opts.pad === 'object' ? opts.pad.y ?? 20 : opts.pad ?? 20,
     gap: opts.gap ?? 16,
     maxDisplayHeight: opts.maxDisplayHeight, // slide room for the <img> (see fit.ts)
     minEffectiveFont: opts.minEffectiveFont,

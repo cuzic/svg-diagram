@@ -31,6 +31,8 @@ import {atBand, sourceOf, withSource} from './source-ref.ts';
 import type {SourceRef} from './source-ref.ts';
 import {statusText, withStatus} from './status.ts';
 import {termFindings} from './term-rules.ts';
+import {DECK_RULE_IDS, RULE_IDS} from './rule-ids.ts';
+import {markDefaultLegendLabels, stockPhraseFindings} from './stock-phrase-rules.ts';
 import {placeholderFindings} from './placeholder-rules.ts';
 import {colorOf, isColourTone, paintOf, PALETTE, rolesAt, runColorOf, toneEnv, toneStyle, wcagRatio} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
@@ -292,13 +294,22 @@ const legacyDiagramFindings: CoreFindings = (diagram, _stage, definitionOf) => {
   const length: Finding[] = [];
   headlineLength(diagram, length);
   return [...colors, ...legendFindings(notation, worded, diagram.legendLabels, dimmedBands(diagram), diagram.legend === false ? [] : bands),
-    ...termFindings(diagram.bands, diagram.terms), ...placeholderFindings(diagram.bands), ...documentFindings(diagram), ...evidence, ...statTones, ...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...length,
-    ...(diagram.status && diagram.accept?.['draft-status'] ? [draftStatusFinding(diagram.status)] : [])];
+    ...termFindings(diagram.bands, diagram.terms), ...placeholderFindings(diagram.bands), ...stockPhraseFindings(diagram.bands, diagram.lang), ...documentFindings(diagram), ...evidence, ...statTones, ...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...length,
+    ...(diagram.status && diagram.accept?.['draft-status'] ? [draftStatusFinding(diagram.status)] : []), ...unknownAccept(diagram.accept)];
 };
+
+/**
+ * ADR 0095 C6: an id of a spec's accept that names no rule. Not an error, so a figure saved with an id a later version renamed still draws.
+ * shortcut: only the full renderer says so (the selective bundles are kept small), so a CLI deck's spec figure (drawn selectively) says nothing; check RULE_IDS in core if that matters.
+ */
+function unknownAccept(accept: DiagramData['accept']): Finding[] {
+  return Object.keys(accept ?? {}).filter(id => !RULE_IDS.has(id) && !DECK_RULE_IDS.has(id))
+    .map(id => ({rule: 'accept-unknown-rule', severity: 'info', message: `accept の "${id}" はどの規則の id でもない（書き間違いか、名前の変わった規則）。この id では何も受け入れない`}));
+}
 
 function legacyDiagramAcceptHint(rule: string): string | undefined {
   if (rule === 'gray-tone-collision' || rule === 'legend-missing' || rule === 'legend-incomplete' || rule === 'concentric-label-crossing'
-    || rule === 'stat-no-source' || rule === 'stat-tone-unused' || rule === 'term-variant' || rule === 'term-avoid' || rule === 'text-placeholder'
+    || rule === 'stat-no-source' || rule === 'stat-tone-unused' || rule === 'term-variant' || rule === 'term-avoid' || rule === 'text-placeholder' || rule === 'text-stock-phrase'
     || rule === 'cjk-line-long' || rule === 'text-mid-word-break' || rule === 'text-narrow-wrap' || rule === 'steps-icon-dropped'
     || /^(?:a11y-|toc-|fta-|isisnot-|whywhy-|bowtie-|layout-|edge-)/.test(rule)) return findingAcceptanceHint(rule);
   return documentAcceptHint(rule);
@@ -321,13 +332,15 @@ export async function prepareLegacyDiagramWithCore(d: DiagramData, options: Lega
   const prepared = await prepareBands(bands, {
     ...options, diagramData: d, generatedBands, theme: d.day, width: canvas ? undefined : d.fitWidth ? 'fit' : d.width, maxWidth: d.maxWidth,
     slide, fill: d.fill && slide !== undefined, fitter: services.fitter, minEffectiveFont: d.minEffectiveFont,
-    pad: d.pad, gap: d.gap, legend: d.legend, spotlight: d.spotlight, spotlighter: services.spotlighter, legendLabels: d.legendLabels, accept: d.accept, canvas, appearance: d.appearance,
+    pad: {x: d.padX, y: d.padY}, gap: d.gap, legend: d.legend, spotlight: d.spotlight, spotlighter: services.spotlighter, legendLabels: d.legendLabels, accept: d.accept, canvas, appearance: d.appearance,
     transparent: d.transparent, tocCheck: d.tocCheck, rcaCheck: d.rcaCheck, layoutCheck: d.layoutCheck,
     diagramFindings: legacyDiagramFindings, diagramAcceptHint: legacyDiagramAcceptHint,
     addAutoLegend(diagram) {
       const source = diagram.bands;
       const automatic = services.autoLegend(source, diagram.legendLabels, dimmedBands(diagram));
       if (!automatic) return;
+      const labels = diagram.legendLabels ?? {};
+      markDefaultLegendLabels(automatic.items, key => Object.hasOwn(labels, key) && !d.templateLegendKeys?.includes(key));
       const existing = source.find(data => data.type === 'legend');
       if (existing) existing.items.push(...automatic.items);
       else source.push(withSource(automatic, sourceOf(d)));

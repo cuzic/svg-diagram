@@ -97,10 +97,10 @@ test('diagram({sourceLine}): always the last line, left-aligned, whatever the ad
   const last = laidOut.laidOut.at(-1)!;
   assert.equal(last.type, 'caption');
   assert.equal((last as {text: string}).text, '出典: 総務省 2025');
-  assert.equal(last.x, d.pad);
+  assert.equal(last.x, d.padX);
   assert.equal((last as {align: string}).align, 'left');
   assert.ok(laidOut.laidOut.slice(0, -1).every(b => b.y + ('h' in b ? b.h : 0) <= last.y), 'no band reaches the source line');
-  assert.equal(laidOut.canvasHeight, Math.round(last.y + (last as {h: number}).h + d.pad));
+  assert.equal(laidOut.canvasHeight, Math.round(last.y + (last as {h: number}).h + d.padY));
   const noSource = await checkDiagram(diagram({theme: 'blue', title: 't'}).add(caption('見出し'), box({title: '本文', id: 'a'})));
   assert.equal(noSource.laidOut.laidOut.length, laidOut.laidOut.length - 1);
   assert.ok(!d.bands.some(b => b.type === 'caption' && (b as {text: string}).text.startsWith('出典')), 'the input diagram is not changed');
