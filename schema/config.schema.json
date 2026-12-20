@@ -524,7 +524,7 @@
         "ref-in-figure": {
           "type": "string",
           "minLength": 1,
-          "description": "図の文字に {ref:…} がある。{ref:} はデッキの JSON の文字でだけページ番号に置き換わり、図の中ではそのまま描かれる(ADR 0111)（許容する理由を書く）"
+          "description": "図の中の {ref:} は置き換わらない（許容する理由を書く）"
         },
         "deck-fill-width": {
           "type": "string",
