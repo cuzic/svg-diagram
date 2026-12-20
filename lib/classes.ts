@@ -163,8 +163,9 @@ export function layoutClassesBand(band: ClassesBand, x: number, y: number, w: nu
     const pts = flip(r.kind) ? raw.toReversed() : raw; // drawn from the child to the parent
     out.edges.push({from: r.from, to: r.to, kind, line, points: pts});
     const own = out.edges.length - 1;
-    if (r.fromMult) pending.push(() => chip(own, must(r.fromMult), [near(pts, 0, 28, 12), near(pts, 0, 28, -12), near(pts, 0, 40, 12), near(pts, 0, 40, -12)]));
-    if (r.toMult) pending.push(() => chip(own, must(r.toMult), [near(pts, 1, 22, 12), near(pts, 1, 22, -12), near(pts, 1, 34, 12), near(pts, 1, 34, -12)]));
+    const off = chipH(S) / 2 + 1; // a multiplicity chip clears its line by 1px (12 at 14px)
+    if (r.fromMult) pending.push(() => chip(own, must(r.fromMult), [near(pts, 0, 28, off), near(pts, 0, 28, -off), near(pts, 0, 40, off), near(pts, 0, 40, -off)]));
+    if (r.toMult) pending.push(() => chip(own, must(r.toMult), [near(pts, 1, 22, off), near(pts, 1, 22, -off), near(pts, 1, 34, off), near(pts, 1, 34, -off)]));
     if (r.label) pending.push(() => {
       const lw = labelW(must(r.label)), along = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map(t => at(pts, t));
       const offsets: [number, number][] = [[lw / 2 + 8, 0], [-(lw / 2 + 8), 0], [0, -22], [0, 22], [lw / 2 + 8, 22], [-(lw / 2 + 8), 22], [lw / 2 + 8, -22], [-(lw / 2 + 8), -22], [0, 44], [0, -44]];

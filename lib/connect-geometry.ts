@@ -158,7 +158,7 @@ export function placeElbowLabel(chip: boolean, points: readonly Point[], labelWi
   let labelX = Math.round((p.x + q.x) / 2), labelY = Math.round(p.y + dy);
   // A chip sits on the longest leg, at the first spot along it where the pill touches neither endpoint box.
   if (chip && points.length >= 3) {
-    const cw2 = labelWidth + 16;
+    const cw2 = labelWidth + 16, ch = must(labelRects(labelWidth, {connectLabel: size} as Roles, true).chipBox).h; // the pill labelRects draws: taller than 24 for a large text
     const legs: {p0: Point; p1: Point; len: number}[] = [];
     for (let i = 0; i < points.length - 1; i++) {
       const p0 = must(points[i]), p1 = must(points[i + 1]);
@@ -169,10 +169,10 @@ export function placeElbowLabel(chip: boolean, points: readonly Point[], labelWi
     // positions along a leg to try for a chip, nearest the middle first (built per call: a module-level Array.from would run at import time)
     const chipTs = Array.from({length: 41}, (_, i) => 0.1 + i * 0.02).sort((a, b) => Math.abs(a - 0.5) - Math.abs(b - 0.5));
     for (const l of legs) {
-      if (l.len < 24) continue;
+      if (l.len < ch) continue;
       for (const t of chipTs) {
         const mx = l.p0.x + (l.p1.x - l.p0.x) * t, my = l.p0.y + (l.p1.y - l.p0.y) * t;
-        const bx = {x: mx - cw2 / 2, y: my - 12, w: cw2, h: 24};
+        const bx = {x: mx - cw2 / 2, y: my - ch / 2, w: cw2, h: ch};
         if (!hit(ends.from, bx) && !hit(ends.to, bx)) { pick = {mx, my}; break; }
       }
       if (pick) break;

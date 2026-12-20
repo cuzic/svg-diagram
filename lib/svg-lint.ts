@@ -129,10 +129,10 @@ export function lintGeometry(src: string, measure: TextBoxFn): RenderChecks | nu
   const all = unionBox(items.map(i => i.user));
   if (all && (all.y + all.h > H + 2 || all.x + all.w > W + 2)) result.overflow = {dx: fixed(all.x + all.w - W, 0), dy: fixed(all.y + all.h - H, 0)};
 
-  // the baseline (on the screen) of a text of one line, and its font size there; null for more lines, or a turned text
+  // the baseline (on the screen) of a text of one line, and its largest font size there (a larger tspan reaches higher); null for more lines, or a turned text
   const lineOf = (el: El, m: Matrix, size: number): {em: number; base: number | null} => {
     const runs = placeRuns(el, styles, measure), y = runs[0]?.y;
-    return {em: size * m[3], base: y !== undefined && runs.every(r => r.y === y) && !m[1] && !m[2] ? m[3] * y + m[5] : null};
+    return {em: Math.max(size, ...runs.map(r => r.style.fontSize)) * m[3], base: y !== undefined && runs.every(r => r.y === y) && !m[1] && !m[2] ? m[3] * y + m[5] : null};
   };
   // 3. text over text
   const labelled = items.flatMap(i => i.tag === 'text' && i.screen && i.screen.w && i.screen.h && textOf(i.el).trim() && !decorative(i.el)

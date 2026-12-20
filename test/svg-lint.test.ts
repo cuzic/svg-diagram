@@ -235,6 +235,19 @@ test('container overflow: a line of text is judged by where its letters reach (0
   assert.ok(Math.abs(low[0]!.over - 6) < 0.2, String(low[0]!.over)); // 0.25em = 8 below the baseline at 100: 2px past the edge, plus the 4px padding
 });
 
+test('container overflow: the letters of a line reach as high as its largest tspan; more lines, and a scaled text', {skip}, () => {
+  const over = (body: string) => check(body).containerOverflow.map(c => c.over);
+  // a 30px tspan in a 14px line: judged at 30px (0.88em above the baseline), not at the text's own 14px
+  assert.deepEqual(over('<rect x="20" y="40" width="200" height="30" fill="#fff"/><text x="30" y="62" font-size="14">ab<tspan font-size="30">Big</tspan></text>'), [8.4]);
+  assert.deepEqual(over('<rect x="20" y="40" width="200" height="30" fill="#fff"/><text x="30" y="62" font-size="14">ab<tspan font-size="14">Big</tspan></text>'), []);
+  // two lines are judged by their line box: the same first line alone fits by its letters
+  assert.deepEqual(over('<rect x="20" y="26" width="300" height="90" fill="#fff"/><text x="30" y="60" font-size="32">one</text>'), []);
+  assert.deepEqual(over('<rect x="20" y="26" width="300" height="90" fill="#fff"/><text x="30" y="60" font-size="32">one<tspan x="30" y="100">two</tspan></text>'), [7]);
+  // in a scale(2) group the font size and the baseline are scaled too: a 14px chip (22 high) fits, 18 high does not
+  assert.deepEqual(over('<g transform="scale(2)"><rect x="50" y="20" width="100" height="22" fill="#fff"/><text x="56" y="36" font-size="14">Typing</text></g>'), []);
+  assert.deepEqual(over('<g transform="scale(2)"><rect x="50" y="20" width="100" height="18" fill="#fff"/><text x="56" y="36" font-size="14">Typing</text></g>'), [7]);
+});
+
 test('container overflow: a rect with neither fill nor stroke is not a box', {skip}, () => {
   assert.deepEqual(check('<rect x="100" y="20" width="60" height="100" fill="none" stroke="none"/><text x="90" y="70" font-size="16">hello</text>').containerOverflow, []);
 });

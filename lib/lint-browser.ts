@@ -118,10 +118,11 @@ export async function browserChecks(page: Page, src: string): Promise<RenderChec
       const bb = t.getBoundingClientRect();
       const txt = (t.textContent || '').trim();
       if (!txt || !bb.width || !bb.height) return null;
-      // the baseline of a text of one line (null for more, or a turned text), on the screen, and its font size there: as lineOf() in lib/svg-lint.ts
+      // the baseline of a text of one line (null for more, or a turned text), on the screen, and its largest font size there (a larger tspan reaches higher): as lineOf() in lib/svg-lint.ts
       const u = t.getBBox(), k = bb.height / (u.height || bb.height), y = t.getStartPositionOfChar(0).y;
+      const size = Math.max(...[t, ...t.querySelectorAll('tspan')].map(e => parseFloat(getComputedStyle(e).fontSize)));
       const base = t.getStartPositionOfChar(t.getNumberOfChars() - 1).y === y && Math.abs(bb.width / u.width - k) < 0.01 * k ? bb.y + (y - u.y) * k : null;
-      return {txt: txt.slice(0, 30), bb, em: parseFloat(getComputedStyle(t).fontSize) * k, base};
+      return {txt: txt.slice(0, 30), bb, em: size * k, base};
     }).filter((x): x is {txt: string; bb: DOMRect; em: number; base: number | null} => x !== null);
 
     const textOverlap: {a: string; b: string; ratio: number}[] = [];
