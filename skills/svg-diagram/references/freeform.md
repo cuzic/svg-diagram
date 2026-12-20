@@ -101,13 +101,14 @@ connect('a:right', 'b:left', {via: 'group'}),            // 枠の中にある�
 - **縦**: `connect('a:bottom', 'b:top')` で、続く 2 つの帯（箱、row、group など。間の `connect` は数えない）を結ぶと、その 2 つの帯の間が広がる。group の中の箱どうしも同じ。`diagram({gap: 56})` と書かなくてよい。
 - 要る長さは、ラベルの幅（縦の線では高さ）、`chip` の有無、`labelAt` で決まる。`labelAt: 0.3` のように端に寄せると、近い方の端の箱に重ならないよう長く要る。
 - `areas` では、横に並ぶ領域を結ぶと `gap` が、上下に並ぶ領域を結ぶと `rowGap` が広がる（`rowGap: 56` と書かなくてよい）。
+- **`branch()` で下の段へ扇形に出す**（1 つの箱 → 下の row の 3 つ、`branch('p:bottom', [{to: 'a:top'}, {to: 'b:top'}, {to: 'c:top'}])`）: 2 つの帯の間（`areas` では次の行との `rowGap`）が、真ん中の横の脚・ラベル（チップ）・矢じりが収まるまで広がる。ラベルがなくても矢じりの分は広がる。`spacer` を足さなくてよい。
 - 今の間隔で足りていれば変えない。
 
 **広がらない場合**（`check` / `build` が「overlaps its own end」のエラーか `connect-label-covers-arrow` の警告で知らせ、文言に要る間隔「N px」を書く）:
 
 - 広げると子が細くなりすぎる row: `cols` の row で子が元の幅の 7 割を切る、`cols` のない row で子が 80px を切る。`areas` で領域が元の幅の 7 割（か 96px）を切る。ラベルを短くする、子を減らす、図の幅を広げる。
 - `justify: 'center'` / `'start'` の row（固定幅の子）。`gap` を要る間隔以上に書く。
-- `route: 'elbow'` と `branch()` の線、辺を書かない `connect('a', 'b')`。辺を書いて直線にするか、`gap` を書く。
+- `route: 'elbow'` の線と、横向きの `branch()`、辺を書かない `connect('a', 'b')`。辺を書いて直線にするか、`gap` を書く。下向きの `branch()` でも、`labelAt` を書いた線、`bend` が数値でない線（`'start'` / `'end'` / `'auto'`）、間に段をはさむ線は広げない。
 - 縦で、2 つの帯の間に高さのある帯（`spacer` など）がある線、`areas` で間に行をはさむ上下の領域を結ぶ線（間の行の高さは配置まで分からない）、隣り合わない子を結ぶ横の線（間の子を線が横切る）。
 - `image({over})` の上に置いた部品どうしの縦の線（絵の高さは変わらない）。tree・flowchart などの項目につなぐ線。
 

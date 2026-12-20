@@ -1,6 +1,7 @@
 // How much of an arrow its own label hides (pure: the route and the label's rectangle the layout left on the connect).
 import {connectLabelWidth, labelRects, sideOf} from './connect-geometry.ts';
-import type {LaidOutConnect} from './types/containers.ts';
+import {FILLED_ARROW_LENGTH} from './tokens.ts';
+import type {ConnectBand, LaidOutConnect} from './types/containers.ts';
 import type {Rect, Roles, WidthOf} from './types/core.ts';
 
 /** A label that covers more than this share of the arrow, and leaves less than LABEL_VISIBLE_MIN px of it, hides which way it points (the arrowhead alone is ~10px). */
@@ -105,6 +106,27 @@ export function connectRoom(c: Pick<LaidOutConnect, 'route' | 'points' | 'labelB
   const axis: LabelAxis = across ? 'horizontal' : Math.round(a.x) === Math.round(b.x) ? 'vertical' : 'slanted';
   const {along, covers} = extent(box, !!c.chip, axis);
   return roomFor(along, covers, c.labelAt);
+}
+
+/**
+ * The gap (px) a branch() fan from a bottom to a top needs between its two ends: a vertical-first elbow whose middle leg sits at
+ * `bend` of the gap. Its label rides that leg (plain: above it; chip: centred on it) and clears both ends by `margin`; every arrowhead has a leg of at least `head`. 0 when the label's
+ * place is not known before layout (a written labelAt, a bend of 'start' / 'end' / 'auto'): such a fan is left to the checks.
+ */
+export function fanRoom(c: Pick<ConnectBand, 'label' | 'chip' | 'bend' | 'arrow' | 'written'>, roles: Roles, widthOf: WidthOf, margin = LABEL_MARGIN, head = FILLED_ARROW_LENGTH + 4): number {
+  const b = c.bend;
+  if (typeof b !== 'number' || b <= 0 || b >= 1 || c.written?.labelAt) return 0;
+  let need = 0;
+  if (c.arrow === 'end' || c.arrow === 'both') need = Math.max(need, head / (1 - b));
+  if (c.arrow === 'start' || c.arrow === 'both') need = Math.max(need, head / b);
+  if (c.label) {
+    const {labelBox} = labelRects(connectLabelWidth(c.label, roles, widthOf), roles, c.chip);
+    // above the leg: a plain label's box ends 2px over it, a chip is centred on it (labelRects)
+    const above = (c.chip ? labelBox.h / 2 : labelBox.h + 2) + margin, below = c.chip ? labelBox.h / 2 + margin : 0;
+    // the target right below keeps a straight line: its label sits as on a slanted one, at the middle
+    need = Math.max(need, above / b, below / (1 - b), labelRoom(c.label, c.chip, 'slanted', 0.5, roles, widthOf, margin));
+  }
+  return need;
 }
 
 /** A length rounded up to the 4px grid. */

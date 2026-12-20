@@ -1,6 +1,7 @@
 import {atBand} from './source-ref.ts';
 import {parseRef} from './connect-geometry.ts';
-import {ceil4, labelRoom} from './connect-rules.ts';
+import {ceil4, fanRoom, labelRoom} from './connect-rules.ts';
+import {FILLED_ARROW_LENGTH} from './tokens.ts';
 import type {LabelAxis} from './connect-rules.ts';
 import {BOX_PAD_Y, colSlots, rowChildGeometry, iconAnchored} from './layout-util.ts';
 import {must} from './must.ts';
@@ -16,8 +17,10 @@ type GapServices = Pick<LayoutServices, 'childrenOf' | 'stackWidthOf' | 'areasPr
 /** Find space for straight connector labels before laying out the participating bands (ADR 0069). */
 export function prepareConnectorGaps(
   {childrenOf, stackWidthOf, areasPrelayoutFor}: GapServices,
-  bands: Band[], labelled: readonly ConnectBand[], contentWidth: number, stackGap: number, roles: Roles, widthOf: WidthOf,
+  bands: Band[], spaced: readonly ConnectBand[], contentWidth: number, stackGap: number, roles: Roles, widthOf: WidthOf,
 ) {
+  // labelled straight connects widen row gaps, areas gaps and the space between bands; branch() fans (elbows) the space between bands and areas' rowGap
+  const labelled = spaced.filter(c => c.route === 'straight'), fans = spaced.filter(c => c.route === 'elbow');
   const idsIn = (b: Band, out = new Set<string>()): Set<string> => { const x = b as {id?: string}; if (x.id) out.add(x.id); for (const c of childrenOf(b)) idsIn(c, out); return out; };
   const MIN_CHILD_W = 80;
   // the gap one row (laid out `cw` wide) needs for the labelled connectors between neighbours that sit side by side: the smallest gap
@@ -92,6 +95,13 @@ export function prepareConnectorGaps(
         // the next band's top is rounded to the 4px grid (at most 2px up): the route can be 2px shorter than gap; leave those 2px too
         if (Number.isFinite(need) && stackGap - 2 < fails) extra = Math.max(extra, ceil4(need + 2) - stackGap);
       }
+      // a branch() fan from the bottom of one band to the tops of the next (1 -> 3 below): its middle leg, label and arrowheads need room
+      for (const c of fans) {
+        const f = parseRef(c.from), t = parseRef(c.to);
+        if (!(above.has(f.id) && f.side === 'bottom' && below.has(t.id) && t.side === 'top')) continue;
+        const need = fanRoom(c, roles, widthOf), fails = fanRoom(c, roles, widthOf, 0, FILLED_ARROW_LENGTH);
+        if (stackGap - 2 < fails) extra = Math.max(extra, ceil4(need + 2) - stackGap);
+      }
       if (extra > 0) bandGaps.set(a, extra);
     }
   };
@@ -107,7 +117,7 @@ export function prepareConnectorGaps(
     const known = areasGaps.get(band)?.get(cw);
     if (known) return known;
     const out = overAreas.has(band) ? {gap: band.gap, rowGap: band.rowGap}
-      : areasPrelayoutFor?.(band)?.labelGaps(band, cw, {labelled, idsIn, nodeDrop, onFrame, roles, widthOf})
+      : areasPrelayoutFor?.(band)?.labelGaps(band, cw, {labelled, fans, idsIn, nodeDrop, onFrame, roles, widthOf})
         ?? {gap: band.gap, rowGap: band.rowGap};
     areasGaps.set(band, (areasGaps.get(band) ?? new Map()).set(cw, out));
     return out;
@@ -116,7 +126,7 @@ export function prepareConnectorGaps(
   {
     let grids = new Map<string, {need: number; rows: {cw: number; spans: number[]}[]}>();
     const walk = (bs: Band[], cw: number, over = false): void => {
-      if (labelled.length && !over) verticalGaps(bs); // the parts over a picture: the picture's height is fixed, there is no room to add
+      if (spaced.length && !over) verticalGaps(bs); // the parts over a picture: the picture's height is fixed, there is no room to add
       for (const b of bs) atBand(b, () => {
         const inner = stackWidthOf(b, cw);
         if (inner !== null) walk(childrenOf(b), inner, over || b.type === 'image');
