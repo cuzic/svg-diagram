@@ -29,6 +29,13 @@ export function labelRects(labelWidth: number, roles: Roles, chip: boolean, labe
   return {labelBox: {x: labelX - labelWidth / 2, y: labelY - size, w: labelWidth, h: size + 4}};
 }
 
+/** How far (px) a connect label keeps inside the canvas edge: the text is measured, not rendered, and a label flush with the edge is cut off by a few px in a browser. */
+export const LABEL_EDGE = 4;
+
+/** A connect label box that leaves the canvas (less LABEL_EDGE): true when it runs past any edge. */
+export const labelOffCanvas = (r: Rect, width: number, height: number): boolean =>
+  r.x < LABEL_EDGE - 0.5 || r.y < -0.5 || r.x + r.w > width - LABEL_EDGE + 0.5 || r.y + r.h > height + 0.5;
+
 const CONNECT_STROKE_PAD = 3; // half-thickness allowance so a perfectly horizontal/vertical path segment still has a non-zero-area bbox to check
 
 function segRect(x0: number, y0: number, x1: number, y1: number): Rect {

@@ -336,7 +336,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
   const refreshItems = connection?.internal ? connection.refreshConnectorItems : undefined;
   if (retouch) {
     const before = placed.connects;
-    placed.connects = retouch(before, placed.laidOut, collectRectsWith(placed, placedDefinition), roles, placedDefinition);
+    placed.connects = retouch(before, placed.laidOut, collectRectsWith(placed, placedDefinition), roles, placedDefinition, {width: placed.width, height: placed.canvasHeight});
     // a switched line's inventory still draws the old path: rebuild the connector tail (band items keep their places)
     if (refreshItems && placed.connects.some((c, i) => c !== before[i])) placed.inventory = {items: refreshItems(placed.inventory.items, placed.connects, roles.connectLabel)};
   }

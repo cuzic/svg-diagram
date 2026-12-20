@@ -1,5 +1,5 @@
 import {ceil4, connectRoom} from './connect-rules.ts';
-import {across, connectSegmentHits, endCells, isOwnConnectEnd} from './connect-geometry.ts';
+import {across, connectSegmentHits, endCells, isOwnConnectEnd, labelOffCanvas} from './connect-geometry.ts';
 import {sourceOf} from './source-ref.ts';
 import {issueAt, labelOf, rectOverlap} from './verify-base.ts';
 import type {LaidOutConnect} from './types/containers.ts';
@@ -133,10 +133,21 @@ function checkLoopSide(d: LaidOutDiagram, connects: LaidOutConnect[]): Issue[] {
   return issues;
 }
 
+// Any other connect: the label is placed beside / above its line with no room reserved past the boxes, so it can run off the canvas,
+// where the SVG clips it. (annotations and loop-side lines report their own, with their own advice.)
+function checkLabelBounds(d: LaidOutDiagram, connects: LaidOutConnect[]): Issue[] {
+  const issues: Issue[] = [];
+  for (const c of connects) {
+    if (!c.labelBox || c.annot || c.route === 'loop-side') continue;
+    if (labelOffCanvas(c.labelBox, d.width, d.canvasHeight)) issues.push(issueAt(`${connectName(c)} label "${c.approval?.label ?? c.label}" runs outside the ${d.width}x${d.canvasHeight} canvas and would be cut off: shorten the label, use chip: true (the label then sits on the line), or leave more room beside the line`, sourceOf(c)));
+  }
+  return issues;
+}
+
 export function checkConnectionGeometry(diagram: LaidOutDiagram, rects: CheckRect[]): Issue[] {
   const allConnects = diagram.connects;
   const verifyBoardLinks = allConnects.find(c => c.boardLink?.verify)?.boardLink?.verify;
   // Board loops have their own geometry checks. Swimlane labels still see all connector paths.
   const connects = allConnects.filter(c => !c.boardLink?.loop);
-  return [...checkConnects(connects, allConnects, rects), ...checkAnnotations(diagram), ...checkLoopSide(diagram, connects), ...verifyBoardLinks?.(diagram, rects) ?? []];
+  return [...checkConnects(connects, allConnects, rects), ...checkAnnotations(diagram), ...checkLoopSide(diagram, connects), ...checkLabelBounds(diagram, connects), ...verifyBoardLinks?.(diagram, rects) ?? []];
 }

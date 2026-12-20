@@ -4,7 +4,7 @@
 // whose path crosses a title is re-picked the same way (R2). Anything else is left for the checks.
 import type {BandDef} from './band-def.ts';
 import {must} from './must.ts';
-import {across, connectSegmentHits, elbowLabelAt, elbowPoints, endCells, labelRects, pathSegments, placeElbowLabel, sideOf, straightLabelPoint} from './connect-geometry.ts';
+import {across, connectSegmentHits, elbowLabelAt, elbowPoints, endCells, labelOffCanvas, labelRects, pathSegments, placeElbowLabel, sideOf, straightLabelPoint} from './connect-geometry.ts';
 import {hidesArrow, labelCover} from './connect-rules.ts';
 import {CONNECT_LABEL_SIZE} from './tokens.ts';
 import type {LaidOutConnect} from './types/containers.ts';
@@ -157,9 +157,25 @@ export function shiftLabel(c: LaidOutConnect, rects: CheckRect[], roles: Roles):
 }
 
 /**
+ * A plain label beside a vertical straight line sits to its right; when that runs off the canvas (a line near the right edge),
+ * mirror it to the left of the line, if it fits there and clears every rect. Null keeps it where it is (the check reports it).
+ */
+export function besideOnCanvas(c: LaidOutConnect, rects: CheckRect[], roles: Roles, canvas: {width: number; height: number}): LaidOutConnect | null {
+  if (c.label === undefined || !c.labelBox || c.labelX === undefined || c.labelY === undefined || c.chip || c.annot || c.route !== 'straight') return null;
+  if (Math.round(c.from.x) !== Math.round(c.to.x)) return null;
+  if (!labelOffCanvas(c.labelBox, canvas.width, canvas.height)) return null;
+  const lw = labelWidthOf(c);
+  if (lw === undefined) return null;
+  const labelX = Math.round(2 * c.from.x - c.labelX);
+  const placed = placedIfClear(c, labelX, c.labelY, lw, roles, rects);
+  return placed && !labelOffCanvas(placed.labelBox as Rect, canvas.width, canvas.height) ? {...c, ...placed} : null;
+}
+
+/**
  * Run after layout (once, on the final geometry), before verify: straight title-crossers become elbows (D2),
  * erroring bend-autos are re-picked (R2), failing labels slide along the line (D3). Only figures that error
- * today can change: anything already clear keeps its path and its label spot.
+ * today can change: anything already clear keeps its path and its label spot. With the canvas given, a label beside a vertical
+ * line that runs off it moves to the line's other side (besideOnCanvas).
  */
 export function retouchConnects(
   connects: readonly LaidOutConnect[],
@@ -167,6 +183,7 @@ export function retouchConnects(
   rects: CheckRect[],
   roles: Roles,
   definitionOf: (band: LaidOutBand) => BandDef | undefined,
+  canvas?: {width: number; height: number},
 ): LaidOutConnect[] {
   const frames: Rect[] = [];
   for (const b of laidOut) {
@@ -186,7 +203,8 @@ export function retouchConnects(
         if (switched) { out = switched; break; }
       }
     } else out = repickAuto(c, solid, roles, endsOf(c, solid)) ?? c;
-    return shiftLabel(out, solid, roles) ?? out;
+    out = shiftLabel(out, solid, roles) ?? out;
+    return canvas ? besideOnCanvas(out, solid, roles, canvas) ?? out : out;
   });
 }
 
