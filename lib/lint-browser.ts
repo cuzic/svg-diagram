@@ -118,8 +118,12 @@ export async function browserChecks(page: Page, src: string): Promise<RenderChec
       const bb = t.getBoundingClientRect();
       const txt = (t.textContent || '').trim();
       if (!txt || !bb.width || !bb.height) return null;
-      return {txt: txt.slice(0, 30), bb};
-    }).filter((x): x is {txt: string; bb: DOMRect} => x !== null);
+      // the baseline of a text of one line (null for more, or a turned text), on the screen, and its largest font size there (a larger tspan reaches higher): as lineOf() in lib/svg-lint.ts
+      const u = t.getBBox(), k = bb.height / (u.height || bb.height), y = t.getStartPositionOfChar(0).y;
+      const size = Math.max(...[t, ...t.querySelectorAll('tspan')].map(e => parseFloat(getComputedStyle(e).fontSize)));
+      const base = t.getStartPositionOfChar(t.getNumberOfChars() - 1).y === y && Math.abs(bb.width / u.width - k) < 0.01 * k ? bb.y + (y - u.y) * k : null;
+      return {txt: txt.slice(0, 30), bb, em: size * k, base};
+    }).filter((x): x is {txt: string; bb: DOMRect; em: number; base: number | null} => x !== null);
 
     const textOverlap: {a: string; b: string; ratio: number}[] = [];
     for (let i = 0; i < texts.length; i++) {
@@ -147,7 +151,8 @@ export async function browserChecks(page: Page, src: string): Promise<RenderChec
     const containerOverflow: {txt: string; over: number}[] = [];
     const PAD = 4;
     for (const t of texts) {
-      const bb = t.bb;
+      // judged by where its letters reach, as inkBox() in lib/svg-lint.ts does (0.88em above the baseline, 0.25em below it)
+      const bb = t.base === null ? t.bb : new DOMRect(t.bb.x, t.base - 0.88 * t.em, t.bb.width, 1.13 * t.em);
       const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
       let best: DOMRect | null = null;
       for (const r of rects) {
