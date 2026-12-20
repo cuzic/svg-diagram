@@ -12,17 +12,22 @@ export const emu = (px: number): number => Math.round(px * EMU);
  */
 export const WRAP_SLACK_PX = 10;
 /**
- * The insets `l` and `r` (px) less WRAP_SLACK_PX in all, none below 0 (PowerPoint takes no negative inset in its own dialog). The slack is
- * taken first where the text does not move -- from the right of left-aligned text, from the left of right-aligned text, half from each side
- * of centred (or mixed) text -- and what that side cannot give from the other side, the text moving by that much. `short`: the insets
- * together are under WRAP_SLACK_PX, so the text area is less than WRAP_SLACK_PX wider than before; a caller whose lines may come that close
- * to the width does not let PowerPoint wrap them (wrap="none").
+ * The insets `l` and `r` (px) less WRAP_SLACK_PX in all, none below 0 (PowerPoint takes no negative inset in its own dialog), taken only
+ * where no line moves: left-aligned text gives its right inset and then its left one (the text moving by what the right could not give),
+ * right-aligned text the other way round, centred text the same from each side (its centre stays), and text anchored at both edges or at an
+ * edge and the centre ('fixed') nothing. `short`: the slack is less than WRAP_SLACK_PX; a caller whose lines may come that close to the width
+ * does not let PowerPoint wrap them (wrap="none").
  */
-export function slackInsets(l: number, r: number, align: 'l' | 'ctr' | 'r'): {l: number; r: number; short: boolean} {
-  const firstL = align === 'l' ? 0 : align === 'r' ? WRAP_SLACK_PX : WRAP_SLACK_PX / 2;
-  const a = Math.min(l, firstL), b = Math.min(r, WRAP_SLACK_PX - firstL);
-  const a2 = Math.min(l - a, WRAP_SLACK_PX - a - b), b2 = Math.min(r - b, WRAP_SLACK_PX - a - b - a2);
-  return {l: l - a - a2, r: r - b - b2, short: a + a2 + b + b2 < WRAP_SLACK_PX - 1e-6};
+export function slackInsets(l: number, r: number, align: 'l' | 'ctr' | 'r' | 'fixed'): {l: number; r: number; short: boolean} {
+  if (align === 'fixed') return {l, r, short: true};
+  if (align === 'ctr') {
+    const half = Math.max(0, Math.min(l, r, WRAP_SLACK_PX / 2));
+    return {l: l - half, r: r - half, short: half < WRAP_SLACK_PX / 2 - 1e-6};
+  }
+  const [free, other] = align === 'l' ? [r, l] : [l, r];
+  const a = Math.min(free, WRAP_SLACK_PX), b = Math.min(other, WRAP_SLACK_PX - a);
+  const [nl, nr] = align === 'l' ? [other - b, free - a] : [free - a, other - b];
+  return {l: nl, r: nr, short: a + b < WRAP_SLACK_PX - 1e-6};
 }
 export const hex = (c: string): string => c.replace('#', '').toUpperCase();
 

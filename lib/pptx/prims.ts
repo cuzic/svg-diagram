@@ -100,8 +100,9 @@ export const estimatedWidth = (t: {text: string; size: number}): number => [...t
 function textInsets(r: Rect, lines: readonly TextLine[], noWrap?: boolean): {l: number; r: number; noWrap: boolean} | null {
   const ins = boxInsets(r, lines);
   if (!ins || noWrap) return ins && {...ins, noWrap: !!noWrap};
-  const anchors = new Set(lines.map(t => t.anchor));
-  const s = slackInsets(ins.l, ins.r, anchors.size === 1 && anchors.has('start') ? 'l' : anchors.size === 1 && anchors.has('end') ? 'r' : 'ctr');
+  const anchors = new Set(lines.map(t => t.anchor)), only = anchors.size === 1 ? [...anchors][0] : undefined;
+  // lines at two anchors (PERT's ES and EF, a left line under a centred one) each sit where they are: no inset can give way
+  const s = slackInsets(ins.l, ins.r, only === 'start' ? 'l' : only === 'end' ? 'r' : only === 'middle' ? 'ctr' : 'fixed');
   // shortcut: the row's width is estimated (estimatedWidth), not measured; measure it if a latin-heavy box still wraps again
   const widest = Math.max(...rowsOf(lines).map(row => row.reduce((w, t) => w + estimatedWidth(t), 0)));
   return s.short && r.w - s.l - s.r - widest < WRAP_SLACK_PX ? {...ins, noWrap: true} : {l: s.l, r: s.r, noWrap: false};
