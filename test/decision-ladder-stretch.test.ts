@@ -96,12 +96,13 @@ test("'stretch' with maxNodeW keeps the cap for the wrap, a numbered badge moves
   assert.throws(() => decisionLadder(STEPS, END, {justify: 'start' as never}), /justify must be 'center' or 'stretch'/);
 });
 
-test('ladder-height-bound counts the diagram\'s own margins (2 * pad)', async () => {
+test('ladder-height-bound counts the diagram\'s own margins (2 * padX across, 2 * padY down)', async () => {
   const many = Array.from({length: 8}, (_, i) => ({q: `${i + 1} 番目の確認はできている？`, yes: `${i + 1} 番の窓口へ`, sub: '詳しくは掲示を見る'}));
-  for (const pad of [20, 60]) {
+  // pad {x: 0}: the left and right margins are the 4px floor, the top and bottom stay 20
+  for (const [pad, mx, my] of [[20, 40, 40], [60, 120, 120], [{x: 0}, 8, 40], [{x: 60, y: 10}, 120, 20]] as const) {
     const {t, verdict} = await laid(decisionLadder(many, END), {width: 900, pad});
     const f = verdict.findings.find(x => x.rule === 'ladder-height-bound')!;
-    assert.ok(f.message.includes(`高さ ${Math.round(t.h + 2 * pad)}px / 幅 ${Math.round(t.w + 2 * pad)}px`), `${pad}: ${f.message}`);
+    assert.ok(f.message.includes(`高さ ${Math.round(t.h + my)}px / 幅 ${Math.round(t.w + mx)}px`), `${JSON.stringify(pad)}: ${f.message}`);
   }
 });
 

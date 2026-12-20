@@ -522,8 +522,8 @@ export interface LaidOutStates extends Rect, Dimmed {
   /** The number of layouts the width search for `betterW` made (a cost check). */
   searched?: number;
   betterW?: {w: number; fromH: number; toH: number; gain: number};
-  /** decisionLadder(): the diagram's margins around the band that `ladder-height-bound` adds (2 * pad, ADR 0121 D2). Absent = 40. */
-  margins?: number;
+  /** decisionLadder(): the diagram's margins around the band that `ladder-height-bound` adds (left + right 2 * padX, top + bottom 2 * padY, ADR 0121 D2). Absent = 40 each. */
+  margins?: {x: number; y: number};
   /** The step badges of a numbered decisionLadder(): the circle's centre and radius, the number and its size (as box({step}) draws it). */
   badges?: {cx: number; cy: number; r: number; size: number; label: string}[];
   initial?: {x: number; y: number; r: number};

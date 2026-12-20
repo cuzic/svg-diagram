@@ -74,7 +74,7 @@ export function layoutLadder(band: StatesBand, x: number, y: number, w: number, 
   // The gap is one value for every row (even spacing). The no chip hangs right of the arrow in the question column and the next yes chip sits between the columns: when they
   // are side by side, the strip needs only the no chip's height; when they are not, the yes chip's rise above its row (a short row) is added, for the tallest of them.
   // Decided at the columns' own widths: 'stretch' only moves the chips apart (the no chip by half what the question column gains, the yes chip by all of it).
-  const margins = env.margins ?? 40; // the diagram's margins around the band (2 * pad, ADR 0121 D2): the slide aspect is the diagram's
+  const margins = env.margins ?? {x: 40, y: 40}; // the diagram's margins around the band (2 * padX, 2 * padY, ADR 0121 D2): the slide aspect is the diagram's
   const rowsOf = ({q: qc, a: ac, gap}: Cand) => {
     const heights = rowHs(qc, ac);
     const noRight = qc.w / 2 + 6 + noW, yesLeft = qc.w + gap / 2 - yesW / 2, clear = noW === 0 || yesW === 0 || noRight + 2 <= yesLeft;
@@ -132,10 +132,10 @@ export function layoutLadder(band: StatesBand, x: number, y: number, w: number, 
   place(2 * n, must(qc.lines[n]), qRect(n));
   out.h = qRect(n).y + must(qc.lines[n]).h - y;
   // The width that draws this figure larger on a slide: lay it out at the other widths and score each by the text scale of a slide's figure room (min(room w / W, room h / H) with
-  // the room 0.47 as tall as wide; the diagram is the band + its margins, 2 * pad). Named by `ladder-height-bound` only when it beats this width by 3 %. Only for a figure too tall for a slide.
-  if (margins !== 40) out.margins = margins;
+  // the room 0.47 as tall as wide; the diagram is the band + its margins, 2 * padX and 2 * padY). Named by `ladder-height-bound` only when it beats this width by 3 %. Only for a figure too tall for a slide.
+  if (margins.x !== 40 || margins.y !== 40) out.margins = margins;
   if (!probe && tooTall(out.h, w, margins)) {
-    const score = (bw: number, bh: number): number => Math.min(1 / (bw + margins), LADDER_SLIDE_ASPECT / (bh + margins)), now = score(w, out.h);
+    const score = (bw: number, bh: number): number => Math.min(1 / (bw + margins.x), LADDER_SLIDE_ASPECT / (bh + margins.y)), now = score(w, out.h);
     let top = {w, h: out.h, s: now}, probes = 0;
     const at = (m: number): void => {
       if (m === w || m < 380 || m > 900) return;
@@ -147,10 +147,10 @@ export function layoutLadder(band: StatesBand, x: number, y: number, w: number, 
     // does not depend on the width, ends here). Else a coarse pass (32px), then the 8px steps around its best.
     const widest = layoutLadder(band, x, y, 900, widthOf, roles, env, true);
     probes++;
-    if (!isNoFit(widest) && LADDER_SLIDE_ASPECT / (widest.h + margins) >= now * 1.03) {
-      for (let m = 380; m <= 900 && 1 / (m + margins) > top.s; m += 32) at(m); // a wider figure cannot beat the best so far once its width alone caps the scale below it
+    if (!isNoFit(widest) && LADDER_SLIDE_ASPECT / (widest.h + margins.y) >= now * 1.03) {
+      for (let m = 380; m <= 900 && 1 / (m + margins.x) > top.s; m += 32) at(m); // a wider figure cannot beat the best so far once its width alone caps the scale below it
       const c = top.w;
-      for (let m = c - 24; m <= c + 24 && 1 / (m + margins) > top.s; m += 8) at(m);
+      for (let m = c - 24; m <= c + 24 && 1 / (m + margins.x) > top.s; m += 8) at(m);
     }
     out.searched = probes;
     if (top.w !== w && top.s >= now * 1.03) out.betterW = {w: top.w, fromH: out.h, toH: top.h, gain: top.s / now};
