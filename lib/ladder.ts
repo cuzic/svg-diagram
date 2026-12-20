@@ -2,7 +2,7 @@
 // Column 0: the questions stacked down, then the final box. Column 1: each question's "yes" answer on its row.
 // "yes" runs right along the row, "no" runs straight down to the next question: every arrow is a 2 point line, so there is no layered layout and no routing.
 // The states are q1 a1 q2 a2 ... qN aN otherwise and the arrows yes1 no1 yes2 no2 ... (what decisionLadder() writes).
-import {textWidth} from './atoms.ts';
+import {chipH, textWidth} from './atoms.ts';
 import {diamondLines} from './flow-nodes.ts';
 import {fitFailure, isNoFit, marginsOf, type NoFit, widenTo, widerThan} from './fit-width.ts';
 import {measureNode, nodeRuns} from './tree.ts';
@@ -18,7 +18,7 @@ const grid4 = (v: number): number => Math.ceil(v / 4) * 4;
 type Col = {lines: NodeLines[]; w: number};
 
 export function layoutLadder(band: StatesBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, probe = false): LaidOutStates | NoFit {
-  const S = roles.note, sp = env.space ?? 1, n = (band.states.length - 1) / 2, cap = band.maxNodeW ?? 360, lh = S + 8; // lh: a chip's height
+  const S = roles.note, sp = env.space ?? 1, n = (band.states.length - 1) / 2, cap = band.maxNodeW ?? 360, lh = chipH(S); // lh: a chip's height
   const rows = Array.from({length: n}, (_, i) => i), qIds = [...rows.map(i => 2 * i), 2 * n], aIds = rows.map(i => 2 * i + 1);
   const state = (i: number) => must(band.states[i]);
   const chipW = (k: number): number => { const t = band.transitions[k]?.label; return t ? Math.ceil(textWidth(widthOf, t, S, 400)) + 12 : 0; };
