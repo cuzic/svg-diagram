@@ -17,6 +17,8 @@ export function tableTexts(band: TableBand, roles: Roles): TextRequest[] {
   for (const row of band.rows) ('cells' in row ? row.cells : row).forEach((cell, i) => {
     const c = cellOf(cell, band.columns[i]);
     out.push([c.text, roles.body, c.bold || (band.rowHeader && i === 0) ? 700 : 400, c.mono ? 'mono' : 'sans']);
+    // and each letter of a badge: badgeBox checks and cuts a word between letters (a Latin word is one atom otherwise)
+    if (c.badge) out.push([[...c.text].join(' '), roles.body, 700, 'sans']);
   });
   return out;
 }

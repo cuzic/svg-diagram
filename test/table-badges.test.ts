@@ -188,3 +188,8 @@ test('the badge\'s word is centred on its box in the HTML table and the PPTX too
   assert.match(shape.slice(0, shape.indexOf('</p:sp>')), new RegExp(`tIns="${Math.round(3.25 * 9525)}"`));
 });
 
+
+test('a Latin badge word is measured letter by letter too, so the figure builds (it once failed: width was not measured for "b")', async () => {
+  const {t} = await laid(diagram({theme: 'blue', width: 940}).add(table([{label: 'A', flex: 1}, {label: 'B', flex: 4}], [[{badge: 'Abc'}, 'x']])));
+  assert.deepEqual(t.rows[1]!.cells[0]!.badge!.lines, ['Abc']);
+});
