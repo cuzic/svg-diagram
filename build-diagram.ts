@@ -292,7 +292,7 @@ if (written.length && !NO_LINT) { // lint-svg.ts renders every file in a single 
   const r = spawnSync(process.execPath, [lintScript, ...written, ...(LINT_STRICT ? ['--strict'] : []), ...(config._file ? ['--config', config._file] : [])], {encoding: 'utf8'});
   if (r.status !== 0) {
     const onlyAdvisory = /^✗ --strict: 指摘/m.test(r.stdout || '');
-    console.error(`✗ lint-svg.ts${LINT_STRICT ? ' --strict' : ''} が通らない${onlyAdvisory ? '（誤りは 0 件、advisory の指摘で失敗。--fail-on error なら通る）' : ''}:\n${(r.stdout || '') + (r.stderr || '')}`);
+    console.error(`✗ lint-svg.ts${LINT_STRICT ? ' --strict' : ''} が通らない${onlyAdvisory ? '（advisory の指摘で失敗。--fail-on error なら通る）' : ''}:\n${(r.stdout || '') + (r.stderr || '')}`);
     failed = true;
   } else if (!LINT_STRICT && /advisory/i.test(r.stdout || '') && !/\b0 advisory/.test(r.stdout || '')) {
     // --fail-on error: the advisories are shown, and do not fail the build

@@ -77,7 +77,8 @@ export function fitFailure(who: string, w: number, tried: readonly Tried[], fix:
   const tooTall = heightBudget !== undefined && tried.some(t => t.fitsWidth ?? t.w <= w + 0.5);
   const m = marginsOf(w, frame), least = Math.min(...tried.map(t => t.w));
   // the band fills the diagram: name the width it was given as what is left of the diagram's, and the diagram width the narrowest attempt needs
-  const inside = m === undefined || !tried.length ? '' : `, the width inside the margins (diagram width ${must(frame).width} − margins ${m}): the narrowest attempt needs diagram width ${Math.ceil(least + m)} or more`;
+  const name = frame?.canvas ? 'canvas.width' : 'diagram width';
+  const inside = m === undefined || !tried.length ? '' : `, the width inside the margins (${name} ${must(frame).width} − margins ${m}): the narrowest attempt needs ${name} ${Math.ceil(least + m)} or more`;
   const lines = [tooTall ? `${who}: the figure does not fit ${Math.round(w)}px wide by ${Math.round(heightBudget)}px tall (every attempt that fits the width is too tall).` : `${who}: the figure does not fit ${Math.round(w)}px${inside}.`];
   if (tried.length) lines.push(`  tried: ${tried.map(t => `${t.label} ${t.w}px wide, ${t.h}px tall`).join('; ')}`);
   if (notTried.length) lines.push(`  not tried: ${notTried.join('; ')}`);
@@ -87,9 +88,12 @@ export function fitFailure(who: string, w: number, tried: readonly Tried[], fix:
 }
 
 /** The diagram a band was laid out in (its width and both margins), told to a failure by the code that set the band's width. */
-export interface Frame {width: number; margins: number}
+export interface Frame {width: number; margins: number; /** The width is the canvas's (`diagram({canvas})`). */ canvas?: boolean}
 /** The diagram's margins when the band was given the whole width inside them (a band in a column or a group is not: undefined). */
-const marginsOf = (w: number, frame?: Frame): number | undefined => frame && Math.abs(frame.width - frame.margins - w) < 0.5 ? frame.margins : undefined;
+export const marginsOf = (w: number, frame?: Frame): number | undefined => frame && Math.abs(frame.width - frame.margins - w) < 0.5 ? frame.margins : undefined;
+
+/** The fix that widens the figure to `width`: the canvas's width on a canvas. */
+export const widenTo = (width: number, frame?: Frame): string => frame?.canvas ? `widen the canvas (canvas.width ${width})` : `widen the figure (diagram({width: ${width}}))`;
 
 /** A width to suggest in a fix: the narrowest tried figure, rounded up to the next 20px and plus the margins the caller gives. */
 export function widerThan(tried: readonly Tried[], margins = 0): number {
@@ -250,7 +254,7 @@ export function planFit<D extends string, R extends FitResult>(plan: LayoutPlan<
     notTried.push(...(plan.notTried ?? []));
     const tooTall = plan.heightBudget !== undefined && fitted.tried.some(t => t.fitsWidth ?? t.w <= plan.w + 0.5);
     const wider = widerThan(fitted.tried, marginsOf(plan.w, frame) ?? 40);
-    const fix = tooTall ? 'split the figure in two (fewer entities or fewer layers), or give the canvas more height' : plan.explicitDir ? `dir: 'auto', ${canFold && plan.fold === undefined ? 'or fold: true (a layer wider than the figure is cut into rows, the direction stays), ' : ''}or widen the figure (diagram({width: ${wider}}))` : plan.fix ?? (wider > 1400 ? 'split the figure in two (fewer entities on one level)' : `widen the figure (diagram({width: ${wider}}))`);
+    const fix = tooTall ? 'split the figure in two (fewer entities or fewer layers), or give the canvas more height' : plan.explicitDir ? `dir: 'auto', ${canFold && plan.fold === undefined ? 'or fold: true (a layer wider than the figure is cut into rows, the direction stays), ' : ''}or ${widenTo(wider, frame)}` : plan.fix ?? (wider > 1400 ? 'split the figure in two (fewer entities on one level)' : widenTo(wider, frame));
     // where to split (ADR 0019 D3): a height failure by the first attempt that fits the width, a width failure by the narrowest one that did not fold
     let split: string | undefined;
     if (plan.layoutOf) {

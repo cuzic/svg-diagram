@@ -4,7 +4,7 @@
 // The states are q1 a1 q2 a2 ... qN aN otherwise and the arrows yes1 no1 yes2 no2 ... (what decisionLadder() writes).
 import {textWidth} from './atoms.ts';
 import {diamondLines} from './flow-nodes.ts';
-import {fitFailure, isNoFit, type NoFit, widerThan} from './fit-width.ts';
+import {fitFailure, isNoFit, marginsOf, type NoFit, widenTo, widerThan} from './fit-width.ts';
 import {measureNode, nodeRuns} from './tree.ts';
 import type {NodeLines} from './tree.ts';
 import {must} from './must.ts';
@@ -60,8 +60,8 @@ export function layoutLadder(band: StatesBand, x: number, y: number, w: number, 
   if (!best) {
     const q = column(qIds, MIN_BOX), a = column(aIds, MIN_BOX), need = q.w + gapFor(q.w) + a.w;
     return {noFit: true, failure: frame => fitFailure('decisionLadder()', w, [{label: `narrowest wrap (questions ${q.w}px, answers ${a.w}px)`, w: Math.ceil(need), h: total(q, a) + gaps}],
-      // the band sits inside the diagram's 40px margins: the width to write is the one the figure needs plus them
-      `widen the figure (diagram({width: ${widerThan([{label: '', w: need, h: 0}], 40)}})) or shorten the text`, ['the other direction (a ladder always has the questions down the left, the answers on their rows)'], undefined, undefined, frame)};
+      // the band sits inside the diagram's margins (40px when not told): the width to write is the one the figure needs plus them
+      `${widenTo(widerThan([{label: '', w: need, h: 0}], marginsOf(w, frame) ?? 40), frame)} or shorten the text`, ['the other direction (a ladder always has the questions down the left, the answers on their rows)'], undefined, undefined, frame)};
   }
   const {q: qc, a: ac, gap} = best, heights = rowHs(qc, ac), diamond = state(0).shape === 'diamond';
   const x0 = x + Math.max(0, (w - qc.w - gap - ac.w) / 2), ax = x0 + qc.w + gap, cx = x0 + qc.w / 2;

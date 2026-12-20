@@ -321,8 +321,8 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     return () => {
       try { return layout({...data, ...spacing}, roles, widthOf, opts.maxHeight); } catch (e) {
         // a figure that does not fit (lib/fit-width.ts): say its width again as the diagram's less the margins (a part that wrapped the message keeps its words)
-        const failure = (e as {failure?: (frame?: {width: number; margins: number}) => string}).failure;
-        if (failure) (e as Error).message = (e as Error).message.replace(failure(), () => failure({width: data.width, margins: 2 * spacing.pad}));
+        const failure = (e as {failure?: (frame?: {width: number; margins: number; canvas: boolean}) => string}).failure;
+        if (failure) (e as Error).message = (e as Error).message.replace(failure(), () => failure({width: data.width, margins: 2 * spacing.pad, canvas: !!canvas}));
         throw e;
       }
     };

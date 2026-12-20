@@ -273,3 +273,23 @@ test('a state diagram too wide for its diagram names the width inside the margin
   await checkDiagram(three(need)); // the width it names fits
   await assert.rejects(() => checkDiagram(three(need - 1)), /does not fit/);
 });
+
+test('the width message reads the margins and the canvas as written: pad 30, and a canvas', async () => {
+  const long = (n: string) => ({id: n, label: `とても長い名前の状態その${n}番目です`});
+  const band = () => stateDiagram([long('一'), long('二'), long('三')], [{from: '一', to: '二'}, {from: '二', to: '三'}], {dir: 'right', maxNodeW: 260});
+  let need = 0;
+  await assert.rejects(() => checkDiagram(diagram({theme: 'blue', title: 't', width: 600, pad: 30}).add(band())), (e: Error) => {
+    const m = /does not fit 540px, the width inside the margins \(diagram width 600 − margins 60\): the narrowest attempt needs diagram width (\d+) or more\./.exec(e.message);
+    assert.ok(m, e.message);
+    need = Number(m[1]);
+    assert.match(e.message, new RegExp(`diagram\\(\\{width: ${Math.ceil(need / 20) * 20}\\}\\)`));
+    return true;
+  });
+  await checkDiagram(diagram({theme: 'blue', title: 't', width: need, pad: 30}).add(band()));
+  await assert.rejects(() => checkDiagram(diagram({theme: 'blue', title: 't', canvas: {width: 600, height: 400}}).add(band())), (e: Error) => {
+    assert.match(e.message, /\(canvas\.width 600 − margins \d+\): the narrowest attempt needs canvas\.width \d+ or more\./);
+    assert.match(e.message, /widen the canvas \(canvas\.width \d+\)/);
+    assert.doesNotMatch(e.message, /diagram\(\{width/);
+    return true;
+  });
+});
