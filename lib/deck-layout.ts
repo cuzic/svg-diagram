@@ -92,10 +92,16 @@ function wrapped(text: string, size: number, width: number, w: TextWidth, bold: 
 
 /** A title wrapped to `width` px with its lines alike in length (no stub on the last line); `\n` forces a break. */
 function wrappedTitle(text: string, size: number, width: number, w: TextWidth, bold: boolean): string[] {
-  const atomWidth = (a: string) => w(a, size, bold);
-  // between bunsetsu (not 咲き終わっ／ている) when every bunsetsu fits a line; else as before (a long run of kana is one bunsetsu)
-  const fits = text.split('\n').every(p => longestUnitWidth(splitAtoms(p), atomWidth, 'bunsetsu') <= width);
-  return wrapBalanced(text, {maxWidth: width, atomWidth, mode: fits ? 'bunsetsu' : 'phrase'});
+  const atomWidth = (a: string) => w(a, size, bold), parts = text.split('\n');
+  if (parts.length > 1 && parts.at(-1) === '') parts.pop(); // a trailing \n adds no empty last line (as wrapBalanced)
+  // each paragraph between bunsetsu (not 咲き終わってい／る), unless a bunsetsu is wider than a line or it takes more lines than
+  // breaking as before (a long kana bunsetsu makes the balanced lines uneven, and a cover's title smaller)
+  return parts.flatMap(p => {
+    const phrase = wrapBalanced(p, {maxWidth: width, atomWidth, mode: 'phrase'});
+    if (longestUnitWidth(splitAtoms(p), atomWidth, 'bunsetsu') > width) return phrase;
+    const bunsetsu = wrapBalanced(p, {maxWidth: width, atomWidth, mode: 'bunsetsu'});
+    return bunsetsu.length <= phrase.length ? bunsetsu : phrase;
+  });
 }
 
 /** A callout's text split into lines, each line's runs: the label's characters plain, the rest bold. */
