@@ -25,8 +25,8 @@ function checkConnects(connects: LaidOutConnect[], allConnects: LaidOutConnect[]
         if (own) issues.push(issueAt(`${who} label "${c.approval?.label ?? c.label}" overlaps its own end "${r.label}" by ${Math.round(own.dx)}x${Math.round(own.dy)}px (${labelHint(c, rects)})${autoNote(c)}`, loc, r.loc));
         continue;
       }
-      for (const seg of c.pathSegments) {
-        const pathHit = connectSegmentHits(c, seg, r);
+      for (const i of c.pathSegments.keys()) {
+        const pathHit = connectSegmentHits(c, i, r);
         if (pathHit) issues.push(issueAt(`${who} path overlaps "${r.label}" by ${Math.round(pathHit.dx)}x${Math.round(pathHit.dy)}px${pathHint(c, r, rects)}`, loc, r.loc));
       }
       if (c.labelBox) {
