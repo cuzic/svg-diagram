@@ -921,3 +921,19 @@ test('check --docs: a source behind a figure that also is an argument is one bui
   assert.match(only.stderr, /1 件中 1 件が検査できなかった/);
   fs.rmSync(p, {recursive: true});
 });
+
+test('bin --help / -h: a command without its own help prints its usage line and exits 0 (it once read --help as a file name)', () => {
+  for (const [cmd, flag] of [['build', '--help'], ['pptx-deck', '--help'], ['deck', '-h']] as const) {
+    const r = spawnSync('bash', [BIN, cmd, flag], {encoding: 'utf8'});
+    assert.equal(r.status, 0, out(r));
+    assert.match(r.stdout, new RegExp(`^svg-diagram ${cmd} `));
+  }
+  // a typo is not a command: the list of commands, exit 2 (as without --help)
+  const typo = spawnSync('bash', [BIN, 'buid', '--help'], {encoding: 'utf8'});
+  assert.equal(typo.status, 2, out(typo));
+  assert.match(typo.stdout, /svg-diagram build /);
+  // check keeps its own, longer help
+  const check = spawnSync('bash', [BIN, 'check', '--help'], {encoding: 'utf8'});
+  assert.equal(check.status, 0, out(check));
+  assert.match(check.stdout, /--format/);
+});
