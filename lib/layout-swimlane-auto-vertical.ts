@@ -3,7 +3,7 @@
 // a side, along a channel between the rows) and taking the shortest that touches no node or text and runs on no other flow.
 import {approvalSize} from './approval.ts';
 import type {ApprovalChip} from './approval.ts';
-import {textWidth} from './atoms.ts';
+import {chipH, textWidth} from './atoms.ts';
 import {layoutLayered} from './graph-layout.ts';
 import type {Pt} from './graph-layout.ts';
 import {checkSwimlaneAutoInput, isEvent, isGate, lineH, measureSwimlaneAutoNodes, nodePart} from './layout-swimlane-auto.ts';
@@ -244,7 +244,7 @@ export function layoutSwimlaneAutoVertical(band: SwimlaneAutoBand, x: number, y:
   const chipSpot = (label: string, pts: Pt[], extra: Extra[] = [], approval?: ApprovalChip): {b: Box; at: Pt; n: number} => {
     // an approval chip (ADR 0096 D4) is placed like a condition's, at its own size
     const size = approval ? approvalSize(approval.label, roles, widthOf) : undefined;
-    const lw = size?.w ?? Math.ceil(textWidth(widthOf, label, S, 400)) + 2 * CHIP_PAD, lh = size?.h ?? S + 8, spots: Pt[] = [];
+    const lw = size?.w ?? Math.ceil(textWidth(widthOf, label, S, 400)) + 2 * CHIP_PAD, lh = size?.h ?? chipH(S), spots: Pt[] = [];
     pts.slice(1).forEach((q, k) => {
       const a = must(pts[k]);
       if (a.y === q.y) { const d = q.x > a.x ? 1 : -1, near = a.x + d * (6 + lw / 2), mid = (a.x + q.x) / 2; for (const sx of k ? [mid] : [near, mid]) spots.push({x: sx, y: a.y - lh / 2 - 3}, {x: sx, y: a.y + lh / 2 + 3}); }

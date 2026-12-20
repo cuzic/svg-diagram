@@ -146,7 +146,9 @@ function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, wid
         // resolveConnect spreads the input band, keeping its own SOURCE for immediate and deferred connections.
         markPlacedSource(laidOut, start, sourceOf(band));
         const extra = gaps?.bandGaps.get(band); // room for a label on the arrow down to the next band (ADR 0069 D1)
-        if (extra) ctx.y += extra;
+        // up to the grid, not to the nearest line: the band above is drawn down to the next grid line (a box on a scaled canvas), so rounding
+        // down here would leave the route up to 4px short of the room the label needs
+        if (extra) ctx.y = Math.ceil((ctx.y + extra) / 4) * 4;
       });
     },
   };

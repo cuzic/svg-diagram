@@ -1,6 +1,6 @@
 // stateDiagram(): states and transitions that place themselves (graph-layout.ts layoutLayered). A state is a box like a tree
 // node; a transition is an orthogonal arrow routed through the layers it skips; a label sits on the arrow in a white chip.
-import {textWidth} from './atoms.ts';
+import {chipH, textWidth} from './atoms.ts';
 import {fitOrThrow, isNoFit, type NoFit, planFit} from './fit-width.ts';
 import {statesProblems} from './verify-base.ts';
 import {gapFor, layeredAttempt, stubOf} from './layered-route.ts';
@@ -72,7 +72,7 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
   // an arrow's label, or its approval chip (ADR 0096 D4): its width and height
   const chipOf = (t: {approval?: ApprovalChip}) => t.approval ? approvalSize(t.approval.label, roles, widthOf) : undefined;
   const edgeW = (t: {label?: string; approval?: ApprovalChip}): number => chipOf(t)?.w ?? (t.label ? labelW(t.label) : 0);
-  const chipH = Math.max(0, ...band.transitions.map(t => chipOf(t)?.h ?? 0));
+  const tallChip = Math.max(0, ...band.transitions.map(t => chipOf(t)?.h ?? 0));
   const widest = Math.max(0, ...band.transitions.map(edgeW));
   const edges = band.transitions.map(t => ({from: t.from, to: t.to}));
   const loops = band.transitions.filter(t => t.from === t.to);
@@ -105,7 +105,7 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
       // a loop needs room beside its state (down) or between rows (right), so states do not crowd it
       dir: 'right', gap: loops.length ? GAP + LOOP + (dir === 'down' ? Math.max(...loops.map(edgeW)) : 0) : Math.round(GAP * (env.space ?? 1)),
       // dir down: the layers are 72 apart, more when an approval chip (taller than a label) must fit between them with the arrow's ends
-      levelGap: Math.max(dir === 'down' ? Math.max(Math.round(72 * (env.space ?? 1)), chipH ? chipH + stubOf(env.space) + ARROW + 8 : 0) : widest ? widest + stubOf(env.space) + ARROW + 8 : Math.round(64 * (env.space ?? 1)), gapFor(degree, 0, env.space)), ...(band.initial ? {start: [INIT]} : {}),
+      levelGap: Math.max(dir === 'down' ? Math.max(Math.round(72 * (env.space ?? 1)), tallChip ? tallChip + stubOf(env.space) + ARROW + 8 : 0) : widest ? widest + stubOf(env.space) + ARROW + 8 : Math.round(64 * (env.space ?? 1)), gapFor(degree, 0, env.space)), ...(band.initial ? {start: [INIT]} : {}),
     }, {transpose: dir === 'down', maxAcross: w + 0.5 - reserve, place: placeIn, tighten: true, round: id => circles.has(id), ...(env.space === undefined || env.space === 1 ? {} : {space: env.space}), ...(band.straighten === false ? {straighten: false} : {}), ...(band.returns === 'outer' ? {returns: 'all' as const} : {})});
     const at = (id: string) => { const p = must(run.lay.nodes.get(id)); return dir === 'down' ? {x: p.y, y: p.x, w: p.h, h: p.w} : p; };
     return {...run, dir, lines, reserve, top, at};
@@ -158,7 +158,7 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
   const hit = (a: {x: number; y: number; w: number; h: number}, b: {x: number; y: number; w: number; h: number}): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   // a label sits on its arrow, in a chip: the middle of the arrow if free, else the nearest spot along it that clears the states and the other chips
   const addLabel = (own: number, text: string, at: (t: number) => Pt, on: Pt[] = [], approval?: ApprovalChip): void => {
-    const chip = approval ? approvalSize(approval.label, roles, widthOf) : undefined, lw = chip?.w ?? labelW(text), lh = chip?.h ?? S + 8;
+    const chip = approval ? approvalSize(approval.label, roles, widthOf) : undefined, lw = chip?.w ?? labelW(text), lh = chip?.h ?? chipH(S);
     const boxAt = (c: Pt) => ({x: c.x - lw / 2, y: c.y - lh / 2, w: lw, h: lh});
     const tip = on.length ? {x: must(on[on.length - 1]).x - ARROW, y: must(on[on.length - 1]).y - ARROW, w: 2 * ARROW, h: 2 * ARROW} : null; // the arrowhead
     // a chip is white: on another arrow it would cut that arrow, so it keeps off every arrow but its own
@@ -230,7 +230,7 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
       }
       const pts = [{x: cx + LOOP_W, y: a.y}, {x: cx + LOOP_W, y: a.y - LOOP}, {x: cx - LOOP_W, y: a.y - LOOP}, {x: cx - LOOP_W, y: a.y}];
       out.edges.push({from: e.from, to: e.to, points: pts, line: t?.line ?? 'solid', ...(t?.tone ? {tone: t.tone} : e.from === INIT && band.initialTone ? {tone: band.initialTone} : {}), ...(t?.strong ? {strong: true} : {})});
-      if (t?.label) pending.push({edge: out.edges.length - 1, text: t.label, at: () => ({x: cx, y: a.y - LOOP - (S + 8) / 2 - 2})});
+      if (t?.label) pending.push({edge: out.edges.length - 1, text: t.label, at: () => ({x: cx, y: a.y - LOOP - chipH(S) / 2 - 2})});
       continue;
     }
     const dropped = drops.get(i), pts = (dropped ?? must(routes.get(i))).slice();
