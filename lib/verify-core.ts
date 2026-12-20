@@ -25,6 +25,7 @@
 import {toneEnv} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import {DARK_NOTE, mergeSides} from './appearance-auto.ts';
+import {UNNAMED_PROBLEM} from './build-verdict.ts';
 import type {SourceRef} from './source-ref.ts';
 import {issueAt, neverTogether, rectOverlap} from './verify-base.ts';
 import type {LaidOutDiagram} from './types/index.ts';
@@ -73,7 +74,9 @@ export interface VerifyServices {
 export function verifyWithServices(services: VerifyServices, d: LaidOutDiagram): Verdict {
   const tones = toneEnv(d.tones, d.palette);
   const verified = d.appearance === 'auto' ? verifyAuto(services, d, tones) : verifyWith(services, d, tones);
-  return {ok: verified.issues.length === 0, problems: verified.issues.map(i => i.message), ...verified};
+  // a check that fails without a message (a tool bug) must still print a reason line, never an empty one
+  const issues = verified.issues.map(i => typeof i.message === 'string' && i.message.trim() ? i : {...i, message: UNNAMED_PROBLEM});
+  return {ok: issues.length === 0, problems: issues.map(i => i.message), ...verified, issues};
 }
 
 type Verification = Required<Pick<Verdict, 'issues' | 'warnings' | 'findings'>>;
