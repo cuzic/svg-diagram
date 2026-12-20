@@ -1,63 +1,66 @@
-// branch() from one box down to a row of boxes (1 -> 3): the space between the two takes the room the fan's middle leg, labels and
-// arrowheads need (fanRoom()), as ADR 0069 D1 does for labelled straight connects. And a failed verification always says why.
+// branch() from a box down to a row of boxes (1 -> 3) with labels: the space between the two grows, as ADR 0069 D1 does for labelled
+// straight connects, but only when the checks would fail there (fanRoom()). And a failed verification always says why.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {diagram, box, row, areas, branch, connect, checkDiagram, closeMeasurer} from '../lib/dsl.ts';
+import {diagram, box, row, group, areas, branch, connect, checkDiagram, closeMeasurer} from '../lib/dsl.ts';
 import {assertBuildOutput, reasonIssues, UNNAMED_PROBLEM} from '../lib/build-verdict.ts';
-import {FILLED_ARROW_LENGTH} from '../lib/tokens.ts';
 import {fanRoom} from '../lib/connect-rules.ts';
-import type {LaidOutConnect} from '../lib/types/containers.ts';
 
 test.after(() => closeMeasurer());
 
 const body = '1行目\n2行目\n3行目';
 const kids = () => [box({id: 'a', title: '通常', body}), box({id: 'b', title: '例外', body}), box({id: 'c', title: '境界', body})];
-const fan = (labelled: boolean, chip = false) => labelled
-  ? branch('p:bottom', [{to: 'a:top', label: '通常', chip}, {to: 'b:top', label: '例外', chip}, {to: 'c:top', label: '境界', chip}])
-  : branch('p:bottom', [{to: 'a:top'}, {to: 'b:top'}, {to: 'c:top'}]);
-function must<T>(x: T | undefined): T { assert.ok(x !== undefined); return x; }
-/** The last leg of each fan line: where its arrowhead sits. */
-const lastLegs = (cs: LaidOutConnect[]): number[] => cs.map(c => { const p = c.points, a = must(p[p.length - 2]), b = must(p[p.length - 1]); return Math.hypot(b.x - a.x, b.y - a.y); });
+const fan = (labelled: boolean, chip = false, bend = 0.5) => labelled
+  ? branch('p:bottom', [{to: 'a:top', label: '通常', chip}, {to: 'b:top', label: '例外', chip}, {to: 'c:top', label: '境界', chip}], {bend})
+  : branch('p:bottom', [{to: 'a:top'}, {to: 'b:top'}, {to: 'c:top'}], {bend});
+const fig = (gap: number | undefined, source: unknown, ...link: unknown[]) =>
+  diagram({theme: 'blue', title: '要件', showTitle: false, legend: false, ...(gap === undefined ? {} : {gap})}).add(source as never, row(kids()), ...link as never[]);
+const p = () => box({id: 'p', title: '要件'});
+/** The height the figure has with no lines at all: what main draws when nothing widens (a connect takes no height). */
+const bare = async (gap: number | undefined, source: unknown) => (await checkDiagram(fig(gap, source))).laidOut.canvasHeight;
 
-test('fanRoom: each arrowhead gets a leg, the label clears the source, unknown places ask for nothing', () => {
-  const widthOf = (s: string, size: number) => s.length * size, r = {connectLabel: 13} as never, at = (o: object) => fanRoom({bend: 0.5, arrow: 'end', chip: false, ...o}, r, widthOf);
-  assert.equal(at({}), (FILLED_ARROW_LENGTH + 4) / 0.5);
-  assert.equal(at({arrow: 'none'}), 0);
-  assert.equal(fanRoom({bend: 0.25, arrow: 'both', chip: false}, r, widthOf, 6, 12), 12 / 0.25);
-  assert.equal(at({label: 'abcd'}), (17 + 2 + 6) / 0.5); // a plain label (17px high) above the middle leg, 6px clear of the source
-  assert.equal(at({label: 'abcd', chip: true}), 24 / 0.6); // a chip (24px) on the straight middle line leaves the arrow visible (labelRoom)
-  for (const o of [{bend: 'auto'}, {bend: 'start'}, {written: {labelAt: true}}]) assert.equal(at({label: 'abcd', ...o}), 0);
+test('fanRoom: the label clears the source (the straight middle line at labelAt, the bent lines at bend), and nothing without a label', () => {
+  const widthOf = (s: string, size: number) => s.length * size, r = {connectLabel: 13} as never;
+  const at = (o: object, middle = true, legs = true) => fanRoom({bend: 0.5, chip: false, labelAt: 0.5, label: 'abcd', ...o}, r, widthOf, middle, legs);
+  assert.deepEqual(at({label: undefined}), {need: 0, fails: 0}); // arrowheads alone never widen
+  assert.deepEqual(at({}), {need: (17 + 2 + 6) / 0.5, fails: (17 + 2) / 0.5}); // a plain label (17px high) just above its point
+  assert.deepEqual(at({chip: true}), {need: (12 + 6) / 0.5, fails: 12 / 0.5}); // a chip (24px) centred on the line
+  assert.equal(at({bend: 0.25}).fails, 19 / 0.25); // the bent lines' label on a middle leg a quarter of the way down
+  assert.equal(at({bend: 0.25}, true, false).fails, 19 / 0.5); // the source's labels can slide off it: only the straight middle line
+  assert.equal(at({bend: 0.25}, false, false).fails, 0);
+  assert.equal(at({bend: 'end', bendOffset: 14}, false).fails, 19 + 14);
+  assert.equal(at({bend: 'start'}, false).fails, 0); // a leg the gap does not move
+  assert.equal(at({bend: 0.25, written: {labelAt: true}}, false).fails, 0); // a share of a path whose length depends on x
 });
 
-for (const [what, labelled, chip] of [['plain lines', false, false], ['labels', true, false], ['chips', true, true]] as const) {
-  test(`1 -> 3 below in a stack, ${what}: the gap grows, the checks pass, every arrowhead has a leg of its own`, async () => {
-    const d = diagram({theme: 'blue', title: '要件', showTitle: false, legend: false}).add(box({id: 'p', title: '要件'}), row(kids()), fan(labelled, chip));
-    const {laidOut, verdict} = await checkDiagram(d);
-    assert.deepEqual(verdict.problems, []);
-    for (const leg of lastLegs(laidOut.connects)) assert.ok(leg >= FILLED_ARROW_LENGTH, `last leg ${leg}px`);
-  });
-  test(`1 -> 3 in the next row of areas, ${what}: rowGap grows`, async () => {
+for (const [what, chip] of [['labels', false], ['chips', true]] as const) {
+  test(`1 -> 3 below with ${what}: the gap grows and the checks pass, in a stack and in the next row of areas`, async () => {
+    const stack = await checkDiagram(fig(undefined, p(), fan(true, chip)));
+    assert.deepEqual(stack.verdict.problems, []);
+    assert.ok(stack.laidOut.canvasHeight > await bare(undefined, p()));
     const d = diagram({theme: 'blue', title: '要件', showTitle: false, legend: false}).add(
-      areas('. p .\na b c', {p: box({title: '要件'}), a: kids()[0]!, b: kids()[1]!, c: kids()[2]!}), fan(labelled, chip));
-    const {laidOut, verdict} = await checkDiagram(d);
-    assert.deepEqual(verdict.problems, []);
-    for (const leg of lastLegs(laidOut.connects)) assert.ok(leg >= FILLED_ARROW_LENGTH, `last leg ${leg}px`);
+      areas('. p .\na b c', {p: box({title: '要件'}), a: kids()[0]!, b: kids()[1]!, c: kids()[2]!}), fan(true, chip));
+    assert.deepEqual((await checkDiagram(d)).verdict.problems, []);
   });
 }
 
-test('a gap that already leaves the room keeps it (the figure does not move), and straight connects keep theirs', async () => {
-  const height = async (gap: number, link: unknown) => (await checkDiagram(diagram({theme: 'blue', title: '要件', showTitle: false, legend: false, gap}).add(box({id: 'p', title: '要件'}), row(kids()), ...[link].flat() as never[]))).laidOut.canvasHeight;
-  assert.equal(await height(48, fan(false)), await height(48, []));
-  assert.equal(await height(64, fan(true)), await height(64, []));
-  const straight = ['a', 'b', 'c'].map(to => connect('p:bottom', `${to}:top`));
-  assert.equal(await height(16, straight), await height(16, []));
+test('a figure the checks already pass keeps its height (as main draws it)', async () => {
+  const same = async (what: string, gap: number | undefined, source: unknown, link: unknown) =>
+    assert.equal((await checkDiagram(fig(gap, source, link))).laidOut.canvasHeight, await bare(gap, source), what);
+  await same('no labels, the default gap of 16', undefined, p(), fan(false));
+  await same('no labels, bend 0.8 and a gap of 56', 56, p(), fan(false, false, 0.8));
+  await same('labels, bend 0.8 and a gap of 56', 56, p(), fan(true, false, 0.8));
+  await same('labels at the edge: a gap of 38 already passes', 38, p(), fan(true));
+  await same('labels at the edge: a gap of 40', 40, p(), fan(true));
+  await same('a fan from a box in a group (the frame adds room the stack gap does not show)', undefined, group([box({id: 'p', title: '要件'})]), fan(false));
+  await same('straight connects with sides', undefined, p(), ['a', 'b', 'c'].map(to => connect('p:bottom', `${to}:top`)));
 });
 
-test('without the widening the fan was cramped: at the diagram gap of 16 the arrowheads ran past the corner', async () => {
-  const d = diagram({theme: 'blue', title: '要件', showTitle: false, legend: false}).add(box({id: 'p', title: '要件'}), row(kids()), fan(false));
-  const {laidOut} = await checkDiagram(d);
-  const [p, a] = [must(laidOut.connects[0]).points[0], must(laidOut.connects[0]).points.at(-1)];
-  assert.ok(must(a).y - must(p).y > 16 + 2, 'the space between the bands is wider than the declared gap');
+test('the gap that grows was cramped: the same figure, from a frameless group (not widened, the same geometry), fails the checks', async () => {
+  const cramped = await checkDiagram(fig(undefined, group([box({id: 'p', title: '要件'})], {frame: false}), fan(true)));
+  assert.equal(cramped.laidOut.canvasHeight, await bare(undefined, p()), 'the frameless group draws as the bare box');
+  assert.ok(cramped.verdict.problems.some(m => m.includes('overlaps its own end "要件"')), cramped.verdict.problems.join('\n'));
+  assert.deepEqual((await checkDiagram(fig(undefined, p(), fan(true)))).verdict.problems, []);
 });
 
 test('a failed verification always prints a reason line: no empty list, no blank line', async () => {

@@ -1,6 +1,5 @@
 // How much of an arrow its own label hides (pure: the route and the label's rectangle the layout left on the connect).
 import {connectLabelWidth, labelRects, sideOf} from './connect-geometry.ts';
-import {FILLED_ARROW_LENGTH} from './tokens.ts';
 import type {ConnectBand, LaidOutConnect} from './types/containers.ts';
 import type {Rect, Roles, WidthOf} from './types/core.ts';
 
@@ -109,21 +108,25 @@ export function connectRoom(c: Pick<LaidOutConnect, 'route' | 'points' | 'labelB
 }
 
 /**
- * The gap (px) a branch() fan from a bottom to a top needs between its two ends: a vertical-first elbow whose middle leg sits at
- * `bend` of the gap. Its label rides that leg (plain: above it; chip: centred on it) and clears both ends by `margin`; every arrowhead has a leg of at least `head`. 0 when the label's
- * place is not known before layout (a written labelAt, a bend of 'start' / 'end' / 'auto'): such a fan is left to the checks.
+ * The gap (px) a labelled branch() fan from a bottom to a top needs between its ends (`need`, the label LABEL_MARGIN clear of the source)
+ * and the gap under which "overlaps its own end" fires (`fails`, no margin). The target right below the source keeps a straight line, its
+ * label at labelAt (a plain label just above its point, a chip centred on it): with `middle`, when that target exists. With `legs` (the source spans the middle legs, so the labels
+ * cannot slide off it), the bent lines count too: their label rides the middle leg at `bend` of the gap (placeElbowLabel); a written
+ * labelAt (a share of a path whose length depends on x) and a bend of 'start' (a leg the gap does not move) add nothing there.
+ * No label, nothing: the arrowheads alone are never a reason to widen (no check reads them).
  */
-export function fanRoom(c: Pick<ConnectBand, 'label' | 'chip' | 'bend' | 'arrow' | 'written'>, roles: Roles, widthOf: WidthOf, margin = LABEL_MARGIN, head = FILLED_ARROW_LENGTH + 4): number {
-  const b = c.bend, a = c.arrow;
-  if (typeof b !== 'number' || b <= 0 || b >= 1 || c.written?.labelAt) return 0;
-  const need = [a === 'end' || a === 'both' ? head / (1 - b) : 0, a === 'start' || a === 'both' ? head / b : 0];
-  if (c.label) {
-    // above the leg: a plain label's box ends 2px over it, a chip is centred on it (labelRects); the target right below keeps a
-    // straight line, its label at the middle, as on a slanted one
-    const h = labelRects(connectLabelWidth(c.label, roles, widthOf), roles, c.chip).labelBox.h;
-    need.push(((c.chip ? h / 2 : h + 2) + margin) / b, c.chip ? (h / 2 + margin) / (1 - b) : 0, labelRoom(c.label, c.chip, 'slanted', 0.5, roles, widthOf, margin));
-  }
-  return Math.max(...need);
+export function fanRoom(c: Pick<ConnectBand, 'label' | 'chip' | 'bend' | 'bendOffset' | 'labelAt' | 'written'>, roles: Roles, widthOf: WidthOf, middle: boolean, legs: boolean): {need: number; fails: number} {
+  const h = c.label ? labelRects(connectLabelWidth(c.label, roles, widthOf), roles, c.chip).labelBox.h : 0, b = c.bend === 'auto' ? 0.5 : c.bend;
+  const room = (m: number): number => {
+    if (!c.label) return 0;
+    const above = (c.chip ? h / 2 : h + 2) + m, out = [middle ? above / (c.chip ? Math.min(c.labelAt, 1 - c.labelAt) : c.labelAt) : 0];
+    if (legs && !c.written?.labelAt) {
+      if (typeof b === 'number' && b > 0 && b < 1) out.push(above / b, c.chip ? above / (1 - b) : 0);
+      else if (b === 'end') out.push(above + (c.bendOffset ?? 14));
+    }
+    return Math.max(...out);
+  };
+  return {need: room(LABEL_MARGIN), fails: room(0)};
 }
 
 /** A length rounded up to the 4px grid. */

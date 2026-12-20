@@ -2,7 +2,6 @@ import {areasColumns} from './areas.ts';
 import {canvasSpan} from './canvas.ts';
 import {parseRef} from './connect-geometry.ts';
 import {ceil4, fanRoom, labelRoom} from './connect-rules.ts';
-import {FILLED_ARROW_LENGTH} from './tokens.ts';
 import type {LabelAxis} from './connect-rules.ts';
 import {CANVAS_MIN_REGION_W, iconAnchored} from './layout-util.ts';
 import {must} from './must.ts';
@@ -13,8 +12,8 @@ import type {BoxBand} from './types/text-bands.ts';
 
 interface AreaGapContext {
   labelled: readonly ConnectBand[];
-  /** branch() fans (elbows): one from the bottom of an area to the top of an area in the next row widens `rowGap` (fanRoom()). */
-  fans?: readonly ConnectBand[];
+  /** labelled branch() fans from a bottom to a top: one between boxes of two rows one after the other widens `rowGap` (fanRoom()). */
+  fans?: readonly {c: ConnectBand; from: string; to: string}[];
   idsIn(band: Band): Set<string>;
   nodeDrop(band: Band, end: {id: string; side: string}, at: number | undefined, down: boolean, framed: boolean): number;
   onFrame(connect: ConnectBand, end: 'from' | 'to'): boolean;
@@ -26,8 +25,8 @@ interface AreaGapContext {
 function areasLabelGaps(band: AreasBand, cw: number, {labelled, fans = [], idsIn, nodeDrop, onFrame, roles, widthOf}: AreaGapContext) {
   let gap = band.gap, rowGap = band.rowGap;
   const pairs: {lo: number; hi: number; need: number}[] = []; // the side-by-side pairs, checked again at the final gap
-  const ids = band.children.map(c => idsIn(c)), place = band.place;
   if (labelled.length) {
+    const ids = band.children.map(c => idsIn(c)), place = band.place;
     const cellAt = new Map<string, number>(); // `${row}/${col}` -> the area there (missing: an empty cell)
     place.forEach((p, i) => { for (let r = p.row; r < p.row + p.rs; r++) for (let c = p.col; c < p.col + p.cs; c++) cellAt.set(`${r}/${c}`, i); });
     const empty = (rows: [number, number], cols: [number, number]): boolean => {
@@ -88,13 +87,14 @@ function areasLabelGaps(band: AreasBand, cw: number, {labelled, fans = [], idsIn
       if (!fits) gap = band.gap;
     }
   }
-  for (const c of fans) {
-    const f = parseRef(c.from), t = parseRef(c.to);
-    const i = ids.findIndex(k => k.has(f.id)), j = ids.findIndex(k => k.has(t.id));
-    const a = place[i], b = place[j];
-    // the middle leg runs in the row gap between the two rows, whatever their columns: rows further apart are left to the checks
-    if (!a || !b || f.side !== 'bottom' || t.side !== 'top' || a.row + a.rs !== b.row) continue;
-    if (band.rowGap < fanRoom(c, roles, widthOf, 0, FILLED_ARROW_LENGTH)) rowGap = Math.max(rowGap, ceil4(fanRoom(c, roles, widthOf)));
+  for (const q of fans) {
+    const i = band.children.findIndex(c => c.type === 'box' && c.id === q.from), j = band.children.findIndex(c => c.type === 'box' && c.id === q.to);
+    const a = band.place[i], b = band.place[j];
+    // only the line to the area right below (the same columns: a straight line) counts; the bent lines' labels slide off the source's
+    // column. Boxes deeper in a group, or rows further apart, are left to the checks; the route can be 2px longer than the gap
+    if (!a || !b || a.row + a.rs !== b.row || a.col !== b.col || a.cs !== b.cs) continue;
+    const {need, fails} = fanRoom(q.c, roles, widthOf, true, false);
+    if (band.rowGap + 2 < fails) rowGap = Math.max(rowGap, ceil4(need));
   }
   return {gap, rowGap};
 }
