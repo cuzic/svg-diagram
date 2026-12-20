@@ -327,6 +327,6 @@ svg-diagram には次の検査がすでにある。
 
 ## 実装の結果: D9・D30(2026-12-20)
 
-- 図の文字は、JSON の図の spec から取る(`specTexts`: `title`・`label`・`body`・`note`・`sub`・`text`・`caption`・`heading`・`name` の欄と、`layers`・`cells`・`items`・`steps` の配列の中の文字。漫画は除く)。`.ts` の図の文字は読まない(D2 と同じ shortcut)。
+- 図の文字は、JSON の図の spec から取る(`specTexts`)。id・参照・列挙の値の欄(`type`・`id`・`from`・`to`・`tone`・`kind` など)を除く、すべての文字列を読む(部品ごとの欄の一覧を持たない。列挙の値は「。」を持たず、綴りも揺れないので、D9・D30 には出てこない)。漫画は除く。`.ts` の図の文字は読まない(D2 と同じ shortcut)。
 - D9(`text-two-sentences`)はデッキの規則として `deckFindings` が出す(id は `DECK_RULE_DOCS`)。canvas の図の側(図の検査が spec の `canvas` を見て出す)はまだ作っていない。区切りは「。」「！」「？」だけで、英語の文の `.` は数えない。
-- D30(`deck-term-variant`)は、`termVariants` をデッキ全体の文字に掛け、どれか 1 枚のスライドに全部の表記がそろう揺れは出さない(そのスライドの中の揺れとして、図なら `term-variant` が出す)。語は単語として比べる(「ユーザー」は「ユーザ」を含まない)。
+- D30(`deck-term-variant`)は、`termVariants` をデッキ全体の文字(タイトル・`lead`・`answer`・`callouts`・列と区画の文・図の文字)に掛け、表記が 1 枚のスライドの中にしか出ない揺れは出さない(図の中なら `term-variant` が出す)。語は単語として比べる(「ユーザー」は「ユーザ」を含まない)。英字は `termVariants` が大小の型ごとに最初の綴りだけを残すので、メッセージに出る表記と枚数は一部になることがある。全部大文字の見出し(`THE PLAN`)も揺れとして出る(レビュー #643 m5・m6、残した)。

@@ -94,20 +94,23 @@ export function titleCount(title: string): number | undefined {
   return NUMBER_WORDS[n] ?? Number(n);
 }
 
-/** The fields of a spec that hold text a reader sees, and the lists whose strings are such text (pyramid layers, table cells). */
-const TEXT_FIELDS: ReadonlySet<string> = new Set(['title', 'label', 'body', 'note', 'sub', 'text', 'caption', 'heading', 'name']);
-const TEXT_LISTS: ReadonlySet<string> = new Set(['layers', 'cells', 'items', 'steps']);
+/**
+ * The fields of a spec whose strings are not text a reader sees: ids, references and enum values. Every other string is read, so a part's
+ * own fields (a table's rows, a fmea's cause, a why tree's whys) need no list here. An enum value (muted, accent) holds no 。 and spells
+ * itself the same way each time, so D9 and D30 do not see it.
+ */
+const NOT_TEXT: ReadonlySet<string> = new Set(['type', 'id', 'ids', 'from', 'to', 'ref', 'tone', 'kind', 'shape', 'color', 'colour', 'icon', 'layout', 'align', 'side', 'dir', 'direction', 'style', 'status', 'state', 'level', 'unit', 'format', 'src', 'href', 'url', 'parent', 'group', 'lane', 'current', 'symbol', 'marker']);
 /** D9, D30: the texts of a figure written as a JSON spec, with their places (`parts[0].items[1].body`); a comic's balloons are left out (D9). */
 export function specTexts(figure: unknown): {text: string; at: string}[] {
   const out: {text: string; at: string}[] = [];
-  const walk = (v: unknown, at: string, text: boolean): void => {
-    if (typeof v === 'string') { if (text && v.trim()) out.push({text: v, at}); return; }
-    if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${at}[${i}]`, text)); return; }
+  const walk = (v: unknown, at: string): void => {
+    if (typeof v === 'string') { if (v.trim()) out.push({text: v, at}); return; }
+    if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${at}[${i}]`)); return; }
     if (typeof v !== 'object' || v === null) return;
-    for (const [k, x] of Object.entries(v)) walk(x, `${at}.${k}`, TEXT_FIELDS.has(k) || (TEXT_LISTS.has(k) && Array.isArray(x)));
+    for (const [k, x] of Object.entries(v)) if (!NOT_TEXT.has(k)) walk(x, `${at}.${k}`);
   };
   const parts = (figure as {parts?: unknown} | null)?.parts;
-  if (Array.isArray(parts)) parts.forEach((p, i) => { if ((p as {type?: unknown} | null)?.type !== 'comic') walk(p, `parts[${i}]`, false); });
+  if (Array.isArray(parts)) parts.forEach((p, i) => { if ((p as {type?: unknown} | null)?.type !== 'comic') walk(p, `parts[${i}]`); });
   return out;
 }
 
@@ -157,7 +160,9 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckS
     const figureTexts = holders.flatMap((h, k) => specTexts(h.figure).map(t => ({...t, at: `${holderAt(k)}.${t.at}`})));
     // D9: one box, one sentence
     for (const t of figureTexts) if (sentenceCount(t.text) >= 2) out.push({rule: 'text-two-sentences', severity: 'info', path: t.at, message: `「${t.text.length > 30 ? `${t.text.slice(0, 30)}…` : t.text}」に 2 文以上ある。要点の 1 文にし、説明はノートか別の箱へ`});
-    slideTexts.push([s.title, s.lead, ...(s.callouts ?? []).map(c => c.text), ...figureTexts.map(t => t.text)].filter((t): t is string => typeof t === 'string'));
+    const own = holders as {text?: unknown; caption?: unknown}[], said = s as {answer?: unknown; callouts?: {text?: unknown; label?: unknown}[]};
+    slideTexts.push([s.title, s.lead, said.answer, ...(said.callouts ?? []).flatMap(c => [c.text, c.label]), ...own.flatMap(h => [h.text, h.caption]), ...figureTexts.map(t => t.text)]
+      .filter((t): t is string => typeof t === 'string'));
     const judged = !isCover(s) && holders.some(h => h.figure !== undefined) && !digests.includes(undefined);
     forms.push(judged ? digests.map(d => d ? d.kinds.join('+') : 'text').join(' | ') : null);
     // D7: a chart says nothing unless the slide does
@@ -190,7 +195,8 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckS
   const words = slideTexts.map(ts => new Set(ts.flatMap(t => t.match(/[ァ-ヴー]{3,}|(?<![A-Za-z0-9_-])[A-Za-z]{3,}(?![A-Za-z0-9_-])/gu) ?? [])));
   for (const v of termVariants(slideTexts.flat())) {
     const on = (w: string) => words.flatMap((ws, i) => ws.has(w) ? [i + 1] : []);
-    if (words.some(ws => v.every(w => ws.has(w)))) continue;
+    // within one slide only: a figure's term-variant, or the writer's own choice on that slide
+    if (new Set(v.flatMap(on)).size < 2) continue;
     out.push({rule: 'deck-term-variant', severity: 'warn', path: 'slides', message: `同じ語の表記がスライドをまたいで揺れている: ${v.map(w => `「${w}」（${on(w).join('・')} 枚目）`).join('、')}。1 つに揃える`});
   }
   // D2: a long deck where most body slides take one form

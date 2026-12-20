@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {closeMeasurer} from '../lib/dsl.ts';
-import {deckAcceptFor, deckFindings, deckOutline, figureAccept, isConclusionTitle, sentenceCount, titleCount} from '../lib/deck-rules.ts';
+import {deckAcceptFor, deckFindings, deckOutline, figureAccept, isConclusionTitle, sentenceCount, specTexts, titleCount} from '../lib/deck-rules.ts';
 import {validateDeck} from '../lib/deck-spec.ts';
 import {prepareDeck} from '../lib/deck-prepare.ts';
 import {validateSpec} from '../lib/spec.ts';
@@ -203,7 +203,9 @@ test('D30: a spelling that differs across slides, words compared whole; within o
   const said = (slides: unknown[]) => deckFindings({slides} as DeckSpec).filter(f => f.rule === 'deck-term-variant').map(f => f.message);
   assert.match(said([{title: 'ユーザーが増えた'}, {title: 'ユーザの声', callouts: [{text: '声を聞く'}]}])[0] ?? '', /「ユーザ」（2 枚目）、「ユーザー」（1 枚目）/);
   assert.deepEqual(said([{title: 'ユーザーが増えた'}, {title: 'ユーザーの声'}]), []);
-  assert.deepEqual(said([{title: 'ユーザーとユーザ'}, {title: 'ユーザの声'}]), [], 'one slide holds both');
+  assert.deepEqual(said([{title: 'ユーザーとユーザ'}, {title: '声'}]), [], 'only one slide holds them');
+  assert.equal(said([{title: 'ユーザーとユーザ'}, {title: 'ユーザの声'}]).length, 1, 'a slide holding both does not hide the deck\'s');
+  assert.equal(said([{title: '表', columns: [{text: 'ユーザーの声'}, {text: 'x'}]}, {title: 'z', answer: 'ユーザの声'}]).length, 1, 'a column\'s text and an answer count');
   assert.equal(said([{title: 'x', figure: {version: 1, title: 'f', parts: [{type: 'pyramid', layers: ['サーバー', 'b']}]}}, {title: 'サーバの数'}]).length, 1, 'a figure\'s text counts');});
 
 test('review round 1 of the D2/D3/D7 PR: a "here" map is not the title\'s count; D7 reads ず, 〜合い, nested brackets and a word that starts with は / が', () => {
@@ -211,4 +213,10 @@ test('review round 1 of the D2/D3/D7 PR: a "here" map is not the title\'s count;
   const got = deckFindings(prepareDeck(deck as unknown as DeckSpec), {}, deck as unknown as DeckSpec).map(f => `${f.rule} ${f.path}`);
   assert.ok(!got.some(r => r.startsWith('deck-title-count-mismatch')), got.join('\n'));
   assert.deepEqual(['在庫が減らず', '結果の意味合い', '売上は伸びた（ただし関東（東京）のみ）', 'がん患者数の年次 2025', 'はじめての購入者数 2025'].map(isConclusionTitle), [true, false, true, false, false]);
+});
+
+test('D9 reads every string of a part but ids and enum values: a table\'s rows, a fmea\'s fields', () => {
+  const fig = {version: 1, title: 'f', parts: [{type: 'table', columns: [{label: 'a'}], rows: [['止める。次へ。']], tone: 'muted'}]};
+  assert.deepEqual(rules({slides: [{title: '表', figure: fig}]} as DeckSpec).filter(r => r.startsWith('text-two')), ['text-two-sentences slides[0].figure.parts[0].rows[0][0]']);
+  assert.deepEqual(specTexts({parts: [{type: 'flowchart', nodes: [{id: 'a', label: 'L', tone: 'accent'}], edges: [{from: 'a', to: 'a'}]}]}).map(t => t.text), ['L']);
 });
