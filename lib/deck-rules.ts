@@ -69,14 +69,17 @@ const JAPANESE = /[\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Han}]/u;
 
 /** D7: whether a title states a conclusion. An English title is taken as one (no rule for English yet, ADR 0095 D7). */
 export function isConclusionTitle(title: string): boolean {
-  const t = title.trim().replace(/\s*[（(][^（）()]*[)）]$/u, '').replace(/[。．.！!]$/u, '');
+  let t = title.trim().replace(/[。．.！!]$/u, '');
+  // notes in brackets, nested ones too (「（ただし関東（東京）のみ）」), innermost first
+  for (let u = ''; u !== t;) { u = t; t = t.replace(/\s*[（(][^（）()]*[)）]/gu, '').trim(); }
   if (!JAPANESE.test(t)) return true;
   if (FIGURE_NOUNS.test(t)) return false;
   // (a) a predicate: a verb (う段), a past (た・だ), or an adjective's い that does not end a noun
-  if (/[うくぐすつぬぶむるただ]$/u.test(t)) return true;
-  if (/い$/u.test(t) && !I_NOUNS.some(n => t.endsWith(n))) return true;
+  if (/[うくぐすつぬぶむるただず]$/u.test(t)) return true;
+  if (/い$/u.test(t) && !/合い$/u.test(t) && !I_NOUNS.some(n => t.endsWith(n))) return true;
   // (b) a topic (は / が), then a number, a comparison or a change at the end
-  return /[はが]/u.test(t) && NOUN_CONCLUSION.test(t);
+  // the topic's は / が follows a word (「はじめて」「がん」 start with one); a が that modifies a noun (「売上が大きい上位3社」) is not told apart
+  return /[\p{scx=Han}\p{scx=Katakana}0-9０-９A-Za-z）)」][はが]/u.test(t) && NOUN_CONCLUSION.test(t);
 }
 
 // D3: a count put before what is counted. Made by the clean-room steps (ADR 0095「出どころとライセンス」); each noun's source is in the ADR.
@@ -166,7 +169,9 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckS
     const count = titleCount(title);
     if (count !== undefined) {
       out.push({rule: 'deck-title-count', severity: 'info', path: at, message: `タイトル「${title}」が中身の個数を先に示す。結論を書き、数は中身から決める`});
-      const items = digests.length === 1 ? digests[0]?.items : undefined;
+      // only a figure the writer wrote: a "here" slide's map counts the deck's parts, not what its title counts
+      const own = w !== undefined && ['figure', 'columns', 'cells'].some(k => k in w);
+      const items = own && digests.length === 1 ? digests[0]?.items : undefined;
       if (items !== undefined && items !== count) out.push({rule: 'deck-title-count-mismatch', severity: 'warn', path: at, message: `タイトルは ${count} つと言うが、図の項目は ${items} つ`});
     }
     if (POLITE.test(title)) out.push({rule: 'deck-title-polite', severity: 'info', path: at, message: `タイトル「${title}」が「です・ます」で終わる。常体で短く書く`});
