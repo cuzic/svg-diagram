@@ -39,7 +39,8 @@ const intersect = (b: Box, c: Box | null): Box | null => {
 };
 /** A nested <svg>'s viewport (in its parent's space) and the map from its viewBox into it (preserveAspectRatio as written, default xMidYMid meet).
  *  shortcut: a nested <svg> without a numeric width and height (a percentage, or left out) is only moved to its x / y (box.w -1: not clipped,
- *  its viewBox not applied); size it from the parent's viewport when one is drawn. */
+ *  its viewBox not applied; a browser clips it at 100% of its parent's viewport); size it from the parent's viewport when one is drawn.
+ *  shortcut: a <g clip-path> is not cut to its clip (only an <image>'s one-rect crop is); no emitter here draws past such a clip. */
 function nestedViewport(el: El): {box: Box; m: Matrix} {
   const n = (k: string) => parseFloat(el.attrs[k] ?? ''), x = n('x') || 0, y = n('y') || 0, w = n('width'), h = n('height');
   if (!(w > 0 && h > 0) || /%/.test(`${el.attrs['width']}${el.attrs['height']}`)) return {box: {x, y, w: -1, h: -1}, m: [1, 0, 0, 1, x, y]};
@@ -93,7 +94,7 @@ export function lintGeometry(src: string, measure: TextBoxFn): RenderChecks | nu
     const port = el === root || el.tag !== 'svg' ? null : nestedViewport(el);
     if (port) {
       // the style property wins over the attribute. shortcut: a stylesheet rule for overflow is not read; read it if an emitter writes one
-      const overflow = /overflow\s*:\s*(\w+)/.exec(el.attrs['style'] ?? '')?.[1] ?? el.attrs['overflow'] ?? '';
+      const overflow = [...(el.attrs['style'] ?? '').matchAll(/(?:^|;)\s*overflow\s*:\s*(\w+)/g)].at(-1)?.[1] ?? el.attrs['overflow'] ?? '';
       if (port.box.w >= 0 && !/^(visible|auto)$/.test(overflow)) clip = intersect(transformBox(port.box, m), clip) ?? NOWHERE;
       m = multiply(m, port.m);
     }

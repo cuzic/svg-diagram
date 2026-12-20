@@ -71,7 +71,7 @@ test('a box tag on the first row: pad 0 runs it past the top (overflow names the
   const tagged = (pad: object | number) => diagram({theme: 'blue', title: 't', pad: pad as never}).add(row([box({title: '受付'}), box({title: '返却', tag: '新規'})]));
   const cut = geometryChecks((await renderDiagram(tagged(0), R)).svg)!.overflow;
   assert.ok(cut?.top !== undefined && cut.top > 2 && cut.left === undefined, JSON.stringify(cut));
-  assert.match(lintMessages({contrast: [], overflow: cut, textOverlap: [], containerOverflow: [], covered: []}).errors[0]!, /^content runs past the canvas: \d+px past the top edge \(pad: \{x: 0\} keeps the top margin\)$/);
+  assert.match(lintMessages({contrast: [], overflow: cut, textOverlap: [], containerOverflow: [], covered: []}).errors[0]!, /^content runs past the canvas: \d+px past the top edge \(raise pad\.y; pad: \{x: 0\} keeps the top margin\)$/);
   assert.equal(geometryChecks((await renderDiagram(tagged({x: 0}), R)).svg)!.overflow, null);
 });
 
@@ -95,6 +95,7 @@ test('a nested <svg> is read in its own viewBox at its x / y, and cut to its vie
   const big = (attrs: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><svg x="0" y="50" width="40" height="40" viewBox="-36 -36 72 72" ${attrs}><circle cx="0" cy="0" r="80" fill="#c33"/></svg></svg>`;
   assert.equal(geometryChecks(big('overflow="hidden" style="overflow: visible"'))!.overflow?.left, 24);
   assert.equal(geometryChecks(big('overflow="visible" style="overflow:hidden"'))!.overflow, null);
+  assert.equal(geometryChecks(big('style="text-overflow: clip; overflow: visible"'))!.overflow?.left, 24, 'text-overflow is another property');
   assert.equal(geometryChecks('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><svg x="-50" y="0"><rect width="40" height="40" fill="#c33"/></svg></svg>')!.overflow?.left, 50);
   for (const name of ['chat-draft', 'chat-sheet', 'comic-cast']) {
     assert.equal(geometryChecks(fs.readFileSync(new URL(`../examples/out/${name}.svg`, import.meta.url), 'utf8'))!.overflow, null, name);

@@ -154,7 +154,7 @@ function overflowMessage(o: NonNullable<RenderChecks['overflow']>): string {
   // only the sides it runs past; the fix for the top (a box's tag above the first row) is to keep the top margin
   const sides = [
     ...(o.dx > 2 ? [`${o.dx}px past the right edge`] : []), ...(o.dy > 2 ? [`${o.dy}px past the bottom edge`] : []),
-    ...(o.left === undefined ? [] : [`${o.left}px past the left edge (raise pad.x)`]), ...(o.top === undefined ? [] : [`${o.top}px past the top edge (pad: {x: 0} keeps the top margin)`]),
+    ...(o.left === undefined ? [] : [`${o.left}px past the left edge (raise pad.x)`]), ...(o.top === undefined ? [] : [`${o.top}px past the top edge (raise pad.y; pad: {x: 0} keeps the top margin)`]),
   ];
   return o.left === undefined && o.top === undefined ? `content runs past the canvas by ${o.dx}px horizontally and ${o.dy}px vertically` : `content runs past the canvas: ${sides.join(', ')}`;
 }
