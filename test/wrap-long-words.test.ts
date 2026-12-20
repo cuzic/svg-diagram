@@ -58,3 +58,9 @@ test('review round 1: no line starts with white space and a mark; a line of brac
   assert.deepEqual(wrap('（（（（（（あ', 30), ['（（（', '（（（', 'あ']);
   assert.equal(midWordBreaks(wrap('abcdefghi jk', 80), 'abcdefghi jk').length, 0, 'a word broken before a space is not a mid-word warning');
 });
+
+test('review round 2: the piece sent on is not a mark itself; a space dropped at the break comes back with the unit it went with', () => {
+  assert.deepEqual(wrap('サーバー。', 40), ['サー', 'バー。']);
+  assert.deepEqual(wrap('（サーバー）', 50), ['（サー', 'バー）']);
+  assert.deepEqual(wrap('値は 100 ）。', 60), ['値は', '100 ）。']);
+});

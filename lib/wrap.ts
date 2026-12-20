@@ -79,6 +79,7 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
   let cur: A[] = [];
   let starts: number[] = []; // where in `cur` each unit begins
   let curWidth = 0;
+  let dropped: A | undefined; // the white space a break dropped: kept when the unit before it goes on with a mark
   let mustBreak = false; // white space that did not fit: the next unit starts a new line (through the kinsoku below, not by itself)
   let hardBreakBeforeLast = false; // the last line starts after an explicit \n: its length is the author's
   let lastLineStart = 0; // index in `atoms` of the first atom of the line being built (the orphan fix needs what stood just before it)
@@ -92,7 +93,7 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
       if (cur.length === 0) continue; // don't start a line with whitespace
       const w = atomWidth(atom);
       if (!mustBreak && curWidth + w <= maxWidth) { starts.push(cur.length); cur.push(atom); curWidth += w; }
-      else mustBreak = true;
+      else { mustBreak = true; dropped = atom; }
       continue;
     }
 
@@ -135,6 +136,7 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
         if (!broken && curWidth + uw <= maxWidth) { starts.push(cur.length); cur.push(...unit); curWidth += uw; continue; } // the mark alone fits
       }
       moved = pushOut();
+      if (moved && broken && dropped && moved.carry.length) { moved.at.push(moved.carry.length); moved.carry.push(dropped); }
       if (!moved) { starts.push(cur.length); cur.push(...unit); curWidth += widthOfAll(unit); continue; } // a line of one character: the mark hangs on it
     } else moved = bracketsOut();
     lines.push(cur);
@@ -148,7 +150,6 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
   /** The units at the end of the line that go to the next line with a mark that may not start one: the unit before the mark (and any
    *  marks and opening brackets before that); when the line is that unit alone, its last piece (after a symbol, else its last character). Null: nothing can go. */
   function pushOut(): {carry: A[]; at: number[]} | null {
-    while (starts.length && isWhitespace(must(cur[must(starts.at(-1))]).text)) cur.length = must(starts.pop());
     let b = starts.length - 1;
     while (b > 0 && (CANNOT_START_LINE.has(must(cur[must(starts[b])]).text) || isWhitespace(must(cur[must(starts[b])]).text))) b--; // (not a line that starts with white space)
     // opening brackets before it go too, over any white space between (not the line's first unit: the line would be empty)
@@ -160,10 +161,16 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
     }
     // the line keeps what stands before unit b, unless that is only opening brackets and white space (a bracket would end the line)
     const from = must(starts[b]);
-    if (b > 0 && !cur.slice(0, from).every(a => CANNOT_END_LINE.has(a.text) || isWhitespace(a.text))) return {carry: cur.splice(from), at: starts.splice(b).map(s => s - from)};
+    if (b > 0 && !cur.slice(0, from).every(a => CANNOT_END_LINE.has(a.text) || isWhitespace(a.text))) {
+      const carry = cur.splice(from), at = starts.splice(b).map(s => s - from);
+      while (starts.length > 1 && isWhitespace(must(cur[must(starts.at(-1))]).text)) cur.length = must(starts.pop()); // (the line does not end with a space)
+      return {carry, at};
+    }
     // else unit b (with the marks after it) is the line: its last atom goes, or, for a unit of one atom, the atom's last piece
     const end = starts[b + 1] ?? cur.length, rest = starts.slice(b + 1);
-    if (end - from >= 2) { const at = end - 1; starts = starts.slice(0, b + 1); return {carry: cur.splice(at), at: [0, ...rest.map(s => s - at)]}; }
+    let at = end - 1;
+    while (at > from + 1 && (CANNOT_START_LINE.has(must(cur[at]).text) || isWhitespace(must(cur[at]).text))) at--; // (not a line that starts with 「ー」 or a space)
+    if (end - from >= 2) { starts = starts.slice(0, b + 1); return {carry: cur.splice(at), at: [0, ...rest.map(s => s - at)]}; }
     const only = cur[from];
     if (!only || !breakLong) return null;
     const gs = graphemes(only.text);

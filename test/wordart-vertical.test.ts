@@ -63,3 +63,7 @@ test('a bracket carried to a word that fits only alone does not make the word to
   assert.ok(cols.some(c => c.cells.some(x => x.token.kind === 'side' && (x.token as {text: string}).text === 'ABCDE')));
   assert.throws(() => verticalColumns('あ「ABCDEFGHIJ」', 20, 700, rough, {limit: 70}), /raise limit/, 'a word that is too long alone still throws');
 });
+
+test('a run of marks moved to the next column takes the opening bracket before it along (review round 2 M2)', () => {
+  assert.deepEqual(verticalColumns('暗号（キー）', 20, 700, ((t: string, s: number) => [...t].length * s) as never, {limit: 100}).map(c => c.cells.length), [2, 4]);
+});

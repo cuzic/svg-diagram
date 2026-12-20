@@ -96,6 +96,7 @@ export function verticalColumns(text: string, size: number, weight: number, widt
         // within a run of marks: the run and the cell before it go to the next column when they fit in one; else the mark hangs (one cell)
         let k = cells.length;
         while (k > 0 && noStart(must(cells[k - 1]).token)) k--;
+        while (k > 1 && isGlyph(must(cells[k - 2]).token, NOT_LAST)) k--; // (an opening bracket before goes too: it may not end a column)
         const run = cells.slice(Math.max(0, k - 1)), runLen = run.reduce((n, c) => n + c.len + spacing, 0) + l;
         if (noStart(token) && last && noStart(last.token) && k >= 2 && (limit === undefined || runLen <= limit + 0.5)) {
           columns.push({cells: cells.slice(0, k - 1), len: end(cells.slice(0, k - 1))});
