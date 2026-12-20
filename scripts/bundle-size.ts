@@ -15,6 +15,7 @@ const root = path.resolve(import.meta.dirname, '..');
 // ./browser: 1182313 -> 1189524 (measured 1189224, 内蔵の人物とロボット（ADR 0117）、オーナー承認 2026-12-11).
 // ./browser: 1189524 -> 1189839 (measured 1189539, badge のインクの中心合わせ（ADR 0118）、要オーナー承認).
 // ./browser: 1189839 -> 1190739 (measured 1190585, 接続線のラベルが図の外に出たら線の反対側へ置き、入らなければ誤りにする、要オーナー承認).
+// ./browser: 1190739 -> 1191062 (measured 1190762, #623 と #624（斜めの線の判定）を合わせた分、オーナー承認 2026-12-20).
 const limits: {'./browser': number} = JSON.parse(readFileSync(path.join(root, 'bundle-budget.json'), 'utf8'));
 const budget = Number(process.env['SVG_DIAGRAM_BROWSER_BUDGET_BYTES'] ?? limits['./browser']);
 if (!Number.isSafeInteger(budget) || budget <= 0) {
