@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {colorDistance, generatePalette} from '../lib/brand-palette.ts';
-import {wcagRatio} from '../lib/tokens.ts';
+import {shadeOps} from '../lib/charts-base.ts';
+import {mixHex, pickShadeInk} from '../lib/shade-ink.ts';
+import {luminance, SHADES, wcagRatio} from '../lib/tokens.ts';
 
 const bases = ['#ffffff', '#fafafa', '#faf6ee', '#ffff00', '#d1d5db'];
 const keys = ['accent', 'bg', 'border', 'code', 'danger', 'muted', 'soft', 'text'];
@@ -74,6 +76,12 @@ test('accent keeps a readable main and adjusts #5eead4 on white', () => {
   const {light, dark} = generatePalette({main: '#5eead4'});
   assert.equal(light.accent, '#047769');
   assert.equal(dark.accent, '#5eead4');
+});
+
+test('orange soft and danger colours on white are fixed on both sides', () => {
+  const {light, dark} = generatePalette({main: '#f97316'});
+  assert.deepEqual([light.soft, light.danger], ['#fde2d4', '#b91c1c']);
+  assert.deepEqual([dark.soft, dark.danger], ['#482b1c', '#ff6764']);
 });
 
 test('accent follows the OKLCH hue of a chromatic main on both sides', () => {
@@ -153,4 +161,53 @@ test('colorDistance returns Euclidean distance in OKLab', () => {
   const distance = colorDistance('#ff0000', '#00ff00');
   assert.ok(Math.abs(distance - 0.519813) < 0.000001);
   assert.equal(distance, colorDistance('#00ff00', '#ff0000'));
+});
+
+test('palette shade labels pass both contrast measures across all chart and pyramid opacities', () => {
+  const opacities = new Set([
+    ...Array.from({length: 6}, (_, i) => shadeOps(i + 1)).flat(),
+    ...Array.from({length: 9}, (_, i) => (i + 1) / 10),
+    0.1, 0.2, 0.3, ...SHADES,
+  ]);
+  let noCandidate = 0, checked = 0;
+  for (const base of bases) {
+    for (let i = 0; i < 4096; i++) {
+      const main = '#' + [...i.toString(16).padStart(3, '0')].map(c => c.repeat(2)).join('');
+      for (const colors of Object.values(generatePalette({main, base}))) {
+        const {bg, accent, text} = colors;
+        const bgLum = luminance(bg), accentLum = luminance(accent), textLum = luminance(text);
+        for (const opacity of opacities) {
+          const rounded = luminance(mixHex(bg, accent, opacity));
+          const unrounded = bgLum * (1 - opacity) + accentLum * opacity;
+          const eligible = (lum: number) => Math.abs(lum - rounded) >= 70 && Math.abs(lum - unrounded) >= 70;
+          if (!eligible(bgLum) && !eligible(textLum)) noCandidate++;
+          const chosen = pickShadeInk(colors, opacity);
+          assert.ok(eligible(chosen === 'bg' ? bgLum : textLum), `${main} on ${base}, ${bg}, opacity ${opacity}: ${chosen}`);
+          checked++;
+        }
+      }
+    }
+  }
+  assert.equal(checked, 696_320);
+  assert.equal(noCandidate, 0);
+});
+
+test('shade mixing rounds each RGB channel before measuring contrast', () => {
+  assert.equal(mixHex('#191919', '#06c755', 0.6), '#0e813d');
+});
+
+test('shade ink uses the greater WCAG ratio, breaks ties toward bg, and falls back to the greater gap', () => {
+  assert.equal(pickShadeInk({bg: '#000000', text: '#ffffff', accent: '#808080'}, 1), 'bg');
+  assert.equal(pickShadeInk({bg: '#ffffff', text: '#000000', accent: '#808080'}, 1), 'text');
+  assert.equal(pickShadeInk({bg: '#000000', text: '#000000', accent: '#808080'}, 1), 'bg');
+  assert.equal(pickShadeInk({bg: '#444444', text: '#999999', accent: '#555555'}, 1), 'text');
+});
+
+test('shade ink compares WCAG ratios on the rounded fill when both inks qualify', () => {
+  // Both inks qualify. The rounded #686868 favours bg, while truncating to #676767 favours text.
+  assert.equal(pickShadeInk({bg: '#000000', text: '#d2d2d2', accent: '#cfcfcf'}, 0.5), 'bg');
+});
+
+test('shade ink falls back to bg when both inks fall short by the same amount', () => {
+  assert.equal(pickShadeInk({bg: '#000000', text: '#222222', accent: '#111111'}, 1), 'bg');
 });

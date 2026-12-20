@@ -113,8 +113,8 @@ svg-diagram には次の検査がすでにある。
   - 見せ方は、図の部品の種類の並びで比べる(例: `[bars]`、段組みなら列ごとの `[bars, text]`)。`bars` と `stackedBars` は別の種類とする。
   - 表紙・図の無いスライドは数えない。
   - 出す条件: 本文(表紙と図の無いスライドを除く)が 6 枚以上あり、同じ見せ方のスライドが本文の 6 割以上を占めるとき。連続かどうかは問わない。
-  - 根拠: 比較のための繰り返しは正当で([M slide-design「Repeated layouts are useful for direct comparisons or a required template」])、短いデッキでは同じ見せ方の連続はたいてい比較である。一方、長いデッキで同じ見せ方が大半を占めると、別の論点が同じに見える([M slide-design「repetition without that purpose makes distinct ideas look interchangeable」])。6 枚・6 割の値は、実装の PR で確かめ、変えるときはこの ADR を直す。今のリポジトリの例のデッキは 1 枚のもの(`examples/forest-deck.json`)だけで、MCP は 5 枚までなので、確かめるために 8〜12 枚の例のデッキを `examples/` に足す(D32 の値もこれで測る)。
-  - MCP の `render_deck` は 5 枚までなので、MCP では出ない。
+  - 根拠: 比較のための繰り返しは正当で([M slide-design「Repeated layouts are useful for direct comparisons or a required template」])、短いデッキでは同じ見せ方の連続はたいてい比較である。一方、長いデッキで同じ見せ方が大半を占めると、別の論点が同じに見える([M slide-design「repetition without that purpose makes distinct ideas look interchangeable」])。6 枚・6 割の値は、実装の PR で確かめ、変えるときはこの ADR を直す。今のリポジトリの例のデッキは 1 枚のもの(`examples/forest-deck.json`)だけなので、確かめるために 8〜12 枚の例のデッキを `examples/` に足す(D32 の値もこれで測る)。
+  - MCP の `render_deck` は 20 枚まで(MCP のリポジトリの PR #48。2026-12-20 のオーナーの決定で 5 枚から上げた)なので、MCP でも出る。
 - D3. **タイトルに中身の個数**(`deck-title-count`、info):
   - 当てるのは、中身の個数を前置きする形(「数字 + つ / 個 + 抽象的な名詞」など)だけで、数がそのまま中身であるタイトル(拠点の数・倍率・序数・評価の段階の数)は当てない。
   - 当てる形と抽象的な名詞の一覧は、D8 と同じクリーンルームの手順で作る([J] の検査のコードと形が重なりやすいため)。満たす・満たさない例はテストの表にする。当てない例: 「5 拠点のうち 2 拠点」「3 倍」「第 2 段階」「5 段階評価で 4 以上」。
@@ -160,7 +160,10 @@ svg-diagram には次の検査がすでにある。
   - 図とデッキの文字のうち、次の仮の文字を知らせる: `TBD`・`TODO`・`XXX`・`xx%`・`○○`・`◯◯`・`???`・`lorem ipsum`。
   - 「要確認」は含めない。svg-diagram では、確認が要るという状態を示す正規の語として、タグ・前提の印・スタンプに使われている(`examples/mindmap-tags.ts:12`・`examples/cloud-inferred-marks.ts:16`・`examples/small-constraints.ts:15` など。実装の仕様を書くときに確かめた)。
   - `TBD`・`TODO`・`XXX`・`xx%`・`???` は、後ろが文字列の終わり・改行・句読点・括弧(開きも閉じも)・「:」・「?」「!」・矢印のときだけ当てる(「XXL」「TODO リスト」は当てない)。改行は行の終わりとして扱う(この部品では `\n` が段落を分けるので、行末に残った仮の文字は読み手にも行末に見える。PR #578 のレビュー第 1 巡 M2・m1)。
-  - `○○`・`◯◯`・`lorem ipsum` は、正当な語に当たる心配がほぼ無いので、後ろの条件を付けずにどこに出ても当てる(「○○様」「○○円」「Lorem ipsum dolor sit amet」も当てる。同 m2)。「(仮)」は、正式な名前に付くことがある(「(仮称)」「プロジェクト名(仮)」)ので含めない。
+  - `○○`・`◯◯`・`lorem ipsum` は、正当な語に当たる心配がほぼ無いので、後ろの条件を付けずにどこに出ても当てる(「○○様」「○○円」「Lorem ipsum dolor sit amet」も当てる。同 m2)。
+  - ただし次は当てない(PR #578 のレビュー第 2 巡 m1、第 3 巡で狭めた): `○○`・`◯◯` を含む、記号 `●○◯◎△×▲` の一続きの並びが、塗りの丸 `●` か二重丸 `◎` を含むとき(「●●●○○」「◎○○△」の評価の点。「株式会社○○○○」「▲○○億円」「○○×3台」は当てる)。`TODO` が列・レーン・グループの見出しの全体のとき(看板の列の見出し。表のセルや数値の欄の `TODO` は当てる)。後ろの `.` の次が小文字の英字 2〜4 文字で語が終わるとき(「TODO.md」「XXX.com」。「XXX.XX円」「TBD.2026年」は当てる)。
+  - 後ろの区切りには、ほかに `…`・`・`・`/`・`／` を含む。
+  - 括弧は開き・閉じとも、和文と欧文の全部を含む(`()（）[]［］{}｛｝「」『』【】〔〕〈〉《》<>`)。「(仮)」は、正式な名前に付くことがある(「(仮称)」「プロジェクト名(仮)」)ので含めない。
   - 仮の文字の一覧は [J] の検査と語が重なりうるので、語ごとに [J] 以外の出どころ(一般の組版・編集の慣習、svg-diagram の例で実際に残っていた語)を記録する(クリーンルームの手順 2)。
   - [M client-deliverables「Do not invent a number, source, owner, date … to fill a design」の裏返し: 作らずに仮の文字を置いたなら、出す前に気づけるように]
 - D25. **コストのウォーターフォールの色**: `waterfall` に `polarity: 'revenue' | 'cost'`(既定 `'revenue'`)を足す。`'cost'` では、増加を赤・減少をアクセントで描く。始点・小計・総計の色は変えない。今は棒ごとの `tone` でしか変えられない(`lib/spec-parts/waterfall.ts:15`)。[M pptx-generation「reverse their business meaning for measures such as costs where an increase is unfavorable」]
@@ -234,7 +237,7 @@ svg-diagram には次の検査がすでにある。
 ## MCP への影響
 
 - MCP は vendor した core を使い、Cloudflare Workers で動く。`THIRD_PARTY_NOTICES.md` も vendor に持っていく。
-- `render_deck` は 5 枚までなので、D2 は MCP では出ない。
+- `render_deck` は 20 枚まで(2026-12-20 に 5 枚から上げた)なので、D2 は MCP でも出る。
 - `outline`(D1)と、デッキの規則の結果(C5)を、`render_deck` の結果のどこに出すかを決める。MCP がデッキの PPTX をビューアーで作るか Worker で作るかで、`DeckEdgeResult` が MCP に返るかが変わるので、MCP のリポジトリで確かめてから決める。
 - Worker の道では、図の検査は MCP が図ごとに `renderSpecEdge` で走らせる。MCP は、その前に `deckAcceptFor`(C6、core が export する)を通す。図の要約と `deckFindings` は core の中(`renderDeckPptxEdgeWith`)で通るので(C5)、MCP は `DeckEdgeResult.findings` を受け取るだけでよい。
 - スキーマの大きさ: C6 の `accept`(`additionalProperties: string` の形)、D22 の `forecastFrom`、D23 の `status`・`statusLabel`、D25 の `polarity`、D15 の `{na: true}`、D32 の `use` で、ツールのスキーマが大きくなる。`render_deck` の定義は図のスキーマを 2 回持つので、`$defs` で共有できるかを確かめ、増える分を測ってから入れる。

@@ -144,7 +144,7 @@ const chipW = (ctx: WfCtx, label: string): number => tw(ctx, label, S, 700) + 20
 function drawChip(ctx: WfCtx, label: string, x: number, y: number, tone?: WfTone): number {
   const st = toneStyle(ctx.tones, tone);
   const w = chipW(ctx, label);
-  ctx.prims.push({k: 'pill', x, y, w, h: 24, label, size: S, base: mid(y + 12), fill: st.fill, stroke: st.chipStroke ?? st.stroke, text: st.text});
+  ctx.prims.push({k: 'pill', x, y, w, h: 24, label, size: S, fill: st.fill, stroke: st.chipStroke ?? st.stroke, text: st.text});
   return w;
 }
 const chipSpec = (c: string | WfChipSpec): WfChipSpec => typeof c === 'string' ? {text: c} : c;

@@ -29,6 +29,7 @@ import {checked, visibleAt} from './reveal-visibility.ts';
 import type {RevealAnchor, RevealElements, RevealWarningCheck} from './reveal-warnings.ts';
 import {checkToday} from './today-auto.ts';
 import {canvasFontScale, checkMinText, checkTones, colorOf, rolesAt, SLIDE_CANVAS, THEMES, toneEnv} from './tokens.ts';
+import type {BrandPaletteInput, PaletteMaker} from './brand-palette.ts';
 import type {Appearance, FontFamily, Measured, MeasureRequest, DiagramData, RevealOpts, SlideCanvas, Theme, WidthOf} from './types/core.ts';
 import type {Band, LaidOutBand, LaidOutDiagram} from './types/index.ts';
 import type {Finding, Issue} from './types/verdicts.ts';
@@ -60,6 +61,8 @@ type DrawOptions = {
   pad?: number;
   gap?: number;
   theme?: Theme;
+  palette?: BrandPaletteInput | false;
+  paletteMaker?: PaletteMaker;
   tones?: Parameters<typeof toneEnv>[0];
   frameStyles?: DiagramData['frameStyles'];
   wrap?: DiagramData['wrap'];
@@ -103,7 +106,12 @@ function size(name: string, value: number, min: number): number {
 const keyOf = (text: string, size: number, weight: number, font: string): string => JSON.stringify([text, size, weight, font]);
 
 /** @internal Shared layout and SVG emission for selective output formats. */
-export async function prepareBands(bands: readonly DefinedBand[], opts: PreparationOptions) {
+export async function prepareBands(bands: readonly DefinedBand[], opts: PreparationOptions, entry = 'renderBands') {
+  let palette = opts.diagramData?.palette;
+  if (opts.palette !== undefined && opts.palette !== false) {
+    if (!opts.paletteMaker) throw new Error(`${entry}: palette には svg-diagram/palette の paletteMaker を paletteMaker に指定してください`);
+    palette ??= opts.paletteMaker(opts.palette, opts.appearance, opts.theme);
+  }
   const canvas = opts.canvas === undefined ? undefined : {...SLIDE_CANVAS, ...opts.canvas};
   const {slide, fill, fitter, spotlighter} = opts;
   if (opts.spotlight !== undefined && !spotlighter) {
@@ -155,6 +163,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
   const data: DiagramData = {
     ...authored,
     day: theme, medium: authored?.medium ?? (slide ? 'slide' : 'doc'), width, maxWidth: opts.maxWidth, accept: opts.accept, legend: opts.legend, pad, gap,
+    ...(palette ? {palette} : {}),
     maxDisplayHeight: slide?.maxHeight ?? authored?.maxDisplayHeight, usableWidth: slide?.contentWidth ?? authored?.usableWidth, minEffectiveFont: opts.minEffectiveFont,
     fill: authored?.fill ?? (fill === true), spotlight: opts.spotlight, bands: source, title: opts.title, desc: opts.desc, wrap: opts.wrap, keepWords: opts.keepWords, tones, canvas,
     appearance: opts.appearance, transparent: opts.transparent, density: opts.density, ...(fitWidth ? {fitWidth: true} : {}),
@@ -266,7 +275,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
       if (def.internal) return def.layout;
       const place = def.layout;
       return (_band, ctx, x, w) => {
-        const {laid, h, anchors} = place(input, {x, y: ctx.y, w, widthOf: ctx.widthOf, roles: ctx.roles, theme, tones: ctx.tones, wrap: ctx.wrap, keepWords: ctx.keepWords, space: ctx.space, today, canvas, geometryScale});
+        const {laid, h, anchors} = place(input, {x, y: ctx.y, w, widthOf: ctx.widthOf, roles: ctx.roles, theme, tones: ctx.tones, appearance: ctx.d.appearance, wrap: ctx.wrap, keepWords: ctx.keepWords, space: ctx.space, today, canvas, geometryScale});
         const scope = scopeOf(input);
         if ('id' in input && input.id) ctx.register(input.id, laid, 'each band needs a unique id');
         for (const anchor of anchors ?? []) {
@@ -309,7 +318,14 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     const widthOf: WidthOf = (text, size, weight, font) =>
       must(measured.get(keyOf(text, size, weight, font))?.w, `renderBands: width was not measured for "${text}"`);
     const spacing = canvas || slide ? {pad: Math.round(pad * scale), gap: Math.round(gap * scale)} : {pad, gap};
-    return () => layout({...data, ...spacing}, roles, widthOf, opts.maxHeight);
+    return () => {
+      try { return layout({...data, ...spacing}, roles, widthOf, opts.maxHeight); } catch (e) {
+        // a figure that does not fit (lib/fit-width.ts): say its width again as the diagram's less the margins (a part that wrapped the message keeps its words)
+        const failure = (e as {failure?: (frame?: {width: number; margins: number; canvas: boolean}) => string}).failure;
+        if (failure) (e as Error).message = (e as Error).message.replace(failure(), () => failure({width: data.width, margins: 2 * spacing.pad, canvas: !!canvas}));
+        throw e;
+      }
+    };
   }
   const fontScale = fill && slide && fitter
     ? await fitter.fontScale(slide.maxHeight, largestFillText, async s => {
@@ -327,7 +343,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
   const refreshItems = connection?.internal ? connection.refreshConnectorItems : undefined;
   if (retouch) {
     const before = placed.connects;
-    placed.connects = retouch(before, placed.laidOut, collectRectsWith(placed, placedDefinition), roles, placedDefinition);
+    placed.connects = retouch(before, placed.laidOut, collectRectsWith(placed, placedDefinition), roles, placedDefinition, {width: placed.width, height: placed.canvasHeight});
     // a switched line's inventory still draws the old path: rebuild the connector tail (band items keep their places)
     if (refreshItems && placed.connects.some((c, i) => c !== before[i])) placed.inventory = {items: refreshItems(placed.inventory.items, placed.connects, roles.connectLabel)};
   }
@@ -350,7 +366,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
   if (placed.spotlight) spotlighter?.apply(placed, placedDefinition, scopeTable);
   const stage = opts.stage ?? last;
   const reveal = authored && opts.stage === undefined && stage === 0 ? undefined : stage;
-  const ink = toneEnv(tones);
+  const ink = toneEnv(tones, palette);
   const ctx = {theme, tones: ink, dimFill: spotlighter?.dim(placed) === 'fill', appearance: placed.appearance, rcaCheck: placed.rcaCheck, connects: placed.connects.map(c => ({fromId: c.fromId, toId: c.toId, segments: c.pathSegments}))};
   const leaves = (figure: LaidOutDiagram) => figure.laidOut.flatMap(band => placedDefinition(band)?.verify?.targets?.(band as never) ?? ('h' in band ? [band] : []));
   const bandFindings = inputChecks.flatMap(check => check(ctx));
@@ -420,9 +436,11 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
       renderConnect: connector => must(definitions.get('connect')).emit(connector as never, env),
       diagramTitle: diagram => definedDiagramTitle(diagram, authored ? undefined : stage),
       diagramDesc: diagram => {
+        // a picture whose alt is the figure's title (already the <title>) is not said again
+        const title = definedDiagramTitle(diagram, authored ? undefined : stage);
         const text = description ?? joinBandDescriptions(walkDefinedBands(diagram.bands).flatMap(band => {
           const part = visibleAt(band, revealStage) ? defOf(band)?.describe?.(band, revealStage) : undefined;
-          return part ? [part] : [];
+          return part && !(part[0] === 'image' && part[1] === `画像: ${title}`) ? [part] : [];
         }));
         return opts.formatDescription?.(text) ?? text;
       },

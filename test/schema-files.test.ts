@@ -100,7 +100,7 @@ test('spec: what the schema can say, it refuses as the CLI does', () => {
   assert.ok(valid('spec', SPEC));
 });
 
-test('deck: a figure is a spec (without canvas) or the path of a .ts / .json figure, in a slide and in a column', () => {
+test('deck: a figure is a spec (without canvas) or the path of a .ts / .json figure, in a slide, a column and a cell (ADR 0096 D1)', () => {
   const deck = {
     $schema: './node_modules/svg-diagram/schema/deck.schema.json',
     title: 'デッキ',
@@ -109,11 +109,12 @@ test('deck: a figure is a spec (without canvas) or the path of a .ts / .json fig
       {title: '図', figure: SPEC},
       {title: 'ファイル', figure: 'flow.diagram.ts'},
       {title: '段', columns: [{figure: 'a.json'}, {figure: SPEC, caption: '右'}, {text: '・要点\n・次の点'}], notes: '話すこと\n\t- 補足'},
+      {title: '領域', areas: ['a b', 'c c'], rows: [1, 'auto'], cells: [{area: 'a', figure: 'a.ts'}, {area: 'b', figure: SPEC}, {area: 'c', text: '・要点\n・次の点'}]},
     ],
   };
   assert.ok(valid('deck', deck), JSON.stringify(validators['deck']?.errors?.slice(0, 3)));
   const {$schema: _s, ...inline} = deck;
-  assert.deepEqual(validateDeck({...inline, slides: inline.slides.filter(s => typeof s.figure !== 'string' && !s.columns)}), []);
+  assert.deepEqual(validateDeck({...inline, slides: inline.slides.filter(s => typeof s.figure !== 'string' && !s.columns && !s.cells)}), []);
   for (const wrong of [
     {slides: []},
     {slides: [{title: 'x', colour: 'red'}]},

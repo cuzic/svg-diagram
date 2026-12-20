@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {DEF} from '../lib/band-def.ts';
 import type {BandDef} from '../lib/band-def.ts';
+import {imageDefinition} from '../lib/bands/image.ts';
 import {childrenOf, nestedBandsOf} from '../lib/band-children.ts';
 import {FULL_DEFINITIONS, UNDEFINED_BANDS, definitionOfBand, walkAnyBands} from '../lib/full-definitions.ts';
 import {renderInBrowser, diagram, box, group, legend} from '../lib/web.ts';
@@ -14,8 +16,9 @@ import type {Band} from '../lib/types/index.ts';
 test('every built-in band definition emits, and the registered children hook is a function when present', () => {
   const types = [...Object.keys(FULL_DEFINITIONS), ...Object.keys(UNDEFINED_BANDS)].sort();
   for (const type of types) {
-    const entry = FULL_DEFINITIONS[type as keyof typeof FULL_DEFINITIONS] as BandDef | ((data: never) => BandDef);
+    const entry = FULL_DEFINITIONS[type as keyof typeof FULL_DEFINITIONS] as BandDef | ((data: never) => BandDef) | undefined;
     if (typeof entry === 'function') continue;
+    if (entry === undefined) { assert.ok(type in UNDEFINED_BANDS, type); continue; } // image carries its definition (ADR 0045)
     assert.equal(entry.type, type);
     assert.equal(typeof entry.emit, 'function', type);
     for (const hook of [entry.children, entry.stackWidth, entry.textSizes, entry.verify?.rects]) assert.ok(hook === undefined || typeof hook === 'function', type);
@@ -28,13 +31,14 @@ test('childrenOf / nestedBandsOf follow the bands a band holds', () => {
   const group = {type: 'group', children: [box]} as unknown as Band;
   const row = {type: 'row', children: [box, box]} as unknown as Band;
   const lane = {type: 'swimlane', steps: [box], lanes: []} as unknown as Band;
-  const image = {type: 'image', children: [box]} as unknown as Band;
+  // the image band carries its definition (the full table has none, so the browser entry leaves its layout out)
+  const image = Object.defineProperty({type: 'image', children: [box]}, DEF, {value: imageDefinition, enumerable: true}) as unknown as Band;
   const full = definitionOfBand;
   assert.deepEqual(childrenOf(group, full), [box]);
   assert.equal(childrenOf(row, full).length, 2);
   assert.deepEqual(childrenOf(lane, full), []);
   assert.deepEqual(nestedBandsOf(lane, full), [box]);
-  assert.deepEqual(childrenOf({type: 'image'} as unknown as Band, full), []);
+  assert.deepEqual(childrenOf(Object.defineProperty({type: 'image'}, DEF, {value: imageDefinition, enumerable: true}) as unknown as Band, full), []);
   assert.equal(childrenOf(image, full).length, 1);
   assert.equal(childrenOf(box, full).length, 0);
   assert.equal(definitionOfBand(group)?.stackWidth?.(group as never, 500), 468);

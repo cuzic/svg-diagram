@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="164" viewBox="0 0 940 164" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">色分けのトーン</title>
+  <desc id="svg-desc">要素: 集める、選ぶ、組む、試す、直す、渡す</desc>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/colour-tones.ts","sourceSha256":"e5f9353289c1f32272be5a2534e6c74d61eac13e1769da1c15d8f677610e22b4","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <defs>
+    <marker id="dsl-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#22201b"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="940" height="164" fill="#ffffff"/>
+
+  <text x="470" y="34" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">6 つの段階を色で分ける</text>
+
+  <rect x="20" y="56" width="120" height="52" rx="8" fill="#f7e18b" stroke="#817201" stroke-width="2.5"/>
+  <text x="40" y="87" font-size="15" font-weight="700" fill="#22201b">集める</text>
+
+  <rect x="176" y="56" width="120" height="52" rx="8" fill="#99d393" stroke="#2d772f" stroke-width="2.5"/>
+  <text x="196" y="87" font-size="15" font-weight="700" fill="#22201b">選ぶ</text>
+
+  <rect x="332" y="56" width="120" height="52" rx="8" fill="#5bb4d5" stroke="#015c74" stroke-width="2.5"/>
+  <text x="352" y="87" font-size="15" font-weight="700" fill="#22201b">組む</text>
+
+  <rect x="488" y="56" width="120" height="52" rx="8" fill="#cd7939" stroke="#944a07" stroke-width="2.5"/>
+  <text x="508" y="87" font-size="15" font-weight="700" fill="#22201b">試す</text>
+
+  <rect x="644" y="56" width="120" height="52" rx="8" fill="#7f5ea7" stroke="#573583" stroke-width="2.5"/>
+  <text x="664" y="87" font-size="15" font-weight="700" fill="#ffffff">直す</text>
+
+  <rect x="800" y="56" width="120" height="52" rx="8" fill="#244e95" stroke="#01336e" stroke-width="2.5"/>
+  <text x="820" y="87" font-size="15" font-weight="700" fill="#ffffff">渡す</text>
+
+  <path d="M140,83 L176,83" fill="none" stroke="#22201b" stroke-width="2.5" marker-end="url(#dsl-arrow)"/>
+  <path d="M296,83 L332,83" fill="none" stroke="#22201b" stroke-width="2.5" marker-end="url(#dsl-arrow)"/>
+  <path d="M452,83 L488,83" fill="none" stroke="#22201b" stroke-width="2.5" marker-end="url(#dsl-arrow)"/>
+  <path d="M608,83 L644,83" fill="none" stroke="#22201b" stroke-width="2.5" marker-end="url(#dsl-arrow)"/>
+  <path d="M764,83 L800,83" fill="none" stroke="#22201b" stroke-width="2.5" marker-end="url(#dsl-arrow)"/>
+
+  <text x="20" y="138" font-size="14" font-weight="400" fill="#6f6659">出典: 説明用の例</text>
+</svg>

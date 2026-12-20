@@ -18,6 +18,7 @@ const KNOWN: {file: string; rule: string; removedIn: number}[] = [
 const CACHES: {file: string; rule: string; why: string}[] = [
   {file: 'tokens', rule: 'top-level mutable Map', why: 'MAPS: the dark colour table per appearance, keyed by the whole appearance'},
   {file: 'tokens', rule: 'top-level mutable WeakMap', why: 'ENVS: the resolved tone overrides, keyed by the overrides object'},
+  {file: 'tokens', rule: 'top-level mutable WeakMap', why: 'PALETTE_ENVS: the resolved tone environment, keyed by the palette and the base tone environment'},
   {file: 'dsl/wireframe-numbering', rule: 'top-level mutable WeakSet', why: 'SHELLED: marks bands already numbered, keyed by identity'},
 ];
 

@@ -52,7 +52,8 @@ import os from 'node:os';
 import {execFileSync, spawnSync} from 'node:child_process';
 import type {DriftCache} from './drift-cache-io.ts';
 import type {WorkerResult} from './drift-pool.ts';
-import type {Finding, FindingData, Issue} from './lib/types/verdicts.ts';
+import type {Finding, FindingData} from './lib/types/verdicts.ts';
+import {reasonIssues} from './lib/build-verdict.ts';
 import type {MapRow} from './lib/docs-check.ts';
 import type {SourceLoc} from './lib/source-location.ts';
 import {findingLocation, issueLocation, layoutFinding} from './lib/layout-issues.ts';
@@ -461,8 +462,7 @@ try {
     const {verdict} = await checkDiagram(d);
     const resolveSource = (ref: Parameters<typeof locateSource>[0]) => locateSource(ref, src);
     if (!verdict.ok) {
-      const issues: Issue[] = verdict.issues ?? verdict.problems.map(message => ({message}));
-      const lines = issues.map(issue => {
+      const lines = reasonIssues(verdict).map(issue => {
         const f = add(layoutFinding(src, issue, resolveSource));
         return `${textLocation(f)}${f.message}`;
       });

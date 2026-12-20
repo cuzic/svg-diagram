@@ -218,7 +218,8 @@ test('the first set installed becomes the main set; another set warns; icons mai
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'icons-main-'));
   try {
     const first = await addIcons(['mdi:key'], {api: srv.api, cwd: dir});
-    assert.deepEqual(first.warnings, []);
+    // key is also a bundled name (ADR 0096 D2): the project's is drawn in its place in TS, and the add says so
+    assert.deepEqual(first.warnings, ['key は svg-diagram が同梱するアイコンの名前。TS の図ではこのプロジェクトの key が同梱のものの代わりに描かれる（JSON spec の icon は同梱のまま）']);
     const file = path.join(dir, 'svg-diagram.icons.json');
     assert.equal(readManifest(file).mainSet, 'mdi');
     const other = await addIcons(['ccby:a=x'], {api: srv.api, cwd: dir, allowLicense: ['CC-BY-4.0']});
@@ -405,7 +406,7 @@ test('icons add --skip-missing: a set whose names were all skipped is not the ma
     assert.deepEqual([none.added, none.skipped], [[], ['mdi:nope']]);
     assert.equal(fs.existsSync(path.join(dir, 'svg-diagram.icons.json')), false, 'nothing written');
     const r = await addIcons(['ccby:nope', 'mdi:key'], {api: srv.api, cwd: dir, skipMissing: true, allowLicense: ['CC-BY-4.0']});
-    assert.deepEqual([r.added, r.skipped, r.warnings], [['key'], ['ccby:nope'], []]);
+    assert.deepEqual([r.added, r.skipped, r.warnings], [['key'], ['ccby:nope'], ['key は svg-diagram が同梱するアイコンの名前。TS の図ではこのプロジェクトの key が同梱のものの代わりに描かれる（JSON spec の icon は同梱のまま）']]);
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'svg-diagram.icons.json'), 'utf8')).mainSet, 'mdi');
   } finally { srv.close(); fs.rmSync(dir, {recursive: true}); }
 });

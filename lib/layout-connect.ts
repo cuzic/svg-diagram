@@ -80,7 +80,7 @@ function resolveAnnotation(band: ConnectBand, annot: NonNullable<ConnectBand['an
     }
   } else {
     // `to` is the target; the bubble sits `side` of it. A leader of CALLOUT_LEN px runs from the pill to a point ANNOT_GAP short of the target's edge.
-    const pw = lw + 16, ph = 24, vertical = side === 'above' || side === 'below', dir = side === 'above' || side === 'left' ? -1 : 1;
+    const pw = lw + 16, ph = must(labelRects(lw, roles, true).chipBox).h, vertical = side === 'above' || side === 'below', dir = side === 'above' || side === 'left' ? -1 : 1;
     const edge: Point = vertical
       ? (toRef.side === 'top' || toRef.side === 'bottom' ? to : {x: to.x, y: side === 'above' ? toRect.y : toRect.y + toRect.h})
       : (toRef.side === 'left' || toRef.side === 'right' ? to : {x: side === 'left' ? toRect.x : toRect.x + toRect.w, y: to.y});
@@ -91,8 +91,7 @@ function resolveAnnotation(band: ConnectBand, annot: NonNullable<ConnectBand['an
     points = [start, end];
     labelX = Math.round(c.x);
     labelY = Math.round(c.y + 5);
-    chipBox = {x: labelX - pw / 2, y: labelY - 17, w: pw, h: ph};
-    labelBox = chipBox;
+    ({labelBox, chipBox} = labelRects(lw, roles, true, labelX, labelY));
   }
   return {...band, from: must(points[0]), to: must(points[points.length - 1]), fromId: fromRef.id, toId: toRef.id, fromLabel: band.from, toLabel: band.to, points, pathSegments: pathSegments(points), labelX, labelY, labelBox, chipBox};
 }

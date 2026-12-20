@@ -27,7 +27,7 @@ import type {ScopeTable} from './scope-table.ts';
 import {qualify} from './scope-name.ts';
 import type {ContentInventory} from './types/inventory.ts';
 import {
-  anchorRect, snapGrid, topIcon,
+  anchorRect, iconAnchored, snapGrid,
 } from './layout-util.ts';
 import type {AreasBand, LaidOutConnect, ConnectBand} from './types/containers.ts';
 import type {areasPrelayout} from './layout-areas-gaps.ts';
@@ -75,7 +75,7 @@ export function createLayoutWith(services: LayoutServices) {
 }
 
 function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, widthOf: WidthOf, wrap: WrapMode, routing: LayoutCtx['routing'], lines = {seen: 0, drop: 0, exchange: true, taller: false}): LayoutResult {
-  const tones = toneEnv(d.tones), keepWords = d.keepWords === true;
+  const tones = toneEnv(d.tones, d.palette), keepWords = d.keepWords === true;
   const space = d.density === 'compact' ? 0.75 : 1; // Compact density closes the layered figures' gaps by a quarter.
   const {resolve, hasChildrenHandler, childrenOf, scopesOf} = services;
   const contentWidth = d.width - 2 * d.pad;
@@ -92,7 +92,7 @@ function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, wid
       // Report missing layout definitions before walking the legacy child table.
       // ADR 0080 D4: U1a-2 replaces this guard by walking children through the band definition.
       if (!hasChildrenHandler(b)) atBand(b, () => resolve(b));
-      if (b.type === 'connect' && b.label && b.route === 'straight' && !b.annot) labelled.push(b);
+      if (b.type === 'connect' && b.label && !b.annot && (b.route === 'straight' || b.fan)) labelled.push(b); // and labelled branch() fans (elbows)
       else collectConnects(childrenOf(b));
     }
   };
@@ -106,7 +106,7 @@ function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, wid
   const areaIds = new Set<string>();       // ids of rows and row columns: anchors that hold other boxes
   const setBox = (id: string, c: Parameters<typeof anchorRect>[0], h: number): void => {
     anchors.set(id, anchorRect(c, h));
-    if (c.type === 'box' && topIcon(c)) nodeBottoms.set(id, c.y + h); else nodeBottoms.delete(id);
+    if (iconAnchored(c)) nodeBottoms.set(id, c.y + h); else nodeBottoms.delete(id);
   };
   const claimed = (id: string, what: string): never => { throw new Error(`duplicate anchor id "${id}": ${what} — every id (and every row's "id#n" column ids) must be unique`); };
   const connects: LaidOutConnect[] = [];
@@ -146,7 +146,9 @@ function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, wid
         // resolveConnect spreads the input band, keeping its own SOURCE for immediate and deferred connections.
         markPlacedSource(laidOut, start, sourceOf(band));
         const extra = gaps?.bandGaps.get(band); // room for a label on the arrow down to the next band (ADR 0069 D1)
-        if (extra) ctx.y += extra;
+        // up to the grid, not to the nearest line: the band above is drawn down to the next grid line (a box on a scaled canvas), so rounding
+        // down here would leave the route up to 4px short of the room the label needs
+        if (extra) ctx.y = Math.ceil((ctx.y + extra) / 4) * 4;
       });
     },
   };

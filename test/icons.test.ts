@@ -1,6 +1,7 @@
 import test from 'node:test';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import type {LaidOutBox} from '../lib/types/text-bands.ts';
 import {bpmn, box, cell, checkDiagram, closeMeasurer, connect, diagram, icon, iconRow, node, renderDiagram, row, sankey, sequence, stateDiagram, swimlane, table} from '../lib/dsl.ts';
 import {EMOJIS} from '../lib/icons.ts';
 import type {EmojiName, IconName} from '../lib/icons.ts';
@@ -27,12 +28,13 @@ test('this repo\'s own svg-diagram.icons.json (what the examples and tests draw)
   }
 });
 
-test('svg-diagram ships no icons: with none installed, box({icon}) throws and says how to install one', () => {
+test('svg-diagram ships only its own bundled icons: with none installed, another name throws and says how to install one', () => {
   icon.use({version: 1, icons: {}});
   try {
-    assert.throws(() => box({icon: 'key', title: 'x'}), /icon "key" is not installed.*svg-diagram icons add mdi:<icon>=key/);
+    assert.throws(() => box({icon: 'stairs', title: 'x'}), /icon "stairs" is not installed.*svg-diagram icons add mdi:<icon>=stairs/);
+    assert.doesNotThrow(() => box({icon: 'key', title: 'x'}), 'key is bundled');
     assert.deepEqual(icon.pathNames, []);
-    assert.deepEqual(icon.has('key'), {path: false, emoji: true});
+    assert.deepEqual(icon.has('key'), {path: false, bundled: true, emoji: true});
   } finally { icon.use(undefined); }
   assert.ok(icon.has('key').path, 'back to the file');
 });
@@ -59,10 +61,10 @@ test('every emoji has a glyph in the emoji font and measures as an emoji, not th
 });
 
 test('icon.has says which set has a name; unknown names throw', () => {
-  assert.deepEqual(icon.has('key'), {path: true, emoji: true});
-  assert.deepEqual(icon.has('stairs'), {path: true, emoji: false});
-  assert.deepEqual(icon.has('ladder'), {path: false, emoji: true});
-  assert.deepEqual(icon.has('toString'), {path: false, emoji: false});
+  assert.deepEqual(icon.has('key'), {path: true, bundled: true, emoji: true});
+  assert.deepEqual(icon.has('stairs'), {path: true, bundled: false, emoji: false});
+  assert.deepEqual(icon.has('ladder'), {path: false, bundled: false, emoji: true});
+  assert.deepEqual(icon.has('toString'), {path: false, bundled: false, emoji: false});
   assert.throws(() => icon.emoji('nope' as EmojiName), /unknown emoji icon "nope"/);
   assert.throws(() => icon.emoji('toString' as EmojiName), /unknown emoji icon/);
   assert.throws(() => box({icon: 'nope' as IconName, title: 'x'}), /icon "nope" is not installed/);
@@ -137,7 +139,8 @@ test('node(): the icon is centred above its label with no box around it; connect
     const {laidOut, verdict} = await checkDiagram(d);
     assert.deepEqual(verdict.problems, []);
     const find = (id: string) => (JSON.parse(JSON.stringify(laidOut.laidOut[0])) as {children: {id: string; x: number; y: number; w: number; h: number; wrappedRuns: {lineYs: number[]}[]}[]}).children.find(c => c.id === id)!;
-    const a = find('a'), b = find('b');
+    const a = find('a'), b = find('b'), c = (JSON.parse(JSON.stringify(laidOut.laidOut[1])) as {children: {id: string; y: number}[]}).children.find(k => k.id === 'c')!;
+    assert.equal(laidOut.connects.find(k => k.toId === 'c')!.to.y, c.y, 'node({frame: true}) is joined at its frame\'s top edge, not its icon');
     assert.ok(a.wrappedRuns[0]!.lineYs[0]! >= 48 + 8, 'the label starts below the 48px icon and its gap');
     assert.ok(b.h > a.h - 20 && b.wrappedRuns[0]!.lineYs[0]! >= 64 + 8, 'size: 64 pushes the label lower');
     const {svg} = await renderDiagram(d, {name: 'nodes.svg', budget: 'cacheOnly'});
@@ -170,6 +173,16 @@ test('a swimlane step takes an icon (and step too); an unknown icon throws with 
   assert.deepEqual(verdict.problems, []);
   assert.deepEqual(iconMarks(svg), ['key', 'lock']);
   assert.throws(() => swimlane(lanes, [{id: 's', lane: 'a', title: 'x', icon: 'nope' as IconName}]), /not installed/);
+});
+
+test('a swimlane step with its icon on top: connect() from its bottom leaves the frame\'s bottom edge; a frameless one leaves under its label', async () => {
+  const lanes = [{id: 'a', label: '営業'}, {id: 'b', label: '経理'}];
+  for (const frame of [undefined, false] as const) {
+    const s = {id: 's', lane: 'a', title: '受注', body: '受注を確かめる', icon: 'key', iconAt: 'top', ...(frame === false ? {frame} : {})} as const;
+    const {laidOut} = await checkDiagram(diagram({theme: 'blue'}).add(swimlane(lanes, [s, {id: 't', lane: 'b', title: '請求'}]), connect('s:bottom', 't:top')));
+    const st = laidOut.laidOut.find((b): b is LaidOutBox => b.type === 'box' && b.id === 's')!, c = laidOut.connects.find(k => k.fromId === 's')!;
+    assert.equal(c.from.y, st.y + st.h, `frame ${frame}: the line leaves the step's bottom edge, not from inside it`);
+  }
 });
 
 test('box({step, icon}) draws both: the badge to the right of the icon, the title clear of both', async () => {

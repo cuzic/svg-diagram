@@ -60,6 +60,8 @@ export function rowItems(band: LaidOutRow, ctx: InventoryContext): InventoryItem
     ...childBoxes(band, ctx),
     ...band.arrows.flatMap(({x1, y1, x2, y2}, i) =>
       pathItems([{x: x1, y: y1}, {x: x2, y: y2}], 'end', `${ctx.owner}>${i}`)),
+    // an approval chip (ADR 0096 D4) is the label of its arrow
+    ...(band.approvals ?? []).map(({x, y, w, h, after, size}): InventoryItem => ({kind: 'text', owner: `${ctx.owner}>${after - 1}`, rect: {x, y, w, h}, size})),
   ];
 }
 

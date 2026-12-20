@@ -57,7 +57,7 @@ export function planPreparedPptx({placed, stage, emit}: Prepared, opts: Selectiv
 
 /** Render selected bands as an editable slide, reporting the bands embedded as pictures. */
 export async function renderBandsPptx(bands: Parameters<typeof prepareBands>[0], opts: PptxOptions) {
-  const prepared = await prepareBands(bands, opts);
+  const prepared = await prepareBands(bands, opts, 'renderBandsPptx');
   const pngScale = opts.pngScale ?? 2;
   if (!(Number.isFinite(pngScale) && pngScale > 0)) throw new Error('renderBandsPptx: pngScale must be a positive number');
   const {plan, width, height, fallbacks} = planPreparedPptx(prepared, opts);
