@@ -230,3 +230,15 @@ test('deckReview (pptx/deck/edge): the findings and outline the drawn deck repor
   assert.deepEqual(got.findings.map(f => f.rule).sort(), ['deck-callout-repeats-title', 'deck-title-label', 'deck-title-polite']);
   assert.deepEqual(selective.deckReview(deck), got);
 });
+
+test('deckAcceptFor keeps a valid figure valid: the deck\'s ids are added only while they fit the figure\'s limit, the figure\'s own first', async () => {
+  const {validateSpec} = await import('../lib/spec.ts');
+  const ids = (p: string, n: number) => Object.fromEntries(Array.from({length: n}, (_, i) => [`${p}${i}`, 'r']));
+  const figure = {version: 1, title: 'f', accept: ids('own-', 60), parts: [{type: 'steps', items: [{title: 'a'}, {title: 'b'}]}]};
+  const got = deckAcceptFor({accept: ids('deck-x', 30), slides: [{title: 't', figure}]} as unknown as DeckSpec);
+  const accept = (got.slides[0]!.figure as {accept: Record<string, string>}).accept;
+  assert.equal(Object.keys(accept).length, 60);
+  assert.ok(Object.keys(accept).every(k => k.startsWith('own-')));
+  assert.equal(Object.keys((deckAcceptFor({accept: ids('deck-x', 30), slides: [{title: 't', figure: {...figure, accept: ids('own-', 40)}}]} as unknown as DeckSpec).slides[0]!.figure as {accept: object}).accept).length, 60);
+  assert.ok(!validateSpec({...figure, accept}).some(i => i.path === 'accept'), 'still within the limit');
+});

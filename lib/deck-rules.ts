@@ -1,6 +1,7 @@
 // The checks of a deck as a whole (ADR 0095 C5): what no single figure can see, such as a slide's title against its callouts. One pure
 // function the three ways of drawing a deck call once (the CLI's pptx-deck, the Worker's renderDeckPptxEdge, present), and `accept` for a
 // deck (C6): the deck's rules accepted here, the figures' rules handed to each figure's spec.
+import {FIGURE_ACCEPT_MAX} from './spec-kit.ts';
 import type {DeckSpec} from './deck-spec-core.ts';
 import {termVariants} from './term-rules.ts';
 
@@ -223,7 +224,13 @@ export function figureAccept(accept: Accept | undefined): Record<string, string>
 export function deckAcceptFor<T>(input: T): T {
   const given = figureAccept((input as AcceptingDeck | null)?.accept);
   if (!Object.keys(given).length) return input;
-  const withAccept = (f: unknown) => typeof f === 'object' && f !== null && !Array.isArray(f) ? {...f, accept: {...given, ...((f as {accept?: Accept}).accept ?? {})}} : f;
+  const withAccept = (f: unknown) => {
+    if (typeof f !== 'object' || f === null || Array.isArray(f)) return f;
+    const own = (f as {accept?: Accept}).accept ?? {};
+    // the figure's own ids first, then the deck's while they fit the figure's limit: a valid figure in a valid deck stays valid
+    const room = FIGURE_ACCEPT_MAX - Object.keys(own).length, more = Object.entries(given).filter(([id]) => !Object.hasOwn(own, id)).slice(0, Math.max(0, room));
+    return {...f, accept: {...Object.fromEntries(more), ...own}};
+  };
   const holders = (list: unknown) => Array.isArray(list) ? list.map(c => typeof c === 'object' && c !== null && 'figure' in c ? {...c, figure: withAccept((c as {figure: unknown}).figure)} : c) : list;
   const deck = input as unknown as AcceptingDeck;
   return {...deck, slides: deck.slides.map(s => ({...s,
