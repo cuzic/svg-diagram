@@ -64,3 +64,10 @@ test('review round 2: the piece sent on is not a mark itself; a space dropped at
   assert.deepEqual(wrap('（サーバー）', 50), ['（サー', 'バー）']);
   assert.deepEqual(wrap('値は 100 ）。', 60), ['値は', '100 ）。']);
 });
+
+test('review round 3: a two-character word does not send a mark on alone; a dropped space comes back only when it fits; breakLong: false never splits a run', () => {
+  assert.deepEqual(wrap('キー。', 20), ['キー。'], 'nothing but 「ー」 could go: the mark hangs');
+  assert.deepEqual(wrap('ア12 。', 30), ['ア', '12。']);
+  assert.deepEqual(wrap('あ ）', 20), ['あ）'], 'a hanging mark takes no space before it');
+  assert.deepEqual(wrapAtoms(splitAtoms('データベース）'), {maxWidth: 60, atomWidth: w10, mode: 'phrase', breakLong: false}), ['データベース）']);
+});

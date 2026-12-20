@@ -136,8 +136,8 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
         if (!broken && curWidth + uw <= maxWidth) { starts.push(cur.length); cur.push(...unit); curWidth += uw; continue; } // the mark alone fits
       }
       moved = pushOut();
-      if (moved && broken && dropped && moved.carry.length) { moved.at.push(moved.carry.length); moved.carry.push(dropped); }
-      if (!moved) { starts.push(cur.length); cur.push(...unit); curWidth += widthOfAll(unit); continue; } // a line of one character: the mark hangs on it
+      if (moved && broken && dropped && moved.carry.length && widthOfAll(moved.carry) + atomWidth(dropped) + widthOfAll(unit) <= maxWidth) { moved.at.push(moved.carry.length); moved.carry.push(dropped); }
+      if (!moved) { while (starts.length > 1 && isWhitespace(must(cur[must(starts.at(-1))]).text)) curWidth -= atomWidth(must(cur[must(starts.at(-1))])), cur.length = must(starts.pop()); starts.push(cur.length); cur.push(...unit); curWidth += widthOfAll(unit); continue; } // a line of one character: the mark hangs on it
     } else moved = bracketsOut();
     lines.push(cur);
     cur = [...moved.carry, ...unit];
@@ -170,6 +170,7 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
     const end = starts[b + 1] ?? cur.length, rest = starts.slice(b + 1);
     let at = end - 1;
     while (at > from + 1 && (CANNOT_START_LINE.has(must(cur[at]).text) || isWhitespace(must(cur[at]).text))) at--; // (not a line that starts with 「ー」 or a space)
+    if (!breakLong || CANNOT_START_LINE.has(must(cur[at]).text)) return null; // (a word kept whole, or nothing but a mark to send: the mark hangs)
     if (end - from >= 2) { starts = starts.slice(0, b + 1); return {carry: cur.splice(at), at: [0, ...rest.map(s => s - at)]}; }
     const only = cur[from];
     if (!only || !breakLong) return null;
