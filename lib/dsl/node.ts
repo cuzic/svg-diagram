@@ -24,7 +24,8 @@ export interface NodeOpts {
 }
 /**
  * A node: `box({icon, iconAt: 'top', title: label, body: sub, frame})`, centred. Put nodes in row() / grid(), inside group() for a
- * network / VPC / region boundary, and join them with connect() by id.
+ * network / VPC / region boundary, and join them with connect() by id. connect() meets a frameless node at its icon (from the bottom:
+ * under its label); with `frame: true` it meets the frame's edges, like any box.
  */
 export function node<const Id extends string = never>(opts: NodeOpts & {id?: Id}): BoxBand & Declares<Id> & HandleOf<Id>;
 export function node(opts: NodeOpts & {id?: string}): BoxBand {

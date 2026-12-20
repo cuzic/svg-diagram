@@ -319,7 +319,6 @@
   "layout-text:layoutBoxContent",
   "layout-text:lineWidth",
   "layout-text:textRuns",
-  "layout-util:anchorRect",
   "layout-util:colSlots",
   "layout-util:gridChildGeometry",
   "layout-util:groupTitleBand",
