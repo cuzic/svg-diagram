@@ -8,6 +8,8 @@ import {closeMeasurer} from '../lib/dsl.ts';
 import {deckAcceptFor, deckFindings, deckOutline, figureAccept} from '../lib/deck-rules.ts';
 import {validateDeck} from '../lib/deck-spec.ts';
 import {validateSpec} from '../lib/spec.ts';
+import {acceptField} from '../lib/spec-kit.ts';
+import {validateAgainst} from '../lib/spec-validation.ts';
 import {renderSpecEdge} from '../lib/spec-edge.ts';
 import {renderDeckPptxEdge} from '../lib/pptx-deck-edge.ts';
 import {loadConfig} from '../lib/config.ts';
@@ -84,6 +86,13 @@ test('the schemas take accept on a figure and a deck: reasons are text, at most 
   assert.match(JSON.stringify(validateSpec({...figure(), accept: {a: 1}})), /accept\.a.*must be a string/);
   assert.match(JSON.stringify(validateSpec(figure(Object.fromEntries(Array.from({length: 31}, (_, i) => [`r${i}`, 'x']))))), /has 31 fields; the limit is 30/);
   assert.deepEqual(validateDeck({accept: {'deck-title-label': '目次と揃える'}, slides: [{title: '課題：x', figure: figure({'text-stock-phrase': 'x'})}]}), []);
+});
+
+test('acceptField: any id up to 64 characters, a reason of 1 to 200 characters', () => {
+  const schema = acceptField('x');
+  assert.deepEqual(validateAgainst(schema, {'layout-unused-space': '余白は注記の置き場'}), []);
+  assert.match(JSON.stringify(validateAgainst(schema, {['a'.repeat(65)]: 'x'})), /is 65 characters; the limit is 64/);
+  assert.match(JSON.stringify(validateAgainst(schema, {r: 'あ'.repeat(201)})), /the limit is 200/);
 });
 
 test('a figure\'s accept lowers its finding with the reason, and an id that names no rule is information, not an error', async () => {
