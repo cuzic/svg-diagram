@@ -8,7 +8,26 @@ export type ComicAt = 'left' | 'center' | 'right';
 export type ComicExpression = 'neutral' | 'smile' | 'laugh' | 'surprise' | 'worry' | 'angry' | 'think' | 'sad';
 export type BubbleKind = 'say' | 'think' | 'shout' | 'narration';
 
-export interface ComicCast {name: string; asset?: string; face?: {hue: number; hair?: 'short' | 'long'}}
+export type ComicHair = 'short' | 'long' | 'bob' | 'none';
+export type ComicHairColor = 'black' | 'brown' | 'chestnut' | 'blond' | 'gray' | 'navy';
+export type ComicSkin = 'fair' | 'light' | 'medium' | 'tan' | 'brown' | 'dark';
+export type ComicGlasses = 'none' | 'round' | 'square';
+export type ComicTop = 'navy' | 'blue' | 'teal' | 'green' | 'yellow' | 'orange' | 'red' | 'purple' | 'gray';
+/**
+ * A built-in person (ADR 0076 D4): every field is optional. The colours are names of the palette (lib/tokens.ts), never #rrggbb. With no `hairColor` / `top`,
+ * `hue` gives them (the look comic() always had); with no `hue` either, the hair is brown and the top gray.
+ */
+export interface ComicPersonFace {kind?: undefined; hue?: number; hair?: ComicHair; hairColor?: ComicHairColor; skin?: ComicSkin; glasses?: ComicGlasses; top?: ComicTop}
+/** The built-in robot (ADR 0117 D3): a head and a torso in the light tint of `hue` (default 210), a screen with the face. */
+export interface ComicRobotFace {kind: 'robot'; hue?: number}
+export type ComicFace = ComicPersonFace | ComicRobotFace;
+/** The named people of the built-in face (ADR 0117 D2), and the robot. */
+export type ComicPreset = 'person1' | 'person2' | 'person3' | 'person4' | 'person5' | 'person6' | 'robot';
+/**
+ * A person of the cast. `preset` names a built-in look; the fields of `face` win over it, field by field. `asset` draws an artist's character instead
+ * (not with `preset`).
+ */
+export interface ComicCast {name: string; asset?: string; preset?: ComicPreset; face?: ComicFace}
 
 /** Which sides of a character the bubbles may lean to (the `anchor` override check of a later unit reads it). */
 export type BubbleSide = 'top-left' | 'top' | 'top-right' | 'left' | 'right';
@@ -96,7 +115,7 @@ export type ComicRule =
   | 'comic-speaker-unknown' | 'comic-at-collision' | 'comic-panel-count' | 'comic-band-narrow' | 'comic-slots-per-panel' | 'comic-slot-duplicate' | 'comic-slot-undefined'
   | 'comic-slot-max' | 'comic-slot-prompt' | 'comic-bubble-covers-face' | 'comic-tail-off-speaker' | 'comic-tail-crosses-bubble' | 'comic-bubble-zone' | 'comic-text-budget'
   | 'comic-asset-missing' | 'comic-bubble-wide' | 'comic-orphan-line' | 'comic-follower-split'
-  | 'comic-value-invalid' | 'comic-values-unknown' | 'slot-overflow'
+  | 'comic-value-invalid' | 'comic-values-unknown' | 'slot-overflow' | 'comic-cast-similar'
   | 'chat-speaker-unknown' | 'chat-name-wide' | 'chat-self-missing';
 /** Layout findings feed the verdict or lint. Value findings are returned separately by renderComic. */
 export interface ComicFinding {rule: ComicRule; severity: 'problem' | 'advice'; where: string; message: string}
@@ -131,8 +150,11 @@ export interface ComicLaidBubble {
   /** Source of the title when a value is drawn. */
   template?: string;
 }
-/** How a head is drawn: the built-in face (hue and hair), or an artist's character (its manifest id). */
-export type ComicLook = {kind: 'face'; hue: number; hair: 'short' | 'long'} | {kind: 'asset'; asset: string};
+/** How a head is drawn: the built-in person (its fields as written; a person with no face has the hue of its place in the cast), the built-in robot, or an artist's character (its manifest id). */
+export type ComicLook =
+  | {kind: 'face'; hue?: number; hair: ComicHair; hairColor?: ComicHairColor; skin?: ComicSkin; glasses?: ComicGlasses; top?: ComicTop}
+  | {kind: 'robot'; hue: number}
+  | {kind: 'asset'; asset: string};
 export interface ComicLaidHead {id: string; who: string; name: string; expression: ComicExpression; look: ComicLook; cx: number; cy: number; r: number; mouth: [number, number]; /** the character's hand anchor on the panel, when it has one */ hand?: [number, number]}
 export interface ComicLaidPanel {
   id: string; x: number; y: number; w: number; h: number;

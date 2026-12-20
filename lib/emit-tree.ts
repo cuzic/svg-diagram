@@ -1,4 +1,4 @@
-import {PALETTE, colorOf, toneStyle, isSolidTone} from './tokens.ts';
+import {PALETTE, colorOf, toneStyle, ownsFillText} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {Theme} from './types/core.ts';
 import type {LaidOutTree} from './types/diagrams.ts';
@@ -36,7 +36,7 @@ export function renderTree(b: LaidOutTree, day: Theme, tones: ToneEnv, stage?: n
   const ink = (t: LaidOutTree['texts'][number]): string => {
     if (b.dim) return PALETTE.muted;
     const n = nodes.find(r => t.x >= r.x && t.x <= r.x + r.w && t.y > r.y && t.y <= r.y + r.h);
-    if (n && isSolidTone(n.tone)) return colorOf(toneStyle(tones, n.tone).text, day); // white on the fill, the sub line too
+    if (n && ownsFillText(n.tone)) return colorOf(toneStyle(tones, n.tone).text, day); // the fill's own text colour (white on solid), the sub line too
     // the muted second line is 4.48:1 on a soft (accent / new) fill, under the 4.5 the text rules ask for: it takes the plain text colour there
     if (t.muted) return n && toneStyle(tones, n.tone).fill === 'soft' ? PALETTE.text : PALETTE.muted;
     return colorOf(toneStyle(tones, n?.tone).text, day);

@@ -113,8 +113,8 @@ svg-diagram には次の検査がすでにある。
   - 見せ方は、図の部品の種類の並びで比べる(例: `[bars]`、段組みなら列ごとの `[bars, text]`)。`bars` と `stackedBars` は別の種類とする。
   - 表紙・図の無いスライドは数えない。
   - 出す条件: 本文(表紙と図の無いスライドを除く)が 6 枚以上あり、同じ見せ方のスライドが本文の 6 割以上を占めるとき。連続かどうかは問わない。
-  - 根拠: 比較のための繰り返しは正当で([M slide-design「Repeated layouts are useful for direct comparisons or a required template」])、短いデッキでは同じ見せ方の連続はたいてい比較である。一方、長いデッキで同じ見せ方が大半を占めると、別の論点が同じに見える([M slide-design「repetition without that purpose makes distinct ideas look interchangeable」])。6 枚・6 割の値は、実装の PR で確かめ、変えるときはこの ADR を直す。今のリポジトリの例のデッキは 1 枚のもの(`examples/forest-deck.json`)だけで、MCP は 5 枚までなので、確かめるために 8〜12 枚の例のデッキを `examples/` に足す(D32 の値もこれで測る)。
-  - MCP の `render_deck` は 5 枚までなので、MCP では出ない。
+  - 根拠: 比較のための繰り返しは正当で([M slide-design「Repeated layouts are useful for direct comparisons or a required template」])、短いデッキでは同じ見せ方の連続はたいてい比較である。一方、長いデッキで同じ見せ方が大半を占めると、別の論点が同じに見える([M slide-design「repetition without that purpose makes distinct ideas look interchangeable」])。6 枚・6 割の値は、実装の PR で確かめ、変えるときはこの ADR を直す。今のリポジトリの例のデッキは 1 枚のもの(`examples/forest-deck.json`)だけなので、確かめるために 8〜12 枚の例のデッキを `examples/` に足す(D32 の値もこれで測る)。
+  - MCP の `render_deck` は 20 枚まで(MCP のリポジトリの PR #48。2026-12-20 のオーナーの決定で 5 枚から上げた)なので、MCP でも出る。
 - D3. **タイトルに中身の個数**(`deck-title-count`、info):
   - 当てるのは、中身の個数を前置きする形(「数字 + つ / 個 + 抽象的な名詞」など)だけで、数がそのまま中身であるタイトル(拠点の数・倍率・序数・評価の段階の数)は当てない。
   - 当てる形と抽象的な名詞の一覧は、D8 と同じクリーンルームの手順で作る([J] の検査のコードと形が重なりやすいため)。満たす・満たさない例はテストの表にする。当てない例: 「5 拠点のうち 2 拠点」「3 倍」「第 2 段階」「5 段階評価で 4 以上」。
@@ -237,7 +237,7 @@ svg-diagram には次の検査がすでにある。
 ## MCP への影響
 
 - MCP は vendor した core を使い、Cloudflare Workers で動く。`THIRD_PARTY_NOTICES.md` も vendor に持っていく。
-- `render_deck` は 5 枚までなので、D2 は MCP では出ない。
+- `render_deck` は 20 枚まで(2026-12-20 に 5 枚から上げた)なので、D2 は MCP でも出る。
 - `outline`(D1)と、デッキの規則の結果(C5)を、`render_deck` の結果のどこに出すかを決める。MCP がデッキの PPTX をビューアーで作るか Worker で作るかで、`DeckEdgeResult` が MCP に返るかが変わるので、MCP のリポジトリで確かめてから決める。
 - Worker の道では、図の検査は MCP が図ごとに `renderSpecEdge` で走らせる。MCP は、その前に `deckAcceptFor`(C6、core が export する)を通す。図の要約と `deckFindings` は core の中(`renderDeckPptxEdgeWith`)で通るので(C5)、MCP は `DeckEdgeResult.findings` を受け取るだけでよい。
 - スキーマの大きさ: C6 の `accept`(`additionalProperties: string` の形)、D22 の `forecastFrom`、D23 の `status`・`statusLabel`、D25 の `polarity`、D15 の `{na: true}`、D32 の `use` で、ツールのスキーマが大きくなる。`render_deck` の定義は図のスキーマを 2 回持つので、`$defs` で共有できるかを確かめ、増える分を測ってから入れる。

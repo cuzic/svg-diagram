@@ -1,4 +1,5 @@
 import {MathTooWideError} from './math.ts';
+import {TooWideError} from './too-wide.ts';
 import {OPT_IN_TEXT_MAX} from './tokens.ts';
 import {analyzeFit} from './fit.ts';
 
@@ -21,7 +22,7 @@ export async function findFillScale(maxHeight: number, limit: number, heightAt: 
       if (await heightAt(mid) <= maxHeight) lo = mid;
       else hi = mid;
     } catch (error) {
-      if (!(error instanceof MathTooWideError)) throw error;
+      if (!(error instanceof MathTooWideError) && !(error instanceof TooWideError)) throw error;
       hi = mid;
     }
   }

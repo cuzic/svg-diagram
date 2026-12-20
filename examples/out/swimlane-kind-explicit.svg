@@ -60,11 +60,11 @@
 
   <path d="M534,250 L534,334 L625,334" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
   <rect x="560" y="324" width="44" height="24" rx="12" fill="#ffffff" stroke="#22201b" stroke-width="2"/>
-  <text x="580" y="341" text-anchor="middle" font-size="14" fill="#22201b">あり</text>
+  <text x="580" y="341.25" text-anchor="middle" font-size="14" fill="#22201b">あり</text>
 
   <path d="M556,229 L612,229 L625,229" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
   <rect x="564" y="216" width="44" height="24" rx="12" fill="#ffffff" stroke="#22201b" stroke-width="2"/>
-  <text x="584" y="233" text-anchor="middle" font-size="14" fill="#22201b">なし</text>
+  <text x="584" y="233.25" text-anchor="middle" font-size="14" fill="#22201b">なし</text>
 
   <path d="M752,334 L843,334 L843,130" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
 

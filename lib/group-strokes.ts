@@ -4,9 +4,9 @@
 // Only bands/group.ts reaches this from a selective bundle (through its strokeEnv hook); the shared emit paths ask the
 // definition, so a bundle without groups pays nothing here.
 import {defOf, walkDefinedBands} from './band-def.ts';
-import {toneEnv} from './tokens.ts';
+import {checkPalettePair, toneEnv} from './tokens.ts';
 import type {ToneEnv, ToneOverrides} from './tokens.ts';
-import type {Band} from './types/index.ts';
+import type {Band, DiagramData} from './types/index.ts';
 
 /** One group({stroke}): the light colour, its dark side, and the band that wrote it (for dimming and source refs). */
 export interface CollectedStroke {light: string; dark?: string; band: Band}
@@ -33,12 +33,13 @@ export function toneEnvWithStrokes(base: ToneEnv, strokes: readonly CollectedStr
   for (const s of strokes) {
     colors.push(s.light);
     if (s.dark !== undefined) {
+      checkPalettePair(base.palette, s.light, 'group({stroke})');
       const prev = pairs[s.light];
       if (prev !== undefined && prev !== s.dark) throw new Error(`group({stroke}): ${s.light} is given two dark colours (${prev} and ${s.dark}); one light colour has one dark colour`);
       if (prev === undefined) { pairs[s.light] = s.dark; colors.push(s.dark); }
     }
   }
-  return {styles: base.styles, pairs, colors, merged: new Map()};
+  return {...base, pairs, colors, merged: new Map()};
 }
 
 /**
@@ -46,6 +47,6 @@ export function toneEnvWithStrokes(base: ToneEnv, strokes: readonly CollectedStr
  * so a diagram that writes none is untouched. The full entries call this directly; the shared emit paths reach it
  * through the group definition's strokeEnv hook instead, so selective bundles without groups pay nothing.
  */
-export function toneEnvWithGroups(tones: ToneOverrides | undefined, bands: readonly Band[]): ToneEnv {
-  return toneEnvWithStrokes(toneEnv(tones), collectGroupStrokes(bands));
+export function toneEnvWithGroups(tones: ToneOverrides | undefined, bands: readonly Band[], palette?: DiagramData['palette']): ToneEnv {
+  return toneEnvWithStrokes(toneEnv(tones, palette), collectGroupStrokes(bands));
 }

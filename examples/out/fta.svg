@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="702" viewBox="0 0 940 702" role="img" aria-labelledby="svg-title">
   <title id="svg-title">サービス停止の故障の木</title>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/fta.ts","sourceSha256":"8b48cea37249f582de50056e1c307ec3291b91eb3c30e3986d2379bff0a1728a"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/fta.ts","sourceSha256":"8b48cea37249f582de50056e1c307ec3291b91eb3c30e3986d2379bff0a1728a","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
@@ -37,11 +37,11 @@
   <path d="M660,528 A12,12 0 1 0 688,528 A12,12 0 1 0 660,528 Z" fill="#ffffff" stroke="#22201b" stroke-width="2"/>
   <path d="M804,528 A12,12 0 1 0 832,528 A12,12 0 1 0 804,528 Z" fill="#ffffff" stroke="#b91c1c" stroke-width="4"/>
   <rect x="284" y="236" width="160" height="22" rx="11" fill="#b91c1c"/>
-  <text x="364" y="252" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">未展開・単独で頂上へ</text>
+  <text x="364" y="252.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">未展開・単独で頂上へ</text>
   <rect x="488" y="392" width="88" height="22" rx="11" fill="#b91c1c"/>
-  <text x="531" y="408" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">単一故障点</text>
+  <text x="531" y="408.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">単一故障点</text>
   <rect x="772" y="548" width="92" height="22" rx="11" fill="#b91c1c"/>
-  <text x="817" y="564" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">単一故障点</text>
+  <text x="817" y="564.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">単一故障点</text>
   <rect x="416" y="20" width="112" height="36" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <rect x="108" y="140" width="104" height="36" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <rect x="60" y="296" width="88" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>

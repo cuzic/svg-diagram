@@ -209,7 +209,7 @@ export function layoutMulti(s: MultiSpec, g: ChartGeom): LaidOutChartPart {
     if (s.xLabel) c.text(s.xLabel, (plotL + plotR) / 2, plotB + 2 * S + 26, 'middle', 'muted', {bold: true});
     cells.forEach((rw, j) => rw.forEach((q, i) => {
       if (q <= 0) return;
-      const x0 = sx(must(bx.edges[i])), x1 = sx(must(bx.edges[i + 1])), y1 = sy(must(by.edges[j])), y0 = sy(must(by.edges[j + 1])), op = r1(0.12 + 0.78 * q / max), ink = inkOnShade(op);
+      const x0 = sx(must(bx.edges[i])), x1 = sx(must(bx.edges[i + 1])), y1 = sy(must(by.edges[j])), y0 = sy(must(by.edges[j + 1])), op = r1(0.12 + 0.78 * q / max), ink = inkOnShade(op, g.shadeColors);
       const host = c.rect(r1(x0), r1(y0), r1(x1 - x0), r1(y1 - y0), {fill: 'accent', op, stroke: 'bg', sw: 1, solid: `the cell ${i + 1},${j + 1}`});
       const t = numText(q);
       if (c.tw(t, true) + 6 <= x1 - x0 && S + 4 <= y1 - y0) c.text(t, (x0 + x1) / 2, c.mid((y0 + y1) / 2), 'middle', ink, {bold: true, host, on: {fill: 'accent', op, ink}});

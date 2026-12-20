@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="592" viewBox="0 0 940 592" role="img" aria-labelledby="svg-title svg-desc">
   <title id="svg-title">在宅ワーカー向けデスクのバリュー・プロポジション</title>
   <desc id="svg-desc">要素: ゲイン・クリエイター（嬉しさを作る）、ゲイン（得たい成果）、製品・サービス、ジョブ（片付けたい用事）、ペイン・リリーバー（悩みを取る）、ペイン（困りごと）、価値提案（バリューマップ）、顧客プロフィール</desc>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/canvas-vpc.ts","sourceSha256":"779e9ec807a1f5baedbbf6a707bcd8d9bd8d23252c1fb2e1d38011baaa88e855"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/canvas-vpc.ts","sourceSha256":"779e9ec807a1f5baedbbf6a707bcd8d9bd8d23252c1fb2e1d38011baaa88e855","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
@@ -45,12 +45,12 @@
   <rect x="20" y="60" width="444" height="56" rx="8" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5"/>
   <text x="40" y="91" font-size="15" font-weight="700" fill="#22201b">価値提案（バリューマップ）</text>
   <rect x="368" y="48" width="88" height="24" rx="12" fill="#6f6659"/>
-  <text x="409" y="65" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">提供する側</text>
+  <text x="409" y="65.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">提供する側</text>
 
   <rect x="476" y="60" width="444" height="56" rx="8" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5"/>
   <text x="496" y="91" font-size="15" font-weight="700" fill="#22201b">顧客プロフィール</text>
   <rect x="836" y="48" width="72" height="24" rx="12" fill="#6f6659"/>
-  <text x="872" y="65" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">求める側</text>
+  <text x="872" y="65.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">求める側</text>
 
   <text x="20" y="566" font-size="14" font-weight="400" fill="#6f6659">出典: 説明用の例</text>
 </svg>

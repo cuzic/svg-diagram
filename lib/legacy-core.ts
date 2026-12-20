@@ -32,7 +32,7 @@ import type {SourceRef} from './source-ref.ts';
 import {statusText, withStatus} from './status.ts';
 import {termFindings} from './term-rules.ts';
 import {placeholderFindings} from './placeholder-rules.ts';
-import {colorOf, paintOf, PALETTE, rolesAt, runColorOf, toneEnv, toneStyle, wcagRatio} from './tokens.ts';
+import {colorOf, isColourTone, paintOf, PALETTE, rolesAt, runColorOf, toneEnv, toneStyle, wcagRatio} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import {collectGroupStrokes, toneEnvWithStrokes} from './group-strokes.ts';
 import type {CollectedStroke} from './group-strokes.ts';
@@ -43,7 +43,10 @@ import type {BoxBand, CaptionBand} from './types/text-bands.ts';
 import type {Finding} from './types/verdicts.ts';
 import {fullWidthUnits} from './verify-caption.ts';
 import {grayToneFindings} from './verify-gray-tones.ts';
+import {tableBadgeColors} from './table-badge.ts';
 import {xmlProblems} from './xml-check.ts';
+/** The tones stat() acts on (ADR 0109 D4): its type, TextTone | solid | solid-danger | c1..c6, and the aliases ok / warn / off (TONE_ALIAS) that colour the value too. */
+const STAT_TONES: ReadonlySet<string> = new Set(['text', 'accent', 'muted', 'danger', 'solid', 'solid-danger', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'ok', 'warn', 'off']);
 
 type DefinedBand = Band & {readonly [DEF]: object};
 
@@ -131,7 +134,7 @@ function textContrast(d: LaidOutDiagram, tones: ToneEnv, out: Finding[]): void {
       const boxTone = b.tone ?? 'plain';
       const bg = b.dim ? PALETTE.bg : resolveBoxStyle(tones, boxTone, d.day).fill;
       for (const run of b.wrappedRuns ?? []) check(b, b.dim ? PALETTE.muted : runColorOf(tones, run.tone, boxTone, d.day), bg, `「${String(run.text).slice(0, 14)}」`);
-      if (!b.dim) for (const run of b.wrappedRuns ?? []) for (const sp of run.spans ?? []) if (sp.tone) check(b, resolveTextColor(tones, sp.tone, d.day), bg, `「${sp.text.slice(0, 14)}」`);
+      if (!b.dim && !isColourTone(boxTone)) for (const run of b.wrappedRuns ?? []) for (const sp of run.spans ?? []) if (sp.tone) check(b, resolveTextColor(tones, sp.tone, d.day), bg, `「${sp.text.slice(0, 14)}」`);
       if (b.tag) check(b, PALETTE.bg, colorOf(toneStyle(tones, b.tagTone === 'danger' || b.tagTone === 'muted' ? b.tagTone : 'accent').ink, d.day), `タグ「${b.tag}」`);
     } else if (b.type === 'caption') {
       for (const run of b.wrappedRuns ?? []) check(b, resolveTextColor(tones, run.tone, d.day), PALETTE.bg, `「${String(run.text).slice(0, 14)}」`);
@@ -139,8 +142,11 @@ function textContrast(d: LaidOutDiagram, tones: ToneEnv, out: Finding[]): void {
     } else if (b.type === 'table') {
       if (b.titleBar) check(b, PALETTE.bg, PALETTE[d.day].accent, 'テーブルの題名帯');
       for (const row of b.rows) for (const c of row.cells) {
-        const bg = row.header || (b.rowHeader && c === row.cells[0]) ? PALETTE[d.day].soft : row.tone ? resolveBoxStyle(tones, row.tone, d.day).fill : PALETTE.bg;
-        if (c.lines.length) check(b, resolveTextColor(tones, c.tone, d.day), bg, `表のセル「${must(c.lines[0]).slice(0, 12)}」`);
+        const heading = row.header || (b.rowHeader && c === row.cells[0]);
+        const bg = heading ? PALETTE[d.day].soft : row.tone ? resolveBoxStyle(tones, row.tone, d.day).fill : PALETTE.bg;
+        if (c.lines.length) check(b, runColorOf(tones, c.tone, heading ? undefined : row.tone, d.day), bg, `表のセル「${must(c.lines[0]).slice(0, 12)}」`);
+        // a badge (ADR 0114): its word on its own fill
+        if (c.badge) { const k = tableBadgeColors(c.badge.tone, d.day, tones); check(b, k.text, k.fill, `表のセルの札「${c.text}」`); }
       }
     }
   }
@@ -155,6 +161,7 @@ function colourOnlyEmphasis(d: LaidOutDiagram, out: Finding[]): void {
   for (const b of boxes) {
     if (b.type !== 'box' && b.type !== 'banner' && b.type !== 'caption') continue;
     if (b.dim) continue;
+    if (isColourTone(b.tone)) continue; // on c1..c6 an em.* colour is drawn in the fill's text colour: no colour emphasis
     for (const run of b.wrappedRuns ?? []) for (const sp of run.spans ?? []) if ((sp.tone === 'danger' || sp.tone === 'accent') && !sp.bold) { words.push(`「${sp.text.slice(0, 14)}」`); parts.add(b); }
   }
   if (words.length) out.push({...fromSources([...parts].map(b => sourceOf(b))), rule: 'a11y-color-only-emphasis', severity: 'warn', message: `色だけで強調した語: ${words.slice(0, 6).join('')}${words.length > 6 ? ` ほか ${words.length - 6} 件` : ''}。em.b() も併用する`});
@@ -174,7 +181,9 @@ function nonTextContrast(d: LaidOutDiagram, tones: ToneEnv, strokes: CollectedSt
     const st = resolveBoxStyle(tones, t, d.day);
     // a tone with no border of its own (solid) is drawn with its fill as the stroke: the fill against the page is what delimits it
     const ts = toneStyle(tones, t), own = typeof d.day === 'string' ? ts.stroke : ts.slideStroke ?? ts.stroke;
-    const r = own == null ? contrastRatio(st.fill, PALETTE.bg) : Math.min(contrastRatio(st.stroke, st.fill), contrastRatio(st.stroke, PALETTE.bg));
+    const edge = own == null ? contrastRatio(st.fill, PALETTE.bg) : Math.min(contrastRatio(st.stroke, st.fill), contrastRatio(st.stroke, PALETTE.bg));
+    // a c1..c6 box (ADR 0109) is also delimited by a fill that stands off the page itself (c4..c6: no outline can be 3:1 against both)
+    const r = isColourTone(t) ? Math.max(edge, contrastRatio(st.fill, PALETTE.bg)) : edge;
     if (r < 3) out.push({...at(parts[0], ...parts.slice(1)), rule: 'a11y-nontext-contrast', severity: 'warn', message: `トーン「${t}」の枠線 ${st.stroke} が、背景に対して ${ratioText(r)}:1（3:1 以上が目安）。タグや文言など、色以外の手がかりを必ず併用する`});
   }
   let firstArrow: {col: string; r: number} | undefined;
@@ -256,7 +265,7 @@ const legacyDiagramFindings: CoreFindings = (diagram, _stage, definitionOf) => {
   ];
   const marks = new Map(bands.flatMap(data => { const m = defOf(data)?.verify?.toneMarks?.(data); return m ? [[data, m] as const] : []; }));
   const strokes = collectGroupStrokes(diagram.bands);
-  const tones = toneEnvWithStrokes(toneEnv(diagram.tones), strokes);
+  const tones = toneEnvWithStrokes(toneEnv(diagram.tones, diagram.palette), strokes);
   const colorFindings = (side: LaidOutDiagram) => {
     const out: Finding[] = [];
     textContrast(side, tones, out);
@@ -276,16 +285,23 @@ const legacyDiagramFindings: CoreFindings = (diagram, _stage, definitionOf) => {
     b.type === 'box' && b.statValue !== undefined && !b.evidence
       ? [{...at(b), rule: 'stat-no-source', severity: diagram.evidenceCheck === 'strict' ? 'warn' as const : 'info' as const, message: `数字 ${b.statValue} に出典がない(stat の source を足す)`}]
       : []);
+  // ADR 0109 D4: a stat tone outside its type changes nothing (it was never checked); say so rather than refuse a figure that drew before
+  const statTones = bands.flatMap(b => 'statTone' in b && typeof b.statTone === 'string' && !STAT_TONES.has(b.statTone)
+    ? [{...at(b), rule: 'stat-tone-unused', severity: 'info' as const, message: `stat の tone "${b.statTone}" は色を変えない(使えるのは text・accent・muted・danger・solid・solid-danger・c1〜c6。色分けなら c1〜c6)`}]
+    : []);
   const length: Finding[] = [];
   headlineLength(diagram, length);
-  return [...colors, ...legendFindings(notation, worded, diagram.legendLabels, dimmedBands(diagram)),
-    ...termFindings(diagram.bands, diagram.terms), ...placeholderFindings(diagram.bands), ...documentFindings(diagram), ...evidence, ...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...length,
+  return [...colors, ...legendFindings(notation, worded, diagram.legendLabels, dimmedBands(diagram), diagram.legend === false ? [] : bands),
+    ...termFindings(diagram.bands, diagram.terms), ...placeholderFindings(diagram.bands), ...documentFindings(diagram), ...evidence, ...statTones, ...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...length,
     ...(diagram.status && diagram.accept?.['draft-status'] ? [draftStatusFinding(diagram.status)] : [])];
 };
 
 function legacyDiagramAcceptHint(rule: string): string | undefined {
-  const documented = /^(?:(?:a11y|toc|fta|isisnot|whywhy|bowtie|layout|edge)-|(?:gray-tone-collision|legend-(?:missing|incomplete)|concentric-label-crossing|stat-no-source|term-(?:variant|avoid)|cjk-line-long|text-(?:placeholder|mid-word-break|narrow-wrap))$)/;
-  return documented.test(rule) ? findingAcceptanceHint(rule) : documentAcceptHint(rule);
+  if (rule === 'gray-tone-collision' || rule === 'legend-missing' || rule === 'legend-incomplete' || rule === 'concentric-label-crossing'
+    || rule === 'stat-no-source' || rule === 'stat-tone-unused' || rule === 'term-variant' || rule === 'term-avoid' || rule === 'text-placeholder'
+    || rule === 'cjk-line-long' || rule === 'text-mid-word-break' || rule === 'text-narrow-wrap' || rule === 'steps-icon-dropped'
+    || /^(?:a11y-|toc-|fta-|isisnot-|whywhy-|bowtie-|layout-|edge-)/.test(rule)) return findingAcceptanceHint(rule);
+  return documentAcceptHint(rule);
 }
 
 function generatedBands(data: Band): DefinedBand[] {

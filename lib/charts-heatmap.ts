@@ -6,6 +6,7 @@ import {LEGEND} from './parts.ts';
 import {niceNear, niceUp} from './qc.ts';
 import {Canvas, checkText, decimalsIn, fail, finiteNum, inkOnShade, numText, putAt, shadeOps} from './charts-base.ts';
 import type {ChartGeom, ChartOpts, LaidOutChartPart} from './charts-base.ts';
+import type {HeatmapShade} from './chart-table-source.ts';
 
 import {must} from './must.ts';
 export interface HeatmapOpts extends ChartOpts {
@@ -103,6 +104,8 @@ export function layoutHeatmap(s: HeatmapSpec, g: ChartGeom): LaidOutChartPart {
   for (const [i, h] of heads.entries()) for (const l of h) if (c.tw(l, true) > cellW - 4) fail('heatmap', `the column label "${s.cols[i]}" is too long for cells ${Math.floor(cellW)}px wide (shorten it, or raise width)`);
   const headH = Math.max(...heads.map(h => h.length), s.corner ? c.wrap(s.corner, rowW - 12, true).length : 1) * lh + 10;
   const ops = shadeOps(s.levels);
+  const shades = ops.map((op): HeatmapShade => [op, inkOnShade(op, g.shadeColors)]);
+  const cellShades = s.values.map(row => row.map(value => value === null ? null : must(shades[heatLevel(value, s)])));
   const bodyT = g.y + headH, gap = 2;
   // the legend: one swatch per shade with the range it stands for; it wraps to a second line when it is long
   const legend: {x: number; y: number; level: number; text: string}[] = [];
@@ -128,14 +131,14 @@ export function layoutHeatmap(s: HeatmapSpec, g: ChartGeom): LaidOutChartPart {
   s.rows.forEach((r, i) => c.withPart(partStep('row', i, r), () => {
     const y = bodyT + i * cellH, cy = y + cellH / 2;
     c.lines(must(rowLs[i]), g.x + 4, c.mid(cy) - (must(rowLs[i]).length - 1) * lh / 2, 'start', 'text', {bold: s.rowHeader});
-    must(s.values[i]).forEach((v, j) => {
+    must(cellShades[i]).forEach((shade, j) => {
       const x = plotL + j * cellW, t = must(must(texts[i])[j]);
-      if (v === null) {
+      if (shade === null) {
         const host = c.rect(r1(x + gap / 2), r1(y + gap / 2), r1(cellW - gap), r1(cellH - gap), {fill: 'none', stroke: 'border', sw: 2, dash: '3,3', solid: `cell ${r} x ${s.cols[j]}`});
         c.text(t, x + cellW / 2, c.mid(cy), 'middle', 'muted', {host});
         return;
       }
-      const op = must(ops[heatLevel(v, s)]), ink = inkOnShade(op);
+      const [op, ink] = shade;
       const host = c.rect(r1(x + gap / 2), r1(y + gap / 2), r1(cellW - gap), r1(cellH - gap), {fill: 'accent', op, solid: `cell ${r} x ${s.cols[j]}`});
       c.text(t, x + cellW / 2, c.mid(cy), 'middle', ink, {bold: true, host, on: {fill: 'accent', op, ink}});
     });
@@ -151,5 +154,5 @@ export function layoutHeatmap(s: HeatmapSpec, g: ChartGeom): LaidOutChartPart {
     });
   });
   void Canvas;
-  return {...c.done(), tableSrc: ['heatmap', s, [g.x, g.y, g.w, S], rowW, cellH, headH, s.corner ? c.wrap(s.corner, rowW - 12, true) : [], heads, rowLs, texts, s.values.map(r => r.map(v => v === null ? null : must(ops[heatLevel(v, s)])))]};
+  return {...c.done(), tableSrc: ['heatmap', s, [g.x, g.y, g.w, S], rowW, cellH, headH, s.corner ? c.wrap(s.corner, rowW - 12, true) : [], heads, rowLs, texts, cellShades]};
 }

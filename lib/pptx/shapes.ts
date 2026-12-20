@@ -4,7 +4,8 @@ import {BOX_PAD_X, BOX_PAD_Y} from '../layout-util.ts';
 import type {LaidOutDiagram} from '../types/index.ts';
 import type {LaidOutBox} from '../types/text-bands.ts';
 import type {FontWeight} from '../types/core.ts';
-import {emu, xfrm, solidFill, roundRectAdj, sp, attr, type Rect, type Fonts} from './xml.ts';
+import {WRAP_SLACK_PX, emu, xfrm, solidFill, roundRectAdj, slackInsets, sp, attr, type Rect, type Fonts} from './xml.ts';
+import {estimatedWidth} from './prims.ts';
 import {paragraphsOf, pitchOf} from './text.ts';
 
 /** What `boxXml` reads of a box: a layout box passes as is, a badge or label is built by `plainBox`. */
@@ -31,8 +32,14 @@ export function boxXml(id: number, name: string, b: TextBox, day: LaidOutDiagram
   const first = b.wrappedRuns[0];
   const topInset = first ? Math.max(0, py + (first.lineYs[0] ?? 0) - pitchOf(first) * 0.8) : py;
   const fill = frame ? frameFill(style, strokePx) : '<a:noFill/><a:ln><a:noFill/></a:ln>';
-  // the text area is wider than the layout's wrap width by 2px on the right (a rounding difference must not push a word to the next line)
-  return sp(id, name, `${xfrm(b)}${geom ?? `<a:prstGeom prst="${frame ? 'roundRect' : 'rect'}"><a:avLst>${frame ? `<a:gd name="adj" fmla="val ${roundRectAdj(b)}"/>` : ''}</a:avLst></a:prstGeom>`}${fill}`, `<a:bodyPr wrap="${b.noWrap ? 'none' : 'square'}" lIns="${emu(px)}" tIns="${emu(topInset)}" rIns="${emu(Math.max(0, px - 2))}" bIns="${emu(py)}" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${paras || '<a:p><a:endParaRPr lang="ja-JP"/></a:p>'}`);
+  // the text area is wider than the layout's wrap width (WRAP_SLACK_PX): PowerPoint wraps a line that comes close to the width
+  // a box whose padding cannot give the slack does not wrap when its widest line (estimated) comes within the slack of the edges
+  // shortcut: an icon's or step badge's indent is not taken off the width; count it if such a box with no padding still wraps again
+  const slack = b.noWrap ? undefined : slackInsets(px, px, align);
+  const widest = Math.max(0, ...b.wrappedRuns.flatMap(r => r.lines.map(text => estimatedWidth({text, size: r.size}))));
+  const noWrap = !slack || (slack.short && b.w - slack.l - slack.r - widest < WRAP_SLACK_PX);
+  const ins = slack && !noWrap ? slack : {l: px, r: Math.max(0, px - 2)};
+  return sp(id, name, `${xfrm(b)}${geom ?? `<a:prstGeom prst="${frame ? 'roundRect' : 'rect'}"><a:avLst>${frame ? `<a:gd name="adj" fmla="val ${roundRectAdj(b)}"/>` : ''}</a:avLst></a:prstGeom>`}${fill}`, `<a:bodyPr wrap="${noWrap ? 'none' : 'square'}" lIns="${emu(ins.l)}" tIns="${emu(topInset)}" rIns="${emu(ins.r)}" bIns="${emu(py)}" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${paras || '<a:p><a:endParaRPr lang="ja-JP"/></a:p>'}`);
 }
 
 /** The frame of a `group` band: an empty rounded rectangle the boxes inside sit on. */

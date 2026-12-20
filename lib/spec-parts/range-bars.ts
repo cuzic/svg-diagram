@@ -1,6 +1,7 @@
 import {AMOUNT, items, list, object, oneOf, text, withoutType} from '../spec-kit.ts';
 import type {Json} from '../spec-kit.ts';
 import {UNIT, uniqueLabels} from './r6-common.ts';
+import {BAR_TONE} from './r1-common.ts';
 import type {PartDef} from '../spec-kit.ts';
 
 export function defineRangeBarsPart<Result>(builder: (rows: never, opts: never) => Result): PartDef<Result> {
@@ -9,7 +10,7 @@ export function defineRangeBarsPart<Result>(builder: (rows: never, opts: never) 
     description: 'Range bars: one bar per label from a low to a high value, such as the price range of each plan, an estimate range or a minimum and maximum. Values are 0 or more. With point estimates or a reference line: forest.',
     schema: object({
       type: {const: 'rangeBars'},
-      items: list(object({label: text('What the bar is.', 30), low: {...AMOUNT, description: 'Where the bar starts.'}, high: {...AMOUNT, description: 'Where it ends, above low.'}, tone: oneOf('accent', 'danger', 'muted')}, ['label', 'low', 'high']), 20, 1),
+      items: list(object({label: text('What the bar is.', 30), low: {...AMOUNT, description: 'Where the bar starts.'}, high: {...AMOUNT, description: 'Where it ends, above low.'}, tone: BAR_TONE}, ['label', 'low', 'high']), 20, 1),
       unit: UNIT,
       dir: {...oneOf('v', 'h'), description: 'h (default): one bar per row. v: side by side.'},
       decimals: {type: 'integer', minimum: 0, maximum: 3, description: 'Decimals of the value labels.'},

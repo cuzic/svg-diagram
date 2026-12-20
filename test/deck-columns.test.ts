@@ -141,6 +141,8 @@ test('ADR 0059: a spec may give its own width (320 to 940); a column figure with
   assert.deepEqual(columnSpec({...f, width: 800}, 572), {spec: {...f, width: 800}, auto: null}, 'the figure\'s own width is kept');
   assert.equal(columnSpec(f, 900).auto, null, 'a column as wide as the document: as it is');
   assert.match(columnFallbackWarning(665, 'mindmap(): the figure does not fit 625px.\ntried: …'), /^does not fit the column's 665px \(mindmap\(\): the figure does not fit 625px\.\); drawn at 940px and shrunk instead/);
+  // the width note of a figure that fills its diagram is left out, so no number is cut in two
+  assert.match(columnFallbackWarning(665, 'mindmap(): the figure does not fit 625px, the width inside the margins (diagram width 665 − margins 40): the narrowest attempt needs diagram width 1234 or more.\ntried: …'), /^does not fit the column's 665px \(mindmap\(\): the figure does not fit 625px\); drawn at 940px/);
 });
 
 test('ADR 0059: a column figure is drawn at its column\'s width (no shrinking past 9pt), and one that does not fit is drawn at 940 with a warning', async () => {

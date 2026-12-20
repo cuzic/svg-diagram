@@ -5,19 +5,19 @@
 // Measuring the text and drawing the PNGs are the shell's (../pptx-deck-edge.ts, ../../pptx-deck.ts).
 import {escapeXml} from '../xml-escape.ts';
 import {must} from '../must.ts';
-import {planDeckLayout, roomMessage, SLIDE_H, SLIDE_W, smallTextWarning, type Block, type FigureFit, type Run, type TextWidth} from '../deck-layout.ts';
+import {planDeckLayout, roomMessage, SLIDE_H, SLIDE_W, smallTextWarning, type Block, type CellPlace, type FigureFit, type GridIn, type Run, type TextWidth, type TrailIn} from '../deck-layout.ts';
 import type {Picture} from './image-band.ts';
 import {imageRids, type Entry, type SlidePlan} from './package.ts';
 import {TEMPLATE} from './template.ts';
-import {attr, emu, sp, type Fonts} from './xml.ts';
+import {WRAP_SLACK_PX, attr, emu, sp, type Fonts} from './xml.ts';
 
 // the layout is shared with the slide SVG of `serve` (ADR 0056 D2); these stay importable from here
 export {deckTexts, figurePartTypes, MAX_FIGURE_SCALE, MIN_FIGURE_TEXT_PX, MIN_TEXT_PT, roomMessage, SLIDE_H, SLIDE_W, smallTextWarning, type TextWidth} from '../deck-layout.ts';
 
 export interface DeckFigure {plan: SlidePlan; /** Its laid-out size, px. */ w: number; h: number}
 /** A column of a slide (ADR 0058): its figure (laid out) or its text. */
-export interface DeckColumnIn {caption?: string; figure?: DeckFigure; text?: string; width?: number}
-export interface DeckSlideIn {title?: string; lead?: string; callouts?: {label?: string; text: string}[]; source?: string; notes?: string; figure?: DeckFigure; columns?: DeckColumnIn[]; columnScale?: 'each' | 'same'; /** ADR 0060; 'width' when not given. */ fit?: FigureFit; /** A cover (ADR 0066): no figure, columns or callouts. */ layout?: 'cover'; event?: string; date?: string; presenter?: string}
+export interface DeckColumnIn {caption?: string; figure?: DeckFigure; text?: string; width?: number; /** ADR 0096 D1: a cell of the slide's areas. */ cell?: CellPlace}
+export interface DeckSlideIn {title?: string; lead?: string; callouts?: {label?: string; text: string}[]; source?: string; notes?: string; figure?: DeckFigure; columns?: DeckColumnIn[]; /** ADR 0096 D1: the columns are the cells of these areas. */ grid?: GridIn; columnScale?: 'each' | 'same'; /** ADR 0060; 'width' when not given. */ fit?: FigureFit; /** A cover (ADR 0066): no figure, columns or callouts. */ layout?: 'cover'; event?: string; date?: string; presenter?: string; /** ADR 0097: the breadcrumb and progress bar. */ trail?: TrailIn; /** ADR 0099: a question slide's answer. */ answer?: string; /** ADR 0111 D6: the page number it shows. */ page?: string}
 export interface PlannedSlide {
   xml: string;
   notes: string;
@@ -26,17 +26,21 @@ export interface PlannedSlide {
   /** How much the figure was scaled, and the size of its smallest text after (pt); null without a figure. */
   scale: number | null;
   minTextPt: number | null;
+  /** ADR 0102: the smallest text itself (the first run at that size). */
+  minText?: string;
   /** The slide's text leaves the figure no room, or (without a figure) the text from the top runs into the text from the bottom. */
   noRoom: boolean;
   /** The source wraps to too many lines (lib/deck-layout.ts SOURCE_MAX_LINES): the error to report, with noRoom. */
   sourceError?: string | null;
+  /** ADR 0096 D1: the 'auto' rows of the slide's areas do not fit (deck-layout's gridError). */
+  gridError?: string;
   /** How many lines the source wraps to. */
   sourceLines?: number;
   name: string;
   /** A cover (ADR 0066): its no-room message is its own. */
   cover?: boolean;
   /** Per column (ADR 0058): how much its figure was scaled and its smallest text after (null for a text column), and whether its content has no room. */
-  columns?: {scale: number | null; minTextPt: number | null; noRoom: boolean}[];
+  columns?: {scale: number | null; minTextPt: number | null; minText?: string; noRoom: boolean}[];
 }
 
 const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
@@ -66,15 +70,34 @@ export function minTextPt(xml: string): number | null {
   return sizes.length ? Math.min(...sizes) : null;
 }
 
+/** The first run of the smallest text size in a slide's XML, with its text (ADR 0102: to say which text is small), or null when it has none. */
+export function minTextRun(xml: string): {pt: number; text: string} | null {
+  let best: {pt: number; text: string} | null = null;
+  for (const m of xml.matchAll(/<a:r><a:rPr\b[^>]*?\bsz="(\d+)"[\s\S]*?<a:t>([^<]*)<\/a:t><\/a:r>/g)) {
+    const pt = Number(m[1]) / 100, text = (m[2] ?? '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+    if (text.trim() && (!best || pt < best.pt)) best = {pt, text};
+  }
+  return best;
+}
+
+/** The id of the slide-number field (any GUID; one for every slide, as PowerPoint writes it). */
+const SLIDENUM_FIELD = '{8C3E0F27-5B1D-4A6E-9F42-3D7A1B6C0E95}';
+
 /** A text block as a PowerPoint text box: exact line spacing of the block's pitch, no autofit. */
 function textShape(id: number, b: Extract<Block, {kind: 'text'}>, fonts: Fonts): string {
   const rpr = (l: Run) => `<a:rPr lang="ja-JP" sz="${Math.round(b.size * 75)}" b="${l.bold ? 1 : 0}" kern="0" dirty="0"><a:solidFill><a:srgbClr val="${l.color}"/></a:solidFill><a:latin typeface="${attr(fonts.sans)}"/><a:ea typeface="${attr(fonts.sans)}"/></a:rPr>`;
-  const body = b.lines.map((runs, i) => (i ? `<a:br>${rpr(must(runs[0]))}</a:br>` : '') + runs.map(r => `<a:r>${rpr(r)}<a:t>${escapeXml(r.text)}</a:t></a:r>`).join('')).join('');
-  const h = b.lines.length * b.pitch + b.inset.y * 2;
-  const spPr = `<a:xfrm><a:off x="${emu(b.x)}" y="${emu(b.y)}"/><a:ext cx="${emu(b.width)}" cy="${emu(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln>`;
+  // the page number (ADR 0111 D6) is a slide-number field, its number drawn as the field's text until PowerPoint updates it
+  const run = (r: Run) => b.field === 'slidenum' ? `<a:fld id="${SLIDENUM_FIELD}" type="slidenum">${rpr(r)}<a:t>${escapeXml(r.text)}</a:t></a:fld>` : `<a:r>${rpr(r)}<a:t>${escapeXml(r.text)}</a:t></a:r>`;
+  const body = b.lines.map((runs, i) => (i ? `<a:br>${rpr(must(runs[0]))}</a:br>` : '') + runs.map(run).join('')).join('');
   // a centred block (a cover, ADR 0066 D6) does not wrap again: a font a little wider than the measured one does not add a line
   const centre = b.align === 'center', noWrap = centre || b.wrap === 'none';
-  const txBody = `<a:bodyPr wrap="${noWrap ? 'none' : 'square'}" lIns="${emu(b.inset.x)}" tIns="${emu(b.inset.y)}" rIns="${emu(b.inset.x)}" bIns="${emu(b.inset.y)}" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr${centre ? ' algn="ctr"' : ''}><a:lnSpc><a:spcPts val="${Math.round(b.pitch * 75)}"/></a:lnSpc></a:pPr>${body}</a:p>`;
+  // a block that wraps is WRAP_SLACK_PX wider than its lines were broken to (PowerPoint wraps a line that comes close to the width): the
+  // box, which has no fill or line, grows on the side the text does not start at, so the text stays where it is
+  const h = b.lines.length * b.pitch + b.inset.y * 2, grow = noWrap ? 0 : WRAP_SLACK_PX, x = b.align === 'right' ? b.x - grow : b.x;
+  const spPr = `<a:xfrm><a:off x="${emu(x)}" y="${emu(b.y)}"/><a:ext cx="${emu(b.width + grow)}" cy="${emu(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln>`;
+  // a right-aligned block (the breadcrumb, ADR 0097 D7) ends at the box's right edge, as on the slide SVG
+  const algn = centre ? ' algn="ctr"' : b.align === 'right' ? ' algn="r"' : '';
+  const txBody = `<a:bodyPr wrap="${noWrap ? 'none' : 'square'}" lIns="${emu(b.inset.x)}" tIns="${emu(b.inset.y)}" rIns="${emu(b.inset.x)}" bIns="${emu(b.inset.y)}" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr${algn}><a:lnSpc><a:spcPts val="${Math.round(b.pitch * 75)}"/></a:lnSpc></a:pPr>${body}</a:p>`;
   return sp(id, b.name, spPr, txBody);
 }
 
@@ -94,7 +117,7 @@ export function planDeckSlide(s: DeckSlideIn, fonts: Fonts, w: TextWidth): Plann
   const id = () => ++next;
   const top = layout.top.map(b => blockShape(id(), b, fonts));
   const bottom = layout.bottom.map(group => group.map(b => blockShape(id(), b, fonts)).join(''));
-  let figureXml = '', scale: number | null = null, small: number | null = null;
+  let figureXml = '', scale: number | null = null, small: number | null = null, smallText: string | undefined;
   if (fig && layout.figure) {
     const {x: x0, y: y0, w: fw, h: fh, k} = layout.figure;
     const inner = must(/<\/p:grpSpPr>([\s\S]*)<\/p:spTree>/.exec(fig.plan.xml))[1] ?? '';
@@ -102,13 +125,15 @@ export function planDeckSlide(s: DeckSlideIn, fonts: Fonts, w: TextWidth): Plann
     const bg = /<p:bg>[\s\S]*?<a:srgbClr val="([0-9A-F]{6})"/.exec(fig.plan.xml)?.[1];
     figureXml = (bg ? rectShape(id(), 'figure background', x0, y0, fw, fh, bg) : '') + placeShapes(inner, k, emu(x0), emu(y0));
     scale = k;
-    small = minTextPt(placeShapes(inner, k, 0, 0));
+    const placed = placeShapes(inner, k, 0, 0);
+    small = minTextPt(placed);
+    smallText = minTextRun(placed)?.text;
   }
   const name = s.title ?? fig?.plan.title ?? '';
   // drawn in this order: the heading and lead, the figure (its dark panel first), then the callouts and source on top
   const tree = top.join('') + figureXml + bottom.reverse().join('');
   const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sld ${NS}><p:cSld${name ? ` name="${attr(name)}"` : ''}><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${tree}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
-  return {xml, notes: s.notes ?? '', pictures: fig && !layout.noRoom ? fig.plan.pictures : [], scale, minTextPt: small, noRoom: layout.noRoom, sourceError: layout.sourceError, sourceLines: layout.sourceLines, name, columns: [], ...(s.layout === 'cover' ? {cover: true} : {})};
+  return {xml, notes: s.notes ?? '', pictures: fig && !layout.noRoom ? fig.plan.pictures : [], scale, minTextPt: small, ...(smallText ? {minText: smallText} : {}), noRoom: layout.noRoom, sourceError: layout.sourceError, sourceLines: layout.sourceLines, name, columns: [], ...(s.layout === 'cover' ? {cover: true} : {})};
 }
 
 const slideXml = (name: string, tree: string): string => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sld ${NS}><p:cSld${name ? ` name="${attr(name)}"` : ''}><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${tree}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
@@ -127,7 +152,7 @@ export function renumberShapes(xml: string, ids: number, pictures: number): stri
 
 /** A slide of columns (ADR 0058): each column's figure placed as the one figure of a slide is, its ids and pictures renumbered after the ones before. */
 function planColumnSlide(s: DeckSlideIn, columns: DeckColumnIn[], fonts: Fonts, w: TextWidth): PlannedSlide {
-  const layout = planDeckLayout(s, undefined, w, columns.map(c => ({caption: c.caption, figure: c.figure ? {w: c.figure.w, h: c.figure.h} : undefined, text: c.text, width: c.width})), s.columnScale, s.fit ?? 'width');
+  const layout = planDeckLayout(s, undefined, w, columns.map(c => ({caption: c.caption, figure: c.figure ? {w: c.figure.w, h: c.figure.h} : undefined, text: c.text, width: c.width, ...(c.cell ? {cell: c.cell} : {})})), s.columnScale, s.fit ?? 'width');
   let next = 1, pictureCount = 0;
   const pictures: Picture[] = [], stats: PlannedSlide['columns'] = [];
   const placed = columns.map((c, j) => {
@@ -140,7 +165,8 @@ function planColumnSlide(s: DeckSlideIn, columns: DeckColumnIn[], fonts: Fonts, 
     const inner = must(/<\/p:grpSpPr>([\s\S]*)<\/p:spTree>/.exec(own))[1] ?? '';
     const {x, y, w: fw, h: fh, k} = place.figure;
     const bg = /<p:bg>[\s\S]*?<a:srgbClr val="([0-9A-F]{6})"/.exec(fig.plan.xml)?.[1];
-    stats.push({scale: k, minTextPt: minTextPt(placeShapes(inner, k, 0, 0)), noRoom: place.noRoom});
+    const placed = placeShapes(inner, k, 0, 0), run = minTextRun(placed)?.text;
+    stats.push({scale: k, minTextPt: minTextPt(placed), ...(run ? {minText: run} : {}), noRoom: place.noRoom});
     return {bg, x, y, fw, fh, shapes: placeShapes(inner, k, emu(x), emu(y))};
   });
   const id = () => ++next;
@@ -150,7 +176,7 @@ function planColumnSlide(s: DeckSlideIn, columns: DeckColumnIn[], fonts: Fonts, 
   const bottom = layout.bottom.map(group => group.map(b => blockShape(id(), b, fonts)).join(''));
   const name = s.title ?? columns.find(c => c.figure)?.figure?.plan.title ?? '';
   const noRoom = layout.noRoom || stats.some(c => c.noRoom);
-  return {xml: slideXml(name, top.join('') + figures.join('') + texts.join('') + bottom.reverse().join('')), notes: s.notes ?? '', pictures: noRoom ? [] : pictures, scale: null, minTextPt: null, noRoom, sourceError: layout.sourceError, sourceLines: layout.sourceLines, name, columns: stats};
+  return {xml: slideXml(name, top.join('') + figures.join('') + texts.join('') + bottom.reverse().join('')), notes: s.notes ?? '', pictures: noRoom ? [] : pictures, scale: null, minTextPt: null, noRoom, sourceError: layout.sourceError, sourceLines: layout.sourceLines, name, columns: stats, ...(layout.gridError ? {gridError: layout.gridError} : {})};
 }
 
 const SLIDE_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide';
@@ -233,9 +259,10 @@ export function deckEntries(slides: readonly PlannedSlide[], pngs: readonly (rea
  * What stops a planned slide (no room), and what it is warned about (small text), each with its place: the slide's figure, or each column's
  * (ADR 0058). `kinds`: what each column holds.
  */
-export function slideIssues(p: PlannedSlide, i: number, hasFigure: boolean, kinds: readonly ('figure' | 'text')[] = [], parts: {figure?: readonly string[]; columns?: readonly (readonly string[])[]} = {}): {errors: {path: string; message: string}[]; warnings: {path: string; message: string}[]} {
+export function slideIssues(p: PlannedSlide, i: number, hasFigure: boolean, kinds: readonly ('figure' | 'text')[] = [], parts: {figure?: readonly string[]; columns?: readonly (readonly string[])[]; /** columnScale 'same' (ADR 0102). */ same?: boolean} = {}): {errors: {path: string; message: string}[]; warnings: {path: string; message: string}[]} {
   const errors: {path: string; message: string}[] = [], warnings: {path: string; message: string}[] = [];
   if (p.sourceError) return {errors: [{path: `slides[${i}].source`, message: p.sourceError}], warnings};
+  if (p.gridError) return {errors: [{path: `slides[${i}].rows`, message: p.gridError}], warnings};
   if (!kinds.length) {
     if (p.noRoom) errors.push({path: `slides[${i}]`, message: roomMessage(hasFigure, p.cover)});
     else { const w = smallTextWarning({...p, parts: parts.figure}); if (w) warnings.push({path: `slides[${i}].figure`, message: w}); }
@@ -246,7 +273,7 @@ export function slideIssues(p: PlannedSlide, i: number, hasFigure: boolean, kind
     if (c.noRoom) errors.push(kinds[j] === 'text'
       ? {path: `${at}.text`, message: 'the text does not fit the column: shorten it, or give the column a larger width'}
       : {path: at, message: 'the heading, lead, callouts and source leave the column\'s figure no room: shorten them, or split the slide'});
-    else { const w = smallTextWarning({...c, sourceLines: p.sourceLines, parts: parts.columns?.[j], column: true}); if (w) warnings.push({path: `${at}.figure`, message: w}); }
+    else { const w = smallTextWarning({...c, sourceLines: p.sourceLines, parts: parts.columns?.[j], column: true, same: parts.same === true}); if (w) warnings.push({path: `${at}.figure`, message: w}); }
   });
   if (p.noRoom && !errors.length) errors.push({path: `slides[${i}]`, message: roomMessage(true)});
   return {errors, warnings};
