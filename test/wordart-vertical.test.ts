@@ -14,7 +14,7 @@ test('columns: a newline starts a column; a limit breaks one, and kinsoku hold',
   const cols = (text: string, limit?: number) => verticalColumns(text, 20, 700, rough, {limit}).map(c => c.cells.map(x => x.token.kind === 'glyph' ? x.token.ch : x.token.kind === 'blank' ? '_' : (x.token as {text: string}).text).join(''));
   assert.deepEqual(cols('あい\nうえ'), ['あい', 'うえ']);
   assert.deepEqual(cols('あいうえお', 60), ['あいう', 'えお']);
-  assert.deepEqual(cols('あいう、えお', 60), ['あいう、', 'えお'], 'a comma does not start a column');
+  assert.deepEqual(cols('あいう、えお', 60), ['あい', 'う、え', 'お'], 'a comma does not start a column: it takes the cell before it along (ADR 0120 D2)');
   assert.deepEqual(cols('あい「うえお」', 60), ['あい', '「うえ', 'お」'], 'an opening bracket never ends a column; a closing one never starts it');
   assert.throws(() => verticalColumns('ABCDEFGHIJ', 20, 700, rough, {limit: 40}), /raise limit/);
 });
@@ -38,10 +38,10 @@ test('limits hold: an opening bracket does not leave an empty column, spacing co
   // a long vowel that may not start a column takes the cell before it along, and a run of them is not one ever-growing column
   assert.ok(lens('あーーーーーーーーーー', 60).every(n => n <= 60.5), `${lens('あーーーーーーーーーー', 60)}`);
   assert.ok(lens('あ……………………', 60).every(n => n <= 60.5));
-  // a comma hangs below the column (one cell), the second one does not
+  // a comma does not hang below the column: the cell before it goes along (ADR 0120 D2); within a run of marks one hangs, no more
   const hang = verticalColumns('あいう、え', 20, 700, rough, {limit: 60});
-  assert.deepEqual(hang.map(c => c.cells.length), [4, 1]);
-  assert.ok(Math.round(hang[0]!.len) === 80, 'the comma hangs past the limit');
+  assert.deepEqual(hang.map(c => c.cells.length), [2, 3]);
+  assert.ok(hang.every(c => c.len <= 60.5), 'nothing runs past the limit');
   assert.ok(verticalColumns('あいう、、え', 20, 700, rough, {limit: 60}).every(c => c.len <= 80.5));
 });
 
@@ -52,7 +52,7 @@ test('kinsoku hold in the corners: no column starts with a closing mark or ends 
   assert.deepEqual(cols('あいう。」'), ['あい', 'う。」']);
   assert.deepEqual(cols('あい」」」'), ['あい', '」」」'], 'a run of marks takes two cells along, the rest stays together');
   assert.deepEqual(cols('「「「「あ'), ['「「「', '「あ'], 'brackets only: nothing to carry them with');
-  assert.deepEqual(cols('あいうー'), ['あいうー'], 'a long vowel hangs');
+  assert.deepEqual(cols('あいうー'), ['あい', 'うー'], 'a long vowel takes the cell before it along');
   assert.deepEqual(cols('あいうえーー'), ['あいう', 'えーー']);
   assert.deepEqual(cols('éあ'), ['éあ'], 'a letter with its accent is one cell');
 });

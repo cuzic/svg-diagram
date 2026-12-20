@@ -188,12 +188,11 @@ test('D3: a row holds the shape and its title: the row grows by the title on bot
 });
 
 // ---- D6 wording
-test('D6: a title that runs out of its cell is reported as "swimlane:", with the columns as the way out; a cols: auto figure keeps its "bpmn:" words', async () => {
+test('D6: a word wider than its cell is broken in it (ADR 0120 D1: no longer "runs outside its cell"); a cols: auto figure keeps its "bpmn:" words', async () => {
   const six: SwimlaneStep[] = [1, 2, 3, 4, 5, 6].map((i): SwimlaneStep => ({id: `a${i}`, lane: 'cust', title: `A${i}`, col: i}));
   const tight = fig([...six, {id: 'g', lane: 'shop', kind: 'xor', title: 'x'.repeat(60), col: 6}], {}, {theme: 'blue', width: 700});
   const {verdict} = await checkDiagram(tight);
-  const msg = verdict.problems.find(m => m.startsWith('swimlane:'));
-  assert.match(msg ?? '', /^swimlane: the text "x+" runs outside its cell \(widen the columns: narrow colGap or labelW, use fewer columns or fit: 'shrink'; or shorten the title\)$/);
+  assert.deepEqual(verdict.problems, []);
   const {verdict: auto} = await checkDiagram(diagram({theme: 'blue'}).add(swimlane(LANES, [{id: 'g', lane: 'cust', kind: 'xor', title: 'x'.repeat(60)}, {id: 'h', lane: 'cust', title: 'H'}], {cols: 'auto', flows: [{from: 'g', to: 'h'}]})));
   assert.ok(auto.problems.every(p => !p.startsWith('swimlane:')), 'an auto figure never says swimlane:');
 });

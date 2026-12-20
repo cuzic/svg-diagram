@@ -79,6 +79,7 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
   let cur: A[] = [];
   let starts: number[] = []; // where in `cur` each unit begins
   let curWidth = 0;
+  let mustBreak = false; // white space that did not fit: the next unit starts a new line (through the kinsoku below, not by itself)
   let hardBreakBeforeLast = false; // the last line starts after an explicit \n: its length is the author's
   let lastLineStart = 0; // index in `atoms` of the first atom of the line being built (the orphan fix needs what stood just before it)
   // phrase mode: atom i continues atom i-1 when both sit in one katakana / kanji run (until such a unit is wider than a line: then it breaks per character)
@@ -86,12 +87,12 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
 
   for (let i = 0; i < atoms.length; i++) {
     const atom = must(atoms[i]);
-    if (atom.text === '\n') { lines.push(cur); cur = []; starts = []; curWidth = 0; hardBreakBeforeLast = true; continue; } // explicit line break
+    if (atom.text === '\n') { lines.push(cur); cur = []; starts = []; curWidth = 0; mustBreak = false; hardBreakBeforeLast = true; continue; } // explicit line break
     if (isWhitespace(atom.text)) {
       if (cur.length === 0) continue; // don't start a line with whitespace
       const w = atomWidth(atom);
-      if (curWidth + w <= maxWidth) { starts.push(cur.length); cur.push(atom); curWidth += w; }
-      else { lines.push(cur); cur = []; starts = []; curWidth = 0; }
+      if (!mustBreak && curWidth + w <= maxWidth) { starts.push(cur.length); cur.push(atom); curWidth += w; }
+      else mustBreak = true;
       continue;
     }
 
@@ -109,8 +110,13 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
     }
     const start = i;
     i = j;
-    if (startsLine.has(atom) && cur.length) { lines.push(cur); cur = []; starts = []; curWidth = 0; hardBreakBeforeLast = false; } // a broken overlong word starts its own line
-    if (cur.length === 0 || curWidth + w <= maxWidth) {
+    if (startsLine.has(atom) && cur.length) { // a broken overlong word starts its own line (with any opening brackets before it)
+      const m = bracketsOut();
+      lines.push(cur); cur = m.carry; starts = m.at; curWidth = widthOfAll(cur); hardBreakBeforeLast = false; mustBreak = false;
+    }
+    const broken = mustBreak;
+    mustBreak = false;
+    if (cur.length === 0 || (!broken && curWidth + w <= maxWidth)) {
       if (cur.length === 0) lastLineStart = start;
       starts.push(cur.length);
       cur.push(...unit);
@@ -125,6 +131,8 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
         i = i - unit.length + cut; // the next iteration starts at the run's first character
         runGlue[i + 1] = false;
         unit = unit.slice(0, cut);
+        const uw = widthOfAll(unit);
+        if (!broken && curWidth + uw <= maxWidth) { starts.push(cur.length); cur.push(...unit); curWidth += uw; continue; } // the mark alone fits
       }
       moved = pushOut();
       if (!moved) { starts.push(cur.length); cur.push(...unit); curWidth += widthOfAll(unit); continue; } // a line of one character: the mark hangs on it
@@ -143,7 +151,13 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
     while (starts.length && isWhitespace(must(cur[must(starts.at(-1))]).text)) cur.length = must(starts.pop());
     let b = starts.length - 1;
     while (b > 0 && CANNOT_START_LINE.has(must(cur[must(starts[b])]).text)) b--;
-    while (b > 0 && CANNOT_END_LINE.has(must(cur[must(starts[b - 1])]).text)) b--;
+    // opening brackets before it go too, over any white space between (not the line's first unit: the line would be empty)
+    for (let c = b; c > 1;) {
+      const t = must(cur[must(starts[c - 1])]).text;
+      if (isWhitespace(t)) c--;
+      else if (CANNOT_END_LINE.has(t)) b = c = c - 1;
+      else break;
+    }
     if (b > 0) {
       const from = must(starts[b]);
       return {carry: cur.splice(from), at: starts.splice(b).map(s => s - from)};
@@ -163,6 +177,7 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
   }
   /** Opening brackets at the end of the line go to the next line with what follows them. */
   function bracketsOut(): {carry: A[]; at: number[]} {
+    while (starts.length > 1 && isWhitespace(must(cur[must(starts.at(-1))]).text)) cur.length = must(starts.pop());
     let b = starts.length;
     while (b > 1 && CANNOT_END_LINE.has(must(cur[must(starts[b - 1])]).text)) b--;
     const from = starts[b];

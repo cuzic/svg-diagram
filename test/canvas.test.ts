@@ -261,9 +261,14 @@ test('too narrow: a region below 96px, or a gap that leaves no room, throws and 
   await assert.doesNotReject(narrow(600, canvas('bmc', {partners: ['地元の契約農家']})));
 });
 
-test('a word longer than its region (no place to break) throws with the word and the region, instead of running out of the box', async () => {
-  await assert.rejects(laid(canvas('bmc', {partners: ['Supercalifragilisticexpialidociousxxxxxxxxxxxxxxxxx']})), /"Supercalifragilisticexpialidocious\w*" in region "主要パートナー" is wider than the region/);
-  await assert.rejects(laid(canvas('bmc', {value: 'https://example.com/very/long/path/without/spaces/at/all/whatsoever'})), /in region "提供価値" is wider than the region/);
+test('a word longer than its region is broken in it (after a symbol, else between letters: ADR 0120 D1), instead of running out of the box', async () => {
+  for (const content of [{partners: ['Supercalifragilisticexpialidociousxxxxxxxxxxxxxxxxx']}, {value: 'https://example.com/very/long/path/without/spaces/at/all/whatsoever'}]) {
+    const d = diagram({theme: 'blue', title: 't'});
+    d.add(canvas('bmc', content));
+    const r = await renderDiagram(d, {name: 'long-word', budget: 'measure'});
+    assert.deepEqual(r.verdict.problems, []);
+    assert.deepEqual(geometryChecks(r.svg)!.containerOverflow, [], JSON.stringify(content));
+  }
   // the same text with spaces wraps; CJK always wraps
   await assert.doesNotReject(laid(canvas('bmc', {partners: ['Super cali fragilistic expiali docious'], segments: ['あ'.repeat(60)]})));
 });
@@ -349,7 +354,7 @@ test('slide medium: text keeps the slide minimum size', async () => {
 
 // ---- a seeded sweep ----------------------------------------------------------------------------------------------------------------
 
-test('a seeded sweep over text lengths, item counts, widths and templates: no text runs out of a box or meets another, no pill sits on a neighbour; a word too long for its region is refused by name', async () => {
+test('a seeded sweep over text lengths, item counts, widths and templates: no text runs out of a box or meets another, no pill sits on a neighbour; a word too long for its region is broken in it (ADR 0120 D1)', async () => {
   let seed = 20261012;
   const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
   const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)]!;
@@ -381,5 +386,5 @@ test('a seeded sweep over text lengths, item counts, widths and templates: no te
     for (const b of boxes) assert.ok(b.x + b.w <= r.laidOut.width + 0.5, `${name} #${i}`);
     for (const b of boxes) if (b.tagBox) for (const o of boxes) if (o !== b) assert.ok(!overlap(b.tagBox, o), `${name} #${i}: the pill of ${b.title} sits on ${o.title}`);
   }
-  assert.ok(drawn >= 30 && refused >= 1, `drawn ${drawn}, refused ${refused}`);
+  assert.ok(drawn === 40 && refused === 0, `drawn ${drawn}, refused ${refused}`);
 });

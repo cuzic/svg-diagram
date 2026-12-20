@@ -159,7 +159,8 @@ test('two speakers in one row panel: short lines sit side by side when the earli
 
 test('two speakers in one row panel: a two-line reply at 18 has no findings (the lines wrap to half the panel)', () => {
   for (const order of ['ab', 'ba'] as const) {
-    const l = lay(exchange('そうなんだ、いつから？', 'ええ、昨日決まったの。', order), {fontSize: 18});
+    // (lines that fit without a hanging mark: since ADR 0120 D2 a 、 or 。 past the line takes the character before it along)
+    const l = lay(exchange('そうか、いつから？', 'ええ、昨日なの。', order), {fontSize: 18});
     assert.deepEqual(l.findings, [], order);
     assert.ok(l.bubbles.slice(0, 2).every(b => b.lines.length === 2));
   }
