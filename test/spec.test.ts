@@ -307,7 +307,7 @@ test('saying which tree it is turns on the checks for that tree', async () => {
 });
 
 test('every example of the catalog is valid and draws without a problem', async () => {
-  for (const {type, example} of partCatalog()) {
+  for (const {type, example} of partCatalog().flatMap(p => [p.example, ...(p.examples ?? [])].map(example => ({type: p.type, example})))) {
     assert.deepEqual(validateSpec(spec(example)), [], type);
     const r = await renderSpec(spec(example));
     assert.deepEqual(r.problems, [], type);
