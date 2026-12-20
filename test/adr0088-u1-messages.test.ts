@@ -137,6 +137,18 @@ test('a backward line across a group title keeps the loop guidance, mirrored', a
   assert.ok(!hit.includes('routes it around the title'), hit);
 });
 
+test('a slanted line whose bounding rect alone reaches a group title is not reported against the title', async () => {
+  // The figure the two tests above used before: the line runs from (920, 29) to (36, 93) and passes ~28px below the
+  // "Left group title" (y 36-57 at x 36-146); only its bounding rect took the title in. It does run through b.
+  const d = diagram({theme: 'blue'}).add(
+    row([group([row([box({id: 'c'})])], {title: 'Left group title'}), box({id: 'b'}), box({id: 'a'})], {gap: 48}),
+    connect('a:right@0.1', 'c:left@0.9'),
+  );
+  const {verdict} = await checkDiagram(d);
+  assert.ok(!verdict.problems.some(p => p.includes('group title')), verdict.problems.join('\n'));
+  assert.ok(verdict.problems.some(p => p.includes('path overlaps "b"')), verdict.problems.join('\n'));
+});
+
 test('a line from a group id across a group title keeps the loop guidance (no end cell to face with)', async () => {
   const d = diagram({theme: 'blue'}).add(
     row([group([box({id: 'c', title: 'C'})], {id: 'g', title: 'Left group title'}), box({id: 'b', title: 'B'}), box({id: 'a', title: 'A'})], {gap: 48}),
