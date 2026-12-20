@@ -190,3 +190,10 @@ test('D2: six body slides or more, six in ten of one form; a cover, a figureless
   assert.deepEqual(said([...same(4), other, other]), ['deck-same-form slides'], 'four in six is six in ten or more');
   assert.equal(deckFindings({slides: [...same(5), other]} as DeckSpec, {'deck-same-form': '地域ごとに同じ形で比べる'}).find(f => f.rule === 'deck-same-form')?.accepted, '地域ごとに同じ形で比べる');
 });
+
+test('review round 1 of the D2/D3/D7 PR: a "here" map is not the title\'s count; D7 reads ず, 〜合い, nested brackets and a word that starts with は / が', () => {
+  const deck = {sections: ['3つの課題', '打ち手', 'まとめ', '付録'].map((title, k) => ({id: `s${k}`, title, short: title})), slides: [{layout: 'here', section: 's0'}, {title: 'x', section: 's1'}]};
+  const got = deckFindings(prepareDeck(deck as unknown as DeckSpec), {}, deck as unknown as DeckSpec).map(f => `${f.rule} ${f.path}`);
+  assert.ok(!got.some(r => r.startsWith('deck-title-count-mismatch')), got.join('\n'));
+  assert.deepEqual(['在庫が減らず', '結果の意味合い', '売上は伸びた（ただし関東（東京）のみ）', 'がん患者数の年次 2025', 'はじめての購入者数 2025'].map(isConclusionTitle), [true, false, true, false, false]);
+});
