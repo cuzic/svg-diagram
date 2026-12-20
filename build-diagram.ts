@@ -291,7 +291,7 @@ if (written.length && !NO_LINT) { // lint-svg.ts renders every file in a single 
   const lintScript = fileURLToPath(new URL(`./lint-svg.${EXT}`, import.meta.url));
   const r = spawnSync(process.execPath, [lintScript, ...written, ...(LINT_STRICT ? ['--strict'] : []), ...(config._file ? ['--config', config._file] : [])], {encoding: 'utf8'});
   if (r.status !== 0) {
-    const onlyAdvisory = /^✗ --strict: 指摘/m.test(r.stdout || '');
+    const onlyAdvisory = /^✗ --strict: \d+ advisory finding/m.test(r.stdout || '');
     console.error(`✗ lint-svg.ts${LINT_STRICT ? ' --strict' : ''} が通らない${onlyAdvisory ? '（advisory の指摘で失敗。--fail-on error なら通る）' : ''}:\n${(r.stdout || '') + (r.stderr || '')}`);
     failed = true;
   } else if (!LINT_STRICT && /advisory/i.test(r.stdout || '') && !/\b0 advisory/.test(r.stdout || '')) {

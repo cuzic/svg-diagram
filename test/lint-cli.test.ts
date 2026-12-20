@@ -56,12 +56,12 @@ test('the advisory checks are reported but only fail the run with --strict', {sk
   assert.match(loose.stdout, /✓ 0 error\(s\) \(1 advisory finding/);
   const strict = run(dir, ['--strict', covered]);
   assert.equal(strict.status, 1, out(strict));
-  assert.match(strict.stdout, /✗ --strict: 指摘 1 件（誤りは 0 件/, 'the summary agrees with the failing exit code');
+  assert.match(strict.stdout, /✗ --strict: 1 advisory finding\(s\), 0 error\(s\) \(--strict fails on advisories too\) — see above/, 'the summary agrees with the failing exit code');
   // an error and an advisory: the summary counts the error, and does not say only advisories failed (build's header keys off that line)
   const both = run(dir, ['--strict', write(dir, 'both.svg', svg('<text x="100" y="60" font-size="20">covered text</text><rect x="110" y="40" width="40" height="30" fill="#f00"/><text x="20" y="150" font-size="16" fill="#ffffff">faint</text>'))]);
   assert.equal(both.status, 1, out(both));
   assert.match(both.stdout, /✗ 1 error\(s\) \+ \d+ advisory finding/);
-  assert.doesNotMatch(both.stdout, /✗ --strict: 指摘/);
+  assert.doesNotMatch(both.stdout, /✗ --strict: \d+ advisory/);
   const boxed = write(dir, 'boxed.svg', svg('<rect x="20" y="20" width="200" height="100" fill="#fff" stroke="#000"/><text x="10" y="70" font-size="16">spills out</text>'));
   assert.match(run(dir, [boxed]).stdout, /Text spilling out of its enclosing box[\s\S]*?"spills out" overflows container by [\d.]+px/);
   fs.rmSync(dir, {recursive: true});

@@ -29,7 +29,7 @@ export default function define() {
     const strict = build();
     assert.equal(strict.status, 1, strict.stdout + strict.stderr);
     assert.match(strict.stderr, /✗ lint-svg\.ts --strict が通らない（advisory の指摘で失敗/, 'the header says only advisories failed');
-    assert.match(strict.stderr, /✗ --strict: 指摘 \d+ 件（誤りは 0 件/, 'the summary agrees with the exit code');
+    assert.match(strict.stderr, /✗ --strict: \d+ advisory finding\(s\), 0 error\(s\)/, 'the summary agrees with the exit code');
     assert.doesNotMatch(strict.stderr, /✓ 0 error/);
     const lenient = build('--fail-on', 'error');
     assert.equal(lenient.status, 0, lenient.stdout + lenient.stderr);
