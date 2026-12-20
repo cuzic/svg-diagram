@@ -341,6 +341,7 @@ const EXPECTED_SCOPE = {
   'text-narrow-wrap': 'band',
   'slide-canvas-overflow': 'diagram',
   'deck-fill-width': 'diagram',
+  'ref-in-figure': 'diagram',
   'aspect-tall': 'diagram',
   'doc-width': 'diagram',
   'flowchart-decision-edges': 'band',
