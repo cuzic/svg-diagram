@@ -62,7 +62,7 @@ export function specSchemaFor({parts, autoLegend}: PartOptions): JsonSchema {
 }
 
 export function partCatalog({parts}: PartOptions) {
-  return [...registry(parts).values()].map(({type, description, schema, example}) => ({type, description, schema, example}));
+  return [...registry(parts).values()].map(({type, description, schema, example, examples}) => ({type, description, schema, example, ...(examples ? {examples} : {})}));
 }
 
 type RenderOptions = Parameters<typeof renderBands>[1];
