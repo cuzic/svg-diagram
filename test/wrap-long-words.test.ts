@@ -71,3 +71,9 @@ test('review round 3: a two-character word does not send a mark on alone; a drop
   assert.deepEqual(wrap('あ ）', 20), ['あ）'], 'a hanging mark takes no space before it');
   assert.deepEqual(wrapAtoms(splitAtoms('データベース）'), {maxWidth: 60, atomWidth: w10, mode: 'phrase', breakLong: false}), ['データベース）']);
 });
+
+test('D2 in phrase: a mark takes the whole bunsetsu before it when that fits, not its last hiragana', () => {
+  assert.deepEqual(wrap('悪用が確認されていて、外部に公開している？', 100), ['悪用が', '確認されていて、外部', 'に公開している？']);
+  assert.deepEqual(wrap('Claude が変更した部分を見て、確かめる', 90), ['Claude が', '変更した部分を', '見て、確かめる']);
+  assert.deepEqual(wrap('確認されていて、', 50), ['確認されて', 'いて、'], 'the bunsetsu does not fit a line: the hiragana before the mark go, as before');
+});

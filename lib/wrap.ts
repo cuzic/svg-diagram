@@ -135,7 +135,7 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
         const uw = widthOfAll(unit);
         if (!broken && curWidth + uw <= maxWidth) { starts.push(cur.length); cur.push(...unit); curWidth += uw; continue; } // the mark alone fits
       }
-      moved = pushOut();
+      moved = pushOut(widthOfAll(unit));
       if (moved && broken && dropped && moved.carry.length && widthOfAll(moved.carry) + atomWidth(dropped) + widthOfAll(unit) <= maxWidth) { moved.at.push(moved.carry.length); moved.carry.push(dropped); }
       if (!moved) { while (starts.length > 1 && isWhitespace(must(cur[must(starts.at(-1))]).text)) curWidth -= atomWidth(must(cur[must(starts.at(-1))])), cur.length = must(starts.pop()); starts.push(cur.length); cur.push(...unit); curWidth += widthOfAll(unit); continue; } // a line of one character: the mark hangs on it
     } else moved = bracketsOut();
@@ -149,9 +149,18 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
 
   /** The units at the end of the line that go to the next line with a mark that may not start one: the unit before the mark (and any
    *  marks and opening brackets before that); when the line is that unit alone, its last piece (after a symbol, else its last character). Null: nothing can go. */
-  function pushOut(): {carry: A[]; at: number[]} | null {
+  function pushOut(incoming: number): {carry: A[]; at: number[]} | null {
     let b = starts.length - 1;
     while (b > 0 && (CANNOT_START_LINE.has(must(cur[must(starts[b])]).text) || isWhitespace(must(cur[must(starts[b])]).text))) b--; // (not a line that starts with white space)
+    // in 'phrase' a hiragana is a unit of its own: the mark takes the whole bunsetsu before it (a kanji / katakana run and the hiragana
+    // after it, as 'bunsetsu' groups them) when that and the mark fit a line and something stays: 「確認されていて、」, not 「確認されてい／て、」
+    if (mode === 'phrase' && b > 0) {
+      const glued = runGlueOf(cur, 'bunsetsu');
+      let c = b;
+      while (c > 0 && glued[must(starts[c])]) c--;
+      const kept = cur.slice(0, must(starts[c]));
+      if (c < b && c > 0 && !CANNOT_START_LINE.has(must(cur[must(starts[c])]).text) && !kept.every(a => CANNOT_END_LINE.has(a.text) || isWhitespace(a.text)) && widthOfAll(cur.slice(must(starts[c]))) + incoming <= maxWidth) b = c;
+    }
     // opening brackets before it go too, over any white space between (not the line's first unit: the line would be empty)
     for (let c = b; c > 1;) {
       const t = must(cur[must(starts[c - 1])]).text;
