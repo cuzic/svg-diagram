@@ -135,7 +135,7 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
         const uw = widthOfAll(unit);
         if (!broken && curWidth + uw <= maxWidth) { starts.push(cur.length); cur.push(...unit); curWidth += uw; continue; } // the mark alone fits
       }
-      let incoming = widthOfAll(unit); // the mark and the marks right after it (「、」」) come onto the carried line too
+      let incoming = widthOfAll(unit); // the mark and the marks right after it (「、」」) come onto the carried line too (only those atoms: a span-glued piece after them is not counted)
       for (let k = i + 1; k < atoms.length && CANNOT_START_LINE.has(must(atoms[k]).text); k++) incoming += atomWidth(must(atoms[k]));
       moved = pushOut(incoming);
       if (moved && broken && dropped && moved.carry.length && widthOfAll(moved.carry) + atomWidth(dropped) + widthOfAll(unit) <= maxWidth) { moved.at.push(moved.carry.length); moved.carry.push(dropped); }
@@ -177,7 +177,7 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
         const solid = cur.slice(0, must(starts[c])).filter(a => !CANNOT_END_LINE.has(a.text) && !isWhitespace(a.text));
         // (not at an ASCII bracket either, which the kinsoku sets leave out: no line that starts with ')' or ends with '(')
         const head = must(cur[must(starts[c])]).text, tail = solid.at(-1)?.text ?? '';
-        if (c > 0 && graphemes(solid.map(a => a.text).join('')).filter(g => /[\p{L}\p{N}]/u.test(g)).length >= 2 && /^[\p{L}\p{N}\p{Ps}\p{Pi}]/u.test(head) && !/[\p{Ps}\p{Pi}]$/u.test(tail)
+        if (c > 0 && graphemes(solid.map(a => a.text).join('')).filter(g => /[\p{L}\p{N}]/u.test(g)).length >= 2 && /^[\p{L}\p{N}\p{Ps}\p{Pi}]/u.test(head) && !/[\p{Ps}\p{Pi}"']$/u.test(tail)
           && widthOfAll(cur.slice(must(starts[c]))) + incoming <= maxWidth) b = c;
       }
     }

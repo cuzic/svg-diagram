@@ -94,3 +94,7 @@ test('D2 in phrase: the bunsetsu is not carried across an ASCII bracket, nor whe
     assert.ok(!(got[0] && /^[』」]+$/.test(got[0])), `${t}: ${JSON.stringify(got)}`);
   }
 });
+
+test('D2 in phrase: no line ends with an ASCII quote because of the carry', () => {
+  assert.deepEqual(wrap('これは"確認されて、"です', 90), ['これは"確認され', 'て、"です']);
+});
