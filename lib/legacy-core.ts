@@ -332,7 +332,7 @@ export async function prepareLegacyDiagramWithCore(d: DiagramData, options: Lega
   const prepared = await prepareBands(bands, {
     ...options, diagramData: d, generatedBands, theme: d.day, width: canvas ? undefined : d.fitWidth ? 'fit' : d.width, maxWidth: d.maxWidth,
     slide, fill: d.fill && slide !== undefined, fitter: services.fitter, minEffectiveFont: d.minEffectiveFont,
-    pad: d.pad, gap: d.gap, legend: d.legend, spotlight: d.spotlight, spotlighter: services.spotlighter, legendLabels: d.legendLabels, accept: d.accept, canvas, appearance: d.appearance,
+    pad: {x: d.padX, y: d.padY}, gap: d.gap, legend: d.legend, spotlight: d.spotlight, spotlighter: services.spotlighter, legendLabels: d.legendLabels, accept: d.accept, canvas, appearance: d.appearance,
     transparent: d.transparent, tocCheck: d.tocCheck, rcaCheck: d.rcaCheck, layoutCheck: d.layoutCheck,
     diagramFindings: legacyDiagramFindings, diagramAcceptHint: legacyDiagramAcceptHint,
     addAutoLegend(diagram) {

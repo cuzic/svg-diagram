@@ -53,6 +53,7 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
   if (opts.tocCheck !== undefined && opts.tocCheck !== 'info' && opts.tocCheck !== 'strict') throw new Error(`diagram({tocCheck}) must be 'info' or 'strict' (got ${JSON.stringify(opts.tocCheck)})`);
   if (opts.rcaCheck !== undefined && opts.rcaCheck !== 'info' && opts.rcaCheck !== 'strict') throw new Error(`diagram({rcaCheck}) must be 'info' or 'strict' (got ${JSON.stringify(opts.rcaCheck)})`);
   if (opts.evidenceCheck !== undefined && opts.evidenceCheck !== 'info' && opts.evidenceCheck !== 'strict') throw new Error(`diagram({evidenceCheck}) must be 'info' or 'strict' (got ${JSON.stringify(opts.evidenceCheck)})`);
+  if (opts.pad !== undefined && !(typeof opts.pad === 'number' || (typeof opts.pad === 'object' && opts.pad !== null && !Array.isArray(opts.pad) && Object.keys(opts.pad).every(k => k === 'x' || k === 'y')))) throw new Error(`diagram({pad}) must be a number (all four sides) or {x, y} (x: left and right, y: top and bottom), e.g. pad: {x: 0} (got ${JSON.stringify(opts.pad)})`);
   if (opts.maxWidth !== undefined && !(typeof opts.maxWidth === 'number' && Number.isFinite(opts.maxWidth) && opts.maxWidth > 0)) throw new Error(`diagram({maxWidth}) must be a positive number (got ${JSON.stringify(opts.maxWidth)})`);
   if (opts.legend !== undefined && opts.legend !== 'auto' && opts.legend !== false) throw new Error(`diagram({legend}) must be 'auto' or false (got ${JSON.stringify(opts.legend)})`);
   if (opts.canvas !== undefined && (opts.slide || opts.fill)) throw new Error('diagram({canvas}) is a whole slide drawn 1:1; it cannot be combined with `slide` / `fill` (those fit a figure into a measured slot of a Slidev slide)');
@@ -82,7 +83,8 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
     ...(opts.width !== undefined || opts.canvas !== undefined || opts.fill || opts.slide ? {widthSet: true as const} : {}), // ADR 0106 D1
     ...(opts.maxWidth === undefined ? {} : {maxWidth: opts.maxWidth}), // the doc-width threshold (not the layout width), the project's maxWidth is used only when this is left out
     canvas,
-    pad: opts.pad ?? 20,
+    padX: typeof opts.pad === 'object' ? opts.pad.x ?? 20 : opts.pad ?? 20,
+    padY: typeof opts.pad === 'object' ? opts.pad.y ?? 20 : opts.pad ?? 20,
     gap: opts.gap ?? 16,
     maxDisplayHeight: opts.maxDisplayHeight, // slide room for the <img> (see fit.ts)
     minEffectiveFont: opts.minEffectiveFont,

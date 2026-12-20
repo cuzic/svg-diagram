@@ -16,6 +16,7 @@ import type {fitLineScale} from './layout-cause-fit.ts';
 // consume vertical space; they're resolved in a final pass once every named
 // anchor (any box/child with an explicit `id`) has a known rect.
 
+import {contentBox} from './layout-fit-width.ts';
 import {atBand, sourceOf} from './source-ref.ts';
 import {markPlacedSource} from './layout-ctx.ts';
 import type {BandLayoutHandler, LayoutCtx, Placed} from './layout-ctx.ts';
@@ -34,7 +35,7 @@ import type {areasPrelayout} from './layout-areas-gaps.ts';
 import type {DiagramData, Roles, WidthOf, Rect, WrapMode} from './types/core.ts';
 import type {LaidOutDiagram, LaidOutBand, Band} from './types/index.ts';
 import type {CaptionBand, BoxBand, BannerBand, BoxChrome} from './types/text-bands.ts';
-import {toneEnv} from './tokens.ts';
+import {PAD_FLOOR, toneEnv} from './tokens.ts';
 
 
 type LayoutResult = Omit<LaidOutDiagram, 'inventory'>;
@@ -78,7 +79,7 @@ function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, wid
   const tones = toneEnv(d.tones, d.palette), keepWords = d.keepWords === true;
   const space = d.density === 'compact' ? 0.75 : 1; // Compact density closes the layered figures' gaps by a quarter.
   const {resolve, hasChildrenHandler, childrenOf, scopesOf} = services;
-  const contentWidth = d.width - 2 * d.pad;
+  const contentWidth = d.width - 2 * d.padX;
 
   // A labelled straight connector between two side-by-side children (right side -> left side) needs room in the gap
   // between them: a label wider than the gap lands on both boxes, or straddles the groups' frame lines. The row's gap grows to fit it.
@@ -134,7 +135,7 @@ function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, wid
     if (scope) addScoped(scopes, scope, id);
   };
   const ctx: LayoutCtx = {
-    d, roles, widthOf, tones, wrap, keepWords, space, lines, routing, y: d.pad, laidOut, anchors, nodeBottoms, areaIds, connects, deferred, scopes,
+    d, roles, widthOf, tones, wrap, keepWords, space, lines, routing, y: d.padY, laidOut, anchors, nodeBottoms, areaIds, connects, deferred, scopes,
     setBox, claimed, register, placeBoxLike,
     originOf: (band, y) => services.offGrid?.(band) ? y : snapGrid(y),
     gapForLabels: (band, width) => gaps?.gapForLabels(band, width) ?? band.gap,
@@ -152,14 +153,18 @@ function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, wid
       });
     },
   };
-  ctx.stack(d.bands, d.pad, contentWidth);
+  ctx.stack(d.bands, d.padX, contentWidth);
   // the framed groups, for connect({via}) (ADR 0069 D2): their final rectangles (a row / areas() has stretched them by now)
   const frames = laidOut.flatMap(b => b.type === 'group' && b.frame !== false ? [{x: b.x, y: b.y, w: b.w, h: b.h, id: b.id}] : []);
   for (const band of deferred) atBand(band, () => {
     connects.push(services.resolveConnect(band, anchors, areaIds, widthOf, roles, nodeBottoms, scopes, frames));
   });
 
-  const contentHeight = Math.round(ctx.y - d.gap + d.pad);
+  // the bands stack at their unrounded heights, but a box is drawn down to the next grid line: the figure reaches at least that far plus the
+  // floor, so a small pad does not cut the last frame line (ADR 0121 D1). Plus the floor, not padY: with a margin above the floor the stacked
+  // height already holds the line, and a figure that does not write pad keeps its height (a band not drawn on the grid would grow by up to 3px).
+  const box = contentBox(laidOut);
+  const contentHeight = Math.max(Math.round(ctx.y - d.gap + d.padY), box ? Math.ceil((box.y + box.h) / 4) * 4 + PAD_FLOOR : 0);
   // canvas: at least its height, unless fit: 'content' (then as tall as the content; an overflow is still drawn and warned)
   const canvasHeight = d.canvas && d.canvas.fit !== 'content' ? Math.max(contentHeight, d.canvas.height) : contentHeight;
 

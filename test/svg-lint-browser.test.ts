@@ -43,6 +43,13 @@ const MANUAL: [string, string][] = [
   ['low contrast', wrap('<rect x="10" y="10" width="200" height="60" fill="#dddddd"/><text x="20" y="45" font-size="20" fill="#e0e0e0">faint on grey</text><text x="20" y="120" font-size="20" fill="#000">fine</text>')],
   ['translucent background', wrap('<rect x="0" y="0" width="400" height="200" fill="#000000" fill-opacity="0.5"/><text x="20" y="45" font-size="20" fill="#666666">mid grey</text>')],
   ['overflow', wrap('<rect x="300" y="150" width="200" height="100" fill="#cccccc"/><text x="20" y="45" font-size="20">in</text>')],
+  // ADR 0121 D1: the left and top edges, and a nested <svg> (a chat avatar's face) read in its viewBox and cut to its viewport
+  ['overflow past the left and top', wrap('<rect x="-20" y="-10" width="100" height="100" fill="#cccccc"/>')],
+  ['a face cut to its viewport', wrap('<svg x="0" y="50" width="40" height="40" viewBox="-36 -36 72 72"><circle cx="0" cy="0" r="80" fill="#cc3333"/></svg>')],
+  ['a face drawn past its viewport', wrap('<svg x="0" y="50" width="40" height="40" viewBox="-36 -36 72 72" overflow="hidden" style="overflow: visible"><circle cx="0" cy="0" r="80" fill="#cc3333"/></svg>')],
+  ['a clipping <svg> in a visible one', wrap('<svg x="0" y="0" width="400" height="200" overflow="visible"><svg x="0" y="50" width="40" height="40" viewBox="-36 -36 72 72"><circle cx="0" cy="0" r="80" fill="#cc3333"/></svg></svg>')],
+  ['texts in a <svg> the author hid', wrap('<svg x="0" y="0" width="200" height="100" style="display:none"><text x="10" y="40" font-size="20">Overlapping</text><text x="12" y="42" font-size="20">Overlapping</text></svg><text x="20" y="150" font-size="20">in</text>')],
+  ['a nested <svg> in a clipping one', wrap('<svg x="300" y="100" width="100" height="100" viewBox="0 0 50 50"><svg x="40" y="40" width="20" height="20" viewBox="0 0 10 10" overflow="visible"><rect x="0" y="0" width="10" height="10" fill="#cc3333"/></svg></svg>')],
   ['text over text', wrap('<text x="20" y="45" font-size="20">Overlapping</text><text x="24" y="50" font-size="20">Overlapping</text><text x="20" y="150" font-size="20">apart</text>')],
   ['text out of its box', wrap('<rect x="20" y="20" width="200" height="120" fill="#ffffff" stroke="#000"/><text x="25" y="45" font-size="18">too long for the box at all</text><rect x="240" y="20" width="140" height="120" fill="#fff" stroke="#000"/><text x="310" y="45" font-size="16" text-anchor="middle">fits</text>')],
   ['descender', wrap('<rect x="20" y="60" width="360" height="46" fill="#fff" stroke="#000"/><text x="30" y="100" font-size="32">Typography</text>')],

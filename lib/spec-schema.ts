@@ -18,6 +18,10 @@ export function schemaForParts(parts: readonly PartDef[], autoLegend = true): Js
     appearance: {...oneOf('light', 'dark', 'auto'), description: "'auto' follows the color scheme."},
     density: oneOf('normal', 'compact'),
     width: {type: 'integer', minimum: SPEC_WIDTH.min, maximum: SPEC_WIDTH.max, description: `Layout width in px (${SPEC_WIDTH.min} to ${SPEC_WIDTH.max}, default ${SPEC_WIDTH.max}): narrower widths (e.g. a slide column) wrap box and table text instead of shrinking the figure later. Text sizes stay the same.`},
+    pad: object({
+      x: {type: 'integer', minimum: 0, maximum: 40, description: 'The margin left and right of the figure in px (default 20). 0 lines the figure up with the text beside it (a frame line keeps 4px).'},
+      y: {type: 'integer', minimum: 0, maximum: 40, description: 'The margin above and below the figure in px (default 20). Keep it for a box with a tag, which runs above the box.'},
+    }, [], 'The margins around the figure. On a canvas they grow with minText, like the text.'),
     legend: autoLegend ? {enum: ['auto', false], description: "'auto' lists the notation used; false shows no legend."} : {enum: [false], description: 'No automatic legend.'},
     canvas: object({
       width: {type: 'integer', minimum: CANVAS_LIMITS.width[0], maximum: CANVAS_LIMITS.width[1], description: `The width of the canvas in px (default ${SLIDE_CANVAS.width}).`},

@@ -70,7 +70,7 @@ export function partCatalog({parts}: PartOptions) {
 
 type RenderOptions = Parameters<typeof renderBands>[1];
 type FindingOptions = Pick<RenderOptions, 'diagramFindings' | 'diagramAcceptHint'>;
-type SpecDocument = Pick<RenderOptions, 'theme' | 'width' | 'appearance' | 'density' | 'desc' | 'showTitle' | 'sourceLine' | 'canvas'>
+type SpecDocument = Pick<RenderOptions, 'theme' | 'width' | 'appearance' | 'density' | 'desc' | 'showTitle' | 'sourceLine' | 'canvas' | 'pad'>
   & {title: string; lang?: 'en' | 'ja'; legend?: 'auto' | false; parts: Json[]; accept?: RenderOptions['accept']};
 
 function assemble(written: unknown, options: PartOptions) {
@@ -141,8 +141,8 @@ function prepareSpec(input: unknown, options: PrepareOptions) {
   const {doc, bands, issues} = assemble(input, options);
   if (issues.length) throw new SpecError(issues);
   const connectors = options.parts.find(part => part.connectors)?.connectors;
-  const {title, theme, width, appearance, density, showTitle, sourceLine, canvas, lang, desc, accept} = doc;
-  return {doc, bands, drawOptions: {captions: options.captions, title, theme, width, appearance, density, showTitle,
+  const {title, theme, width, appearance, density, showTitle, sourceLine, canvas, lang, desc, accept, pad} = doc;
+  return {doc, bands, drawOptions: {captions: options.captions, title, theme, width, appearance, density, showTitle, pad,
     sourceLine, canvas, accept, legend: doc.legend, desc: desc ?? (lang === 'en' ? title : undefined), connectors}};
 }
 

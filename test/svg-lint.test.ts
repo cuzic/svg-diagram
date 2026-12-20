@@ -126,9 +126,9 @@ test('overflow: 2px past is tolerated, 3px is not; one side alone gives the othe
   assert.deepEqual(check('<rect x="100" y="150" width="50" height="53" fill="#ccc"/>').overflow, {dx: -250, dy: 3});
 });
 
-test('overflow: a stroke is not counted; a shape past the left or top edge is not an overflow', () => {
+test('overflow: a stroke is not counted; a shape past the left or top edge is an overflow (ADR 0121 D1), named by side', () => {
   assert.equal(check('<rect x="0" y="0" width="400" height="200" fill="none" stroke="#000" stroke-width="20"/>').overflow, null);
-  assert.equal(check('<rect x="-50" y="-50" width="100" height="100" fill="#ccc"/>').overflow, null);
+  assert.deepEqual(check('<rect x="-50" y="-50" width="100" height="100" fill="#ccc"/>').overflow, {dx: -350, dy: -150, left: 50, top: 50});
 });
 
 test('overflow: a text counts, and so does a transformed shape', {skip}, () => {
