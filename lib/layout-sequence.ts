@@ -29,8 +29,10 @@ export function sequenceTexts(band: SequenceBand, roles: Roles): TextRequest[] {
   return out;
 }
 
-export function layoutSequence(band: SequenceBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, mode: WrapMode): LaidOutSequence {
+export function layoutSequence(band: SequenceBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, mode: WrapMode, geom = 1): LaidOutSequence {
   const p = prepareSequence(band);
+  // `geom`: a canvas's font scale (1 off a canvas); the icon grows with the label under it
+  const icon = Math.round(SEQ_ICON * geom), iconH = Math.round(SEQ_ICON_H * geom);
   const n = p.actors.length;
   const colW = w / n;
   const aw = Math.min(200, colW - 16);
@@ -49,13 +51,13 @@ export function layoutSequence(band: SequenceBand, x: number, y: number, w: numb
   });
   // every head is as tall as the tallest; when any head has an icon, each head's stack (icon, then label) sits in the middle of the room
   const anyIcon = p.actors.some(a => a.icon), textH = Math.max(...heads.map(h => h.lines.length)) * lineH(roles.title);
-  const headH = textH + (anyIcon ? SEQ_ICON_H : 0) + 2 * SEQ.headPadY;
+  const headH = textH + (anyIcon ? iconH : 0) + 2 * SEQ.headPadY;
   heads.forEach((h, i) => {
     const a = must(p.actors[i]);
     h.y = y; h.h = headH;
-    const top = SEQ.headPadY + (anyIcon ? Math.round((headH - 2 * SEQ.headPadY - h.lines.length * lineH(roles.title) - (a.icon ? SEQ_ICON_H : 0)) / 2) : 0);
-    h.textDy = top + (a.icon ? SEQ_ICON_H : 0);
-    if (a.icon) h.icon = {name: a.icon, glyph: must(a.iconGlyph), x: h.cx - SEQ_ICON / 2, y: y + top, size: SEQ_ICON, ...(a.iconTone ? {tone: a.iconTone} : {})};
+    const top = SEQ.headPadY + (anyIcon ? Math.round((headH - 2 * SEQ.headPadY - h.lines.length * lineH(roles.title) - (a.icon ? iconH : 0)) / 2) : 0);
+    h.textDy = top + (a.icon ? iconH : 0);
+    if (a.icon) h.icon = {name: a.icon, glyph: must(a.iconGlyph), x: h.cx - icon / 2, y: y + top, size: icon, ...(a.iconTone ? {tone: a.iconTone} : {})};
   });
 
   let cursor = y + headH;
@@ -107,7 +109,7 @@ export function layoutSequence(band: SequenceBand, x: number, y: number, w: numb
     }
   }
   const bottom = cursor + 4;
-  return {type: 'sequence', id: band.id, reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until}), x, y, w, h: bottom - y, heads, steps, lifeTop: y + headH, lifeBottom: bottom};
+  return {type: 'sequence', id: band.id, reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until}), x, y, w, h: bottom - y, heads, steps, lifeTop: y + headH, lifeBottom: bottom, titleSize: roles.title, size: roles.note};
 }
 
 /** An approval chip moved inwards to lie 4px inside the canvas [x, x + w] (ADR 0096 D4); one wider than the canvas is an error. */

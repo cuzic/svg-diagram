@@ -29,9 +29,22 @@ type BandTextSizes = (band: LaidOutBand) => Iterable<number>;
 export function minTextSize(d: {laidOut?: LaidOutDiagram['laidOut']; connects?: LaidOutDiagram['connects']; roles?: LaidOutDiagram['roles']}, textSizes: BandTextSizes): number {
   let minSize = Infinity;
   for (const band of d.laidOut ?? []) for (const size of textSizes(band)) minSize = Math.min(minSize, size);
-  if (!Number.isFinite(minSize)) minSize = 14;
+  // no band reports its sizes (e.g. pyramid, people): they draw with the roles, so assume the smallest
+  if (!Number.isFinite(minSize)) minSize = d.roles ? Math.min(...Object.values(d.roles)) : 14;
   if ((d.connects ?? []).some(c => c.label)) minSize = Math.min(minSize, d.roles?.connectLabel ?? 14);
   return minSize;
+}
+
+/** What draws text smaller than `below`: each band's type (and id) with its smallest size, and the connector labels. For slide-min-text. */
+export function smallTextSources(d: {laidOut?: LaidOutDiagram['laidOut']; connects?: LaidOutDiagram['connects']; roles?: LaidOutDiagram['roles']}, textSizes: BandTextSizes, below: number): string[] {
+  const out: string[] = [];
+  for (const band of d.laidOut ?? []) {
+    const min = Math.min(...textSizes(band));
+    if (min < below) out.push(`${band.type}${'id' in band && band.id ? `「${band.id}」` : ''} の ${min}px`);
+  }
+  const label = d.roles?.connectLabel ?? 14;
+  if (label < below && (d.connects ?? []).some(c => c.label)) out.push(`connect のラベルの ${label}px`);
+  return out;
 }
 
 function fitTextMetrics(d: LaidOutDiagram, textSizes: BandTextSizes) {
