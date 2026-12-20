@@ -95,6 +95,7 @@ export function ruleLocationFixtures(): Case[] {
   ], {terms: {'責任者': ['担当者']}});
   add(['text-stock-phrase'], [box({title: '画期的な仕組み'}), box({title: '画期的な方法'})]);
   add(['accept-unknown-rule'], [box({title: '受付'})], {accept: {'no-such-rule': '書き間違い'} as never});
+  add(['ref-in-figure'], [box({title: '参照 {ref:two}'})]);
   add(['canvas-region-empty'], [canvas('swot', {strengths: ['a'], weaknesses: ['b']}, {requireAll: true})]);
   add(['cjk-line-long', 'box-size-ignored', 'stat-no-source', 'stat-tone-unused', 'draft-status', 'doc-width'], [
     caption('見出し'.repeat(16), {role: 'title'}), row([box({title: 'A', size: 24}), box({title: 'B'}), stat(10, '件', {tone: 'new' as never})]), stat(10, '件'),
