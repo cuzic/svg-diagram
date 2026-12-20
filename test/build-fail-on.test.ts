@@ -28,10 +28,13 @@ export default function define() {
     const build = (...args: string[]) => spawnSync('bash', [BIN, 'build', 'f.ts', '--out', 'f.svg', ...args], {cwd: dir, encoding: 'utf8'});
     const strict = build();
     assert.equal(strict.status, 1, strict.stdout + strict.stderr);
-    assert.match(strict.stderr, /0 error\(s\)/, 'only advisories');
+    assert.match(strict.stderr, /✗ lint-svg\.ts --strict が通らない（誤りは 0 件、advisory の指摘で失敗/, 'the header says only advisories failed');
+    assert.match(strict.stderr, /✗ --strict: 指摘 \d+ 件（誤りは 0 件/, 'the summary agrees with the exit code');
+    assert.doesNotMatch(strict.stderr, /✓ 0 error/);
     const lenient = build('--fail-on', 'error');
     assert.equal(lenient.status, 0, lenient.stdout + lenient.stderr);
     assert.match(lenient.stderr, /advisory/);
+    assert.doesNotMatch(lenient.stderr + lenient.stdout, /^✗/m, 'a passing build prints no ✗');
     assert.equal(build('--fail-on', 'warn').status, 2);
   } finally {
     fs.rmSync(dir, {recursive: true, force: true});

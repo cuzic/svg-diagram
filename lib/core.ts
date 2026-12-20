@@ -318,7 +318,14 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     const widthOf: WidthOf = (text, size, weight, font) =>
       must(measured.get(keyOf(text, size, weight, font))?.w, `renderBands: width was not measured for "${text}"`);
     const spacing = canvas || slide ? {pad: Math.round(pad * scale), gap: Math.round(gap * scale)} : {pad, gap};
-    return () => layout({...data, ...spacing}, roles, widthOf, opts.maxHeight);
+    return () => {
+      try { return layout({...data, ...spacing}, roles, widthOf, opts.maxHeight); } catch (e) {
+        // a figure that does not fit (lib/fit-width.ts): say its width again as the diagram's less the margins
+        const failure = (e as {failure?: (frame: {width: number; margins: number}) => string}).failure;
+        if (failure) (e as Error).message = failure({width: data.width, margins: 2 * spacing.pad});
+        throw e;
+      }
+    };
   }
   const fontScale = fill && slide && fitter
     ? await fitter.fontScale(slide.maxHeight, largestFillText, async s => {

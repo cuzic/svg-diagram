@@ -72,16 +72,24 @@ export function fitWidth<R extends FitResult>(w: number, attempts: readonly FitA
  *     not tried: dir 'right' (dir is explicit; write dir: 'auto' to let it change)
  *     fix: dir: 'auto', or widen the figure (diagram({width: 1100}))
  */
-export function fitFailure(who: string, w: number, tried: readonly Tried[], fix: string, notTried: readonly string[] = [], heightBudget?: number, split?: string): string {
+export function fitFailure(who: string, w: number, tried: readonly Tried[], fix: string, notTried: readonly string[] = [], heightBudget?: number, split?: string, frame?: Frame): string {
   // a figure that fits the width but is too tall is a height failure: say so (ADR 0019 D2)
   const tooTall = heightBudget !== undefined && tried.some(t => t.fitsWidth ?? t.w <= w + 0.5);
-  const lines = [tooTall ? `${who}: the figure does not fit ${Math.round(w)}px wide by ${Math.round(heightBudget)}px tall (every attempt that fits the width is too tall).` : `${who}: the figure does not fit ${Math.round(w)}px.`];
+  const m = marginsOf(w, frame), least = Math.min(...tried.map(t => t.w));
+  // the band fills the diagram: name the width it was given as what is left of the diagram's, and the diagram width the narrowest attempt needs
+  const inside = m === undefined || !tried.length ? '' : `, the width inside the margins (diagram width ${must(frame).width} − margins ${m}): the narrowest attempt needs diagram width ${Math.ceil(least + m)} or more`;
+  const lines = [tooTall ? `${who}: the figure does not fit ${Math.round(w)}px wide by ${Math.round(heightBudget)}px tall (every attempt that fits the width is too tall).` : `${who}: the figure does not fit ${Math.round(w)}px${inside}.`];
   if (tried.length) lines.push(`  tried: ${tried.map(t => `${t.label} ${t.w}px wide, ${t.h}px tall`).join('; ')}`);
   if (notTried.length) lines.push(`  not tried: ${notTried.join('; ')}`);
   lines.push(`  fix: ${fix}`);
   if (split) lines.push(`  split: ${split}`);
   return lines.join('\n');
 }
+
+/** The diagram a band was laid out in (its width and both margins), told to a failure by the code that set the band's width. */
+export interface Frame {width: number; margins: number}
+/** The diagram's margins when the band was given the whole width inside them (a band in a column or a group is not: undefined). */
+const marginsOf = (w: number, frame?: Frame): number | undefined => frame && Math.abs(frame.width - frame.margins - w) < 0.5 ? frame.margins : undefined;
 
 /** A width to suggest in a fix: the narrowest tried figure, rounded up to the next 20px and plus the margins the caller gives. */
 export function widerThan(tried: readonly Tried[], margins = 0): number {
@@ -164,18 +172,20 @@ const FOLD_SHARES = [1, 0.85, 0.7, 0.55];
  */
 export function fitLayout<D extends string, R extends FitResult>(plan: LayoutPlan<D, R>): {result: R; applied: FitApplied[]} {
   const got = planFit(plan);
-  if (!got.ok) throw new Error(got.failure());
+  if (!got.ok) throw noFitError(got.failure);
   return {result: got.result, applied: got.applied};
 }
 
 /** What `planFit` found: the layout that fits, or why none does (the message is made when asked for: a search that drops the figure never builds it). */
-export type FitOutcome<R> = {ok: true; result: R; applied: FitApplied[]} | {ok: false; failure: () => string};
+export type FitOutcome<R> = {ok: true; result: R; applied: FitApplied[]} | {ok: false; failure: (frame?: Frame) => string};
 
 /** A figure that fits none of the ways ADR 0010 D1 allows, as the layout of a band returns it to a search that sets it aside (`failure` says what was tried, as `fitLayout` throws it). Told from a layout by `noFit`. */
-export type NoFit = {readonly noFit: true; readonly failure: () => string};
+export type NoFit = {readonly noFit: true; readonly failure: (frame?: Frame) => string};
 export const isNoFit = <T extends object>(r: T | NoFit): r is NoFit => 'noFit' in r;
 /** The layout, or the error `fitLayout` would have thrown: where no search is left to set the figure aside. */
-export const fitOrThrow = <T extends object>(r: T | NoFit): T => { if (isNoFit(r)) throw new Error(r.failure()); return r; };
+export const fitOrThrow = <T extends object>(r: T | NoFit): T => { if (isNoFit(r)) throw noFitError(r.failure); return r; };
+/** The error keeps its `failure`, so the code that knows the diagram's width can say it again with the margins (lib/core.ts). */
+const noFitError = (failure: (frame?: Frame) => string): Error => Object.assign(new Error(failure()), {failure});
 
 /** `fitLayout` without the throw: a figure that fits none of the ways is an answer, not an error (a search that tries several figures sets it aside). */
 export function planFit<D extends string, R extends FitResult>(plan: LayoutPlan<D, R>): FitOutcome<R> {
@@ -230,7 +240,7 @@ export function planFit<D extends string, R extends FitResult>(plan: LayoutPlan<
     if (got.ok) return {ok: true, result: got.result, applied: withWidths(got.applied, [...allTried, ...got.tried], allTried.length + got.index)};
     allTried.push(...got.tried); allResults.push(...got.results);
   }
-  return {ok: false, failure: () => {
+  return {ok: false, failure: (frame?: Frame) => {
     const fitted = {ok: false as const, tried: allTried, results: allResults};
     const notTried: string[] = [];
     if (plan.explicitDir) notTried.push(`${alt !== undefined ? `dir '${alt}'${narrow ? ' and ' : ''}` : ''}${narrow ? 'narrower nodes' : ''} (dir is explicit; write dir: 'auto' to let ${alt !== undefined || narrow ? 'them' : 'it'} change)`);
@@ -239,7 +249,7 @@ export function planFit<D extends string, R extends FitResult>(plan: LayoutPlan<
     if (plan.foldable && plan.fold === false) notTried.push('folding a layer into rows (fold is written: false)');
     notTried.push(...(plan.notTried ?? []));
     const tooTall = plan.heightBudget !== undefined && fitted.tried.some(t => t.fitsWidth ?? t.w <= plan.w + 0.5);
-    const wider = widerThan(fitted.tried, 40);
+    const wider = widerThan(fitted.tried, marginsOf(plan.w, frame) ?? 40);
     const fix = tooTall ? 'split the figure in two (fewer entities or fewer layers), or give the canvas more height' : plan.explicitDir ? `dir: 'auto', ${canFold && plan.fold === undefined ? 'or fold: true (a layer wider than the figure is cut into rows, the direction stays), ' : ''}or widen the figure (diagram({width: ${wider}}))` : plan.fix ?? (wider > 1400 ? 'split the figure in two (fewer entities on one level)' : `widen the figure (diagram({width: ${wider}}))`);
     // where to split (ADR 0019 D3): a height failure by the first attempt that fits the width, a width failure by the narrowest one that did not fold
     let split: string | undefined;
@@ -255,6 +265,6 @@ export function planFit<D extends string, R extends FitResult>(plan: LayoutPlan<
         if (narrowest) split = splitWidest(must(lays[narrowest.i]).lay);
       }
     }
-    return fitFailure(plan.who, plan.w, fitted.tried, plan.tagsHint && !tooTall ? `${fix}, or shorten / drop the tags` : fix, notTried, plan.heightBudget, split);
+    return fitFailure(plan.who, plan.w, fitted.tried, plan.tagsHint && !tooTall ? `${fix}, or shorten / drop the tags` : fix, notTried, plan.heightBudget, split, frame);
   }};
 }

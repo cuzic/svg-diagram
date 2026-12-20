@@ -56,6 +56,7 @@ test('the advisory checks are reported but only fail the run with --strict', {sk
   assert.match(loose.stdout, /✓ 0 error\(s\) \(1 advisory finding/);
   const strict = run(dir, ['--strict', covered]);
   assert.equal(strict.status, 1, out(strict));
+  assert.match(strict.stdout, /✗ --strict: 指摘 1 件（誤りは 0 件/, 'the summary agrees with the failing exit code');
   const boxed = write(dir, 'boxed.svg', svg('<rect x="20" y="20" width="200" height="100" fill="#fff" stroke="#000"/><text x="10" y="70" font-size="16">spills out</text>'));
   assert.match(run(dir, [boxed]).stdout, /Text spilling out of its enclosing box[\s\S]*?"spills out" overflows container by [\d.]+px/);
   fs.rmSync(dir, {recursive: true});

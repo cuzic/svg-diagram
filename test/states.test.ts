@@ -258,3 +258,18 @@ for (const dir of ['right', 'down'] as const) {
     assert.throws(() => make({returns: 'x'}), /returns must be/);
   });
 }
+
+test('a state diagram too wide for its diagram names the width inside the margins and the diagram width that fits', async () => {
+  const long = (n: string) => ({id: n, label: `とても長い名前の状態その${n}番目です`});
+  const three = (width: number) => diagram({theme: 'blue', title: 't', width}).add(stateDiagram([long('一'), long('二'), long('三')], [{from: '一', to: '二'}, {from: '二', to: '三'}], {dir: 'right', maxNodeW: 260}));
+  let need = 0;
+  await assert.rejects(() => checkDiagram(three(600)), (e: Error) => {
+    const m = /does not fit 560px, the width inside the margins \(diagram width 600 − margins 40\): the narrowest attempt needs diagram width (\d+) or more\./.exec(e.message);
+    assert.ok(m, e.message);
+    need = Number(m[1]);
+    assert.match(e.message, new RegExp(`diagram\\(\\{width: ${Math.ceil(need / 20) * 20}\\}\\)`), 'the fix rounds the same width up');
+    return true;
+  });
+  await checkDiagram(three(need)); // the width it names fits
+  await assert.rejects(() => checkDiagram(three(need - 1)), /does not fit/);
+});
