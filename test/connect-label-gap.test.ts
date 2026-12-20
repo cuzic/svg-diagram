@@ -7,6 +7,7 @@ import path from 'node:path';
 import {LABEL_COVER_MAX, LABEL_VISIBLE_MIN, ceil4, connectRoom, hidesArrow, labelCover, labelRoom, roomFor} from '../lib/connect-rules.ts';
 import {connectLabelWidth, labelRects} from '../lib/layout-connect.ts';
 import type {LaidOutConnect} from '../lib/types/containers.ts';
+import type {LaidOutBox} from '../lib/types/text-bands.ts';
 
 test.after(() => closeMeasurer());
 
@@ -218,6 +219,18 @@ test('a node (icon above its text) is joined at its centred icon: @0.3 on a node
     const d = diagram({theme: 'blue', gap}).add(box({id: 'a', title: '上', icon: 'database', iconAt: 'top'}), box({id: 'b', title: '下'}), connect(`a:bottom@${at}`, `b:top@${at}`, {label}));
     const {verdict} = await checkDiagram(d);
     assert.deepEqual([...verdict.problems, ...verdict.warnings].filter(m => /own end|covers-arrow/.test(m)), [], `gap ${gap} @${at} ${label}`);
+  }
+});
+
+test('a framed box with its icon on top is joined at its frame: a labelled line from a:bottom ends on b\'s top edge and draws clean', async () => {
+  const framed = (id: string) => box({id, title: id, body: '本文の説明', icon: 'user', iconAt: 'top'});
+  for (const label of ['とても長いラベルの例です', '確認']) {
+    const d = diagram({theme: 'blue'}).add(framed('a'), framed('b'), connect('a:bottom', 'b:top', {label, labelAt: 0.3}));
+    const c = await assertClean(d, `"${label}" @0.3`);
+    const {laidOut} = await checkDiagram(d);
+    const boxAt = (id: string) => laidOut.laidOut.find((x): x is LaidOutBox => x.type === 'box' && x.id === id)!, a = boxAt('a'), b = boxAt('b');
+    assert.equal(c.from.y, a.y + a.h, 'starts on a\'s bottom edge');
+    assert.equal(c.to.y, b.y, 'ends on b\'s top edge, not at its icon inside');
   }
 });
 
