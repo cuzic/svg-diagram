@@ -25,7 +25,11 @@ function uniquePreview(input: string, png: Buffer): string {
 }
 
 // the grey of `#rrggbb` with the weights of grayscaleSvg, so --gray paints the page colour as it draws the figure
-const luma = (hex: string) => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); const v = Math.round(0.299 * must(r) + 0.587 * must(g) + 0.114 * must(b)).toString(16).padStart(2, '0'); return `#${v}${v}${v}`; };
+const luma = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const v = Math.round(0.299 * must(r) + 0.587 * must(g) + 0.114 * must(b)).toString(16).padStart(2, '0');
+  return `#${v}${v}${v}`;
+};
 
 const args = process.argv.slice(2);
 const ei = args.indexOf('--engine');

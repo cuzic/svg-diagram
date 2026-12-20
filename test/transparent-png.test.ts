@@ -9,6 +9,7 @@ import zlib from 'node:zlib';
 import {spawnSync} from 'node:child_process';
 import {assumedBackground, rasterize} from '../lib/raster.ts';
 import {DARK_PALETTE} from '../lib/tokens.ts';
+import {svgToPng} from '../lib/png.ts';
 import {closeMeasurer} from '../lib/measure.ts';
 
 test.after(() => closeMeasurer());
@@ -36,6 +37,7 @@ function pngPixel(png: Buffer, x: number, y: number): number[] {
   }
   return [...out.subarray(y * stride + x * 4, y * stride + x * 4 + 4)];
 }
+const pngHeight = (png: Buffer) => png.readUInt32BE(20);
 const hex = (rgba: number[]) => `#${rgba.slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join('')}`;
 
 const SQUARE = (attrs: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"${attrs}><rect x="5" y="5" width="10" height="10" fill="#1f5fa8"/></svg>`;
@@ -49,6 +51,8 @@ test('rasterize: white by default, `background` paints that colour, `transparent
   assert.equal(at(clear, 0, 0)[3], 0);
   assert.deepEqual(at(clear, 10, 10), [0x1f, 0x5f, 0xa8, 255], 'the figure itself is drawn as before');
   assert.equal(pngPixel(clear.png!, 0, 0)[3], 0, 'the PNG keeps the alpha');
+  // svgToPng is not changed (ADR 0121 D3): an untyped caller's `transparent` is not passed on
+  assert.deepEqual(pngPixel((await svgToPng(svg, {transparent: true} as never)).png, 0, 0), [255, 255, 255, 255]);
 });
 
 test('rasterize: the browser engine paints the same way', async t => {
@@ -91,7 +95,16 @@ test('CLI: build --png and preview follow the figure; plain preview paints the a
 
     assert.equal(run('preview-svg.ts', 'svg/clear.svg', 'g.png', '1', '--gray').status, 0);
     const g = corner('g.png');
-    assert.ok(g[0] === g[1] && g[1] === g[2] && g[3] === 255, `the assumed colour is grey too: ${hex(g)}`);
+    assert.deepEqual(g, [0x1a, 0x1a, 0x1a, 255], `the assumed colour ${DARK_PALETTE.bg} is drawn as its grey: ${hex(g)}`);
+
+    // an out-of-date SVG: the red band on top, the page colour under the rest, and both notes on the line
+    fs.writeFileSync(path.join(dir, 'clear.ts'), fs.readFileSync(path.join(dir, 'clear.ts'), 'utf8') + '// edited\n');
+    const stale = run('preview-svg.ts', 'svg/clear.svg', 'o.png', '1');
+    assert.equal(stale.status, 0, stale.stdout + stale.stderr);
+    assert.match(stale.stdout, /\(古い: [^)]*\) \(背景は #[0-9a-f]{6} で塗った/);
+    const o = fs.readFileSync(path.join(dir, 'o.png'));
+    assert.deepEqual(pngPixel(o, 0, 2), [0xc0, 0x39, 0x2b, 255], 'the band');
+    assert.deepEqual(pngPixel(o, 0, pngHeight(o) - 1), corner('p.png'), 'the page colour below the band');
 
     for (const flag of [[], ['--transparent']]) {
       const s = run('preview-svg.ts', 'svg/solid.svg', 's.png', '1', ...flag);
