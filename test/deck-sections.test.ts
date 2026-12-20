@@ -120,7 +120,7 @@ test('the .pptx: the breadcrumb is a right-aligned text box that is not wrapped 
   // the same slides and hash as test/deck-cover.test.ts: a deck without sections keeps its bytes
   const xml = [planDeckSlide({title: '見出しの文', lead: 'リードの文。'.repeat(8), callouts: [{label: '足す一文：', text: '強調の文'}], source: '出典: 例', notes: 'n'}, fontsOf(), w).xml,
     planDeckSlide({title: 'T', columns: [{caption: '左', text: '・一\n・二'}, {text: '右の文'}]}, fontsOf(), w).xml].join('\n');
-  assert.equal(createHash('sha256').update(xml).digest('hex'), '4e134f94f70392157ccac6645f69654db90878b80362f298528201ac7896797d');
+  assert.equal(createHash('sha256').update(xml).digest('hex'), '0aa1787f78bb19b0a9d5b9e861cb2eb29159758dd9c3ad4d9c030ac86f488bf6');
   const p = planDeckSlide({title: '見出し', trail: {crumb: ['第 4 部', 'コマ 6'], progress: {at: 2, of: 5}}}, fontsOf(), fixed);
   assert.match(p.xml, /<p:cNvPr id="\d+" name="breadcrumb"\/>[\s\S]*?<a:bodyPr wrap="none" [^>]*>[\s\S]*?<a:pPr algn="r">[\s\S]*?<a:t>第 4 部 › コマ 6<\/a:t>/);
   assert.match(p.xml, /name="progress"[\s\S]*?<a:ext cx="4876800" cy="38100"\/>/, '2/5 of 13.333 in');

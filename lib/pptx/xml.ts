@@ -5,6 +5,22 @@ export interface Fonts {sans: string; mono: string}
 
 export const EMU = 9525; // 1px at 96dpi
 export const emu = (px: number): number => Math.round(px * EMU);
+/**
+ * PowerPoint wraps a line again when it comes within about 4pt of its text area's width, though the line fits in the font it is drawn in
+ * (Microsoft 365 PowerPoint 16.0.20625, 2026-12: lines 3.5pt or less short of the width all wrapped, lines 4.4pt or more short all stayed).
+ * A text area that wraps is this much wider than the line the layout broke, taken from its insets: the shape does not move or grow.
+ */
+export const WRAP_SLACK_PX = 10;
+/**
+ * The insets `l` and `r` (px) less WRAP_SLACK_PX in all, none below 0, taken where the text does not move: from the right of left-aligned
+ * text, from the left of right-aligned text, and from both sides alike for centred (or mixed) text, whose centre must stay put.
+ */
+export function slackInsets(l: number, r: number, align: 'l' | 'ctr' | 'r'): {l: number; r: number} {
+  if (align === 'l') return {l, r: Math.max(0, r - WRAP_SLACK_PX)};
+  if (align === 'r') return {l: Math.max(0, l - WRAP_SLACK_PX), r};
+  const half = Math.max(0, Math.min(WRAP_SLACK_PX / 2, l, r));
+  return {l: l - half, r: r - half};
+}
 export const hex = (c: string): string => c.replace('#', '').toUpperCase();
 
 export const xfrm = (r: Rect): string => `<a:xfrm><a:off x="${emu(r.x)}" y="${emu(r.y)}"/><a:ext cx="${emu(r.w)}" cy="${emu(r.h)}"/></a:xfrm>`;

@@ -69,13 +69,31 @@ test('the pieces of a box with text: a preset geometry, an outline geometry with
   assert.equal(boxTextFits(r, [line(30, 'middle'), line(10, 'start', 35)]), false); // a centred line off the middle of the text area
   assert.equal(boxTextFits(r, [line(10, 'start'), line(20, 'start', 35)]), false); // two left edges
   assert.equal(boxTextFits(r, []), false);
-  // a left and a right line on one baseline (PERT's ES and EF) are one paragraph: the right one after a right tab at the text area's edge
+  // a left and a right line on one baseline (PERT's ES and EF) are one paragraph: the right one after a right tab where it ends. The text
+  // area (insets 10px) is 10px wider for PowerPoint, 5px on each side as the lines are mixed: the tab stays at x 90, 85px into the area
   const pair = [line(50, 'middle'), {...line(10, 'start', 35)}, {...line(90, 'end', 35)}];
   assert.equal(boxTextFits(r, pair), true);
-  assert.match(boxTextXml(r, pair, {sans: 'S', mono: 'M'}), /<a:pPr algn="l">(?:(?!<\/a:pPr>).)*<a:tabLst><a:tab pos="762000" algn="r"\/><\/a:tabLst><\/a:pPr>(?:(?!<\/a:p>).)*<a:t>\t/);
+  assert.match(boxTextXml(r, pair, {sans: 'S', mono: 'M'}), /lIns="47625"[^>]*rIns="47625"/);
+  assert.match(boxTextXml(r, pair, {sans: 'S', mono: 'M'}), /<a:pPr algn="l">(?:(?!<\/a:pPr>).)*<a:tabLst><a:tab pos="809625" algn="r"\/><\/a:tabLst><\/a:pPr>(?:(?!<\/a:p>).)*<a:t>\t/);
   assert.equal(boxTextFits(r, [line(10, 'start', 35), line(50, 'middle', 35)]), false); // a left and a centred line on one baseline
   // a centred line at x 60: the text area is centred on it (inset 20 on the left), its baseline 20px down (top inset 20 - 0.8 * 14)
   assert.match(boxTextXml(r, [line(60, 'middle')], {sans: 'S', mono: 'M'}), /lIns="190500" tIns="83820" rIns="0"[\s\S]*algn="ctr"/);
+  // the slack comes from the side a line does not start at (a line alone has the same inset on both sides, 10px from x 10 and 20px from
+  // x 80): a left line keeps its left inset, a right line its right one; a text that does not wrap gets none
+  assert.match(boxTextXml(r, [line(10, 'start')], {sans: 'S', mono: 'M'}), /lIns="95250" tIns="\d+" rIns="0"/);
+  assert.match(boxTextXml(r, [line(80, 'end')], {sans: 'S', mono: 'M'}), /lIns="95250" tIns="\d+" rIns="190500"/);
+  assert.match(boxTextXml(r, [line(10, 'start')], {sans: 'S', mono: 'M'}, {noWrap: true}), /lIns="95250" tIns="\d+" rIns="95250"/);
+});
+
+test('slackInsets: a text area that wraps is WRAP_SLACK_PX wider, taken where the text does not move', async () => {
+  const {slackInsets, WRAP_SLACK_PX} = await import('../lib/pptx/xml.ts');
+  assert.equal(WRAP_SLACK_PX, 10);
+  assert.deepEqual(slackInsets(12, 12, 'l'), {l: 12, r: 2});
+  assert.deepEqual(slackInsets(12, 12, 'r'), {l: 2, r: 12});
+  assert.deepEqual(slackInsets(12, 12, 'ctr'), {l: 7, r: 7});
+  // an inset never goes below 0, and a centred text keeps its centre: the slack is only what both sides can give
+  assert.deepEqual(slackInsets(3, 3, 'l'), {l: 3, r: 0});
+  assert.deepEqual(slackInsets(2, 20, 'ctr'), {l: 0, r: 18});
 });
 
 test('svgShapesXml edits as a diagram: a box takes the text inside it, a line glues to the boxes it leaves and enters, a mark is its end', async () => {
@@ -88,8 +106,8 @@ test('svgShapesXml edits as a diagram: a box takes the text inside it, a line gl
     + '<text x="60" y="34" text-anchor="middle" font-size="14" font-weight="700" fill="#222222">申請書を</text><text x="60" y="54" text-anchor="middle" font-size="14" font-weight="700" fill="#222222">出す</text>'
     + '<text x="208" y="30" font-size="12" fill="#222222">- id: number</text><text x="260" y="50" text-anchor="middle" font-size="14" font-weight="700" fill="#222222">見出し</text>');
   assert.match(x, /name="box: 申請書を出す"[\s\S]*?<a:p><a:pPr algn="ctr">[\s\S]*?<a:t>申請書を<\/a:t>[\s\S]*?<a:t>出す<\/a:t>/);
-  // mixed anchors share one text area: the left line at its x, the centred one at the middle (insets 8px each side)
-  assert.match(x, /lIns="76200"[^>]*rIns="76200"[\s\S]*?algn="l"[\s\S]*?- id: number[\s\S]*?algn="ctr"[\s\S]*?見出し/);
+  // mixed anchors share one text area: the left line at its x, the centred one at the middle (insets 8px each side, less 5px of slack each)
+  assert.match(x, /lIns="28575"[^>]*rIns="28575"[\s\S]*?algn="l"[\s\S]*?- id: number[\s\S]*?algn="ctr"[\s\S]*?見出し/);
   assert.doesNotMatch(x, /name="text: /);
   assert.match(x, /<a:stCxn id="1" idx="3"\/><a:endCxn id="2" idx="1"\/>[\s\S]*?prst="bentConnector3"[\s\S]*?<a:tailEnd type="triangle"/);
   assert.equal(x.match(/<p:sp>/g)?.length, 2); // the triangle is the line's end, not a shape
