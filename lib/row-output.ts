@@ -17,11 +17,12 @@ export const rowOutputDefinition: Extract<BandDef<RowBand, LaidOutRow>, {interna
   spotlight: rowSpotlight,
   inventory: rowItems,
   svgDefs: rowSvgDefs,
-  textSizes: childRuns,
+  // the approval chips (ADR 0096 D4) are text of the row, and rects the checks see
+  textSizes: band => [...childRuns(band), ...(band.approvals ?? []).map(a => a.size)],
   internal: true,
   layout: () => { throw new Error('a placed row is laid out by the band that places it'); },
   children: data => data.children,
-  verify: {rects: childRects, targets: laid => laid.children, diagramFindings: frameLayoutFindings},
+  verify: {rects: band => [...childRects(band), ...(band.approvals ?? []).map(a => ({id: null, label: `approval: ${a.label}`, x: a.x, y: a.y, w: a.w, h: a.h}))], targets: laid => laid.children, diagramFindings: frameLayoutFindings},
   emit: (laid, env) => renderRow(laid, env.theme, env.tones, env.roles, env.stage),
   nameNodes: nameBoxChildren,
 };

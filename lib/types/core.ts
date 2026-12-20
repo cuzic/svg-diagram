@@ -1,5 +1,6 @@
 // Types: Tokens, tones, geometry, the diagram() input and text measuring.
 import type {BandValue} from '../band-def.ts';
+import type {BrandPaletteInput, ResolvedPalette} from '../brand-palette.ts';
 import type {DEFAULT_LEGEND_LABELS, RULE_DOCS} from '../rules.ts';
 import type {ConnectInput, DeclaredIds, RefIn, ValidateBands} from '../strict.ts';
 import type {ToneOverrides} from '../tokens.ts';
@@ -24,7 +25,7 @@ export interface ThemeColors {accent: string; soft: string}
 export type PlainColorKey = 'bg' | 'text' | 'muted' | 'border' | 'code' | 'danger';
 export type Palette = Record<PlainColorKey, string> & Record<Theme, ThemeColors>;
 /** Token key a wireframe primitive carries; emit.ts resolves it against the diagram theme ('accent' | 'soft' are theme colours). */
-export type ColorKey = PlainColorKey | 'accent' | 'soft' | `#${string}`; // a #rrggbb only comes from a tone override (tokens.ts toneEnv)
+export type ColorKey = PlainColorKey | 'accent' | 'soft' | `#${string}`; // a #rrggbb comes from a tone override (tokens.ts toneEnv) or a fixed colour tone (c1..c6, tokens.ts COLOUR_TONE_HEX)
 /** font-size role (tokens.ts ROLES). */
 export type Role = 'title' | 'label' | 'body' | 'note' | 'banner' | 'stat' | 'display';
 /** The font size (px) of every role: a value, so a figure's text sizes travel with it (tokens.ts ROLES, scaleRoles). */
@@ -105,11 +106,13 @@ export interface ConnectDefaults {
   dip?: number;
 }
 export interface DiagramOpts {
-  /** Theme name (or 1 | 2). One of `theme` / `day` is required. */
+  /** Theme name (or 1 | 2). Supply a theme, legacy day, or brand palette. */
   theme?: Theme;
   /** Legacy spelling of `theme` for the training deck (1 | 2). */
   day?: 1 | 2;
-  /** Defaults to 'slide' when built from `day`, 'doc' when from `theme`. */
+  /** Brand colours as #rrggbb. Replaces theme/day, and supports light and dark appearances. */
+  palette?: BrandPaletteInput | false;
+  /** Defaults to 'slide' when built from `day`, 'doc' when from `theme` or `palette`. */
   medium?: Medium;
   /** Language for writing checks. When absent, the language is inferred for each text. */
   lang?: 'ja' | 'en';
@@ -161,7 +164,7 @@ export interface DiagramOpts {
   /** Rules that restyle the bands as they are added, after the defaults and winning over them (ADR 0050); see rewrite(), when(). */
   transform?: RewriteFn | RewriteFn[];
   /** Keep these anchors prominent and render the rest with the muted spotlight treatment. */
-  spotlight?: SpotlightOpt;
+  spotlight?: SpotlightOpt | readonly string[];
   /** A source / citation line pinned as the last line of the figure (left-aligned, muted, one line). See README. */
   sourceLine?: string;
   /** true: draw `title` as the figure's heading (the first band: bold, left-aligned, title size). Needs `title`. Off by default: the title is only the SVG's <title> then. */
@@ -196,7 +199,7 @@ export type LayoutCheck = 'info' | 'strict';
 /** diagram({status}): the state of the whole figure. Only 'draft' for now. */
 export type DiagramStatus = 'draft';
 /**
- * What diagram({spotlight}) takes: the anchor id(s) to keep prominent, or an object with more.
+ * What diagram({spotlight}) takes: the anchor id(s) to keep prominent (one id or a list), or an object with more.
  * `edges`: which connectors stay prominent ('touching': one end is a target; 'between': both are).
  * `dim`: how a bar outside the spotlight is drawn. 'outline' (default) is a dotted outline on white; 'fill' keeps a pale fill
  * (the border colour) so the bar's length can still be read.
@@ -215,6 +218,7 @@ export interface DiagramData {
   sourceDir?: string;
   /** Theme key. (Named `day` for historical reasons; it holds any Theme.) */
   day: Theme;
+  palette?: ResolvedPalette;
   medium: Medium;
   lang?: DiagramOpts['lang'];
   appearance?: Appearance;
@@ -239,6 +243,8 @@ export interface DiagramData {
   width: number;
   /** diagram({width: 'fit'}): renderDiagram narrows `width` to the content. */
   fitWidth?: boolean;
+  /** The author chose the layout width (`width`, `canvas`, `fill` or `slide` given): a deck's 'fill' does not search another (ADR 0106 D1). */
+  widthSet?: true;
   pad: number;
   gap: number;
   maxDisplayHeight?: number;

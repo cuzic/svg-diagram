@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bars, banner, box, caption, checkDiagram, closeMeasurer, diagram, renderDiagram, row, stat, table} from '../lib/dsl.ts';
-import {LIGHT_COLORS, DARK_PALETTE, PALETTE, TONES, darkOf, recolor, wcagRatio, NO_TONES} from '../lib/tokens.ts';
+import {LIGHT_COLORS, DARK_PALETTE, PALETTE, TONES, colorOf, darkOf, recolor, wcagRatio, NO_TONES} from '../lib/tokens.ts';
+import type {ColorKey} from '../lib/types/core.ts';
 import {geometryChecks} from '../lib/geometry-checks.ts';
 
 process.env['SVG_DIAGRAM_STRICT_WIDTH'] = '1';
@@ -22,7 +23,7 @@ test('every light token has a distinct dark counterpart, and recolor is idempote
 });
 
 test('dark palette: text pairs reach 4.5:1 and outlines 3:1 for every tone of every theme', () => {
-  const col = (key: string, theme: typeof THEMES[number]) => dark(key === 'accent' || key === 'soft' ? PALETTE[theme][key] : PALETTE[key as 'bg']);
+  const col = (key: ColorKey, theme: typeof THEMES[number]) => dark(colorOf(key, theme)); // colorOf: a c1..c6 tone's #rrggbb too
   for (const theme of THEMES) for (const [name, t] of Object.entries(TONES)) {
     const fill = col(t.fill, theme), text = col(t.text, theme);
     assert.ok(wcagRatio(text, fill) >= 4.5, `${theme}/${name}: text ${text} on ${fill} = ${wcagRatio(text, fill).toFixed(2)}`);

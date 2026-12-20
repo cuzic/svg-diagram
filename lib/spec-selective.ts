@@ -93,6 +93,7 @@ function assemble(written: unknown, options: PartOptions) {
   }) : doc.parts;
   list.forEach((part, index) => must(partOf(part['type'])).check(part, `parts[${index}]`, issues));
   checkAnchors(list, issues, partOf);
+  for (const across of new Set(list.map(p => partOf(p['type'])?.acrossParts))) across?.(list, issues);
   if (issues.length) return {doc, bands, issues: capped(issues)};
   list.forEach((part, index) => {
     const at = `parts[${index}]`;
@@ -147,10 +148,8 @@ function prepareSpec(input: unknown, options: PrepareOptions) {
 /** Document findings (mid-word breaks, terms, page-level checks) for `renderSpec`: spread into its options to opt in, `renderSpec(spec, {parts, measure, ...specFindings()})`. */
 export function specFindings(terms?: SpecProject['terms']): FindingOptions {
   return {
-    diagramFindings: (diagram, stage) => [...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...termFindings(diagram.bands, terms),
-      ...stockPhraseFindings(diagram.bands, diagram.lang), ...documentFindings(diagram, stage)],
-    diagramAcceptHint: rule => rule === 'term-variant' || rule === 'term-avoid' || rule === 'text-mid-word-break' || rule === 'text-narrow-wrap'
-      || rule === 'text-stock-phrase' ? findingAcceptanceHint(rule) : documentAcceptHint(rule),
+    diagramFindings: (diagram, stage) => [...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...termFindings(diagram.bands, terms), ...stockPhraseFindings(diagram.bands, diagram.lang), ...documentFindings(diagram, stage)],
+    diagramAcceptHint: rule => rule === 'term-variant' || rule === 'term-avoid' || rule === 'text-mid-word-break' || rule === 'text-narrow-wrap' || rule === 'steps-icon-dropped' || rule === 'text-stock-phrase' ? findingAcceptanceHint(rule) : documentAcceptHint(rule),
   };
 }
 

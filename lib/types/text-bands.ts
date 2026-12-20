@@ -4,8 +4,8 @@ import type {IconName} from '../icons.ts';
 import type {RICH} from '../rich.ts';
 import type {Align, Dimmed, EmphasisTone, FontWeight, HeadlineRole, Rect, RevealOpts, Role, TagTone, TextTone} from './core.ts';
 
-/** Box fill/stroke tone (emit.ts resolveBoxStyle). 'plain' = white with a dark border (default for box). */
-export type BoxTone = 'plain' | 'accent' | 'new' | 'changed' | 'removed' | 'muted' | 'danger';
+/** Box fill/stroke tone (emit.ts resolveBoxStyle). 'plain' = white with a dark border (default for box). c1..c6: colours with no meaning (ADR 0109). */
+export type BoxTone = 'plain' | 'accent' | 'new' | 'changed' | 'removed' | 'muted' | 'danger' | 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6';
 /** One piece of a line in one style. Consecutive spans of a text concatenate to its plain text. */
 export interface Span {text: string; bold?: boolean; tone?: TextTone}
 /** A bold / coloured piece, made by em.b() / em.danger() / ... (the brand keeps a BoxLine or any other object from passing for one). */
@@ -102,6 +102,8 @@ export interface BoxStyleOpts extends BoxChrome {
   size?: number;
 }
 export interface BoxOpts extends BoxStyleOpts {
+  /** Internal (a spec's bundled icon, ADR 0096 D2): the glyph of `icon`, given so box() does not look the name up. Not for the DSL's users. */
+  iconGlyph?: IconGlyph;
   title?: RichText;
   body?: RichText;
   lines?: BoxLineIn[];
@@ -110,6 +112,8 @@ export interface BoxOpts extends BoxStyleOpts {
 /** A box band holds plain text only; the pieces of a rich text are in `spans`. */
 export interface BoxBand extends BoxStyleOpts {
   type: 'box';
+  /** Internal (ADR 0096 D4): the owner whose tone the box takes; legend: 'auto' lists the owner, not the tone. */
+  by?: string;
   /** Internal: the installed path of `icon`, resolved by box(). */
   iconGlyph?: IconGlyph;
   title?: string;
@@ -120,14 +124,16 @@ export interface BoxBand extends BoxStyleOpts {
   spans?: RichSpans;
   /** Internal: stat() keeps its first line on one line and verify reports overflow. */
   statValue?: string;
+  /** @internal stat(): the tone as written, checked by stat-tone-unused (ADR 0109 D4). */
+  statTone?: string;
   /** Internal: stat({source, confidence}) keeps what it printed on its third line; the stat-no-source check reads it (ADR 0023 D9). */
   evidence?: {source: string; confidence?: StatConfidence};
 }
 /** How strong the evidence for a stat() number is (ADR 0023 D7). Drawn as a symbol plus a word, never as a colour. */
 export type StatConfidence = 'primary' | 'secondary' | 'unverified';
 export interface StatOpts extends Pick<BoxChrome, 'id' | 'flex' | 'width' | 'col' | 'span' | 'reveal' | 'until'> {
-  /** The value's text colour; 'accent' also fills the card with the accent tone's fill; 'solid' / 'solid-danger' instead fill the whole box (white text) as in box({tone}). */
-  tone?: TextTone | 'solid' | 'solid-danger';
+  /** The value's text colour; 'accent' also fills the card with the accent tone's fill; 'solid' / 'solid-danger' instead fill the whole box (white text) as in box({tone}), and so do the colour tones c1..c6 (ADR 0109 D4: the fill's own text colour). */
+  tone?: TextTone | 'solid' | 'solid-danger' | 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6';
   size?: 'stat' | 'display';
   /** Where the number comes from (one line, plain text). Printed as a third line `出典: <source>` (ADR 0023). */
   source?: string;

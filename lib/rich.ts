@@ -4,7 +4,7 @@
 // own characters: nothing in it is parsed, so '**API**', '{frame: false}' and 'lib/**/*.ts' mean what they say.
 //
 //   box({body: ['許可は ', em.danger(em.b('ユーザー')), ' が決める']})
-import {isSolidTone, textKeyOf, NO_TONES} from './tokens.ts';
+import {isSolidTone, ownsFillText, textKeyOf, NO_TONES} from './tokens.ts';
 import type {TextTone} from './types/core.ts';
 import type {BoxBand, BoxLine, BoxOpts, RichSpans, RichText, Span, Styled} from './types/text-bands.ts';
 
@@ -109,7 +109,7 @@ export function richBoxFields(opts: BoxOpts, what = 'box()'): Partial<Pick<BoxBa
   };
   field('title', true, opts.titleTone);
   field('body', false, opts.bodyTone);
-  field('note', false, opts.noteTone ?? (isSolidTone(opts.tone) ? undefined : 'muted'));
+  field('note', false, opts.noteTone ?? (ownsFillText(opts.tone) ? undefined : 'muted'));
   if (opts.lines?.some(l => typeof l !== 'string' && typeof (l as {text?: unknown}).text !== 'string')) {
     out.lines = opts.lines.map((l, i): BoxLine => {
       if (typeof l === 'string') return l;

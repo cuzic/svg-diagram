@@ -7,7 +7,7 @@
 // the shared paths ask the definition, so a bundle without groups leaves this whole module out.
 import {resolveIcon} from './icon-registry.ts';
 import {checkStroke} from './dsl/group.ts';
-import {assertBoxTone, assertOneOf, EMPHASIS_TONES, TEXT_TONES} from './dsl/shared.ts';
+import {assertFrameTone, assertOneOf, EMPHASIS_TONES, TEXT_TONES} from './dsl/shared.ts';
 import type {FrameStyle, FrameStyles, GroupBand, GroupStroke} from './types/containers.ts';
 import type {BoxTone} from './types/text-bands.ts';
 
@@ -29,7 +29,7 @@ function checkFrameStyle(style: unknown, at: string): FrameStyle {
   }
   if (s['tone'] !== undefined) {
     assertOneOf(s['tone'], EMPHASIS_TONES, `${at}.tone`);
-    assertBoxTone(s['tone'] as string, at);
+    assertFrameTone(s['tone'] as string, at);
     o.tone = s['tone'] as BoxTone;
   }
   if (s['dashed'] !== undefined) {

@@ -4,7 +4,7 @@ import {LINE_HEIGHT_EM} from '../layout-util.ts';
 import {fitConnector, type Pt} from './geom.ts';
 import {connectorShapeXml, freeformPathXml, type LineOpts} from './line-shapes.ts';
 import {pathXml, type PathStep} from './free-line.ts';
-import {emu, hex, solidFill, sp, xfrm, type Fonts, type Rect} from './xml.ts';
+import {WRAP_SLACK_PX, emu, hex, slackInsets, solidFill, sp, xfrm, type Fonts, type Rect} from './xml.ts';
 import {runXml} from './text.ts';
 
 /** `fillOpacity`: 0 to 1 (a tinted area). */
@@ -84,16 +84,34 @@ const rowFits = (row: readonly TextLine[]): boolean => {
 /** Whether these lines can be the text of this box (boxTextXml can place every one at its anchor). */
 export const boxTextFits = (r: Rect, lines: readonly TextLine[]): boolean => lines.length > 0 && boxInsets(r, lines) !== null && rowsOf(lines).every(rowFits);
 
-/** The width (px) of the text area boxTextXml gives these lines in this box (the box less its insets), or null when they cannot share one. */
+/** The width (px) the lines have in this box (the box less the insets where they sit, before the slack boxTextXml adds for PowerPoint), or null when they cannot share one: what a line must fit in. */
 export function boxTextWidth(r: Rect, lines: readonly TextLine[]): number | null {
   const ins = lines.length ? boxInsets(r, lines) : null;
   return ins && r.w - ins.l - ins.r;
 }
 
+/** The width a line takes, estimated: a full-width character one size, any other a little over half. */
+export const estimatedWidth = (t: {text: string; size: number}): number => [...t.text].reduce((s, c) => s + ((c.codePointAt(0) ?? 0) >= 0x2e80 ? 1 : 0.55), 0) * t.size;
+
+/**
+ * The insets of the text area, less WRAP_SLACK_PX when the text wraps (slackInsets), and whether it must not wrap: when the insets cannot
+ * give the whole slack and the widest row (estimated) comes within WRAP_SLACK_PX of the area's width, PowerPoint would wrap it again.
+ */
+function textInsets(r: Rect, lines: readonly TextLine[], noWrap?: boolean): {l: number; r: number; noWrap: boolean} | null {
+  const ins = boxInsets(r, lines);
+  if (!ins || noWrap) return ins && {...ins, noWrap: !!noWrap};
+  const anchors = new Set(lines.map(t => t.anchor)), only = anchors.size === 1 ? [...anchors][0] : undefined;
+  // lines at two anchors (PERT's ES and EF, a left line under a centred one) each sit where they are: no inset can give way
+  const s = slackInsets(ins.l, ins.r, only === 'start' ? 'l' : only === 'end' ? 'r' : only === 'middle' ? 'ctr' : 'fixed');
+  // shortcut: the row's width is estimated (estimatedWidth), not measured; measure it if a latin-heavy box still wraps again
+  const widest = Math.max(...rowsOf(lines).map(row => row.reduce((w, t) => w + estimatedWidth(t), 0)));
+  return s.short && r.w - s.l - s.r - widest < WRAP_SLACK_PX ? {...ins, noWrap: true} : {l: s.l, r: s.r, noWrap: false};
+}
+
 /** `noWrap`: the text never wraps (a chip or badge sized to its word: PowerPoint's font may run a little wider than the measure). */
 export function boxTextXml(r: Rect, lines: readonly TextLine[], fonts: Fonts, o: {noWrap?: boolean} = {}): string {
-  const rows = rowsOf(lines), first = rows[0]?.[0], ins = boxInsets(r, lines);
-  if (!first || !ins || !rows.every(rowFits)) return EMPTY_TEXT;
+  const rows = rowsOf(lines), first = rows[0]?.[0], at = boxInsets(r, lines), ins = textInsets(r, lines, o.noWrap);
+  if (!first || !at || !ins || !rows.every(rowFits)) return EMPTY_TEXT;
   const l = ins.l, rr = ins.r;
   const algnOf = (t: TextLine) => t.anchor === 'middle' ? 'ctr' : t.anchor === 'end' ? 'r' : 'l';
   const pitch = (t: TextLine) => Math.round(t.size * LINE_HEIGHT_EM);
@@ -104,13 +122,14 @@ export function boxTextXml(r: Rect, lines: readonly TextLine[], fonts: Fonts, o:
     const before = prev ? Math.max(0, top(t) - top(prev) - pitch(prev)) : 0;
     const spacing = `<a:lnSpc><a:spcPts val="${Math.round(pitch(t) * 75)}"/></a:lnSpc><a:spcBef><a:spcPts val="${Math.round(before * 75)}"/></a:spcBef>`;
     if (row.length === 2) {
-      // a left and a right line on one baseline: one paragraph, the right one after a tab stop at the right edge of the text area
+      // a left and a right line on one baseline: one paragraph, the right one after a tab stop where the right line ends (the text area's
+      // edge before the slack)
       const [a, b] = row.toSorted((u, v) => u.x - v.x) as [TextLine, TextLine];
-      return `<a:p><a:pPr algn="l">${spacing}<a:tabLst><a:tab pos="${emu(Math.max(0, r.w - l - rr))}" algn="r"/></a:tabLst></a:pPr>${run(a)}${run(b, `\t${b.text}`)}</a:p>`;
+      return `<a:p><a:pPr algn="l">${spacing}<a:tabLst><a:tab pos="${emu(Math.max(0, r.w - l - at.r))}" algn="r"/></a:tabLst></a:pPr>${run(a)}${run(b, `\t${b.text}`)}</a:p>`;
     }
     return `<a:p><a:pPr algn="${algnOf(t)}">${spacing}</a:pPr>${run(t)}</a:p>`;
   }).join('');
-  return `<a:bodyPr wrap="${o.noWrap ? 'none' : 'square'}" lIns="${emu(Math.max(0, l))}" tIns="${emu(Math.max(0, top(first) - r.y))}" rIns="${emu(Math.max(0, rr))}" bIns="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${paras}`;
+  return `<a:bodyPr wrap="${ins.noWrap ? 'none' : 'square'}" lIns="${emu(Math.max(0, l))}" tIns="${emu(Math.max(0, top(first) - r.y))}" rIns="${emu(Math.max(0, rr))}" bIns="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${paras}`;
 }
 
 /** A closed polygon as a freeform shape (it keeps its points when moved, and its fill). */

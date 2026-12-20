@@ -1,7 +1,8 @@
 import {must} from './must.ts';
 // The project's installed icons (svg-diagram.icons.json) — the pure part: the file's shape, and turning an Iconify / .svg body
-// into one filled path. No I/O here (icons.ts reads the file, manage-icons.ts installs into it). svg-diagram ships no icons:
-// each project installs the ones it uses with `svg-diagram icons add`, so every icon's licence travels with the project.
+// into one filled path. No I/O here (icons.ts reads the file, manage-icons.ts installs into it). Besides fourteen plain line icons of its
+// own (lib/icons-bundled.ts, ADR 0096 D2), svg-diagram ships no icons: each project installs the ones it uses with `svg-diagram icons add`,
+// so every icon's licence travels with the project.
 
 /**
  * One installed icon, in a square viewBox [minX, minY, size]. Two forms:

@@ -389,7 +389,7 @@ test('the banner adapter renders editable PPTX text without box adapters', async
   assert.equal(xml, planSlide(placed, fontsOf()).xml);
   const sharedBox = planSlideWith(placed, fontsOf(), (band, ctx) => {
     assert.equal(band.type, 'banner');
-    return boxPptx(band, ctx);
+    return boxPptx(band, ctx) ?? assert.fail('a banner without an icon is drawn as shapes');
   }, {title: opts.title});
   assert.equal(xml, sharedBox.xml);
   assert.deepEqual(rendered.fallbacks, []);

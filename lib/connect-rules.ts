@@ -1,6 +1,6 @@
 // How much of an arrow its own label hides (pure: the route and the label's rectangle the layout left on the connect).
 import {connectLabelWidth, labelRects, sideOf} from './connect-geometry.ts';
-import type {LaidOutConnect} from './types/containers.ts';
+import type {ConnectBand, LaidOutConnect} from './types/containers.ts';
 import type {Rect, Roles, WidthOf} from './types/core.ts';
 
 /** A label that covers more than this share of the arrow, and leaves less than LABEL_VISIBLE_MIN px of it, hides which way it points (the arrowhead alone is ~10px). */
@@ -105,6 +105,34 @@ export function connectRoom(c: Pick<LaidOutConnect, 'route' | 'points' | 'labelB
   const axis: LabelAxis = across ? 'horizontal' : Math.round(a.x) === Math.round(b.x) ? 'vertical' : 'slanted';
   const {along, covers} = extent(box, !!c.chip, axis);
   return roomFor(along, covers, c.labelAt);
+}
+
+/** The most (px) fanRoom() widens a gap to: a label that needs more (a labelAt near 0 or 1) is left to the checks. */
+export const FAN_ROOM_MAX = 160;
+
+/**
+ * The gap (px) a labelled branch() fan from a bottom to a top needs between its ends (`need`, the label LABEL_MARGIN clear of the source)
+ * and the gap under which "overlaps its own end" fires (`fails`, no margin). With `middle` (this line goes to the target right below the
+ * source: a straight line), its label at labelAt (a plain label just above its point, a chip centred on it). With `legs` (this line bends
+ * and the source spans its middle leg, so the label cannot slide off it), the label on the middle leg at `bend` of the gap (placeElbowLabel;
+ * a chip slides along the leg off the target, so only the source counts); a written labelAt (a share of a path whose length depends on x)
+ * and a bend of 'start' (a leg the gap does not move) add nothing there.
+ * No label, nothing: the arrowheads alone are never a reason to widen (no check reads them). Nothing either when the label needs more than
+ * FAN_ROOM_MAX (or cannot clear the source at all, labelAt 0 or 1): widening would not be worth it.
+ */
+export function fanRoom(c: Pick<ConnectBand, 'label' | 'chip' | 'bend' | 'bendOffset' | 'labelAt' | 'written'>, roles: Roles, widthOf: WidthOf, middle: boolean, legs: boolean): {need: number; fails: number} {
+  const h = c.label ? labelRects(connectLabelWidth(c.label, roles, widthOf), roles, c.chip).labelBox.h : 0, b = c.bend === 'auto' ? 0.5 : c.bend;
+  const room = (m: number): number => {
+    if (!c.label) return 0;
+    const above = (c.chip ? h / 2 : h + 2) + m, t = c.labelAt, out = [middle ? above / (c.chip ? Math.min(t, 1 - t) : t) : 0];
+    if (legs && !c.written?.labelAt) {
+      if (typeof b === 'number' && b > 0 && b < 1) out.push(above / b);
+      else if (b === 'end') out.push(above + (c.bendOffset ?? 14));
+    }
+    return Math.max(...out);
+  };
+  const need = room(LABEL_MARGIN);
+  return need > 0 && need <= FAN_ROOM_MAX ? {need, fails: room(0)} : {need: 0, fails: 0};
 }
 
 /** A length rounded up to the 4px grid. */

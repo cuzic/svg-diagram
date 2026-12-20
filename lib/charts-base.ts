@@ -7,6 +7,8 @@ import {segHitsRect} from './bars.ts';
 import {splitAtoms, textWidth} from './atoms.ts';
 import {wrapAtoms} from './wrap.ts';
 import {niceNear} from './qc.ts';
+import {pickShadeInk} from './shade-ink.ts';
+import type {ShadeColors, ShadeInk} from './shade-ink.ts';
 import type {ChartTableSource} from './chart-table-source.ts';
 import type {IconGlyph} from './icon-store.ts';
 import type {ColorKey, Rect, RevealOpts, ScopeOpts, Roles, WidthOf, LabelRole, WrapMode} from './types/core.ts';
@@ -59,7 +61,7 @@ export interface LaidOutChartPart {
 /** What every chart's layout is given: the band's room, its text size and the measurer. */
 /** `wrap`: the diagram's wrap mode (diagram({wrap})), for the labels Canvas.wrap breaks. */
 /** `geom`: what the fixed pixel sizes of a kind (box heights, offsets) are multiplied by: a canvas's font scale (lib/layout-handlers.ts), else 1, so a chart off a canvas is laid out as before. */
-export interface ChartGeom {x: number; y: number; w: number; height?: number; size: number; geom?: number; widthOf: WidthOf; wrap: WrapMode}
+export interface ChartGeom {x: number; y: number; w: number; height?: number; size: number; geom?: number; widthOf: WidthOf; wrap: WrapMode; shadeColors?: ShadeColors}
 
 export const overlaps = (a: Rect, b: Rect): boolean => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.5 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.5;
 
@@ -254,4 +256,7 @@ export function shadeOps(count: number): number[] {
   return ladder[count] ?? must(ladder[6]);
 }
 /** The text colour that reads on the accent at this opacity. */
-export const inkOnShade = (op: number): ColorKey => op >= 0.6 ? 'bg' : 'text';
+export const inkOnShade = (op: number, colors?: ShadeColors): ShadeInk => {
+  if (colors) return pickShadeInk(colors, op);
+  return op >= 0.6 ? 'bg' : 'text';
+};

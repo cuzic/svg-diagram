@@ -54,22 +54,47 @@ Web ページに貼る図は、DSL の `diagram({width: 440, ...})` か JSON spe
 |---|---|
 | `diagram({theme, title, sourceLine})` | 図の入れ物。`.add(...)` に部品を並べる。`sourceLine` は出典行 |
 | `caption(text, {bold, tone: 'text'})` | 図の見出し・一言。ほぼ全部の図の 1 行目 |
-| `box({title, body, icon, tone, id})` | 箱。`tone`: plain / accent / new / changed / removed / muted / danger（`solid`、`solid-danger` は強調） |
+| `box({title, body, icon, tone, id})` | 箱。`tone`: plain / accent / new / changed / removed / muted / danger（`solid`、`solid-danger` は強調）。`c1`〜`c6` は意味の無い色分け（凡例に自動では載らない。色に意味を持たせるなら凡例の項目を書くか、箱の言葉で分かるようにする） |
 | `row([a, b], {cols})` | 横並び。`cols: [6, 6]`（12 列）。子は `box` / `group` / `caption` / `banner` ほか。子の `span` / `col` は `cols` のある行だけ（無いと throw） |
 | `areas(template, cells, {cols, gap})` | 名前の領域で置く（CSS の grid-template-areas）。行をまたいで列をそろえるときは `span` / `col` を数えずにこれ。名前が id になる（`references/freeform.md`） |
 | `group(children, {title, tone})` | ラベル付きの枠。入れ子可 |
 | `connect(a.right, b.left, {label, route})` | 矢印。`a` は `const a = box({id: 'a'})` のハンドル（id を打ち直さない） |
 | `branch(a.right, [{to: 'b:left', label}, …])` | 1 つから複数へ扇形に出る矢印（既定は `route: 'elbow'`）。`connect` を並べて書かない |
 | `connect(a.right, 'c1:left', {via: {to: 'group'}})` | group の中の箱への矢印を、group の枠で止める（`references/freeform.md`「枠で止める: via」） |
-| spec の `board`（deck.json・MCP の JSON） | JSON で自由な図を描くなら `board`。型のある部品が合えばそちらを先に。`areas` と `nodes`（`kind`: box / group / caption）と `links`（辺は位置から決まる。`via` も書ける）。README「JSON で自由な図を描く」 |
-| `steps([{title, body, icon}], {numbered: true, highlight: 2})` | 日付のない順序だけの出来事。番号バッジと矢印つき |
-| `table(columns, rows, {title})` / `cell(text, {mark})` | 見出し付き表（列の幅は `flex` 1〜12 の比）。`mark: 'ok' / 'mid' / 'ng' / 'best'` で ○△×◎ |
+| deck.json のスライドの `areas` / `cells` | 1 枚のスライドに図を 2〜4 つと短い文を自由な大きさで並べるとき（大きな図 1 つと小さな図・下の帯の文など）。`areas` は図の `board` と同じ書き方、`cols` / `rows` で大きさ、`cells` に `{area, figure | text, caption}`。2〜3 つを横に並べるだけなら `columns`。README「名前つきの領域でスライドを割り付ける」 |
+| deck.json に置く図（.ts も JSON も） | 図に幅を書かない（`diagram()` に `width` を書かない、spec に `"width"` を書かない）。`fit: "fill"`（既定）が、マスにいちばん大きく描ける幅を探して組む（表や文の多い箱のように、幅で高さが変わる図も）。幅を書くと、その幅に固定される（マスを埋めていなければ警告 `deck-fill-width` が、外したときの幅と文字の大きさを示す）。README「デッキの図には幅を書かない」 |
+| spec の `board`（deck.json・MCP の JSON） | JSON で自由な図を描くなら `board`。型のある部品が合えばそちらを先に。`areas` と `nodes`（`kind`: box / group / caption）と `links`（辺は位置から決まる。`via` も書ける。下端の行がそろう箱を飛び越えるなら `loop-under`、端の列がそろう箱の側面を回るなら `loop-side`）。README「JSON で自由な図を描く」 |
+| `steps([{title, body, icon}], {numbered: true, highlight: 2})` | 日付のない順序だけの出来事。番号バッジと矢印つき。5〜6 項目で箱が狭いと、アイコンは自動で題の上に移る（`iconPosition`） |
+| `{owners: [{id, label, tone}]}` とノードの `by` | 担い手の色分け（「AI の作業」と「人の確認」など）。steps・flowchart・swimlane・sequence と JSON spec で使え、`legend: 'auto'` が担い手の名前で凡例に載せる |
+| `steps(items, {approvals: [{after: 2, label: '確認', by: 'human'}]})` | 矢印の上の承認の札（関所のアイコンと 16 字までの 1 行）。「ここで人が確かめる」所に。札のある間隔だけが広がり、入らないと要る幅を添えた誤り。JSON spec も同じ形（README「矢印の上の承認の札」） |
+| `flowchart` の `edges[i].approval` / `swimlane` の `flows[i].approval` / `sequence` の通信の `approval` | 同じ承認の札を矢印 1 本に（`{label, icon, by, tone}`、`label` とは両方書けない）。swimlane の列を書いた形では `colGap` を広げる（README「流れ図・レーン図・シーケンス図の札」） |
+| `table(columns, rows, {title})` / `cell(text, {mark})` | 見出し付き表（列の幅は `flex` 1〜12 の比）。`mark: 'ok' / 'mid' / 'ng' / 'best'` で ○△×◎。状態の札は `{badge: '承認済', tone: 'new'}`（箱のトーン、12 字まで、セルに札だけ） |
 | `banner({text, tone})` | 帯（章の見出しや結論の 1 行） |
 | `versus(left, right, {shared})` | 左右の対比。各側は `{title, children, tone, id}` |
-| `stat(value, label, {source, confidence})` | 大きな数字。数字の出典は `source` / `confidence` |
+| `discussionMap(nodes, edges, {form})` | 会議の論点・案・賛否・決定のマップ。ノード `{id, kind, label, evidence}`（kind: issue / position / argument / decision / condition / question / action）、エッジ `{from, to, kind}`（responds_to / supports / objects_to / resolves / adopts / assigns / sub_issue_of / evidence）。採用した案は `adopts`、決める前の推す案は案のノードに `recommended: true`。既定はグラフ（余った幅は箱に配る。スライドでは `width` を書かずにデッキの探索に任せる）で、描けない幅・20 項目超はツリー（README「会議の論点・賛否マップ」） |
+| `bars(data, {unit, max, dir, stack})` | 棒グラフ。既定は横棒（`dir: 'v'` で縦棒、`stack: true` で積み上げ）。`data` は `{label, value}` の配列、`unit` は値の後ろに付く。色: 系列の区別は `series: 'a' \| 'b' \| 'c'`（accent / text / muted）、1 本を目立たせるなら `tone: 'accent' \| 'danger' \| 'muted'`（1 本の棒に `series` と `tone` を同時に付けない）、色の意味を凡例に出すなら option の `groups` と項目の `group`（ADR 0113、`examples/bars-groups.ts`、README の bars の節）。下の例。範囲・繰り返し・折れ線ほかは `references/charts.md` |
+| `stat(value, label, {source, confidence})` | 大きな数字。数字の出典は `source` / `confidence`。タイルの色分けは `tone: 'c1'`〜`'c6'` |
 | `spacer(h)` | 縦の余白 |
 | `chevron(steps, {rows, perRow})` | 横の矢羽根が多いとき（16:9 のスライドに 7 つ以上など）の折り返し。`rows: 2`（段数）か `perRow: 4`（1 段の数）。`rows: 'auto'` は文字が折れない最少の段数。段の間に続きの矢印がつく。縦・`loopBack` とは併用不可。`rows` と `perRow` も同時に書けない |
+| `image(src, {alt, marks, notes, badge, crop, units, zooms})` | 画面写真に番号つきの枠と、枠から線を引いた説明（`marks[].note`）を付ける。説明は写真の空いた所か横の列（`notes: 'right'`）に自動で置く。`units: 'px'` で元の画像のピクセルで書ける。`zooms` で拡大の小窓（README「画面写真に説明を付ける」）。吹き出しを `callout()` で枠に向けると、写真が障害物になって止まるので、`note` を使う |
+| `diagram({spotlight: ['m1']})` | 図の option（import する関数ではない）。指した id（枠・箱・group）以外を薄くする。id 1 つ、id の配列、`{ids, edges, dim}` のどれでも書ける |
 | `focus`（項目を持つ図の option） | 図の中の「今ここ」: `mindmap(root, {focus: 'id'})` / `stateDiagram(..., {focus: 'id'})` / `chevron(steps, {focus: 2})`。その項目を塗り、関係する項目を強調色、ほかを薄くする。`spotlight` は図全体が単位（README「図の中の「今ここ」」） |
+
+棒グラフの最小例（`bars`）:
+
+```ts
+bars([                                     // 系列で比べる: series
+  {label: '先月', value: 120, series: 'a'},
+  {label: '今月', value: 95, series: 'b'},
+], {unit: '箱', max: 150})
+bars([                                     // 1 本を目立たせる: tone
+  {label: '東店', value: 320, tone: 'muted'},
+  {label: '西店', value: 180, tone: 'danger'},
+  {label: '南店', value: 250, tone: 'muted'},
+], {unit: '万円'})
+```
+
+`board` の回り込む矢印は、両端を同じ容れ物の直下に置き、`via` を省く。`loop-under` は両端が `bottom`。`loop-side` は両端を同じ `left` / `right` にし、省略時は右に回る。図の端に当たるときは `areas` の回り込む側に空の列(`.`)を足す。ラベルを線が通るときは、短くするか箱の `body` に書く。
 
 接続線・凡例・トーンの使い分けなどは、README の該当節。`raw()` で SVG を手書きする前に、まず部品を探す。
 新しい部品は「同じパターンが 3 回出たら」が原則。既存の図の出力が変わらないこと（回帰）を確認してから足す。
@@ -102,8 +127,8 @@ Web ページに貼る図は、DSL の `diagram({width: 440, ...})` か JSON spe
 | 意味付き表・意味付きネットワーク（PERT・因果ループ・依存ネットワーク） | `references/semantic.md` |
 | ワイヤーフレーム・画面遷移図・画面仕様（`wireframe` / `screens` / `stateMatrix`） | `references/wireframe.md` |
 | 免疫マップ（Immunity to Change）の面談を図にする（マップ・検証の表・自己調整のループ・蒸発雲。専用部品は無い） | `references/immunity.md` |
-| 絵記号（アイコン）を入れる | `references/icons.md` |
-| 穴(空欄)のあるマンガ(`comic()`。台詞のテンプレートと、コマ・ふきだしの置き方)、チャット画面(`chat()`) | `references/comic.md` |
+| 絵記号（アイコン）を入れる（同梱の 14 個は入れずに使え、JSON spec ではこれだけ） | `references/icons.md` |
+| 穴(空欄)のあるマンガ(`comic()`。台詞のテンプレートと、コマ・ふきだしの置き方)、チャット画面(`chat()`)、内蔵の人物(`preset: 'person1'`〜`'person6'`)とロボット(`preset: 'robot'`)、顔の項目(髪型・眼鏡・色の名前) | `references/comic.md` |
 | クラウド・ネットワークの構成図（`node` / `group` / VPC） | `references/cloud.md` |
 | ビルド・検査・目視・文書との整合・渡し方の細かい指定、`draft` / `appearance` / `canvas` の最小文字など | `references/workflow.md` |
 | 完成した図・デッキを、作り方を知らない読み手に読ませるレビュー | `references/review.md` |

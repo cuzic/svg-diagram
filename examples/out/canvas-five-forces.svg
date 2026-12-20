@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="492" viewBox="0 0 940 492" role="img" aria-labelledby="svg-title svg-desc">
   <title id="svg-title">コワーキング事業の業界構造</title>
   <desc id="svg-desc">要素: ▼ 新規参入の脅威、▶ 売り手の交渉力（供給者）、業界内の競争（競合との敵対関係）、◀ 買い手の交渉力（顧客）、▲ 代替品の脅威</desc>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/canvas-five-forces.ts","sourceSha256":"aff8c580c59b3c446a486d8d53ab7c1d9d362a25c0f97364d8b3247de8f920d5"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/canvas-five-forces.ts","sourceSha256":"aff8c580c59b3c446a486d8d53ab7c1d9d362a25c0f97364d8b3247de8f920d5","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
@@ -26,7 +26,7 @@
   <text x="328" y="239" font-size="14" font-weight="400" fill="#22201b">・駅近 1km 圏に同規模が 6 か所</text>
   <text x="328" y="266.6" font-size="14" font-weight="400" fill="#22201b">・価格競争になりやすい</text>
   <rect x="536" y="168" width="88" height="24" rx="12" fill="#1d5fa8"/>
-  <text x="577" y="185" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">重点・中心</text>
+  <text x="577" y="185.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">重点・中心</text>
 
   <rect x="648" y="180" width="272" height="128" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="668" y="211" font-size="15" font-weight="700" fill="#22201b">◀ 買い手の交渉力（顧客）</text>

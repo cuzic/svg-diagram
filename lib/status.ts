@@ -30,5 +30,5 @@ export function layoutStatus(band: StatusBand, x: number, y: number, w: number, 
   if (pillW > w) throw new Error(`diagram({status}): the badge "${band.text}" needs ${pillW}px but the figure is ${Math.round(w)}px wide (shorten statusLabel)`);
   const h = pillH + 2 * STRIP_PAD;
   const pill = {x: x + w - pillW, y: y + STRIP_PAD, w: pillW, h: pillH};
-  return {...band, x, y, w, h, pill, size, textY: pill.y + pillH / 2 + size * 0.36};
+  return {...band, x, y, w, h, pill, size};
 }

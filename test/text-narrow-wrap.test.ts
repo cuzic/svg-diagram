@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import {loadDeck} from '../lib/deck-load.ts';
 import {checkDiagram, closeMeasurer, diagram, node, row} from '../lib/dsl.ts';
-import {narrowWrapFindings} from '../lib/narrow-wrap-findings.ts';
+import {narrowRun, narrowWrapFindings} from '../lib/narrow-wrap-findings.ts';
 import {configureMeasure} from '../lib/measure.ts';
 import {renderDeck} from '../lib/present/render-deck.ts';
 import {installResolveHook} from '../lib/resolve-hook.ts';
@@ -81,4 +81,11 @@ test('specFindings() carries text-narrow-wrap into renderSpec; without it the fi
   const has = (r: Awaited<ReturnType<typeof renderSpec>>) => r.verdict.findings.some(f => f.rule === 'text-narrow-wrap');
   assert.equal(has(await renderSpec(input, {measure, parts: [stepsPart]})), false);
   assert.equal(has(await renderSpec(input, {measure, parts: [stepsPart], ...specFindings()})), true);
+});
+
+test('narrowRun judges each authored paragraph on its own (ADR 0112 reuses it to place steps icons)', () => {
+  assert.deepEqual(narrowRun({text: '内容を確かめる', lines: ['内', '容', 'を', '確か', 'める']}), {avg: 7 / 5, n: 5});
+  assert.equal(narrowRun({text: '内容を確かめる', lines: ['内容を', '確かめる']}), undefined);
+  // the first paragraph is wide, the second reads as vertical text
+  assert.deepEqual(narrowRun({text: '依頼を受け付ける\n確かめる', lines: ['依頼を受け付ける', '確', 'か', 'める']}), {avg: 4 / 3, n: 3});
 });
