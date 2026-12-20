@@ -35,7 +35,9 @@ cmd="${1:-}"; shift || true
 # --help / -h: the command's usage line from the header above (check, overlay, annotate and site print their own, longer help)
 case "$cmd" in check|overlay|annotate|site) ;; *)
   for a in "$@"; do if [ "$a" = --help ] || [ "$a" = -h ]; then
-    grep "^# svg-diagram $cmd " "${BASH_SOURCE[0]}" | sed 's/^# //'; exit 0
+    # a command the header does not name (a typo) falls through to the list of commands below
+    line="$(grep -F "# svg-diagram $cmd " "${BASH_SOURCE[0]}" | grep -v '^[^#]' || true)"
+    if [ -n "$cmd" ] && [ -n "$line" ]; then printf '%s\n' "$line" | sed 's/^# //'; exit 0; fi; break
   fi; done ;;
 esac
 case "$cmd" in

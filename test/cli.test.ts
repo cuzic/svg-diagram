@@ -928,4 +928,12 @@ test('bin --help / -h: a command without its own help prints its usage line and 
     assert.equal(r.status, 0, out(r));
     assert.match(r.stdout, new RegExp(`^svg-diagram ${cmd} `));
   }
+  // a typo is not a command: the list of commands, exit 2 (as without --help)
+  const typo = spawnSync('bash', [BIN, 'buid', '--help'], {encoding: 'utf8'});
+  assert.equal(typo.status, 2, out(typo));
+  assert.match(typo.stdout, /svg-diagram build /);
+  // check keeps its own, longer help
+  const check = spawnSync('bash', [BIN, 'check', '--help'], {encoding: 'utf8'});
+  assert.equal(check.status, 0, out(check));
+  assert.match(check.stdout, /--format/);
 });
