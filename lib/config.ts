@@ -5,7 +5,7 @@ import path from 'node:path';
 import type {DiagramData} from './types/core.ts';
 import type {Config, FontSpecs} from './types/project.ts';
 import {DEFAULT_LEGEND_LABELS, RULE_DOCS} from './rules.ts';
-import {DECK_RULE_DOCS} from './deck-rules.ts';
+import {DECK_RULE_IDS} from './rule-ids.ts';
 import {checkFrameStyles, mergeFrameStyles} from './frame-styles.ts';
 import {checkMinText, checkTones, MIN_FONT_SIZE, mergeTones} from './tokens.ts';
 import {checkToday, resolveToday} from './today.ts';
@@ -67,7 +67,7 @@ function checkAccept(cfg: Config, f: string): void {
   if (typeof acc !== 'object' || acc === null || Array.isArray(acc)) throw new Error(`${f}: "accept" must be an object like {"gray-tone-collision": "why this is fine"}`);
   for (const [k, v] of Object.entries(acc)) {
     // a deck's rules too (ADR 0095 C6): a project accepts them for every deck pptx-deck draws
-    if (!Object.hasOwn(RULE_DOCS, k) && !Object.hasOwn(DECK_RULE_DOCS, k)) throw new Error(`${f}: accept: unknown rule "${k}" (see RULE_DOCS: ${[...Object.keys(RULE_DOCS), ...Object.keys(DECK_RULE_DOCS)].join(', ')})`);
+    if (!Object.hasOwn(RULE_DOCS, k) && !DECK_RULE_IDS.has(k)) throw new Error(`${f}: accept: unknown rule "${k}" (see RULE_DOCS: ${[...Object.keys(RULE_DOCS), ...DECK_RULE_IDS].join(', ')})`);
     if (typeof v !== 'string' || !v.trim()) throw new Error(`${f}: accept["${k}"] must be a non-empty reason string`);
   }
 }
