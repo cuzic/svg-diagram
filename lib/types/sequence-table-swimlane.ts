@@ -11,7 +11,7 @@ export interface SequenceActor {
   id: string; label: string; tone?: BoxTone;
   /** The owner (an id of `owners`) this participant is: its header takes the owner's tone unless it has its own (ADR 0096 D4). */
   by?: string;
-  /** An installed SVG icon (see `icon`) above the label in the header, 20px, in `iconTone` (default: the label's text colour). The label carries the meaning, so the icon is `aria-hidden`. */
+  /** An installed SVG icon (see `icon`) above the label in the header, 20px (on a canvas, scaled with the text), in `iconTone` (default: the label's text colour). The label carries the meaning, so the icon is `aria-hidden`. */
   icon?: IconName;
   iconTone?: TextTone;
   /** Internal: the installed path of `icon`, resolved by sequence(). */
@@ -328,6 +328,9 @@ export interface LaidOutSequence extends Rect {
   steps: LaidOutSeqStep[];
   lifeTop: number;
   lifeBottom: number;
+  /** The participant names' and the steps' text sizes (what it was laid out with), for the slide-fit and canvas checks. */
+  titleSize: number;
+  size: number;
 }
 export interface LaidOutTableCell {text: string; tone?: TextTone; bold: boolean; mono: boolean; align: Align; vAlign?: 'top' | 'center'; lines: string[]; x: number; w: number; top: number; icon?: CellIcon; /** A badge cell (ADR 0114): its rounded box and the baseline of its word. */ badge?: TableBadgeBox; /** With an icon and centred / right-aligned text: the first line's width (the icon goes just before it). */ lineW?: number}
 /** Where a table cell's badge is drawn (ADR 0114). */

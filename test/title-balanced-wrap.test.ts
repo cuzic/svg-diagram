@@ -111,3 +111,26 @@ test('round 2 m2: a long English word does not widen the clause tolerance', () =
   const got = wrapBalanced(t, {atomWidth: a => (/^[\x20-\x7e]+$/.test(a) ? 0.55 : 1) * [...a].length, mode: 'phrase', maxWidth: 20});
   assert.ok((got.at(-1) ?? '').length >= 4, got.join('|'));
 });
+
+test('a slide heading breaks between bunsetsu, not inside a word (it once gave 咲き終わってい／る)', () => {
+  const title = '庭の花の見本の話花鳥風月：咲き終わっている花を選ぶ判断と、庭の絵の並べ方の共有';
+  const got = lines(planDeckLayout({title}, undefined, fixed).top, 'title');
+  assert.equal(got.join(''), title);
+  assert.ok(got.length >= 2, String(got));
+  for (const [i, l] of got.slice(0, -1).entries()) assert.ok(!/[ぁ-ゖ]$/.test(l) || !/^[ぁ-ゖ]/.test(got[i + 1] ?? ''), `breaks inside a word: ${got.join(' / ')}`);
+});
+
+test('a title with a long kana bunsetsu keeps the balanced lines (no smaller cover title), and each paragraph is decided on its own', () => {
+  const t = 'この機能を使えばすぐにできるようになりますので安心して使ってください';
+  const phrase = lines(planDeckLayout({layout: 'cover', title: t}, undefined, fixed).top, 'title');
+  const asBefore = wrapBalanced(t, {maxWidth: 1040, atomWidth: a => fixed(a, 56, true), mode: 'phrase'});
+  assert.deepEqual(phrase, asBefore, 'more lines between bunsetsu: broken as before');
+  const two = 'あ'.repeat(60) + '\n' + '庭の花の見本の話花鳥風月：咲き終わっている花を選ぶ判断と、庭の絵の並べ方の共有';
+  const got = lines(planDeckLayout({title: two}, undefined, fixed).top, 'title');
+  assert.ok(!got.some((l, i) => /い$/.test(l) && /^る/.test(got[i + 1] ?? '')), got.join(' / '));
+  // a slide heading whose bunsetsu break gives as many lines but uneven ones (31 + 2 characters) is broken as before
+  for (const h of ['手順をおぼえればだれにでもかんたんにできるようになっているので安心', '新しい機能を使えばすぐにできるようになりますので安心して使ってくださいお願いします']) {
+    const ls = lines(planDeckLayout({title: h}, undefined, fixed).top, 'title').map(l => [...l].length);
+    assert.ok(Math.max(...ls) - Math.min(...ls) <= 4, `${h}: ${ls}`);
+  }
+});
