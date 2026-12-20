@@ -240,9 +240,13 @@ test('container overflow: the letters of a line reach as high as its largest tsp
   // a 30px tspan in a 14px line: judged at 30px (0.88em above the baseline), not at the text's own 14px
   assert.deepEqual(over('<rect x="20" y="40" width="200" height="30" fill="#fff"/><text x="30" y="62" font-size="14">ab<tspan font-size="30">Big</tspan></text>'), [8.4]);
   assert.deepEqual(over('<rect x="20" y="40" width="200" height="30" fill="#fff"/><text x="30" y="62" font-size="14">ab<tspan font-size="14">Big</tspan></text>'), []);
-  // two lines are judged by their line box: the same first line alone fits by its letters
-  assert.deepEqual(over('<rect x="20" y="26" width="300" height="90" fill="#fff"/><text x="30" y="60" font-size="32">one</text>'), []);
-  assert.deepEqual(over('<rect x="20" y="26" width="300" height="90" fill="#fff"/><text x="30" y="60" font-size="32">one<tspan x="30" y="100">two</tspan></text>'), [7]);
+  // two lines are judged by their line box (the font's ascent, which differs by font file): a box whose top is the line box's top is 4px short (the padding);
+  // the same first line alone is judged by its letters (0.88em up), lower than the line box where the ascent is taller
+  const asc = T('one', 32).ascent, top = Math.floor(60 - asc);
+  const two = over(`<rect x="20" y="${top}" width="300" height="100" fill="#fff"/><text x="30" y="60" font-size="32">one<tspan x="30" y="100">two</tspan></text>`);
+  assert.equal(two.length, 1);
+  assert.ok(Math.abs(two[0]! - (4 - (60 - asc - top))) < 0.2, String(two[0]));
+  if (asc > 0.88 * 32 + 1) assert.ok((over(`<rect x="20" y="${top}" width="300" height="100" fill="#fff"/><text x="30" y="60" font-size="32">one</text>`)[0] ?? 0) < two[0]!);
   // in a scale(2) group the font size and the baseline are scaled too: a 14px chip (22 high) fits, 18 high does not
   assert.deepEqual(over('<g transform="scale(2)"><rect x="50" y="20" width="100" height="22" fill="#fff"/><text x="56" y="36" font-size="14">Typing</text></g>'), []);
   assert.deepEqual(over('<g transform="scale(2)"><rect x="50" y="20" width="100" height="18" fill="#fff"/><text x="56" y="36" font-size="14">Typing</text></g>'), [7]);
