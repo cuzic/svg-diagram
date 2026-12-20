@@ -32,6 +32,12 @@ if [ "$maj" -lt 22 ] || { [ "$maj" -eq 22 ] && [ "$min" -lt 18 ]; }; then
   exit 2
 fi
 cmd="${1:-}"; shift || true
+# --help / -h: the command's usage line from the header above (check, overlay, annotate and site print their own, longer help)
+case "$cmd" in check|overlay|annotate|site) ;; *)
+  for a in "$@"; do if [ "$a" = --help ] || [ "$a" = -h ]; then
+    grep "^# svg-diagram $cmd " "${BASH_SOURCE[0]}" | sed 's/^# //'; exit 0
+  fi; done ;;
+esac
 case "$cmd" in
   spec)    exec node "$B/spec-diagram.$X" "$@" ;;
   overlay) exec node "$B/overlay-diagram.$X" "$@" ;;

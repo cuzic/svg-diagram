@@ -921,3 +921,11 @@ test('check --docs: a source behind a figure that also is an argument is one bui
   assert.match(only.stderr, /1 件中 1 件が検査できなかった/);
   fs.rmSync(p, {recursive: true});
 });
+
+test('bin --help / -h: a command without its own help prints its usage line and exits 0 (it once read --help as a file name)', () => {
+  for (const [cmd, flag] of [['build', '--help'], ['pptx-deck', '--help'], ['deck', '-h']] as const) {
+    const r = spawnSync('bash', [BIN, cmd, flag], {encoding: 'utf8'});
+    assert.equal(r.status, 0, out(r));
+    assert.match(r.stdout, new RegExp(`^svg-diagram ${cmd} `));
+  }
+});
