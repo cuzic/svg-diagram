@@ -7,6 +7,7 @@ import path from 'node:path';
 import {closeMeasurer} from '../lib/dsl.ts';
 import {deckAcceptFor, deckFindings, deckOutline, figureAccept} from '../lib/deck-rules.ts';
 import {validateDeck} from '../lib/deck-spec.ts';
+import {prepareDeck} from '../lib/deck-prepare.ts';
 import {validateSpec} from '../lib/spec.ts';
 import {acceptField} from '../lib/spec-kit.ts';
 import {validateAgainst} from '../lib/spec-validation.ts';
@@ -51,6 +52,19 @@ test('deck-callout-repeats-title: a callout that is the title again (spaces and 
   ]}]}), ['deck-callout-repeats-title slides[0].callouts[0].text', 'deck-callout-repeats-title slides[0].callouts[1].text']);
 });
 
+test('a finding names the field the writer wrote: a question slide\'s question, an agenda item, a "here" slide\'s section; a URL is no label', () => {
+  const written = {itemKinds: [{id: 'k', title: '協議事項', prefix: 'K'}], items: [{id: 'a', kind: 'k', title: '課題：配送の遅れ'}],
+    sections: [{id: 's', title: '進め方です', short: '進め方'}], slides: [
+      {layout: 'question', question: '課題：何が遅いか', answer: '受付が遅い'},
+      {item: 'a'},
+      {item: 'a', title: '配送が遅れた', callouts: [{text: '配送が遅れた'}]},
+      {layout: 'here', section: 's'},
+      {title: 'https://example.com の使い方'},
+    ]} as unknown as DeckSpec;
+  assert.deepEqual(deckFindings(prepareDeck(written), {}, written).map(f => `${f.rule} ${f.path}`), [
+    'deck-title-label slides[0].question', 'deck-title-label slides[1].item', 'deck-callout-repeats-title slides[2].callouts[0].text', 'deck-title-polite slides[3].section']);
+});
+
 test('accept keeps a deck finding as info with the reason (C1), only for its own rule', () => {
   const [f] = deckFindings({slides: [{title: '課題：受付に 3 日かかる'}]}, {'deck-title-label': '目次と揃える'});
   assert.equal(f?.severity, 'info');
@@ -78,18 +92,24 @@ test('deckAcceptFor hands the deck\'s figure rules to every spec figure (slide, 
   assert.equal(out.slides[3]?.figure, 'flow.ts', 'a .ts figure has no spec: the CLI hands it the ids in the project\'s accept');
   assert.deepEqual(figureAccept(deck.accept), {'text-stock-phrase': 'デッキ', 'layout-unused-space': 'デッキ'});
   assert.equal(deckAcceptFor({slides: [{title: 'x'}]}).slides.length, 1);
+  // the Worker hands it after prepareDeck, so a map drawn from the sections (ADR 0098) gets it too
+  const mapped = deckAcceptFor(prepareDeck({accept: {'layout-unused-space': '目次'}, sections: [{id: 's', title: '進め方', short: '進め方'}, {id: 't', title: '結果', short: '結果'}], slides: [{title: 'x', section: 's'}, {title: '目次', map: {}}]} as unknown as DeckSpec));
+  assert.deepEqual((mapped.slides[1]?.figure as {accept?: unknown} | undefined)?.accept, {'layout-unused-space': '目次'});
 });
 
-test('the schemas take accept on a figure and a deck: reasons are text, at most 30 ids', () => {
+test('the schemas take accept on a figure and a deck: reasons are text, at most 30 ids on a deck and 60 on a figure (the deck\'s and its own)', () => {
   assert.deepEqual(validateSpec(figure({'text-stock-phrase': '固有の名前'})), []);
   assert.match(JSON.stringify(validateSpec(figure({'text-stock-phrase': ''}))), /accept\.text-stock-phrase.*must not be empty/);
   assert.match(JSON.stringify(validateSpec({...figure(), accept: {a: 1}})), /accept\.a.*must be a string/);
-  assert.match(JSON.stringify(validateSpec(figure(Object.fromEntries(Array.from({length: 31}, (_, i) => [`r${i}`, 'x']))))), /has 31 fields; the limit is 30/);
+  assert.match(JSON.stringify(validateSpec(figure(Object.fromEntries(Array.from({length: 61}, (_, i) => [`r${i}`, 'x']))))), /has 61 fields; the limit is 60/);
+  const ids = (from: number) => Object.fromEntries(Array.from({length: 30}, (_, i) => [`r${from + i}`, 'x']));
+  assert.deepEqual(validateDeck(deckAcceptFor({accept: ids(0), slides: [{title: 'x', figure: figure(ids(100))}]})), [], 'thirty of the deck\'s and thirty of its own');
+  assert.match(JSON.stringify(validateDeck({accept: {...ids(0), extra: 'x'}, slides: [{title: 'x'}]})), /accept.*has 31 fields; the limit is 30/);
   assert.deepEqual(validateDeck({accept: {'deck-title-label': '目次と揃える'}, slides: [{title: '課題：x', figure: figure({'text-stock-phrase': 'x'})}]}), []);
 });
 
 test('acceptField: any id up to 64 characters, a reason of 1 to 200 characters', () => {
-  const schema = acceptField('x');
+  const schema = acceptField('x', 30);
   assert.deepEqual(validateAgainst(schema, {'layout-unused-space': '余白は注記の置き場'}), []);
   assert.match(JSON.stringify(validateAgainst(schema, {['a'.repeat(65)]: 'x'})), /is 65 characters; the limit is 64/);
   assert.match(JSON.stringify(validateAgainst(schema, {r: 'あ'.repeat(201)})), /the limit is 200/);

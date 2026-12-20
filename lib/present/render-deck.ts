@@ -161,6 +161,6 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
     return {...slide, notes: s.notes ?? ''};
   });
   if (cache) { const live = new Set(keys.filter((k): k is string => k !== null)); for (const k of cache.keys()) if (!live.has(k)) cache.delete(k); }
-  for (const f of deckFindings(loaded.deck, accept)) warnings.push(`[${f.rule}] ${f.path}: ${f.message}`);
+  for (const f of deckFindings(loaded.deck, accept, loaded.written)) warnings.push(`[${f.rule}] ${f.path}: ${f.message}`);
   return {title: deck.title ?? '', slides, errors: errors.map(paths.line), warnings: warnings.map(paths.line)};
 }

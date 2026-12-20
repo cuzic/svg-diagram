@@ -56,8 +56,8 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
   const invalid = services.validate(input);
   if (invalid.length) return noneAt(invalid);
   // ADR 0096 D1: a slide's areas drawn as columns that know their places; their messages placed back on the cells
-  // ADR 0095 C6: the deck's accept handed to its figures (the caller checks each figure with renderSpecEdge first: hand it deckAcceptFor's too)
-  const written = withCalloutObjects(deckAcceptFor(input)) as DeckSpec, prepared = prepareDeck(written), deck = withAreaColumns(prepared), paths = cellPaths(written), engine = guardedEngine(givenEngine), fonts = fontsOf(opts.font);
+  // ADR 0095 C6: the deck's accept handed to its figures, the ones prepareDeck makes (maps) too; the caller checks each figure with renderSpecEdge first: hand it deckAcceptFor's too
+  const written = withCalloutObjects(input) as DeckSpec, prepared = deckAcceptFor(prepareDeck(written)), deck = withAreaColumns(prepared), paths = cellPaths(written), engine = guardedEngine(givenEngine), fonts = fontsOf(opts.font);
   const none = (found: SpecIssue[]): DeckEdgeResult => noneAt(found.map(paths.issue));
   const issues: SpecIssue[] = [];
   /** A figure planned as PowerPoint shapes: slide i's own, or its column j's (ADR 0058). */
@@ -174,5 +174,5 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
     pngs.push(list);
   }
   const pptx = await zipPackage(deckEntries(planned, pngs, deck.title));
-  return {pptx, issues: [], warnings: capped(warnings.map(paths.issue)), findings: deckFindings(prepared, written.accept), outline: deckOutline(prepared), slides: planned.map((p, i) => ({scale: p.scale, minTextPt: p.minTextPt, native: (figures[i]?.native ?? 0) + (columnFigures[i] ?? []).reduce((n, f) => n + (f?.native ?? 0), 0), pictures: p.pictures.length, columns: (p.columns ?? []).map(c => ({scale: c.scale, minTextPt: c.minTextPt}))}))};
+  return {pptx, issues: [], warnings: capped(warnings.map(paths.issue)), findings: deckFindings(prepared, written.accept, written), outline: deckOutline(prepared), slides: planned.map((p, i) => ({scale: p.scale, minTextPt: p.minTextPt, native: (figures[i]?.native ?? 0) + (columnFigures[i] ?? []).reduce((n, f) => n + (f?.native ?? 0), 0), pictures: p.pictures.length, columns: (p.columns ?? []).map(c => ({scale: c.scale, minTextPt: c.minTextPt}))}))};
 }

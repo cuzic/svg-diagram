@@ -312,6 +312,8 @@ svg-diagram には次の検査がすでにある。
 - `lib/deck-rules.ts`: `DECK_RULE_DOCS`、`deckFindings(deck, accept)`、`deckOutline`、`deckAcceptFor`、`figureAccept`。検査は描く形に直したデッキ(`prepareDeck` の後。「here」・問いのスライドのタイトルが入っている)に掛ける。`prepareDeck` はスライドの数と順を変えないので、場所は書いたデッキの `slides[i]` のまま。
 - 3 つの道: `pptx-deck` は `⚠ [規則] 場所: 文`、present(`serve`・`site`)は `warnings` に `[規則] ` を付けて足す、Worker は `DeckEdgeResult` に `findings` と `outline` を足した(描けなかったときは空)。
 - C5 の `figures`(図の要約)と `figureDigest` は、使う規則(D2・D3・D7・D9・D30)と一緒に次の PR で入れる。この PR の規則は、スライドの文字だけで決まる。
-- C6: 図の JSON spec とデッキの最上位の `accept` は `{規則id: 理由}`(理由は 200 字まで、30 個まで)。スキーマの検証器(`lib/spec-validation.ts`)に、キーの自由な object(`additionalProperties` にスキーマ、`propertyNames`、`maxProperties`)を足した。CLI の道は、`.ts` の図にも渡るように、デッキの `accept` を設定(`cfg.accept`)に合わせて渡す(デッキが設定に勝ち、図が両方に勝つ)。
+- C6: 図の JSON spec とデッキの最上位の `accept` は `{規則id: 理由}`(理由は 200 字まで。デッキは 30 個まで、図はデッキから渡る分と合わせて 60 個まで)。Worker は `prepareDeck` の後で図に渡すので、目次の地図や議題の表のように、デッキが作る図にも効く。スキーマの検証器(`lib/spec-validation.ts`)に、キーの自由な object(`additionalProperties` にスキーマ、`propertyNames`、`maxProperties`)を足した。CLI の道は、`.ts` の図にも渡るように、デッキの `accept` を設定(`cfg.accept`)に合わせて渡す(デッキが設定に勝ち、図が両方に勝つ)。
 - `accept-unknown-rule` は全部入りの描画(`legacy-core`。MCP の `svg-diagram/spec/edge` もこれ)でだけ出す。規則の id の一覧は、説明を bundle に入れないために `lib/rule-ids.ts`(`RULE_IDS`)に分け、`RULE_DOCS` と同じであることをテストで確かめる。`RULE_DOCS` をそのまま読み込むと `./browser` が約 52 KB 増えた。部品を選んで描く道(`pptx-deck` などの JSON の図)では出さない。
+- 指摘の場所は、書き手が書いた欄を指す: 問いのスライドは `slides[i].question`、議題の項目は `slides[i].item`、「here」のスライドは `slides[i].section`。議題の番号(「K1 」)は外してから検査する。
+- 既知の限り: `deck-fill-width` はデッキが出す警告で、Worker では規則の id を持たないので、`accept` で下げられない(この ADR より前からの形)。
 - D11 は「です」「ます」で終わるもの(後ろの句点・感嘆符は除く)だけに当てる。「でした」「ません」は当てない。D21 の「数字に挟まれたコロン」は、ラベルの最後と次の字がどちらも数字のとき。
