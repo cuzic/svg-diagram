@@ -125,7 +125,12 @@ test('a title with a long kana bunsetsu keeps the balanced lines (no smaller cov
   const phrase = lines(planDeckLayout({layout: 'cover', title: t}, undefined, fixed).top, 'title');
   const asBefore = wrapBalanced(t, {maxWidth: 1040, atomWidth: a => fixed(a, 56, true), mode: 'phrase'});
   assert.deepEqual(phrase, asBefore, 'more lines between bunsetsu: broken as before');
-  const two = 'あ'.repeat(30) + '\n' + '庭の花の見本の話花鳥風月：咲き終わっている花を選ぶ判断と、庭の絵の並べ方の共有';
+  const two = 'あ'.repeat(60) + '\n' + '庭の花の見本の話花鳥風月：咲き終わっている花を選ぶ判断と、庭の絵の並べ方の共有';
   const got = lines(planDeckLayout({title: two}, undefined, fixed).top, 'title');
   assert.ok(!got.some((l, i) => /い$/.test(l) && /^る/.test(got[i + 1] ?? '')), got.join(' / '));
+  // a slide heading whose bunsetsu break gives as many lines but uneven ones (31 + 2 characters) is broken as before
+  for (const h of ['手順をおぼえればだれにでもかんたんにできるようになっているので安心', '新しい機能を使えばすぐにできるようになりますので安心して使ってくださいお願いします']) {
+    const ls = lines(planDeckLayout({title: h}, undefined, fixed).top, 'title').map(l => [...l].length);
+    assert.ok(Math.max(...ls) - Math.min(...ls) <= 4, `${h}: ${ls}`);
+  }
 });

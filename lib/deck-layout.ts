@@ -94,13 +94,14 @@ function wrapped(text: string, size: number, width: number, w: TextWidth, bold: 
 function wrappedTitle(text: string, size: number, width: number, w: TextWidth, bold: boolean): string[] {
   const atomWidth = (a: string) => w(a, size, bold), parts = text.split('\n');
   if (parts.length > 1 && parts.at(-1) === '') parts.pop(); // a trailing \n adds no empty last line (as wrapBalanced)
-  // each paragraph between bunsetsu (not 咲き終わってい／る), unless a bunsetsu is wider than a line or it takes more lines than
-  // breaking as before (a long kana bunsetsu makes the balanced lines uneven, and a cover's title smaller)
+  const widest = (ls: string[]) => Math.max(0, ...ls.map(l => splitAtoms(l).reduce((n, a) => n + atomWidth(a), 0)));
+  // each paragraph between bunsetsu (not 咲き終わってい／る), unless a bunsetsu is wider than a line, or that takes more lines or a
+  // line over two characters longer than breaking as before (a long kana bunsetsu: uneven lines, and a cover's title smaller)
   return parts.flatMap(p => {
     const phrase = wrapBalanced(p, {maxWidth: width, atomWidth, mode: 'phrase'});
     if (longestUnitWidth(splitAtoms(p), atomWidth, 'bunsetsu') > width) return phrase;
     const bunsetsu = wrapBalanced(p, {maxWidth: width, atomWidth, mode: 'bunsetsu'});
-    return bunsetsu.length <= phrase.length ? bunsetsu : phrase;
+    return bunsetsu.length <= phrase.length && widest(bunsetsu) <= widest(phrase) + 2 * size ? bunsetsu : phrase;
   });
 }
 
