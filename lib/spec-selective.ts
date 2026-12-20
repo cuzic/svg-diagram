@@ -33,7 +33,7 @@ type PartOptions = {
 const SCHEMA_KEYS = {
   type: true, description: true, const: true, enum: true, properties: true, required: true,
   additionalProperties: true, items: true, oneOf: true, minItems: true, maxItems: true,
-  minLength: true, maxLength: true, minimum: true, maximum: true,
+  minLength: true, maxLength: true, minimum: true, maximum: true, propertyNames: true, maxProperties: true,
 } satisfies Record<keyof JsonSchema, true>;
 
 function checkSchema(schema: JsonSchema, path: string): void {
@@ -71,7 +71,7 @@ export function partCatalog({parts}: PartOptions) {
 type RenderOptions = Parameters<typeof renderBands>[1];
 type FindingOptions = Pick<RenderOptions, 'diagramFindings' | 'diagramAcceptHint'>;
 type SpecDocument = Pick<RenderOptions, 'theme' | 'width' | 'appearance' | 'density' | 'desc' | 'showTitle' | 'sourceLine' | 'canvas'>
-  & {title: string; lang?: 'en' | 'ja'; legend?: 'auto' | false; parts: Json[]};
+  & {title: string; lang?: 'en' | 'ja'; legend?: 'auto' | false; parts: Json[]; accept?: RenderOptions['accept']};
 
 function assemble(written: unknown, options: PartOptions) {
   const parts = registry(options.parts);
@@ -141,9 +141,9 @@ function prepareSpec(input: unknown, options: PrepareOptions) {
   const {doc, bands, issues} = assemble(input, options);
   if (issues.length) throw new SpecError(issues);
   const connectors = options.parts.find(part => part.connectors)?.connectors;
-  const {title, theme, width, appearance, density, showTitle, sourceLine, canvas, lang, desc} = doc;
+  const {title, theme, width, appearance, density, showTitle, sourceLine, canvas, lang, desc, accept} = doc;
   return {doc, bands, drawOptions: {captions: options.captions, title, theme, width, appearance, density, showTitle,
-    sourceLine, canvas, legend: doc.legend, desc: desc ?? (lang === 'en' ? title : undefined), connectors}};
+    sourceLine, canvas, accept, legend: doc.legend, desc: desc ?? (lang === 'en' ? title : undefined), connectors}};
 }
 
 /** Document findings (mid-word breaks, terms, placeholders, stock phrases, page-level checks) for `renderSpec`: spread into its options to opt in, `renderSpec(spec, {parts, measure, ...specFindings()})`. */
@@ -185,7 +185,7 @@ export function prepareSpecLayout(input: unknown, options: PrepareOptions & {pro
   const addAutoLegend = addLegend(bands, doc, options, options.project);
   return async (measurement: RenderOptions['measure'] | BatchMeasurement, maxHeight?: number) => {
     const prepared = await prepareBands(bands, {
-      ...drawOptions, wrap, keepWords, tones, maxWidth, maxHeight, accept, legend: doc.legend ?? options.project?.legend, addAutoLegend,
+      ...drawOptions, wrap, keepWords, tones, maxWidth, maxHeight, accept: accept ? {...accept, ...doc.accept} : doc.accept, legend: doc.legend ?? options.project?.legend, addAutoLegend,
       ...withSpecLanguage(doc.lang, specFindings(terms)),
       ...(typeof measurement === 'function' ? {measure: measurement} : measurement),
     });
