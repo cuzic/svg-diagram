@@ -90,8 +90,7 @@ export function verticalColumns(text: string, size: number, weight: number, widt
       const {token, len: l} = settle(raw);
       let hangs = false;
       if (cells.length && !fits(l)) {
-        if (noStart(token) && !hung) hung = hangs = true; // a mark that may not start a column hangs below this one: one cell at most
-        else {
+        { // (a mark that may not start a column does not hang below it: the cell before goes with it, ADR 0120 D2)
           // break before the token; cells that may not end a column (an opening bracket) or whose follower may not start one (a closing mark)
           // go with it, as many as it takes. A column that would be only opening brackets keeps them (nothing to carry them with).
           const carry: VCell[] = [];

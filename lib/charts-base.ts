@@ -210,7 +210,7 @@ export class Canvas {
     for (const c of cands) if (this.free(this.boxOf(s, Math.round(c.x), Math.round(c.y), c.anchor, o.bold), o.host ?? -1, 0, !!o.plate)) return this.text(s, c.x, c.y, c.anchor, fill, o);
     return undefined;
   }
-  /** Wraps text into lines no wider than `maxW` (an atom wider than that stays on a line of its own). */
+  /** Wraps text into lines no wider than `maxW` (a word wider than that is broken, ADR 0120 D1). */
   wrap(s: string, maxW: number, bold = false): string[] {
     return wrapAtoms(splitAtoms(s), {maxWidth: Math.max(20, maxW), atomWidth: a => textWidth(this.widthOf, a, this.size, bold ? 700 : 400), mode: this.mode});
   }

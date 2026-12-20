@@ -23,6 +23,8 @@ const CANNOT_START_LINE: ReadonlySet<string> = new Set(
   '、。，．・：；！？」』）〕】〉》ゝゞーぁぃぅぇぉっゃゅょァィゥェォッャュョ'.split(''),
 );
 const CANNOT_END_LINE: ReadonlySet<string> = new Set('「『（〔【〈《'.split(''));
+/** A word wider than a line is broken after these first (a URL, a path, a host and port), then between its characters (ADR 0120 D1). */
+const BREAK_AFTER: ReadonlySet<string> = new Set('/-.:_?&=#,;@~+\\|'.split(''));
 
 const isWhitespace = (atom: string): boolean => /^\s+$/.test(atom);
 
@@ -65,10 +67,17 @@ function scriptRun(atom: string): 'k' | 'h' | '' {
 // wrapStyledAtoms(atoms, {maxWidth, atomWidth, mode}) -> one atom list per rendered line, so whatever an atom carries (a weight, a
 // tone: see layout.ts styledAtoms) stays with it onto its line. An atom with `glue` belongs to the atom before it (a Latin word
 // that a bold/colour span boundary cut in two): the two are one unit for breaking, so a word is never split between lines;
-// a unit wider than a line is placed whole, as a single overlong atom already was. Trailing whitespace atoms are dropped.
-export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(atoms: A[], {maxWidth, atomWidth, mode}: {maxWidth: number; atomWidth: (atom: A) => number; mode: WrapMode}): A[][] {
+// a unit wider than a line is broken after a symbol, then between characters, and starts a line of its own (ADR 0120 D1; the
+// pieces' widths come from atomWidth, so a caller whose atoms carry a width of their own passes breakLong: false and keeps such a
+// unit whole). A mark that may not start a line takes the unit before it along to the next line rather than hang past the line's
+// end (ADR 0120 D2). Trailing whitespace atoms are dropped.
+export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input: A[], {maxWidth, atomWidth, mode, breakLong = true}: {maxWidth: number; atomWidth: (atom: A) => number; mode: WrapMode; breakLong?: boolean}): A[][] {
+  const startsLine = new Set<A>();
+  const atoms = breakLong ? breakOverlongUnits(input, atomWidth, maxWidth, startsLine) : input;
+  const widthOfAll = (as: readonly A[]): number => as.reduce((s, a) => s + atomWidth(a), 0);
   const lines: A[][] = [];
   let cur: A[] = [];
+  let starts: number[] = []; // where in `cur` each unit begins
   let curWidth = 0;
   let hardBreakBeforeLast = false; // the last line starts after an explicit \n: its length is the author's
   let lastLineStart = 0; // index in `atoms` of the first atom of the line being built (the orphan fix needs what stood just before it)
@@ -77,12 +86,12 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(atoms:
 
   for (let i = 0; i < atoms.length; i++) {
     const atom = must(atoms[i]);
-    if (atom.text === '\n') { lines.push(cur); cur = []; curWidth = 0; hardBreakBeforeLast = true; continue; } // explicit line break
+    if (atom.text === '\n') { lines.push(cur); cur = []; starts = []; curWidth = 0; hardBreakBeforeLast = true; continue; } // explicit line break
     if (isWhitespace(atom.text)) {
       if (cur.length === 0) continue; // don't start a line with whitespace
       const w = atomWidth(atom);
-      if (curWidth + w <= maxWidth) { cur.push(atom); curWidth += w; }
-      else { lines.push(cur); cur = []; curWidth = 0; }
+      if (curWidth + w <= maxWidth) { starts.push(cur.length); cur.push(atom); curWidth += w; }
+      else { lines.push(cur); cur = []; starts = []; curWidth = 0; }
       continue;
     }
 
@@ -100,29 +109,64 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(atoms:
     }
     const start = i;
     i = j;
+    if (startsLine.has(atom) && cur.length) { lines.push(cur); cur = []; starts = []; curWidth = 0; hardBreakBeforeLast = false; } // a broken overlong word starts its own line
     if (cur.length === 0 || curWidth + w <= maxWidth) {
       if (cur.length === 0) lastLineStart = start;
+      starts.push(cur.length);
       cur.push(...unit);
       curWidth += w;
-    } else if (CANNOT_START_LINE.has(atom.text)) {
-      // would-be line-start is prohibited punctuation — keep it on the
-      // current (now slightly overflowing) line instead of breaking before it.
-      // A katakana run it opens ('・テスト') is not dragged along: the run starts afresh after it.
+      continue;
+    }
+    let moved: {carry: A[]; at: number[]} | null;
+    if (CANNOT_START_LINE.has(atom.text)) {
+      // A katakana run the mark opens ('・テスト') is not dragged along: the run starts afresh after it.
       const cut = unit.findIndex((a, k) => k > 0 && !a.glue);
       if (cut > 0) {
         i = i - unit.length + cut; // the next iteration starts at the run's first character
         runGlue[i + 1] = false;
         unit = unit.slice(0, cut);
       }
-      cur.push(...unit);
-      curWidth += unit.reduce((s, a) => s + atomWidth(a), 0);
-    } else {
-      lines.push(cur);
-      cur = unit;
-      curWidth = w;
-      lastLineStart = start;
-      hardBreakBeforeLast = false;
+      moved = pushOut();
+      if (!moved) { starts.push(cur.length); cur.push(...unit); curWidth += widthOfAll(unit); continue; } // a line of one character: the mark hangs on it
+    } else moved = bracketsOut();
+    lines.push(cur);
+    cur = [...moved.carry, ...unit];
+    starts = [...moved.at, moved.carry.length];
+    curWidth = widthOfAll(cur);
+    lastLineStart = start;
+    hardBreakBeforeLast = false;
+  }
+
+  /** The units at the end of the line that go to the next line with a mark that may not start one: the unit before the mark (and any
+   *  marks and opening brackets before that); when the line is that unit alone, its last piece (after a symbol, else its last character). Null: nothing can go. */
+  function pushOut(): {carry: A[]; at: number[]} | null {
+    while (starts.length && isWhitespace(must(cur[must(starts.at(-1))]).text)) cur.length = must(starts.pop());
+    let b = starts.length - 1;
+    while (b > 0 && CANNOT_START_LINE.has(must(cur[must(starts[b])]).text)) b--;
+    while (b > 0 && CANNOT_END_LINE.has(must(cur[must(starts[b - 1])]).text)) b--;
+    if (b > 0) {
+      const from = must(starts[b]);
+      return {carry: cur.splice(from), at: starts.splice(b).map(s => s - from)};
     }
+    // the line is one unit (and the marks after it): its last atom goes, or, for a unit of one atom, the atom's last piece
+    const end = starts[1] ?? cur.length, rest = starts.slice(1);
+    if (end >= 2) { const from = end - 1; starts = [0]; return {carry: cur.splice(from), at: [0, ...rest.map(s => s - from)]}; }
+    const only = cur[0];
+    if (!only || !breakLong) return null;
+    const gs = graphemes(only.text);
+    if (gs.length < 2) return null;
+    let k = gs.length - 1;
+    for (let x = gs.length - 1; x >= 1; x--) if (BREAK_AFTER.has(must(gs[x - 1]))) { k = x; break; }
+    cur[0] = {...only, text: gs.slice(0, k).join('')};
+    starts = [0];
+    return {carry: [{...only, text: gs.slice(k).join(''), glue: false}, ...cur.splice(1)], at: [0, ...rest]};
+  }
+  /** Opening brackets at the end of the line go to the next line with what follows them. */
+  function bracketsOut(): {carry: A[]; at: number[]} {
+    let b = starts.length;
+    while (b > 1 && CANNOT_END_LINE.has(must(cur[must(starts[b - 1])]).text)) b--;
+    const from = starts[b];
+    return from === undefined ? {carry: [], at: []} : {carry: cur.splice(from), at: starts.splice(b).map(s => s - from)};
   }
   if (cur.length) lines.push(cur);
   const runGlued = new Set(atoms.filter((_, k) => runGlue[k])); // still part of a whole katakana / kanji run: the orphan fix must not split it
@@ -147,19 +191,47 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(atoms:
     }
   }
 
-  // Second pass: an opening bracket stranded at a line's end gets pulled
-  // forward onto the next line's start instead.
-  for (let i = 0; i < lines.length - 1; i++) {
-    const line = must(lines[i]);
-    const last = line.at(-1);
-    if (last && line.length > 1 && CANNOT_END_LINE.has(last.text)) {
-      line.pop();
-      must(lines[i + 1]).unshift(last);
-    }
-  }
-
   for (const line of lines) while (line.length && isWhitespace(must(line[line.length - 1]).text)) line.pop();
   return lines;
+}
+
+/** `atoms` with each unit (an atom and the atoms glued to it) wider than `maxWidth` cut into pieces: after each BREAK_AFTER mark, and a piece
+ *  still too wide into its characters. A piece keeps the atom it came from (its weight, tone); the pieces of one cut word are not glued,
+ *  so the wrap may break between them, and the first is put in `startsLine`. */
+function breakOverlongUnits<A extends {text: string; glue?: boolean}>(atoms: A[], atomWidth: (atom: A) => number, maxWidth: number, startsLine: Set<A>): A[] {
+  const out: A[] = [];
+  for (let i = 0; i < atoms.length;) {
+    let j = i + 1;
+    while (j < atoms.length && must(atoms[j]).glue) j++;
+    const unit = atoms.slice(i, j);
+    i = j;
+    const chars = unit.flatMap((a, k) => isWhitespace(a.text) || a.text === '\n' ? [] : graphemes(a.text).map(g => ({g, k})));
+    if (chars.length < 2 || chars.length !== unit.reduce((n, a) => n + graphemes(a.text).length, 0) || unit.reduce((s, a) => s + atomWidth(a), 0) <= maxWidth) { out.push(...unit); continue; }
+    // the atoms of chars[from, to), one per source atom
+    const piece = (from: number, to: number): A[] => {
+      const res: A[] = [];
+      for (let c = from; c < to;) {
+        const k = must(chars[c]).k;
+        let d = c;
+        while (d < to && must(chars[d]).k === k) d++;
+        res.push({...must(unit[k]), text: chars.slice(c, d).map(x => x.g).join(''), glue: res.length > 0});
+        c = d;
+      }
+      return res;
+    };
+    const pieces: A[][] = [];
+    let s = 0;
+    chars.forEach((c, x) => { if (BREAK_AFTER.has(c.g)) { pieces.push(piece(s, x + 1)); s = x + 1; } });
+    if (s < chars.length) pieces.push(piece(s, chars.length));
+    const first = out.length;
+    for (const p of pieces) {
+      if (p.reduce((w, a) => w + atomWidth(a), 0) <= maxWidth) out.push(...p);
+      else for (const a of p) for (const g of graphemes(a.text)) out.push({...a, text: g, glue: false});
+    }
+    const head = out[first];
+    if (head) startsLine.add(head);
+  }
+  return out;
 }
 
 // wrapAtoms(atoms, {maxWidth, atomWidth, mode}) -> string[] (one per rendered line)

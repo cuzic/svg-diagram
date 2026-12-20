@@ -1,6 +1,8 @@
 // The table harvey() and compare() both draw: criteria as rows, options as columns, a rating in every cell and, when the table is `ruled`,
 // a note beside it behind a dashed line. A band says what a rating looks like (`RatingLook`); everything else is here.
 import {partStep} from './parts.ts';
+import {splitAtoms} from './atoms.ts';
+import {longestUnitWidth} from './wrap.ts';
 import {must} from './must.ts';
 import {Canvas, fail, putAt} from './charts-base.ts';
 import type {ChartGeom, LaidOutChartPart} from './charts-base.ts';
@@ -43,12 +45,13 @@ export function layoutRatingTable<T>(t: RatingTable<T>, look: RatingLook<T>, g: 
     return tryFit(s, wrapW, limit, bold) ?? fail(who, `${what} is too long for ${Math.round(limit)}px (shorten it, or raise width)`);
   };
   // The header column may not be narrower than the widest unbreakable piece of a name (plus the 8px padding each side), even above the cap.
-  const atomW = (v: string, bold: boolean) => Math.max(...c.wrap(v, 1, bold).map(l => c.tw(l, bold)));
+  const atomW = (v: string, bold: boolean) => longestUnitWidth(splitAtoms(v), a => c.tw(a, bold), c.mode);
   const floorW = Math.max(...t.rows.map(r => atomW(r, true)), t.corner ? atomW(t.corner, false) : 0) + 16;
   const rowW = Math.max(floorW, Math.min(Math.max(...t.rows.map(r => c.tw(r, true)), t.corner ? c.tw(t.corner) : 0) + 16, g.w * (t.ruled ? 0.24 : 0.38)));
   const colW = (g.w - rowW) / t.cols.length, noteW = colW - ratingW - 16;
   if (t.ruled ? noteW < S * 4 : colW < ratingW) fail(who, `${t.cols.length} columns do not fit in ${Math.round(g.w)}px (raise width, or use fewer columns)`);
-  const heads = t.cols.map(k => (t.ruled ? tryFit(k, colW - 16, colW - 16, true) : null) ?? fit(k, colW - 8, colW - 4, boldHead(k), `the column name "${k}"`));
+  // a head whose word does not fit with 8px padding takes 4px (the word is wrapped at its own width then, so it is not broken: ADR 0120 D1 breaks only a word wider than the column)
+  const heads = t.cols.map(k => { const word = atomW(k, boldHead(k)); return (t.ruled && word <= colW - 16 ? tryFit(k, colW - 16, colW - 16, true) : null) ?? fit(k, Math.max(colW - 8, Math.min(word, colW - 4)), colW - 4, boldHead(k), `the column name "${k}"`); });
   const names = t.rows.map(r => fit(r, rowW - 16, rowW - 16, true, `the row name "${r}"`));
   const corner = t.corner ? fit(t.corner, rowW - 16, rowW - 16, false, 'the corner text') : [];
   const notes = t.cells.map(r => r.map(cell => {
