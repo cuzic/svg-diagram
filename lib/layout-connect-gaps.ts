@@ -2,7 +2,7 @@ import {atBand} from './source-ref.ts';
 import {parseRef} from './connect-geometry.ts';
 import {ceil4, labelRoom} from './connect-rules.ts';
 import type {LabelAxis} from './connect-rules.ts';
-import {BOX_PAD_Y, colSlots, rowChildGeometry, topIcon} from './layout-util.ts';
+import {BOX_PAD_Y, colSlots, rowChildGeometry, iconAnchored} from './layout-util.ts';
 import {must} from './must.ts';
 import type {LayoutServices} from './layout-core.ts';
 import type {RowLike} from './layout-ctx.ts';
@@ -61,7 +61,7 @@ export function prepareConnectorGaps(
   // yet). A node (icon above its text) is joined at its icon, centred: only its middle (`@0.5`) is at the box's middle.
   const isBox = (b: Band, id: string): boolean => b.type === 'box' && b.id === id;
   const aligned = (a: Band, b: Band, hi: {id: string; at: number}, lo: {id: string; at: number}): boolean =>
-    isBox(a, hi.id) && isBox(b, lo.id) && hi.at === lo.at && (hi.at === 0.5 || (!topIcon(a as BoxBand) && !topIcon(b as BoxBand)));
+    isBox(a, hi.id) && isBox(b, lo.id) && hi.at === lo.at && (hi.at === 0.5 || (!iconAnchored(a as BoxBand) && !iconAnchored(b as BoxBand)));
   // A node's top end is its icon, inside the box (anchorRect): the route runs on past the box's top edge by the box's top padding, and the
   // label, placed along the whole route, comes that much closer to the lower box. The gap the label needs grows by what keeps it clear
   // of the lower box: `drop × t / (1 − t)`, t the label's place counted from the upper end (labelAt 0.5: the drop itself).
@@ -72,7 +72,7 @@ export function prepareConnectorGaps(
   const nodeDrop = (lower: Band, end: {id: string; side: string}, labelAt: number | undefined, down: boolean, framed = false): number => {
     if (framed) return 0;
     const node = end.side === 'top' ? boxIn(lower, end.id) : undefined;
-    if (!node || !topIcon(node)) return 0;
+    if (!node || !iconAnchored(node)) return 0;
     const t = down ? labelAt ?? 0.5 : 1 - (labelAt ?? 0.5);
     return t < 1 ? (node.padY ?? BOX_PAD_Y) * t / (1 - t) : Infinity;
   };

@@ -17,7 +17,7 @@ import type {ToneEnv} from './tokens.ts';
 export type Placed<B> = B & Rect & {wrappedRuns: WrappedRun[]; tagBox?: Rect; inkBox?: Rect};
 
 /** What setBox() reads off a box to make its anchor (a node's anchor is its icon). */
-export type AnchorSource = Rect & {type?: string; icon?: string; iconAt?: string; iconSize?: number; padY?: number};
+export type AnchorSource = Rect & {type?: string; icon?: string; iconAt?: string; iconSize?: number; padY?: number; frame?: false};
 
 /** What row / grouprow need to know about their children when sharing gaps and column slots. */
 export type RowLike = {gap: number; cols?: number; justify?: string; children: (Band & {span?: number; col?: number})[]};

@@ -27,7 +27,7 @@ import type {ScopeTable} from './scope-table.ts';
 import {qualify} from './scope-name.ts';
 import type {ContentInventory} from './types/inventory.ts';
 import {
-  anchorRect, snapGrid, topIcon,
+  anchorRect, iconAnchored, snapGrid,
 } from './layout-util.ts';
 import type {AreasBand, LaidOutConnect, ConnectBand} from './types/containers.ts';
 import type {areasPrelayout} from './layout-areas-gaps.ts';
@@ -106,7 +106,7 @@ function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, wid
   const areaIds = new Set<string>();       // ids of rows and row columns: anchors that hold other boxes
   const setBox = (id: string, c: Parameters<typeof anchorRect>[0], h: number): void => {
     anchors.set(id, anchorRect(c, h));
-    if (c.type === 'box' && topIcon(c)) nodeBottoms.set(id, c.y + h); else nodeBottoms.delete(id);
+    if (c.type === 'box' && iconAnchored(c)) nodeBottoms.set(id, c.y + h); else nodeBottoms.delete(id);
   };
   const claimed = (id: string, what: string): never => { throw new Error(`duplicate anchor id "${id}": ${what} — every id (and every row's "id#n" column ids) must be unique`); };
   const connects: LaidOutConnect[] = [];

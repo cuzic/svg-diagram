@@ -48,9 +48,11 @@ export const ICON_H = ICON_SIZE; // the icon is at least this tall, so a one-lin
 export const TOP_ICON_SIZE = 48;
 export const TOP_ICON_GAP = 8;
 export const topIcon = (band: {icon?: string; iconAt?: string}): boolean => band.icon !== undefined && band.iconAt === 'top';
-/** What connect() joins to: the box — but for a node (icon above its text) the icon, so an arrow meets the picture, not its label. */
-export function anchorRect(c: Rect & {type?: string; icon?: string; iconAt?: string; iconSize?: number; padY?: number}, h: number = c.h): Rect {
-  if (c.type !== 'box' || !topIcon(c)) return {x: c.x, y: c.y, w: c.w, h};
+/** A frameless box with its icon on top (node()): connect() joins it at the icon. A framed one is joined at its frame, like any box. */
+export const iconAnchored = (band: {icon?: string; iconAt?: string; frame?: false}): boolean => topIcon(band) && band.frame === false;
+/** What connect() joins to: the box — but for a frameless node (icon above its text) the icon, so an arrow meets the picture, not its label. */
+export function anchorRect(c: Rect & {type?: string; icon?: string; iconAt?: string; iconSize?: number; padY?: number; frame?: false}, h: number = c.h): Rect {
+  if (c.type !== 'box' || !iconAnchored(c)) return {x: c.x, y: c.y, w: c.w, h};
   const size = c.iconSize ?? TOP_ICON_SIZE;
   return {x: c.x + c.w / 2 - size / 2 - 4, y: c.y + (c.padY ?? BOX_PAD_Y), w: size + 8, h: size};
 }
