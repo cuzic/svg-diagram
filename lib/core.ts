@@ -7,7 +7,7 @@ import {graphemes, splitAtoms} from './atoms.ts';
 import {band, defOf, DEF, EXTERNAL, walkDefinedBands} from './band-def.ts';
 import {cloneData} from './clone-data.ts';
 import {emitSvgWith} from './emit-svg-core.ts';
-import {analyzeDocumentFit} from './fit.ts';
+import {analyzeDocumentFit, smallTextSources} from './fit.ts';
 import type {layoutBoxLike} from './layout-box-like.ts';
 import type {fitLineScale} from './layout-cause-fit.ts';
 import {createLayoutWith} from './layout-core.ts';
@@ -396,11 +396,10 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     const def = placedDefinition(laid);
     bandFindings.push(...(def?.verify?.layoutFindings?.(laid as never, ctx) ?? []));
   }
-  const fit = (fitter?.analyzeFit ?? analyzeDocumentFit)(
-    placed, laid => placedDefinition(laid)?.textSizes?.(laid as never) ?? [],
-  );
+  const textSizesOf = (laid: LaidOutBand) => placedDefinition(laid)?.textSizes?.(laid as never) ?? [];
+  const fit = (fitter?.analyzeFit ?? analyzeDocumentFit)(placed, textSizesOf);
   if (canvas) {
-    bandFindings.push(...canvasFindings(canvas, fit.effectiveFont, placed.contentHeight));
+    bandFindings.push(...canvasFindings(canvas, fit.effectiveFont, placed.contentHeight, smallTextSources(placed, textSizesOf, canvas.minText)));
   }
   if (opts.diagramFindings && !diagramChecks.has(opts.diagramFindings)) bandFindings.push(...opts.diagramFindings(placed, stage, placedDefinition));
   const verdict = verifyWithServices({
