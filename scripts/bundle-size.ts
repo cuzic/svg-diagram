@@ -21,6 +21,7 @@ const root = path.resolve(import.meta.dirname, '..');
 // ./browser: 1191062 -> 1191521 (measured 1191221, 幅に入らない図の文に内側の幅と通る width を書く・--strict の advisory の行、オーナー承認 2026-12-20).
 // ./browser: 1191521 -> 1191823 (measured 1191523, 幅の文を spec の width で言う・main の取り込み（PR #634）、オーナー承認 2026-12-20).
 // ./browser: 1192419 -> 1193051 (measured 1192751, 幅の文を spec の width で言う・main（#630）の取り込み（PR #634）、オーナー承認 2026-12-20).
+// ./browser: 1193051 -> 1193512 (measured 1193212, 図の中の {ref:} の警告 ref-in-figure（PR #628）、オーナー承認 2026-12-20).
 const limits: {'./browser': number} = JSON.parse(readFileSync(path.join(root, 'bundle-budget.json'), 'utf8'));
 const budget = Number(process.env['SVG_DIAGRAM_BROWSER_BUDGET_BYTES'] ?? limits['./browser']);
 if (!Number.isSafeInteger(budget) || budget <= 0) {
