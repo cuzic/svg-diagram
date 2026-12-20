@@ -192,4 +192,9 @@ test('the badge\'s word is centred on its box in the HTML table and the PPTX too
 test('a Latin badge word is measured letter by letter too, so the figure builds (it once failed: width was not measured for "b")', async () => {
   const {t} = await laid(diagram({theme: 'blue', width: 940}).add(table([{label: 'A', flex: 1}, {label: 'B', flex: 4}], [[{badge: 'Abc'}, 'x']])));
   assert.deepEqual(t.rows[1]!.cells[0]!.badge!.lines, ['Abc']);
+  // too wide for its column: cut between letters into pieces, each measured (it once failed: width was not measured for "Ap")
+  const {t: narrow} = await laid(diagram({theme: 'blue', width: 300}).add(table([{label: 'A', flex: 1}, {label: 'B', flex: 4}], [[{badge: 'Approvedxxxx'}, 'x']])));
+  const lines = narrow.rows[1]!.cells[0]!.badge!.lines;
+  assert.ok(lines.length > 1, String(lines));
+  assert.equal(lines.join(''), 'Approvedxxxx');
 });
