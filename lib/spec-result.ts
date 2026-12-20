@@ -150,12 +150,17 @@ export function locateVerdict(spec: unknown, verdict: Verdict): {problems: Locat
   };
 }
 
+function overflowMessage(o: NonNullable<RenderChecks['overflow']>): string {
+  const sides = [o.left === undefined ? '' : `, ${o.left}px past the left edge`, o.top === undefined ? '' : `, ${o.top}px past the top edge`].join('');
+  return `content runs past the canvas by ${o.dx}px horizontally and ${o.dy}px vertically${sides}${sides ? ' (pad: {x: 0} keeps the top and bottom margin)' : ''}`;
+}
+
 /** What the checks found, as lines a model or a person can act on: `errors` fail `svg-diagram lint`, `advisories` are heuristics it only reports. */
 export function lintMessages(c: RenderChecks): {errors: string[]; advisories: string[]} {
   return {
     errors: [
       ...c.contrast.map(x => `low contrast: "${x.txt}" (${x.fg} on ${x.bg})`),
-      ...(c.overflow ? [`content runs past the canvas by ${c.overflow.dx}px horizontally and ${c.overflow.dy}px vertically`] : []),
+      ...(c.overflow ? [overflowMessage(c.overflow)] : []),
       ...c.textOverlap.map(x => `text over text: "${x.a}" and "${x.b}"`),
     ],
     advisories: [

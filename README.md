@@ -223,7 +223,7 @@ SVG の題名を省略すると、表示中のキャプションやバナー、�
 
 専用の PPTX アダプターがない帯も編集可能な図形にしたい場合は、`svg-diagram/pptx/svg-shapes` の `svgShapesXml` を `renderBandsPptx` の `svgShapes` に渡します。変換できる SVG は PowerPoint の図形になり、変換できない帯は通常の画像フォールバックになります。
 
-JSON spec の部品を限定するには、`svg-diagram/spec/selective` の `renderSpec(spec, {parts, measure})` を使います。`svg-diagram/spec/parts/<名前>` から、表（`table`）、ガント図（`gantt`）、フローチャート（`flowchart`）など必要な部品を選び、`parts` に渡します。既存カタログの全66部品に個別入口があります。同じ一覧から `specSchemaFor({parts})` と `partCatalog({parts})` も生成できます。図全体の項目には `lang`、`appearance`、`density`、`desc`、`canvas` も指定できます。`showTitle` または `sourceLine` を使う場合は `svg-diagram/bands/caption` から `captionDefinition` を読み込み、`captions` に渡します。`legend: "auto"` を指定する場合は、`svg-diagram/bands/legend` から `autoLegend` を読み込み、`renderSpec`、`validateSpec`、`specSchemaFor` のオプションに渡します。
+JSON spec の部品を限定するには、`svg-diagram/spec/selective` の `renderSpec(spec, {parts, measure})` を使います。`svg-diagram/spec/parts/<名前>` から、表（`table`）、ガント図（`gantt`）、フローチャート（`flowchart`）など必要な部品を選び、`parts` に渡します。既存カタログの全66部品に個別入口があります。同じ一覧から `specSchemaFor({parts})` と `partCatalog({parts})` も生成できます。図全体の項目には `lang`、`appearance`、`density`、`desc`、`canvas`、`pad` も指定できます。`showTitle` または `sourceLine` を使う場合は `svg-diagram/bands/caption` から `captionDefinition` を読み込み、`captions` に渡します。`legend: "auto"` を指定する場合は、`svg-diagram/bands/legend` から `autoLegend` を読み込み、`renderSpec`、`validateSpec`、`specSchemaFor` のオプションに渡します。
 
 TOC の因果図では、凡例の指定を省略すると凡例を勧める所見が図全体で一度だけ出ます。部品に紐づく所見の `loc.specPath` には、`parts[0]` のように入力内の位置が入ります。表の行見出し、意味付き表、合計値や構成比の警告では、ルールを許容する設定例も返します。
 
@@ -1680,6 +1680,15 @@ versus(
 Node・Edge で単体の JSON spec を描くとき、canvas の原因ツリーが出力の高さ上限を超える場合は、上の帯から線の倍率を外して上限に収まる最初の配置を採る。倍率を外すと `cause-line-scale-dropped` が出る。
 
 `slide`（Slidev のスライドの空き寸法を実測して、`<img>` の枠に合わせる）とは別の用途で、**同時には使えない**（`slide` / `fill` と併用すると throw）。`slide` は「本文のあるスライドの中の図」、`canvas` は「図がスライド 1 枚そのもの」。`canvas` の図は表示倍率が 1 なので、`slide` 向けの縮小警告（`on-slide text is ~Npx`）は出さず、`doc-width` も見ない。例: `examples/slide-canvas.ts`。
+
+### 図の外側の余白（`pad`）
+
+`diagram({pad})` は図の外側の余白（px）。数なら 4 辺、`{x, y}` なら左右（`x`）と上下（`y`）で、省いた方は 20。既定 20、0 以上。`canvas`・`slide`・`fill` の図では文字の倍率が掛かる（`minText: 26` で 20 → 37px）。
+
+- **図の左端をスライドの本文の左端にそろえる**: `pad: {x: 0}`。上下の余白は残る（箱の札 `tag` は箱の上にはみ出すので、上の余白が置き場になる）。
+- **下限 4px**: 実際の余白は辺ごとに 4px 以上（倍率は掛けない）。枠の線の外側の半分と、4px の格子に乗せた箱のずれが切れないための分で、`pad: {x: 0}` でも枠の線の外側は図の端から 3px ほど内側に来る。保証するのは標準の枠の線だけで、太い飾りの線を端に置くなら `pad` を足す。
+- **はみ出しの検査**: 描いたものが図の左端・上端の外に出ると、右と下と同じく `lint` の「Content overflowing declared canvas」で止まる（`left=` `top=`）。`pad: 0` で札のある箱を最初の行に置くとここで止まるので、`pad: {x: 0}` にする。
+- **JSON の spec**: 文書の直下に `"pad": {"x": 0}`（`x`・`y` とも整数 0〜40、省けば 20。数の形は無い）。デッキの図も同じ。
 
 ### クリックごとの段階表示
 

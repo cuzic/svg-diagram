@@ -28,9 +28,9 @@ import {must} from './must.ts';
 import {checked, visibleAt} from './reveal-visibility.ts';
 import type {RevealAnchor, RevealElements, RevealWarningCheck} from './reveal-warnings.ts';
 import {checkToday} from './today-auto.ts';
-import {canvasFontScale, checkMinText, checkTones, colorOf, rolesAt, SLIDE_CANVAS, THEMES, toneEnv} from './tokens.ts';
+import {canvasFontScale, checkMinText, checkTones, colorOf, PAD_FLOOR, rolesAt, SLIDE_CANVAS, THEMES, toneEnv} from './tokens.ts';
 import type {BrandPaletteInput, PaletteMaker} from './brand-palette.ts';
-import type {Appearance, FontFamily, Measured, MeasureRequest, DiagramData, RevealOpts, SlideCanvas, Theme, WidthOf} from './types/core.ts';
+import type {Appearance, FontFamily, Measured, MeasureRequest, DiagramData, DiagramOpts, RevealOpts, SlideCanvas, Theme, WidthOf} from './types/core.ts';
 import type {Band, LaidOutBand, LaidOutDiagram} from './types/index.ts';
 import type {Finding, Issue} from './types/verdicts.ts';
 import {xmlProblems} from './xml-check.ts';
@@ -58,7 +58,7 @@ type DrawOptions = {
   accept?: DiagramData['accept'];
   diagramFindings?: (diagram: LaidOutDiagram, stage: number, definitionOf: (band: LaidOutBand) => BandDef | undefined) => Finding[];
   diagramAcceptHint?: (rule: string) => string | undefined;
-  pad?: number;
+  pad?: DiagramOpts['pad'];
   gap?: number;
   theme?: Theme;
   palette?: BrandPaletteInput | false;
@@ -135,9 +135,10 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
   const requestedWidth = opts.width;
   const fitWidth = requestedWidth === 'fit';
   const width = size('width', fill && slide ? slide.contentWidth : fitWidth ? opts.diagramData?.width ?? 940 : requestedWidth ?? canvas?.width ?? 940, 1);
-  const pad = size('pad', opts.pad ?? 20, 0);
+  const sides = typeof opts.pad === 'object' && opts.pad !== null ? opts.pad : {x: opts.pad, y: opts.pad};
+  const padX = size('pad.x', sides.x ?? 20, 0), padY = size('pad.y', sides.y ?? 20, 0);
   const gap = size('gap', opts.gap ?? 16, 0);
-  const contentWidth = width - 2 * pad * geometryScale;
+  const contentWidth = width - 2 * Math.max(PAD_FLOOR, padX * geometryScale);
   size('content width', contentWidth, 1);
   const theme = opts.theme ?? 'blue';
   if (!THEMES.includes(String(theme))) throw new Error(`renderBands: unknown theme "${theme}"`);
@@ -162,7 +163,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
   const frameStyles = opts.frameStyles ?? authored?.frameStyles;
   const data: DiagramData = {
     ...authored,
-    day: theme, medium: authored?.medium ?? (slide ? 'slide' : 'doc'), width, maxWidth: opts.maxWidth, accept: opts.accept, legend: opts.legend, pad, gap,
+    day: theme, medium: authored?.medium ?? (slide ? 'slide' : 'doc'), width, maxWidth: opts.maxWidth, accept: opts.accept, legend: opts.legend, padX, padY, gap,
     ...(palette ? {palette} : {}),
     maxDisplayHeight: slide?.maxHeight ?? authored?.maxDisplayHeight, usableWidth: slide?.contentWidth ?? authored?.usableWidth, minEffectiveFont: opts.minEffectiveFont,
     fill: authored?.fill ?? (fill === true), spotlight: opts.spotlight, bands: source, title: opts.title, desc: opts.desc, wrap: opts.wrap, keepWords: opts.keepWords, tones, canvas,
@@ -317,12 +318,14 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     for (const {w} of measured.values()) size('measured width', w, 0);
     const widthOf: WidthOf = (text, size, weight, font) =>
       must(measured.get(keyOf(text, size, weight, font))?.w, `renderBands: width was not measured for "${text}"`);
-    const spacing = canvas || slide ? {pad: Math.round(pad * scale), gap: Math.round(gap * scale)} : {pad, gap};
+    const grown = canvas || slide ? (n: number) => Math.round(n * scale) : (n: number) => n;
+    // each side keeps PAD_FLOOR, unscaled (a line's width does not grow with the text); every reader of padX / padY gets these numbers
+    const spacing = {padX: Math.max(PAD_FLOOR, grown(padX)), padY: Math.max(PAD_FLOOR, grown(padY)), gap: grown(gap)};
     return () => {
       try { return layout({...data, ...spacing}, roles, widthOf, opts.maxHeight); } catch (e) {
         // a figure that does not fit (lib/fit-width.ts): say its width again as the diagram's less the margins (a part that wrapped the message keeps its words)
         const failure = (e as {failure?: (frame?: {width: number; margins: number; canvas: boolean}) => string}).failure;
-        if (failure) (e as Error).message = (e as Error).message.replace(failure(), () => failure({width: data.width, margins: 2 * spacing.pad, canvas: !!canvas}));
+        if (failure) (e as Error).message = (e as Error).message.replace(failure(), () => failure({width: data.width, margins: 2 * spacing.padX, canvas: !!canvas}));
         throw e;
       }
     };

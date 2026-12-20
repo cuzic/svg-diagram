@@ -99,7 +99,9 @@ export async function browserChecks(page: Page, src: string): Promise<RenderChec
     // a cropped picture (an <image> clipped to one rect) counts only as far as its clip
     let bbAll: {x: number; y: number; width: number; height: number} | null;
     // (and so does a group clipped to one rect: a zoom window, a blurred region, which draw the picture again, larger, inside the clip)
-    const croppedPics = ([...svg.querySelectorAll('image[clip-path], g[clip-path]')] as SVGGraphicsElement[]).filter(e => !e.closest('defs, clipPath, mask, pattern, marker, symbol'));
+    const croppedPics = ([...svg.querySelectorAll('image[clip-path], g[clip-path]')] as SVGGraphicsElement[])
+      // (only those in the root's own space: getBBox() is in the element's user space, so one inside a nested <svg> (a chat avatar's face) stays in the root's box)
+      .filter(e => !e.closest('defs, clipPath, mask, pattern, marker, symbol') && e.ownerSVGElement === svg);
     for (const im of croppedPics) im.style.display = 'none';
     try { bbAll = svg.getBBox(); } catch { bbAll = null; }
     for (const im of croppedPics) {
@@ -109,8 +111,10 @@ export async function browserChecks(page: Page, src: string): Promise<RenderChec
       const x = Math.min(bbAll.x, q.x), y = Math.min(bbAll.y, q.y);
       bbAll = {x, y, width: Math.max(bbAll.x + bbAll.width, q.x + q.width) - x, height: Math.max(bbAll.y + bbAll.height, q.y + q.height) - y};
     }
-    const overflow = bbAll && (bbAll.y + bbAll.height > H + 2 || bbAll.x + bbAll.width > W + 2)
-      ? {dx: +(bbAll.x + bbAll.width - W).toFixed(0), dy: +(bbAll.y + bbAll.height - H).toFixed(0)}
+    // on all four sides, from the viewBox's origin (as lib/svg-lint.ts)
+    const left = !!bbAll && bbAll.x < vb.x - 2, top = !!bbAll && bbAll.y < vb.y - 2;
+    const overflow = bbAll && (left || top || bbAll.y + bbAll.height > vb.y + H + 2 || bbAll.x + bbAll.width > vb.x + W + 2)
+      ? {dx: +(bbAll.x + bbAll.width - vb.x - W).toFixed(0), dy: +(bbAll.y + bbAll.height - vb.y - H).toFixed(0), ...(left ? {left: +(vb.x - bbAll.x).toFixed(0)} : {}), ...(top ? {top: +(vb.y - bbAll.y).toFixed(0)} : {})}
       : null;
 
     const texts = [...svg.querySelectorAll('text')].map(t => {
