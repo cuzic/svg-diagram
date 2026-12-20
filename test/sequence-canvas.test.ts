@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {box, checkDiagram, closeMeasurer, curve, diagram, pyramid, renderDiagram, screens, sequence, wf, wireframe} from '../lib/dsl.ts';
+import {box, checkDiagram, closeMeasurer, diagram, pyramid, renderDiagram, screens, sequence, wf, wireframe} from '../lib/dsl.ts';
 import {canvasFindings} from '../lib/canvas-findings.ts';
 import {primTextSizes} from '../lib/emit-wireframe.ts';
 import {smallTextSources} from '../lib/fit.ts';
@@ -53,11 +53,10 @@ test('slide-min-text lists a repeated part once and at most five, then the rest 
   assert.match(f!.message, /\(box の 12px、box「b0」の 12px、box「b1」の 12px、box「b2」の 12px、box「b3」の 12px、ほか 2 件\)/);
 });
 
-// parts that draw fixed-size text report it, so the canvas check still sees it (the 14px of the old fallback was right for these)
+// parts that draw fixed-size text report it (a curve's axis labels now grow with the text: test/canvas-icon-scale.test.ts), so the canvas check still sees it (the 14px of the old fallback was right for these)
 for (const [name, part] of [
   ['wireframe', () => wireframe(wf.btn('送信'), {title: 'S'})],
   ['screens', () => screens([{title: '画面一覧', root: wf.text('内容')}])],
-  ['curve', () => curve([{y: 0.3}, {y: 0.8}], {xLabel: '時間'})],
 ] as const) {
   test(`slide-min-text: a canvas figure of a ${name} warns and names it`, async () => {
     const d = diagram({theme: 'blue', title: 't', canvas: {width: 1664, height: 900, minText: 32, fit: 'content'}}).add(part() as never);

@@ -6,7 +6,7 @@ import type {ApprovalChip} from './approval.ts';
 import {chipH, textWidth} from './atoms.ts';
 import {layoutLayered} from './graph-layout.ts';
 import type {Pt} from './graph-layout.ts';
-import {checkSwimlaneAutoInput, isEvent, isGate, lineH, measureSwimlaneAutoNodes, nodePart} from './layout-swimlane-auto.ts';
+import {autoSizes, checkSwimlaneAutoInput, isEvent, isGate, lineH, measureSwimlaneAutoNodes, nodePart} from './layout-swimlane-auto.ts';
 import type {SwimlaneAutoMeasure} from './layout-swimlane-auto.ts';
 import {must} from './must.ts';
 import {partStep} from './parts.ts';
@@ -16,7 +16,7 @@ import type {Roles, WidthOf, WrapEnv} from './types/core.ts';
 import type {LaidOutBpmn} from './types/diagrams.ts';
 import type {SwimlaneAutoBand} from './types/sequence-table-swimlane.ts';
 
-const COL_MAX = 240, TASK_MAX = 168, TASK_MIN = 80, HEAD_PAD = 10, TOP_PAD = 26, ROW_GAP = 44, CHIP_PAD = 5, ICON_H = 24, TASK_ICON = 20, EDGE = 6;
+const COL_MAX = 240, TASK_MAX = 168, TASK_MIN = 80, HEAD_PAD = 10, TOP_PAD = 26, ROW_GAP = 44, CHIP_PAD = 5, EDGE = 6;
 
 interface Box {x: number; y: number; w: number; h: number}
 interface Seg {x1: number; x2: number; y1: number; y2: number}
@@ -43,7 +43,7 @@ const overlap = (a: Box, b: Box, pad = 0): boolean => a.x < b.x + b.w + pad && a
 
 export function layoutSwimlaneAutoVertical(band: SwimlaneAutoBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv): LaidOutBpmn {
   const who = band.via === 'bpmn' ? "bpmn({dir: 'v'})" : "swimlane({dir: 'v'})"; // the checks say the words of the one that was called
-  const B = roles.body, S = roles.note, space = env.space ?? 1;
+  const B = roles.body, S = roles.note, space = env.space ?? 1, z = autoSizes(env.geometryScale);
   const {laneIdx, kindOf} = checkSwimlaneAutoInput(band);
   const L = band.lanes.length, colW = Math.min(COL_MAX, Math.floor(w / L / 4) * 4), taskMax = Math.min(TASK_MAX, colW - 28); // colW: a multiple of 4, the lane borders are drawn on a 4px grid
   // no fixed number of lanes: the column width comes from the figure's width, so the most lanes is floor(w / (TASK_MIN + 28))
@@ -130,8 +130,8 @@ export function layoutSwimlaneAutoVertical(band: SwimlaneAutoBand, x: number, y:
     const nb = {label: n.label ?? n.id, ...r};
     out.labelBoxes.push(nb);
     obstacles.push({...r, node: n.id, text: false});
-    const iconH = n.icon ? ICON_H : 0;
-    if (n.icon) out.icons.push({node: out.nodes.length - 1, name: n.icon, glyph: must(n.iconGlyph), x: r.x + (r.w - TASK_ICON) / 2, y: r.y + 8, size: TASK_ICON, ...(n.iconTone ? {tone: n.iconTone} : {})});
+    const iconH = n.icon ? z.iconH : 0;
+    if (n.icon) out.icons.push({node: out.nodes.length - 1, name: n.icon, glyph: must(n.iconGlyph), x: r.x + (r.w - z.icon) / 2, y: r.y + 8, size: z.icon, ...(n.iconTone ? {tone: n.iconTone} : {})});
     if (m.lines) { out.texts.push(...nodeRuns({...r, y: r.y + iconH}, m.lines, roles).map(t => ({...t, anchor: 'middle' as const, part}))); continue; }
     const nm = named.get(n.id);
     if (!nm) continue;

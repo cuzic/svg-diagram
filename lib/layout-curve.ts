@@ -8,7 +8,9 @@ export function layoutCurve(band: CurveBand, ctx: LayoutCtx, padX: number, cw: n
   const h = band.height;
   const x = padX + (cw - w) / 2;
   const y = snapGrid(ctx.y);
-  const AXIS_LABEL_W = 44, AXIS_BOTTOM_GAP = 28, TOP_PAD = 14, RIGHT_PAD = 8;
+  // on a canvas the axis labels are drawn at the note role (as they are measured) and the room around them grows with it; off a canvas they stay 14px (fill included)
+  const labelSize = ctx.d.canvas ? ctx.roles.note : 14, k = labelSize / 14;
+  const AXIS_LABEL_W = Math.round(44 * k), AXIS_BOTTOM_GAP = Math.round(28 * k), TOP_PAD = Math.round(14 * k), RIGHT_PAD = 8;
   const axisX = x + AXIS_LABEL_W;
   const axisRight = x + w - RIGHT_PAD;
   const axisTop = y + TOP_PAD;
@@ -22,7 +24,7 @@ export function layoutCurve(band: CurveBand, ctx: LayoutCtx, padX: number, cw: n
   }));
   ctx.laidOut.push({
     type: 'curve', x, y, w, h, axisX, axisRight, axisTop, axisBottom, points,
-    yTopLabel: band.yTopLabel, yBottomLabel: band.yBottomLabel, xLabel: band.xLabel,
+    yTopLabel: band.yTopLabel, yBottomLabel: band.yBottomLabel, xLabel: band.xLabel, labelSize, labelGap: Math.round(8 * k),
   });
   ctx.y += h + d.gap;
 }
