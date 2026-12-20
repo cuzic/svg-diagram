@@ -135,7 +135,9 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
         const uw = widthOfAll(unit);
         if (!broken && curWidth + uw <= maxWidth) { starts.push(cur.length); cur.push(...unit); curWidth += uw; continue; } // the mark alone fits
       }
-      moved = pushOut();
+      let incoming = widthOfAll(unit); // the mark and the marks right after it (「、」」) come onto the carried line too (only those atoms: a span-glued piece after them is not counted)
+      for (let k = i + 1; k < atoms.length && CANNOT_START_LINE.has(must(atoms[k]).text); k++) incoming += atomWidth(must(atoms[k]));
+      moved = pushOut(incoming);
       if (moved && broken && dropped && moved.carry.length && widthOfAll(moved.carry) + atomWidth(dropped) + widthOfAll(unit) <= maxWidth) { moved.at.push(moved.carry.length); moved.carry.push(dropped); }
       if (!moved) { while (starts.length > 1 && isWhitespace(must(cur[must(starts.at(-1))]).text)) curWidth -= atomWidth(must(cur[must(starts.at(-1))])), cur.length = must(starts.pop()); starts.push(cur.length); cur.push(...unit); curWidth += widthOfAll(unit); continue; } // a line of one character: the mark hangs on it
     } else moved = bracketsOut();
@@ -149,15 +151,35 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
 
   /** The units at the end of the line that go to the next line with a mark that may not start one: the unit before the mark (and any
    *  marks and opening brackets before that); when the line is that unit alone, its last piece (after a symbol, else its last character). Null: nothing can go. */
-  function pushOut(): {carry: A[]; at: number[]} | null {
+  function pushOut(incoming: number): {carry: A[]; at: number[]} | null {
     let b = starts.length - 1;
     while (b > 0 && (CANNOT_START_LINE.has(must(cur[must(starts[b])]).text) || isWhitespace(must(cur[must(starts[b])]).text))) b--; // (not a line that starts with white space)
-    // opening brackets before it go too, over any white space between (not the line's first unit: the line would be empty)
-    for (let c = b; c > 1;) {
-      const t = must(cur[must(starts[c - 1])]).text;
-      if (isWhitespace(t)) c--;
-      else if (CANNOT_END_LINE.has(t)) b = c = c - 1;
-      else break;
+    // opening brackets before unit c go too, over any white space between (not the line's first unit: the line would be empty)
+    const withBrackets = (c: number): number => {
+      while (c > 1) {
+        const t = must(cur[must(starts[c - 1])]).text;
+        if (isWhitespace(t)) c--;
+        else if (CANNOT_END_LINE.has(t)) c--;
+        else break;
+      }
+      while (c < starts.length - 1 && isWhitespace(must(cur[must(starts[c])]).text)) c++; // (not a line that starts with white space)
+      return c;
+    };
+    b = withBrackets(b);
+    // in 'phrase' a hiragana is a unit of its own: the mark takes the whole bunsetsu before it (a unit and the hiragana after it, grouped as
+    // runGlueOf(…, 'bunsetsu') does) when that, its opening brackets and the marks after the mark fit a line and two characters or more stay
+    if (mode === 'phrase' && b > 0) {
+      const glued = runGlueOf(cur, 'bunsetsu');
+      let c = b;
+      while (c > 0 && glued[must(starts[c])]) c--;
+      if (c < b && !CANNOT_START_LINE.has(must(cur[must(starts[c])]).text)) {
+        c = withBrackets(c);
+        const solid = cur.slice(0, must(starts[c])).filter(a => !CANNOT_END_LINE.has(a.text) && !isWhitespace(a.text));
+        // (not at an ASCII bracket either, which the kinsoku sets leave out: no line that starts with ')' or ends with '(')
+        const head = must(cur[must(starts[c])]).text, tail = solid.at(-1)?.text ?? '';
+        if (c > 0 && graphemes(solid.map(a => a.text).join('')).filter(g => /[\p{L}\p{N}]/u.test(g)).length >= 2 && /^[\p{L}\p{N}\p{Ps}\p{Pi}]/u.test(head) && !/[\p{Ps}\p{Pi}"']$/u.test(tail)
+          && widthOfAll(cur.slice(must(starts[c]))) + incoming <= maxWidth) b = c;
+      }
     }
     // the line keeps what stands before unit b, unless that is only opening brackets and white space (a bracket would end the line)
     const from = must(starts[b]);
