@@ -317,3 +317,10 @@ svg-diagram には次の検査がすでにある。
 - 指摘の場所は、書き手が書いた欄を指す: 問いのスライドは `slides[i].question`、議題の項目は `slides[i].item`、「here」のスライドは `slides[i].section`。議題の番号(「K1 」)は外してから検査する。
 - 既知の限り: `deck-fill-width` はデッキが出す警告で、Worker では規則の id を持たないので、`accept` で下げられない(この ADR より前からの形)。
 - D11 は「です」「ます」で終わるもの(後ろの句点・感嘆符は除く)だけに当てる。「でした」「ません」は当てない。D21 の「数字に挟まれたコロン」は、ラベルの最後と次の字がどちらも数字のとき。
+
+## 実装の結果: D2・D3・D7(2026-12-20)
+
+- 図の要約は、ADR の `figureDigest(laidOut)` ではなく、JSON の図の spec から取る(`specDigest`: 部品の名前の並びと、図がただ 1 つの `steps`・`chevron`・`pyramid` の項目数)。`.ts` の図(パス)のあるスライドは、D2・D3 の食い違い・D7 で判定しない。MCP は JSON だけなので、MCP では漏れない。`.ts` の図のデッキでも要るなら、帯に部品の名前を残す形に広げる。D9・D30 の `texts` はまだ取らない(次の PR)。
+- D2: 見せ方は、図の部品の名前を `+` でつなぎ、段・セルは列ごとに ` | ` でつなぐ(文の列は `text`)。6 枚・6 割は ADR のまま。目次の地図(デッキが作る図)も数える。
+- D7: 満たすものに、問いのスライドの `answer`(リードの場所に描く)を足した。(a) の「い」で終わる名詞の一覧は 30 語ほど(違い・扱い・狙い・問い・使い など)。
+- D3: 形と名詞の一覧は、ADR も [J] も渡さない別のエージェントに、観点の題目と [M] の 1 文だけを渡して作った(クリーンルームの手順)。語ごとの出どころ: (M) Minto『The Pyramid Principle』の「中身の無い主張(「問題が 3 つある」)を避ける」、(A) Alley『The Craft of Scientific Presentations』の主張の見出し、(P) 米連邦 Plain Language Guidelines の「Use informative headings」、(G) スライドやブログの見出しの型の一般の観察。日本語は ポイント(G,A)・理由(M)・課題(M)・要因(M)・施策・視点・観点・教訓・要素・秘訣・コツ・原則・柱・法則・メリット・鍵・カギ・学び(G)・提言(M)・論点(M)、英語は takeaways(A,G)・reasons(M)・lessons・pillars・principles・tips(G)・insights(G,A)・factors(M)・ways・secrets・keys(G)・things(G,P)・points(A)・challenges(M)・considerations(P)・learnings(G)。作り手が「確かでない」とした 条件・特徴・ステップ は外した。1 と「第」の後の数、末尾か区切りの前に名詞が無い形(「3 つの課題を解消し…」)は当てない。[J] の一覧との重なりは、作り手が [J] を開かない手順なので、この PR では測っていない(レビューで測る)。
