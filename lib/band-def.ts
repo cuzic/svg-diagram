@@ -44,6 +44,8 @@ export interface PublicEnv extends Pick<Rect, 'x' | 'y' | 'w'> {
   today?: string;
   canvas?: SlideCanvas;
   geometryScale?: number;
+  /** The diagram's outer margin on each side (its pad, scaled on a canvas). */
+  pad?: number;
 }
 
 export interface TextItem {
