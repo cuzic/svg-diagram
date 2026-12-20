@@ -3,7 +3,7 @@ import {canvasSpan} from './canvas.ts';
 import {parseRef} from './connect-geometry.ts';
 import {ceil4, labelRoom} from './connect-rules.ts';
 import type {LabelAxis} from './connect-rules.ts';
-import {CANVAS_MIN_REGION_W, topIcon} from './layout-util.ts';
+import {CANVAS_MIN_REGION_W, iconAnchored} from './layout-util.ts';
 import {must} from './must.ts';
 import type {AreasBand, ConnectBand} from './types/containers.ts';
 import type {Roles, WidthOf} from './types/core.ts';
@@ -64,7 +64,7 @@ function areasLabelGaps(band: AreasBand, cw: number, {labelled, idsIn, nodeDrop,
         // two boxes placed directly in areas of the same columns, joined at the same `@t`, are joined by a vertical line; a node (icon
         // above its text) only at its middle. Anything else is 'slanted' (the safe side), as in D1's stacks.
         const vertical = isBox(hiI, top.id) && isBox(loI, bottom.id) && U.col === D.col && U.cs === D.cs && top.at === bottom.at
-          && (top.at === 0.5 || (!topIcon(band.children[hiI] as BoxBand) && !topIcon(band.children[loI] as BoxBand)));
+          && (top.at === 0.5 || (!iconAnchored(band.children[hiI] as BoxBand) && !iconAnchored(band.children[loI] as BoxBand)));
         const axis: LabelAxis = vertical ? 'vertical' : 'slanted';
         // rows between the two (filled in other columns): their heights add to the route but are not known before layout, so such a
         // pair is not widened (the checks report it if it is still short)
