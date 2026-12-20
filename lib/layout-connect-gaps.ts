@@ -100,9 +100,9 @@ export function prepareConnectorGaps(
       // target right below it is the middle child of a plain row of equal children. The route can be 2px longer than the gap (4px grid),
       // so only a gap short even then widens. Anything else (an end in a group, a narrower source) is left to the checks.
       for (const q of fans) {
-        const kids = b.type === 'row' ? b.children : [], n = kids.length;
+        const r = 'justify' in b ? b as RowLike : undefined, kids = r?.children ?? [], n = kids.length; // a row (a grouprow holds groups, no boxes)
         if (!isBox(a, q.from) || !kids.some(k => isBox(k, q.to))) continue;
-        const middle = b.type === 'row' && !b.cols && b.justify === 'stretch' && n % 2 === 1 && isBox(must(kids[(n - 1) / 2]), q.to) && kids.every(k => (k as {flex?: number}).flex === (must(kids[0]) as {flex?: number}).flex);
+        const middle = !!r && !r.cols && r.justify === 'stretch' && n % 2 === 1 && isBox(must(kids[(n - 1) / 2]), q.to) && kids.every(k => (k as {flex?: number}).flex === (must(kids[0]) as {flex?: number}).flex);
         const {need, fails} = fanRoom(q.c, roles, widthOf, middle, true);
         if (stackGap + 2 < fails) extra = Math.max(extra, ceil4(need + 2) - stackGap);
       }

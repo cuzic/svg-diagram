@@ -25,6 +25,7 @@ interface AreaGapContext {
 function areasLabelGaps(band: AreasBand, cw: number, {labelled, fans = [], idsIn, nodeDrop, onFrame, roles, widthOf}: AreaGapContext) {
   let gap = band.gap, rowGap = band.rowGap;
   const pairs: {lo: number; hi: number; need: number}[] = []; // the side-by-side pairs, checked again at the final gap
+  const isBox = (i: number, id: string): boolean => { const c = band.children[i]; return c?.type === 'box' && c.id === id; };
   if (labelled.length) {
     const ids = band.children.map(c => idsIn(c)), place = band.place;
     const cellAt = new Map<string, number>(); // `${row}/${col}` -> the area there (missing: an empty cell)
@@ -37,7 +38,6 @@ function areasLabelGaps(band: AreasBand, cw: number, {labelled, fans = [], idsIn
     const span = (g: number, i: number): {x: number; w: number} => canvasSpan(areasColumns(band.colW, 0, cw, g), must(place[i]));
     // the distance between area `lo` (left) and `hi` (right) at gap g, spacer columns included
     const distance = (g: number, lo: number, hi: number): number => { const a = span(g, lo), b = span(g, hi); return b.x - (a.x + a.w); };
-    const isBox = (i: number, id: string): boolean => { const c = band.children[i]; return c?.type === 'box' && c.id === id; };
     for (const c of labelled) {
       const f = parseRef(c.from), t = parseRef(c.to);
       const i = ids.findIndex(k => k.has(f.id)), j = ids.findIndex(k => k.has(t.id));
@@ -88,7 +88,7 @@ function areasLabelGaps(band: AreasBand, cw: number, {labelled, fans = [], idsIn
     }
   }
   for (const q of fans) {
-    const i = band.children.findIndex(c => c.type === 'box' && c.id === q.from), j = band.children.findIndex(c => c.type === 'box' && c.id === q.to);
+    const i = band.children.findIndex((_c, k) => isBox(k, q.from)), j = band.children.findIndex((_c, k) => isBox(k, q.to));
     const a = band.place[i], b = band.place[j];
     // only the line to the area right below (the same columns: a straight line) counts; the bent lines' labels slide off the source's
     // column. Boxes deeper in a group, or rows further apart, are left to the checks; the route can be 2px longer than the gap
