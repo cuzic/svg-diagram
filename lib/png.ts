@@ -22,6 +22,6 @@ export async function svgToPng(svg: string, opts: {scale?: number; fonts?: FontS
   if (!(scale > 0 && scale <= 4)) throw new RangeError(`svgToPng: scale must be above 0 and at most 4 (got ${scale})`);
   const {w, h} = plainRootSize(svg);
   if (w * h * scale * scale > MAX_PNG_PIXELS) throw new RangeError(`svgToPng: ${w}x${h} at scale ${scale} is over ${MAX_PNG_PIXELS} pixels`);
-  const r = await rasterizeWithResvg(svg, {...opts, scale, png: true});
+  const r = await rasterizeWithResvg(svg, {fonts: opts.fonts, scale, png: true}); // only these: an untyped caller's `transparent` / `background` does not get through (ADR 0121 D3)
   return {png: r.png as Buffer, width: r.width, height: r.height};
 }
