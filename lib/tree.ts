@@ -58,10 +58,11 @@ export function narrowTexts(texts: string[][]): string[] {
 export function narrowField(texts: string[][]): {narrow?: string[]} { const n = narrowTexts(texts); return n.length ? {narrow: n} : {}; }
 
 /** A node's text wrapped to maxW, and the box size it needs (bold label, muted sub line). Shared with states(). */
-/** The widest katakana word of a text: a run of the characters `phrase` keeps whole (wrap.ts scriptRun: katakana with ー and ・, and half-width kana). */
+/** The widest katakana or Latin word of a text: a run of the characters `phrase` keeps whole (wrap.ts scriptRun: katakana with ー and ・, and
+ *  half-width kana), or a word of letters and digits (the wrap breaks one wider than a line, ADR 0120 D1, so it needs the room as a katakana word does). */
 export function katakanaWidth(text: string, widthOf: WidthOf, size: number, weight: 400 | 700): number {
   let widest = 0;
-  for (const run of text.match(/[\u30A1-\u30FF\uFF66-\uFF9F]+/g) ?? []) widest = Math.max(widest, splitAtoms(run).reduce((sum, a) => sum + widthOf(a, size, weight, 'sans'), 0));
+  for (const run of text.match(/[\u30A1-\u30FF\uFF66-\uFF9F]+|[A-Za-z0-9]+/g) ?? []) widest = Math.max(widest, splitAtoms(run).reduce((sum, a) => sum + widthOf(a, size, weight, 'sans'), 0));
   return widest;
 }
 /** The widest a keepWords floor may make a box (inner width) unless the component gives its own: a word past this breaks anyway. */

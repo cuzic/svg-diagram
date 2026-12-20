@@ -20,7 +20,7 @@
 
 import type {Browser} from 'playwright-chromium';
 import {svgSize} from './svg-size.ts';
-import type {Raster} from './raster.ts';
+import type {Raster, RasterPaint} from './raster.ts';
 import {FONT_STACKS} from './tokens.ts';
 import {splitAtoms, textWidth} from './atoms.ts';
 import type {FontFamily, MeasureRequest, MeasureSettings, Measured} from './types/core.ts';
@@ -53,10 +53,10 @@ export {getBrowser};
 
 /**
  * Draw `svg` the way a page's <img src="x.svg"> does — as an image document, parsed as XML, with this browser's fonts —
- * scaled by `scale`, on white. An SVG that is not well-formed XML fails to load as an <img>; that is reported here as an
+ * scaled by `scale`, on white (or on `background`, or on nothing when `transparent`). An SVG that is not well-formed XML fails to load as an <img>; that is reported here as an
  * error rather than drawn from a forgiving HTML parse. Reuses the measuring browser, so a .ts source costs no extra launch.
  */
-export async function rasterizeInBrowser(svg: string, {scale = 1, png = false}: {scale?: number; png?: boolean} = {}): Promise<Raster> {
+export async function rasterizeInBrowser(svg: string, {scale = 1, png = false, transparent = false, background = '#ffffff'}: {scale?: number; png?: boolean} & RasterPaint = {}): Promise<Raster> {
   const size = svgSize(svg);
   if (!size) throw new Error('the SVG has no width/height (or viewBox) on its root element');
   const width = Math.max(1, Math.round(size.w * scale)), height = Math.max(1, Math.round(size.h * scale));
@@ -64,7 +64,7 @@ export async function rasterizeInBrowser(svg: string, {scale = 1, png = false}: 
   const page = await browser.newPage();
   try {
     const url = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
-    const out = await page.evaluate(async ({url, width, height, png}) => {
+    const out = await page.evaluate(async ({url, width, height, png, fill}) => {
       const img = new Image();
       img.src = url;
       const timeout = new Promise<'timeout'>(r => setTimeout(() => r('timeout'), 30000));
@@ -74,13 +74,13 @@ export async function rasterizeInBrowser(svg: string, {scale = 1, png = false}: 
       c.width = width; c.height = height;
       // biome-ignore lint/style/noNonNullAssertion: runs inside the page (page.evaluate), where nothing can be imported
       const g = c.getContext('2d')!;
-      g.fillStyle = '#fff'; g.fillRect(0, 0, width, height);
+      if (fill) { g.fillStyle = fill; g.fillRect(0, 0, width, height); }
       g.drawImage(img, 0, 0, width, height);
       const data = g.getImageData(0, 0, width, height).data;
       let bin = '';
       for (let i = 0; i < data.length; i += 0x8000) bin += String.fromCharCode(...data.subarray(i, i + 0x8000));
       return {rgba: btoa(bin), png: png ? c.toDataURL('image/png').split(',')[1] : undefined};
-    }, {url, width, height, png});
+    }, {url, width, height, png, fill: transparent ? null : background});
     if ('error' in out) throw new Error(out.error);
     return {width, height, rgba: Buffer.from(out.rgba, 'base64'), png: out.png ? Buffer.from(out.png, 'base64') : undefined};
   } finally {
