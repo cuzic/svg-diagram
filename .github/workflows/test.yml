@@ -115,3 +115,15 @@ jobs:
           msg="examples/out の golden が、CI のフォントでの再生成と一致しない。CI と同じフォントの Docker で作り直す: scripts/golden-docker.sh --write（変わった図を目で確かめてから examples/out をコミットする）。手元の pnpm golden はフォントが違うので正解にならない。README の「golden（examples/out）の検査と作り直し」を参照"
           echo "::error title=golden drift::$msg"
           echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+      # the PowerPoint golden (examples/out/pptx-golden.json) holds for the same fonts, so it is compared here too (about 10 seconds);
+      # it runs after an SVG golden failure as well, so both are reported. Rewriting it is the hand-run workflow pptx-golden.yml (update=true)
+      - name: the PowerPoint golden matches a rebuild
+        id: pptx
+        if: success() || steps.golden.outcome == 'failure'
+        run: pnpm golden:pptx
+      - name: how to regenerate the PowerPoint golden
+        if: failure() && steps.pptx.outcome == 'failure'
+        run: |
+          msg="examples/out/pptx-golden.json（PowerPoint の golden）が、CI のフォントでの再生成と一致しない。CI で作り直す: gh workflow run pptx-golden.yml --ref <このブランチ> -f update=true を回し、gh run download <run-id> -n pptx-golden で取った pptx-golden.json を examples/out に置いてコミットする（上の changed: の名前が、変えるつもりの図だけかを確かめてから）。手元の pnpm golden:pptx はフォントが違うので正解にならない。README の「golden（examples/out）の検査と作り直し」を参照"
+          echo "::error title=pptx golden drift::$msg"
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"

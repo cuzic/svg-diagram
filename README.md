@@ -2052,4 +2052,4 @@ CI と同じフォントの Docker で、検査と作り直しをする（Docker
 - `--write` は、ずれた図を作り直したあと、もう一度検査する（まだずれていれば失敗する）。古い段階表示のフレーム（`drift-orphan-reveal`）は消さないので、`git rm` で消す。
 - `--write` のあとは、`git diff --stat examples/out` で変わった図を確かめ、`contact-sheet.ts` で前後を並べて目で見てからコミットする（前の版は `git show HEAD:examples/out/x.svg > /tmp/old.svg` で取り出す。`svg-diagram diff /tmp/old.svg examples/out/x.svg` は違いを言葉で説明する）。意図しない図が変わっていたら、作り直さずに原因を調べる。
 - コンテナの `node_modules` と pnpm のストアは `.cache/golden-docker/` に置く（手元の `node_modules` は別の OS 用のことがあるため使わない）。`docker` に sudo が要るなら `DOCKER="sudo docker" scripts/golden-docker.sh`。
-- PowerPoint の golden（`examples/out/pptx-golden.json`、`pnpm golden:pptx`）も、同じ測り方（同じ Noto Sans JP）で決まる。こちらは手で動かす workflow `pptx-golden`（`update=true`）で比べて作り直す（ADR 0027）。Docker でも `pnpm golden:pptx` で比べられる。
+- PowerPoint の golden（`examples/out/pptx-golden.json`、`pnpm golden:pptx`）も、同じ測り方（同じ Noto Sans JP）で決まる。CI の `golden (examples/out)` のジョブが、PR ごとに `pnpm golden:pptx` で比べる（違えば落ちる）。作り直しは手で動かす workflow `pptx-golden`（`update=true`）で行い、artifact の `pptx-golden.json` をコミットする（ADR 0027）。Docker でも `pnpm golden:pptx` で比べられる。

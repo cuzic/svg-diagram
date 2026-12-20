@@ -1,5 +1,6 @@
 name: pptx-golden
 # Run by hand (Actions → pptx-golden → Run workflow, or `gh workflow run pptx-golden.yml --ref <branch> -f update=true`).
+# Every PR compares the manifest in test.yml's golden job; this workflow is for rewriting it.
 # The PowerPoint golden (examples/out/pptx-golden.json) holds for the golden jobs' fonts (pinned Noto Sans JP), so it is compared and rewritten here, not on a laptop.
 # With update, the rewritten manifest is uploaded as the artifact "pptx-golden"; commit it yourself after reading which names changed.
 on:
