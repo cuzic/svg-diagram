@@ -9,7 +9,7 @@ import {planDeckLayout, roomMessage, SLIDE_H, SLIDE_W, smallTextWarning, type Bl
 import type {Picture} from './image-band.ts';
 import {imageRids, type Entry, type SlidePlan} from './package.ts';
 import {TEMPLATE} from './template.ts';
-import {attr, emu, sp, type Fonts} from './xml.ts';
+import {WRAP_SLACK_PX, attr, emu, sp, type Fonts} from './xml.ts';
 
 // the layout is shared with the slide SVG of `serve` (ADR 0056 D2); these stay importable from here
 export {deckTexts, figurePartTypes, MAX_FIGURE_SCALE, MIN_FIGURE_TEXT_PX, MIN_TEXT_PT, roomMessage, SLIDE_H, SLIDE_W, smallTextWarning, type TextWidth} from '../deck-layout.ts';
@@ -89,10 +89,12 @@ function textShape(id: number, b: Extract<Block, {kind: 'text'}>, fonts: Fonts):
   // the page number (ADR 0111 D6) is a slide-number field, its number drawn as the field's text until PowerPoint updates it
   const run = (r: Run) => b.field === 'slidenum' ? `<a:fld id="${SLIDENUM_FIELD}" type="slidenum">${rpr(r)}<a:t>${escapeXml(r.text)}</a:t></a:fld>` : `<a:r>${rpr(r)}<a:t>${escapeXml(r.text)}</a:t></a:r>`;
   const body = b.lines.map((runs, i) => (i ? `<a:br>${rpr(must(runs[0]))}</a:br>` : '') + runs.map(run).join('')).join('');
-  const h = b.lines.length * b.pitch + b.inset.y * 2;
-  const spPr = `<a:xfrm><a:off x="${emu(b.x)}" y="${emu(b.y)}"/><a:ext cx="${emu(b.width)}" cy="${emu(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln>`;
   // a centred block (a cover, ADR 0066 D6) does not wrap again: a font a little wider than the measured one does not add a line
   const centre = b.align === 'center', noWrap = centre || b.wrap === 'none';
+  // a block that wraps is WRAP_SLACK_PX wider than its lines were broken to (PowerPoint wraps a line that comes close to the width): the
+  // box, which has no fill or line, grows on the side the text does not start at, so the text stays where it is
+  const h = b.lines.length * b.pitch + b.inset.y * 2, grow = noWrap ? 0 : WRAP_SLACK_PX, x = b.align === 'right' ? b.x - grow : b.x;
+  const spPr = `<a:xfrm><a:off x="${emu(x)}" y="${emu(b.y)}"/><a:ext cx="${emu(b.width + grow)}" cy="${emu(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln>`;
   // a right-aligned block (the breadcrumb, ADR 0097 D7) ends at the box's right edge, as on the slide SVG
   const algn = centre ? ' algn="ctr"' : b.align === 'right' ? ' algn="r"' : '';
   const txBody = `<a:bodyPr wrap="${noWrap ? 'none' : 'square'}" lIns="${emu(b.inset.x)}" tIns="${emu(b.inset.y)}" rIns="${emu(b.inset.x)}" bIns="${emu(b.inset.y)}" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr${algn}><a:lnSpc><a:spcPts val="${Math.round(b.pitch * 75)}"/></a:lnSpc></a:pPr>${body}</a:p>`;
