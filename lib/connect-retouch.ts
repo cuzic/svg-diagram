@@ -158,17 +158,19 @@ export function shiftLabel(c: LaidOutConnect, rects: CheckRect[], roles: Roles):
 
 /**
  * A plain label beside a vertical straight line sits to its right; when that runs off the canvas (a line near the right edge),
- * mirror it to the left of the line, if it fits there and clears every rect. Null keeps it where it is (the check reports it).
+ * mirror it to the left of the line, if it fits there and clears every rect and every other connect's line and label.
+ * Null keeps it where it is (the check reports it).
  */
-export function besideOnCanvas(c: LaidOutConnect, rects: CheckRect[], roles: Roles, canvas: {width: number; height: number}): LaidOutConnect | null {
-  if (c.label === undefined || !c.labelBox || c.labelX === undefined || c.labelY === undefined || c.chip || c.annot || c.route !== 'straight') return null;
+export function besideOnCanvas(c: LaidOutConnect, rects: CheckRect[], roles: Roles, canvas: {width: number; height: number}, others: readonly LaidOutConnect[] = []): LaidOutConnect | null {
+  if (c.labelX === undefined || c.labelY === undefined || c.chip || c.annot || c.route !== 'straight') return null;
   if (Math.round(c.from.x) !== Math.round(c.to.x)) return null;
-  if (!labelOffCanvas(c.labelBox, canvas.width, canvas.height)) return null;
-  const lw = labelWidthOf(c);
-  if (lw === undefined) return null;
-  const labelX = Math.round(2 * c.from.x - c.labelX);
-  const placed = placedIfClear(c, labelX, c.labelY, lw, roles, rects);
-  return placed && !labelOffCanvas(placed.labelBox as Rect, canvas.width, canvas.height) ? {...c, ...placed} : null;
+  const lw = labelWidthOf(c); // defined only with a label and its box
+  if (lw === undefined || !labelOffCanvas(c.labelBox as Rect, canvas.width, canvas.height)) return null;
+  const placed = placedIfClear(c, Math.round(2 * c.from.x - c.labelX), c.labelY, lw, roles, rects);
+  if (!placed || labelOffCanvas(placed.labelBox as Rect, canvas.width, canvas.height)) return null;
+  const box = placed.labelBox as Rect;
+  const hits = others.some(o => o !== c && [...o.pathSegments, ...(o.labelBox ? [o.labelBox] : [])].some(r => rectOverlap(box, r) !== null));
+  return hits ? null : {...c, ...placed};
 }
 
 /**
@@ -192,7 +194,8 @@ export function retouchConnects(
   }
   // like the check (verify-core.ts), a backdrop picture is not an obstacle: legs may cross it
   const solid = rects.filter(r => !r.backdrop);
-  return connects.map(c => {
+  const done: LaidOutConnect[] = [];
+  for (const [i, c] of connects.entries()) {
     let out = c;
     if (canAutoElbow(c, solid)) {
       const bends: Bend[] = ['end', 'start', 0.5, 0.25, 0.75];
@@ -204,8 +207,11 @@ export function retouchConnects(
       }
     } else out = repickAuto(c, solid, roles, endsOf(c, solid)) ?? c;
     out = shiftLabel(out, solid, roles) ?? out;
-    return canvas ? besideOnCanvas(out, solid, roles, canvas) ?? out : out;
-  });
+    // the other lines as they stand: the ones already retouched, and the rest as laid out
+    if (canvas) out = besideOnCanvas(out, solid, roles, canvas, [...done, ...connects.slice(i + 1)]) ?? out;
+    done.push(out);
+  }
+  return done;
 }
 
 function endsOf(c: LaidOutConnect, rects: CheckRect[]): {from: Rect; to: Rect} {

@@ -29,10 +29,15 @@ export function labelRects(labelWidth: number, roles: Roles, chip: boolean, labe
   return {labelBox: {x: labelX - labelWidth / 2, y: labelY - size, w: labelWidth, h: size + 4}};
 }
 
-/** How far (px) a connect label keeps inside the canvas edge: the text is measured, not rendered, and a label flush with the edge is cut off by a few px in a browser. */
-export const LABEL_EDGE = 4;
+/**
+ * How far (px) a connect label's box keeps in from the canvas's left and right edges. The width is estimated from the font
+ * files, and a browser draws it a little wider: a 10-character 32px label estimated at 316px draws 320px, 2px past each end
+ * of its centred box, so a label flush with the edge by the estimate is cut off by 2px. Top and bottom need nothing: the box
+ * is already 4px taller than the text.
+ */
+export const LABEL_EDGE = 2;
 
-/** A connect label box that leaves the canvas (less LABEL_EDGE): true when it runs past any edge. */
+/** A connect label box that leaves the canvas: past any edge, with the 0.5px slack of the other canvas checks, and LABEL_EDGE in from the sides. */
 export const labelOffCanvas = (r: Rect, width: number, height: number): boolean =>
   r.x < LABEL_EDGE - 0.5 || r.y < -0.5 || r.x + r.w > width - LABEL_EDGE + 0.5 || r.y + r.h > height + 0.5;
 
