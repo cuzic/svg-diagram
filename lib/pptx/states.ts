@@ -57,7 +57,8 @@ export function statesXml(b: LaidOutStates, ld: LaidOutDiagram, tones: ToneEnv, 
   nodes.forEach(({n, id, rect, dslId}, i) => {
     // the step badge of a numbered decisionLadder() question: a circle in the accent with the number in white, as box({step}) draws it, grouped with its question
     const k = (b.badges ?? []).find(m => m.cx > n.x && m.cx < n.x + n.w && m.cy > n.y && m.cy < n.y + n.h);
-    // its text is centred in what is right of the badge, as the svg wraps and centres it (lib/ladder.ts: x + lead, w - lead)
+    // its text is centred in what is right of the badge, as the svg wraps and centres it (lib/ladder.ts: x + lead, w - lead); marL counts from
+    // inside lIns, so the centres agree while lIns = rIns
     const lead = k ? k.cx + k.r - n.x : 0;
     const runs = nodeRunsOf(n, b.texts, tones).map(r => lead ? {...r, indent: lead} : r), text = linesText(runs.flatMap(r => r.lines));
     const box: TextBox = {...rect, tone: n.tone, padX: PAD_X, padY: PAD_Y, align: 'center', wrappedRuns: runs};

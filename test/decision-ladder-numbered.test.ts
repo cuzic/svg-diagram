@@ -203,4 +203,7 @@ test('numbered, PowerPoint: a question\'s text is set right of its badge (marL),
   const xml = planSlide(r.laidOut, fontsOf()).xml;
   const sp = /<p:sp><p:nvSpPr><p:cNvPr id="\d+" name="box: [^"]*"\/>[\s\S]*?<\/p:sp>/.exec(xml)![0];
   assert.match(sp, new RegExp(`<a:pPr algn="ctr" marL="${Math.round((b.cx + b.r - q.x) * 9525)}"`), 'the paragraph starts right of the badge');
+  const answer = /<p:sp><p:nvSpPr><p:cNvPr id="\d+" name="box: [^"]*\[a1\]"\/>[\s\S]*?<\/p:sp>/.exec(xml)?.[0] ?? '';
+  assert.ok(answer, 'the first answer is drawn');
+  assert.doesNotMatch(answer, /marL=/, 'an answer has no badge and no indent');
 });
