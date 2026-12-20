@@ -93,6 +93,7 @@ export function ruleLocationFixtures(): Case[] {
     table([{label: '区分'}, {label: '構成比'}], [['A', '50%'], ['B', '30%']]),
     raci(['設計'], ['担当', '責任者', '監査'], [['R', 'A', '']]),
   ], {terms: {'責任者': ['担当者']}});
+  add(['text-stock-phrase'], [box({title: '画期的な仕組み'}), box({title: '画期的な方法'})]);
   add(['text-placeholder'], [box({title: 'TBD'}), box({title: '担当: TBD'})]);
   add(['ref-in-figure'], [box({title: '参照 {ref:two}'})]);
   add(['canvas-region-empty'], [canvas('swot', {strengths: ['a'], weaknesses: ['b']}, {requireAll: true})]);

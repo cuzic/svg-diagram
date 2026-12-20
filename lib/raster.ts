@@ -157,7 +157,16 @@ export function prepareResvgFonts(svg: string, specs?: FontSpecs): {options: Res
 
 export interface ResvgFontOptions {fontFiles: string[]; loadSystemFonts: boolean; defaultFontFamily?: string; sansSerifFamily?: string; monospaceFamily?: string}
 
-export async function rasterizeWithResvg(svg: string, {scale = 1, png = false, fonts}: {scale?: number; png?: boolean; fonts?: FontSpecs} = {}): Promise<Raster> {
+/** The page colour a transparent figure was drawn for (`data-assumed-bg` on the root, as `#rrggbb`), or undefined for a figure that has its own background. */
+export function assumedBackground(svg: string): string | undefined {
+  const open = /<svg\b[^>]*>/.exec(svg)?.[0] ?? '';
+  return /\sdata-assumed-bg="(#[0-9a-fA-F]{6})"/.exec(open)?.[1];
+}
+
+/** How the picture is painted before the figure is drawn: white by default, `background` (a CSS colour) instead, or not at all (`transparent`: alpha 0 where nothing is drawn). ADR 0121 D3. */
+export interface RasterPaint {transparent?: boolean; background?: string}
+
+export async function rasterizeWithResvg(svg: string, {scale = 1, png = false, fonts, transparent = false, background = '#ffffff'}: {scale?: number; png?: boolean; fonts?: FontSpecs} & RasterPaint = {}): Promise<Raster> {
   const size = svgSize(svg);
   if (!size) throw new Error('the SVG has no width/height (or viewBox) on its root element');
   const problems = xmlProblems(svg);
@@ -168,7 +177,7 @@ export async function rasterizeWithResvg(svg: string, {scale = 1, png = false, f
   const prepared = prepareResvgFonts(svg, fonts);
   try {
     rendered = new Resvg(resvgMarkers(withColorEmoji(svg, fonts)), {
-      background: '#ffffff',
+      ...(transparent ? {} : {background}),
       fitTo: scale === 1 ? {mode: 'original'} : {mode: 'zoom', value: scale},
       font: prepared.options,
     }).render();
@@ -177,7 +186,7 @@ export async function rasterizeWithResvg(svg: string, {scale = 1, png = false, f
   return {width: rendered.width, height: rendered.height, rgba: Buffer.from(rendered.pixels), png: png ? Buffer.from(rendered.asPng()) : undefined};
 }
 
-export async function rasterize(svg: string, opts: {scale?: number; png?: boolean; engine?: RasterEngine; fonts?: FontSpecs} = {}): Promise<Raster> {
+export async function rasterize(svg: string, opts: {scale?: number; png?: boolean; engine?: RasterEngine; fonts?: FontSpecs} & RasterPaint = {}): Promise<Raster> {
   const engine = opts.engine ?? 'auto';
   const {engine: _e, fonts, ...rest} = opts;
   const inBrowser = async () => (await import('./measure.ts')).rasterizeInBrowser(svg, rest);

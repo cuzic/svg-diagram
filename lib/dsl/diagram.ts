@@ -35,6 +35,7 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
   const medium: Medium = opts.medium ?? (opts.theme !== undefined || palette ? 'doc' : 'slide');
   if (theme === undefined) throw new Error('diagram() に theme、day、または palette を指定してください。');
   if (!THEMES.map(String).includes(String(theme))) throw new Error(`diagram({theme}) must be one of ${THEMES.join(', ')} (or legacy day: 1|2)`);
+  if (opts.lang !== undefined && opts.lang !== 'ja' && opts.lang !== 'en') throw new Error(`diagram({lang}) に ${JSON.stringify(opts.lang)} は使えない。'ja' または 'en' を指定する`);
   if (typeof spot === 'object' && spot.mutedOk !== undefined && typeof spot.mutedOk !== 'boolean') throw new Error(`diagram({spotlight: {mutedOk}}) must be true or false (got ${String(spot.mutedOk)})`);
   if (typeof spot === 'object' && spot.dim !== undefined && !['outline', 'fill'].includes(spot.dim)) throw new Error(`diagram({spotlight: {dim}}) must be 'outline' or 'fill' (got ${String(spot.dim)})`);
   if (opts.appearance !== undefined && !['light', 'dark', 'auto'].includes(opts.appearance as string) && !(typeof opts.appearance === 'object' && opts.appearance && typeof opts.appearance.dark === 'object')) throw new Error(`diagram({appearance}) must be 'light', 'dark', 'auto' or {dark: {bg, text, ...}} (got ${JSON.stringify(opts.appearance)})`);
@@ -62,6 +63,7 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
   if (opts.canvas !== undefined && opts.canvas !== 'slide' && opts.canvas.fit !== undefined && opts.canvas.fit !== 'content') throw new Error(`diagram({canvas: {fit}}) must be 'content' (the canvas shrinks to its content, up to height) or left out (got ${JSON.stringify(opts.canvas.fit)})`);
   const canvas = opts.canvas === undefined ? undefined : {...SLIDE_CANVAS, ...(opts.canvas === 'slide' ? {} : opts.canvas)};
   const d: DiagramData = {
+    ...(opts.lang === undefined ? {} : {lang: opts.lang}),
     day: theme as Theme,
     ...(palette ? {palette} : {}),
     appearance: opts.appearance, transparent: opts.transparent,
