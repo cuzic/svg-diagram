@@ -129,6 +129,8 @@ export interface PartDef<Result = unknown> {
   description: string;
   schema: JsonSchema;
   example: Json;
+  /** More valid examples, for a part whose uses differ in shape (board: pillars, a lever between two states, layers). The catalog lists them. */
+  examples?: readonly Json[];
   check: Check;
   build: (part: Json, at: string) => Result;
   /**

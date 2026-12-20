@@ -115,7 +115,6 @@ test('figurePartTypes: the part types of a spec; nothing for a file name or a ma
 // ---- the columns: each column's figure gets the advice for its own parts (and a figure already in a column is not told to go to one) ----
 const columnsSlide = {title: '見出し', lead: 'リード', columns: [{figure: figure(parts['versus']!), width: 2}, {figure: {version: 1, title: 'f', showTitle: false, parts: [parts['longCycle']!, {type: 'table', columns: [{label: '項目'}, {label: '値'}], rows: [['甲', '1']]}]}, width: 1}]};
 const STACKED = /^figure text is ~1[0-3]\.\d+px on the slide \(under 14px, the figure's text size at scale 1\), scaled to \d+% to fit the slide, in 「[^」]+」; to reach 14px it has to be drawn \d+% larger \(the figure about \d+% narrower or shorter, whichever limits it, or \d+% more room for it\): cut items, or split the figure over two slides$/;
-const MIXED = /^figure text is ~1[0-3]\.\d+px on the slide \(under 14px, the figure's text size at scale 1\), scaled to \d+% to fit the slide, in 「[^」]+」; to reach 14px it has to be drawn \d+% larger \(the figure about \d+% narrower or shorter, whichever limits it, or \d+% more room for it\): give the figure more height \(fewer callouts\); for the other parts, cut items, or split the figure over two slides$/;
 
 test('renderDeck: two figure columns each get the advice for their own parts, without "put it in a column"', async () => {
   const file = path.join(tmp, 'cols.json');
@@ -127,8 +126,8 @@ test('renderDeck: two figure columns each get the advice for their own parts, wi
   const at = (p: string) => out.warnings.filter(x => x.startsWith(`${p}: `)).map(x => x.slice(p.length + 2));
   assert.equal(at('slides[0].columns[0].figure').length, 1, JSON.stringify(out.warnings));
   assert.match(at('slides[0].columns[0].figure')[0]!, STACKED);
-  assert.equal(at('slides[0].columns[1].figure').length, 1, JSON.stringify(out.warnings));
-  assert.match(at('slides[0].columns[1].figure')[0]!, MIXED);
+  // column 1 (a cycle of long Latin names and a table) fits its column at full size since ADR 0120 D1 breaks the names in the circles: no warning (its advice is the slideIssues test)
+  assert.deepEqual(at('slides[0].columns[1].figure'), [], JSON.stringify(out.warnings));
 });
 
 test('the edge writer: two figure columns each get the advice for their own parts', async () => {
@@ -138,8 +137,8 @@ test('the edge writer: two figure columns each get the advice for their own part
   const at = (p: string) => r.warnings.filter(x => x.path === p).map(x => x.message);
   assert.equal(at('slides[0].columns[0].figure').length, 1, JSON.stringify(r.warnings));
   assert.match(at('slides[0].columns[0].figure')[0]!, STACKED);
-  assert.equal(at('slides[0].columns[1].figure').length, 1, JSON.stringify(r.warnings));
-  assert.match(at('slides[0].columns[1].figure')[0]!, MIXED);
+  // column 1 (a cycle of long Latin names and a table) fits its column at full size since ADR 0120 D1 breaks the names in the circles: no warning (its advice is the slideIssues test)
+  assert.deepEqual(at('slides[0].columns[1].figure'), [], JSON.stringify(r.warnings));
 });
 
 test('slideIssues: a column is given its own part types; a figure in a column is not told to go to one', () => {
@@ -149,6 +148,8 @@ test('slideIssues: a column is given its own part types; a figure in a column is
   assert.deepEqual(r.warnings.map(w => w.path), ['slides[3].columns[0].figure', 'slides[3].columns[1].figure']);
   assert.match(r.warnings[0]!.message, /: cut items, or split the figure over two slides$/);
   assert.match(r.warnings[1]!.message, /: give the figure more height \(fewer callouts\)$/);
+  const mixed = slideIssues(small, 3, true, ['figure', 'figure'], {columns: [['versus'], ['cycle', 'table']]});
+  assert.match(mixed.warnings[1]!.message, /: give the figure more height \(fewer callouts\); for the other parts, cut items, or split the figure over two slides$/);
   const whole = slideIssues({...small, columns: []}, 0, true, [], {figure: ['venn']});
   assert.match(whole.warnings[0]!.message, /: give the figure more height \(fewer callouts, or put it in a column beside the text\)$/);
 });
@@ -178,7 +179,7 @@ test('pptx-deck CLI: figure columns get the advice for their own parts', () => {
   const r = cli('cli-cols', [columnsSlide]);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stderr, /⚠ slides\[0\]\.columns\[0\]\.figure: figure text is .*: cut items, or split the figure over two slides\n/);
-  assert.match(r.stderr, /⚠ slides\[0\]\.columns\[1\]\.figure: figure text is .*: give the figure more height \(fewer callouts\); for the other parts, cut items, or split the figure over two slides\n/);
+  assert.doesNotMatch(r.stderr, /slides\[0\]\.columns\[1\]\.figure: figure text/); // fits its column since ADR 0120 D1
 });
 
 test('minTextRun names the first run of the smallest size (escaped text read back); howMuch says how much larger the figure has to be drawn (ADR 0102)', async () => {
