@@ -105,6 +105,17 @@ test('ladder-height-bound counts the diagram\'s own margins (2 * pad)', async ()
   }
 });
 
+test('the row gaps pack by the same margins as ladder-height-bound: the finding is said only for a figure whose gaps are packed to the floor (review M1)', async () => {
+  const steps = Array.from({length: 5}, (_, i) => ({q: `${i + 1} 番目の確認はできている？`, yes: `${i + 1} 番の窓口へ`}));
+  let said = 0;
+  for (const opts of [{canvas: {width: 1130, minText: 26, fit: 'content'}}, {width: 900, pad: 60}, {width: 700, pad: 0}]) {
+    const {t, verdict} = await laid(decisionLadder(steps, END, {yes: '', no: ''}), opts);
+    const gap = rect(t, 'q2').y - rect(t, 'q1').y - rect(t, 'q1').h;
+    if (verdict.findings.some(f => f.rule === 'ladder-height-bound')) { said++; assert.equal(gap, 20, JSON.stringify(opts)); }
+  }
+  assert.ok(said > 0);
+});
+
 test('PPTX draws the stretched boxes where the layout put them', async () => {
   const {prepareBands} = await import('../lib/core.ts');
   const {planPreparedPptx} = await import('../lib/pptx/selective.ts');
