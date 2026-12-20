@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {diagram, box, row, group, areas, branch, connect, checkDiagram, closeMeasurer} from '../lib/dsl.ts';
 import {assertBuildOutput, reasonIssues, UNNAMED_PROBLEM} from '../lib/build-verdict.ts';
-import {fanRoom} from '../lib/connect-rules.ts';
+import {FAN_ROOM_MAX, fanRoom} from '../lib/connect-rules.ts';
 
 test.after(() => closeMeasurer());
 
@@ -31,6 +31,25 @@ test('fanRoom: the label clears the source (the straight middle line at labelAt,
   assert.equal(at({bend: 'end', bendOffset: 14}, false).fails, 19 + 14);
   assert.equal(at({bend: 'start'}, false).fails, 0); // a leg the gap does not move
   assert.equal(at({bend: 0.25, written: {labelAt: true}}, false).fails, 0); // a share of a path whose length depends on x
+  assert.equal(at({chip: true, bend: 0.8}, false).fails, 12 / 0.8); // a chip slides along the leg off the target: only the source counts
+  for (const o of [{labelAt: 0}, {labelAt: 1, chip: true}, {labelAt: 0, chip: true}, {labelAt: 0.05}]) // no room, or more than FAN_ROOM_MAX: left to the checks
+    assert.deepEqual(at(o), {need: 0, fails: 0}, JSON.stringify(o));
+  assert.ok(at({labelAt: 0.2}).need <= FAN_ROOM_MAX);
+});
+
+test('labelAt 0 or 1 (or near 0): the height stays finite and the checks name the overlap, in a stack and in areas', async () => {
+  const at = (chip: boolean, labelAt: number) => branch('p:bottom', ['a', 'b', 'c'].map(to => ({to: `${to}:top`, label: '通常', chip, labelAt})));
+  for (const labelAt of [0, 1, 0.05]) for (const chip of [false, true]) {
+    const what = `labelAt ${labelAt}${chip ? ', chip' : ''}`;
+    const stack = await checkDiagram(fig(undefined, p(), at(chip, labelAt)));
+    const d = diagram({theme: 'blue', title: '要件', showTitle: false, legend: false}).add(
+      areas('. p .\na b c', {p: box({title: '要件'}), a: kids()[0]!, b: kids()[1]!, c: kids()[2]!}), at(chip, labelAt));
+    const inAreas = await checkDiagram(d);
+    for (const r of [stack, inAreas]) {
+      assert.ok(Number.isFinite(r.laidOut.canvasHeight) && r.laidOut.canvasHeight < 300, `${what}: ${r.laidOut.canvasHeight}`);
+      assert.ok(r.verdict.problems.length && r.verdict.problems.every(m => !m.includes('NaN') && !m.includes('Infinity')), `${what}: ${r.verdict.problems.join('\n')}`);
+    }
+  }
 });
 
 for (const [what, chip] of [['labels', false], ['chips', true]] as const) {
@@ -52,6 +71,15 @@ test('a figure the checks already pass keeps its height (as main draws it)', asy
   await same('labels, bend 0.8 and a gap of 56', 56, p(), fan(true, false, 0.8));
   await same('labels at the edge: a gap of 38 already passes', 38, p(), fan(true));
   await same('labels at the edge: a gap of 40', 40, p(), fan(true));
+  const few = (n: number, chip: boolean, bend: number) => branch('p:bottom', ['a', 'b'].slice(0, n).map(to => ({to: `${to}:top`, label: '通常', chip})), {bend});
+  const sameRow = async (what: string, gap: number, n: number, link: unknown) => {
+    const draw = (l?: unknown) => diagram({theme: 'blue', title: '要件', showTitle: false, legend: false, gap}).add(p(), row(kids().slice(0, n)), ...(l ? [l as never] : []));
+    const r = await checkDiagram(draw(link));
+    assert.deepEqual(r.verdict.problems, [], what);
+    assert.equal(r.laidOut.canvasHeight, (await checkDiagram(draw())).laidOut.canvasHeight, what);
+  };
+  await sameRow('1 -> 1, labels, bend 0.3 and a gap of 40 (a straight line: no bent leg)', 40, 1, few(1, false, 0.3));
+  await sameRow('1 -> 2, chips, bend 0.8 and a gap of 32 (the chips slide off the targets)', 32, 2, few(2, true, 0.8));
   await same('a fan from a box in a group (the frame adds room the stack gap does not show)', undefined, group([box({id: 'p', title: '要件'})]), fan(false));
   await same('straight connects with sides', undefined, p(), ['a', 'b', 'c'].map(to => connect('p:bottom', `${to}:top`)));
 });

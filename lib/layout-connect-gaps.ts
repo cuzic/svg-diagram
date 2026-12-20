@@ -96,14 +96,16 @@ export function prepareConnectorGaps(
         // the next band's top is rounded to the 4px grid (at most 2px up): the route can be 2px shorter than gap; leave those 2px too
         if (Number.isFinite(need) && stackGap - 2 < fails) extra = Math.max(extra, ceil4(need + 2) - stackGap);
       }
-      // a fan from a box of the stack (it spans the middle legs: their labels cannot slide off it) to a box right in the next row; the
-      // target right below it is the middle child of a plain row of equal children. The route can be 2px longer than the gap (4px grid),
-      // so only a gap short even then widens. Anything else (an end in a group, a narrower source) is left to the checks.
+      // a fan from a box of the stack to a box right in the next row. The target right below the source (the middle child of a plain
+      // row of equal children) gets a straight line; the other lines of that row bend, and the source, a box of the stack
+      // (narrow ones too: its width is not known yet), is taken to span their middle leg. The route can be 2px longer than the gap (4px
+      // grid), so only a gap short even then widens. Anything else (an end in a group, another kind of row) is left to the checks.
       for (const q of fans) {
         const r = 'justify' in b ? b as RowLike : undefined, kids = r?.children ?? [], n = kids.length; // a row (a grouprow holds groups, no boxes)
         if (!isBox(a, q.from) || !kids.some(k => isBox(k, q.to))) continue;
-        const middle = !!r && !r.cols && r.justify === 'stretch' && n % 2 === 1 && isBox(must(kids[(n - 1) / 2]), q.to) && kids.every(k => (k as {flex?: number}).flex === (must(kids[0]) as {flex?: number}).flex);
-        const {need, fails} = fanRoom(q.c, roles, widthOf, middle, true);
+        const plain = !!r && !r.cols && r.justify === 'stretch' && kids.every(k => (k as {flex?: number}).flex === (must(kids[0]) as {flex?: number}).flex);
+        const middle = plain && n % 2 === 1 && isBox(must(kids[(n - 1) / 2]), q.to);
+        const {need, fails} = fanRoom(q.c, roles, widthOf, middle, plain && !middle);
         if (stackGap + 2 < fails) extra = Math.max(extra, ceil4(need + 2) - stackGap);
       }
       if (extra > 0) bandGaps.set(a, extra);
