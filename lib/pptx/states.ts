@@ -55,11 +55,14 @@ export function statesXml(b: LaidOutStates, ld: LaidOutDiagram, tones: ToneEnv, 
   }
   if (dot) out.push(geomShapeXml(dot.id, 'start', dot.rect, roundGeomXml('ellipse', dot.rect.w, dot.rect.h), {fill: PALETTE.text}));
   nodes.forEach(({n, id, rect, dslId}, i) => {
-    const runs = nodeRunsOf(n, b.texts, tones), text = linesText(runs.flatMap(r => r.lines));
-    const box: TextBox = {...rect, tone: n.tone, padX: PAD_X, padY: PAD_Y, align: 'center', wrappedRuns: runs};
-    const shape = boxXml(id, namedAs('box', text, dslId), box, day, tones, fonts, geomOf(n));
     // the step badge of a numbered decisionLadder() question: a circle in the accent with the number in white, as box({step}) draws it, grouped with its question
     const k = (b.badges ?? []).find(m => m.cx > n.x && m.cx < n.x + n.w && m.cy > n.y && m.cy < n.y + n.h);
+    // its text is centred in what is right of the badge, as the svg wraps and centres it (lib/ladder.ts: x + lead, w - lead); marL counts from
+    // inside lIns, so the centres agree while lIns = rIns
+    const lead = k ? k.cx + k.r - n.x : 0;
+    const runs = nodeRunsOf(n, b.texts, tones).map(r => lead ? {...r, indent: lead} : r), text = linesText(runs.flatMap(r => r.lines));
+    const box: TextBox = {...rect, tone: n.tone, padX: PAD_X, padY: PAD_Y, align: 'center', wrappedRuns: runs};
+    const shape = boxXml(id, namedAs('box', text, dslId), box, day, tones, fonts, geomOf(n));
     const badge = k ? (() => {
       const r = {x: k.cx - k.r, y: k.cy - k.r, w: 2 * k.r, h: 2 * k.r}, fill = PALETTE[day].accent;
       const line = {text: k.label, x: k.cx, y: k.cy + k.size * INK_MID, anchor: 'middle' as const, size: k.size, bold: true, color: PALETTE[badgeTextKey(fill)]};
