@@ -84,3 +84,13 @@ test('D2 in phrase: the bunsetsu is carried only when it fits with its opening b
   assert.deepEqual(wrap('あ確認されて、」', 60), ['あ確認され', 'て、」'], 'with the 」 after the mark it would not fit');
   assert.deepEqual(wrap('ア確認されて、', 60), ['ア確認され', 'て、'], 'one character would stay');
 });
+
+test('D2 in phrase: the bunsetsu is not carried across an ASCII bracket, nor when only marks would stay', () => {
+  const mixed = (a: string): number => [...a].reduce((s, c) => s + (c.codePointAt(0)! > 0xff ? 10 : 5), 0);
+  const ph = (t: string, m: number) => wrapAtoms(splitAtoms(t), {maxWidth: m, atomWidth: mixed, mode: 'phrase'});
+  for (const [t, m] of [['移行(太い矢印)でつなぎ、場面', 110], ['矢印)です、', 50], ['あい(確認されて、', 80], ['』」スれゃ、', 40]] as const) {
+    const got = ph(t, m);
+    assert.ok(got.every((l, k) => !/^[)\]}]/.test(l) && (k === got.length - 1 || !/[([{]$/.test(l))), `${t}: ${JSON.stringify(got)}`);
+    assert.ok(!(got[0] && /^[』」]+$/.test(got[0])), `${t}: ${JSON.stringify(got)}`);
+  }
+});

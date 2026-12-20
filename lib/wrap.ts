@@ -166,8 +166,8 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
       return c;
     };
     b = withBrackets(b);
-    // in 'phrase' a hiragana is a unit of its own: the mark takes the whole bunsetsu before it (a kanji / katakana run and the hiragana
-    // after it, grouped as runGlueOf(…, 'bunsetsu') does) when that, its brackets and the marks fit a line and two characters or more stay
+    // in 'phrase' a hiragana is a unit of its own: the mark takes the whole bunsetsu before it (a unit and the hiragana after it, grouped as
+    // runGlueOf(…, 'bunsetsu') does) when that, its opening brackets and the marks after the mark fit a line and two characters or more stay
     if (mode === 'phrase' && b > 0) {
       const glued = runGlueOf(cur, 'bunsetsu');
       let c = b;
@@ -175,7 +175,10 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
       if (c < b && !CANNOT_START_LINE.has(must(cur[must(starts[c])]).text)) {
         c = withBrackets(c);
         const solid = cur.slice(0, must(starts[c])).filter(a => !CANNOT_END_LINE.has(a.text) && !isWhitespace(a.text));
-        if (c > 0 && graphemes(solid.map(a => a.text).join('')).length >= 2 && widthOfAll(cur.slice(must(starts[c]))) + incoming <= maxWidth) b = c;
+        // (not at an ASCII bracket either, which the kinsoku sets leave out: no line that starts with ')' or ends with '(')
+        const head = must(cur[must(starts[c])]).text, tail = solid.at(-1)?.text ?? '';
+        if (c > 0 && graphemes(solid.map(a => a.text).join('')).filter(g => /[\p{L}\p{N}]/u.test(g)).length >= 2 && /^[\p{L}\p{N}\p{Ps}\p{Pi}]/u.test(head) && !/[\p{Ps}\p{Pi}]$/u.test(tail)
+          && widthOfAll(cur.slice(must(starts[c]))) + incoming <= maxWidth) b = c;
       }
     }
     // the line keeps what stands before unit b, unless that is only opening brackets and white space (a bracket would end the line)
