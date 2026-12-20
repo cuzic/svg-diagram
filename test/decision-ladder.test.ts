@@ -406,6 +406,17 @@ test('the no-fit message keeps the "not tried" line and a height that counts the
   });
 });
 
+test('the no-fit message and its fix read the same margins (pad 60): the width the fix writes fits', async () => {
+  let need = 0, fix = 0;
+  await assert.rejects(() => checkDiagram(diagram({theme: 'blue', title: 't', width: 200, pad: 60}).add(decisionLadder(STEPS, END))), (e: Error) => {
+    need = Number(/margins 120\): the narrowest attempt needs diagram width (\d+) or more/.exec(e.message)?.[1]);
+    fix = Number(/diagram\(\{width: (\d+)\}\)/.exec(e.message)?.[1]);
+    assert.ok(need > 0 && fix >= need && fix < need + 20, e.message);
+    return true;
+  });
+  await checkDiagram(diagram({theme: 'blue', title: 't', width: fix, pad: 60}).add(decisionLadder(STEPS, END)));
+});
+
 test('the yes/no chips (default words) leave the lint nothing to report, at 14px and at canvas minText 26 and 32', async () => {
   for (const minText of [undefined, 26, 32]) {
     const canvas = minText ? {canvas: {width: 1280, height: 720, minText}} : {};

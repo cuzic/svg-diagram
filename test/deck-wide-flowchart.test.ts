@@ -52,6 +52,19 @@ test('renderDeck: dir right with five wide boxes is laid out against the slide, 
   assert.ok(row.textPx >= 14, `${row.textPx}px`);
 });
 
+test('renderDeck: a row too wide for the slide names no width the spec cannot write (the deck chose the diagram width)', async () => {
+  const seven = [...steps, '報告書の作成と提出', '振り返りの会議'];
+  const file = path.join(tmp, 'seven.json');
+  fs.writeFileSync(file, JSON.stringify({slides: [{title: 't', figure: {version: 1, title: 'f', showTitle: false, parts: [{type: 'flowchart', dir: 'right',
+    nodes: seven.map((label, i) => ({id: `n${i}`, label})), edges: seven.slice(1).map((_, i) => ({from: `n${i}`, to: `n${i + 1}`}))}]}}]}));
+  const r = loadDeck(file);
+  assert.ok(r.ok);
+  const [error] = (await renderDeck(r.loaded, cfg)).errors;
+  assert.match(error ?? '', /^✗ slides\[0\]\.figure: flowchart\(\): the figure does not fit \d+px: the narrowest attempt needs a width of \d+ or more, past the widest a spec allows \(940\)\./);
+  assert.match(error ?? '', /fix: dir: 'auto', or split the figure in two/);
+  assert.doesNotMatch(error ?? '', /margins|diagram width|diagram\(\{width/);
+});
+
 test('renderDeck: dir auto takes the one row when the room is short and wide (the stacked figure shrank to 12.5px)', async () => {
   const auto = await onSlide('auto', crowded);
   assert.deepEqual(auto.errors, []);

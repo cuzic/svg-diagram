@@ -409,6 +409,20 @@ test('a figure that cannot be laid out comes back as an issue at its own part, n
   assert.match(r.issues[0]?.message ?? '', /flowchart\(\).*does not fit/s);
 });
 
+test('a figure too wide names the spec\'s width, not the diagram width and margins a spec cannot write', async () => {
+  const steps = ['資料の受け取り作業', '内容の確認と整理', '担当者への連絡', '作業の実施と記録'];
+  const row = (n: number, width: number) => ({version: 1, title: 'f', width, parts: [{type: 'flowchart', dir: 'right', nodes: steps.slice(0, n).map((label, i) => ({id: `n${i}`, label})), edges: steps.slice(1, n).map((_, i) => ({from: `n${i}`, to: `n${i + 1}`}))}]});
+  const fits = await renderSpec(row(3, 400));
+  const m = /the narrowest attempt needs width (\d+) or more\./.exec(fits.issues[0]?.message ?? '');
+  assert.ok(m, fits.issues[0]?.message ?? 'no issue');
+  assert.doesNotMatch(fits.issues[0]?.message ?? '', /margins|diagram width|diagram\(\{width/);
+  assert.match(fits.issues[0]?.message ?? '', new RegExp(`widen the figure \\(width: ${Math.ceil(Number(m[1]) / 20) * 20}\\)`));
+  assert.equal((await renderSpec(row(3, Number(m[1])))).ok, true, 'the width it names fits');
+  // past 940: no width of the spec fits, so it says so and names splitting instead
+  const wide = layoutIssue(row(3, 940), new Error("flowchart(): the figure does not fit 900px, the width inside the margins (diagram width 940 − margins 40): the narrowest attempt needs diagram width 1404 or more.\n  fix: dir: 'auto', or widen the figure (diagram({width: 1420}))")).message;
+  assert.equal(wide, "flowchart(): the figure does not fit 900px: the narrowest attempt needs a width of 1404 or more, past the widest a spec allows (940).\n  fix: dir: 'auto', or split the figure in two (it does not fit width 940)");
+});
+
 test('a swimlane stays within the columns it has room for, and says so before layout', () => {
   const steps = (n: number) => Array.from({length: n}, (_, i) => ({id: `s${i}`, lane: 'a', title: '手順'}));
   const lane = (s: unknown[]) => spec({type: 'swimlane', lanes: [{id: 'a', label: '人'}], steps: s});
