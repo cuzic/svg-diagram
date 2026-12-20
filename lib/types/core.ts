@@ -114,6 +114,8 @@ export interface DiagramOpts {
   palette?: BrandPaletteInput | false;
   /** Defaults to 'slide' when built from `day`, 'doc' when from `theme` or `palette`. */
   medium?: Medium;
+  /** Language for writing checks. When absent, the language is inferred for each text. */
+  lang?: 'ja' | 'en';
   /** 'dark' draws with the dark token set (light text on a dark page). Contrast checks use the dark colours. */
   appearance?: Appearance;
   /** true: no page-colour background rectangle (the diagram sits on whatever is behind it). Checks assume the page colour of `appearance`. */
@@ -145,7 +147,10 @@ export interface DiagramOpts {
   /** The widest this figure may be before `check` warns `doc-width` (default 940, or the project's `maxWidth`). It does not make the figure wider: that is `width`.
    *  Writing `maxWidth: 1200` alone leaves the width at 940; write `width: 1200` too. Not for `canvas` figures. */
   maxWidth?: number;
-  pad?: number;
+  /** The margin around the figure in px: a number for all four sides, or `{x, y}` (x: left and right, y: top and bottom; a side left out is 20). Default 20, 0 or more.
+   *  On a `canvas`, `slide` or `fill` figure it grows with the text (minText 26: 20 → 37px). Each side keeps at least 4px, so a frame line is never cut.
+   *  `pad: {x: 0}` lines the figure's left edge up with a slide's body text and keeps the top and bottom margin (a box's tag runs above the box). */
+  pad?: number | {x?: number; y?: number};
   gap?: number;
   /** Slide room for the <img> (fit.ts). */
   maxDisplayHeight?: number;
@@ -218,6 +223,7 @@ export interface DiagramData {
   day: Theme;
   palette?: ResolvedPalette;
   medium: Medium;
+  lang?: DiagramOpts['lang'];
   appearance?: Appearance;
   transparent?: boolean;
   title?: string;
@@ -227,6 +233,8 @@ export interface DiagramData {
   terms?: Readonly<Record<string, readonly string[]>>;
   legend?: 'auto' | false;
   legendLabels?: Partial<Record<NotationKey, string>>;
+  /** @internal Legend words supplied by the spec language defaults. */
+  templateLegendKeys?: readonly string[];
   tones?: ToneOverrides;
   frameStyles?: FrameStyles;
   /** Where a long label may break: 'phrase' (default) keeps a katakana run and a kanji run whole ('アプリ' is never ア/プ/リ); 'char' lets any CJK character end a line; 'bunsetsu-soft' is 'bunsetsu', and a figure that does not fit that way is laid out as 'phrase' instead of failing (check says so: wrap-fell-back); 'bunsetsu' also keeps a hiragana with the character before it (breaks only after a hiragana that a non-hiragana follows, or after 、。) and widens tree-like boxes to their longest unit. */
@@ -240,7 +248,9 @@ export interface DiagramData {
   fitWidth?: boolean;
   /** The author chose the layout width (`width`, `canvas`, `fill` or `slide` given): a deck's 'fill' does not search another (ADR 0106 D1). */
   widthSet?: true;
-  pad: number;
+  /** The margins left and right (padX) and top and bottom (padY): as written in diagram(); once laid out, scaled and at least 4px (lib/core.ts). */
+  padX: number;
+  padY: number;
   gap: number;
   maxDisplayHeight?: number;
   minEffectiveFont?: number;
@@ -322,5 +332,5 @@ export type TextRequest = [text: string, size: number, weight: number, font: Fon
 export type WrapMode = 'phrase' | 'char' | 'bunsetsu';
 /** `mode`: the diagram's wrap mode (diagram({wrap}), resolved by layoutWith). */
 /** A layout's wrap settings, resolved once by layoutWith from diagram({wrap, keepWords}) (ADR 0031 §2); LayoutCtx carries them. */
-export interface WrapEnv {readonly wrap: WrapMode; readonly keepWords: boolean; /** The scale of the gaps of the layered figures: 1 (default) or 0.75 for `density: 'compact'` (see `spaceOf`) */ readonly space?: number; /** ADR 0070 D7: the scale of the lines of a cause tree's own band (stub, lane step, ports, AND arc): `max(1, the canvas's font scale)`, set by `layoutCauseOrCloud` on a canvas. Absent = 1. */ readonly lineScale?: number; /** ADR 0073 D1 (g): false = the order search of a cause tree's own band takes no taller order (the whole-figure retry of `fitLineScale`). Absent = true. */ readonly exchange?: boolean; /** ADR 0073 D1 (g): called when a cause tree's band took a taller order (so `fitLineScale` knows the retry without that can differ). */ readonly tallerSeen?: () => void}
-export interface WrapOptions {maxWidth: number; atomWidth: (atom: string) => number; mode: WrapMode}
+export interface WrapEnv {readonly wrap: WrapMode; readonly keepWords: boolean; /** The scale of the gaps of the layered figures: 1 (default) or 0.75 for `density: 'compact'` (see `spaceOf`) */ readonly space?: number; /** ADR 0070 D7: the scale of the lines of a cause tree's own band (stub, lane step, ports, AND arc): `max(1, the canvas's font scale)`, set by `layoutCauseOrCloud` on a canvas. Absent = 1. */ readonly lineScale?: number; /** ADR 0073 D1 (g): false = the order search of a cause tree's own band takes no taller order (the whole-figure retry of `fitLineScale`). Absent = true. */ readonly exchange?: boolean; /** ADR 0073 D1 (g): called when a cause tree's band took a taller order (so `fitLineScale` knows the retry without that can differ). */ readonly tallerSeen?: () => void; /** ADR 0121 D2: the diagram's margins around a band (left + right = 2 * padX, top + bottom = 2 * padY, as laid out), for the slide aspect of a decisionLadder(). Absent = 40 each. */ readonly margins?: {readonly x: number; readonly y: number}}
+export interface WrapOptions {maxWidth: number; atomWidth: (atom: string) => number; mode: WrapMode; /** false: a word wider than the line stays whole (ADR 0120 D1 breaks it by default) */ breakLong?: boolean}

@@ -80,12 +80,12 @@ test('wrapAtoms: breaks at the width, honours explicit \\n, drops leading whites
   assert.deepEqual(wrapText('hello world foo', {maxWidth: 11, atomWidth: w1, mode: 'phrase'}), ['hello world', 'foo']);
   assert.deepEqual(wrapText('', {maxWidth: 5, atomWidth: w1, mode: 'phrase'}), []);
   assert.deepEqual(wrapText('a    b', {maxWidth: 3, atomWidth: w1, mode: 'phrase'}), ['a', 'b'], 'whitespace that does not fit is dropped, not carried to the next line');
-  assert.deepEqual(wrapAtoms(['長い単語', 'x'], {maxWidth: 2, atomWidth: w1, mode: 'phrase'}), ['長い単語', 'x'], 'an atom wider than the line stays whole on its own line');
+  assert.deepEqual(wrapAtoms(['長い単語', 'x'], {maxWidth: 2, atomWidth: w1, mode: 'phrase'}), ['長い', '単語', 'x'], 'an atom wider than the line is broken between its characters (ADR 0120 D1)');
 });
 
 test('wrapAtoms kinsoku: closing punctuation never starts a line, opening brackets never end one', () => {
   const lines = wrapText('あいう。えお', {maxWidth: 3, atomWidth: w1, mode: 'phrase'});
-  assert.deepEqual(lines, ['あいう。', 'えお']);
+  assert.deepEqual(lines, ['あい', 'う。', 'えお'], 'the mark takes the character before it to the next line, not hang past the width (ADR 0120 D2)');
   assert.ok(lines.every(l => !'、。」）'.includes(l[0]!)));
   const open = wrapText('あい「うえ」', {maxWidth: 3, atomWidth: w1, mode: 'phrase'});
   assert.ok(open.every(l => !'「'.includes(l.at(-1)!)), JSON.stringify(open));

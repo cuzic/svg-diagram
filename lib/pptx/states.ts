@@ -1,7 +1,7 @@
 import type {Glue} from './connector-geometry-xml.ts';
 // A state diagram or flowchart (the `states` band) as native shapes: each node a shape holding its own text (a rounded rectangle, or a
 // diamond, ellipse or pill whose text area is the whole box), each transition an arrow connector glued to the two nodes, a transition's
-// label a text box on a white chip, the start dot an ellipse. Moving a node drags its arrows along. A dimmed band, or one whose nodes
+// label a text box on a white chip (a ladder's: no chip), the start dot an ellipse. Moving a node drags its arrows along. A dimmed band, or one whose nodes
 // carry icons (not drawn as shapes yet), stays a picture.
 import {INK_MID, badgeTextKey} from '../badge.ts';
 import {PALETTE, colorOf, isSolidTone, toneStyle, type ToneEnv} from '../tokens.ts';
@@ -55,11 +55,14 @@ export function statesXml(b: LaidOutStates, ld: LaidOutDiagram, tones: ToneEnv, 
   }
   if (dot) out.push(geomShapeXml(dot.id, 'start', dot.rect, roundGeomXml('ellipse', dot.rect.w, dot.rect.h), {fill: PALETTE.text}));
   nodes.forEach(({n, id, rect, dslId}, i) => {
-    const runs = nodeRunsOf(n, b.texts, tones), text = linesText(runs.flatMap(r => r.lines));
-    const box: TextBox = {...rect, tone: n.tone, padX: PAD_X, padY: PAD_Y, align: 'center', wrappedRuns: runs};
-    const shape = boxXml(id, namedAs('box', text, dslId), box, day, tones, fonts, geomOf(n));
     // the step badge of a numbered decisionLadder() question: a circle in the accent with the number in white, as box({step}) draws it, grouped with its question
     const k = (b.badges ?? []).find(m => m.cx > n.x && m.cx < n.x + n.w && m.cy > n.y && m.cy < n.y + n.h);
+    // its text is centred in what is right of the badge, as the svg wraps and centres it (lib/ladder.ts: x + lead, w - lead); marL counts from
+    // inside lIns, so the centres agree while lIns = rIns
+    const lead = k ? k.cx + k.r - n.x : 0;
+    const runs = nodeRunsOf(n, b.texts, tones).map(r => lead ? {...r, indent: lead} : r), text = linesText(runs.flatMap(r => r.lines));
+    const box: TextBox = {...rect, tone: n.tone, padX: PAD_X, padY: PAD_Y, align: 'center', wrappedRuns: runs};
+    const shape = boxXml(id, namedAs('box', text, dslId), box, day, tones, fonts, geomOf(n));
     const badge = k ? (() => {
       const r = {x: k.cx - k.r, y: k.cy - k.r, w: 2 * k.r, h: 2 * k.r}, fill = PALETTE[day].accent;
       const line = {text: k.label, x: k.cx, y: k.cy + k.size * INK_MID, anchor: 'middle' as const, size: k.size, bold: true, color: PALETTE[badgeTextKey(fill)]};
@@ -81,11 +84,13 @@ export function statesXml(b: LaidOutStates, ld: LaidOutDiagram, tones: ToneEnv, 
   });
   // a label: its white chip holds its text, one shape (ADR 0054)
   // (a word the measure says does not fit the chip stays a text box over it, as before, so it is never lost)
+  // a ladder's words sit beside their arrows: no chip fill, as the svg draws them
+  const chip = b.arrange === 'ladder' ? {} : {fill: PALETTE.bg};
   for (const l of b.labels) {
     if (l.approval) { out.push(approvalXml({...l.approval, x: l.x, y: l.y, w: l.w, h: l.h, size: l.size}, {ld, tones, fonts, next})); continue; } // ADR 0096 D4
     const line = {text: l.text, x: l.tx, y: l.ty, anchor: 'middle' as const, size: l.size, bold: false, color: PALETTE.text};
-    if (boxTextFits(l, [line])) out.push(geomShapeXml(next(), namedAs('label', l.text), l, prstGeomXml('rect'), {fill: PALETTE.bg}, boxTextXml(l, [line], fonts, {noWrap: true})));
-    else out.push(presetXml(next(), 'chip', 'rect', l, {fill: PALETTE.bg}), textLineXml(next(), namedAs('label', l.text), line, fonts));
+    if (boxTextFits(l, [line])) out.push(geomShapeXml(next(), namedAs('label', l.text), l, prstGeomXml('rect'), chip, boxTextXml(l, [line], fonts, {noWrap: true})));
+    else out.push(...b.arrange === 'ladder' ? [] : [presetXml(next(), 'chip', 'rect', l, chip)], textLineXml(next(), namedAs('label', l.text), line, fonts));
   }
   const glue = nodes.flatMap(({dslId, id, rect}) => dslId ? [{dslId, id, rect}] : []);
   return {xml: groupXml(next(), namedAs(b.flavor === 'flowchart' ? 'flowchart' : 'states', '', b.id), b, out.join('')), glue};

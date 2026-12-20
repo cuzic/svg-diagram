@@ -328,7 +328,9 @@ if (contrastFindings.length) {
 
 if (overflowFindings.length) {
   console.log(`── Content overflowing declared canvas: ${totalOverflow} file(s) ──`);
-  for (const o of overflowFindings) console.log(`  ${o.file} dx=${o.dx} dy=${o.dy}`);
+  for (const o of overflowFindings) console.log(`  ${o.file} dx=${o.dx} dy=${o.dy}${o.left === undefined ? '' : ` left=${o.left}`}${o.top === undefined ? '' : ` top=${o.top}`}`);
+  if (overflowFindings.some(o => o.top !== undefined)) console.log('  (top: 図の上端より外に描いている。上下の余白 pad.y を増やす。diagram({pad: 0}) で箱の札などが上に出たなら、pad: {x: 0} で上下の余白を残す)');
+  if (overflowFindings.some(o => o.left !== undefined)) console.log('  (left: 図の左端より外に描いている。左右の余白 pad.x を増やす)');
   console.log('');
 }
 

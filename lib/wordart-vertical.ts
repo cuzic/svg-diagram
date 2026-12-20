@@ -13,7 +13,7 @@ export const COLUMN_PITCH = 1.4;
 export const BASELINE = 0.36; // a glyph box centred on y has its baseline this many sizes below y
 
 const ROTATED: ReadonlySet<string> = new Set(Array.from('ー―—‐－…‥⋯〜～（）［］｛｝「」『』【】〔〕〈〉《》〝〟'));
-/** Marks that hang below a full column rather than start the next one. */
+/** Marks that may not start a column (they take the cell before them along, ADR 0120 D2; they hang only when nothing can go with them). */
 const HANG: ReadonlySet<string> = new Set(Array.from('、。，．'));
 /** How many cells a run of marks that may not start a column takes along to the next column: the mark and the cell it follows (a longer run only hangs on). */
 const MAX_CARRY = 2;
@@ -90,15 +90,30 @@ export function verticalColumns(text: string, size: number, weight: number, widt
       const {token, len: l} = settle(raw);
       let hangs = false;
       if (cells.length && !fits(l)) {
-        if (noStart(token) && !hung) hung = hangs = true; // a mark that may not start a column hangs below this one: one cell at most
+        // a mark that may not start a column does not hang below it: the cell before goes with it (ADR 0120 D2); only within a run of
+        // marks (the cell before is one too) does it hang, one cell at most, so that the run is not split over columns
+        const last = cells[cells.length - 1];
+        // within a run of marks: the run and the cell before it go to the next column when they fit in one; else the mark hangs (one cell)
+        let k = cells.length;
+        while (k > 0 && noStart(must(cells[k - 1]).token)) k--;
+        while (k > 1 && isGlyph(must(cells[k - 2]).token, NOT_LAST)) k--; // (an opening bracket before goes too: it may not end a column)
+        const run = cells.slice(Math.max(0, k - 1)), runLen = run.reduce((n, c) => n + c.len + spacing, 0) + l;
+        if (noStart(token) && last && noStart(last.token) && k >= 2 && (limit === undefined || runLen <= limit + 0.5)) {
+          columns.push({cells: cells.slice(0, k - 1), len: end(cells.slice(0, k - 1))});
+          cells = stacked(run.map(c => ({token: c.token, len: c.len}))); hung = false;
+        } else if (noStart(token) && last && noStart(last.token) && !hung) hung = hangs = true;
         else {
           // break before the token; cells that may not end a column (an opening bracket) or whose follower may not start one (a closing mark)
           // go with it, as many as it takes. A column that would be only opening brackets keeps them (nothing to carry them with).
           const carry: VCell[] = [];
           while (cells.length > 1 && ((carry.length < MAX_CARRY && noStart(carry[0]?.token ?? token)) || isGlyph(must(cells[cells.length - 1]).token, NOT_LAST))) carry.unshift(must(cells.pop()));
           if (cells.every(c => isGlyph(c.token, NOT_LAST))) { cells.push(...carry); carry.length = 0; }
-          columns.push({cells, len: end(cells)});
-          cells = stacked(carry.map(c => ({token: c.token, len: c.len}))); hung = false;
+          // nothing can go with a mark that may not start a column (the column is one cell, or brackets and one word): it hangs, as it cannot be helped
+          if (!carry.length && noStart(token) && !hung) hung = hangs = true;
+          else {
+            columns.push({cells, len: end(cells)});
+            cells = stacked(carry.map(c => ({token: c.token, len: c.len}))); hung = false;
+          }
         }
       }
       // (the carried cells and the token may not fit together: a closing mark hangs, anything else is too long for a column)

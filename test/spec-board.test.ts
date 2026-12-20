@@ -52,10 +52,13 @@ test('the s04 memo figure as a board is byte for byte the SVG of the same figure
 test('the catalog example of board is valid and draws without a problem or a finding', async () => {
   const ex = partCatalog().find(p => p.type === 'board');
   assert.ok(ex);
-  assert.ok(ex.description.includes('Prefer a typed part when one fits'));
-  const r = await renderSpec(spec(ex.example));
-  assert.equal(r.ok, true);
-  assert.deepEqual([r.issues, r.problems, r.findings], [[], [], []]);
+  assert.ok(ex.description.includes('rather than bend a typed part'));
+  assert.equal(ex.examples?.length, 3);
+  for (const example of [ex.example, ...(ex.examples ?? [])]) {
+    const r = await renderSpec(spec(example));
+    assert.equal(r.ok, true);
+    assert.deepEqual([r.issues, r.problems, r.findings], [[], [], []]);
+  }
 });
 
 test('a board without areas puts its nodes in one row; a group without areas stacks its children; captions and nested groups build as in the DSL', async () => {
@@ -234,7 +237,8 @@ test('a link written twice is reported; a layout message about a connect points 
 
 test('the catalog entry of board stays small: nested nodes refer to the top-level descriptions', () => {
   const entry = partCatalog().find(p => p.type === 'board');
-  assert.ok(JSON.stringify(entry).length < 12_000, String(JSON.stringify(entry).length));
+  // the three extra examples (ADR 0069 D4 addendum) are about 1,600 characters; the schema itself is what this keeps small
+  assert.ok(JSON.stringify(entry).length < 14_000, String(JSON.stringify(entry).length));
 });
 
 test('a caption in a stack is no anchor, so another part may use its id', () => {

@@ -90,11 +90,12 @@ export function flowchart(nodes: readonly FlowNode[], edges: readonly FlowEdge[]
 }
 
 type LadderIds<N extends number> = `q${N}` | `a${N}` | 'otherwise';
-const LADDER_STEP_KEYS = ['q', 'yes', 'sub', 'tone', 'yesLabel', 'noLabel'], LADDER_END_KEYS = ['label', 'sub', 'tone'], LADDER_OPT_KEYS = ['yes', 'no', 'question', 'numbered', 'maxNodeW', 'id', 'scope', 'reveal', 'until'];
+const LADDER_STEP_KEYS = ['q', 'yes', 'sub', 'tone', 'yesLabel', 'noLabel'], LADDER_END_KEYS = ['label', 'sub', 'tone'], LADDER_OPT_KEYS = ['yes', 'no', 'question', 'numbered', 'justify', 'maxNodeW', 'id', 'scope', 'reveal', 'until'];
 /**
  * A decision ladder (ADR 0083): yes/no questions stacked down the left; each "yes" goes right to its answer, each "no" goes straight down to the next question,
  * and the last "no" ends in the final box. It is placed as two fixed columns (no layers, no staircase), so five questions fit a 16:9 slide in readable text.
  * The ids are q1..qN (questions), a1..aN (answers) and `otherwise` (the final box). `yes` / `no` change the words on the arrows (a step's own `yesLabel` / `noLabel` win).
+ * `justify: 'stretch'` widens the boxes to fill the band (default 'center': the columns as wide as their text, in the middle).
  *   decisionLadder([{q: '貸出票は書いてある？', yes: '窓口で受け付ける'}, {q: '館内で読むだけ？', yes: '閲覧席へ案内する', sub: '2 時間まで'}], '後日の来館をお願いする')
  */
 export function decisionLadder<const Id extends string = never>(steps: readonly LadderStep[], otherwise: LadderEnd, opts?: LadderOpts & {id?: Id}): StatesBand & Declares<Id | LadderIds<number>> & HandleOf<Id> & AnchorsOf<LadderIds<number>>;
@@ -114,6 +115,7 @@ export function decisionLadder(steps: readonly LadderStep[], otherwise: LadderEn
   only(opts, LADDER_OPT_KEYS, 'the options', ': the ladder is always two columns, the questions down the left, so dir / focus / returns do not apply');
   if (opts.question !== undefined && opts.question !== 'box' && opts.question !== 'diamond') bad(`question must be 'box' or 'diamond' (got ${String(opts.question)})`);
   if (opts.numbered !== undefined && typeof opts.numbered !== 'boolean') bad(`numbered must be true or false (got ${String(opts.numbered)})`);
+  if (opts.justify !== undefined && opts.justify !== 'center' && opts.justify !== 'stretch') bad(`justify must be 'center' or 'stretch' (got ${String(opts.justify)})`);
   if (opts.numbered && opts.question === 'diamond') bad("numbered needs question: 'box' (the badge sits at the left of a box; a diamond has no room for it)");
   const words = [opts.yes ?? 'はい', opts.no ?? 'いいえ'].map((v, k) => text(v, ['yes', 'no'][k] as string, true));
   const items: StateItem[] = [], edges: Transition[] = [];
@@ -127,6 +129,7 @@ export function decisionLadder(steps: readonly LadderStep[], otherwise: LadderEn
     edges.push(arrow(id('q'), id('a'), st.yesLabel ?? words[0] as string), arrow(id('q'), i + 1 < steps.length ? `q${i + 2}` : 'otherwise', st.noLabel ?? words[1] as string));
   });
   items.push({id: 'otherwise', label: end.label, ...(end.sub ? {sub: end.sub} : {}), ...(end.tone ? {tone: end.tone} : {})});
-  const {question: _question, yes: _yes, no: _no, numbered: _numbered, ...rest} = opts;
-  return statesBandOf(items, edges, rest, 'flowchart', 'ladder', opts.numbered === true);
+  const {question: _question, yes: _yes, no: _no, numbered: _numbered, justify, ...rest} = opts;
+  const band = statesBandOf(items, edges, rest, 'flowchart', 'ladder', opts.numbered === true);
+  return justify === 'stretch' ? Object.assign(band, {stretch: true as const}) : band;
 }

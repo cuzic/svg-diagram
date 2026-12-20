@@ -80,8 +80,8 @@ const partOf = (type: unknown): PartDef | undefined => PARTS.find(p => p.type ==
 export const specSchema = schemaForParts(PARTS);
 
 /** The parts a spec can hold, for a caller that writes specs: what each is for, its schema and a small valid example. */
-export function partCatalog(): {type: string; description: string; schema: JsonSchema; example: Json}[] {
-  return PARTS.map(({type, description, schema, example}) => ({type, description, schema, example}));
+export function partCatalog(): {type: string; description: string; schema: JsonSchema; example: Json; examples?: readonly Json[]}[] {
+  return PARTS.map(({type, description, schema, example, examples}) => ({type, description, schema, example, ...(examples ? {examples} : {})}));
 }
 
 /** Checks `input` all the way, builders included: a builder has rules of its own, and only it knows the columns a swimlane ends up with. */
@@ -99,7 +99,8 @@ function assemble(written: unknown): {diagram: Diagram | null; issues: SpecIssue
   const {parts, version: _version, lang, ...given} = input as Json;
   const english = lang === 'en';
   // the description a reader of the screen hears is generated in Japanese: in English it is the title, unless one is given
-  const opts = english ? {legendLabels: {...Object.assign({}, ...PARTS.map(p => p.legendEn ?? {})), ...LEGEND_EN}, desc: given['title'], ...given} : given;
+  const legendLabels = english ? {...Object.assign({}, ...PARTS.map(p => p.legendEn ?? {})), ...LEGEND_EN} : undefined;
+  const opts = english ? {legendLabels, desc: given['title'], ...given} : given;
   const enOf = (type: unknown): Json | undefined => PART_EN[type as string] ?? partOf(type)?.en;
   const list = (parts as Json[]).map(p => english && enOf(p['type']) ? {...enOf(p['type']), ...p} : p);
   list.forEach((part, i) => (partOf(part['type']) as PartDef).check(part, `parts[${i}]`, issues));
@@ -107,8 +108,9 @@ function assemble(written: unknown): {diagram: Diagram | null; issues: SpecIssue
   for (const across of new Set(list.map(p => partOf(p['type'])?.acrossParts))) across?.(list, issues);
   if (issues.length) return {diagram: null, issues: capped(issues)};
   let d: Diagram;
-  try { d = diagram({theme: 'blue', ...opts} as never) as unknown as Diagram; }
+  try { d = diagram({theme: 'blue', ...opts, lang} as never) as unknown as Diagram; }
   catch (e) { return {diagram: null, issues: [{path: '', message: messageOf(e)}]}; }
+  if (legendLabels) d.templateLegendKeys = Object.keys(legendLabels);
   list.forEach((part, i) => {
     const at = `parts[${i}]`;
     try {

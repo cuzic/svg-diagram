@@ -25,7 +25,9 @@ test('horizontal layout wraps to the figure and aligns', () => {
   assert.ok(f.w <= 600 + .5);
   const start = place('左寄せ', {align: 'start'}, 600), end = place('右寄せ', {align: 'end'}, 600);
   assert.ok(start.x < end.x);
-  assert.throws(() => place('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.repeat(2), {size: 56}, 300), /needs .*px but the figure/);
+  const word = place('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.repeat(2), {size: 56}, 300); // a word wider than the figure is broken (ADR 0120 D1), not refused
+  assert.ok(word.items.length > 1, 'broken over lines');
+  for (const b of word.labelBoxes) assert.ok(inside(b, word));
   assert.throws(() => place('あ\n'.repeat(8), {writing: 'vertical', size: 56}, 300), /needs .*px but the figure/);
 });
 

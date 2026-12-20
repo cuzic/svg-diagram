@@ -366,6 +366,8 @@ export function scaleRoles(base: Roles, s: number): Roles {
 }
 
 /** diagram({canvas: 'slide'}): a 16:9 slide drawn 1:1; no text below `minText`. */
+/** The least margin around a figure on each side in px, not scaled: half the thickest standard frame line (2.5px) and the up to 2px a box moves to the 4px grid (ADR 0121 D1). */
+export const PAD_FLOOR = 4;
 export const SLIDE_CANVAS = {width: 1280, height: 720, minText: 24};
 /** The scale at which the smallest text (a role or a fixed size) becomes `minText`. */
 export function canvasFontScale(minText: number): number {

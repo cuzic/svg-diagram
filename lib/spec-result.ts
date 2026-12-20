@@ -54,6 +54,8 @@ export interface LocatedMessage {
   rule?: string;
   severity?: 'problem' | 'warn' | 'info';
   fix?: string;
+  /** Reason the finding was accepted. */
+  accepted?: string;
 }
 
 /** The field a message names, searching within its source part when marked. */
@@ -146,8 +148,20 @@ export function locateVerdict(spec: unknown, verdict: Verdict): {problems: Locat
   const issues: Issue[] = verdict.issues ?? verdict.problems.map(message => ({message}));
   return {
     problems: issues.map(({message, loc}) => ({path: locateMessage(spec, message, loc), ...inSpecTerms(message), severity: 'problem' as const})),
-    findings: verdict.findings.map(f => ({path: locateMessageWithSources(spec, f.message, f.loc, f.related), message: f.message, rule: f.rule, severity: f.severity, ...(f.data?.fix ? {fix: f.data.fix} : {})})),
+    findings: verdict.findings.map(f => ({
+      path: locateMessageWithSources(spec, f.message, f.loc, f.related), message: f.message, rule: f.rule, severity: f.severity,
+      ...(f.data?.fix ? {fix: f.data.fix} : {}), ...(f.accepted === undefined ? {} : {accepted: f.accepted}),
+    })),
   };
+}
+
+function overflowMessage(o: NonNullable<RenderChecks['overflow']>): string {
+  // only the sides it runs past; the fix for the top (a box's tag above the first row) is to keep the top margin
+  const sides = [
+    ...(o.dx > 2 ? [`${o.dx}px past the right edge`] : []), ...(o.dy > 2 ? [`${o.dy}px past the bottom edge`] : []),
+    ...(o.left === undefined ? [] : [`${o.left}px past the left edge (raise pad.x)`]), ...(o.top === undefined ? [] : [`${o.top}px past the top edge (raise pad.y; pad: {x: 0} keeps the top margin)`]),
+  ];
+  return o.left === undefined && o.top === undefined ? `content runs past the canvas by ${o.dx}px horizontally and ${o.dy}px vertically` : `content runs past the canvas: ${sides.join(', ')}`;
 }
 
 /** What the checks found, as lines a model or a person can act on: `errors` fail `svg-diagram lint`, `advisories` are heuristics it only reports. */
@@ -155,7 +169,7 @@ export function lintMessages(c: RenderChecks): {errors: string[]; advisories: st
   return {
     errors: [
       ...c.contrast.map(x => `low contrast: "${x.txt}" (${x.fg} on ${x.bg})`),
-      ...(c.overflow ? [`content runs past the canvas by ${c.overflow.dx}px horizontally and ${c.overflow.dy}px vertically`] : []),
+      ...(c.overflow ? [overflowMessage(c.overflow)] : []),
       ...c.textOverlap.map(x => `text over text: "${x.a}" and "${x.b}"`),
     ],
     advisories: [

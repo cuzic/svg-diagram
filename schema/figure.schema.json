@@ -78,12 +78,53 @@
       "maximum": 940,
       "description": "Layout width in px (320 to 940, default 940): narrower widths (e.g. a slide column) wrap box and table text instead of shrinking the figure later. Text sizes stay the same."
     },
+    "pad": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40,
+          "description": "The margin left and right of the figure in px (default 20). 0 lines the figure up with the text beside it (a frame line keeps 4px)."
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40,
+          "description": "The margin above and below the figure in px (default 20). Keep it for a box with a tag, which runs above the box."
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "description": "The margins around the figure. On a canvas they grow with minText, like the text."
+    },
     "legend": {
       "enum": [
         "auto",
         false
       ],
       "description": "'auto' lists the notation used; false shows no legend."
+    },
+    "accept": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "Why the finding is fine here.",
+        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+      },
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+      },
+      "maxProperties": 60,
+      "description": "Findings kept on purpose: rule id → why. They stay, as information with the reason."
     },
     "parts": {
       "$ref": "spec.schema.json#/definitions/parts"

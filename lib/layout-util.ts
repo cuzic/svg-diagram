@@ -241,4 +241,5 @@ export function gridChildGeometry(band: GridBand, contentWidth: number) {
 /** decisionLadder() (ADR 0083 U4): the figure room of a 16:9 slide is about 0.47 to 0.5 of its width, so a figure whose diagram (the band and its 40px margins) is taller than that is drawn by its height:
  *  a wider figure does not give larger text. The ladder packs its row gaps toward a floor until it is not, and the `ladder-height-bound` finding names what is left. */
 export const LADDER_SLIDE_ASPECT = 0.47;
-export const tooTall = (bandH: number, bandW: number): boolean => bandH + 40 > LADDER_SLIDE_ASPECT * (bandW + 40);
+/** `margins`: the diagram's left + right (x, 2 * padX) and top + bottom (y, 2 * padY) margins around the band; 40 each for the default pad. */
+export const tooTall = (bandH: number, bandW: number, margins = {x: 40, y: 40}): boolean => bandH + margins.y > LADDER_SLIDE_ASPECT * (bandW + margins.x);

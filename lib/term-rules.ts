@@ -7,16 +7,28 @@ import type {Finding} from './types/verdicts.ts';
 // string fields that are text a reader sees (a connect()'s from / to and every id are not)
 const TEXT_KEYS: ReadonlySet<string> = new Set(['title', 'body', 'label', 'text', 'caption', 'note', 'name', 'headline', 'sub', 'subtitle', 'tag', 'heading', 'lead', 'stamp', 'sourceLine', 'items', 'cells', 'rows', 'detail', 'desc']);
 
-function locatedTexts(bands: readonly Band[]): {text: string; loc?: SourceRef}[] {
-  const out: {text: string; loc?: SourceRef}[] = [];
+export function locatedTexts(bands: readonly Band[], withHeadings = false): {text: string; loc?: SourceRef; heading?: true}[] {
+  const out: {text: string; loc?: SourceRef; heading?: true}[] = [];
   const seen = new Set<unknown>();
-  const walk = (v: unknown, text: boolean, parent?: SourceRef): void => {
-    if (typeof v === 'string') { if (text && v.trim()) out.push({text: v, loc: parent}); return; }
+  const walk = (v: unknown, text: boolean, parent?: SourceRef, field?: string, heading = false): void => {
+    if (typeof v === 'string') {
+      if (text && v.trim()) out.push({text: v, loc: parent, ...(heading ? {heading: true as const} : {})});
+      return;
+    }
     if (typeof v !== 'object' || v === null || seen.has(v)) return;
     seen.add(v);
     const loc = sourceOf(v) ?? parent;
-    if (Array.isArray(v)) { for (const x of v) walk(x, text, loc); return; }
-    for (const [k, x] of Object.entries(v)) walk(x, TEXT_KEYS.has(k), loc);
+    if (Array.isArray(v)) { for (const x of v) walk(x, text, loc, field, heading); return; }
+    for (const [k, x] of Object.entries(v)) {
+      // The full text is stored alongside its styled fragments.
+      if (withHeadings && k === 'spans') continue;
+      const isHeading = withHeadings && (
+        k === 'title' || k === 'heading' || k === 'headline' || k === 'section' || k === 'lanes'
+        || (k === 'label' && (field === 'columns' || field === 'lanes' || field === 'phases'))
+        || (k === 'text' && 'role' in v && (v.role === 'title' || v.role === 'banner'))
+      );
+      walk(x, TEXT_KEYS.has(k) || isHeading, loc, k, isHeading);
+    }
   };
   walk(bands, false);
   return out;

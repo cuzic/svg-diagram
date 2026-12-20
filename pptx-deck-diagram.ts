@@ -11,6 +11,7 @@ import {chooseColumns, columnWidths, figureRooms, maxScale, type FigureFit} from
 import {closeMeasurer, configureMeasure, measureAll, splitAtoms, textWidth} from './lib/measure.ts';
 import {autoColumns, cellPaths, columnFigurePath, figurePath, figureProblemErrors, fitOf, sharedColumns, withAreaColumns} from './lib/deck-spec-core.ts';
 import {figureKey} from './lib/deck-file.ts';
+import {deckFindings, figureAccept} from './lib/deck-rules.ts';
 import {loadDeckSelective} from './lib/deck-load-selective.ts';
 import {drawColumnFigure, fillWidthWarning, growColumnFigure, renderDeckFigure} from './lib/deck-render-figure.ts';
 import {figureMinPt} from './lib/pptx/deck-figure.ts';
@@ -45,7 +46,9 @@ try {
   if (!got.ok) fail(got.errors);
   const {deck: written, sources} = (got as Extract<typeof got, {ok: true}>).loaded, deck = withAreaColumns(written);
   const placed = cellPaths(written).line; // ADR 0096 D1: messages about cells placed back on them
-  const cfg = loadConfig(dir);
+  const project = loadConfig(dir);
+  // ADR 0095 C6: the deck's accept over the project's, its figure rules handed to every figure (a .ts one has no spec to hold them)
+  const accept = {...project.accept, ...written.accept}, cfg = {...project, accept: figureAccept(accept)};
   configureMeasure(cfg);
   const fonts = fontsOf(font), rasterFonts = fontFilesOf(cfg.fonts);
   const errors: string[] = [];
@@ -113,6 +116,7 @@ try {
   const noRoom = reports.flatMap(r => r.errors.map(e => `${e.path}: ${e.message}`));
   if (noRoom.length) fail(noRoom.map(placed));
   for (const r of reports) for (const w of r.warnings) console.error(`⚠ ${placed(`${w.path}: ${w.message}`)}`);
+  for (const f of deckFindings(written, accept, (got as Extract<typeof got, {ok: true}>).loaded.written)) console.error(`⚠ [${f.rule}] ${f.path}: ${f.message}`);
   const pngs = planned.map(p => p.pictures.map(pic => rasterize(pic.pngSvg, rasterFonts, pngScale)));
   const out = value('--out') ?? path.join(dir, path.basename(deckFile, '.json') + '.pptx');
   fs.mkdirSync(path.dirname(path.resolve(out)), {recursive: true});
