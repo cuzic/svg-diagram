@@ -32,6 +32,7 @@ import type {SourceRef} from './source-ref.ts';
 import {statusText, withStatus} from './status.ts';
 import {termFindings} from './term-rules.ts';
 import {markDefaultLegendLabels, stockPhraseFindings} from './stock-phrase-rules.ts';
+import {placeholderFindings} from './placeholder-rules.ts';
 import {colorOf, isColourTone, paintOf, PALETTE, rolesAt, runColorOf, toneEnv, toneStyle, wcagRatio} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import {collectGroupStrokes, toneEnvWithStrokes} from './group-strokes.ts';
@@ -292,13 +293,13 @@ const legacyDiagramFindings: CoreFindings = (diagram, _stage, definitionOf) => {
   const length: Finding[] = [];
   headlineLength(diagram, length);
   return [...colors, ...legendFindings(notation, worded, diagram.legendLabels, dimmedBands(diagram), diagram.legend === false ? [] : bands),
-    ...termFindings(diagram.bands, diagram.terms), ...stockPhraseFindings(diagram.bands, diagram.lang), ...documentFindings(diagram), ...evidence, ...statTones, ...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...length,
+    ...termFindings(diagram.bands, diagram.terms), ...placeholderFindings(diagram.bands), ...stockPhraseFindings(diagram.bands, diagram.lang), ...documentFindings(diagram), ...evidence, ...statTones, ...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...length,
     ...(diagram.status && diagram.accept?.['draft-status'] ? [draftStatusFinding(diagram.status)] : [])];
 };
 
 function legacyDiagramAcceptHint(rule: string): string | undefined {
   if (rule === 'gray-tone-collision' || rule === 'legend-missing' || rule === 'legend-incomplete' || rule === 'concentric-label-crossing'
-    || rule === 'stat-no-source' || rule === 'stat-tone-unused' || rule === 'term-variant' || rule === 'term-avoid' || rule === 'text-stock-phrase'
+    || rule === 'stat-no-source' || rule === 'stat-tone-unused' || rule === 'term-variant' || rule === 'term-avoid' || rule === 'text-placeholder' || rule === 'text-stock-phrase'
     || rule === 'cjk-line-long' || rule === 'text-mid-word-break' || rule === 'text-narrow-wrap' || rule === 'steps-icon-dropped'
     || /^(?:a11y-|toc-|fta-|isisnot-|whywhy-|bowtie-|layout-|edge-)/.test(rule)) return findingAcceptanceHint(rule);
   return documentAcceptHint(rule);

@@ -95,9 +95,9 @@ test('a long title steps down to 48 px, then 40 px; a cover that does not fit is
   const p = planDeckSlide({layout: 'cover', title: 'あ'.repeat(120), lead: 'い'.repeat(300), event: 'う'.repeat(80), presenter: 'え'.repeat(120), source: 'お'.repeat(300)}, fontsOf(), fixed);
   assert.deepEqual(slideIssues(p, 0, false).errors, [{path: 'slides[0]', message: roomMessage(false, true)}]);
   assert.match(roomMessage(false, true), /cover/);
-  // a run with no place to break stays one line: wider than the column, it is no room too (it would leave the slide)
+  // a run wider than the column is broken (after a symbol, then between letters: ADR 0120 D1), so it does not leave the slide and has room
   const url = planDeckLayout({layout: 'cover', title: '題', presenter: 'https://example.com/' + 'a'.repeat(95)}, undefined, (t, size) => t.length * size * 0.6);
-  assert.equal(url.noRoom, true);
+  assert.equal(url.noRoom, false);
 });
 
 test('a slide that is not a cover is planned as before: the .pptx XML of ordinary slides is the same bytes as on main (960d16b8), except the source box is wrap="none" (PR #491) and a box that wraps is WRAP_SLACK_PX wider', () => {
