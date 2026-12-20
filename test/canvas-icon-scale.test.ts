@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {checkDiagram, closeMeasurer, curve, diagram, renderDiagram, stateDiagram, swimlane} from '../lib/dsl.ts';
+import {renderLegacyDiagramWithCore} from '../lib/legacy-core.ts';
 import {autoSizes} from '../lib/layout-swimlane-auto.ts';
 import {canvasFontScale, geometryScaleOf} from '../lib/tokens.ts';
 import type {LaidOutBpmn, LaidOutStates} from '../lib/types/diagrams.ts';
@@ -68,4 +69,23 @@ test('geometryScaleOf / autoSizes: 1 and the fixed sizes off a canvas, the font 
   assert.equal(geometryScaleOf({minText: 32}), g);
   assert.deepEqual(autoSizes(), {icon: 20, iconH: 24, event: 36, gate: 44});
   assert.deepEqual(autoSizes(2), {icon: 40, iconH: 48, event: 72, gate: 88});
+});
+
+test('swimlane on explicit columns: a grown mark stays 4px inside a narrow column (review M1)', async () => {
+  const many = () => swimlane(LANES, [
+    {id: 'st', lane: 'c', kind: 'start', title: 'Go'},
+    {id: 'x', lane: 's', kind: 'xor', title: 'Ok?'},
+    {id: 'nb', lane: 's', title: 'Next', col: 3},
+    {id: 'e', lane: 'c', kind: 'end', title: 'End', col: 14},
+  ] as never, {fit: 'shrink', flows: [{from: 'st', to: 'x'}, {from: 'x', to: 'nb'}, {from: 'nb', to: 'e'}]} as never);
+  const cells = (await laidOf(many(), {canvas: {width: 1280, height: 720, minText: 32}})).filter(b => b.type === 'bpmn') as LaidOutBpmn[];
+  assert.equal(cells.length, 3);
+  for (const c of cells) assert.ok(c.nodes[0]!.w <= Math.floor(c.w - 8), `${c.nodes[0]!.kind}: ${c.nodes[0]!.w} in a ${c.w}px column`);
+});
+
+test('curve: off a canvas a fill figure keeps its 14px axis labels (review M2)', async () => {
+  const laid = await renderLegacyDiagramWithCore(diagram({theme: 'blue', title: 't', slide: {page: 'pages/p.md', heading: 'h'}, fill: true} as never).add(curve([{y: 0.2}, {y: 0.9}], {xLabel: 'Time'})),
+    {measure: ({text, size}: {text: string; size: number}) => ({w: [...text].length * size * 0.6, h: size}), budget: {maxHeight: 700, contentWidth: 1200}} as never);
+  assert.ok((laid.fontScale ?? 1) > 1, 'the fill scales the text');
+  assert.match(laid.svg, /font-size="14" fill="[^"]+">Time</);
 });
