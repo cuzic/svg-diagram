@@ -4,7 +4,7 @@
 // whose path crosses a title is re-picked the same way (R2). Anything else is left for the checks.
 import type {BandDef} from './band-def.ts';
 import {must} from './must.ts';
-import {across, connectSegmentHits, elbowLabelAt, elbowPoints, endCells, labelRects, pathSegments, placeElbowLabel, sideOf, straightLabelPoint} from './connect-geometry.ts';
+import {across, connectSegmentHits, elbowLabelAt, elbowPoints, endCells, labelOffCanvas, labelRects, pathSegments, placeElbowLabel, sideOf, straightLabelPoint} from './connect-geometry.ts';
 import {hidesArrow, labelCover} from './connect-rules.ts';
 import {CONNECT_LABEL_SIZE} from './tokens.ts';
 import type {LaidOutConnect} from './types/containers.ts';
@@ -157,9 +157,27 @@ export function shiftLabel(c: LaidOutConnect, rects: CheckRect[], roles: Roles):
 }
 
 /**
+ * A plain label beside a vertical straight line sits to its right; when that runs off the canvas (a line near the right edge),
+ * mirror it to the left of the line, if it fits there and clears every rect and every other connect's line and label.
+ * Null keeps it where it is (the check reports it).
+ */
+export function besideOnCanvas(c: LaidOutConnect, rects: CheckRect[], roles: Roles, canvas: {width: number; height: number}, others: readonly LaidOutConnect[] = []): LaidOutConnect | null {
+  if (c.labelX === undefined || c.labelY === undefined || c.chip || c.annot || c.route !== 'straight') return null;
+  if (Math.round(c.from.x) !== Math.round(c.to.x)) return null;
+  const lw = labelWidthOf(c); // defined only with a label and its box
+  if (lw === undefined || !labelOffCanvas(c.labelBox as Rect, canvas.width, canvas.height)) return null;
+  const placed = placedIfClear(c, Math.round(2 * c.from.x - c.labelX), c.labelY, lw, roles, rects);
+  if (!placed || labelOffCanvas(placed.labelBox as Rect, canvas.width, canvas.height)) return null;
+  const box = placed.labelBox as Rect;
+  const hits = others.some(o => o !== c && [...o.pathSegments, ...(o.labelBox ? [o.labelBox] : [])].some(r => rectOverlap(box, r) !== null));
+  return hits ? null : {...c, ...placed};
+}
+
+/**
  * Run after layout (once, on the final geometry), before verify: straight title-crossers become elbows (D2),
  * erroring bend-autos are re-picked (R2), failing labels slide along the line (D3). Only figures that error
- * today can change: anything already clear keeps its path and its label spot.
+ * today can change: anything already clear keeps its path and its label spot. With the canvas given, a label beside a vertical
+ * line that runs off it moves to the line's other side (besideOnCanvas).
  */
 export function retouchConnects(
   connects: readonly LaidOutConnect[],
@@ -167,6 +185,7 @@ export function retouchConnects(
   rects: CheckRect[],
   roles: Roles,
   definitionOf: (band: LaidOutBand) => BandDef | undefined,
+  canvas?: {width: number; height: number},
 ): LaidOutConnect[] {
   const frames: Rect[] = [];
   for (const b of laidOut) {
@@ -175,7 +194,8 @@ export function retouchConnects(
   }
   // like the check (verify-core.ts), a backdrop picture is not an obstacle: legs may cross it
   const solid = rects.filter(r => !r.backdrop);
-  return connects.map(c => {
+  const done: LaidOutConnect[] = [];
+  for (const [i, c] of connects.entries()) {
     let out = c;
     if (canAutoElbow(c, solid)) {
       const bends: Bend[] = ['end', 'start', 0.5, 0.25, 0.75];
@@ -186,8 +206,12 @@ export function retouchConnects(
         if (switched) { out = switched; break; }
       }
     } else out = repickAuto(c, solid, roles, endsOf(c, solid)) ?? c;
-    return shiftLabel(out, solid, roles) ?? out;
-  });
+    out = shiftLabel(out, solid, roles) ?? out;
+    // the other lines as they stand: the ones already retouched, and the rest as laid out
+    if (canvas) out = besideOnCanvas(out, solid, roles, canvas, [...done, ...connects.slice(i + 1)]) ?? out;
+    done.push(out);
+  }
+  return done;
 }
 
 function endsOf(c: LaidOutConnect, rects: CheckRect[]): {from: Rect; to: Rect} {
