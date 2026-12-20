@@ -12,14 +12,17 @@ export const emu = (px: number): number => Math.round(px * EMU);
  */
 export const WRAP_SLACK_PX = 10;
 /**
- * The insets `l` and `r` (px) less WRAP_SLACK_PX in all, none below 0, taken where the text does not move: from the right of left-aligned
- * text, from the left of right-aligned text, and from both sides alike for centred (or mixed) text, whose centre must stay put.
+ * The insets `l` and `r` (px) less WRAP_SLACK_PX in all, none below 0 (PowerPoint takes no negative inset in its own dialog). The slack is
+ * taken first where the text does not move -- from the right of left-aligned text, from the left of right-aligned text, half from each side
+ * of centred (or mixed) text -- and what that side cannot give from the other side, the text moving by that much. `short`: the insets
+ * together are under WRAP_SLACK_PX, so the text area is less than WRAP_SLACK_PX wider than before; a caller whose lines may come that close
+ * to the width does not let PowerPoint wrap them (wrap="none").
  */
-export function slackInsets(l: number, r: number, align: 'l' | 'ctr' | 'r'): {l: number; r: number} {
-  if (align === 'l') return {l, r: Math.max(0, r - WRAP_SLACK_PX)};
-  if (align === 'r') return {l: Math.max(0, l - WRAP_SLACK_PX), r};
-  const half = Math.max(0, Math.min(WRAP_SLACK_PX / 2, l, r));
-  return {l: l - half, r: r - half};
+export function slackInsets(l: number, r: number, align: 'l' | 'ctr' | 'r'): {l: number; r: number; short: boolean} {
+  const firstL = align === 'l' ? 0 : align === 'r' ? WRAP_SLACK_PX : WRAP_SLACK_PX / 2;
+  const a = Math.min(l, firstL), b = Math.min(r, WRAP_SLACK_PX - firstL);
+  const a2 = Math.min(l - a, WRAP_SLACK_PX - a - b), b2 = Math.min(r - b, WRAP_SLACK_PX - a - b - a2);
+  return {l: l - a - a2, r: r - b - b2, short: a + a2 + b + b2 < WRAP_SLACK_PX - 1e-6};
 }
 export const hex = (c: string): string => c.replace('#', '').toUpperCase();
 

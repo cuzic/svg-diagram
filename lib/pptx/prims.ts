@@ -4,7 +4,7 @@ import {LINE_HEIGHT_EM} from '../layout-util.ts';
 import {fitConnector, type Pt} from './geom.ts';
 import {connectorShapeXml, freeformPathXml, type LineOpts} from './line-shapes.ts';
 import {pathXml, type PathStep} from './free-line.ts';
-import {emu, hex, slackInsets, solidFill, sp, xfrm, type Fonts, type Rect} from './xml.ts';
+import {WRAP_SLACK_PX, emu, hex, slackInsets, solidFill, sp, xfrm, type Fonts, type Rect} from './xml.ts';
 import {runXml} from './text.ts';
 
 /** `fillOpacity`: 0 to 1 (a tinted area). */
@@ -90,12 +90,21 @@ export function boxTextWidth(r: Rect, lines: readonly TextLine[]): number | null
   return ins && r.w - ins.l - ins.r;
 }
 
-/** The insets of the text area: where the lines sit, less WRAP_SLACK_PX when the text wraps (on the side their anchors leave free). */
-function textInsets(r: Rect, lines: readonly TextLine[], noWrap?: boolean): {l: number; r: number} | null {
+/** The width a line takes, estimated: a full-width character one size, any other a little over half. */
+export const estimatedWidth = (t: {text: string; size: number}): number => [...t.text].reduce((s, c) => s + ((c.codePointAt(0) ?? 0) >= 0x2e80 ? 1 : 0.55), 0) * t.size;
+
+/**
+ * The insets of the text area, less WRAP_SLACK_PX when the text wraps (slackInsets), and whether it must not wrap: when the insets cannot
+ * give the whole slack and the widest row (estimated) comes within WRAP_SLACK_PX of the area's width, PowerPoint would wrap it again.
+ */
+function textInsets(r: Rect, lines: readonly TextLine[], noWrap?: boolean): {l: number; r: number; noWrap: boolean} | null {
   const ins = boxInsets(r, lines);
-  if (!ins || noWrap) return ins;
+  if (!ins || noWrap) return ins && {...ins, noWrap: !!noWrap};
   const anchors = new Set(lines.map(t => t.anchor));
-  return slackInsets(ins.l, ins.r, anchors.size === 1 && anchors.has('start') ? 'l' : anchors.size === 1 && anchors.has('end') ? 'r' : 'ctr');
+  const s = slackInsets(ins.l, ins.r, anchors.size === 1 && anchors.has('start') ? 'l' : anchors.size === 1 && anchors.has('end') ? 'r' : 'ctr');
+  // shortcut: the row's width is estimated (estimatedWidth), not measured; measure it if a latin-heavy box still wraps again
+  const widest = Math.max(...rowsOf(lines).map(row => row.reduce((w, t) => w + estimatedWidth(t), 0)));
+  return s.short && r.w - s.l - s.r - widest < WRAP_SLACK_PX ? {...ins, noWrap: true} : {l: s.l, r: s.r, noWrap: false};
 }
 
 /** `noWrap`: the text never wraps (a chip or badge sized to its word: PowerPoint's font may run a little wider than the measure). */
@@ -119,7 +128,7 @@ export function boxTextXml(r: Rect, lines: readonly TextLine[], fonts: Fonts, o:
     }
     return `<a:p><a:pPr algn="${algnOf(t)}">${spacing}</a:pPr>${run(t)}</a:p>`;
   }).join('');
-  return `<a:bodyPr wrap="${o.noWrap ? 'none' : 'square'}" lIns="${emu(Math.max(0, l))}" tIns="${emu(Math.max(0, top(first) - r.y))}" rIns="${emu(Math.max(0, rr))}" bIns="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${paras}`;
+  return `<a:bodyPr wrap="${ins.noWrap ? 'none' : 'square'}" lIns="${emu(Math.max(0, l))}" tIns="${emu(Math.max(0, top(first) - r.y))}" rIns="${emu(Math.max(0, rr))}" bIns="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${paras}`;
 }
 
 /** A closed polygon as a freeform shape (it keeps its points when moved, and its fill). */

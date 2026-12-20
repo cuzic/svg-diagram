@@ -76,8 +76,14 @@ test('the pieces of a box with text: a preset geometry, an outline geometry with
   assert.match(boxTextXml(r, pair, {sans: 'S', mono: 'M'}), /lIns="47625"[^>]*rIns="47625"/);
   assert.match(boxTextXml(r, pair, {sans: 'S', mono: 'M'}), /<a:pPr algn="l">(?:(?!<\/a:pPr>).)*<a:tabLst><a:tab pos="809625" algn="r"\/><\/a:tabLst><\/a:pPr>(?:(?!<\/a:p>).)*<a:t>\t/);
   assert.equal(boxTextFits(r, [line(10, 'start', 35), line(50, 'middle', 35)]), false); // a left and a centred line on one baseline
-  // a centred line at x 60: the text area is centred on it (inset 20 on the left), its baseline 20px down (top inset 20 - 0.8 * 14)
-  assert.match(boxTextXml(r, [line(60, 'middle')], {sans: 'S', mono: 'M'}), /lIns="190500" tIns="83820" rIns="0"[\s\S]*algn="ctr"/);
+  // a centred line at x 60: the text area is centred on it (inset 20 on the left), its baseline 20px down (top inset 20 - 0.8 * 14); the
+  // slack (10px) all comes from the left, as the right has none: the centre moves 5px left
+  assert.match(boxTextXml(r, [line(60, 'middle')], {sans: 'S', mono: 'M'}), /lIns="95250" tIns="83820" rIns="0"[\s\S]*algn="ctr"/);
+  // a centred line at the middle has no inset to give: it still wraps when it is short, and does not when it comes within the slack of the
+  // edges (10 full-width characters of 10px in 100px), where PowerPoint would wrap it again
+  const mid = (text: string) => boxTextXml(r, [{...line(50, 'middle'), text}], {sans: 'S', mono: 'M'});
+  assert.match(mid('あ'.repeat(9)), /wrap="square" lIns="0" [^>]*rIns="0"/);
+  assert.match(mid('あ'.repeat(10)), /wrap="none" lIns="0" [^>]*rIns="0"/);
   // the slack comes from the side a line does not start at (a line alone has the same inset on both sides, 10px from x 10 and 20px from
   // x 80): a left line keeps its left inset, a right line its right one; a text that does not wrap gets none
   assert.match(boxTextXml(r, [line(10, 'start')], {sans: 'S', mono: 'M'}), /lIns="95250" tIns="\d+" rIns="0"/);
@@ -88,12 +94,14 @@ test('the pieces of a box with text: a preset geometry, an outline geometry with
 test('slackInsets: a text area that wraps is WRAP_SLACK_PX wider, taken where the text does not move', async () => {
   const {slackInsets, WRAP_SLACK_PX} = await import('../lib/pptx/xml.ts');
   assert.equal(WRAP_SLACK_PX, 10);
-  assert.deepEqual(slackInsets(12, 12, 'l'), {l: 12, r: 2});
-  assert.deepEqual(slackInsets(12, 12, 'r'), {l: 2, r: 12});
-  assert.deepEqual(slackInsets(12, 12, 'ctr'), {l: 7, r: 7});
-  // an inset never goes below 0, and a centred text keeps its centre: the slack is only what both sides can give
-  assert.deepEqual(slackInsets(3, 3, 'l'), {l: 3, r: 0});
-  assert.deepEqual(slackInsets(2, 20, 'ctr'), {l: 0, r: 18});
+  assert.deepEqual(slackInsets(12, 12, 'l'), {l: 12, r: 2, short: false});
+  assert.deepEqual(slackInsets(12, 12, 'r'), {l: 2, r: 12, short: false});
+  assert.deepEqual(slackInsets(12, 12, 'ctr'), {l: 7, r: 7, short: false});
+  // what the free side cannot give comes from the other side (the text moves); an inset never goes below 0, and short says the slack is cut
+  assert.deepEqual(slackInsets(4, 8, 'l'), {l: 2, r: 0, short: false});
+  assert.deepEqual(slackInsets(2, 20, 'ctr'), {l: 0, r: 12, short: false});
+  assert.deepEqual(slackInsets(3, 3, 'l'), {l: 0, r: 0, short: true});
+  assert.deepEqual(slackInsets(0, 0, 'ctr'), {l: 0, r: 0, short: true});
 });
 
 test('svgShapesXml edits as a diagram: a box takes the text inside it, a line glues to the boxes it leaves and enters, a mark is its end', async () => {
