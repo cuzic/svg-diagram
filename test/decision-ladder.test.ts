@@ -334,7 +334,7 @@ test('answers fit beside the questions at every width, measured: no box reaches 
 
 test('the 4 character last-line rule decides between wraps of equal height (removing it leaves a 3 character last line here)', async () => {
   const mk = (n: number) => Array.from({length: n}, (_, i) => '本書図館資'[i % 5]).join('') + '？';
-  const {t} = await laid(decisionLadder([{q: mk(21), yes: '答え'}, {q: mk(24), yes: '答え'}], END));
+  const {t} = await laid(decisionLadder([{q: mk(19), yes: '答え'}, {q: mk(23), yes: '答え'}], END)); // (lengths for ADR 0120 D2: ？ no longer hangs past the line)
   assert.equal(boldLines(t, 'q1').length, 1);
   const lines = boldLines(t, 'q2');
   assert.equal(lines.length, 2);
@@ -357,11 +357,11 @@ test('at the narrowest width that fits, the columns are the narrowest wraps (the
   assert.ok(rect(t, 'q1').w <= 100 && rect(t, 'a1').w <= 100, `${rect(t, 'q1').w} ${rect(t, 'a1').w}`);
 });
 
-test('a narrow figure keeps the wider wrap: the 4px grid never rounds a column past what fits (548px, not 588px, at width 296)', async () => {
+test('a narrow figure keeps the wider wrap: the 4px grid never rounds a column past what fits (560px, not 588px, at width 296; 548px before ？ stopped hanging, ADR 0120 D2)', async () => {
   const q = '本人確認の書類を窓口で確認した？';
   const steps = [1, 2, 3, 4].map(i => ({q, yes: i % 2 === 0 ? '延滞の窓口へ案内して手続きをする' : '受付'}));
   const {t} = await laid(decisionLadder(steps, '終', {yes: '可', no: '該当しない'}), {width: 296});
-  assert.ok(t.h <= 548, `${t.h}`);
+  assert.ok(t.h <= 560, `${t.h}`);
 });
 
 test('a row is as tall as its tallest box: an answer far taller than its question pushes the next row down, nothing overlaps', async () => {
