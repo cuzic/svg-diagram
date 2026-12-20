@@ -461,6 +461,11 @@
           "minLength": 1,
           "description": "図の accept に、知らない規則 id がある（書き間違いか、名前の変わった規則）。その id では何も受け入れない（許容する理由を書く）"
         },
+        "text-placeholder": {
+          "type": "string",
+          "minLength": 1,
+          "description": "図の文字に、埋めていない仮の文字（TBD・TODO・XXX・xx%・○○ など）が残っている（許容する理由を書く）"
+        },
         "table-sum-mismatch": {
           "type": "string",
           "minLength": 1,

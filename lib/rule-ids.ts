@@ -17,7 +17,7 @@ export const RULE_IDS: ReadonlySet<string> = new Set([
   'ref-in-figure', 'rowheader-tone-collides', 'semantic-table-warning', 'shrink-narrow-text', 'slide-canvas-overflow', 'slide-min-text', 'slot-overflow',
   'source-wraps', 'stat-fit-shrunk', 'stat-no-source', 'stat-tone-unused', 'steps-icon-dropped', 'swimlane-hand-offs', 'swimlane-lane-order',
   'swimlane-lanes', 'swimlane-shared-end', 'table-share-not-100', 'table-sum-mismatch', 'term-avoid', 'term-variant', 'text-mid-word-break',
-  'text-narrow-wrap', 'text-stock-phrase', 'title-duplicated', 'toc-chain-only', 'toc-cycle-undeclared', 'toc-injection-to-obstacle',
+  'text-narrow-wrap', 'text-placeholder', 'text-stock-phrase', 'title-duplicated', 'toc-chain-only', 'toc-cycle-undeclared', 'toc-injection-to-obstacle',
   'toc-legend-suggested', 'toc-mirror', 'toc-nbr-no-tipping', 'toc-nbr-parts', 'toc-nbr-tipping-not-and', 'toc-nbr-trim-too-late',
   'toc-no-desired-result', 'toc-obstacle-phrase', 'toc-orphan', 'toc-parts', 'toc-prt-bottom-not-action', 'toc-prt-one-to-one', 'toc-role-indistinct',
   'toc-source-has-cause', 'toc-tt-unit', 'toc-ude-count', 'wf-callout-duplicate', 'wf-callout-gap', 'wf-callout-no-note', 'wf-callout-order',

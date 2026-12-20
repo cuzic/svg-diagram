@@ -275,11 +275,13 @@ try {
   await closeMeasurer();
 }
 if (pngDir && written.length) { // the SVG and its PNG come from one build, so they cannot disagree
-  const {rasterize} = await import('./lib/raster.ts');
+  const {assumedBackground, rasterize} = await import('./lib/raster.ts');
   fs.mkdirSync(pngDir, {recursive: true});
   for (const svgPath of written) {
     try {
-      const r = await rasterize(fs.readFileSync(svgPath, 'utf8'), {scale: PNG_SCALE, png: true});
+      const svg = fs.readFileSync(svgPath, 'utf8');
+      // ADR 0121 D3: a transparent figure (no background rectangle) gets a transparent PNG, like its SVG
+      const r = await rasterize(svg, {scale: PNG_SCALE, png: true, transparent: assumedBackground(svg) !== undefined});
       const pngPath = path.join(pngDir, path.parse(svgPath).name + '.png');
       fs.writeFileSync(pngPath, must(r.png));
       console.log(`✓ ${pngPath} (${r.width}x${r.height})`);

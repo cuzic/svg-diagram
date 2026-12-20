@@ -80,8 +80,8 @@ const partOf = (type: unknown): PartDef | undefined => PARTS.find(p => p.type ==
 export const specSchema = schemaForParts(PARTS);
 
 /** The parts a spec can hold, for a caller that writes specs: what each is for, its schema and a small valid example. */
-export function partCatalog(): {type: string; description: string; schema: JsonSchema; example: Json}[] {
-  return PARTS.map(({type, description, schema, example}) => ({type, description, schema, example}));
+export function partCatalog(): {type: string; description: string; schema: JsonSchema; example: Json; examples?: readonly Json[]}[] {
+  return PARTS.map(({type, description, schema, example, examples}) => ({type, description, schema, example, ...(examples ? {examples} : {})}));
 }
 
 /** Checks `input` all the way, builders included: a builder has rules of its own, and only it knows the columns a swimlane ends up with. */
