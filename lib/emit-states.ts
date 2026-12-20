@@ -60,8 +60,10 @@ export function renderStates(b: LaidOutStates, day: Theme, tones: ToneEnv): stri
   for (const l of b.labels) {
     if (l.approval) { out.push(renderApproval({...l.approval, x: snap4(l.x), y: snap4(l.y), w: l.w, h: l.h, size: l.size}, day, tones, b.dim)); continue; } // ADR 0096 D4
     // a ladder's words sit beside their arrows, not on them: a backing would hide no line, only cover a box edge once snapped (and show white under `transparent`)
-    if (b.arrange !== 'ladder') out.push(`<rect x="${snap4(l.x)}" y="${snap4(l.y)}" width="${snap4(l.w)}" height="${l.h}" fill="${PALETTE.bg}"/>`);
-    out.push(`<text x="${Math.round(l.tx)}" y="${Math.round(l.ty + snap4(l.y) - l.y)}" text-anchor="middle" font-size="${l.size}" fill="${stroke}">${emojiSpan(l.text)}</text>`);
+    // (and its text stays where the layout put it, as the pptx draws it; a backing's text moves with the snapped rect)
+    const ladder = b.arrange === 'ladder';
+    if (!ladder) out.push(`<rect x="${snap4(l.x)}" y="${snap4(l.y)}" width="${snap4(l.w)}" height="${l.h}" fill="${PALETTE.bg}"/>`);
+    out.push(`<text x="${Math.round(l.tx)}" y="${Math.round(ladder ? l.ty : l.ty + snap4(l.y) - l.y)}" text-anchor="middle" font-size="${l.size}" fill="${stroke}">${emojiSpan(l.text)}</text>`);
   }
   return out.join('\n  ');
 }

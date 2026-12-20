@@ -90,7 +90,7 @@ export function statesXml(b: LaidOutStates, ld: LaidOutDiagram, tones: ToneEnv, 
     if (l.approval) { out.push(approvalXml({...l.approval, x: l.x, y: l.y, w: l.w, h: l.h, size: l.size}, {ld, tones, fonts, next})); continue; } // ADR 0096 D4
     const line = {text: l.text, x: l.tx, y: l.ty, anchor: 'middle' as const, size: l.size, bold: false, color: PALETTE.text};
     if (boxTextFits(l, [line])) out.push(geomShapeXml(next(), namedAs('label', l.text), l, prstGeomXml('rect'), chip, boxTextXml(l, [line], fonts, {noWrap: true})));
-    else out.push(presetXml(next(), 'chip', 'rect', l, chip), textLineXml(next(), namedAs('label', l.text), line, fonts));
+    else out.push(...b.arrange === 'ladder' ? [] : [presetXml(next(), 'chip', 'rect', l, chip)], textLineXml(next(), namedAs('label', l.text), line, fonts));
   }
   const glue = nodes.flatMap(({dslId, id, rect}) => dslId ? [{dslId, id, rect}] : []);
   return {xml: groupXml(next(), namedAs(b.flavor === 'flowchart' ? 'flowchart' : 'states', '', b.id), b, out.join('')), glue};
