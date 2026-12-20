@@ -20,7 +20,8 @@ const project = () => {
   fs.writeFileSync(path.join(dir, 'src', 'plain.ts'), src(''));
   return dir;
 };
-const findings = (r: ReturnType<typeof cli>): {rule: string; severity: string; file: string}[] => (JSON.parse(r.stdout) as {findings: {rule: string; severity: string; file: string}[]}).findings;
+type Finding = {rule: string; severity: string; file: string; accepted?: string};
+const findings = (r: ReturnType<typeof cli>): Finding[] => (JSON.parse(r.stdout) as {findings: Finding[]}).findings;
 const draftOf = (r: ReturnType<typeof cli>, file: string) => findings(r).find(f => f.rule === 'draft-status' && f.file.endsWith(file));
 
 test('check: draft-status is info, never fails --strict; a figure without a status has none', () => {
@@ -28,6 +29,7 @@ test('check: draft-status is info, never fails --strict; a figure without a stat
   const r = cli('check-diagram.ts', dir, '--strict', '--format', 'json', 'src/draft.ts', 'src/plain.ts');
   assert.equal(r.status, 0, out(r));
   assert.equal(draftOf(r, 'draft.ts')?.severity, 'info');
+  assert.ok(!Object.hasOwn(draftOf(r, 'draft.ts')!, 'accepted'));
   assert.equal(draftOf(r, 'plain.ts'), undefined);
 });
 
@@ -41,6 +43,7 @@ test('check --forbid-draft: the draft is a warning (so --strict fails), an accep
   const accepted = cli('check-diagram.ts', dir, '--strict', '--forbid-draft', '--format', 'json', 'src/accepted.ts');
   assert.equal(accepted.status, 0, out(accepted));
   assert.equal(draftOf(accepted, 'accepted.ts')?.severity, 'info');
+  assert.equal(draftOf(accepted, 'accepted.ts')?.accepted, '検討中の図');
 });
 
 test('build: <desc> starts with the status, <metadata> carries it; a figure without a status has neither', () => {

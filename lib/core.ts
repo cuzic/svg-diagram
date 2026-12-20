@@ -3,7 +3,7 @@ import {joinBandDescriptions} from './diagram-description.ts';
 import {definedDiagramTitle} from './diagram-title.ts';
 import {applyFindingAcceptance, at} from './finding-rules.ts';
 import {canvasFindings} from './canvas-findings.ts';
-import {splitAtoms} from './atoms.ts';
+import {graphemes, splitAtoms} from './atoms.ts';
 import {band, defOf, DEF, EXTERNAL, walkDefinedBands} from './band-def.ts';
 import {cloneData} from './clone-data.ts';
 import {emitSvgWith} from './emit-svg-core.ts';
@@ -309,15 +309,26 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     const roles = rolesAt(!!canvas, scale);
     const requests = new Map<string, Required<MeasureRequest>>();
     const measureEnv = {roles, today, atoms(text: string, size: number, weight: number, font: FontFamily = 'sans') {
-      for (const atom of splitAtoms(text)) requests.set(keyOf(atom, size, weight, font), {text: atom, size, weight, font});
+      for (const atom of splitAtoms(text)) {
+        requests.set(keyOf(atom, size, weight, font), {text: atom, size, weight, font});
+        // the characters of a word too: the wrap may break a word wider than a line into pieces (ADR 0120 D1), measured as their characters' sum
+        const gs = graphemes(atom);
+        if (gs.length > 1) for (const g of gs) requests.set(keyOf(g, size, weight, font), {text: g, size, weight, font});
+      }
     }};
     for (const band of measureBands) defOf(band)?.measure?.(band, measureEnv);
     const measured = 'measureBatch' in opts ? await opts.measureBatch(requests) : new Map(
       await Promise.all([...requests].map(async ([key, request]) => [key, await opts.measure(request)] as const)),
     );
     for (const {w} of measured.values()) size('measured width', w, 0);
-    const widthOf: WidthOf = (text, size, weight, font) =>
-      must(measured.get(keyOf(text, size, weight, font))?.w, `renderBands: width was not measured for "${text}"`);
+    const widthOf: WidthOf = (text, size, weight, font) => {
+      const m = measured.get(keyOf(text, size, weight, font));
+      if (m) return m.w;
+      // a piece of a measured word (ADR 0120 D1): its characters' widths added (kerning between them is not counted)
+      const gs = graphemes(text), ws = gs.map(g => measured.get(keyOf(g, size, weight, font))?.w);
+      if (gs.length > 1 && ws.every(w => w !== undefined)) return ws.reduce((a: number, w) => a + must(w), 0);
+      throw new Error(`svg-diagram: expected renderBands: width was not measured for "${text}", got undefined`);
+    };
     const grown = canvas || slide ? (n: number) => Math.round(n * scale) : (n: number) => n;
     // each side keeps PAD_FLOOR, unscaled (a line's width does not grow with the text); every reader of padX / padY gets these numbers
     const spacing = {padX: Math.max(PAD_FLOOR, grown(padX)), padY: Math.max(PAD_FLOOR, grown(padY)), gap: grown(gap)};

@@ -17,6 +17,8 @@ const unitsOf = (s: string): string[] => s.split(/(?<=[ぁ-ゟ])(?=[^ぁ-ゟ])|(
 test('bunsetsu: the three requested sentences break only at a clause boundary', () => {
   for (const s of SENTENCES) for (const w of [40, 60, 80, 100, 130, 160, 250]) {
     if (Math.max(...unitsOf(s).map(u => u.length)) * 10 > w) continue; // a unit wider than the line breaks per character
+    if (Math.max(...s.split(/(?<=[、。])/).flatMap(c => unitsOf(c.replace(/[、。]$/, ''))
+      .map((u, k, us) => u.length + (k === us.length - 1 && /[、。]$/.test(c) ? 1 : 0)))) * 10 > w) continue; // nor with its 、。 (ADR 0120 D2 sends its last character along)
     const lines = wrapText(s, opts(w, 'bunsetsu'));
     assert.equal(lines.join(''), s);
     assert.ok(legalBreaks(lines), `${s} @${w}: ${lines.join(' / ')}`);
