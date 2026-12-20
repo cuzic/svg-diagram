@@ -8,6 +8,7 @@ import type {LaidOutPeople, PeopleBand, PeopleOpts} from '../types/people-dots.t
 
 const definition = {
   type: 'people',
+  textSizes: laid => laid.texts.map(t => t.size),
   measure(data, {atoms, roles}) {
     for (const [text, size, weight, font] of peopleTexts(data, roles)) atoms(text, size, weight, font);
   },

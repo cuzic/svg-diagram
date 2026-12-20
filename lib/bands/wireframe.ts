@@ -2,7 +2,7 @@ import {dialogProblems, wireframeCalloutRules, wireframeCalloutVerification} fro
 import {band} from '../band-def.ts';
 import type {BandDef, WithBandDef} from '../band-def.ts';
 import {wireframe as build} from '../dsl/wireframe.ts';
-import {renderPrims} from '../emit-wireframe.ts';
+import {primTextSizes, renderPrims} from '../emit-wireframe.ts';
 import {placeWireframe} from '../layout-wireframes.ts';
 import type {LaidOutWireframe, WfRoot, WireframeBand, WireframeOpts} from '../types/wireframe.ts';
 import {ownRect} from '../verify-rects.ts';
@@ -15,6 +15,7 @@ const definition = {
   offGrid: true,
   internal: true,
   layout: placeWireframe,
+  textSizes: primTextSizes,
   measure(data, {atoms}) {
     for (const [text, size, weight, font] of collectTextRequests(data)) atoms(text, size, weight, font);
   },

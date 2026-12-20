@@ -12,6 +12,9 @@ export function primRectGeometry(rect: Rect): Rect {
   return {x, y, w: Math.max(0, snap4(rect.x + rect.w) - x), h: Math.max(0, snap4(rect.y + rect.h) - y)};
 }
 
+/** The text sizes a wireframe / screens figure draws (its text, badge and pill prims), for the slide-fit and canvas checks. */
+export const primTextSizes = (b: {prims: readonly Prim[]}): number[] => b.prims.flatMap(p => p.k === 'text' || p.k === 'badge' || p.k === 'pill' ? [p.size] : []);
+
 export function renderPrims(b: LaidOutWireframe | LaidOutScreens, day: Theme): string {
   const col = (k: ColorKey | null): string => k == null ? 'none' : colorOf(k, day);
   const stroke = (p: PaintPrim): string => {
