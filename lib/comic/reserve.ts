@@ -49,7 +49,7 @@ export function reserveAtoms(atoms: readonly ReserveAtom[], font: number = FONT,
   const innerMax = 9 * font;
   let unit = 0, widest = 0;
   for (const a of atoms) { unit = a.slot ? a.w : a.glue ? unit + a.w : 0; widest = Math.max(widest, unit); }
-  const wrap = (width: number): ReservedLine[] => wrapStyledAtoms([...atoms], {maxWidth: width, atomWidth: a => a.w, mode: 'bunsetsu'}).map(l => ({atoms: l, w: l.reduce((n, a) => n + a.w, 0)}));
+  const wrap = (width: number): ReservedLine[] => wrapStyledAtoms([...atoms], {maxWidth: width, atomWidth: a => a.w, mode: 'bunsetsu', breakLong: false}).map(l => ({atoms: l, w: l.reduce((n, a) => n + a.w, 0)}));
   const base = Math.max(opts.cap ?? innerMax, widest);
   let inner = base, lines = wrap(base);
   const orphan = (ls: ReservedLine[]): boolean => ls.length > 1 && (ls[ls.length - 1]?.w ?? Infinity) <= 2 * font;
