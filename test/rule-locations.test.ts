@@ -355,7 +355,7 @@ const EXPECTED_SCOPE = {
   'density-compact-restored': 'band-grouped',
   'density': 'diagram',
   'concentric-label-crossing': 'band',
-  'curve-plot-height': 'band',
+  'curve-plot-size': 'band',
   'wf-callout-no-note': 'band',
   'wf-note-no-callout': 'band',
   'wf-callout-gap': 'band',

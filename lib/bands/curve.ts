@@ -16,7 +16,7 @@ const definition = {
     for (const label of [data.yTopLabel, data.yBottomLabel, data.xLabel]) if (label) atoms(label, roles.note, 400);
   },
   verify: {
-    layoutFindings: laid => laid.axisBottom > laid.axisTop ? [] : [{...at(laid), rule: 'curve-plot-height', severity: 'warn', message: 'curve: height が軸の上下の余白(42px)以下で、軸の間に線を描く高さが残らない。height を 42px より大きくする(既定 220)'}],
+    layoutFindings: laid => laid.axisBottom > laid.axisTop && laid.axisRight > laid.axisX ? [] : [{...at(laid), rule: 'curve-plot-size', severity: 'warn', message: `curve: 軸の間に線を描く範囲が残らない(${Math.round(laid.axisRight - laid.axisX)}×${Math.round(laid.axisBottom - laid.axisTop)}px)。height を 42px より大きく(既定 220)、width を軸ラベルの幅より広くする`}],
   },
   emit: (laid, env) => renderCurve(laid, env.theme, env.tones),
 } satisfies BandDef<CurveBand, LaidOutCurve>;

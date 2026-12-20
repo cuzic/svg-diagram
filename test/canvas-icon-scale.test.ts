@@ -98,16 +98,24 @@ test('curve: on a canvas the band grows so the plot keeps at least its unscaled 
   assert.equal((plain.find(b => b.type === 'curve') as LaidOutCurve).h, 220, 'g = 1 keeps the band height');
   for (const minText of [32, 64]) {
     const laid = await laidOf(part(), {canvas: {...canvas, height: 4000, minText}});
-    assert.ok(plotH(laid) >= plotH(plain), `minText ${minText}: plot ${plotH(laid)}px, unscaled ${plotH(plain)}px`);
+    assert.equal(plotH(laid), plotH(plain), `minText ${minText}: the plot keeps its unscaled height`);
   }
 });
 
-test('curve: a band too short for its axes is reported, never drawn upside down', async () => {
-  const short = curve([{y: 0.2}, {y: 0.9}], {xLabel: 'Time', height: 30});
+test('curve: a band too short or too narrow for its axes is reported and drawn flat, never reversed (review M1 m1)', async () => {
+  const run = async (o: {height?: number; width?: number}, opts: object) => {
+    const r = await renderDiagram(diagram({theme: 'blue', title: 't', ...opts}).add(curve([{y: 0.2}, {y: 0.9}], {xLabel: 'Time', ...o})), {name: 'c.svg', budget: 'cacheOnly'});
+    return {c: r.laidOut.laidOut.find(b => b.type === 'curve') as LaidOutCurve, found: r.verdict.findings.some(f => f.rule === 'curve-plot-size' && /curve/.test(f.message))};
+  };
   for (const opts of [{}, {canvas}]) {
-    const r = await renderDiagram(diagram({theme: 'blue', title: 't', ...opts}).add(short), {name: 'c.svg', budget: 'cacheOnly'});
-    const c = r.laidOut.laidOut.find(b => b.type === 'curve') as LaidOutCurve;
-    assert.ok(c.axisBottom >= c.axisTop, `axis ${c.axisTop}..${c.axisBottom}`);
-    assert.ok(r.verdict.findings.some(f => f.rule === 'curve-plot-height' && /curve/.test(f.message)), JSON.stringify(r.verdict.findings.map(f => f.rule)));
+    for (const o of [{height: 10}, {height: 42}, {width: 30}]) {
+      const {c, found} = await run(o, opts);
+      assert.ok(c.axisBottom >= c.axisTop && c.axisRight >= c.axisX, `${JSON.stringify(o)}: axis ${c.axisX}..${c.axisRight} x ${c.axisTop}..${c.axisBottom}`);
+      assert.ok(c.axisBottom <= c.y + c.h, `${JSON.stringify(o)}: the axes stay inside the band's height`);
+      assert.ok(found, `${JSON.stringify(o)} is reported`);
+    }
+    assert.equal((await run({height: 43}, opts)).found, false, 'height 43 leaves a plot');
+    assert.equal((await run({width: 120}, opts)).found, false, 'width 120 leaves a plot');
   }
+  assert.throws(() => curve([{y: 0.2}, {y: 0.9}], {height: 0}), /positive/);
 });

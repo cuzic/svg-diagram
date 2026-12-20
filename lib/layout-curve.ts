@@ -10,12 +10,13 @@ export function layoutCurve(band: CurveBand, ctx: LayoutCtx, padX: number, cw: n
   // on a canvas the axis labels are drawn at the note role (as they are measured) and the room around them grows with it; off a canvas they stay 14px (fill included)
   const labelSize = ctx.d.canvas ? ctx.roles.note : 14, k = labelSize / 14;
   const AXIS_LABEL_W = Math.round(44 * k), AXIS_BOTTOM_GAP = Math.round(28 * k), TOP_PAD = Math.round(14 * k), RIGHT_PAD = 8;
-  // the band grows by what the scaled margins add, so the plot keeps its unscaled height (height - 14 - 28); off a canvas h stays band.height
-  const h = band.height + TOP_PAD + AXIS_BOTTOM_GAP - 42;
+  // the band grows by what the scaled margins add, so the plot keeps its unscaled height (height - 14 - 28); off a canvas h stays band.height.
+  // A band too short (height <= 42) or too narrow for its axes still holds them and draws a flat plot (curve-plot-size), never a reversed one.
+  const h = Math.max(band.height, 42) + TOP_PAD + AXIS_BOTTOM_GAP - 42;
   const axisX = x + AXIS_LABEL_W;
-  const axisRight = x + w - RIGHT_PAD;
+  const axisRight = Math.max(axisX, x + w - RIGHT_PAD);
   const axisTop = y + TOP_PAD;
-  const axisBottom = Math.max(axisTop, y + h - AXIS_BOTTOM_GAP); // a band too short for its axes draws a flat plot (curve-plot-height), never an upside-down one
+  const axisBottom = y + h - AXIS_BOTTOM_GAP;
   const n = band.points.length;
   const points = band.points.map((p, i) => ({
     x: n === 1 ? axisX : axisX + i * (axisRight - axisX) / (n - 1),
