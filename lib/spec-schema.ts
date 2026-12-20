@@ -25,7 +25,7 @@ export function schemaForParts(parts: readonly PartDef[], autoLegend = true): Js
       minText: {type: 'number', minimum: CANVAS_LIMITS.minText[0], maximum: CANVAS_LIMITS.minText[1], description: `The smallest text in px (default ${SLIDE_CANVAS.minText}). Every text, box and gap grows by minText / 14.`},
       fit: {...oneOf('content'), description: "'content': the canvas is as tall as what it holds, up to height. Left out: always height tall."},
     }, [], `A figure for a slide or a screen, shown at its own size (1920x1080 for a full HD slide), instead of a figure for a document (${DOC_WIDTH}px wide, shown in a text column). Text and boxes grow with minText, so a large canvas holds more only when minText stays small.`),
-    accept: acceptField('Findings you keep on purpose: a rule id (as a result names it, such as "layout-unused-space") and why. The finding stays, as information with your reason: use it only after reading the finding, not to silence it.'),
+    accept: acceptField('Findings kept on purpose: rule id → why. They stay, as information with the reason.'),
     parts: list({oneOf: parts.map(p => p.schema)}, MAX_SPEC_PARTS, 1),
   }, ['version', 'title', 'parts']);
 }
