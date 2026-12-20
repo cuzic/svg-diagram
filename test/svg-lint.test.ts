@@ -221,6 +221,14 @@ test('container overflow: the smallest box that holds the text\'s centre is the 
   assert.equal(check(`${big}${snug}<text x="100" y="70" font-size="16">hello world and more</text>`).containerOverflow.length, 0, 'the snug box is smaller than the text, so the big box is the container');
 });
 
+test('container overflow: a line of text is judged by its em box, not its line box (a chip as tall as the text + 8 holds it)', {skip}, () => {
+  // a connector chip: 22 high for 14px text, the baseline 16 below its top. The line box (ascent + descent, about 1.45em) reaches the chip's
+  // edge, but the letters are 4px inside it
+  const chip = (size: number, h: number) => check(`<rect x="100" y="40" width="${Math.ceil(T('いいえ', size).w) + 12}" height="${h}" fill="#fff"/><text x="${100 + 6}" y="${40 + size + 2}" font-size="${size}">いいえ</text>`).containerOverflow;
+  for (const size of [14, 26, 32]) assert.deepEqual(chip(size, size + 8), [], `${size}px`);
+  assert.equal(chip(26, 24).length, 1, 'a chip lower than the text is still reported');
+});
+
 test('container overflow: a rect with neither fill nor stroke is not a box', {skip}, () => {
   assert.deepEqual(check('<rect x="100" y="20" width="60" height="100" fill="none" stroke="none"/><text x="90" y="70" font-size="16">hello</text>').containerOverflow, []);
 });

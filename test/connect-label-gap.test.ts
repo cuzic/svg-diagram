@@ -2,7 +2,8 @@
 // the checks read too: side by side in a row, across empty columns of a `cols` row, and between two bands of a stack.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {diagram, box, row, group, connect, image, checkDiagram, closeMeasurer} from '../lib/dsl.ts';
+import {diagram, box, row, group, connect, image, checkDiagram, closeMeasurer, renderDiagram} from '../lib/dsl.ts';
+import {geometryChecks} from '../lib/geometry-checks.ts';
 import path from 'node:path';
 import {LABEL_COVER_MAX, LABEL_VISIBLE_MIN, ceil4, connectRoom, hidesArrow, labelCover, labelRoom, roomFor} from '../lib/connect-rules.ts';
 import {connectLabelWidth, labelRects} from '../lib/layout-connect.ts';
@@ -54,12 +55,13 @@ test('labelRoom: the label rectangle of resolveConnect, along the route', () => 
   assert.equal(labelRoom('abcd', false, 'slanted', 0.5, roles, widthOf, 0), 2 * 19); // margin 0: where the checks start to fire
 });
 
-test('labelRects / connectLabelWidth: the rectangles resolveConnect draws (a chip 16px wider and 24px high)', async () => {
+test('labelRects / connectLabelWidth: the rectangles resolveConnect draws (a chip 16px wider and 24px high, taller for a larger text)', async () => {
   const roles = {connectLabel: 13} as never, widthOf = (s: string, size: number) => s.length * size;
   assert.equal(connectLabelWidth('abcd', roles, widthOf), 52);
   assert.deepEqual(labelRects(52, roles, false, 100, 50), {labelBox: {x: 74, y: 37, w: 52, h: 17}});
   const chip = labelRects(52, roles, true, 100, 50);
   assert.deepEqual(chip.chipBox, {x: 66, y: 33, w: 68, h: 24});
+  assert.deepEqual(labelRects(24, {connectLabel: 26} as never, true, 100, 50).chipBox, {x: 80, y: 27, w: 40, h: 36}, 'a larger text: 10 higher than the text, still centred on the line (labelY - 5)');
   assert.equal(chip.labelBox, chip.chipBox);
   // and what the layout really put on a connect is the same
   const {laidOut} = await checkDiagram(diagram({theme: 'blue'}).add(row([box({id: 'a', title: '左'}), box({id: 'b', title: '右'})]), connect('a:right', 'b:left', {label: '確認', chip: true})));
@@ -241,5 +243,17 @@ test('a node below is joined at its icon, inside the box: the gap leaves room fo
       const c = up ? connect('b:top', 'a:bottom', {label, labelAt, chip}) : connect('a:bottom', 'b:top', {label, labelAt, chip});
       await assertClean(diagram({theme: 'blue', gap}).add(node('a'), node('b'), c), `gap ${gap} "${label}" @${labelAt} chip ${chip}${up ? ' up' : ''}`);
     }
+  }
+});
+
+test('a chip is as tall as its text needs (24 at 14px, 10 more than the text), and the gap between the bands grows to it', async () => {
+  for (const minText of [undefined, 26, 32]) for (const label of ['はい', 'いいえ', '否', '要確認']) {
+    const d = diagram({theme: 'blue', title: 't', ...(minText ? {canvas: {width: 1280, height: 720, minText}} : {})})
+      .add(box({id: 'a', title: 'A'}), box({id: 'b', title: 'B'}), connect('a:bottom', 'b:top', {label, chip: true}));
+    const r = await renderDiagram(d, {name: 'chip', budget: 'measure'}), size = minText ?? 14;
+    assert.match(r.svg, new RegExp(`height="${size + 10}" rx="${(size + 10) / 2}"`), `${label} ${size}px`);
+    assert.deepEqual(r.verdict.problems, [], `${label} ${size}px`);
+    assert.deepEqual(r.verdict.warnings, [], `${label} ${size}px`);
+    assert.deepEqual(geometryChecks(r.svg)!.containerOverflow, [], `${label} ${size}px`);
   }
 });

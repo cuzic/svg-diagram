@@ -118,8 +118,8 @@ export async function browserChecks(page: Page, src: string): Promise<RenderChec
       const bb = t.getBoundingClientRect();
       const txt = (t.textContent || '').trim();
       if (!txt || !bb.width || !bb.height) return null;
-      return {txt: txt.slice(0, 30), bb};
-    }).filter((x): x is {txt: string; bb: DOMRect} => x !== null);
+      return {txt: txt.slice(0, 30), bb, em: parseFloat(getComputedStyle(t).fontSize) * bb.height / (t.getBBox().height || bb.height)};
+    }).filter((x): x is {txt: string; bb: DOMRect; em: number} => x !== null);
 
     const textOverlap: {a: string; b: string; ratio: number}[] = [];
     for (let i = 0; i < texts.length; i++) {
@@ -147,7 +147,8 @@ export async function browserChecks(page: Page, src: string): Promise<RenderChec
     const containerOverflow: {txt: string; over: number}[] = [];
     const PAD = 4;
     for (const t of texts) {
-      const bb = t.bb;
+      // judged by its em box, as emBox() in lib/svg-lint.ts does (the line box is mostly empty above the glyphs)
+      const bb = t.bb.height < 2 * t.em ? new DOMRect(t.bb.x, t.bb.y + (t.bb.height - t.em) / 2, t.bb.width, t.em) : t.bb;
       const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
       let best: DOMRect | null = null;
       for (const r of rects) {

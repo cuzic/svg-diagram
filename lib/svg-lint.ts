@@ -24,6 +24,10 @@ const over = (fg: RGBA, bg: RGBA): RGBA => ({r: fg.r * fg.a + bg.r * (1 - fg.a),
 /** A colour the way a browser prints a computed one. */
 const css = (c: RGBA) => c.a === 1 ? `rgb(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)})` : `rgba(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)}, ${+c.a.toFixed(3)})`;
 const fixed = (n: number, d: number) => Number(n.toFixed(d));
+// A line of text is judged in a box by its em box (font-size tall, at the middle of its line box), not by the line box: the line box adds the
+// font's ascent and descent (about 1.45em in Noto Sans JP), most of it empty above the glyphs, so a chip whose letters sit 4px inside its edges
+// read as spilling out. More than one line keeps the whole box. (lib/lint-browser.ts does the same in the page.)
+const emBox = (bb: Box, em: number): Box => bb.h < 2 * em ? {x: bb.x, y: bb.y + (bb.h - em) / 2, w: bb.w, h: em} : bb;
 
 /** null when there is no <svg>; throws (with the reason) for XML it cannot read, and when a font file for the text boxes cannot be found. */
 export function lintGeometry(src: string, measure: TextBoxFn): RenderChecks | null {
@@ -126,7 +130,7 @@ export function lintGeometry(src: string, measure: TextBoxFn): RenderChecks | nu
 
   // 3. text over text
   const labelled = items.flatMap(i => i.tag === 'text' && i.screen && i.screen.w && i.screen.h && textOf(i.el).trim() && !decorative(i.el)
-    ? [{txt: textOf(i.el).trim().slice(0, 30), bb: i.screen}] : []);
+    ? [{txt: textOf(i.el).trim().slice(0, 30), bb: i.screen, em: i.style.fontSize * i.screen.h / must(i.user).h}] : []);
   for (let i = 0; i < labelled.length; i++) for (let j = i + 1; j < labelled.length; j++) {
     const a = must(labelled[i]).bb, b = must(labelled[j]).bb;
     const ix = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), iy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
@@ -147,7 +151,7 @@ export function lintGeometry(src: string, measure: TextBoxFn): RenderChecks | nu
   for (const i of items) if (i.tag === 'rect' && i.screen && i.screen.w && i.screen.h && !(i.style.fill === 'none' && i.style.stroke === 'none')) containers.push(i.screen);
   const PAD = 4;
   for (const t of labelled) {
-    const bb = t.bb, cx = bb.x + bb.w / 2, cy = bb.y + bb.h / 2;
+    const bb = emBox(t.bb, t.em), cx = bb.x + bb.w / 2, cy = bb.y + bb.h / 2;
     let best: Box | null = null;
     for (const r of containers) {
       if (cx < r.x || cx > r.x + r.w || cy < r.y || cy > r.y + r.h) continue;

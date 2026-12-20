@@ -2,7 +2,8 @@
 import test from 'node:test';
 import './helpers/strict-width.ts'; // a label the layout did not register for measuring throws instead of measuring 0 wide
 import assert from 'node:assert/strict';
-import {checkDiagram, closeMeasurer, connect, decisionLadder, diagram} from '../lib/dsl.ts';
+import {checkDiagram, closeMeasurer, connect, decisionLadder, diagram, flowchart, renderDiagram} from '../lib/dsl.ts';
+import {geometryChecks} from '../lib/geometry-checks.ts';
 import {isNoFit} from '../lib/fit-width.ts';
 import {layoutLadder} from '../lib/ladder.ts';
 import {statesWords} from '../lib/states-words.ts';
@@ -403,4 +404,19 @@ test('the no-fit message keeps the "not tried" line and a height that counts the
     assert.ok(h > 5 * 36 + 4 * 32, `${h}`);
     return true;
   });
+});
+
+test('the yes/no chips (default words) leave the lint nothing to report, at 14px and at canvas minText 26 and 32', async () => {
+  for (const minText of [undefined, 26, 32]) {
+    const canvas = minText ? {canvas: {width: 1280, height: 720, minText}} : {};
+    for (const d of [
+      diagram({theme: 'blue', title: 't', ...canvas}).add(decisionLadder([{q: '使っている？', yes: '上げる'}, {q: '困る？', yes: '直す'}], '見送る')),
+      diagram({theme: 'blue', title: 't', ...canvas}).add(flowchart([{id: 's', kind: 'terminator', label: '開始'}, {id: 'd', kind: 'decision', label: '在庫あり？'}, {id: 'a', label: '出荷'}, {id: 'b', label: '発注'}],
+        [{from: 's', to: 'd'}, {from: 'd', to: 'a', label: 'はい'}, {from: 'd', to: 'b', label: 'いいえ'}])),
+    ]) {
+      const r = await renderDiagram(d, {name: 'chips', budget: 'measure'});
+      assert.deepEqual(r.verdict.problems, [], `minText ${minText}`);
+      assert.deepEqual(geometryChecks(r.svg)!.containerOverflow, [], `minText ${minText}`);
+    }
+  }
 });
