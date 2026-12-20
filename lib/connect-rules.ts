@@ -114,19 +114,16 @@ export function connectRoom(c: Pick<LaidOutConnect, 'route' | 'points' | 'labelB
  * place is not known before layout (a written labelAt, a bend of 'start' / 'end' / 'auto'): such a fan is left to the checks.
  */
 export function fanRoom(c: Pick<ConnectBand, 'label' | 'chip' | 'bend' | 'arrow' | 'written'>, roles: Roles, widthOf: WidthOf, margin = LABEL_MARGIN, head = FILLED_ARROW_LENGTH + 4): number {
-  const b = c.bend;
+  const b = c.bend, a = c.arrow;
   if (typeof b !== 'number' || b <= 0 || b >= 1 || c.written?.labelAt) return 0;
-  let need = 0;
-  if (c.arrow === 'end' || c.arrow === 'both') need = Math.max(need, head / (1 - b));
-  if (c.arrow === 'start' || c.arrow === 'both') need = Math.max(need, head / b);
+  const need = [a === 'end' || a === 'both' ? head / (1 - b) : 0, a === 'start' || a === 'both' ? head / b : 0];
   if (c.label) {
-    const {labelBox} = labelRects(connectLabelWidth(c.label, roles, widthOf), roles, c.chip);
-    // above the leg: a plain label's box ends 2px over it, a chip is centred on it (labelRects)
-    const above = (c.chip ? labelBox.h / 2 : labelBox.h + 2) + margin, below = c.chip ? labelBox.h / 2 + margin : 0;
-    // the target right below keeps a straight line: its label sits as on a slanted one, at the middle
-    need = Math.max(need, above / b, below / (1 - b), labelRoom(c.label, c.chip, 'slanted', 0.5, roles, widthOf, margin));
+    // above the leg: a plain label's box ends 2px over it, a chip is centred on it (labelRects); the target right below keeps a
+    // straight line, its label at the middle, as on a slanted one
+    const h = labelRects(connectLabelWidth(c.label, roles, widthOf), roles, c.chip).labelBox.h;
+    need.push(((c.chip ? h / 2 : h + 2) + margin) / b, c.chip ? (h / 2 + margin) / (1 - b) : 0, labelRoom(c.label, c.chip, 'slanted', 0.5, roles, widthOf, margin));
   }
-  return need;
+  return Math.max(...need);
 }
 
 /** A length rounded up to the 4px grid. */

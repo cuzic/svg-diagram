@@ -20,7 +20,7 @@ export function prepareConnectorGaps(
   bands: Band[], spaced: readonly ConnectBand[], contentWidth: number, stackGap: number, roles: Roles, widthOf: WidthOf,
 ) {
   // labelled straight connects widen row gaps, areas gaps and the space between bands; branch() fans (elbows) the space between bands and areas' rowGap
-  const labelled = spaced.filter(c => c.route === 'straight'), fans = spaced.filter(c => c.route === 'elbow');
+  const labelled = spaced.filter(c => c.label && c.route === 'straight'), fans = spaced.filter(c => c.route === 'elbow');
   const idsIn = (b: Band, out = new Set<string>()): Set<string> => { const x = b as {id?: string}; if (x.id) out.add(x.id); for (const c of childrenOf(b)) idsIn(c, out); return out; };
   const MIN_CHILD_W = 80;
   // the gap one row (laid out `cw` wide) needs for the labelled connectors between neighbours that sit side by side: the smallest gap
