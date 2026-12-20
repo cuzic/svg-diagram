@@ -41,7 +41,8 @@ test("a written straight line across group titles still guides to elbow + bend a
 test('cells at the same x keep the loop guidance (no room for the elbow leg between them)', async () => {
   const d = diagram({theme: 'blue'}).add(
     row([group([box({id: 'a'})], {title: 'Upper group title'})]),
-    row([group([box({id: 'c'})], {title: 'Lower group title'})]),
+    // long enough that the slanted line itself (not only its bounding rect) runs through it
+    row([group([box({id: 'c'})], {title: 'Lower group title, long enough to reach the line'})]),
     connect('a:right', 'c:left'),
   );
   const {verdict} = await checkDiagram(d);
@@ -53,7 +54,8 @@ test('cells at the same x keep the loop guidance (no room for the elbow leg betw
 
 test('a written straight line into nested groups still guides to elbow + bend auto, with a loop-under fallback', async () => {
   const d = diagram({theme: 'blue'}).add(
-    row([box({id: 'a'}), group([group([box({id: 'c'})], {title: 'Inner title'})], {title: 'Outer title'})], {gap: 48}),
+    // c is a node (it joins at its icon), so the line runs through the inner title on its way in
+    row([box({id: 'a'}), group([group([node({id: 'c', icon: 'monitor', label: 'C'})], {title: 'Inner title'})], {title: 'Outer title'})], {gap: 48}),
     connect('a:right@0.1', 'c:left', {route: 'straight'}),
   );
   const {verdict} = await checkDiagram(d);
@@ -112,8 +114,9 @@ test('a bracket across a group title keeps the loop guidance', async () => {
 
 test('a backward line across a group title keeps the loop guidance', async () => {
   const d = diagram({theme: 'blue'}).add(
-    row([group([row([box({id: 'c'})])], {title: 'Left group title'}), box({id: 'b'}), box({id: 'a'})], {gap: 48}),
-    connect('a:right@0.1', 'c:left@0.9'),
+    // a level line through the middle group's title (the slanted one this used had only its bounding rect on a title)
+    row([box({id: 'c'}), group([box({id: 'b'})], {title: 'Middle group title'}), box({id: 'a'})], {gap: 48}),
+    connect('a:right@0.3', 'c:left@0.3'),
   );
   const {verdict} = await checkDiagram(d);
   const hit = verdict.problems.find(p => p.includes('path overlaps') && p.includes('group title'));
@@ -124,8 +127,8 @@ test('a backward line across a group title keeps the loop guidance', async () =>
 
 test('a backward line across a group title keeps the loop guidance, mirrored', async () => {
   const d = diagram({theme: 'blue'}).add(
-    row([box({id: 'a'}), box({id: 'b'}), group([row([box({id: 'c'})])], {title: 'Right group title', titleAlign: 'right'})], {gap: 48}),
-    connect('a:left@0.1', 'c:right@0.9'),
+    row([box({id: 'a'}), group([box({id: 'b'})], {title: 'Middle group title', titleAlign: 'right'}), box({id: 'c'})], {gap: 48}),
+    connect('a:left@0.3', 'c:right@0.3'),
   );
   const {verdict} = await checkDiagram(d);
   const hit = verdict.problems.find(p => p.includes('path overlaps') && p.includes('group title'));

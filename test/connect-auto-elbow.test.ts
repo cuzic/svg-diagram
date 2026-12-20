@@ -104,7 +104,7 @@ test("a 'straight' written stays straight and keeps the U1 error", async () => {
   const d = c2();
   d.add(connect('b:right', 'c:left', {route: 'straight'}));
   const {laidOut, verdict} = await checkDiagram(d);
-  assert.ok(verdict.problems.some(p => /group title "Private subnet"/.test(p) && /bend: 'auto'/.test(p)), verdict.problems.join(' / '));
+  assert.ok(verdict.problems.some(p => /group title "Cluster"/.test(p) && /bend: 'auto'/.test(p)), verdict.problems.join(' / '));
   const bc = laidOut.connects.filter(c => c.fromLabel === 'b:right');
   assert.equal(bc.length, 2);
   assert.equal(bc.filter(c => c.autoRoute === 'elbow').length, 1, 'only the unwritten line switches');
@@ -168,7 +168,8 @@ test('via, up/down lines and annotations never switch', async () => {
   for (const c of (await checkDiagram(a)).laidOut.connects) assert.equal(c.autoRoute, undefined);
 });
 
-// C2 with two boxes in the way: every elbow leg runs into M1 or M2, so no candidate clears.
+// C2 with two boxes in the way: every elbow leg runs into M1 or M2, so no candidate clears. The narrow columns and
+// gap keep the slanted line steep enough to run through the left end of the Cluster title.
 const blockedBands = () => row([
   group([node({id: 'a', icon: 'monitor', label: 'A', sub: 'outside'})], {title: 'Outside'}),
   group([row([
@@ -176,7 +177,7 @@ const blockedBands = () => row([
     box({id: 'm1', title: 'M1'}),
     box({id: 'm2', title: 'M2'}),
     group([group([group([node({id: 'c', icon: 'monitor', label: 'C'})], {title: 'Cluster alpha test environment'})], {title: 'Private subnet area for staging', dashed: true})], {title: 'VPC'}),
-  ], {cols: [2, 2, 2, 6], gap: 56})], {title: 'Cloud'}),
+  ], {cols: [1, 1, 1, 6], gap: 24})], {title: 'Cloud'}),
 ], {cols: [3, 12], gap: 64});
 
 test('when no bend clears, the line stays straight with the loop-under advice (m3)', async () => {
@@ -256,17 +257,18 @@ test('shared judgement: connectSegmentHits, across, endCells', async () => {
   const cell = (id: string | null, x: number, y: number, w: number, h: number, extra = {}): CheckRect =>
     ({id, label: id ?? 'gap', x, y, w, h, ...extra} as CheckRect);
   const seg = {x: 100, y: 22, w: 100, h: 6};
-  const c = lc({});
+  const c = lc({points: [{x: 103, y: 25}, {x: 197, y: 25}], pathSegments: [seg]});
+  const on = (o: object) => lc({points: [{x: 103, y: 25}, {x: 197, y: 25}], pathSegments: [seg], ...o});
   assert.equal(isOwnConnectEnd(c, cell('a', 0, 0, 100, 50)), true);
   assert.equal(isOwnConnectEnd(c, cell('t', 500, 15, 60, 20)), false);
-  assert.equal(connectSegmentHits(c, seg, cell('a', 0, 0, 100, 50)), null, 'own end by id');
-  assert.equal(connectSegmentHits(c, seg, cell('x', 0, 0, 100, 50, {holds: ['a']})), null, 'own end by holds');
-  assert.equal(connectSegmentHits(lc({fromArea: {x: 90, y: 0, w: 120, h: 50}}), seg, cell(null, 100, 10, 50, 20)), null, 'own end by area');
-  assert.equal(connectSegmentHits(lc({toVia: {x: 90, y: 0, w: 120, h: 50}}), seg, cell(null, 100, 10, 50, 20)), null, 'own end by via frame');
-  assert.deepEqual(connectSegmentHits(c, seg, cell('t', 120, 15, 60, 20)), {dx: 60, dy: 6});
-  assert.equal(connectSegmentHits(c, seg, cell('t', 500, 15, 60, 20)), null, 'clear');
-  assert.equal(connectSegmentHits(c, {x: 0, y: 0, w: 10, h: 6}, cell('t', 9.5, 0, 10, 6)), null, '0.5px is tolerance, not overlap');
-  assert.deepEqual(connectSegmentHits(c, {x: 0, y: 0, w: 10, h: 6}, cell('t', 9.4, 0, 10, 6))?.dx.toFixed(1), '0.6');
+  assert.equal(connectSegmentHits(c, 0, cell('a', 0, 0, 100, 50)), null, 'own end by id');
+  assert.equal(connectSegmentHits(c, 0, cell('x', 0, 0, 100, 50, {holds: ['a']})), null, 'own end by holds');
+  assert.equal(connectSegmentHits(on({fromArea: {x: 90, y: 0, w: 120, h: 50}}), 0, cell(null, 100, 10, 50, 20)), null, 'own end by area');
+  assert.equal(connectSegmentHits(on({toVia: {x: 90, y: 0, w: 120, h: 50}}), 0, cell(null, 100, 10, 50, 20)), null, 'own end by via frame');
+  assert.deepEqual(connectSegmentHits(c, 0, cell('t', 120, 15, 60, 20)), {dx: 60, dy: 6});
+  assert.equal(connectSegmentHits(c, 0, cell('t', 500, 15, 60, 20)), null, 'clear');
+  assert.equal(connectSegmentHits(on({points: [{x: 3, y: 3}, {x: 7, y: 3}], pathSegments: [{x: 0, y: 0, w: 10, h: 6}]}), 0, cell('t', 9.5, 0, 10, 6)), null, '0.5px is tolerance, not overlap');
+  assert.deepEqual(connectSegmentHits(on({points: [{x: 3, y: 3}, {x: 7, y: 3}], pathSegments: [{x: 0, y: 0, w: 10, h: 6}]}), 0, cell('t', 9.4, 0, 10, 6))?.dx.toFixed(1), '0.6');
   const apart: CheckRect[] = [cell('a', 0, 0, 100, 50), cell('b', 200, 0, 100, 50)];
   assert.deepEqual(endCells(c, apart), [apart[0], apart[1]]);
   assert.deepEqual(endCells(lc({fromArea: {x: 1, y: 2, w: 3, h: 4}, fromId: 'zz'}), apart), [{x: 1, y: 2, w: 3, h: 4}, apart[1]]);

@@ -81,7 +81,7 @@ function overlapFix(a: Entry, b: Entry, loop: BoardLoop, rects: readonly CheckRe
 function checkLoopRoom({link, meta}: Entry, loop: BoardLoop, canvas: Rect, rects: readonly CheckRect[], issues: Issue[]): void {
   const routeLoc = boardLinkSource(meta, 'route'), labelLoc = boardLinkSource(meta, 'label');
   for (const rect of rects) {
-    if (link.pathSegments.some(segment => connectSegmentHits(link, segment, rect))) {
+    if (link.pathSegments.some((_, i) => connectSegmentHits(link, i, rect))) {
       issues.push(issueAt(`loop line overlaps "${rect.label}": ${boardObstacleFix(loop, rect)}`, routeLoc, rect.loc));
     }
     if (link.labelBox && rectOverlap(link.labelBox, rect)) {

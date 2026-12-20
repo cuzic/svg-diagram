@@ -190,12 +190,19 @@ export function isOwnConnectEnd(c: Pick<LaidOutConnect, 'fromId' | 'toId' | 'fro
 }
 
 /**
- * Shared by checkConnects and the retouch pass (ADR 0088 D2/M1): the overlap of path segment seg with rect r,
- * unless r is one of c's own ends. The 0.5px tolerance comes from rectOverlap (and from within() above).
+ * Shared by checkConnects and the retouch pass (ADR 0088 D2/M1): the overlap of c's i-th path segment with
+ * rect r, unless r is one of c's own ends. The 0.5px tolerance comes from rectOverlap (and from within() above).
+ * A slanted leg's bounding rect also takes in the empty corners beside the line, so a box is a hit only when the
+ * leg itself (from c.points) comes within the stroke reach of it; for a level or upright leg that is exactly its rect.
  */
-export function connectSegmentHits(c: Pick<LaidOutConnect, 'fromId' | 'toId' | 'fromArea' | 'toArea' | 'fromVia' | 'toVia'>, seg: Rect, r: CheckRect): {dx: number; dy: number} | null {
+export function connectSegmentHits(c: Pick<LaidOutConnect, 'fromId' | 'toId' | 'fromArea' | 'toArea' | 'fromVia' | 'toVia' | 'points' | 'pathSegments'>, i: number, r: CheckRect): {dx: number; dy: number} | null {
   if (isOwnConnectEnd(c, r)) return null;
-  return rectOverlap(seg, r);
+  // The bounding-rect overlap settles the x and y axes; the line's normal is the last separating axis: a miss when
+  // r's centre is further from the line than r's half-extent across it, grown by the stroke reach (2.5px: CONNECT_STROKE_PAD
+  // less rectOverlap's 0.5px tolerance). Both sides are doubled and scaled by the leg's length. pathSegments(points) made
+  // the segments, so leg i always has both points.
+  const a = c.points[i] as Point, b = c.points[i + 1] as Point, dx = b.x - a.x, dy = b.y - a.y;
+  return Math.abs(dx * (2 * (r.y - a.y) + r.h) - dy * (2 * (r.x - a.x) + r.w)) < Math.abs(dx) * (r.h + 5) + Math.abs(dy) * (r.w + 5) ? rectOverlap(c.pathSegments[i] as Rect, r) : null;
 }
 
 /**
