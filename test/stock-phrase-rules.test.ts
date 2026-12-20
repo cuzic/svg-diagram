@@ -106,7 +106,7 @@ test('stock phrase findings group their sources and keep an acceptance reason', 
   );
   assert.deepEqual(await check(d), [{
     rule: 'text-stock-phrase', severity: 'info', loc, related: [related],
-    message: '決まり文句「画期的な」: 何が初めてか、従来と何が違うかを書く(利用者が指定した文言なら変えない)（許容: 既存の名称）',
+    message: '決まり文句「画期的な」: 何が初めてか、従来と何が違うかを書く(利用者が指定した文言なら変えない)（許容: 既存の名称）', accepted: '既存の名称',
   }]);
 });
 

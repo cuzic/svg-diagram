@@ -326,6 +326,7 @@ const EXPECTED_SCOPE = {
   'term-variant': 'band-grouped',
   'term-avoid': 'band-grouped',
   'text-stock-phrase': 'band-grouped',
+  'accept-unknown-rule': 'diagram',
   'table-sum-mismatch': 'band',
   'table-share-not-100': 'band',
   'arrow-labels': 'diagram',

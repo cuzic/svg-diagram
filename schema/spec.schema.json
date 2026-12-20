@@ -85,6 +85,27 @@
       ],
       "description": "'auto' lists the notation used; false shows no legend."
     },
+    "accept": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "Why the finding is fine here.",
+        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+      },
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+      },
+      "maxProperties": 30,
+      "description": "Findings you keep on purpose: a rule id (as a result names it, such as \"layout-unused-space\") and why. The finding stays, as information with your reason: use it only after reading the finding, not to silence it."
+    },
     "canvas": {
       "type": "object",
       "properties": {

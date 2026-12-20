@@ -1,5 +1,6 @@
 // A deck's slides as outlined SVGs, for `serve` (ADR 0056 D2, D5): the figures drawn as `pptx-deck` draws them, the slide's text wrapped
 // with the same measuring, everything placed by lib/deck-layout.ts and outlined with the project's font files (lib/font-metrics.ts).
+import {deckFindings, figureAccept} from '../deck-rules.ts';
 import {createHash} from 'node:crypto';
 import {chooseColumns, columnWidths, deckTexts, figurePartTypes, figureRooms, maxScale, planDeckLayout, roomMessage, smallTextWarning, type FigureFit, type TextWidth} from '../deck-layout.ts';
 import {autoColumns, cellPaths, columnFigurePath, figurePath, figureProblemErrors, fitOf, sharedColumns, withAreaColumns} from '../deck-spec-core.ts';
@@ -55,7 +56,9 @@ const WORDART_HINT: Readonly<Record<string, string>> = {
   rotate: ' (a WordArt with `arc` is one: all WordArt presets work on slides, but not `arc`)',
 };
 
-export async function renderDeck(loaded: LoadedDeck, cfg: Config, opts: {fresh?: boolean; cache?: SlideCache; fontStamp?: string} = {}): Promise<RenderedDeck> {
+export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fresh?: boolean; cache?: SlideCache; fontStamp?: string} = {}): Promise<RenderedDeck> {
+  // ADR 0095 C6: the deck's accept over the project's, its figure rules handed to every figure (a .ts one has no spec to hold them)
+  const accept = {...project.accept, ...loaded.deck.accept}, cfg: Config = {...project, accept: figureAccept(accept)};
   const {sources} = loaded, deck = withAreaColumns(loaded.deck), paths = cellPaths(loaded.deck); // ADR 0096 D1: cells drawn as placed columns
   const errors: string[] = [], warnings: string[] = [];
   const read = new Map<string, Promise<Diagram>>(); // ADR 0106 D1: each .ts figure read once in this render
@@ -158,5 +161,6 @@ export async function renderDeck(loaded: LoadedDeck, cfg: Config, opts: {fresh?:
     return {...slide, notes: s.notes ?? ''};
   });
   if (cache) { const live = new Set(keys.filter((k): k is string => k !== null)); for (const k of cache.keys()) if (!live.has(k)) cache.delete(k); }
+  for (const f of deckFindings(loaded.deck, accept)) warnings.push(`[${f.rule}] ${f.path}: ${f.message}`);
   return {title: deck.title ?? '', slides, errors: errors.map(paths.line), warnings: warnings.map(paths.line)};
 }

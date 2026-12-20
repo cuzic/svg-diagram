@@ -2,7 +2,7 @@
 // (ADR 0055), or a cover (ADR 0066). The input, its JSON Schema and its checks, with places such as `slides[2].figure.parts[0].nodes[1]`. Like lib/spec.ts, nothing
 // here touches the disk or a process.
 import {capped, validateAgainst} from './spec-validation.ts';
-import {count, list, object, oneOf, SPEC_WIDTH, text, withoutSchemaField, type Json, type JsonSchema, type SpecIssue} from './spec-kit.ts';
+import {acceptField, count, list, object, oneOf, SPEC_WIDTH, text, withoutSchemaField, type Json, type JsonSchema, type SpecIssue} from './spec-kit.ts';
 import {AREAS_MAX_TRACKS, parseAreaTemplate, type AreaTemplate} from './areas.ts';
 import {must} from './must.ts';
 import type {TrackPlace} from './types/containers.ts';
@@ -66,7 +66,7 @@ export function withCalloutObjects<T>(input: T): T {
   if (!Array.isArray(slides) || !slides.some(has)) return input;
   return {...(input as object), slides: slides.map((s: unknown) => has(s) ? {...(s as Json), callouts: ((s as Json)['callouts'] as unknown[]).map(calloutOf)} : s)} as T;
 }
-export interface DeckSpec {title?: string; fit?: 'fill' | 'width'; /** ADR 0097. */ sections?: DeckSection[]; breadcrumb?: DeckBreadcrumb; /** ADR 0110. */ itemKinds?: DeckItemKind[]; items?: DeckItem[]; /** ADR 0111. */ refFormat?: string; pageNumbers?: boolean; slides: DeckSlide[]}
+export interface DeckSpec {title?: string; /** ADR 0095 C6. */ accept?: Readonly<Record<string, string>>; fit?: 'fill' | 'width'; /** ADR 0097. */ sections?: DeckSection[]; breadcrumb?: DeckBreadcrumb; /** ADR 0110. */ itemKinds?: DeckItemKind[]; items?: DeckItem[]; /** ADR 0111. */ refFormat?: string; pageNumbers?: boolean; slides: DeckSlide[]}
 
 /** How slide i's figures take its room (ADR 0060): the slide's `fit`, else the deck's, else 'fill'. */
 export const fitOf = (deck: DeckSpec, slide: DeckSlide): 'fill' | 'width' => slide.fit ?? deck.fit ?? 'fill';
@@ -117,6 +117,7 @@ export const deckSchemaFor = (figure: JsonSchema): JsonSchema => object({
   ...deckSectionFields(),
   ...deckItemFields(),
   ...deckRefFields(),
+  accept: acceptField('Findings you keep on purpose, for the whole deck: a rule id and why. A deck rule (deck-…) is accepted here; any other id is handed to every figure (a figure\'s own accept wins). The finding stays, as information with your reason.'),
   slides: list(slideShape(figure), MAX_SLIDES, 1),
 }, ['slides'], 'A PowerPoint deck of 16:9 slides. A cover is a slide with "layout": "cover".');
 

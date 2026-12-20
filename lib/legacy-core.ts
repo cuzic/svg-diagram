@@ -31,6 +31,8 @@ import {atBand, sourceOf, withSource} from './source-ref.ts';
 import type {SourceRef} from './source-ref.ts';
 import {statusText, withStatus} from './status.ts';
 import {termFindings} from './term-rules.ts';
+import {RULE_IDS} from './rule-ids.ts';
+import {DECK_RULE_DOCS} from './deck-rules.ts';
 import {markDefaultLegendLabels, stockPhraseFindings} from './stock-phrase-rules.ts';
 import {colorOf, isColourTone, paintOf, PALETTE, rolesAt, runColorOf, toneEnv, toneStyle, wcagRatio} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
@@ -293,8 +295,17 @@ const legacyDiagramFindings: CoreFindings = (diagram, _stage, definitionOf) => {
   headlineLength(diagram, length);
   return [...colors, ...legendFindings(notation, worded, diagram.legendLabels, dimmedBands(diagram), diagram.legend === false ? [] : bands),
     ...termFindings(diagram.bands, diagram.terms), ...stockPhraseFindings(diagram.bands, diagram.lang), ...documentFindings(diagram), ...evidence, ...statTones, ...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...length,
-    ...(diagram.status && diagram.accept?.['draft-status'] ? [draftStatusFinding(diagram.status)] : [])];
+    ...(diagram.status && diagram.accept?.['draft-status'] ? [draftStatusFinding(diagram.status)] : []), ...unknownAccept(diagram.accept)];
 };
+
+/**
+ * ADR 0095 C6: an id of a spec's accept that names no rule. Not an error, so a figure saved with an id a later version renamed still draws.
+ * shortcut: only the full renderer says so (the selective bundles are kept small), so a CLI deck's spec figure (drawn selectively) says nothing; check RULE_IDS in core if that matters.
+ */
+function unknownAccept(accept: DiagramData['accept']): Finding[] {
+  return Object.keys(accept ?? {}).filter(id => !RULE_IDS.has(id) && !Object.hasOwn(DECK_RULE_DOCS, id))
+    .map(id => ({rule: 'accept-unknown-rule', severity: 'info', message: `accept の "${id}" はどの規則の id でもない（書き間違いか、名前の変わった規則）。この id では何も受け入れない`}));
+}
 
 function legacyDiagramAcceptHint(rule: string): string | undefined {
   if (rule === 'gray-tone-collision' || rule === 'legend-missing' || rule === 'legend-incomplete' || rule === 'concentric-label-crossing'
