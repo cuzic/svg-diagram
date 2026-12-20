@@ -15,6 +15,8 @@ import {swimlaneAutoExample} from '../lib/spec-parts/swimlane.ts';
 import {MAX_PNG_PIXELS, lintMessages, lintRendering, renderSpec, svgToPng} from '../lib/spec-render.ts';
 import type {Diagram} from '../lib/types/index.ts';
 import {JA_FONTS} from './helpers/text-engine.ts';
+import {checkSpecRendering} from '../lib/spec-render-checks.ts';
+import type {LocatedMessage} from '../lib/spec-result.ts';
 
 test.after(() => closeMeasurer());
 
@@ -407,6 +409,20 @@ test('a figure that cannot be laid out comes back as an issue at its own part, n
   assert.match(r.issues[0]?.message ?? '', /flowchart\(\).*does not fit/s);
 });
 
+test('a figure too wide names the spec\'s width, not the diagram width and margins a spec cannot write', async () => {
+  const steps = ['資料の受け取り作業', '内容の確認と整理', '担当者への連絡', '作業の実施と記録'];
+  const row = (n: number, width: number) => ({version: 1, title: 'f', width, parts: [{type: 'flowchart', dir: 'right', nodes: steps.slice(0, n).map((label, i) => ({id: `n${i}`, label})), edges: steps.slice(1, n).map((_, i) => ({from: `n${i}`, to: `n${i + 1}`}))}]});
+  const fits = await renderSpec(row(3, 400));
+  const m = /the narrowest attempt needs width (\d+) or more\./.exec(fits.issues[0]?.message ?? '');
+  assert.ok(m, fits.issues[0]?.message ?? 'no issue');
+  assert.doesNotMatch(fits.issues[0]?.message ?? '', /margins|diagram width|diagram\(\{width/);
+  assert.match(fits.issues[0]?.message ?? '', new RegExp(`widen the figure \\(width: ${Math.ceil(Number(m[1]) / 20) * 20}\\)`));
+  assert.equal((await renderSpec(row(3, Number(m[1])))).ok, true, 'the width it names fits');
+  // past 940: no width of the spec fits, so it says so and names splitting instead
+  const wide = layoutIssue(row(3, 940), new Error("flowchart(): the figure does not fit 900px, the width inside the margins (diagram width 940 − margins 40): the narrowest attempt needs diagram width 1404 or more.\n  fix: dir: 'auto', or widen the figure (diagram({width: 1420}))")).message;
+  assert.equal(wide, "flowchart(): the figure does not fit 900px: the narrowest attempt needs a width of 1404 or more, past the widest a spec allows (940).\n  fix: dir: 'auto', or split the figure in two (it does not fit width 940)");
+});
+
 test('a swimlane stays within the columns it has room for, and says so before layout', () => {
   const steps = (n: number) => Array.from({length: n}, (_, i) => ({id: `s${i}`, lane: 'a', title: '手順'}));
   const lane = (s: unknown[]) => spec({type: 'swimlane', lanes: [{id: 'a', label: '人'}], steps: s});
@@ -670,12 +686,15 @@ test('the width memo stops growing at its limit', async () => {
 });
 
 test('a finding names the place of the text it is about', async () => {
-  // the arrow labels of this figure sit a few pixels past the diamond: an advisory that does not fail it
   // measured with the Japanese font file, not this machine's browser: where the label lands depends on the font
-  const r = await renderSpec(spec(partCatalog().find(p => p.type === 'flowchart')?.example), {config: {measure: 'font', fonts: JA_FONTS}});
+  const s = spec(partCatalog().find(p => p.type === 'flowchart')?.example);
+  const r = await renderSpec(s, {config: {measure: 'font', fonts: JA_FONTS}});
   assert.equal(r.ok, true);
-  const yes = r.findings.find(f => f.message.includes('"Yes"'));
-  assert.equal(yes?.path, 'parts[0].edges[1].label');
+  assert.deepEqual(r.findings, [], 'the Yes / No chips hold their words (the lint judges a line by its em box, not its line box)');
+  // an advisory of the rendering about the arrow's word is placed at that word
+  const findings: LocatedMessage[] = [];
+  checkSpecRendering(s, r.svg as string, () => ({contrast: [], overflow: null, textOverlap: [], containerOverflow: [{txt: 'Yes', over: 5}], covered: []}), [], findings);
+  assert.equal(findings.find(f => f.message.includes('"Yes"'))?.path, 'parts[0].edges[1].label');
 });
 
 test('locateMessage reads only quoted text, and says nothing when the text is ambiguous', () => {

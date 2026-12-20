@@ -17,6 +17,10 @@ export function tableTexts(band: TableBand, roles: Roles): TextRequest[] {
   for (const row of band.rows) ('cells' in row ? row.cells : row).forEach((cell, i) => {
     const c = cellOf(cell, band.columns[i]);
     out.push([c.text, roles.body, c.bold || (band.rowHeader && i === 0) ? 700 : 400, c.mono ? 'mono' : 'sans']);
+    // and every piece of a badge's word (at most 12 letters): badgeBox checks each letter, and cutToFit measures the pieces it cuts
+    // a Latin word into (a Latin word is one atom otherwise)
+    const g = c.badge ? [...c.text] : [];
+    g.forEach((_, i) => { for (let j = i + 1; j <= g.length; j++) out.push([g.slice(i, j).join(''), roles.body, 700, 'sans']); });
   });
   return out;
 }

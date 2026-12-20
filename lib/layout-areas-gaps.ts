@@ -1,7 +1,7 @@
 import {areasColumns} from './areas.ts';
 import {canvasSpan} from './canvas.ts';
 import {parseRef} from './connect-geometry.ts';
-import {ceil4, labelRoom} from './connect-rules.ts';
+import {ceil4, fanRoom, labelRoom} from './connect-rules.ts';
 import type {LabelAxis} from './connect-rules.ts';
 import {CANVAS_MIN_REGION_W, iconAnchored} from './layout-util.ts';
 import {must} from './must.ts';
@@ -12,6 +12,8 @@ import type {BoxBand} from './types/text-bands.ts';
 
 interface AreaGapContext {
   labelled: readonly ConnectBand[];
+  /** labelled branch() fans from a bottom to a top: one between boxes of two rows one after the other widens `rowGap` (fanRoom()). */
+  fans?: readonly {c: ConnectBand; from: string; to: string}[];
   idsIn(band: Band): Set<string>;
   nodeDrop(band: Band, end: {id: string; side: string}, at: number | undefined, down: boolean, framed: boolean): number;
   onFrame(connect: ConnectBand, end: 'from' | 'to'): boolean;
@@ -20,9 +22,10 @@ interface AreaGapContext {
 }
 
 /** Widen gaps between areas when an unobstructed connector needs label room. */
-function areasLabelGaps(band: AreasBand, cw: number, {labelled, idsIn, nodeDrop, onFrame, roles, widthOf}: AreaGapContext) {
+function areasLabelGaps(band: AreasBand, cw: number, {labelled, fans = [], idsIn, nodeDrop, onFrame, roles, widthOf}: AreaGapContext) {
   let gap = band.gap, rowGap = band.rowGap;
   const pairs: {lo: number; hi: number; need: number}[] = []; // the side-by-side pairs, checked again at the final gap
+  const isBox = (i: number, id: string): boolean => { const c = band.children[i]; return c?.type === 'box' && c.id === id; };
   if (labelled.length) {
     const ids = band.children.map(c => idsIn(c)), place = band.place;
     const cellAt = new Map<string, number>(); // `${row}/${col}` -> the area there (missing: an empty cell)
@@ -35,7 +38,6 @@ function areasLabelGaps(band: AreasBand, cw: number, {labelled, idsIn, nodeDrop,
     const span = (g: number, i: number): {x: number; w: number} => canvasSpan(areasColumns(band.colW, 0, cw, g), must(place[i]));
     // the distance between area `lo` (left) and `hi` (right) at gap g, spacer columns included
     const distance = (g: number, lo: number, hi: number): number => { const a = span(g, lo), b = span(g, hi); return b.x - (a.x + a.w); };
-    const isBox = (i: number, id: string): boolean => { const c = band.children[i]; return c?.type === 'box' && c.id === id; };
     for (const c of labelled) {
       const f = parseRef(c.from), t = parseRef(c.to);
       const i = ids.findIndex(k => k.has(f.id)), j = ids.findIndex(k => k.has(t.id));
@@ -84,6 +86,15 @@ function areasLabelGaps(band: AreasBand, cw: number, {labelled, idsIn, nodeDrop,
       const fits = place.every((_p, i) => { const before = span(band.gap, i).w, after = span(gap, i).w; return after >= Math.max(0.7 * before, Math.min(before, CANVAS_MIN_REGION_W)); });
       if (!fits) gap = band.gap;
     }
+  }
+  for (const q of fans) {
+    const i = band.children.findIndex((_c, k) => isBox(k, q.from)), j = band.children.findIndex((_c, k) => isBox(k, q.to));
+    const a = band.place[i], b = band.place[j];
+    // only the line to the area right below (the same columns: a straight line) counts; the bent lines' labels slide off the source's
+    // column. Boxes deeper in a group, or rows further apart, are left to the checks; the route can be 2px longer than the gap
+    if (!a || !b || a.row + a.rs !== b.row || a.col !== b.col || a.cs !== b.cs) continue;
+    const {need, fails} = fanRoom(q.c, roles, widthOf, true, false);
+    if (band.rowGap + 2 < fails) rowGap = Math.max(rowGap, ceil4(need));
   }
   return {gap, rowGap};
 }

@@ -326,7 +326,7 @@ export function columnSpec(spec: unknown, columnPx: number): {spec: unknown; aut
 
 /** The warning when a column's figure did not fit its column's width and was drawn at the document's width and shrunk instead (ADR 0059). */
 export const columnFallbackWarning = (auto: number, why: string): string =>
-  `does not fit the column's ${auto}px (${why.split('\n')[0]?.slice(0, 160)}); drawn at ${SPEC_WIDTH.max}px and shrunk instead: give the column a larger width, fewer words, or a layout that fits, or write the figure's own width`;
+  `does not fit the column's ${auto}px (${why.split('\n')[0]?.split(', the width inside')[0]?.slice(0, 160)}); drawn at ${SPEC_WIDTH.max}px and shrunk instead: give the column a larger width, fewer words, or a layout that fits, or write the figure's own width`;
 
 /** The columns' shares as written: a number where one is given, null where it is left to choice ('auto' or left out). */
 export const writtenShares = (columns: readonly DeckColumn[]): (number | null)[] => columns.map(c => typeof c.width === 'number' ? c.width : null);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {describeApplied, fitFailure, fitLayout, fitOrThrow, fitWidth, isNoFit, planFit, widerThan, type FitAttempt, type FitResult} from '../lib/fit-width.ts';
+import {describeApplied, fitFailure, fitLayout, fitOrThrow, fitWidth, isNoFit, marginsOf, planFit, widenTo, widerThan, type FitAttempt, type FitResult} from '../lib/fit-width.ts';
 import {layeredAttempt} from '../lib/layered-route.ts';
 import type {FitApplied} from '../lib/types/diagrams.ts';
 
@@ -118,4 +118,12 @@ test('isNoFit / fitOrThrow: a layout passes through, a NoFit is told apart and t
   assert.equal(isNoFit(none), true);
   assert.equal(fitOrThrow(laid), laid);
   assert.throws(() => fitOrThrow(none), {message: 'causeTree(): the figure does not fit 500px.'});
+});
+
+test('marginsOf: the margins only when the band was given the whole width inside them; widenTo names the canvas on a canvas', () => {
+  assert.equal(marginsOf(840, {width: 880, margins: 40}), 40);
+  assert.equal(marginsOf(400, {width: 880, margins: 40}), undefined, 'a band in a column');
+  assert.equal(marginsOf(840), undefined);
+  assert.equal(widenTo(920), 'widen the figure (diagram({width: 920}))');
+  assert.equal(widenTo(920, {width: 880, margins: 40, canvas: true}), 'widen the canvas (canvas.width 920)');
 });
