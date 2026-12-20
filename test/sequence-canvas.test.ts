@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {box, checkDiagram, closeMeasurer, curve, diagram, pyramid, renderDiagram, screens, sequence, wf, wireframe} from '../lib/dsl.ts';
 import {canvasFindings} from '../lib/canvas-findings.ts';
+import {primTextSizes} from '../lib/emit-wireframe.ts';
 import {smallTextSources} from '../lib/fit.ts';
 import {canvasFontScale} from '../lib/tokens.ts';
 import type {LaidOutBand} from '../lib/types/index.ts';
@@ -67,3 +68,13 @@ for (const [name, part] of [
     assert.match(f.message, new RegExp(`最小の文字が ${smallest}px\\(.*${name}`));
   });
 }
+
+test('primTextSizes: the sizes of a wireframe\'s text, badge and pill prims, not of its shapes', () => {
+  const prims = [
+    {k: 'rect', x: 0, y: 0, w: 10, h: 10, r: 0, fill: null, stroke: null, sw: 1},
+    {k: 'text', s: 'a', x: 0, y: 0, size: 14, weight: 400, fill: 'text'},
+    {k: 'badge', cx: 0, cy: 0, r: 8, w: 8, shape: 'circle', label: '1', aria: '1', size: 12, fill: 'accent'},
+    {k: 'pill', x: 0, y: 0, w: 20, h: 10, label: 'b', size: 13, fill: 'bg', stroke: null, text: 'text'},
+  ] as never;
+  assert.deepEqual(primTextSizes({prims}), [14, 12, 13]);
+});
