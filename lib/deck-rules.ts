@@ -8,6 +8,10 @@ export const DECK_RULE_DOCS = {
   'deck-title-polite': 'スライドのタイトルが「です」「ます」で終わる。タイトルは常体で短く書く（表紙は除く）',
   'deck-title-label': 'スライドのタイトルが「課題：」のような短いラベルで始まる。ラベルを外し、言いたいことを文で書く',
   'deck-callout-repeats-title': '強調の行（callouts）がタイトルの言い換えになっている。意味合いか次の打ち手を書く',
+  'deck-same-form': '本文のスライドの 6 割以上が同じ見せ方（図の部品の並び）。別の論点が同じに見える。比べるための繰り返しなら accept で理由を書く',
+  'deck-title-count': 'タイトルが「3 つのポイント」のように中身の個数を先に示す。中身を数に合わせたくなるので、結論を書き、数は中身から決める',
+  'deck-title-count-mismatch': 'タイトルの個数（「3 つの施策」）と、図（steps・chevron・pyramid）の項目の数が違う',
+  'deck-chart-no-message': 'チャートのスライドに、言いたいこと（結論の文のタイトル、lead、callouts、文の段）が無い',
 } as const;
 export type DeckRuleId = keyof typeof DECK_RULE_DOCS;
 
@@ -30,15 +34,90 @@ const bare = (s: string) => s.replace(/[\s\p{P}\p{S}]/gu, '');
 const LABEL = /^([^:：]{1,10})[:：]/u;
 const POLITE = /(?:です|ます)[。．.！!]?$/u;
 
+/** What a figure shows, for the deck's checks (C5): its parts' names and, for a lone steps / chevron / pyramid, how many items. */
+export interface FigureDigest {kinds: string[]; items?: number}
+
+const ITEM_LISTS: Readonly<Record<string, string>> = {steps: 'items', chevron: 'steps', pyramid: 'layers'};
+
+/**
+ * The digest of a figure written as a JSON spec; undefined for a .ts figure (a path) or none.
+ * shortcut: read from the spec, not the drawn figure (C5's figureDigest(laidOut)), so a .ts figure is not judged by D2 / D3 / D7; read the bands' part names if decks of .ts figures need them.
+ */
+export function specDigest(figure: unknown): FigureDigest | undefined {
+  if (typeof figure !== 'object' || figure === null || Array.isArray(figure)) return undefined;
+  const parts = (figure as {parts?: unknown}).parts;
+  if (!Array.isArray(parts)) return undefined;
+  const kinds = parts.map(p => String((p as {type?: unknown} | null)?.type));
+  const only = parts.length === 1 ? parts[0] as Record<string, unknown> : undefined;
+  const list = only && ITEM_LISTS[kinds[0] as string];
+  const items = list && Array.isArray(only[list]) ? (only[list] as unknown[]).length : undefined;
+  return {kinds, ...(items === undefined ? {} : {items})};
+}
+
+/** D7: the chart parts. A slide showing one needs its message somewhere. Tables (harvey, compare, checkSheet, matrix) are not charts. */
+const CHARTS: ReadonlySet<string> = new Set(['bars', 'stackedBars', 'lines', 'combo', 'scatter', 'bubble', 'waterfall', 'tornado', 'histogram', 'boxplot', 'pareto', 'controlChart', 'mekko', 'treemap', 'sankey', 'radar', 'heatmap', 'forest', 'burndown', 'burnup', 'rangeBars', 'butterfly', 'strategyCanvas', 'funnel']);
+/** D7: nouns ending in い: a title ending in one is not an adjective's conclusion. */
+const I_NOUNS = ['違い', '扱い', '狙い', '伴い', '戦い', '願い', '思い', '問い', '誓い', '支払い', '手伝い', '見舞い', '付き合い', '間違い', 'ふるまい', '振る舞い', '迷い', '集い', '商い', '計らい', '装い', '住まい', '勢い', '色合い', '度合い', '話し合い', '取り扱い', '見合い', '気遣い', '使い'];
+/** D7: the end of a title that names the kind of figure: with one, a が before it modifies a noun ("当社が占めるシェアの推移"). */
+const FIGURE_NOUNS = /(?:推移|比較|内訳|構成|一覧|分布)$/u;
+/** D7 (b): the end of a noun-ending conclusion: a number, a comparison or a change, then optionally に or へ. */
+const NOUN_CONCLUSION = /(?:[0-9０-９][^\s]{0,3}|倍|割|[%％]|上回|下回|超|未満|上昇|低下|増加|減少|拡大|縮小|横ばい)[にへ]?$/u;
+const JAPANESE = /[\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Han}]/u;
+
+/** D7: whether a title states a conclusion. An English title is taken as one (no rule for English yet, ADR 0095 D7). */
+export function isConclusionTitle(title: string): boolean {
+  const t = title.trim().replace(/\s*[（(][^（）()]*[)）]$/u, '').replace(/[。．.！!]$/u, '');
+  if (!JAPANESE.test(t)) return true;
+  if (FIGURE_NOUNS.test(t)) return false;
+  // (a) a predicate: a verb (う段), a past (た・だ), or an adjective's い that does not end a noun
+  if (/[うくぐすつぬぶむるただ]$/u.test(t)) return true;
+  if (/い$/u.test(t) && !I_NOUNS.some(n => t.endsWith(n))) return true;
+  // (b) a topic (は / が), then a number, a comparison or a change at the end
+  return /[はが]/u.test(t) && NOUN_CONCLUSION.test(t);
+}
+
+// D3: a count put before what is counted. Made by the clean-room steps (ADR 0095「出どころとライセンス」); each noun's source is in the ADR.
+const COUNT_JA = /(?<![第0-9０-９.．])([2-9２-９]|[1１][0-9０-９]|[二三四五六七八九十])\s*(?:つ|個|点|項目|本)\s*の?\s*(?:ポイント|理由|課題|要因|施策|視点|観点|教訓|要素|秘訣|コツ|原則|柱|法則|メリット|鍵|カギ|学び|提言|論点)\s*(?:[:：｜|—]|$)/u;
+const COUNT_EN = /(?<![\d.,$])\b(two|three|four|five|six|seven|eight|nine|ten|[2-9]|1\d)\s+(?:(?:key|main|critical|core|essential|big|top|simple|important)\s+)?(?:takeaways|reasons|lessons|pillars|principles|tips|insights|factors|ways|secrets|keys|things|points|challenges|considerations|learnings)\b\s*(?:[:—|]|$|(?:for|to|behind|from|of)\b)/iu;
+const NUMBER_WORDS: Readonly<Record<string, number>> = {二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10};
+/** D3: the count a title puts first, or undefined. */
+export function titleCount(title: string): number | undefined {
+  const m = COUNT_JA.exec(title) ?? COUNT_EN.exec(title);
+  if (!m) return undefined;
+  const n = (m[1] as string).toLowerCase().replace(/[０-９]/gu, d => String(d.charCodeAt(0) - 0xff10));
+  return NUMBER_WORDS[n] ?? Number(n);
+}
+
+/** D2: the least body slides, and the share of them one form may take before the deck reads as the same slide over and over. */
+const SAME_FORM_MIN = 6, SAME_FORM_SHARE = 0.6;
+
 /**
  * What the deck as a whole says to fix (C5): about the slides' own text. `deck` is the deck as it is drawn (prepareDeck: a "here" or a
  * question slide's title filled in); `accept` (the deck's, over the project's) keeps a finding but lowers it to info with the reason (C1).
  */
 export function deckFindings(deck: DeckSpec, accept: Accept = {}): DeckFinding[] {
   const out: DeckFinding[] = [];
+  /** D2: each body slide's form (the parts of its figure, or of each column or cell in order), null for a slide not judged. */
+  const forms: (string | null)[] = [];
   deck.slides.forEach((s, i) => {
     const title = s.title?.trim();
+    const cells = (s as {cells?: {figure?: unknown; text?: string}[]}).cells;
+    const holders = s.columns ?? cells ?? (s.figure === undefined ? [] : [{figure: s.figure}]);
+    const digests = holders.map(h => h.figure === undefined ? null : specDigest(h.figure));
+    const judged = !isCover(s) && holders.some(h => h.figure !== undefined) && !digests.includes(undefined);
+    forms.push(judged ? digests.map(d => d ? d.kinds.join('+') : 'text').join(' | ') : null);
+    // D7: a chart says nothing unless the slide does
+    if (!isCover(s) && digests.some(d => d?.kinds.some(k => CHARTS.has(k))) && !s.lead && !s.callouts?.length
+      && !holders.some(h => (h as {text?: string}).text !== undefined) && !(title && isConclusionTitle(title))) {
+      out.push({rule: 'deck-chart-no-message', severity: 'warn', path: title ? `slides[${i}].title` : `slides[${i}]`, message: `チャートのスライドに言いたいことが無い${title ? `（タイトル「${title}」は結論の文でない）` : ''}。タイトルを結論の文にするか、lead か callouts に意味合いを書く`});
+    }
     if (!title || isCover(s)) return;
+    const count = titleCount(title);
+    if (count !== undefined) {
+      out.push({rule: 'deck-title-count', severity: 'info', path: `slides[${i}].title`, message: `タイトル「${title}」が中身の個数を先に示す。結論を書き、数は中身から決める`});
+      const items = digests.length === 1 ? digests[0]?.items : undefined;
+      if (items !== undefined && items !== count) out.push({rule: 'deck-title-count-mismatch', severity: 'warn', path: `slides[${i}].title`, message: `タイトルは ${count} つと言うが、図の項目は ${items} つ`});
+    }
     if (POLITE.test(title)) out.push({rule: 'deck-title-polite', severity: 'info', path: `slides[${i}].title`, message: `タイトル「${title}」が「です・ます」で終わる。常体で短く書く`});
     const label = LABEL.exec(title);
     if (label && !(/[0-9０-９]$/.test(label[1] as string) && /^[0-9０-９]/.test(title.slice(label[0].length)))) {
@@ -50,7 +129,16 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}): DeckFinding[]
       if (b === t || b.includes(t)) out.push({rule: 'deck-callout-repeats-title', severity: 'info', path: `slides[${i}].callouts[${k}].text`, message: `強調の行「${c.text}」がタイトルの言い換えになっている。意味合いか次の打ち手を書く`});
     });
   });
-  return out.map(f => accept[f.rule] ? {...f, severity: 'info', message: `${f.message}（許容: ${accept[f.rule]}）`, accepted: accept[f.rule]} : f);
+  // D2: a long deck where most body slides take one form
+  const body = forms.filter((f): f is string => f !== null);
+  const counts = new Map<string, number>();
+  for (const f of body) counts.set(f, (counts.get(f) ?? 0) + 1);
+  const [form, most] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  if (body.length >= SAME_FORM_MIN && most >= SAME_FORM_SHARE * body.length) {
+    const pages = forms.flatMap((f, i) => f === form ? [i + 1] : []);
+    out.push({rule: 'deck-same-form', severity: 'info', path: 'slides', message: `図のある本文のスライド ${body.length} 枚のうち ${most} 枚が同じ見せ方（${form}。${pages.length > 8 ? `${pages.slice(0, 8).join('・')} 枚目ほか` : `${pages.join('・')} 枚目`}）。別の論点は見せ方を変える。比べるための繰り返しなら accept で理由を書く`});
+  }
+    return out.map(f => accept[f.rule] ? {...f, severity: 'info', message: `${f.message}（許容: ${accept[f.rule]}）`, accepted: accept[f.rule]} : f);
 }
 
 /** The ids of `accept` that are not the deck's: the figures' own rules, or ids the figures will report as unknown (C6). */
