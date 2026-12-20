@@ -1,7 +1,7 @@
 import type {Glue} from './connector-geometry-xml.ts';
 // A state diagram or flowchart (the `states` band) as native shapes: each node a shape holding its own text (a rounded rectangle, or a
 // diamond, ellipse or pill whose text area is the whole box), each transition an arrow connector glued to the two nodes, a transition's
-// label a text box on a white chip, the start dot an ellipse. Moving a node drags its arrows along. A dimmed band, or one whose nodes
+// label a text box on a white chip (a ladder's: no chip), the start dot an ellipse. Moving a node drags its arrows along. A dimmed band, or one whose nodes
 // carry icons (not drawn as shapes yet), stays a picture.
 import {INK_MID, badgeTextKey} from '../badge.ts';
 import {PALETTE, colorOf, isSolidTone, toneStyle, type ToneEnv} from '../tokens.ts';
@@ -84,11 +84,13 @@ export function statesXml(b: LaidOutStates, ld: LaidOutDiagram, tones: ToneEnv, 
   });
   // a label: its white chip holds its text, one shape (ADR 0054)
   // (a word the measure says does not fit the chip stays a text box over it, as before, so it is never lost)
+  // a ladder's words sit beside their arrows: no chip fill, as the svg draws them
+  const chip = b.arrange === 'ladder' ? {} : {fill: PALETTE.bg};
   for (const l of b.labels) {
     if (l.approval) { out.push(approvalXml({...l.approval, x: l.x, y: l.y, w: l.w, h: l.h, size: l.size}, {ld, tones, fonts, next})); continue; } // ADR 0096 D4
     const line = {text: l.text, x: l.tx, y: l.ty, anchor: 'middle' as const, size: l.size, bold: false, color: PALETTE.text};
-    if (boxTextFits(l, [line])) out.push(geomShapeXml(next(), namedAs('label', l.text), l, prstGeomXml('rect'), {fill: PALETTE.bg}, boxTextXml(l, [line], fonts, {noWrap: true})));
-    else out.push(presetXml(next(), 'chip', 'rect', l, {fill: PALETTE.bg}), textLineXml(next(), namedAs('label', l.text), line, fonts));
+    if (boxTextFits(l, [line])) out.push(geomShapeXml(next(), namedAs('label', l.text), l, prstGeomXml('rect'), chip, boxTextXml(l, [line], fonts, {noWrap: true})));
+    else out.push(presetXml(next(), 'chip', 'rect', l, chip), textLineXml(next(), namedAs('label', l.text), line, fonts));
   }
   const glue = nodes.flatMap(({dslId, id, rect}) => dslId ? [{dslId, id, rect}] : []);
   return {xml: groupXml(next(), namedAs(b.flavor === 'flowchart' ? 'flowchart' : 'states', '', b.id), b, out.join('')), glue};
