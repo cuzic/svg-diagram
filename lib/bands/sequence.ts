@@ -12,11 +12,12 @@ import type {LaidOutSeqNote, LaidOutSequence, SequenceBand, SequenceOpts} from '
 const definition = {
   type: 'sequence',
   describe: data => ['structure', describeSequence(data)],
+  textSizes: laid => [laid.titleSize, laid.size],
   measure(data, {atoms, roles}) {
     for (const [text, size, weight, font] of sequenceTexts(data, roles)) atoms(text, size, weight, font);
   },
-  layout(data, {x, y, w, widthOf, roles, wrap}) {
-    const laid = layoutSequence(data, x, snapGrid(y), w, widthOf, roles, wrap);
+  layout(data, {x, y, w, widthOf, roles, wrap, geometryScale}) {
+    const laid = layoutSequence(data, x, snapGrid(y), w, widthOf, roles, wrap, geometryScale);
     return {laid, h: laid.h};
   },
   emit: (laid, {theme, tones, roles}) => renderSequence(laid, theme, tones, roles),
