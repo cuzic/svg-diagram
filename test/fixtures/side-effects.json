@@ -1,6 +1,6 @@
 {
   "annotate-diagram.ts": {"count": 116, "reason": "Runs the annotate CLI: writes a temporary diagram source, builds it, and copies the outputs."},
-  "build-diagram.ts": {"count": 322, "reason": "Runs the build CLI, writes diagrams, and lints the outputs."},
+  "build-diagram.ts": {"count": 323, "reason": "Runs the build CLI, writes diagrams, and lints the outputs."},
   "check-diagram.ts": {"count": 563, "reason": "Runs the check CLI and reports diagram and drift findings."},
   "contact-sheet.ts": {"count": 81, "reason": "Runs the contact CLI and writes contact sheets."},
   "deck-diagram.ts": {"count": 75, "reason": "Runs the deck CLI and writes the HTML deck."},
@@ -133,7 +133,7 @@
   "lib/wordart-vertical.ts": {"count": 6, "reason": "Builds the character sets for vertical text layout."},
   "lib/wordart.ts": {"count": 1, "reason": "Derives role names from the role table."},
   "lib/wrap.ts": {"count": 3, "reason": "Builds character sets for line breaking."},
-  "lint-svg.ts": {"count": 399, "reason": "Runs the lint CLI and reports or fixes SVG findings."},
+  "lint-svg.ts": {"count": 402, "reason": "Runs the lint CLI and reports or fixes SVG findings."},
   "manage-icons.ts": {"count": 229, "reason": "Runs the icons CLI and manages project icon data."},
   "markdown-diagram.ts": {"count": 68, "reason": "Runs the Markdown CLI and writes Markdown and diagram outputs."},
   "notes-diagram.ts": {"count": 26, "reason": "Runs the notes CLI and prints wireframe notes."},

@@ -578,6 +578,7 @@ test('build: a lint failure after writing leaves the NEW svg on disk, exits 1, a
   const r = spawnSync(process.execPath, [BUILD, 'src/flow.ts'], {cwd: p.root, encoding: 'utf8', env: {...process.env, NODE_OPTIONS: `--import ${stub}`}});
   assert.equal(r.status, 1);
   assert.match(r.stderr, /lint-svg\.ts --strict が通らない/);
+  assert.doesNotMatch(r.stderr, /advisory の指摘で失敗/, 'a lint error is not called an advisory failure');
   assert.match(p.read('svg/flow.svg'), /別の題/, 'the new SVG was written and stays');
   assert.doesNotMatch(r.stderr, /⚠ 前回/);
 });
