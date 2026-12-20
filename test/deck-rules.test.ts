@@ -204,7 +204,8 @@ test('D30: a spelling that differs across slides, words compared whole; within o
   assert.match(said([{title: 'ユーザーが増えた'}, {title: 'ユーザの声', callouts: [{text: '声を聞く'}]}])[0] ?? '', /「ユーザ」（2 枚目）、「ユーザー」（1 枚目）/);
   assert.deepEqual(said([{title: 'ユーザーが増えた'}, {title: 'ユーザーの声'}]), []);
   assert.deepEqual(said([{title: 'ユーザーとユーザ'}, {title: 'ユーザの声'}]), [], 'one slide holds both');
-  assert.equal(said([{title: 'x', figure: {version: 1, title: 'f', parts: [{type: 'pyramid', layers: ['サーバー', 'b']}]}}, {title: 'サーバの数'}]).length, 1, 'a figure\'s text counts');
+  assert.equal(said([{title: 'x', figure: {version: 1, title: 'f', parts: [{type: 'pyramid', layers: ['サーバー', 'b']}]}}, {title: 'サーバの数'}]).length, 1, 'a figure\'s text counts');});
+
 test('review round 1 of the D2/D3/D7 PR: a "here" map is not the title\'s count; D7 reads ず, 〜合い, nested brackets and a word that starts with は / が', () => {
   const deck = {sections: ['3つの課題', '打ち手', 'まとめ', '付録'].map((title, k) => ({id: `s${k}`, title, short: title})), slides: [{layout: 'here', section: 's0'}, {title: 'x', section: 's1'}]};
   const got = deckFindings(prepareDeck(deck as unknown as DeckSpec), {}, deck as unknown as DeckSpec).map(f => `${f.rule} ${f.path}`);
