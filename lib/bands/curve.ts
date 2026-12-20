@@ -10,8 +10,7 @@ const definition = {
   type: 'curve',
   internal: true,
   layout: layoutCurve,
-  // emit-curve.ts draws the axis labels at a fixed 14px
-  textSizes: laid => laid.yTopLabel || laid.yBottomLabel || laid.xLabel ? [14] : [],
+  textSizes: laid => laid.yTopLabel || laid.yBottomLabel || laid.xLabel ? [laid.labelSize] : [],
   measure(data, {atoms, roles}) {
     for (const label of [data.yTopLabel, data.yBottomLabel, data.xLabel]) if (label) atoms(label, roles.note, 400);
   },

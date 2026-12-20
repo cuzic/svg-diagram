@@ -18,9 +18,11 @@ import type {SwimlaneAutoBand, SwimlaneStepKind} from './types/sequence-table-sw
 
 import {must} from './must.ts';
 /** The size of an event's circle and of a gateway's diamond (also used by an event / gateway step on explicit columns, ADR 0089). */
-export const EVENT = 36, GATE = 44;
+const EVENT = 36, GATE = 44;
 const LABEL_COL = 120, PAD_Y = 22, COL_GAP = 52, TASK_MAX = 168, LABEL_MAX = 120, STUB = 16, CHIP_PAD = 5;
 const TASK_ICON = 20, ICON_H = TASK_ICON + 4; // an icon above a task's label: its size and the room it takes
+/** A task's icon and the room it takes, and the event / gateway marks: grown with the text on a canvas (`geometryScale`). */
+export const autoSizes = (g = 1) => ({icon: Math.round(TASK_ICON * g), iconH: Math.round(ICON_H * g), event: Math.round(EVENT * g), gate: Math.round(GATE * g)});
 export const lineH = (s: number): number => Math.round(s * 1.4);
 export const isEvent = (k: SwimlaneStepKind): boolean => k === 'start' || k === 'end';
 export const isGate = (k: SwimlaneStepKind): boolean => k === 'xor' || k === 'and' || k === 'or';
@@ -71,11 +73,11 @@ export function checkSwimlaneAutoInput(band: SwimlaneAutoBand): {laneIdx: Map<st
 /** The size of each node (the shape; an event / gateway label hangs below it, or beside it in a vertical flow: `extent` is for the horizontal layout). */
 export interface SwimlaneAutoMeasure {w: number; h: number; lines?: NodeLines; label: string[]; extent: number}
 export function measureSwimlaneAutoNodes(band: SwimlaneAutoBand, kindOf: ReadonlyMap<string, SwimlaneStepKind>, taskMax: number, widthOf: WidthOf, roles: Roles, env: WrapEnv): Map<string, SwimlaneAutoMeasure> {
-  const B = roles.body, meas = new Map<string, SwimlaneAutoMeasure>();
+  const B = roles.body, meas = new Map<string, SwimlaneAutoMeasure>(), z = autoSizes(env.geometryScale);
   for (const n of band.nodes) {
     const k = must(kindOf.get(n.id)); // kindOf has every node
-    if (k === 'task') { const m = measureNode(must(n.label), n.sub, taskMax, widthOf, roles, env.wrap, env.keepWords, {keepWordsCap: 168 - 28}); const h = m.h + (n.icon ? ICON_H : 0); meas.set(n.id, {w: m.w, h, lines: m, label: [], extent: h}); continue; }
-    const size = isEvent(k) ? EVENT : GATE;
+    if (k === 'task') { const m = measureNode(must(n.label), n.sub, taskMax, widthOf, roles, env.wrap, env.keepWords, {keepWordsCap: 168 - 28}); const h = m.h + (n.icon ? z.iconH : 0); meas.set(n.id, {w: m.w, h, lines: m, label: [], extent: h}); continue; }
+    const size = isEvent(k) ? z.event : z.gate;
     const label = n.label ? wrapText(n.label, {maxWidth: LABEL_MAX, atomWidth: a => widthOf(a, B, 400, 'sans'), mode: env.wrap}) : [];
     meas.set(n.id, {w: size, h: size, label, extent: size + (label.length ? 4 + label.length * lineH(B) : 0)});
   }
@@ -102,7 +104,7 @@ export function layoutSwimlaneAuto(band: SwimlaneAutoBand, x: number, y: number,
 function layoutSwimlaneAutoAt(band: SwimlaneAutoBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, metrics: SwimlaneAutoMetrics, final: true): LaidOutBpmn;
 function layoutSwimlaneAutoAt(band: SwimlaneAutoBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, metrics: SwimlaneAutoMetrics, final: boolean): LaidOutBpmn | null;
 function layoutSwimlaneAutoAt(band: SwimlaneAutoBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, metrics: SwimlaneAutoMetrics, final: boolean): LaidOutBpmn | null {
-  const who = callerOf(band);
+  const who = callerOf(band), z = autoSizes(env.geometryScale);
   const {taskMax: TASK_MAX, flowRoom} = metrics, COL_GAP = Math.round(metrics.colGap * (env.space ?? 1));
   const B = roles.body, S = roles.note;
   // the lane-name column never gets narrower than the longest word of a lane name: a word is not broken, so it would run out of the column
@@ -187,8 +189,8 @@ function layoutSwimlaneAutoAt(band: SwimlaneAutoBand, x: number, y: number, w: n
     const nb = {label: n.label ?? n.id, x: r.x, y: r.y, w: r.w, h: r.h};
     out.labelBoxes.push(nb);
     labelOfNode.add(nb);
-    const iconH = n.icon ? ICON_H : 0;
-    if (n.icon) out.icons.push({node: out.nodes.length - 1, name: n.icon, glyph: must(n.iconGlyph), x: r.x + (r.w - TASK_ICON) / 2, y: r.y + 8, size: TASK_ICON, ...(n.iconTone ? {tone: n.iconTone} : {})});
+    const iconH = n.icon ? z.iconH : 0;
+    if (n.icon) out.icons.push({node: out.nodes.length - 1, name: n.icon, glyph: must(n.iconGlyph), x: r.x + (r.w - z.icon) / 2, y: r.y + 8, size: z.icon, ...(n.iconTone ? {tone: n.iconTone} : {})});
     if (m.lines) out.texts.push(...nodeRuns({...r, y: r.y + iconH}, m.lines, roles).map(t => ({...t, anchor: 'middle' as const, part})));
     else if (!isGate(k)) m.label.forEach((ln, i) => { // an event's label hangs below it (a gateway's is placed after the flows are known)
       const tw = Math.ceil(textWidth(widthOf, ln, B, 400)), ty = r.y + r.h + 4 + i * lineH(B) + B;
@@ -297,9 +299,9 @@ function layoutSwimlaneAutoAt(band: SwimlaneAutoBand, x: number, y: number, w: n
   const chip = (own: number, text: string, cands: Pt[], approval?: ApprovalChip): void => {
     const {w: lw, h: lh} = flowSize(approval ? {approval} : {label: text});
     const box = (c: Pt) => ({x: c.x - lw / 2, y: c.y - lh / 2, w: lw, h: lh});
-    // how much a chip at this place is in the way (0 = clear): chips, boxes, names, other flows, the edge of the figure
+    // how much a chip at this place is in the way (0 = clear): chips, boxes, names, other flows, the edges of the figure (a side, the top or the bottom)
     const cost = (b: ReturnType<typeof box>): number => out.labels.filter(o => hit(b, o)).length + [...rect.values()].filter(r => hit(b, r)).length + out.labelBoxes.filter(o => hit(b, o) && !labelOfNode.has(o)).length
-      + out.edges.filter((e, k) => k !== own && e.points.slice(1).some((q, m) => hit(b, segBox(must(e.points[m]), q)))).length + (b.x >= x + LABEL_COL && b.x + b.w <= x + width ? 0 : 5);
+      + out.edges.filter((e, k) => k !== own && e.points.slice(1).some((q, m) => hit(b, segBox(must(e.points[m]), q)))).length + (b.x >= x + LABEL_COL && b.x + b.w <= x + width && b.y >= out.y && b.y + b.h <= out.y + out.h ? 0 : 5);
     // the listed places first; when all are taken (a chip wider than the gap between two shapes), further above / below and beside, then the least crowded one
     const wider = cands.flatMap(p => ([[0, -lh], [0, lh], [0, -2 * lh], [0, 2 * lh], [lw / 2 + 10, 0], [-(lw / 2 + 10), 0], [lw / 2 + 10, -lh], [-(lw / 2 + 10), lh]] as [number, number][]).map(([ox, oy]) => ({x: p.x + ox, y: p.y + oy})));
     const all = [...cands, ...wider];

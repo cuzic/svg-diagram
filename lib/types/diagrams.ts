@@ -97,7 +97,7 @@ export interface StateItem {
   final?: boolean;
   /** 'circle': a round node that holds a short text (an event of an arrow diagram). Default a rounded box. */
   shape?: 'box' | 'circle' | 'diamond' | 'pill';
-  /** An installed SVG icon (see `icon`), 24px, centred above the label. */
+  /** An installed SVG icon (see `icon`), 24px (on a canvas, scaled with the text), centred above the label. */
   icon?: IconName;
   /** Internal: the installed path of `icon`, resolved by stateDiagram(). */
   iconGlyph?: IconGlyph;
@@ -440,7 +440,7 @@ export interface BpmnNode {
   kind?: BpmnNodeKind;
   /** 'solid' / 'solid-danger' fill the node (white text). */
   tone?: EmphasisTone;
-  /** A task only: an installed SVG icon (see `icon`) above the label, 20px, in the node's text tone (or `iconTone`). The label carries the meaning, so the icon is `aria-hidden`. */
+  /** A task only: an installed SVG icon (see `icon`) above the label, 20px (on a canvas, scaled with the text), in the node's text tone (or `iconTone`). The label carries the meaning, so the icon is `aria-hidden`. */
   icon?: IconName;
   iconTone?: TextTone;
   /** Internal: the installed path of `icon`, resolved by bpmn(). */

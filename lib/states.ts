@@ -17,7 +17,7 @@ import {layoutLadder} from './ladder.ts';
 import {approvalSize} from './approval.ts';
 import type {ApprovalChip} from './approval.ts';
 export const STATE_ICON = 24;
-const ICON_H = STATE_ICON + 4; // an icon above the label: its size and a gap
+const ICON_ROOM = STATE_ICON + 4; // an icon above the label: its size and a gap
 const ARROW = 14, GAP = 28, DOT = 8, LOOP = 26, LOOP_W = 12, CHIP_PAD = 6, INIT = '\u0000init';
 
 export function statesTexts(band: StatesBand, roles: Roles): [string, number, number, FontFamily][] {
@@ -55,6 +55,8 @@ export function layoutStatesBand(band: StatesBand, x: number, y: number, w: numb
 
 function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, heightBudget?: number): LaidOutStates | NoFit {
   const S = roles.note, words = statesWords(band.flavor, band.arrange);
+  // a state's icon grows with the text on a canvas
+  const icon = Math.round(STATE_ICON * (env.geometryScale ?? 1)), ICON_H = Math.round(ICON_ROOM * (env.geometryScale ?? 1));
   const ids = new Set<string>();
   for (const s of band.states) {
     if (typeof s.id !== 'string' || !s.id || s.id === INIT) throw new Error(`${words.who}: every ${words.node} needs an id`);
@@ -143,7 +145,7 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
     // the text of a round node sits in its middle; an icon is above the text
     const iconH = s.icon ? ICON_H : 0, y0 = s.shape === 'circle' || s.shape === 'diamond' ? r.y + (r.h - textH - iconH) / 2 - 8 : r.y;
     out.texts.push(...nodeRuns({x: r.x, y: y0 + iconH, w: r.w}, nl, roles));
-    if (s.icon) out.icons.push({node: out.nodes.length - 1, name: s.icon, glyph: must(s.iconGlyph), x: r.x + (r.w - STATE_ICON) / 2, y: y0 + 8, size: STATE_ICON});
+    if (s.icon) out.icons.push({node: out.nodes.length - 1, name: s.icon, glyph: must(s.iconGlyph), x: r.x + (r.w - icon) / 2, y: y0 + 8, size: icon});
     out.labelBoxes.push({label: s.label, ...r});
   }
   if (band.initial) { const p = at(INIT); out.initial = {x: p.x + dx + DOT, y: p.y + dy + DOT, r: DOT}; }

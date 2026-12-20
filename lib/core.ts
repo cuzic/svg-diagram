@@ -28,7 +28,7 @@ import {must} from './must.ts';
 import {checked, visibleAt} from './reveal-visibility.ts';
 import type {RevealAnchor, RevealElements, RevealWarningCheck} from './reveal-warnings.ts';
 import {checkToday} from './today-auto.ts';
-import {canvasFontScale, checkMinText, checkTones, colorOf, PAD_FLOOR, rolesAt, SLIDE_CANVAS, THEMES, toneEnv} from './tokens.ts';
+import {checkMinText, geometryScaleOf, checkTones, colorOf, PAD_FLOOR, rolesAt, SLIDE_CANVAS, THEMES, toneEnv} from './tokens.ts';
 import type {BrandPaletteInput, PaletteMaker} from './brand-palette.ts';
 import type {Appearance, FontFamily, Measured, MeasureRequest, DiagramData, DiagramOpts, RevealOpts, SlideCanvas, Theme, WidthOf} from './types/core.ts';
 import type {Band, LaidOutBand, LaidOutDiagram} from './types/index.ts';
@@ -131,7 +131,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     checkMinText(canvas.minText, 'renderBands({canvas})');
     size('canvas height', canvas.height, 1);
   }
-  const geometryScale = canvas ? canvasFontScale(canvas.minText) : 1;
+  const geometryScale = geometryScaleOf(canvas);
   const requestedWidth = opts.width;
   const fitWidth = requestedWidth === 'fit';
   const width = size('width', fill && slide ? slide.contentWidth : fitWidth ? opts.diagramData?.width ?? 940 : requestedWidth ?? canvas?.width ?? 940, 1);
