@@ -80,7 +80,7 @@ CI で「SVG が最新か」だけ見るなら `svg-diagram check --drift diagra
 - **問い → 答え**（ADR 0099）: `{"layout": "question", "question": "どこまで書けば足りるか", "answer": "仕様の例が、全部機械で判定できるまで。"}` と書くと、問いを見出しの場所に、答えをその下に大きく太字・青で描き、講師メモの頭に「問い: …」を入れる。図・段・強調の枠・出典は、ふつうのスライドと同じに書ける。問いのスライドには `title`・`lead` を書かない（場所つきの誤り）。
 - **議題の項目と一覧の表**（ADR 0110）: デッキに項目の種類 `itemKinds`（`{"id": "discussion", "title": "協議事項", "prefix": "K"}`）と項目 `items`（`{"id": "route", "kind": "discussion", "title": "配送の時間帯の見直し", "owner": "物流チーム", "due": "1 月末"}`。`label` で番号を手で決められる）を一度だけ書き、スライドに `"item": "route"` を書くと、題の頭に番号を付ける（「K1 配送の時間帯の見直し」。題を書かなければ項目の `title`）。番号は種類ごとに、項目の最初のスライドの順で K1, K2, … と振るので、スライドを並べ替えると番号もついてくる。スライドに `"map": {"items": "discussion"}`（種類のリストも可）と書くと、図の代わりに一覧の表（番号・項目・区分・担当・期限・ページ）を描く。ページは項目の最初のスライドの番号（表紙も 1 枚と数える。.pptx のスライド番号と `serve` の `#n` と同じ）。デッキにない項目・種類、番号の重複、題に番号を書いたスライド、スライドにも表にも出ない項目は、場所つきの誤り。
 - **項目の状態**（ADR 0116）: 項目に `"status": {"label": "承認済", "tone": "new"}` と書くか、種類に `"statuses": [{"id": "ok", "label": "承認済", "tone": "new"}]` を書いて項目に `"status": "ok"` と書くと、一覧の表に「状態」の列を足し、表のセルの札（ADR 0114）で描く。`label` は 12 字まで、`tone` は箱のトーン（`c1`〜`c6` も可）。状態のある項目が表にないときは列を出さない。状態のない行は「—」。札の言葉は 2〜6 字ほどの短いものを勧める（長い札は列を広げ、それでも折り返す）。絵文字は書けない。種類にない状態の名前は場所つきの誤り。
-- **スライド間の参照とページ番号**（ADR 0111）: スライドに `"id": "data"`（英数字・`_`・`-`・`.`）を付け、デッキのどの文字（題・リード・強調の枠・段やセルの文字・出典・メモ・図の中の表のセルやラベル・節や項目の文字）にも `{ref:data}` と書くと、そのスライドのページ「p.12」に置き換わる（表紙も 1 枚と数える。並べ替えても合う）。形はデッキの `refFormat`（例 `"{page} ページ"`）で変えられる。ない `id`・閉じていない `{ref:`・`id` の重複は、書いた場所つきの誤り。長さなどの検証は、置き換えた後の文字で行う。参照か一覧の表（ADR 0110）のあるデッキでは、表紙を除く各スライドの右下の余白にページ番号を描く（.pptx ではスライド番号のフィールド）。`"pageNumbers": true / false` でどちらにも決められる。`.ts` の図の中は置き換えない。
+- **スライド間の参照とページ番号**（ADR 0111）: スライドに `"id": "data"`（英数字・`_`・`-`・`.`）を付け、デッキのどの文字（題・リード・強調の枠・段やセルの文字・出典・メモ・図の中の表のセルやラベル・節や項目の文字）にも `{ref:data}` と書くと、そのスライドのページ「p.12」に置き換わる（表紙も 1 枚と数える。並べ替えても合う）。形はデッキの `refFormat`（例 `"{page} ページ"`）で変えられる。ない `id`・閉じていない `{ref:`・`id` の重複は、書いた場所つきの誤り。長さなどの検証は、置き換えた後の文字で行う。参照か一覧の表（ADR 0110）のあるデッキでは、表紙を除く各スライドの右下の余白にページ番号を描く（.pptx ではスライド番号のフィールド）。`"pageNumbers": true / false` でどちらにも決められる。`.ts` の図の中は置き換えず、`check` が警告 `ref-in-figure` を出す。
 - **スライドの `callouts` は文字列でも書ける**（`pptx-deck` / `serve` / `site` も同じ）: `{"label": "足す一文：", "text": "本文"}` の代わりに `"足す一文：本文"` と書ける。callout には `label` があるので、文字列は最初の `": "`（半角のコロンと空白）か全角の `：` で `label`（コロンまで。半角は後ろの空白も。ラベルと本文はつないで描く）と `text` に分ける。次のときは分けず、全体が `text`: 区切りが無い、片側が空、`label` が 60 字を超える、空白の無い半角のコロン（`12:30`）、両側が数字の全角 `：`（`１２：３０`）。分けたくないときはオブジェクト `{"text": "…"}` で書く。分けたあとの上限（`label` 60 字・`text` 300 字・3 つまで）はオブジェクトと同じで、文字列の誤りは `callouts[j]` の場所で、文字列として読んだことを添えて言う（`pptx-deck` / `serve` / `site` / MCP とも）。MCP プラグインの `render_deck` の説明（「label と text」の書き方）は、プラグインがこの版に上げるときに合わせる。
 
 - **脚注 `source`**（`pptx-deck` / `serve` / `site` も同じ。ADR 0055 D1 の追記）: スライドの `source` は 800 字まで（以前は 300 字）。調査の種類・標本の大きさ・指標と向き・信頼区間・用語の定義のように長い脚注は、そのまま書ける。長い脚注は、今までと同じ小さい文字（13px）のまま下の端で折り返し、増えた行の分だけ図の置き場が縮む（箱の高さは行数で決まるので、PPTX の脚注の箱も伸びる）。図の文字が 9pt を下回るほど縮めば、いつもの「smallest text」の警告が出る。折り返しが 12 行を超えると、そのスライドの誤り（`slides[i].source: the source (N characters) wraps to M lines …`）になり、描かれない。脚注を短くするか、詳細をノートへ移す。
@@ -1095,7 +1095,7 @@ const r = await renderSpec(spec, {idPrefix: 'fig1-', inline: true});
 if (r.ok) page += r.svg; // 次の図は {idPrefix: 'fig2-', inline: true}
 ```
 
-`renderSpec`（`svg-diagram/render`・`svg-diagram/spec/selective/node`）、`renderSource`（`svg-diagram/render`）、`renderDiagram`（`svg-diagram`）、`renderInBrowser`（`svg-diagram/browser`）、Workers 向けの `renderSpecEdge`（`svg-diagram/spec/edge`。字の輪郭の `<use href>` の id も図ごとに分かれる。`spec/selective/edge` は、バンドルの予算のためまだ取らない）が同じ 2 つのオプションを取る（ブラウザ版の `svg-diagram/spec/selective` の `renderSpec` は取らない）。`idPrefix` は英数字・`_`・`-` だけで、`idPrefix: 'auto'` は CLI の `--id-prefix auto` と同じ内容ハッシュ（`sd<8 桁>`）。不正な名前は描く前に `{ok: false}` の issue（`renderSpec`）か例外（`renderDiagram`）で返る。既知の限界: `appearance: 'auto'` の暗い配色の規則は `svg[data-appearance="auto"]` で選ぶので、同じページの `auto` の図すべてに掛かる（同じ色でトーンの上書きが違う図どうしは、暗い側で互いの色を変えうる）。CLI は `svg-diagram build <source>... --id-prefix <p|auto> --inline`。PPTX の出力は変わらない。
+`renderSpec`（`svg-diagram/render`・`svg-diagram/spec/selective/node`）、`renderSource`（`svg-diagram/render`）、`renderDiagram`（`svg-diagram`）、`renderInBrowser`（`svg-diagram/browser`）、Workers 向けの `renderSpecEdge`（`svg-diagram/spec/edge`。字の輪郭の `<use href>` の id も図ごとに分かれる。`spec/selective/edge` は、まだ取らない）が同じ 2 つのオプションを取る（ブラウザ版の `svg-diagram/spec/selective` の `renderSpec` は取らない）。`idPrefix` は英数字・`_`・`-` だけで、`idPrefix: 'auto'` は CLI の `--id-prefix auto` と同じ内容ハッシュ（`sd<8 桁>`）。不正な名前は描く前に `{ok: false}` の issue（`renderSpec`）か例外（`renderDiagram`）で返る。既知の限界: `appearance: 'auto'` の暗い配色の規則は `svg[data-appearance="auto"]` で選ぶので、同じページの `auto` の図すべてに掛かる（同じ色でトーンの上書きが違う図どうしは、暗い側で互いの色を変えうる）。CLI は `svg-diagram build <source>... --id-prefix <p|auto> --inline`。PPTX の出力は変わらない。
 
 ### コンサル系のチャート（`waterfall` / `radar` / `heatmap` / `lines` / `stackedBars` / `mekko` / `treemap` / `sankey` / `tornado` / `bubble` / `butterfly` / `combo` / `harvey`）
 
@@ -1535,7 +1535,7 @@ box({title: `${icon.emoji('key')} 鍵の管理`})
 | 見た目 | 入れたセットのとおり（固定）。色は `iconTone`（text / accent / muted / danger）で、spotlight で薄くする箱は muted | 環境の絵文字フォント（Noto Color Emoji / Segoe UI Emoji）で変わる。色は色トークンの外 |
 | 数 | 同梱の 14 とプロジェクトが入れた分 | 18（`EMOJI_RE` の範囲内でフォントに実在するものだけ。U+FE0F が要る ⚠️ ⚙️ ☁️ ✅ は無い） |
 
-- **アイコンを付けられる場所**: `box({icon})`（箱の左端 32px、`iconAt: 'top'` で上）と `iconRow()` / `node()`、**swimlane の step**（`{lane, title, icon}`。box の項目はそのまま効く）、**table のセル**（`cell('鍵', {icon: 'key', iconTone?})`。文字の前に 18px。文字が無ければアイコンだけが中身で `role="img"`）、**stateDiagram の状態**（`{id, label, icon}`。ラベルの上に 24px、box も circle も）、**sankey のノード**（`{id, icon}`。ラベルの前に 1 行の高さで）、**bpmn のタスク**（`{id, lane, label, icon, iconTone?}`。ラベルの上に 20px、タスクがその分（24px）高くなる。イベント・ゲートウェイには付けられず throw。`fit: 'shrink'` はそのまま効く）、**sequence の参加者**（`{id, label, icon, iconTone?}`。ヘッダーのラベルの上に 20px。ヘッダーは全員同じ高さのまま、アイコンの無い参加者のラベルは余白の中央）。bpmn のタスクと sequence の参加者はラベルが必須なので、アイコンは常に装飾（`aria-hidden`）。入っていない名前はどこでも入れ方つきで throw する。
+- **アイコンを付けられる場所**: `box({icon})`（箱の左端 32px、`iconAt: 'top'` で上）と `iconRow()` / `node()`、**swimlane の step**（`{lane, title, icon}`。box の項目はそのまま効く）、**table のセル**（`cell('鍵', {icon: 'key', iconTone?})`。文字の前に 18px。文字が無ければアイコンだけが中身で `role="img"`）、**stateDiagram の状態**（`{id, label, icon}`。ラベルの上に 24px、box も circle も）、**sankey のノード**（`{id, icon}`。ラベルの前に 1 行の高さで）、**bpmn のタスク**（`{id, lane, label, icon, iconTone?}`。ラベルの上に 20px、タスクがその分（24px）高くなる。イベント・ゲートウェイには付けられず throw。`fit: 'shrink'` はそのまま効く）、**sequence の参加者**（`{id, label, icon, iconTone?}`。ヘッダーのラベルの上に 20px。`canvas` の図では文字と同じ倍率で大きくなる。ヘッダーは全員同じ高さのまま、アイコンの無い参加者のラベルは余白の中央）。bpmn のタスクと sequence の参加者はラベルが必須なので、アイコンは常に装飾（`aria-hidden`）。入っていない名前はどこでも入れ方つきで throw する。
 - **`step` と `icon` は併用できる**: 左からアイコン、丸番号、タイトルの順（`iconAt: 'top'` ならアイコンは上、番号はタイトルの左）。
 - `iconRow()` のラベルは、アイコン（32px）の高さの中央に揃う（箱の上寄せで下に余白が出ない）。
 - 絵記号は記憶には効くが、理解や検索には効きにくい。**核心の数枚だけ**に使い、全部の箱には付けない。
@@ -1674,7 +1674,7 @@ versus(
 
 | 検査 | 内容 |
 |---|---|
-| `slide-min-text`（warn） | `minText` より小さい文字がある。倍率で届かない、固定サイズの文字（`size` を直接指定したもの）で出る |
+| `slide-min-text`（warn） | `minText` より小さい文字がある。倍率で届かない、固定サイズの文字（`size` を直接指定したもの）で出る。文言の括弧に、その文字を持つ部品（`box「a」の 12px`、`connect のラベルの 14px` など。同じものは 1 度、5 つを超える分は「ほか N 件」）を挙げる |
 | `slide-canvas-overflow`（warn） | 内容の高さが `height`（720px）を超える。行・文字を減らすか、図を分ける |
 
 Node・Edge で単体の JSON spec を描くとき、canvas の原因ツリーが出力の高さ上限を超える場合は、上の帯から線の倍率を外して上限に収まる最初の配置を採る。倍率を外すと `cause-line-scale-dropped` が出る。
@@ -2020,7 +2020,7 @@ MIT
 
 帯のキーは英小文字で始め、英小文字・数字・ハイフンを使います。プラグインの `build()` はプレーンオブジェクトを返してください。`type`・`id`・`scope`・`reveal`・`until` はホストが使う名前です。`id`・`scope`・`reveal`・`until` は構築オプションで値を渡した場合だけ帯に設定されます。外部の帯を描画しようとすると、プラグイン名を含む `BandError` が発生します。配置と描画は U2〜U3 で追加します。
 
-`pnpm bundle-size` はブラウザ入口の esbuild バンドルを計測し、minify 後のバイト数と gzip サイズを表示します。minify 後のサイズが `bundle-budget.json` の上限を超えると失敗します。
+`pnpm bundle-size` はブラウザ入口の esbuild バンドルを計測し、minify 後のバイト数と gzip サイズを表示します。大きさの上限はありません（表示するだけで、失敗しません）。
 
 ### golden（`examples/out`）の検査と作り直し
 

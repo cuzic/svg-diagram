@@ -8,6 +8,7 @@ import type {LaidOutDots, DotsBand, DotsOpts, DotDatum} from '../types/people-do
 
 const definition = {
   type: 'dots',
+  textSizes: laid => laid.texts.map(t => t.size),
   measure(data, {atoms, roles}) {
     for (const [text, size, weight, font] of dotsTexts(data, roles)) atoms(text, size, weight, font);
   },
