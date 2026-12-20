@@ -1,7 +1,7 @@
 name: pptx-golden
 # Run by hand (Actions → pptx-golden → Run workflow, or `gh workflow run pptx-golden.yml --ref <branch> -f update=true`).
 # Every PR compares the manifest in test.yml's golden job; this workflow is for rewriting it.
-# The PowerPoint golden (examples/out/pptx-golden.json) holds for the golden jobs' fonts (pinned Noto Sans JP), so it is compared and rewritten here, not on a laptop.
+# The PowerPoint golden (examples/out/pptx-golden.json) holds for the golden jobs' fonts (pinned Noto Sans JP), so it is rewritten here, not on a laptop.
 # With update, the rewritten manifest is uploaded as the artifact "pptx-golden"; commit it yourself after reading which names changed.
 on:
   workflow_dispatch:
@@ -26,7 +26,8 @@ jobs:
       - name: Japanese fonts
         run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      # as in test.yml's golden job, which compares: the system packages and fonts, no browser (the widths come from the font files)
+      - run: pnpm exec playwright install-deps chromium
       # the text is measured with the pinned Noto Sans JP, as in test.yml's golden job (scripts/golden-docker/Dockerfile has the same fonts)
       - name: Noto Sans JP (pinned) in fontconfig
         run: sudo scripts/golden-docker/install-noto-sans-jp.sh
