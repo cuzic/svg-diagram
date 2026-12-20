@@ -220,3 +220,13 @@ test('D9 reads every string of a part but ids and enum values: a table\'s rows, 
   assert.deepEqual(rules({slides: [{title: '表', figure: fig}]} as DeckSpec).filter(r => r.startsWith('text-two')), ['text-two-sentences slides[0].figure.parts[0].rows[0][0]']);
   assert.deepEqual(specTexts({parts: [{type: 'flowchart', nodes: [{id: 'a', label: 'L', tone: 'accent'}], edges: [{from: 'a', to: 'a'}]}]}).map(t => t.text), ['L']);
 });
+
+test('deckReview (pptx/deck/edge): the findings and outline the drawn deck reports, without drawing it', async () => {
+  const {deckReview} = await import('../lib/pptx-deck-edge.ts');
+  const selective = await import('../lib/pptx-deck-selective-edge.ts');
+  const deck = {slides: [{layout: 'cover', title: '表紙'}, {title: '課題：受付が遅いです'}, {title: '打ち手', callouts: [{text: '打ち手'}]}]};
+  const got = deckReview(deck);
+  assert.deepEqual(got.outline, ['課題：受付が遅いです', '打ち手']);
+  assert.deepEqual(got.findings.map(f => f.rule).sort(), ['deck-callout-repeats-title', 'deck-title-label', 'deck-title-polite']);
+  assert.deepEqual(selective.deckReview(deck), got);
+});

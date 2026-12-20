@@ -45,6 +45,15 @@ const noneAt = (issues: SpecIssue[]): DeckEdgeResult => ({pptx: null, issues: ca
  * The deck as a .pptx. A bad deck, a figure that cannot be laid out or a slide with no room for its figure comes back as issues; a failure of
  * the engine throws TextEngineError, and one of `rasterize` throws as it is. Each figure's own checks are renderSpecEdge's: run that first.
  */
+/**
+ * ADR 0095 C5: the deck's own findings and its outline, without drawing it, for a caller that draws the figures itself (MCP's render_deck).
+ * The deck must be valid (validateDeck).
+ */
+export function deckReview(input: unknown): {findings: DeckFinding[]; outline: string[]} {
+  const written = withCalloutObjects(input) as DeckSpec, prepared = prepareDeck(written);
+  return {findings: deckFindings(prepared, written.accept, written), outline: deckOutline(prepared)};
+}
+
 export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEngine, opts: PptxEdgeOptions, services: {
   validate(input: unknown): SpecIssue[];
   /** `width`: a layout width past the spec's own 940 (a wide room, B6). */
