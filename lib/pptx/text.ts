@@ -1,6 +1,6 @@
 import {escapeXml} from '../xml-escape.ts';
 import {must} from '../must.ts';
-import {runColorOf, textColorOf} from '../tokens.ts';
+import {isColourTone, runColorOf, textColorOf} from '../tokens.ts';
 import type {ToneEnv} from '../tokens.ts';
 import {LINE_HEIGHT_EM} from '../layout-util.ts';
 import type {LaidOutDiagram} from '../types/index.ts';
@@ -26,7 +26,7 @@ export function paragraphsOf(runs: Run[], boxTone: string | undefined, day: Laid
     const base = hex(runColorOf(tones, r.tone, boxTone, day));
     const lines = r.lines.map((ln, k) => {
       const spans = r.lineSpans?.[k];
-      const body = spans ? spans.map(sp => runXml(sp.text, r.size, sp.bold === true || r.weight === 700, r.mono, sp.tone ? hex(textColorOf(tones, sp.tone, day)) : base, fonts)).join('') : runXml(ln, r.size, r.weight === 700, r.mono, base, fonts);
+      const body = spans ? spans.map(sp => runXml(sp.text, r.size, sp.bold === true || r.weight === 700, r.mono, sp.tone && !isColourTone(boxTone) ? hex(textColorOf(tones, sp.tone, day)) : base, fonts)).join('') : runXml(ln, r.size, r.weight === 700, r.mono, base, fonts);
       return (k ? `<a:br><a:rPr lang="ja-JP" sz="${Math.round(r.size * 75)}"/></a:br>` : '') + body;
     }).join('');
     // `indent` (room for a step badge / icon) narrows and shifts the whole run: every line of it (lib/emit-common.ts renderTextRuns)

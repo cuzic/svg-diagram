@@ -1,5 +1,6 @@
 import type {LoopBack} from './types/containers.ts';
 import type {EmblemShape} from './emblem-shapes.ts';
+import type {ColourTone} from './tokens.ts';
 import type {Anchor, Dimmed, EmphasisTone, FocusOpts, Rect, RevealOpts, ScopeOpts, TextTone} from './types/core.ts';
 
 /** `tone` 'solid' / 'solid-danger' fill the step (white text). */
@@ -57,11 +58,12 @@ export interface ValueChainBand extends Omit<ValueChainOpts, 'focus'> {type: 'va
 export type FlowShapeBand = ChevronBand | FunnelBand | CycleBand | VennBand | ConcentricBand | EmblemBand | ValueChainBand;
 
 /** A flow-shape text's colour: a text tone, or 'bg' (white) on a filled (solid) item. */
-export type FlowTextTone = TextTone | 'bg';
+/** A text colour: a TextTone, 'bg' (white on solid), or a c1..c6 tone: the text colour of that tone's fill, resolved with the diagram's tones at emit (ADR 0109). */
+export type FlowTextTone = TextTone | 'bg' | ColourTone;
 export interface FlowText extends Rect {text: string; tx: number; ty: number; size: number; weight: 400 | 700; anchor: 'start' | 'middle' | 'end'; tone: FlowTextTone; /** ADR 0054: the part it is grouped in (a concentric ring's key). */ part?: string}
 export type FlowPrimitive =
   | ({k: 'polygon'; points: [number, number][]; tone: EmphasisTone; strong?: boolean; /** the id of the item this is the frame of (ADR 0034: withNodeIds turns it into `dataNode`) */ node?: string; dataNode?: string; /** ADR 0054 */ part?: string} & Dimmed)
-  | ({k: 'circle'; cx: number; cy: number; r: number; tone: TextTone; opacity?: number; dash?: string; /** Drawn as a box of this tone (filled, outlined) instead of a tinted ring. */ fill?: EmphasisTone; node?: string; dataNode?: string; /** ADR 0054 */ part?: string} & Dimmed)
+  | ({k: 'circle'; cx: number; cy: number; r: number; tone: TextTone; opacity?: number; dash?: string; /** Drawn as a box of this tone (filled, outlined) instead of a tinted ring. */ fill?: EmphasisTone; /** The tinted ring in this tone's outline colour instead of `tone`'s (a cycle step in c1..c6). */ ring?: EmphasisTone; node?: string; dataNode?: string; /** ADR 0054 */ part?: string} & Dimmed)
   | ({k: 'rect'; x: number; y: number; w: number; h: number; tone: TextTone} & Dimmed)
   | ({k: 'path'; d: string; tone: TextTone; arrow?: boolean; thin?: boolean; /** Drawn as a box of this tone (filled, outlined) instead of a line; `box` is the extent of what is drawn. */ fill?: EmphasisTone; box?: Rect; node?: string; dataNode?: string; /** ADR 0054 */ part?: string} & Dimmed);
 export interface LaidOutFlowShape extends Rect, Dimmed {type: FlowShapeBand['type']; id?: string; reveal?: number; until?: number; primitives: FlowPrimitive[]; texts: FlowText[]; /** chevron: the 1-based steps (negative on a vertical chevron) whose words are wider than their arrow (rows 'auto' or no rows given; with `rows` / `perRow` it throws). */ wide?: number[]; anchors: Anchor[]; labelBoxes: (Rect & {label: string})[]; /** emblem: the bounding box of each shape that has an id (the checks' obstacle, which may be larger than its anchor). */ bounds?: Anchor[]; /** concentric with sectors (ADR 0065): the marks whose label could only be placed across a line */ crossings?: string[]; /** venn: sets whose title and items do not fit inside the part only that set covers */ misfits?: string[]}

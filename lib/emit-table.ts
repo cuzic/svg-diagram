@@ -1,12 +1,25 @@
-import {PALETTE} from './tokens.ts';
+import {PALETTE, runColorOf} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {Theme, Roles} from './types/core.ts';
-import type {LaidOutTable} from './types/sequence-table-swimlane.ts';
+import type {LaidOutTable, TableBadgeBox} from './types/sequence-table-swimlane.ts';
 import {TBL} from './layout-table.ts';
 import {lineH} from './seq-table-text.ts';
 import {iconSvg} from './icon-svg.ts';
-import {snap4, resolveTextColor, textLines, rrPath, resolveBoxStyle} from './emit-common.ts';
+import {emojiSpan, snap4, textLines, rrPath, resolveBoxStyle} from './emit-common.ts';
+import {pillSvg} from './badge.ts';
+import {tableBadgeColors, tableBadgeRect} from './table-badge.ts';
 import {must} from './must.ts';
+
+/** A table cell's badge (ADR 0114): its word in a rounded box of its tone (the pill primitive for one line; a rounded box when it wraps). */
+function tableBadgeSvg(b: TableBadgeBox, top: number, day: Theme, tones: ToneEnv): string {
+  // x and width on the 4px grid; y a whole pixel, the box centred on the ink of the row's text line (tableBadgeRect)
+  const c = tableBadgeColors(b.tone, day, tones), {x, y, w, h} = tableBadgeRect(b);
+  const stroke = {stroke: c.stroke, sw: 2, ...(c.dashed ? {dash: '6,4'} : {})};
+  // one line: the word centred on the box (pillSvg); wrapped lines sit as a cell's text does: the first baseline a text size below the cell's top
+  if (b.lines.length === 1) return pillSvg({x, y, w, h, fill: c.fill, ...stroke, cx: x + w / 2, text: c.text, size: b.size, labelHtml: emojiSpan(must(b.lines[0]))});
+  const st = c.stroke ? ` stroke="${c.stroke}" stroke-width="2"${c.dashed ? ' stroke-dasharray="6,4"' : ''}` : '';
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${c.fill}"${st}/>\n  ${textLines(b.lines, {x: x + w / 2, top, size: b.size, weight: 700, anchor: 'middle', fill: c.text})}`;
+}
 
 export function renderTable(band: LaidOutTable, day: Theme, tones: ToneEnv, roles: Roles): string {
   const parts: string[] = [];
@@ -43,11 +56,14 @@ export function renderTable(band: LaidOutTable, day: Theme, tones: ToneEnv, role
   }
   for (const row of band.rows) {
     for (const c of row.cells) {
+      // on a c1..c6 row the text is the row tone's text colour (a row-heading cell keeps its soft fill and the cell's own tone)
+      const onRow = band.rowHeader && !row.header && c === row.cells[0] ? undefined : row.tone;
       const withIcon = c.icon !== undefined, indent = withIcon ? TBL.iconSize + TBL.iconGap : 0;
       const left = c.x + 12 + indent, right = c.x + c.w - 12;
       const anchor = c.align === 'center' ? 'middle' : c.align === 'right' ? 'end' : 'start';
       const x = c.align === 'center' ? (left + right) / 2 : c.align === 'right' ? right : left;
-      if (c.lines.length) parts.push(textLines(c.lines, {x, top: c.top, size: roles.body, weight: c.bold ? 700 : 400, anchor, fill: resolveTextColor(tones, c.tone, day), mono: c.mono}));
+      if (c.badge) parts.push(tableBadgeSvg(c.badge, c.top, day, tones));
+      if (c.lines.length) parts.push(textLines(c.lines, {x, top: c.top, size: roles.body, weight: c.bold ? 700 : 400, anchor, fill: runColorOf(tones, c.tone, onRow, day), mono: c.mono}));
       if (c.icon) {
         // beside left-aligned text: at the cell's left edge; beside centred / right-aligned text: just before its first line; alone: where the text would stand
         const before = (tx: number) => tx - TBL.iconGap - TBL.iconSize;
@@ -55,7 +71,7 @@ export function renderTable(band: LaidOutTable, day: Theme, tones: ToneEnv, role
           : c.lines.length ? (c.align === 'center' ? before(x - (c.lineW ?? 0) / 2) : before(right - (c.lineW ?? 0)))
           : c.align === 'center' ? c.x + (c.w - TBL.iconSize) / 2 : right - TBL.iconSize;
         const iy = c.top + (lineH(roles.body) - TBL.iconSize) / 2;
-        parts.push(iconSvg({glyph: c.icon.glyph, name: c.icon.name, x: ix, y: iy, size: TBL.iconSize, color: resolveTextColor(tones, c.icon.tone ?? c.tone, day), labelled: c.lines.length > 0}));
+        parts.push(iconSvg({glyph: c.icon.glyph, name: c.icon.name, x: ix, y: iy, size: TBL.iconSize, color: runColorOf(tones, c.icon.tone ?? c.tone, onRow, day), labelled: c.lines.length > 0}));
       }
     }
   }

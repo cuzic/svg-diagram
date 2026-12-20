@@ -155,7 +155,7 @@ export function layoutStacked(s: StackedSpec, g: ChartGeom): LaidOutChartPart {
       if (!(v > 0)) return;
       const f0 = (s.mode === 'stacked' ? acc / must(scale).max : acc / top), f1 = (s.mode === 'stacked' ? (acc + v) / must(scale).max : (acc + v) / top);
       acc += v;
-      const y1 = yOf(f1), y0 = yOf(f0), full = y0 - y1, gp = Math.min(2, full * 0.3), h = full - gp, op = opOf(si), ink = inkOnShade(op);
+      const y1 = yOf(f1), y0 = yOf(f0), full = y0 - y1, gp = Math.min(2, full * 0.3), h = full - gp, op = opOf(si), ink = inkOnShade(op, g.shadeColors);
       if (h < 0.5) { omitted.push(`${nm} ${segText(s, v, k.total)}（${k.label}）`); return; } // thinner than half a pixel: nothing to draw
       const host = c.rect(r1(must(xs[ci])), r1(y1 + gp), r1(must(widths[ci])), r1(h), {fill: 'accent', op, solid: `"${nm}" in "${k.label}"`, of: k.id ?? `#${ci}`});
       const whole = `${nm} ${segText(s, v, k.total)}`, short = segText(s, v, k.total);

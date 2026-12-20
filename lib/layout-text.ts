@@ -4,7 +4,7 @@
 import {splitAtoms, textWidth} from './atoms.ts';
 import {wrapStyledAtoms} from './wrap.ts';
 import {assertSpans} from './rich.ts';
-import {isSolidTone, statFitMin} from './tokens.ts';
+import {ownsFillText, statFitMin} from './tokens.ts';
 import {BOX_INNER_GAP, ICON_INDENT, LINE_HEIGHT_EM, stepIndent, topIcon} from './layout-util.ts';
 import type {FontWeight, Roles, TextTone, WidthOf, WrapMode} from './types/core.ts';
 import type {Band} from './types/index.ts';
@@ -29,7 +29,7 @@ const captionRuns: TextRunsOf<BandOf<'caption'>> = (band, roles) =>
 
 const bannerRuns: TextRunsOf<BandOf<'banner'>> = (band, roles) => {
   const runs: TextRun[] = [withSpans({text: band.headline, size: roles[band.headlineRole ?? 'banner'], weight: 700, mono: false, tone: band.headlineTone}, band.spans?.headline)];
-  if (band.sub) runs.push(withSpans({text: band.sub, size: roles.note, weight: 400, mono: false, tone: band.subTone ?? (isSolidTone(band.tone) ? undefined : 'muted')}, band.spans?.sub));
+  if (band.sub) runs.push(withSpans({text: band.sub, size: roles.note, weight: 400, mono: false, tone: band.subTone ?? (ownsFillText(band.tone) ? undefined : 'muted')}, band.spans?.sub));
   return runs;
 };
 
@@ -43,7 +43,7 @@ const boxRuns: TextRunsOf<BandOf<'box'>> = (band, roles) => {
     const size = roles[line.role ?? 'body'], nowrap = band.statValue === line.text && runs.length === 0;
     runs.push(withSpans({text: line.text, size, weight: line.bold ? 700 : 400, mono: !!line.mono, tone: line.tone, nowrap, ...(nowrap ? {fit: {min: statFitMin(roles, size)}} : {}), ...iconIndent}, line.spans));
   }
-  if (band.note) runs.push(withSpans({text: band.note, size: roles.note, weight: 400, mono: false, tone: band.noteTone ?? (isSolidTone(band.tone) ? undefined : 'muted'), ...iconIndent}, band.spans?.note));
+  if (band.note) runs.push(withSpans({text: band.note, size: roles.note, weight: 400, mono: false, tone: band.noteTone ?? (ownsFillText(band.tone) ? undefined : 'muted'), ...iconIndent}, band.spans?.note));
   return runs;
 };
 

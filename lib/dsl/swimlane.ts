@@ -8,7 +8,9 @@ import type {AnchorsOf, Declares, FlowCheck, FlowIn, LaneCheck, StepCheck, StepI
 import {must} from '../must.ts';
 import {connectBand} from './defaults.ts';
 import {graphTones, litLink, resolveFocus} from '../focus.ts';
-import {assertBoxTone, assertFontSize, revealOf, scopeOpt, TREE_TONES, withAnchors} from './shared.ts';
+import {assertFontSize, assertFrameTone, revealOf, scopeOpt, TREE_TONES, withAnchors} from './shared.ts';
+import {resolveOwners} from '../owners.ts';
+import {APPROVAL_ROOM, approvalChip} from '../approval.ts';
 
 // Swimlane diagram: who does what, in what order, and where the hand-offs are.
 //   lanes: [{id, label, tone?, fixed?}]  (fixed: svg-diagram check never suggests moving this lane)  — horizontal bands, top to bottom (an actor, a team, a system)
@@ -57,7 +59,42 @@ const underOffset = (labelled: boolean, level: number): number => (labelled ? UN
 export function swimlane<
   const L extends SwimlaneLane[], const S extends SwimlaneStepIn[], const F extends FlowIn[] = [], const Id extends string = never, const O extends object = object,
 >(lanes: L & LaneCheck<L, O>, steps: S & StepCheck<L, S>, opts?: O & Omit<SwimlaneOpts, 'flows' | 'id'> & {id?: Id; flows?: F & FlowCheck<StepIds<S>, F>}): (SwimlaneBand & Declares<StepIds<S> | Id> | ConnectBand)[] & AnchorsOf<StepIds<S> | Id>;
-export function swimlane(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], optsIn: SwimlaneOpts = {}): (SwimlaneBand | ConnectBand)[] {
+export function swimlane(lanesIn: SwimlaneLane[], stepsOwned: SwimlaneStep[], optsOwned: SwimlaneOpts = {}): (SwimlaneBand | ConnectBand)[] {
+  // owners (ADR 0096 D4): a step's `by` becomes its tone (its own tone wins; focus colours every step itself, so owners colour none)
+  const {owners, ...optsIn} = optsOwned;
+  const owned = resolveOwners('swimlane()', owners, stepsOwned.map(s => optsIn.focus === undefined ? s : {...s, tone: 'plain'}), i => `step "${stepsOwned[i]?.id ?? stepsOwned[i]?.title}"`);
+  const stepsIn = stepsOwned.map((s, i): SwimlaneStep => {
+    if (s.by === undefined) return s;
+    const {by, ...rest} = s, tone = s.tone ?? owned.tones[i] as SwimlaneStep['tone'];
+    // a step coloured by its owner keeps `by`, so the legend lists the owner and not the tone
+    return {...rest, ...(tone === undefined ? {} : {tone}), ...(s.tone === undefined ? {by} : {})};
+  });
+  // a flow's approval chip (ADR 0096 D4), checked: with cols 'auto' it stays on the flow; with explicit columns the flow's connector carries
+  // it as a chip label (the chip's text after the icon's room, so the connector code places and checks it like any chip)
+  const chips = (optsIn.flows ?? []).map(f => {
+    if (f.approval === undefined) return undefined;
+    const what = `swimlane(): flow ${f.from} -> ${f.to}`;
+    if (f.label !== undefined) throw new Error(`${what} has a label and an approval: the chip says it (keep one)`);
+    if (f.chip !== undefined) throw new Error(`${what}: an approval is always a chip (leave chip out)`);
+    if (String(f.from).split(':')[0] === String(f.to).split(':')[0]) throw new Error(`${what}: an approval does not go on a flow back to the same step`);
+    return approvalChip(what, f.approval, owners, resolveIcon);
+  });
+  const flowsIn = optsIn.flows?.map((f, i) => {
+    const c = chips[i];
+    if (!c) return f;
+    const {approval: _a, ...rest} = f;
+    return optsIn.cols === 'auto' ? {...rest, approval: c} as unknown as SwimlaneFlow : {...rest, label: APPROVAL_ROOM + c.label, chip: true};
+  });
+  const bands = swimlaneOwnedOf(lanesIn, stepsIn, flowsIn === undefined ? optsIn : {...optsIn, flows: flowsIn});
+  // the connectors come in the order of the flows, one each
+  if (optsIn.cols !== 'auto') bands.filter((b): b is ConnectBand => !('lanes' in b)).forEach((c, i) => { if (chips[i]) Object.assign(c, {approval: chips[i]}); });
+  const band = bands.find((b): b is SwimlaneBand => 'lanes' in b); // the swimlane band (the rest are its flows)
+  // an owner only an approval chip takes its colour from is in the legend too
+  const used = (owners ?? []).filter(o => owned.used.includes(o) || (optsIn.flows ?? []).some(f => f.approval?.by === o.id && f.approval.tone === undefined));
+  if (band && used.length) band.owners = used;
+  return bands;
+}
+function swimlaneOwnedOf(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], optsIn: SwimlaneOpts): (SwimlaneBand | ConnectBand)[] {
   // `cols: 'auto'`: the columns follow the flow; the flows stay in the band (no connect bands) and focus runs on the nodes
   if (optsIn.cols === 'auto') return swimlaneAutoOf(lanesIn, stepsIn, optsIn);
   if (optsIn.cols !== undefined) throw new Error(`swimlane(): cols must be 'auto' (got ${JSON.stringify(optsIn.cols)})`);
@@ -77,7 +114,7 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
   for (const st of steps) if (isMark(st.kind)) checkMarkStep(st);
   if (opts.labelW !== undefined && opts.labelW !== 'fit' && !(typeof opts.labelW === 'number' && Number.isFinite(opts.labelW) && opts.labelW > 0)) throw new Error(`swimlane(): labelW must be a positive number or 'fit' (got ${JSON.stringify(opts.labelW)})`);
   const lanes = opts.laneOrder === undefined ? lanesIn : orderLanes(lanesIn, steps, opts);
-  for (const l of lanes) assertBoxTone(l.tone, `swimlane() lane "${l.id}"`);
+  for (const l of lanes) assertFrameTone(l.tone, `swimlane() lane "${l.id}"`, true);
   let boundaries: {after: string; label?: string}[] | undefined;
   if (opts.boundaries !== undefined) {
     if (!Array.isArray(opts.boundaries)) throw new Error('swimlane(): boundaries must be a list, e.g. [{after: \'cust\', label: \'相互作用線\'}]');
@@ -125,7 +162,7 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
     if (st.size !== undefined) assertFontSize(st.size);
     const step = {...st, ...rich, type: 'box' as const, col, span} as SwimlaneStepBand;
     assertSolidText(step, 'swimlane() step');
-    if (step.icon !== undefined) step.iconGlyph = resolveIcon(step.icon, 'swimlane() step icon');
+    if (step.icon !== undefined) step.iconGlyph ??= resolveIcon(step.icon, 'swimlane() step icon');
     if ((step.iconAt !== undefined || step.iconSize !== undefined) && step.icon === undefined) throw new Error('swimlane() step: iconAt / iconSize need an icon');
     return step;
   });
@@ -206,7 +243,7 @@ function swimlaneOf(lanesIn: SwimlaneLane[], steps: SwimlaneStep[], opts: Swimla
 }
 
 // ADR 0089: an event / gateway step on explicit columns. It takes these keys only (the rest of a box's fields are never drawn on a circle / diamond).
-const MARK_STEP_KEYS = ['id', 'lane', 'kind', 'title', 'col', 'row', 'tone', 'reveal', 'until'];
+const MARK_STEP_KEYS = ['id', 'lane', 'kind', 'title', 'col', 'row', 'tone', 'reveal', 'until', 'by'];
 const isMark = (k: SwimlaneStepKind | undefined): boolean => k !== undefined && k !== 'task';
 const isGate = (k: SwimlaneStepKind | undefined): boolean => k === 'xor' || k === 'and' || k === 'or';
 const AUTO_STEP_KINDS = ['task', 'start', 'end', 'xor', 'and', 'or'];
@@ -276,7 +313,7 @@ function routeMarks(specs: MarkSpec[], placed: SwimlaneStepBand[], laneIds: stri
 }
 
 /** `swimlane()` with `cols: 'auto'`: steps carry `kind` / `title` / `body`, the columns follow the flow, and the flows stay in the band. */
-const AUTO_STEP_KEYS = ['id', 'lane', 'kind', 'title', 'body', 'icon', 'iconTone', 'tone'];
+const AUTO_STEP_KEYS = ['id', 'lane', 'kind', 'title', 'body', 'icon', 'iconTone', 'tone', 'by'];
 function swimlaneAutoOf(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], opts: SwimlaneOpts): SwimlaneAutoBand[] {
   if (!Array.isArray(lanesIn) || lanesIn.length === 0) throw new Error('swimlane(lanes, steps) needs at least one lane');
   if (!Array.isArray(stepsIn) || stepsIn.length === 0) throw new Error('swimlane(lanes, steps) needs at least one step');
@@ -287,7 +324,7 @@ function swimlaneAutoOf(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], opts: 
   if (opts.fit !== undefined && opts.fit !== 'shrink') throw new Error(`swimlane(): fit must be 'shrink' (got ${String(opts.fit)})`);
   if (opts.dir === 'v' && opts.fit !== undefined) throw new Error("swimlane(): fit: 'shrink' is for the horizontal figure; a vertical one (dir: 'v') takes its column width from the lanes");
   const lanes = opts.laneOrder === undefined ? lanesIn : orderLanes(lanesIn, stepsIn, opts);
-  for (const l of lanes) assertBoxTone(l.tone, `swimlane() lane "${l.id}"`);
+  for (const l of lanes) assertFrameTone(l.tone, `swimlane() lane "${l.id}"`, true);
   const nodes: SwimlaneAutoNode[] = stepsIn.map(st => {
     const rec = st as unknown as Record<string, unknown>;
     const id = typeof rec['id'] === 'string' ? rec['id'] : '(missing id)';
@@ -295,7 +332,8 @@ function swimlaneAutoOf(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], opts: 
       if (rec[key] !== undefined) throw new Error(`swimlane(): step "${id}" has ${key}, which needs explicit columns; drop ${key} or drop cols: 'auto'${key === 'col' ? " (to set the columns yourself, drop cols: 'auto': kind works with explicit columns too, ADR 0089)" : ''}`);
     }
     for (const key of Object.keys(rec)) {
-      if (!AUTO_STEP_KEYS.includes(key)) throw new Error(`swimlane(): step "${id}" has ${key}; with cols: 'auto' a step takes ${AUTO_STEP_KEYS.join(', ')} only`);
+      // (iconGlyph: internal, the glyph a spec gives with its bundled icon, ADR 0096 D2)
+      if (!AUTO_STEP_KEYS.includes(key) && key !== 'iconGlyph') throw new Error(`swimlane(): step "${id}" has ${key}; with cols: 'auto' a step takes ${AUTO_STEP_KEYS.join(', ')} only`);
     }
     const kind = (rec['kind'] ?? 'task') as string;
     if (!AUTO_STEP_KINDS.includes(kind)) throw new Error(`swimlane(): step "${id}" has kind ${String(rec['kind'])} (use ${AUTO_STEP_KINDS.join(' | ')})`);
@@ -310,7 +348,8 @@ function swimlaneAutoOf(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], opts: 
       ...(typeof rec['title'] === 'string' ? {label: rec['title']} : {}),
       ...(typeof rec['body'] === 'string' ? {sub: rec['body']} : {}),
       ...(typeof rec['tone'] === 'string' ? {tone: rec['tone'] as EmphasisTone} : {}),
-      ...(st.icon === undefined ? {} : {icon: st.icon, iconGlyph: resolveIcon(st.icon, `swimlane() step "${id}" icon`)}),
+      ...(typeof rec['by'] === 'string' ? {by: rec['by']} : {}),
+      ...(st.icon === undefined ? {} : {icon: st.icon, iconGlyph: st.iconGlyph ?? resolveIcon(st.icon, `swimlane() step "${id}" icon`)}),
       ...(st.iconTone === undefined ? {} : {iconTone: st.iconTone}),
     };
   });
@@ -324,7 +363,7 @@ function swimlaneAutoOf(lanesIn: SwimlaneLane[], stepsIn: SwimlaneStep[], opts: 
       if (typeof end === 'string' && end.includes(':')) throw new Error(`swimlane(): flow ${String(rec['from'])} -> ${String(rec['to'])}: 'id:side@t' needs explicit columns; name plain step ids`);
     }
     if (rec['line'] !== undefined && rec['line'] !== 'solid' && rec['line'] !== 'dashed') throw new Error(`swimlane(): flow ${String(rec['from'])} -> ${String(rec['to'])} has line ${String(rec['line'])} (use solid | dashed)`);
-    return {from: f.from, to: f.to, ...(f.label === undefined ? {} : {label: f.label}), ...(f.line === undefined ? {} : {line: f.line as 'solid' | 'dashed'})};
+    return {from: f.from, to: f.to, ...(f.label === undefined ? {} : {label: f.label}), ...(f.line === undefined ? {} : {line: f.line as 'solid' | 'dashed'}), ...(rec['approval'] === undefined ? {} : {approval: rec['approval'] as SwimlaneAutoFlow['approval']})};
   });
   const focused = opts.focus === undefined ? undefined : resolveFocus(opts.focus, nodes.map(n => n.id), 'swimlane()');
   const toned = focused === undefined ? nodes : (() => {

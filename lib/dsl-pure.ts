@@ -23,6 +23,7 @@ import {canvas as canvasPart} from './compose/canvas.ts';
 import {iconRow as iconRowPart} from './compose/icon-row.ts';
 import {steps as stepsPart} from './steps.ts';
 import {hero as heroPart} from './compose/hero.ts';
+import {discussionMap as discussionMapPart} from './compose/discussion-map.ts';
 
 export {diagram} from './dsl/diagram.ts';
 
@@ -179,6 +180,8 @@ export {versus} from './compose/versus.ts';
 export const steps = located(stepsPart);
 
 export const hero = located(heroPart);
+
+export const discussionMap = located(discussionMapPart);
 
 export {styled} from './dsl/styled.ts';
 export {rewrite, isType, within, when} from './dsl/rewrite.ts';

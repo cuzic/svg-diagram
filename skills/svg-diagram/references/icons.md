@@ -2,7 +2,12 @@
 （svg-diagram の入口は `../SKILL.md`）
 
 
-`box({icon})` / `iconRow()` のアイコンは本体に入っていない。**プロジェクトごとに入れる**（`svg-diagram.icons.json`）。「鍵のアイコンが欲しい」と言われたら、次の順で進める。
+**まず同梱の 14 個を見る**（入れずに使える。svg-diagram が描いた線画）: `person`（人）`robot`（AI・自動処理）`monitor`（画面・端末）`browser`（Web 画面）`mail` `calendar` `folder` `file` `clock` `note`（メモ・依頼）`pin`（場所）`key` `gate`（承認・関門）`dial`（計器・指標）。
+
+- JSON spec（MCP の `render_diagram` / `render_deck`）では、**この 14 個だけ**が使える。`steps` の項目、`flowchart` の処理ノード、`swimlane` のタスク、`sequence` の参加者、`board` の箱に `"icon": "robot"`。ほかの名前はエラーになるので、近い意味のものを選ぶ（無ければアイコンなしにする）。
+- TypeScript の DSL でも、入れていなければ同梱のものが出る。プロジェクトに同じ名前を入れていれば、そちらが勝つ。
+
+同梱に無い絵記号は、**プロジェクトごとに入れる**（`svg-diagram.icons.json`）。「橋のアイコンが欲しい」と言われたら、次の順で進める。
 
 1. **英語に直す**: Iconify の検索は英語。「鍵」→ `key`、「橋」→ `bridge`、「人」→ `person`、「承認」→ `approval`, `check-circle` など、似た語を 2〜3 個。
 2. **候補を出す**: `svg-diagram icons find key bridge --png sheet.png`。ライセンスが許すセットだけが並び、**主セット**（最初に入れたセット）が先頭に出る。`--style fill|line` で塗り／線画を絞れる。

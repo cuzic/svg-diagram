@@ -56,6 +56,31 @@
           "minLength": 1,
           "description": "埋め込んだ画像が大きい（300 KB 超）。ファイルがそのまま SVG に入り、段階表示の各ファイルにも入る。縮小・圧縮してから使う（許容する理由を書く）"
         },
+        "image-text-small": {
+          "type": "string",
+          "minLength": 1,
+          "description": "画像の縮小率が大きく、画面の文字が読めないほど小さくなる（image({textPx}) で元の文字の高さ、または image({minScale}) で縮小率の下限を書いたときだけ見る）。crop で切り抜く、幅を広げる、zooms で拡大する（許容する理由を書く）"
+        },
+        "image-note-covers": {
+          "type": "string",
+          "minLength": 1,
+          "description": "印の説明（marks[].note）や拡大（zooms）が、写真の中に空いた場所を見つけられず、ほかの枠などに重なった。side / at で置き場所を決める、文を短くする、notes: \"right\" で写真の横に並べる（許容する理由を書く）"
+        },
+        "image-redact-embedded": {
+          "type": "string",
+          "minLength": 1,
+          "description": "redact は写真の上を覆うだけで、元の画素は SVG に埋め込まれたまま残る。名前などを本当に消すには、元の画像ファイルを加工してから使う（許容する理由を書く）"
+        },
+        "image-note-covers-content": {
+          "type": "string",
+          "minLength": 1,
+          "description": "印の説明（marks[].note）か番号の板が、写真の中の字や線（画素から読む）を隠している。side / at / badge で置き場所を決める、avoid で避ける、notes: \"right\" で写真の横に並べる（許容する理由を書く）"
+        },
+        "image-mark-clamped": {
+          "type": "string",
+          "minLength": 1,
+          "description": "image({clamp: true}) で、写真の外にはみ出した枠（marks / redact）を写真の内側に切り詰めた（許容する理由を書く）"
+        },
         "cjk-line-long": {
           "type": "string",
           "minLength": 1,
@@ -376,6 +401,11 @@
           "minLength": 1,
           "description": "マンガの穴の文字が 14px でも収まらず、穴の矩形で切れる。穴の値や飛ばしの文言を短くする（許容する理由を書く）"
         },
+        "comic-cast-similar": {
+          "type": "string",
+          "minLength": 1,
+          "description": "マンガ・チャットの cast の 2 人の内蔵の顔が全項目で同じ。どちらかの hair・glasses・top を変える（許容する理由を書く）"
+        },
         "fta-single-point": {
           "type": "string",
           "minLength": 1,
@@ -466,10 +496,20 @@
           "minLength": 1,
           "description": "stat() の数字に出典(source)が無い。diagram({evidenceCheck: \"info\" | \"strict\"}) を書いた図だけで検査する(strict で warn)。stat({source, confidence}) で足す（許容する理由を書く）"
         },
+        "stat-tone-unused": {
+          "type": "string",
+          "minLength": 1,
+          "description": "stat() の tone に、stat では色を変えない値(new・changed など、または打ち間違い)が書かれている。色分けなら c1〜c6(ADR 0109)（許容する理由を書く）"
+        },
         "stat-fit-shrunk": {
           "type": "string",
           "minLength": 1,
           "description": "stat() の値が箱の幅に収まらないので、自動で小さい文字にした(隣の stat と大きさがそろわない。箱を広げるか、値を短くするとそろう)（許容する理由を書く）"
+        },
+        "steps-icon-dropped": {
+          "type": "string",
+          "minLength": 1,
+          "description": "steps の箱が、アイコンを題の上に置いても入らないほど狭く(中の幅が 32px 未満)、アイコンを外して描いた(ADR 0112。項目を減らすか図を広げる)（許容する理由を書く）"
         },
         "text-narrow-wrap": {
           "type": "string",
@@ -480,6 +520,11 @@
           "type": "string",
           "minLength": 1,
           "description": "スライド用キャンバス(16:9)の高さに収まらない（許容する理由を書く）"
+        },
+        "deck-fill-width": {
+          "type": "string",
+          "minLength": 1,
+          "description": "デッキの fill のスライドで、幅を書いた図がマスを埋めていない。幅を外すと大きく描ける(ADR 0106 D5。描く幅は変えない)（許容する理由を書く）"
         },
         "aspect-tall": {
           "type": "string",
@@ -1380,6 +1425,324 @@
             }
           },
           "additionalProperties": false
+        },
+        "c1": {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "stroke": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "ink": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "dark": {
+              "type": "object",
+              "properties": {
+                "fill": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "stroke": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "text": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "ink": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                }
+              },
+              "additionalProperties": false,
+              "description": "What each colour becomes with appearance \"dark\"."
+            }
+          },
+          "additionalProperties": false
+        },
+        "c2": {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "stroke": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "ink": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "dark": {
+              "type": "object",
+              "properties": {
+                "fill": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "stroke": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "text": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "ink": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                }
+              },
+              "additionalProperties": false,
+              "description": "What each colour becomes with appearance \"dark\"."
+            }
+          },
+          "additionalProperties": false
+        },
+        "c3": {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "stroke": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "ink": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "dark": {
+              "type": "object",
+              "properties": {
+                "fill": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "stroke": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "text": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "ink": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                }
+              },
+              "additionalProperties": false,
+              "description": "What each colour becomes with appearance \"dark\"."
+            }
+          },
+          "additionalProperties": false
+        },
+        "c4": {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "stroke": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "ink": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "dark": {
+              "type": "object",
+              "properties": {
+                "fill": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "stroke": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "text": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "ink": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                }
+              },
+              "additionalProperties": false,
+              "description": "What each colour becomes with appearance \"dark\"."
+            }
+          },
+          "additionalProperties": false
+        },
+        "c5": {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "stroke": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "ink": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "dark": {
+              "type": "object",
+              "properties": {
+                "fill": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "stroke": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "text": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "ink": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                }
+              },
+              "additionalProperties": false,
+              "description": "What each colour becomes with appearance \"dark\"."
+            }
+          },
+          "additionalProperties": false
+        },
+        "c6": {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "stroke": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "ink": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "A #rrggbb colour."
+            },
+            "dark": {
+              "type": "object",
+              "properties": {
+                "fill": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "stroke": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "text": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                },
+                "ink": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "A #rrggbb colour."
+                }
+              },
+              "additionalProperties": false,
+              "description": "What each colour becomes with appearance \"dark\"."
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false,
@@ -1433,7 +1796,13 @@
               "changed",
               "removed",
               "muted",
-              "danger"
+              "danger",
+              "c1",
+              "c2",
+              "c3",
+              "c4",
+              "c5",
+              "c6"
             ],
             "description": "The frame tone (default muted)."
           },

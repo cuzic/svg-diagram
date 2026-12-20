@@ -2,7 +2,7 @@
 import {
   bars, bowtie, box, bpmn, canvas, comic, caption, causeTree, concentric, connect, diagram, em,
   faultTree, flowchart, funnel, isIsNot, isIsNotTests, legend, quadrant, raci, row, stat,
-  stateMatrix, swimlane, table, wf, whyWhyTree, wireframe,
+  stateMatrix, steps, swimlane, table, wf, whyWhyTree, wireframe,
 } from '../../lib/dsl-pure.ts';
 import {decisionLadder, forest, image, node} from '../../lib/dsl.ts';
 import {canvasFindings} from '../../lib/canvas-findings.ts';
@@ -13,7 +13,8 @@ import {stateMatrixFindings} from '../../lib/state-matrix-rules.ts';
 import {tocFindings} from '../../lib/toc-rules.ts';
 import {connectorFindings} from '../../lib/verify-connect-crossings.ts';
 import {densityRestorationFindings} from '../../lib/verify-density.ts';
-import {imageSizeFindings} from '../../lib/verify-image.ts';
+import {imageLayoutFindings, imageSizeFindings} from '../../lib/verify-image.ts';
+import type {LaidOutImage} from '../../lib/types/image.ts';
 import {edgeBendFindings} from '../../lib/verify-edge-bends.ts';
 import type {Finding} from '../../lib/types/verdicts.ts';
 import type {BandInput, ConnectBand, DiagramOpts, LaidOutBand, LaidOutConnect, LaidOutDiagram, LintTarget, Point, RuleId} from '../../lib/types/index.ts';
@@ -37,6 +38,7 @@ export function ruleLocationFixtures(): Case[] {
     cases.push({rules, input: figure(parts, opts)});
   };
 
+  add(['steps-icon-dropped'], [steps(['受付', '確認', '判断', '実行', '報告', '保管'].map(title => ({title, icon: 'note'})), {iconPosition: 'top'})], {width: 300});
   add(['text-narrow-wrap'], [row([node({icon: 'vm', label: '入口', sub: '確認の手順を順に示す補足の文章'}), node({icon: 'vm', label: '本体', sub: '確認の手順'})], {cols: [1, 15]})], {width: 320});
 
   // An undeclared cycle is rejected by layout. Exercise the authored TOC check directly.
@@ -81,6 +83,9 @@ export function ruleLocationFixtures(): Case[] {
       {id: 'd1', who: 'me', kind: 'say', tpl: 'Internationalization-supportあ'},
       {id: 'd2', who: 'me', kind: 'say', tpl: '{a}なの？ご確認ください', slots: {a: {max: 8, prompt: '何か'}}}]},
     {id: 'p2', stage: [], dialogue: []}]}, {aspect: '1:1'})], {width: 480});
+  add(['comic-cast-similar'], [comic({version: 1, title: '図', layout: '1x2', cast: {me: {name: '私', preset: 'robot'}, you: {name: 'あなた', preset: 'robot'}}, panels: [
+    {id: 'p1', stage: [{who: 'me', at: 'left', expression: 'neutral'}, {who: 'you', at: 'right', expression: 'smile'}], dialogue: []},
+    {id: 'p2', stage: [], dialogue: []}]})], {width: 480});
   add(['bowtie-barrier-missing'], [bowtie({top: '頂上', threats: [{label: '脅威'}], consequences: [{label: '結果'}]})]);
   add(['term-variant', 'term-avoid', 'table-sum-mismatch', 'table-share-not-100', 'rowheader-tone-collides', 'semantic-table-warning'], [
     box({title: 'ユーザと担当者'}), box({title: 'ユーザー'}),
@@ -89,8 +94,8 @@ export function ruleLocationFixtures(): Case[] {
     raci(['設計'], ['担当', '責任者', '監査'], [['R', 'A', '']]),
   ], {terms: {'責任者': ['担当者']}});
   add(['canvas-region-empty'], [canvas('swot', {strengths: ['a'], weaknesses: ['b']}, {requireAll: true})]);
-  add(['cjk-line-long', 'box-size-ignored', 'stat-no-source', 'draft-status', 'doc-width'], [
-    caption('見出し'.repeat(16), {role: 'title'}), row([box({title: 'A', size: 24}), box({title: 'B'})]), stat(10, '件'),
+  add(['cjk-line-long', 'box-size-ignored', 'stat-no-source', 'stat-tone-unused', 'draft-status', 'doc-width'], [
+    caption('見出し'.repeat(16), {role: 'title'}), row([box({title: 'A', size: 24}), box({title: 'B'}), stat(10, '件', {tone: 'new' as never})]), stat(10, '件'),
   ], {status: 'draft', width: 1000, evidenceCheck: 'info'});
   add(['legend-incomplete'], [
     box({title: '新規', tone: 'new'}), legend([{tone: 'danger', label: '注意'}]),
@@ -193,6 +198,13 @@ export function ruleLocationFixtures(): Case[] {
   const picture = image(new URL('../../examples/assets/kitchen.png', import.meta.url), {alt: '写真'});
   const largePicture = {...picture, bytes: 400 * 1024};
   cases.push({rules: ['image-large'], input: figure([largePicture]), findings: () => imageSizeFindings(largePicture)});
+  const redacted = {...picture, redact: [{rect: [0, 0, 0.5, 0.5] as const}]};
+  cases.push({rules: ['image-redact-embedded'], input: figure([redacted]), findings: () => imageSizeFindings(redacted)});
+  const placed = {...picture, x: 0, y: 0, w: 100, h: 60, marks: [], plates: [], zooms: [], redact: [], clicks: [], anchors: [], scale: 0.4, textPx: 14,
+    notes: [{x: 0, y: 0, w: 40, h: 20, lines: ['説明'], size: 14, tone: 'solid', ink: 'accent', line: [0, 0, 1, 1], mark: 0, clash: 'mark 2'}]} as unknown as LaidOutImage;
+  cases.push({rules: ['image-text-small', 'image-note-covers'], input: figure([picture]), findings: () => imageLayoutFindings(placed)});
+  const covering = {...placed, textPx: undefined, notes: [], badgesCover: ['1'], clamped: ['mark 1 rect']} as unknown as LaidOutImage;
+  cases.push({rules: ['image-note-covers-content', 'image-mark-clamped'], input: figure([picture]), findings: () => imageLayoutFindings(covering)});
 
   return cases;
 }

@@ -11,10 +11,9 @@
 import {partCatalog, specSchema, type JsonSchema} from './spec.ts';
 import {deckSchema} from './deck-spec.ts';
 import {DEFAULT_LEGEND_LABELS, RULE_DOCS} from './rules.ts';
-import {MIN_FONT_SIZE, MIN_TEXT_ABSOLUTE, TONES} from './tokens.ts';
+import {GROUP_TONES, MIN_FONT_SIZE, MIN_TEXT_ABSOLUTE, TONES} from './tokens.ts';
 import {RESERVED_SLUGS, SLUG} from './site.ts';
 import type {FontFamily, TextTone} from './types/core.ts';
-import type {BoxTone} from './types/text-bands.ts';
 import type {Config} from './types/project.ts';
 
 /** A JSON Schema as written to a file: the subset lib/spec-kit.ts checks with, and the few keywords only the files use. */
@@ -88,11 +87,13 @@ function deckFile(): SchemaNode {
   const columns = slideProps['columns'] as JsonSchema;
   const column = columns.items as JsonSchema;
   const columnProps = column.properties as Record<string, JsonSchema>;
+  const cells = slideProps['cells'] as JsonSchema, cell = cells.items as JsonSchema, cellProps = cell.properties as Record<string, JsonSchema>;
   const figure = (description: string | undefined): SchemaNode => ({anyOf: [FIGURE_PATH, {$ref: '#/definitions/figure'}], ...(description ? {description} : {})});
-  // notes and a column's text may hold line breaks (lib/deck-spec.ts takes them out before checking): not one-line texts
+  // notes and a column's (or a cell's, ADR 0096 D1) text may hold line breaks (lib/deck-spec.ts takes them out before checking): not one-line texts
   const deck = oneLine(deckSchema) as {properties: {slides: {items: {properties: Record<string, {items: {properties: Record<string, unknown>}}>}}}};
   const oneLineSlide = deck.properties.slides.items.properties;
   const oneLineColumn = (oneLineSlide['columns'] as {items: {properties: Record<string, unknown>}}).items.properties;
+  const oneLineCell = (oneLineSlide['cells'] as {items: {properties: Record<string, unknown>}}).items.properties;
   return {
     $schema: DRAFT,
     title: 'svg-diagram deck',
@@ -103,6 +104,7 @@ function deckFile(): SchemaNode {
         notes: {...slideProps['notes'], ...MULTI_LINE},
         figure: figure(slideProps['figure']?.description),
         columns: {...columns, items: {...column, properties: {...oneLineColumn, text: {...columnProps['text'], ...MULTI_LINE}, figure: figure(columnProps['figure']?.description)}}},
+        cells: {...cells, items: {...cell, properties: {...oneLineCell, text: {...cellProps['text'], ...MULTI_LINE}, figure: figure(cellProps['figure']?.description)}}},
       }}},
     }}, 'deck.schema.json'),
     definitions: {figure: {...(specTop('spec.schema.json#/definitions/parts', false) as object), description: FIGURE_DESCRIPTION}},
@@ -115,7 +117,7 @@ const every = <T>() => <const A extends readonly T[]>(values: A & ([T] extends [
 const WRAPS = every<NonNullable<Config['wrap']>>()(['phrase', 'char', 'bunsetsu', 'bunsetsu-soft']);
 const MEASURES = every<NonNullable<Config['measure']>>()(['font', 'chromium']);
 const FONT_FAMILIES = every<FontFamily>()(['sans', 'mono', 'emoji']);
-const BOX_TONES = every<BoxTone>()(['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger']);
+const BOX_TONES = GROUP_TONES; // tokens.ts: one list of the tones
 const TEXT_TONES = every<TextTone>()(['text', 'accent', 'muted', 'danger']);
 const COLOR = {type: 'string', pattern: '^#[0-9a-fA-F]{6}$', description: 'A #rrggbb colour.'};
 const COLORS = {fill: COLOR, stroke: COLOR, text: COLOR, ink: COLOR};

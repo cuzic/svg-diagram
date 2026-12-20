@@ -56,6 +56,7 @@ const internalExports = {
     findManifest: 'looks up installed icon collections',
     glyphOf: 'looks up icon geometry for rendering',
     resolveIcon: 'resolves icon names for rendering',
+    setIconFallback: 'wires the bundled icons in behind a project\'s (the DSL entry does it)',
   },
   './rich.ts': {
     RICH: 'marks rich text values internally',

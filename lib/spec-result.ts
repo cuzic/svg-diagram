@@ -1,6 +1,6 @@
 import {sourceOf} from './source-ref.ts';
 import type {SourceRef} from './source-ref.ts';
-import {MAX_ISSUES, items} from './spec-kit.ts';
+import {MAX_ISSUES, SPEC_WIDTH, items} from './spec-kit.ts';
 import type {Json, SpecIssue} from './spec-kit.ts';
 import {join} from './spec-validation.ts';
 import type {RenderChecks} from './svg-lint.ts';
@@ -104,7 +104,17 @@ const WIDEN_DIAGRAM = /widen the diagram \(diagram\(\{width: \d+\}\) or more\), 
 /** An area of a board too narrow: a spec gives no diagram({width}) to widen it, but areas can take more rows. */
 const AREA_TOO_NARROW = /^(areas: area "[^"]*" is only \d+px wide \(at least \d+px\)): .*$/s;
 const AREA_ADVICE = 'Put the nodes in more rows (areas), give this column a larger share (cols), or use a smaller gap.';
-function inSpecTerms(message: string): {message: string; fix?: string} {
+/** A figure too wide for the diagram (lib/fit-width.ts): a spec's width is `width`, at most SPEC_WIDTH.max, and a deck chooses the width itself. */
+const NEEDS_DIAGRAM_WIDTH = /, the width inside the margins \(diagram width \d+ − margins \d+\): the narrowest attempt needs diagram width (\d+) or more/;
+const WIDEN_TO = /widen the figure \(diagram\(\{width: (\d+)\}\)\)/;
+function inSpecWidth(message: string): string {
+  const need = Number(NEEDS_DIAGRAM_WIDTH.exec(message)?.[1] ?? 0), max = SPEC_WIDTH.max;
+  return message
+    .replace(NEEDS_DIAGRAM_WIDTH, need > max ? `: the narrowest attempt needs a width of ${need} or more, past the widest a spec allows (${max})` : `: the narrowest attempt needs width ${need} or more`)
+    .replace(WIDEN_TO, (_, w: string) => Number(w) > max ? `split the figure in two (it does not fit width ${max})` : `widen the figure (width: ${w})`);
+}
+function inSpecTerms(raw: string): {message: string; fix?: string} {
+  const message = inSpecWidth(raw);
   if (AREA_TOO_NARROW.test(message)) return {message: message.replace(AREA_TOO_NARROW, '$1'), fix: AREA_ADVICE};
   if (WIDEN_DIAGRAM.test(message)) return {message: message.replace(WIDEN_DIAGRAM, '')};
   if (LABEL_HAS_NO_ROOM.test(message)) return {message: message.replace(LABEL_HAS_NO_ROOM, ''), fix: LABEL_ADVICE};

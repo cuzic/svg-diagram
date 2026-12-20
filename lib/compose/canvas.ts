@@ -1,6 +1,7 @@
 // canvas(): a fixed-region canvas (Business Model Canvas, SWOT, 7S, five forces ...) from a named template. A canvas is a grid() whose
 // boxes sit in the cells of the template (columns / rows they span), so every region is an ordinary box: it can be an anchor,
 // be revealed, spotlighted, linted and checked like one. This file holds the templates and validation.
+import {EMPHASIS_TONES} from '../tokens.ts';
 import type {CanvasLayout, GridBand} from '../types/containers.ts';
 import type {EmphasisTone} from '../types/core.ts';
 import type {BoxBand} from '../types/text-bands.ts';
@@ -180,7 +181,7 @@ const item = (s: unknown, where: string): string => {
 // a mark the author already put in front of a bullet: ・ / • stand alone, - and * only with a space after them (so "-5%" and "*注" keep
 // their sign and star)
 const BULLET = /^(?:[・･•]\s*|[-*]\s+)/;
-const TONES: readonly string[] = ['plain', 'accent', 'danger', 'muted', 'new', 'changed', 'removed', 'solid', 'solid-danger'];
+const TONES: readonly string[] = EMPHASIS_TONES;
 const OPT_KEYS: readonly string[] = ['title', 'titles', 'tone', 'emphasis', 'stamp', 'h', 'fit', 'gap', 'requireAll', 'pestle', 'reveal', 'id'];
 
 /** CanvasOpts with the region ids as plain strings: what canvasBand() validates. */

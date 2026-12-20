@@ -1,4 +1,5 @@
 
+import {inkBaseline} from './badge.ts';
 import {PALETTE} from './tokens.ts';
 import {marked, partAttr, partStep, partsOn} from './parts.ts';
 import type {Theme, Roles} from './types/core.ts';
@@ -38,9 +39,10 @@ export function renderSwimlane(b: LaidOutSwimlane, day: Theme, roles: Roles): st
     const y = Math.round(bd.y);
     parts.push(`<path d="M${Math.round(b.x)},${y} H${Math.round(X1)}" stroke="${PALETTE.text}" stroke-width="3" stroke-dasharray="10,6"/>`);
     if (bd.label) {
-      const h = boundaryChipH(roles.note), w = b.labelW - 16;
+      const h = boundaryChipH(roles.note), w = b.labelW - 16, cy = Math.round(y - h / 2) + h / 2;
       parts.push(`<rect x="${Math.round(b.x + 8)}" y="${Math.round(y - h / 2)}" width="${w}" height="${h}" rx="${h / 2}" fill="${PALETTE.bg}" stroke="${PALETTE.text}" stroke-width="1.5"/>`);
-      parts.push(textLines([bd.label], {x: b.x + b.labelW / 2, top: y - h / 2 + 3, size: roles.note, weight: 700, anchor: 'middle', fill: PALETTE.text}));
+      // the name centred on the chip by its ink (ADR 0118 D5)
+      parts.push(textLines([bd.label], {x: b.x + b.labelW / 2, top: y - h / 2 + 3, baseline: inkBaseline(cy, roles.note), size: roles.note, weight: 700, anchor: 'middle', fill: PALETTE.text}));
     }
   }
   parts.push(`<path d="${rrPath(b.x, b.y, b.w, b.h, {tl: R, tr: R, bl: R, br: R})}" fill="none" stroke="${PALETTE.text}" stroke-width="2.5"/>`);

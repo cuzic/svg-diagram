@@ -6,6 +6,8 @@ import type {SwimlaneStepKind} from './sequence-table-swimlane.ts';
 import type {BoxTone} from './text-bands.ts';
 import type {Band} from './index.ts';
 import type {GanttText} from './timeline.ts';
+import type {Owner} from '../owners.ts';
+import type {Approval, ApprovalChip} from '../approval.ts';
 
 export interface TreeItem {
   label: string;
@@ -29,8 +31,8 @@ export interface TreeItem {
   /** ADR 0081: coloured tags in the node's top row (up to 3, 8 characters each). A string is an accent tag. Not on a band node. */
   tags?: readonly ItemTag[];
 }
-/** A tag as the layout places it in a tree node (ADR 0081 D4); `size` and `baseline` are for the text. */
-export interface LaidOutTreeTag extends Rect {text: string; tone: TagTone; size: number; baseline: number}
+/** A tag as the layout places it in a tree node (ADR 0081 D4); `size` is the text's (its word is centred on the pill, ADR 0118 D4). */
+export interface LaidOutTreeTag extends Rect {text: string; tone: TagTone; size: number}
 export interface TreeOpts extends RevealOpts, ScopeOpts {
   /** 'down' (default): levels run top to bottom. 'right': left to right, which fits more siblings in a narrow figure.
    *  'auto' (and leaving it out) lets the layout narrow the nodes and turn to the other direction when the figure is wider than the diagram
@@ -110,6 +112,8 @@ export interface Transition {
   tone?: 'danger' | 'accent' | 'muted';
   /** A thick arrow. */
   strong?: boolean;
+  /** Internal (flowchart() edges' `approval`, ADR 0096 D4): the approval chip the arrow carries in place of a label. */
+  approval?: ApprovalChip;
 }
 /** What a flowchart() node is: a step (rounded box, the default), a decision (a diamond that holds the question) or a start / end (a pill). */
 export type FlowKind = 'process' | 'decision' | 'terminator';
@@ -123,10 +127,18 @@ export interface FlowNode {
   /** Default 'plain'. */
   tone?: EmphasisTone;
   icon?: IconName;
+  /** Internal (a spec's bundled icon, ADR 0096 D2): the glyph of `icon`, given so it is not looked up. */
+  iconGlyph?: IconGlyph;
+  /** The owner (an id of `owners`) who does this: the node takes the owner's tone unless it has its own (ADR 0096 D4). */
+  by?: string;
 }
 /** An arrow of a flowchart: the same as a state diagram's transition (`label` is Yes / No on an arrow that leaves a decision). */
-export type FlowEdge = Transition;
-export interface FlowchartOpts extends Omit<StatesOpts, 'initial'> {}
+/** An arrow of a flowchart: a transition that may carry an approval chip ("a person checks here", ADR 0096 D4) in place of its label. */
+export type FlowEdge = Omit<Transition, 'approval'> & {approval?: Approval};
+export interface FlowchartOpts extends Omit<StatesOpts, 'initial'> {
+  /** Who does the work (2 to 4, ADR 0096 D4): a node names its owner with `by` and takes the owner's tone; legend: 'auto' lists them. `focus` wins over an owner's tone. */
+  owners?: readonly Owner[];
+}
 /** A step of a decision ladder: the question, the answer its "yes" leads to (a box to the right; `sub` and `tone` are the box's), and the words on its two arrows when they differ from the figure's. */
 export interface LadderStep {
   q: string;
@@ -170,6 +182,8 @@ export interface StatesBand extends Omit<StatesOpts, 'focus'> {
   /** Set by `focus`: the tone of the arrow from the start dot (accent when it leads to a focused state, else muted). */
   initialTone?: 'accent' | 'muted';
   type: 'states';
+  /** The owners whose tones colour its nodes (flowchart({owners}), ADR 0096 D4): legend: 'auto' lists them. */
+  owners?: readonly Owner[];
   /** Internal: made by flowchart() (names in messages, the direction it starts from). */
   flavor?: 'flowchart';
   /** Internal: the direction a figure starts from when `dir` is left out (a flowchart runs down). Not an explicit `dir`. */
@@ -178,6 +192,8 @@ export interface StatesBand extends Omit<StatesOpts, 'focus'> {
   arrange?: 'ladder';
   /** Internal: decisionLadder({numbered}). */
   numbered?: true;
+  /** Internal (discussionMap, ADR 0115 D3): the outer width of these nodes (the text wraps to it; wider when the text cannot), so a column of the graph takes the figure's spare width. */
+  nodeW?: Readonly<Record<string, number>>;
   states: StateItem[];
   transitions: Transition[];
 }
@@ -410,6 +426,8 @@ export interface BpmnLane {id: string; label: string; tone?: BoxTone}
 export interface BpmnNode {
   id: string;
   lane: string;
+  /** Internal (a swimlane step's owner, ADR 0096 D4): the node's tone is its owner's; legend: 'auto' lists the owner. */
+  by?: string;
   /** A task needs one; an event or gateway may have one (drawn under the shape). */
   label?: string;
   /** A task's second, muted line. */
@@ -431,6 +449,8 @@ export interface BpmnFlow {
   label?: string;
   /** 'dashed': a message flow between lanes (default: a sequence flow, solid). */
   line?: 'solid' | 'dashed';
+  /** Internal (swimlane() flows' `approval`, ADR 0096 D4): the approval chip on the flow in place of its label. */
+  approval?: ApprovalChip;
 }
 export interface BpmnOpts extends RevealOpts, ScopeOpts, FocusOpts {
   id?: string;
@@ -507,7 +527,7 @@ export interface LaidOutStates extends Rect, Dimmed {
   /** The icons of the states that have one (24px, above the label); `node` indexes `nodes`. */
   icons: {node: number; name: string; glyph: IconGlyph; x: number; y: number; size: number}[];
   /** Transition labels: a white chip (x, y, w, h) with its text baseline at (tx, ty), in `size` px. */
-  labels: (Rect & {text: string; tx: number; ty: number; size: number; /** index of its arrow in `edges` */ edge: number})[];
+  labels: (Rect & {text: string; tx: number; ty: number; size: number; /** index of its arrow in `edges` */ edge: number; /** an approval chip drawn here in place of the white chip (ADR 0096 D4) */ approval?: ApprovalChip})[];
   anchors: Anchor[];
   labelBoxes: (Rect & {label: string})[];
 }
@@ -577,7 +597,7 @@ export interface LaidOutClasses extends Rect, Dimmed {
   edges: {from: string; to: string; kind: RelationKind; line: 'solid' | 'dashed'; points: {x: number; y: number}[]}[];
   texts: GanttText[];
   /** Relation labels and multiplicities: a white chip with its text baseline at (tx, ty), in `size` px; `edge` is the index of its relation in `edges`. */
-  labels: (Rect & {text: string; tx: number; ty: number; size: number; edge: number})[];
+  labels: (Rect & {text: string; tx: number; ty: number; size: number; edge: number; /** an approval chip drawn here in place of the white chip (ADR 0096 D4) */ approval?: ApprovalChip})[];
   anchors: Anchor[];
   labelBoxes: (Rect & {label: string})[];
 }
@@ -603,7 +623,7 @@ export interface LaidOutBpmn extends Rect, Dimmed {
   edges: {from: string; to: string; line: 'solid' | 'dashed'; points: {x: number; y: number}[]}[];
   texts: GanttText[];
   /** Flow conditions: a white chip with its text baseline at (tx, ty), in `size` px; `edge` is the index of its flow in `edges`. */
-  labels: (Rect & {text: string; tx: number; ty: number; size: number; edge: number})[];
+  labels: (Rect & {text: string; tx: number; ty: number; size: number; edge: number; /** an approval chip drawn here in place of the white chip (ADR 0096 D4) */ approval?: ApprovalChip})[];
   anchors: Anchor[];
   labelBoxes: (Rect & {label: string})[];
 }

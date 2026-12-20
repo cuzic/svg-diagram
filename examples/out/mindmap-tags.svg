@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="584" viewBox="0 0 940 584" role="img" aria-labelledby="svg-title">
   <title id="svg-title">新しい勤怠システムを導入するか</title>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/mindmap-tags.ts","sourceSha256":"507ea85176083a1ccedd69adbace4d57fd9449c778ffe166af41596b90190387"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/mindmap-tags.ts","sourceSha256":"507ea85176083a1ccedd69adbace4d57fd9449c778ffe166af41596b90190387","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
@@ -27,19 +27,19 @@
   <rect x="572" y="412" width="168" height="64" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <rect x="572" y="500" width="168" height="64" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <rect x="648" y="28" width="44" height="24" rx="12" fill="#1d5fa8"/>
-  <text x="670" y="45" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">決定</text>
+  <text x="670" y="45.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">決定</text>
   <rect x="628" y="136" width="58" height="24" rx="12" fill="#1d5fa8"/>
-  <text x="657" y="153" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">要確認</text>
+  <text x="657" y="153.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">要確認</text>
   <rect x="596" y="224" width="44" height="24" rx="12" fill="#b91c1c"/>
-  <text x="618" y="241" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">反対</text>
+  <text x="618" y="241.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">反対</text>
   <rect x="646" y="224" width="58" height="24" rx="12" fill="#6f6659"/>
-  <text x="675" y="241" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">要確認</text>
+  <text x="675" y="241.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">要確認</text>
   <rect x="648" y="312" width="44" height="24" rx="12" fill="#b91c1c"/>
-  <text x="670" y="329" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">反対</text>
+  <text x="670" y="329.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">反対</text>
   <rect x="636" y="420" width="44" height="24" rx="12" fill="#1d5fa8"/>
-  <text x="658" y="437" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">宿題</text>
+  <text x="658" y="437.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">宿題</text>
   <rect x="636" y="508" width="44" height="24" rx="12" fill="#6f6659"/>
-  <text x="658" y="525" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">保留</text>
+  <text x="658" y="525.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">保留</text>
   <text x="275" y="286" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">新しい勤怠システムを導入</text>
   <text x="275" y="306" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">するか</text>
   <text x="466" y="110" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">賛成の理由</text>

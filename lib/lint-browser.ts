@@ -25,6 +25,14 @@ export async function browserChecks(page: Page, src: string): Promise<RenderChec
       a: 1,
     });
 
+    // an <image> cropped by a clip-path to one rect (image({crop})) is drawn only inside that rect
+    const picBox = (im: SVGGraphicsElement): {x: number; y: number; width: number; height: number} => {
+      const q = im.getBBox(), id = /^url\(["']?#([^)"']+)["']?\)$/.exec(im.getAttribute('clip-path') ?? '')?.[1];
+      const r = id ? document.getElementById(id) : null, kids = r ? [...r.children] : [];
+      if (kids.length !== 1 || kids[0]?.tagName !== 'rect') return q;
+      const c = (kids[0] as SVGGraphicsElement).getBBox(), x = Math.max(q.x, c.x), y = Math.max(q.y, c.y);
+      return {x, y, width: Math.max(0, Math.min(q.x + q.width, c.x + c.width) - x), height: Math.max(0, Math.min(q.y + q.height, c.y + c.height) - y)};
+    };
     const shapes = ([...svg.querySelectorAll('rect,circle,ellipse,polygon,path')] as SVGGraphicsElement[]).map(e => {
       let bb: DOMRect;
       try { bb = e.getBBox(); } catch { return null; }
@@ -49,7 +57,7 @@ export async function browserChecks(page: Page, src: string): Promise<RenderChec
       // text on an <image> needs an opaque shape between them (its pixels are unknown): same rule as svg-lint.ts
       const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
       const pics = ([...svg.querySelectorAll('image')] as SVGGraphicsElement[]).filter(im => {
-        const q = im.getBBox();
+        const q = picBox(im);
         return before(im, t) && cx >= q.x && cx <= q.x + q.width && cy >= q.y && cy <= q.y + q.height;
       });
       const pic = pics[pics.length - 1];
@@ -88,8 +96,19 @@ export async function browserChecks(page: Page, src: string): Promise<RenderChec
       }
     }
 
-    let bbAll: DOMRect | null;
+    // a cropped picture (an <image> clipped to one rect) counts only as far as its clip
+    let bbAll: {x: number; y: number; width: number; height: number} | null;
+    // (and so does a group clipped to one rect: a zoom window, a blurred region, which draw the picture again, larger, inside the clip)
+    const croppedPics = ([...svg.querySelectorAll('image[clip-path], g[clip-path]')] as SVGGraphicsElement[]).filter(e => !e.closest('defs, clipPath, mask, pattern, marker, symbol'));
+    for (const im of croppedPics) im.style.display = 'none';
     try { bbAll = svg.getBBox(); } catch { bbAll = null; }
+    for (const im of croppedPics) {
+      im.style.display = '';
+      const q = picBox(im);
+      if (!bbAll?.width) { bbAll = {x: q.x, y: q.y, width: q.width, height: q.height}; continue; }
+      const x = Math.min(bbAll.x, q.x), y = Math.min(bbAll.y, q.y);
+      bbAll = {x, y, width: Math.max(bbAll.x + bbAll.width, q.x + q.width) - x, height: Math.max(bbAll.y + bbAll.height, q.y + q.height) - y};
+    }
     const overflow = bbAll && (bbAll.y + bbAll.height > H + 2 || bbAll.x + bbAll.width > W + 2)
       ? {dx: +(bbAll.x + bbAll.width - W).toFixed(0), dy: +(bbAll.y + bbAll.height - H).toFixed(0)}
       : null;
@@ -99,8 +118,12 @@ export async function browserChecks(page: Page, src: string): Promise<RenderChec
       const bb = t.getBoundingClientRect();
       const txt = (t.textContent || '').trim();
       if (!txt || !bb.width || !bb.height) return null;
-      return {txt: txt.slice(0, 30), bb};
-    }).filter((x): x is {txt: string; bb: DOMRect} => x !== null);
+      // the baseline of a text of one line (null for more, or a turned text), on the screen, and its largest font size there (a larger tspan reaches higher): as lineOf() in lib/svg-lint.ts
+      const u = t.getBBox(), k = bb.height / (u.height || bb.height), y = t.getStartPositionOfChar(0).y;
+      const size = Math.max(...[t, ...t.querySelectorAll('tspan')].map(e => parseFloat(getComputedStyle(e).fontSize)));
+      const base = t.getStartPositionOfChar(t.getNumberOfChars() - 1).y === y && Math.abs(bb.width / u.width - k) < 0.01 * k ? bb.y + (y - u.y) * k : null;
+      return {txt: txt.slice(0, 30), bb, em: size * k, base};
+    }).filter((x): x is {txt: string; bb: DOMRect; em: number; base: number | null} => x !== null);
 
     const textOverlap: {a: string; b: string; ratio: number}[] = [];
     for (let i = 0; i < texts.length; i++) {
@@ -128,7 +151,8 @@ export async function browserChecks(page: Page, src: string): Promise<RenderChec
     const containerOverflow: {txt: string; over: number}[] = [];
     const PAD = 4;
     for (const t of texts) {
-      const bb = t.bb;
+      // judged by where its letters reach, as inkBox() in lib/svg-lint.ts does (0.88em above the baseline, 0.25em below it)
+      const bb = t.base === null ? t.bb : new DOMRect(t.bb.x, t.base - 0.88 * t.em, t.bb.width, 1.13 * t.em);
       const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
       let best: DOMRect | null = null;
       for (const r of rects) {

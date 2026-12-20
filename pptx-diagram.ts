@@ -9,6 +9,7 @@ import {renderDiagram} from './lib/dsl/render.ts';
 import {closeMeasurer} from './lib/measure.ts';
 import {emitPptx, fontFilesOf} from './lib/pptx/emit.ts';
 import {formatBuildError} from './lib/error-format.ts';
+import {iconPictureWarnings} from './lib/pptx/icon-shape.ts';
 
 installResolveHook();
 const USAGE = 'Usage: svg-diagram pptx <source.ts>... [--out FILE | --out-dir DIR] [--png-scale N] [--font NAME]';
@@ -36,7 +37,7 @@ try {
       const rendered = await renderDiagram(diagram, {name: path.basename(abs, '.ts') + '.svg', budget: 'cacheOnly'});
       const out = value('--out') ?? path.join(value('--out-dir') ?? '.', path.basename(abs, '.ts') + '.pptx');
       outputs.push({file: out, data: emitPptx(rendered.laidOut, {pngScale, rasterFonts: fontFilesOf(cfg.fonts), ...(value('--font') ? {font: value('--font')} : {})})});
-      for (const warning of rendered.verdict.warnings) console.error(`⚠ ${source}: ${warning}`);
+      for (const warning of [...rendered.verdict.warnings, ...iconPictureWarnings(rendered.svg)]) console.error(`⚠ ${source}: ${warning}`);
     } catch (error) { failures.push(formatBuildError(source, error)); }
   }
   if (failures.length) {

@@ -2,9 +2,9 @@
 // Column 0: the questions stacked down, then the final box. Column 1: each question's "yes" answer on its row.
 // "yes" runs right along the row, "no" runs straight down to the next question: every arrow is a 2 point line, so there is no layered layout and no routing.
 // The states are q1 a1 q2 a2 ... qN aN otherwise and the arrows yes1 no1 yes2 no2 ... (what decisionLadder() writes).
-import {textWidth} from './atoms.ts';
+import {chipH, textWidth} from './atoms.ts';
 import {diamondLines} from './flow-nodes.ts';
-import {fitFailure, isNoFit, type NoFit, widerThan} from './fit-width.ts';
+import {fitFailure, isNoFit, marginsOf, type NoFit, widenTo, widerThan} from './fit-width.ts';
 import {measureNode, nodeRuns} from './tree.ts';
 import type {NodeLines} from './tree.ts';
 import {must} from './must.ts';
@@ -18,7 +18,7 @@ const grid4 = (v: number): number => Math.ceil(v / 4) * 4;
 type Col = {lines: NodeLines[]; w: number};
 
 export function layoutLadder(band: StatesBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, probe = false): LaidOutStates | NoFit {
-  const S = roles.note, sp = env.space ?? 1, n = (band.states.length - 1) / 2, cap = band.maxNodeW ?? 360, lh = S + 8; // lh: a chip's height
+  const S = roles.note, sp = env.space ?? 1, n = (band.states.length - 1) / 2, cap = band.maxNodeW ?? 360, lh = chipH(S); // lh: a chip's height
   const rows = Array.from({length: n}, (_, i) => i), qIds = [...rows.map(i => 2 * i), 2 * n], aIds = rows.map(i => 2 * i + 1);
   const state = (i: number) => must(band.states[i]);
   const chipW = (k: number): number => { const t = band.transitions[k]?.label; return t ? Math.ceil(textWidth(widthOf, t, S, 400)) + 12 : 0; };
@@ -59,9 +59,9 @@ export function layoutLadder(band: StatesBand, x: number, y: number, w: number, 
   const best = cands.reduce<(typeof cands)[number] | undefined>((b, c) => !b || (c.h !== b.h ? c.h < b.h : c.ok !== b.ok ? c.ok : c.q.w < b.q.w) ? c : b, undefined);
   if (!best) {
     const q = column(qIds, MIN_BOX), a = column(aIds, MIN_BOX), need = q.w + gapFor(q.w) + a.w;
-    return {noFit: true, failure: () => fitFailure('decisionLadder()', w, [{label: `narrowest wrap (questions ${q.w}px, answers ${a.w}px)`, w: Math.ceil(need), h: total(q, a) + gaps}],
-      // the band sits inside the diagram's 40px margins: the width to write is the one the figure needs plus them
-      `widen the figure (diagram({width: ${widerThan([{label: '', w: need, h: 0}], 40)}})) or shorten the text`, ['the other direction (a ladder always has the questions down the left, the answers on their rows)'])};
+    return {noFit: true, failure: frame => fitFailure('decisionLadder()', w, [{label: `narrowest wrap (questions ${q.w}px, answers ${a.w}px)`, w: Math.ceil(need), h: total(q, a) + gaps}],
+      // the band sits inside the diagram's margins (40px when not told): the width to write is the one the figure needs plus them
+      `${widenTo(widerThan([{label: '', w: need, h: 0}], marginsOf(w, frame) ?? 40), frame)} or shorten the text`, ['the other direction (a ladder always has the questions down the left, the answers on their rows)'], undefined, undefined, frame)};
   }
   const {q: qc, a: ac, gap} = best, heights = rowHs(qc, ac), diamond = state(0).shape === 'diamond';
   const x0 = x + Math.max(0, (w - qc.w - gap - ac.w) / 2), ax = x0 + qc.w + gap, cx = x0 + qc.w / 2;

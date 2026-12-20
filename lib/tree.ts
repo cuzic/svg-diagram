@@ -115,7 +115,7 @@ export function nodeRuns(r: {x: number; y: number; w: number}, l: NodeLines, rol
 export function placeTags(r: {x: number; y: number; w: number}, row: (TreeTag & {w: number})[], roles: Roles): LaidOutTreeTag[] {
   const m = tagMetrics(roles), total = row.reduce((sum, t) => sum + t.w, 0) + m.gap * (row.length - 1), y = r.y + PAD_Y;
   let x = r.x + (r.w - total) / 2;
-  return row.map(t => { const out = {text: t.text, tone: t.tone, x, y, w: t.w, h: m.h, size: m.f, baseline: y + m.base}; x += t.w + m.gap; return out; });
+  return row.map(t => { const out = {text: t.text, tone: t.tone, x, y, w: t.w, h: m.h, size: m.f}; x += t.w + m.gap; return out; });
 }
 
 export function layoutTreeBand(band: TreeBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, heightBudget?: number, /** The height a band node takes at a width (the layout shell measures it); without it a band node throws. */ bandHeight?: (band: Band, w: number) => number): LaidOutTree {
