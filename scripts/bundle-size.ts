@@ -16,6 +16,13 @@ const root = path.resolve(import.meta.dirname, '..');
 // ./browser: 1189524 -> 1189839 (measured 1189539, badge のインクの中心合わせ（ADR 0118）、要オーナー承認).
 // ./browser: 1189839 -> 1190739 (measured 1190585, 接続線のラベルが図の外に出たら線の反対側へ置き、入らなければ誤りにする、要オーナー承認).
 // ./browser: 1190739 -> 1191062 (measured 1190762, #623 と #624（斜めの線の判定）を合わせた分、オーナー承認 2026-12-20).
+// ./browser: 1191062 -> 1191389 (measured 1191089, 文字の大きさに合わせたチップとレビュー修正（PR #631）、オーナー承認 2026-12-20).
+// ./browser: 1191062 -> 1192419 (measured 1192119, 下向きの branch() の扇の間隔（ADR 0069 D1 追補、PR #630）、オーナー承認 2026-12-20).
+// ./browser: 1191062 -> 1191521 (measured 1191221, 幅に入らない図の文に内側の幅と通る width を書く・--strict の advisory の行、オーナー承認 2026-12-20).
+// ./browser: 1191521 -> 1191823 (measured 1191523, 幅の文を spec の width で言う・main の取り込み（PR #634）、オーナー承認 2026-12-20).
+// ./browser: 1192419 -> 1193051 (measured 1192751, 幅の文を spec の width で言う・main（#630）の取り込み（PR #634）、オーナー承認 2026-12-20).
+// ./browser: 1193051 -> 1193512 (measured 1193212, 図の中の {ref:} の警告 ref-in-figure（PR #628）、オーナー承認 2026-12-20).
+// ./browser: 1193512 -> 1194375 (measured 1194075, A5 シーケンスの参加者アイコンの拡大（PR #636）、オーナー承認 2026-12-20).
 const limits: {'./browser': number} = JSON.parse(readFileSync(path.join(root, 'bundle-budget.json'), 'utf8'));
 const budget = Number(process.env['SVG_DIAGRAM_BROWSER_BUDGET_BYTES'] ?? limits['./browser']);
 if (!Number.isSafeInteger(budget) || budget <= 0) {

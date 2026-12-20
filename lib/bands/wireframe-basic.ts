@@ -2,7 +2,7 @@ import {wireframeCalloutRules, wireframeCalloutVerification} from '../verify-wir
 import {band} from '../band-def.ts';
 import type {BandDef, WithBandDef} from '../band-def.ts';
 import {wireframe as build} from '../dsl/wireframe.ts';
-import {renderPrims} from '../emit-wireframe.ts';
+import {primTextSizes, renderPrims} from '../emit-wireframe.ts';
 import {appendScreen} from '../wireframe-placement.ts';
 import type {LaidOutWireframe, WfRoot, WireframeBand, WireframeOpts} from '../types/wireframe.ts';
 import {ownRect} from '../verify-rects.ts';
@@ -14,6 +14,7 @@ export function wireframeFor(runtime: WireframeRuntime) {
     type: 'wireframe',
     offGrid: true,
     internal: true,
+    textSizes: primTextSizes,
     layout(data, ctx, x, width) {
       appendScreen(layoutWireframeWith(runtime, data, x, ctx.y, width, ctx.widthOf, ctx.tones, ctx.wrap), ctx);
     },

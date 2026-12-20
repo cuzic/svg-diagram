@@ -7,7 +7,7 @@ import {splitAtoms} from './atoms.ts';
 import {band, defOf, DEF, EXTERNAL, walkDefinedBands} from './band-def.ts';
 import {cloneData} from './clone-data.ts';
 import {emitSvgWith} from './emit-svg-core.ts';
-import {analyzeDocumentFit} from './fit.ts';
+import {analyzeDocumentFit, smallTextSources} from './fit.ts';
 import type {layoutBoxLike} from './layout-box-like.ts';
 import type {fitLineScale} from './layout-cause-fit.ts';
 import {createLayoutWith} from './layout-core.ts';
@@ -318,7 +318,14 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     const widthOf: WidthOf = (text, size, weight, font) =>
       must(measured.get(keyOf(text, size, weight, font))?.w, `renderBands: width was not measured for "${text}"`);
     const spacing = canvas || slide ? {pad: Math.round(pad * scale), gap: Math.round(gap * scale)} : {pad, gap};
-    return () => layout({...data, ...spacing}, roles, widthOf, opts.maxHeight);
+    return () => {
+      try { return layout({...data, ...spacing}, roles, widthOf, opts.maxHeight); } catch (e) {
+        // a figure that does not fit (lib/fit-width.ts): say its width again as the diagram's less the margins (a part that wrapped the message keeps its words)
+        const failure = (e as {failure?: (frame?: {width: number; margins: number; canvas: boolean}) => string}).failure;
+        if (failure) (e as Error).message = (e as Error).message.replace(failure(), () => failure({width: data.width, margins: 2 * spacing.pad, canvas: !!canvas}));
+        throw e;
+      }
+    };
   }
   const fontScale = fill && slide && fitter
     ? await fitter.fontScale(slide.maxHeight, largestFillText, async s => {
@@ -378,11 +385,10 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     const def = placedDefinition(laid);
     bandFindings.push(...(def?.verify?.layoutFindings?.(laid as never, ctx) ?? []));
   }
-  const fit = (fitter?.analyzeFit ?? analyzeDocumentFit)(
-    placed, laid => placedDefinition(laid)?.textSizes?.(laid as never) ?? [],
-  );
+  const textSizesOf = (laid: LaidOutBand) => placedDefinition(laid)?.textSizes?.(laid as never) ?? [];
+  const fit = (fitter?.analyzeFit ?? analyzeDocumentFit)(placed, textSizesOf);
   if (canvas) {
-    bandFindings.push(...canvasFindings(canvas, fit.effectiveFont, placed.contentHeight));
+    bandFindings.push(...canvasFindings(canvas, fit.effectiveFont, placed.contentHeight, smallTextSources(placed, textSizesOf, canvas.minText)));
   }
   if (opts.diagramFindings && !diagramChecks.has(opts.diagramFindings)) bandFindings.push(...opts.diagramFindings(placed, stage, placedDefinition));
   const verdict = verifyWithServices({

@@ -1,6 +1,7 @@
 import {applyConfig} from './config.ts';
 import {renderDeckSpec} from './deck-render-spec.ts';
 import {SpecError} from './spec-kit.ts';
+import {layoutIssue} from './spec-result.ts';
 import {columnFallbackWarning, columnFigurePath, columnSpec, figurePath} from './deck-spec-core.ts';
 import {DOC_LAYOUT_WIDTH, fillSearch, widenDiagram, ruleIds, type DrawnFigure} from './deck-layout.ts';
 import {growFigure} from './deck-grow.ts';
@@ -53,7 +54,7 @@ export async function renderDeckFigure(i: number, spec: unknown, source: string 
       return {ok: true, result: forSlide(await renderDiagram(d, {name: `slide${i + 1}${j === undefined ? '' : `-${j + 1}`}.svg`, budget: 'cacheOnly'}))};
     } catch (e) {
       if (e instanceof SpecError) return {ok: false, errors: e.issues.map(x => `${at(x.path)}: ${x.message}`), why: e.issues[0]?.message ?? ''};
-      return {ok: false, errors: [formatBuildError(source ?? at(''), e)], why: e instanceof Error ? e.message : String(e)};
+      return {ok: false, errors: [formatBuildError(source ?? at(''), source ? e : new Error(layoutIssue(s, e).message))], why: e instanceof Error ? e.message : String(e)};
     }
   };
   /** ADR 0085 D2: `result` (drawn at layout width `at`, or the spec's own) drawn again with larger labels when that comes out larger on the slide. */

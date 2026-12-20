@@ -4,6 +4,7 @@ import {GRAPH_MAX_BOX_W, TREE_LIST_BELOW, discussionForms, discussionGraph, disc
 import type {DiscussionModel} from '../discussion-map.ts';
 import {restoreCtx, snapshotCtx} from '../layout-ctx.ts';
 import type {LayoutCtx} from '../layout-ctx.ts';
+import type {Frame} from '../fit-width.ts';
 import {layoutFitRules} from '../verify-layout-fit.ts';
 import {densityRestorationFindings} from '../verify-density.ts';
 import {edgeBendFindings} from '../verify-edge-bends.ts';
@@ -107,6 +108,9 @@ function layoutDiscussion(data: DiscussionBand, ctx: LayoutCtx, x: number, w: nu
         spread(ctx, before, attempt, x, w);
       } catch (e) {
         if (e instanceof Error) {
+          // the graph's fit failure is said again by core.ts with the diagram's margins, like a figure's own (the tree, a mindmap, has none of its own)
+          const g = (graphError as {failure?: (frame?: Frame) => string} | undefined)?.failure;
+          if (attempt.form !== 'graph' && g) Object.assign(e, {failure: (frame?: Frame) => g(frame).split('\n')[0] ?? ''});
           e.message = attempt.form === 'graph'
             ? `discussionMap(): the graph does not fit this figure (form: 'graph'): widen the figure, or write form: 'auto' (the tree when the graph does not fit) or form: 'tree'. ${e.message}`
             : graphError ? `discussionMap(): neither form could be drawn. The graph (at its narrowest boxes): ${firstLine(graphError)} The tree: ${e.message}`
