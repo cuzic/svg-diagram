@@ -30,8 +30,8 @@ export function deckOutline(deck: DeckSpec): string[] {
 
 /** The text with no spaces and no punctuation, to compare a callout with its title. */
 const bare = (s: string) => s.replace(/[\s\p{P}\p{S}]/gu, '');
-/** A short label and a colon at the start of a title: 「課題：」, "Issue:"; not the colon of a time or a ratio (「10:30」「3:1」, as calloutOf). */
-const LABEL = /^([^:：]{1,10})[:：]/u;
+/** A short label and a colon at the start of a title: 「課題：」, "Issue:"; not the colon of a time or a ratio (「10:30」「3:1」, as calloutOf), nor of a URL. */
+const LABEL = /^([^:：]{1,10})[:：](?!\/\/)/u;
 const POLITE = /(?:です|ます)[。．.！!]?$/u;
 
 /** What a figure shows, for the deck's checks (C5): its parts' names and, for a lone steps / chevron / pyramid, how many items. */
@@ -91,37 +91,49 @@ export function titleCount(title: string): number | undefined {
 /** D2: the least body slides, and the share of them one form may take before the deck reads as the same slide over and over. */
 const SAME_FORM_MIN = 6, SAME_FORM_SHARE = 0.6;
 
+type WrittenSlide = {title?: string; question?: string; item?: string; layout?: string; section?: string};
+/** Where slide i's title was written: its title, its question (ADR 0099), its agenda item (ADR 0110) or its section (a "here" slide, ADR 0098). */
+function titlePath(w: WrittenSlide | undefined, i: number): string {
+  if (w?.layout === 'question') return `slides[${i}].question`;
+  if (w?.title === undefined && w?.item !== undefined) return `slides[${i}].item`;
+  if (w?.title === undefined && w?.layout === 'here') return `slides[${i}].section`;
+  return `slides[${i}].title`;
+}
+
 /**
  * What the deck as a whole says to fix (C5): about the slides' own text. `deck` is the deck as it is drawn (prepareDeck: a "here" or a
- * question slide's title filled in); `accept` (the deck's, over the project's) keeps a finding but lowers it to info with the reason (C1).
+ * question slide's title filled in, an agenda item's number put first); `written`, the deck before that, says which field each title came
+ * from. `accept` (the deck's, over the project's) keeps a finding but lowers it to info with the reason (C1).
  */
-export function deckFindings(deck: DeckSpec, accept: Accept = {}): DeckFinding[] {
+export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckSpec = deck): DeckFinding[] {
   const out: DeckFinding[] = [];
   /** D2: each body slide's form (the parts of its figure, or of each column or cell in order), null for a slide not judged. */
   const forms: (string | null)[] = [];
   deck.slides.forEach((s, i) => {
-    const title = s.title?.trim();
+    const w = written.slides[i] as WrittenSlide | undefined, at = titlePath(w, i);
+    // an agenda item's number (「K1 」) is the deck's, not the writer's
+    const title = (w?.item !== undefined ? s.title?.replace(/^\S+\s/u, '') : s.title)?.trim();
     const cells = (s as {cells?: {figure?: unknown; text?: string}[]}).cells;
     const holders = s.columns ?? cells ?? (s.figure === undefined ? [] : [{figure: s.figure}]);
     const digests = holders.map(h => h.figure === undefined ? null : specDigest(h.figure));
     const judged = !isCover(s) && holders.some(h => h.figure !== undefined) && !digests.includes(undefined);
     forms.push(judged ? digests.map(d => d ? d.kinds.join('+') : 'text').join(' | ') : null);
     // D7: a chart says nothing unless the slide does
-    if (!isCover(s) && digests.some(d => d?.kinds.some(k => CHARTS.has(k))) && !s.lead && !s.callouts?.length
+    if (!isCover(s) && digests.some(d => d?.kinds.some(k => CHARTS.has(k))) && !s.lead && !(s as {answer?: string}).answer && !s.callouts?.length
       && !holders.some(h => (h as {text?: string}).text !== undefined) && !(title && isConclusionTitle(title))) {
-      out.push({rule: 'deck-chart-no-message', severity: 'warn', path: title ? `slides[${i}].title` : `slides[${i}]`, message: `チャートのスライドに言いたいことが無い${title ? `（タイトル「${title}」は結論の文でない）` : ''}。タイトルを結論の文にするか、lead か callouts に意味合いを書く`});
+      out.push({rule: 'deck-chart-no-message', severity: 'warn', path: title ? at : `slides[${i}]`, message: `チャートのスライドに言いたいことが無い${title ? `（タイトル「${title}」は結論の文でない）` : ''}。タイトルを結論の文にするか、lead か callouts に意味合いを書く`});
     }
     if (!title || isCover(s)) return;
     const count = titleCount(title);
     if (count !== undefined) {
-      out.push({rule: 'deck-title-count', severity: 'info', path: `slides[${i}].title`, message: `タイトル「${title}」が中身の個数を先に示す。結論を書き、数は中身から決める`});
+      out.push({rule: 'deck-title-count', severity: 'info', path: at, message: `タイトル「${title}」が中身の個数を先に示す。結論を書き、数は中身から決める`});
       const items = digests.length === 1 ? digests[0]?.items : undefined;
-      if (items !== undefined && items !== count) out.push({rule: 'deck-title-count-mismatch', severity: 'warn', path: `slides[${i}].title`, message: `タイトルは ${count} つと言うが、図の項目は ${items} つ`});
+      if (items !== undefined && items !== count) out.push({rule: 'deck-title-count-mismatch', severity: 'warn', path: at, message: `タイトルは ${count} つと言うが、図の項目は ${items} つ`});
     }
-    if (POLITE.test(title)) out.push({rule: 'deck-title-polite', severity: 'info', path: `slides[${i}].title`, message: `タイトル「${title}」が「です・ます」で終わる。常体で短く書く`});
+    if (POLITE.test(title)) out.push({rule: 'deck-title-polite', severity: 'info', path: at, message: `タイトル「${title}」が「です・ます」で終わる。常体で短く書く`});
     const label = LABEL.exec(title);
     if (label && !(/[0-9０-９]$/.test(label[1] as string) && /^[0-9０-９]/.test(title.slice(label[0].length)))) {
-      out.push({rule: 'deck-title-label', severity: 'info', path: `slides[${i}].title`, message: `タイトルが「${label[0]}」で始まる。ラベルを外し、言いたいことを文で書く`});
+      out.push({rule: 'deck-title-label', severity: 'info', path: at, message: `タイトルが「${label[0]}」で始まる。ラベルを外し、言いたいことを文で書く`});
     }
     const t = bare(title);
     if (t.length >= 2) (s.callouts ?? []).forEach((c, k) => {
@@ -138,7 +150,7 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}): DeckFinding[]
     const pages = forms.flatMap((f, i) => f === form ? [i + 1] : []);
     out.push({rule: 'deck-same-form', severity: 'info', path: 'slides', message: `図のある本文のスライド ${body.length} 枚のうち ${most} 枚が同じ見せ方（${form}。${pages.length > 8 ? `${pages.slice(0, 8).join('・')} 枚目ほか` : `${pages.join('・')} 枚目`}）。別の論点は見せ方を変える。比べるための繰り返しなら accept で理由を書く`});
   }
-    return out.map(f => accept[f.rule] ? {...f, severity: 'info', message: `${f.message}（許容: ${accept[f.rule]}）`, accepted: accept[f.rule]} : f);
+  return out.map(f => accept[f.rule] ? {...f, severity: 'info', message: `${f.message}（許容: ${accept[f.rule]}）`, accepted: accept[f.rule]} : f);
 }
 
 /** The ids of `accept` that are not the deck's: the figures' own rules, or ids the figures will report as unknown (C6). */

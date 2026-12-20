@@ -116,7 +116,7 @@ try {
   const noRoom = reports.flatMap(r => r.errors.map(e => `${e.path}: ${e.message}`));
   if (noRoom.length) fail(noRoom.map(placed));
   for (const r of reports) for (const w of r.warnings) console.error(`⚠ ${placed(`${w.path}: ${w.message}`)}`);
-  for (const f of deckFindings(written, accept)) console.error(`⚠ [${f.rule}] ${f.path}: ${f.message}`);
+  for (const f of deckFindings(written, accept, (got as Extract<typeof got, {ok: true}>).loaded.written)) console.error(`⚠ [${f.rule}] ${f.path}: ${f.message}`);
   const pngs = planned.map(p => p.pictures.map(pic => rasterize(pic.pngSvg, rasterFonts, pngScale)));
   const out = value('--out') ?? path.join(dir, path.basename(deckFile, '.json') + '.pptx');
   fs.mkdirSync(path.dirname(path.resolve(out)), {recursive: true});
