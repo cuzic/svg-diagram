@@ -92,7 +92,7 @@ function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, wid
       // Report missing layout definitions before walking the legacy child table.
       // ADR 0080 D4: U1a-2 replaces this guard by walking children through the band definition.
       if (!hasChildrenHandler(b)) atBand(b, () => resolve(b));
-      if (b.type === 'connect' && b.label && b.route === 'straight' && !b.annot) labelled.push(b);
+      if (b.type === 'connect' && b.label && !b.annot && (b.route === 'straight' || b.fan)) labelled.push(b); // and labelled branch() fans (elbows)
       else collectConnects(childrenOf(b));
     }
   };
