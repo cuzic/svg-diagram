@@ -421,6 +421,7 @@ test('the yes/no chips (default words) leave the lint nothing to report, at 14px
   for (const minText of [undefined, 26, 32]) {
     const canvas = minText ? {canvas: {width: 1280, height: 720, minText}} : {};
     for (const d of [
+      // a ladder's words have no chip (see the backing test below): here the lint's other checks only
       diagram({theme: 'blue', title: 't', ...canvas}).add(decisionLadder([{q: '使っている？', yes: '上げる'}, {q: '困る？', yes: '直す'}], '見送る')),
       diagram({theme: 'blue', title: 't', ...canvas}).add(flowchart([{id: 's', kind: 'terminator', label: '開始'}, {id: 'd', kind: 'decision', label: '在庫あり？'}, {id: 'a', label: '出荷'}, {id: 'b', label: '発注'}],
         [{from: 's', to: 'd'}, {from: 'd', to: 'a', label: 'はい'}, {from: 'd', to: 'b', label: 'いいえ'}])),
@@ -432,5 +433,40 @@ test('the yes/no chips (default words) leave the lint nothing to report, at 14px
       assert.deepEqual(r.verdict.problems, [], `minText ${minText}`);
       assert.deepEqual(geometryChecks(r.svg)!.containerOverflow, [], `minText ${minText}`);
     }
+  }
+});
+
+// A ladder's yes/no words sit beside their arrows, not on them: a white backing behind them hides nothing, but it covered the edge of the box above
+// or below once its rect was snapped to the 4px grid, and it showed as a white square on a coloured slide under `transparent`. The words have none.
+test('the yes/no words have no white backing: no fill-only rect covers a box edge (default, canvas minText 26, stretch, transparent)', async () => {
+  const two = [{q: '使っている？', yes: '上げる'}, {q: '困る？', yes: '直す'}];
+  const cases: [string, ReturnType<typeof diagram>][] = [
+    ['default', diagram({theme: 'blue', title: 't'}).add(decisionLadder([{q: '使っている？', yes: '上げる'}], '見送る'))],
+    ['minText 26', diagram({theme: 'blue', title: 't', canvas: {width: 1280, height: 720, minText: 26}}).add(decisionLadder(two, '見送る'))],
+    ['stretch', diagram({theme: 'blue', title: 't', canvas: {width: 1280, height: 720, minText: 26}}).add(decisionLadder(two, '見送る', {justify: 'stretch'}))],
+    ['transparent', diagram({theme: 'blue', title: 't', transparent: true}).add(decisionLadder(two, '見送る'))],
+  ];
+  for (const [name, d] of cases) {
+    const {svg} = await renderDiagram(d, {name: 'x.svg', budget: 'cacheOnly'});
+    const rects = [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"([^>]*)\/>/g)].map(m => ({x: +m[1]!, y: +m[2]!, w: +m[3]!, h: +m[4]!, stroked: /stroke="#/.test(m[5]!)}));
+    const boxes = rects.filter(r => r.stroked), fills = rects.filter(r => !r.stroked && !(r.x === 0 && r.y === 0)); // not the page
+    assert.ok(boxes.length >= 3, name);
+    assert.deepEqual(fills, [], `${name}: a backing rect behind a word`);
+    const {laidOut} = await checkDiagram(d), t = laidOut.laidOut.find((b): b is LaidOutStates => b.type === 'states')!;
+    for (const l of t.labels) assert.match(svg, new RegExp(`y="${Math.round(l.ty)}"[^>]*>${l.text}</text>`), `${name}: ${l.text} at the layout's baseline`);
+  }
+});
+
+test('PPTX: the yes/no words are text boxes with no fill (as the SVG draws them)', async () => {
+  const {prepareBands} = await import('../lib/core.ts');
+  const {planPreparedPptx} = await import('../lib/pptx/selective.ts');
+  const {statesPptx} = await import('../lib/pptx/states-band.ts');
+  const {decisionLadder: ladderBand} = await import('../lib/bands/states.ts');
+  const opts = {measure: ({text, size}: {text: string; size: number}) => ({w: [...text].length * size * 0.6, h: size}), title: '受付'};
+  for (const o of [{}, {justify: 'stretch' as const}]) {
+    const {plan} = planPreparedPptx(await prepareBands([ladderBand(STEPS, END, o)], opts), {...opts, bands: {states: statesPptx}, strict: true});
+    const labels = [...plan.xml.matchAll(/<p:sp><p:nvSpPr><p:cNvPr id="\d+" name="label: [^"]*"[\s\S]*?<\/p:sp>/g)].map(m => m[0]);
+    assert.equal(labels.length, 10, JSON.stringify(o));
+    for (const l of labels) assert.match(l, /<\/a:prstGeom><a:noFill\/>/); // the shape's own fill (the text keeps its colour)
   }
 });
