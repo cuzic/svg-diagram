@@ -536,6 +536,11 @@
           "minLength": 1,
           "description": "スライド用キャンバス(16:9)の高さに収まらない（許容する理由を書く）"
         },
+        "curve-plot-height": {
+          "type": "string",
+          "minLength": 1,
+          "description": "curve() の height が軸の上下の余白(42px)以下で、線を描く高さが残らない。平らに描き、上下を逆には描かない（許容する理由を書く）"
+        },
         "ref-in-figure": {
           "type": "string",
           "minLength": 1,

@@ -4,7 +4,7 @@ import {
   faultTree, flowchart, funnel, isIsNot, isIsNotTests, legend, quadrant, raci, row, stat,
   stateMatrix, steps, swimlane, table, wf, whyWhyTree, wireframe,
 } from '../../lib/dsl-pure.ts';
-import {decisionLadder, forest, image, node} from '../../lib/dsl.ts';
+import {curve, decisionLadder, forest, image, node} from '../../lib/dsl.ts';
 import {canvasFindings} from '../../lib/canvas-findings.ts';
 import {wrapFallbackFindings} from '../../lib/document-findings.ts';
 import {analysisFindings} from '../../lib/finding-rules.ts';
@@ -148,6 +148,7 @@ export function ruleLocationFixtures(): Case[] {
     ]}),
   ], {});
   add(['ladder-height-bound'], [decisionLadder([1, 2, 3, 4].map(i => ({q: `問い ${i}`, yes: `答え ${i}`})), '最後'), ], {width: 320});
+  add(['curve-plot-height'], [curve([{y: 0.2}, {y: 0.9}], {height: 30})], {});
   add(['forest-clipped', 'forest-weight-partial'], [forest([
     {label: '甲', estimate: 1.5, low: 0.9, high: 12, weight: 10}, {label: '乙', estimate: 1.3, low: 1, high: 1.7},
   ], {domain: [0.5, 4]})], {});
