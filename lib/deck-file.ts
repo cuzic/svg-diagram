@@ -7,6 +7,8 @@ import {prepareDeck} from './deck-prepare.ts';
 
 export interface LoadedDeck {
   deck: DeckSpec;
+  /** The deck as written, before prepareDeck (ADR 0095: a finding names the field the writer wrote, such as a question slide's `question`). Set by finishDeckFile. */
+  written?: DeckSpec;
   /** The .ts figures: `figureKey(i)` (slide i's figure) or `figureKey(i, j)` (its column j) → the absolute path (the deck's `figure` is left out for these). */
   sources: Map<string, string>;
   /** Every file this read: the deck and the .json figures (the .ts figures are in `sources`). */
@@ -94,5 +96,5 @@ export function finishDeckFile(loaded: LoadedDeck, found: readonly SpecIssue[]):
     return autoRowIssues(s as Json, i, k => (cells[k] as Json | null)?.['figure'] !== undefined || loaded.sources.has(figureKey(i, k)));
   });
   const issues = [...found, ...more.filter(x => !said.has(`${x.path}\n${x.message}`))];
-  return issues.length ? {ok: false, errors: issues.map(x => `${x.path || '(deck)'}: ${x.message}`)} : {ok: true, loaded: {...loaded, deck: prepareDeck(loaded.deck)}};
+  return issues.length ? {ok: false, errors: issues.map(x => `${x.path || '(deck)'}: ${x.message}`)} : {ok: true, loaded: {...loaded, deck: prepareDeck(loaded.deck), written: loaded.deck}};
 }

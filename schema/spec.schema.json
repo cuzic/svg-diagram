@@ -105,6 +105,27 @@
       ],
       "description": "'auto' lists the notation used; false shows no legend."
     },
+    "accept": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "Why the finding is fine here.",
+        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+      },
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+      },
+      "maxProperties": 60,
+      "description": "Findings kept on purpose: rule id → why. They stay, as information with the reason."
+    },
     "canvas": {
       "type": "object",
       "properties": {

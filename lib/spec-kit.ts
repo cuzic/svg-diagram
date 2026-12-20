@@ -37,7 +37,11 @@ export interface JsonSchema {
   enum?: readonly (string | number | boolean)[];
   properties?: Readonly<Record<string, JsonSchema>>;
   required?: readonly string[];
-  additionalProperties?: false;
+  /** false: no other field; a schema: any other field, its value of this schema (a map, such as `accept`). */
+  additionalProperties?: false | JsonSchema;
+  /** With a map: what each key must be. */
+  propertyNames?: JsonSchema;
+  maxProperties?: number;
   items?: JsonSchema;
   oneOf?: readonly JsonSchema[];
   minItems?: number;
@@ -79,6 +83,11 @@ export const object = (properties: Record<string, JsonSchema>, required: readonl
 export const list = (items: JsonSchema, maxItems: number, minItems = 0): JsonSchema => ({type: 'array', items, minItems, maxItems});
 export const oneOf = (...values: readonly string[]): JsonSchema => ({type: 'string', enum: values});
 export const count = (description: string, maximum: number): JsonSchema => ({type: 'integer', minimum: 1, maximum, description});
+/** `accept` of a figure or a deck (ADR 0095 C6): rule id → why the finding is fine. Ids are checked when drawing, not here (an unknown id is info). */
+export const acceptField = (description: string, maxProperties: number): JsonSchema => ({type: 'object', properties: {}, additionalProperties: text('Why the finding is fine here.', 200),
+  propertyNames: {type: 'string', minLength: 1, maxLength: 64}, maxProperties, description});
+/** A deck's accept, and a figure's: a deck hands its ids to each figure (deckAcceptFor), so a figure holds the deck's and its own. */
+export const DECK_ACCEPT_MAX = 30, FIGURE_ACCEPT_MAX = 2 * DECK_ACCEPT_MAX;
 
 export const BOX_TONE = oneOf(...GROUP_TONES);
 /** A frame (group) tone: not the dark c5 / c6 (its title and captions are dark). MEANING_TONE: no c1..c6, for a lane or a quadrant cell (ADR 0109). */

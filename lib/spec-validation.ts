@@ -44,8 +44,11 @@ function validate(s: JsonSchema, v: unknown, at: string, out: SpecIssue[]): void
       if (typeof v !== 'object' || v === null || Array.isArray(v)) { out.push({path: at, message: `must be an object (got ${describe(v)})`}); return; }
       const o = v as Json, props = s.properties ?? {};
       for (const k of s.required ?? []) if (!Object.hasOwn(o, k)) out.push({path: join(at, k), message: 'is required'});
+      const extra = typeof s.additionalProperties === 'object' ? s.additionalProperties : undefined;
+      if (s.maxProperties !== undefined && Object.keys(o).length > s.maxProperties) { out.push({path: at, message: `has ${Object.keys(o).length} fields; the limit is ${s.maxProperties}`}); return; }
       for (const k of Object.keys(o)) {
         if (Object.hasOwn(props, k)) validate(props[k] as JsonSchema, o[k], join(at, k), out);
+        else if (extra) { if (s.propertyNames) validate(s.propertyNames, k, join(at, k), out); validate(extra, o[k], join(at, k), out); }
         else out.push({path: join(at, k), message: `is not a known field (known: ${Object.keys(props).join(', ')})`});
       }
       return;
