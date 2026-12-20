@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {box, checkDiagram, closeMeasurer, diagram, pyramid, renderDiagram, sequence} from '../lib/dsl.ts';
+import {box, checkDiagram, closeMeasurer, curve, diagram, pyramid, renderDiagram, screens, sequence, wf, wireframe} from '../lib/dsl.ts';
 import {canvasFindings} from '../lib/canvas-findings.ts';
 import {smallTextSources} from '../lib/fit.ts';
 import {canvasFontScale} from '../lib/tokens.ts';
@@ -38,7 +38,32 @@ test('slide-min-text names the parts whose text is under the minimum', () => {
   const big = {...box({title: '大きい'}), type: 'box', x: 0, y: 0, w: 100, h: 40} as unknown as LaidOutBand;
   const sizes = (b: LaidOutBand) => b === small ? [12, 30] : [32];
   const sources = smallTextSources({laidOut: [small, big], connects: [{label: 'x'}] as never, roles: {connectLabel: 14} as never}, sizes, 32);
-  assert.deepEqual(sources, ['box「a」 の 12px', 'connect のラベルの 14px']);
+  assert.deepEqual(sources, ['box「a」の 12px', 'connect のラベルの 14px']);
   const [f] = canvasFindings({width: 1280, height: 720, minText: 32}, 12, undefined, sources).filter(x => x.rule === 'slide-min-text');
-  assert.match(f!.message, /最小の文字が 12px\(box「a」 の 12px、connect のラベルの 14px\)/);
+  assert.match(f!.message, /最小の文字が 12px\(box「a」の 12px、connect のラベルの 14px\)/);
 });
+
+test('slide-min-text lists a repeated part once and at most five, then the rest as a count', () => {
+  const plain = Array.from({length: 3}, () => ({type: 'box'}) as unknown as LaidOutBand);
+  const named = Array.from({length: 6}, (_, i) => ({type: 'box', id: `b${i}`}) as unknown as LaidOutBand);
+  const sources = smallTextSources({laidOut: [...plain, ...named]}, () => [12], 32);
+  assert.equal(sources.filter(s => s === 'box の 12px').length, 1);
+  const [f] = canvasFindings({width: 1280, height: 720, minText: 32}, 12, undefined, sources).filter(x => x.rule === 'slide-min-text');
+  assert.match(f!.message, /\(box の 12px、box「b0」の 12px、box「b1」の 12px、box「b2」の 12px、box「b3」の 12px、ほか 2 件\)/);
+});
+
+// parts that draw fixed-size text report it, so the canvas check still sees it (the 14px of the old fallback was right for these)
+for (const [name, part] of [
+  ['wireframe', () => wireframe(wf.btn('送信'), {title: 'S'})],
+  ['screens', () => screens([{title: '画面一覧', root: wf.text('内容')}])],
+  ['curve', () => curve([{y: 0.3}, {y: 0.8}], {xLabel: '時間'})],
+] as const) {
+  test(`slide-min-text: a canvas figure of a ${name} warns and names it`, async () => {
+    const d = diagram({theme: 'blue', title: 't', canvas: {width: 1664, height: 900, minText: 32, fit: 'content'}}).add(part() as never);
+    const r = await renderDiagram(d, {name: 'w.svg', budget: 'cacheOnly'});
+    const smallest = Math.min(...[...r.svg.matchAll(/font-size="(\d+)"/g)].map(m => Number(m[1])));
+    const [f] = r.verdict.findings.filter(x => x.rule === 'slide-min-text');
+    assert.ok(f, `${name}: smallest text ${smallest}px, no slide-min-text`);
+    assert.match(f.message, new RegExp(`最小の文字が ${smallest}px\\(.*${name}`));
+  });
+}

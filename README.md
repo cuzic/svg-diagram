@@ -1674,7 +1674,7 @@ versus(
 
 | 検査 | 内容 |
 |---|---|
-| `slide-min-text`（warn） | `minText` より小さい文字がある。倍率で届かない、固定サイズの文字（`size` を直接指定したもの）で出る。文言の括弧に、その文字を持つ部品（`box「a」 の 12px`、`connect のラベルの 14px` など）を挙げる |
+| `slide-min-text`（warn） | `minText` より小さい文字がある。倍率で届かない、固定サイズの文字（`size` を直接指定したもの）で出る。文言の括弧に、その文字を持つ部品（`box「a」の 12px`、`connect のラベルの 14px` など。同じものは 1 度、5 つを超える分は「ほか N 件」）を挙げる |
 | `slide-canvas-overflow`（warn） | 内容の高さが `height`（720px）を超える。行・文字を減らすか、図を分ける |
 
 Node・Edge で単体の JSON spec を描くとき、canvas の原因ツリーが出力の高さ上限を超える場合は、上の帯から線の倍率を外して上限に収まる最初の配置を採る。倍率を外すと `cause-line-scale-dropped` が出る。
