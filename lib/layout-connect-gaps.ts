@@ -89,7 +89,9 @@ export function prepareConnectorGaps(
         const axis: LabelAxis = aligned(a, b, hi, lo) ? 'vertical' : 'slanted';
         const drop = nodeDrop(b, lo, c.labelAt, down, onFrame(c, down ? 'to' : 'from'));
         const need = labelRoom(c.label as string, c.chip, axis, c.labelAt, roles, widthOf) + drop, fails = labelRoom(c.label as string, c.chip, axis, c.labelAt, roles, widthOf, 0) + drop;
-        // the next band's top is rounded to the 4px grid (at most 2px up): the route can be 2px shorter than gap; leave those 2px too
+        // the route can be up to 2px shorter than the gap: a declared gap's next band is rounded to the nearest grid line, and the ends of the
+        // route sit inside the boxes' edges (a gap of exactly the room drew a 39px route for 40). A widened gap is rounded up (layout-core.ts),
+        // but the ends stay inside, so the 2px are left there too
         if (Number.isFinite(need) && stackGap - 2 < fails) extra = Math.max(extra, ceil4(need + 2) - stackGap);
       }
       if (extra > 0) bandGaps.set(a, extra);

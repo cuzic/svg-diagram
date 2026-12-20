@@ -1,7 +1,7 @@
 // classDiagram(): UML classes (name / attributes / methods compartments) and the relations between them, placed in layers
 // (graph-layout.ts layoutLayered) so a parent sits above its children. Relations are orthogonal arrows with the UML end
 // marks: hollow triangle (inherit / implement), diamond on the whole (compose / aggregate), open arrow (arrow / depend).
-import {textWidth} from './atoms.ts';
+import {chipH, textWidth} from './atoms.ts';
 import type {Pt} from './graph-layout.ts';
 import {fitLayout} from './fit-width.ts';
 import {gapFor, layeredAttempt} from './layered-route.ts';
@@ -63,10 +63,10 @@ export function layoutClassesBand(band: ClassesBand, x: number, y: number, w: nu
   // One whole attempt: the layout running `dir`. Everything that depends on it is in here.
   const build = (dir: 'down' | 'right') => {
     const nodes = band.classes.map(c => { const m = must(meas.get(c.id)); return {id: c.id, size: dir === 'down' ? {w: m.h, h: m.w} : {w: m.w, h: m.h}}; });
-    const loopRows = dir === 'right' && band.relations.some(r => r.from === r.to) ? LOOP + S + 8 + 4 : 0; // a loop above a class (dir right) needs room above it, between rows too
+    const loopRows = dir === 'right' && band.relations.some(r => r.from === r.to) ? LOOP + chipH(S) + 4 : 0; // a loop above a class (dir right) needs room above it, between rows too
     // a loop sits to the right of its class when the flow runs down (its arrows leave through the bottom), above it when the flow runs right
     const reserve = hasLoop && dir === 'down' ? LOOP + 8 + Math.max(loopLabelW, 40) : 0;
-    const top = hasLoop && dir === 'right' ? LOOP + S + 8 + 8 : 0;
+    const top = hasLoop && dir === 'right' ? LOOP + chipH(S) + 8 : 0;
     const placeIn = (size: {w: number; h: number}) => (p: Pt): Pt => { const q = dir === 'down' ? swap(p) : p; return {x: q.x + x + (w - size.w - reserve) / 2, y: q.y + y + top}; };
     const run = layeredAttempt(nodes, edges, {dir: 'right', gap: GAP + loopRows, levelGap: Math.max(Math.round((dir === 'down' ? LEVEL_GAP + 16 : LEVEL_GAP) * (env.space ?? 1)), gapFor(degree, dir === 'right' ? widestLabel : 0))},
       {portStep: 22, transpose: dir === 'down', maxAcross: w + 0.5 - reserve, place: placeIn, tighten: true, ...(band.straighten === false ? {straighten: false} : {})}); // wide steps: two hollow triangles on one side do not touch
@@ -115,7 +115,7 @@ export function layoutClassesBand(band: ClassesBand, x: number, y: number, w: nu
     return must(pts[0]);
   };
   const chip = (own: number, text: string, cands: Pt[]): void => {
-    const lw = labelW(text), lh = S + 8;
+    const lw = labelW(text), lh = chipH(S);
     const box = (c: Pt) => ({x: c.x - lw / 2, y: c.y - lh / 2, w: lw, h: lh});
     // a chip is white: on another relation it would cut that line, so it keeps off every line but its own
     const onOther = (b: ReturnType<typeof box>): boolean => out.edges.some((e, k) => k !== own && e.points.slice(1).some((q, m) => {
@@ -139,7 +139,7 @@ export function layoutClassesBand(band: ClassesBand, x: number, y: number, w: nu
     const r = must(band.relations[e.index]), kind = r.kind ?? 'assoc';
     const line = kind === 'implement' || kind === 'depend' ? 'dashed' : 'solid';
     if (e.self) {
-      const a = must(rects.get(r.from)), cy = a.y + a.h / 2, cx = a.x + a.w / 2, lh = S + 8;
+      const a = must(rects.get(r.from)), cy = a.y + a.h / 2, cx = a.x + a.w / 2, lh = chipH(S);
       if (dir === 'right') { // above the class: out of the top to the right of the middle, back in to the left of it
         const pts = [{x: cx + 12, y: a.y}, {x: cx + 12, y: a.y - LOOP}, {x: cx - 12, y: a.y - LOOP}, {x: cx - 12, y: a.y}];
         out.edges.push({from: r.from, to: r.to, kind, line, points: pts});

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import './helpers/strict-width.ts'; // a label the layout did not register for measuring throws instead of measuring 0 wide
+import {chipH} from '../lib/atoms.ts';
 import assert from 'node:assert/strict';
 import {box, checkDiagram, closeMeasurer, connect, diagram, renderDiagram, stateDiagram} from '../lib/dsl.ts';
 import type {LaidOutStates} from '../lib/types/diagrams.ts';
@@ -96,7 +97,7 @@ test('stateDiagram(): a label chip is drawn in the figure\'s own note size (slid
   const note = laidOut.roles.note;
   assert.ok(note > 14);
   assert.equal(t.labels[0]!.size, note);
-  assert.equal(t.labels[0]!.h, note + 8);
+  assert.equal(t.labels[0]!.h, chipH(note)); // note + 8, taller for a large text (room for a descender)
   const {svg} = await renderDiagram(diagram({canvas: 'slide', theme: 'blue'}).add(stateDiagram([S('a'), S('b')], [{from: 'a', to: 'b', label: '開始する'}])), {name: 's.svg', budget: 'cacheOnly'});
   assert.match(svg, new RegExp(`font-size="${note}"[^>]*>開始する<`));
 });

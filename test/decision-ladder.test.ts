@@ -413,6 +413,9 @@ test('the yes/no chips (default words) leave the lint nothing to report, at 14px
       diagram({theme: 'blue', title: 't', ...canvas}).add(decisionLadder([{q: '使っている？', yes: '上げる'}, {q: '困る？', yes: '直す'}], '見送る')),
       diagram({theme: 'blue', title: 't', ...canvas}).add(flowchart([{id: 's', kind: 'terminator', label: '開始'}, {id: 'd', kind: 'decision', label: '在庫あり？'}, {id: 'a', label: '出荷'}, {id: 'b', label: '発注'}],
         [{from: 's', to: 'd'}, {from: 'd', to: 'a', label: 'はい'}, {from: 'd', to: 'b', label: 'いいえ'}])),
+      // Latin words with descenders (g y p): the chip grows at a large size so they stay inside it
+      diagram({theme: 'blue', title: 't', ...canvas}).add(flowchart([{id: 'd', kind: 'decision', label: 'Ready?'}, {id: 'a', label: 'Ship'}, {id: 'b', label: 'Order'}],
+        [{from: 'd', to: 'a', label: 'Yes'}, {from: 'd', to: 'b', label: 'Typography'}])),
     ]) {
       const r = await renderDiagram(d, {name: 'chips', budget: 'measure'});
       assert.deepEqual(r.verdict.problems, [], `minText ${minText}`);

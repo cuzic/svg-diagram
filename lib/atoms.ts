@@ -26,6 +26,9 @@ export function splitAtoms(text: string): string[] {
   return atoms;
 }
 
+/** The height of an arrow's word chip for `size` px text, its baseline `size` + 2 below its top: `size` + 8 (22 at 14px), taller for a large text so a descender (g y p, 0.25em) stays 2px inside. */
+export const chipH = (size: number): number => Math.max(size + 8, 2 * Math.ceil(0.625 * size + 2));
+
 /** Width of single-line text: the sum of its atoms' measured widths. The one place this sum is written. */
 export function textWidth(widthOf: WidthOf, text: string, size: number, weight: number, font: FontFamily = 'sans'): number {
   let w = 0;

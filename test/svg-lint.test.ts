@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {geometryChecks} from '../lib/geometry-checks.ts';
 import {textBox, resolveFontFile} from '../lib/font-metrics.ts';
+import {chipH} from '../lib/atoms.ts';
 
 const skip = resolveFontFile('sans') ? false : 'no font file found';
 const STYLE = `<style>text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }</style>`;
@@ -221,12 +222,17 @@ test('container overflow: the smallest box that holds the text\'s centre is the 
   assert.equal(check(`${big}${snug}<text x="100" y="70" font-size="16">hello world and more</text>`).containerOverflow.length, 0, 'the snug box is smaller than the text, so the big box is the container');
 });
 
-test('container overflow: a line of text is judged by its em box, not its line box (a chip as tall as the text + 8 holds it)', {skip}, () => {
-  // a connector chip: 22 high for 14px text, the baseline 16 below its top. The line box (ascent + descent, about 1.45em) reaches the chip's
-  // edge, but the letters are 4px inside it
-  const chip = (size: number, h: number) => check(`<rect x="100" y="40" width="${Math.ceil(T('いいえ', size).w) + 12}" height="${h}" fill="#fff"/><text x="${100 + 6}" y="${40 + size + 2}" font-size="${size}">いいえ</text>`).containerOverflow;
-  for (const size of [14, 26, 32]) assert.deepEqual(chip(size, size + 8), [], `${size}px`);
-  assert.equal(chip(26, 24).length, 1, 'a chip lower than the text is still reported');
+test('container overflow: a line of text is judged by where its letters reach (0.88em up, 0.25em down from the baseline), not its line box', {skip}, () => {
+  // an arrow's word chip (chipH(size) high, the baseline size + 2 below its top). The line box (ascent + descent, about 1.45em) reaches the
+  // chip's edge, but the letters are inside it, a descender of g y p too
+  const chip = (word: string, size: number, h: number) => check(`<rect x="100" y="40" width="${Math.ceil(T(word, size).w) + 12}" height="${h}" fill="#fff"/><text x="${100 + 6}" y="${40 + size + 2}" font-size="${size}">${word}</text>`).containerOverflow;
+  for (const word of ['いいえ', 'Yes', 'Typing']) for (const size of [14, 26, 32]) assert.deepEqual(chip(word, size, chipH(size)), [], `${word} ${size}px`);
+  assert.deepEqual([chipH(14), chipH(26), chipH(32)], [22, 38, 44]);
+  assert.equal(chip('否', 26, 24).length, 1, 'a chip lower than the text is still reported');
+  // a descender below the box: the line box said so before, and the letters say so now
+  const low = check('<rect x="20" y="60" width="360" height="46" fill="#fff" stroke="#000"/><text x="30" y="100" font-size="32">Typography</text>').containerOverflow;
+  assert.equal(low.length, 1);
+  assert.ok(Math.abs(low[0]!.over - 6) < 0.2, String(low[0]!.over)); // 0.25em = 8 below the baseline at 100: 2px past the edge, plus the 4px padding
 });
 
 test('container overflow: a rect with neither fill nor stroke is not a box', {skip}, () => {

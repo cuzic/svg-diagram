@@ -20,12 +20,12 @@ export function parseRef(ref: string): ConnectRef {
 export const connectLabelWidth = (label: string, roles: Roles, widthOf: WidthOf): number => textWidth(widthOf, label, roles.connectLabel ?? CONNECT_LABEL_SIZE, 400);
 
 /**
- * The rectangle a connect's label takes, its text baseline at (labelX, labelY): the text itself, or, for a chip, the pill 10px taller (24 at least, centred on the line: labelY is
- * the line + 5) and 16px wider than the text (then `labelBox` is the chip too). One formula for the layout and for labelRoom() (lib/connect-rules.ts, ADR 0069 D1).
+ * The rectangle a connect's label takes, its text baseline at (labelX, labelY): the text itself, or, for a chip, the pill (24px high at 14px, taller for a larger text so a
+ * descender stays 3px inside; centred on the line: labelY is the line + 5) and 16px wider than the text (then `labelBox` is the chip too). One formula for the layout and for labelRoom() (lib/connect-rules.ts, ADR 0069 D1).
  */
 export function labelRects(labelWidth: number, roles: Roles, chip: boolean, labelX = 0, labelY = 0): {labelBox: Rect; chipBox?: Rect} {
   const size = roles.connectLabel ?? CONNECT_LABEL_SIZE;
-  if (chip) { const h = Math.max(24, size + 10), chipBox = {x: labelX - (labelWidth + 16) / 2, y: labelY - 5 - h / 2, w: labelWidth + 16, h}; return {labelBox: chipBox, chipBox}; }
+  if (chip) { const h = Math.max(24, 2 * Math.ceil(0.625 * size + 3)), chipBox = {x: labelX - (labelWidth + 16) / 2, y: labelY - 5 - h / 2, w: labelWidth + 16, h}; return {labelBox: chipBox, chipBox}; }
   return {labelBox: {x: labelX - labelWidth / 2, y: labelY - size, w: labelWidth, h: size + 4}};
 }
 

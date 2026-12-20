@@ -5,7 +5,7 @@
 import {approvalSize} from './approval.ts';
 import type {ApprovalChip} from './approval.ts';
 import {partStep} from './parts.ts';
-import {splitAtoms, textWidth} from './atoms.ts';
+import {splitAtoms, chipH, textWidth} from './atoms.ts';
 import {layoutLayered} from './graph-layout.ts';
 import {routeClear} from './orthogonal-route.ts';
 import type {Pt} from './graph-layout.ts';
@@ -122,7 +122,7 @@ function layoutSwimlaneAutoAt(band: SwimlaneAutoBand, x: number, y: number, w: n
   const colW = Array.from({length: nLayers}, () => 0);
   for (const n of band.nodes) { const c = must(lay.layers.get(n.id)), m = must(meas.get(n.id)); colW[c] = Math.max(must(colW[c]), labelWidth(m)); }
   // a flow's condition chip, or its approval chip (ADR 0096 D4): its width and height
-  const flowSize = (f: {label?: string; approval?: ApprovalChip}): {w: number; h: number} => f.approval ? approvalSize(f.approval.label, roles, widthOf) : {w: f.label ? Math.ceil(textWidth(widthOf, f.label, S, 400)) + 2 * CHIP_PAD : 0, h: S + 8};
+  const flowSize = (f: {label?: string; approval?: ApprovalChip}): {w: number; h: number} => f.approval ? approvalSize(f.approval.label, roles, widthOf) : {w: f.label ? Math.ceil(textWidth(widthOf, f.label, S, 400)) + 2 * CHIP_PAD : 0, h: chipH(S)};
   const widestFlow = Math.max(0, ...band.flows.map(f => flowSize(f).w));
   const gap = flowRoom === null ? COL_GAP : Math.max(COL_GAP, widestFlow + flowRoom);
   const colX: number[] = [];

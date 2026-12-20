@@ -61,7 +61,7 @@ test('labelRects / connectLabelWidth: the rectangles resolveConnect draws (a chi
   assert.deepEqual(labelRects(52, roles, false, 100, 50), {labelBox: {x: 74, y: 37, w: 52, h: 17}});
   const chip = labelRects(52, roles, true, 100, 50);
   assert.deepEqual(chip.chipBox, {x: 66, y: 33, w: 68, h: 24});
-  assert.deepEqual(labelRects(24, {connectLabel: 26} as never, true, 100, 50).chipBox, {x: 80, y: 27, w: 40, h: 36}, 'a larger text: 10 higher than the text, still centred on the line (labelY - 5)');
+  assert.deepEqual(labelRects(24, {connectLabel: 26} as never, true, 100, 50).chipBox, {x: 80, y: 25, w: 40, h: 40}, 'a larger text: a descender (0.25em) stays 3px inside, still centred on the line (labelY - 5)');
   assert.equal(chip.labelBox, chip.chipBox);
   // and what the layout really put on a connect is the same
   const {laidOut} = await checkDiagram(diagram({theme: 'blue'}).add(row([box({id: 'a', title: '左'}), box({id: 'b', title: '右'})]), connect('a:right', 'b:left', {label: '確認', chip: true})));
@@ -246,12 +246,13 @@ test('a node below is joined at its icon, inside the box: the gap leaves room fo
   }
 });
 
-test('a chip is as tall as its text needs (24 at 14px, 10 more than the text), and the gap between the bands grows to it', async () => {
-  for (const minText of [undefined, 26, 32]) for (const label of ['はい', 'いいえ', '否', '要確認']) {
+test('a chip is as tall as its text needs (24 at 14px, 40 at 26, 46 at 32), and the gap between the bands grows to it', async () => {
+  for (const minText of [undefined, 26, 32]) for (const label of ['はい', 'いいえ', '否', '要確認', 'Yes', 'Typing']) {
     const d = diagram({theme: 'blue', title: 't', ...(minText ? {canvas: {width: 1280, height: 720, minText}} : {})})
       .add(box({id: 'a', title: 'A'}), box({id: 'b', title: 'B'}), connect('a:bottom', 'b:top', {label, chip: true}));
     const r = await renderDiagram(d, {name: 'chip', budget: 'measure'}), size = minText ?? 14;
-    assert.match(r.svg, new RegExp(`height="${size + 10}" rx="${(size + 10) / 2}"`), `${label} ${size}px`);
+    const h = {14: 24, 26: 40, 32: 46}[size]!;
+    assert.match(r.svg, new RegExp(`height="${h}" rx="${h / 2}"`), `${label} ${size}px`);
     assert.deepEqual(r.verdict.problems, [], `${label} ${size}px`);
     assert.deepEqual(r.verdict.warnings, [], `${label} ${size}px`);
     assert.deepEqual(geometryChecks(r.svg)!.containerOverflow, [], `${label} ${size}px`);

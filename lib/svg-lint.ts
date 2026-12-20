@@ -3,7 +3,7 @@
 // same font files the layout is measured with, so no browser is started. lib/lint-browser.ts is the same five checks in Chromium, kept as
 // `lint --engine browser` and as the reference this is tested against (test/svg-lint.test.ts).
 import {apply, closest, colourGroups, computeStyles, elements, IDENTITY, multiply, parseColor, parseTransform, parseXml, textOf, type El, type Matrix, type RGBA, type Style} from './svg-dom.ts';
-import {boxOf, isShape, outlineOf, sampleAlong, textBoxOf, transformBox, unionBox, type Box, type Outline, type TextBoxFn} from './svg-geom.ts';
+import {boxOf, isShape, outlineOf, placeRuns, sampleAlong, textBoxOf, transformBox, unionBox, type Box, type Outline, type TextBoxFn} from './svg-geom.ts';
 
 import {must} from './must.ts';
 export interface RenderChecks {
@@ -24,10 +24,11 @@ const over = (fg: RGBA, bg: RGBA): RGBA => ({r: fg.r * fg.a + bg.r * (1 - fg.a),
 /** A colour the way a browser prints a computed one. */
 const css = (c: RGBA) => c.a === 1 ? `rgb(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)})` : `rgba(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)}, ${+c.a.toFixed(3)})`;
 const fixed = (n: number, d: number) => Number(n.toFixed(d));
-// A line of text is judged in a box by its em box (font-size tall, at the middle of its line box), not by the line box: the line box adds the
-// font's ascent and descent (about 1.45em in Noto Sans JP), most of it empty above the glyphs, so a chip whose letters sit 4px inside its edges
-// read as spilling out. More than one line keeps the whole box. (lib/lint-browser.ts does the same in the page.)
-const emBox = (bb: Box, em: number): Box => bb.h < 2 * em ? {x: bb.x, y: bb.y + (bb.h - em) / 2, w: bb.w, h: em} : bb;
+// A line of text is judged in a box by where its letters reach (INK_TOP above the baseline, INK_BOTTOM below it: a descender of g y p), not by
+// its line box: the line box adds the font's ascent and descent (about 1.45em in Noto Sans JP), most of it empty above the letters, so a chip
+// whose letters sit 4px inside its edges read as spilling out. More than one line keeps the whole box. (lib/lint-browser.ts does the same.)
+const INK_TOP = 0.88, INK_BOTTOM = 0.25;
+const inkBox = (bb: Box, em: number, base: number | null): Box => base === null ? bb : {x: bb.x, y: base - INK_TOP * em, w: bb.w, h: (INK_TOP + INK_BOTTOM) * em};
 
 /** null when there is no <svg>; throws (with the reason) for XML it cannot read, and when a font file for the text boxes cannot be found. */
 export function lintGeometry(src: string, measure: TextBoxFn): RenderChecks | null {
@@ -128,9 +129,14 @@ export function lintGeometry(src: string, measure: TextBoxFn): RenderChecks | nu
   const all = unionBox(items.map(i => i.user));
   if (all && (all.y + all.h > H + 2 || all.x + all.w > W + 2)) result.overflow = {dx: fixed(all.x + all.w - W, 0), dy: fixed(all.y + all.h - H, 0)};
 
+  // the baseline (on the screen) of a text of one line, and its font size there; null for more lines, or a turned text
+  const lineOf = (el: El, m: Matrix, size: number): {em: number; base: number | null} => {
+    const runs = placeRuns(el, styles, measure), y = runs[0]?.y;
+    return {em: size * m[3], base: y !== undefined && runs.every(r => r.y === y) && !m[1] && !m[2] ? m[3] * y + m[5] : null};
+  };
   // 3. text over text
   const labelled = items.flatMap(i => i.tag === 'text' && i.screen && i.screen.w && i.screen.h && textOf(i.el).trim() && !decorative(i.el)
-    ? [{txt: textOf(i.el).trim().slice(0, 30), bb: i.screen, em: i.style.fontSize * i.screen.h / must(i.user).h}] : []);
+    ? [{txt: textOf(i.el).trim().slice(0, 30), bb: i.screen, ...lineOf(i.el, i.toScreen, i.style.fontSize)}] : []);
   for (let i = 0; i < labelled.length; i++) for (let j = i + 1; j < labelled.length; j++) {
     const a = must(labelled[i]).bb, b = must(labelled[j]).bb;
     const ix = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), iy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
@@ -151,7 +157,7 @@ export function lintGeometry(src: string, measure: TextBoxFn): RenderChecks | nu
   for (const i of items) if (i.tag === 'rect' && i.screen && i.screen.w && i.screen.h && !(i.style.fill === 'none' && i.style.stroke === 'none')) containers.push(i.screen);
   const PAD = 4;
   for (const t of labelled) {
-    const bb = emBox(t.bb, t.em), cx = bb.x + bb.w / 2, cy = bb.y + bb.h / 2;
+    const bb = inkBox(t.bb, t.em, t.base), cx = bb.x + bb.w / 2, cy = bb.y + bb.h / 2;
     let best: Box | null = null;
     for (const r of containers) {
       if (cx < r.x || cx > r.x + r.w || cy < r.y || cy > r.y + r.h) continue;
