@@ -2,6 +2,7 @@ import {midWordFindings} from './mid-word-findings.ts';
 import {narrowWrapFindings} from './narrow-wrap-findings.ts';
 import {findingAcceptanceHint} from './finding-rules.ts';
 import {termFindings} from './term-rules.ts';
+import {placeholderFindings} from './placeholder-rules.ts';
 import {cloneData} from './clone-data.ts';
 import {documentAcceptHint, documentFindings} from './document-findings.ts';
 import {markSpecPart} from './source-ref.ts';
@@ -62,7 +63,7 @@ export function specSchemaFor({parts, autoLegend}: PartOptions): JsonSchema {
 }
 
 export function partCatalog({parts}: PartOptions) {
-  return [...registry(parts).values()].map(({type, description, schema, example}) => ({type, description, schema, example}));
+  return [...registry(parts).values()].map(({type, description, schema, example, examples}) => ({type, description, schema, example, ...(examples ? {examples} : {})}));
 }
 
 type RenderOptions = Parameters<typeof renderBands>[1];
@@ -134,11 +135,11 @@ function prepareSpec(input: unknown, options: PrepareOptions) {
     sourceLine, canvas, legend: doc.legend, desc: desc ?? (lang === 'en' ? title : undefined), connectors}};
 }
 
-/** Document findings (mid-word breaks, terms, page-level checks) for `renderSpec`: spread into its options to opt in, `renderSpec(spec, {parts, measure, ...specFindings()})`. */
+/** Document findings (mid-word breaks, terms, placeholders, page-level checks) for `renderSpec`: spread into its options to opt in, `renderSpec(spec, {parts, measure, ...specFindings()})`. */
 export function specFindings(terms?: SpecProject['terms']): Pick<RenderOptions, 'diagramFindings' | 'diagramAcceptHint'> {
   return {
-    diagramFindings: (diagram, stage) => [...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...termFindings(diagram.bands, terms), ...documentFindings(diagram, stage)],
-    diagramAcceptHint: rule => rule === 'term-variant' || rule === 'term-avoid' || rule === 'text-mid-word-break' || rule === 'text-narrow-wrap' || rule === 'steps-icon-dropped' ? findingAcceptanceHint(rule) : documentAcceptHint(rule),
+    diagramFindings: (diagram, stage) => [...midWordFindings(diagram), ...narrowWrapFindings(diagram), ...termFindings(diagram.bands, terms), ...placeholderFindings(diagram.bands), ...documentFindings(diagram, stage)],
+    diagramAcceptHint: rule => rule === 'term-variant' || rule === 'term-avoid' || rule === 'text-mid-word-break' || rule === 'text-narrow-wrap' || rule === 'steps-icon-dropped' || rule === 'text-placeholder' ? findingAcceptanceHint(rule) : documentAcceptHint(rule),
   };
 }
 

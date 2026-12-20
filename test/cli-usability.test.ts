@@ -32,7 +32,8 @@ test('check --docs: a referenced SVG whose source was removed is a warning (erro
   const root = tmp();
   put(root, 'images/foo.svg', SVG);
   put(root, 'diagrams/other.ts', GOOD_TS);
-  put(root, 'docs/p.md', '# P\n\n![図の説明](../images/foo.svg)\n');
+  const page = '# P\n\n![図の説明](../images/foo.svg)\n';
+  put(root, 'docs/p.md', page);
   const args = ['check', '--docs', 'docs', '--src-dir', 'diagrams'];
   const warn = svgd(root, args);
   assert.equal(warn.status, 0, out(warn));
@@ -41,11 +42,25 @@ test('check --docs: a referenced SVG whose source was removed is a warning (erro
   assert.equal(strict.status, 1, out(strict));
   // the default source folder is ./diagrams when --src-dir is not given
   assert.match(svgd(root, ['check', '--docs', 'docs']).stdout, /\[doc-svg-no-source\]/);
-  // accepted in .svg-diagram.json: info, with the reason
+  // Accepted findings are counted by default and show their reason with --verbose.
   put(root, '.svg-diagram.json', JSON.stringify({accept: {'doc-svg-no-source': '手描きの写真'}}));
   const acc = svgd(root, [...args, '--strict']);
   assert.equal(acc.status, 0, out(acc));
-  assert.match(acc.stdout, /許容: 手描きの写真/);
+  assert.match(acc.stdout, /^✓ docs\/p\.md（図 1、受け入れ済み 1）$/m);
+  assert.doesNotMatch(acc.stdout, /doc-svg-no-source/);
+
+  // The PNG adds an empty-alt warning and a note about the sibling SVG.
+  put(root, 'images/foo.png', 'x');
+  put(root, 'docs/p.md', page + '\n![](../images/foo.png)\n');
+  const verbose = svgd(root, [...args, '--svg-dir', 'images', '--verbose']);
+  assert.equal(verbose.status, 0, out(verbose));
+  const details = verbose.stdout.split('\n').filter(line => line.startsWith('   '));
+  assert.equal(details.length, 3, details.join('\n'));
+  assert.equal(details[0], '   ⚠ docs/p.md:5 [doc-alt-empty] foo.png: 代替テキストが空');
+  assert.match(details[1] ?? '', /^ {3}ℹ docs\/p\.md:5 \[doc-png-has-svg\]/);
+  assert.equal(details[2], '   ◦ docs/p.md:3 [doc-svg-no-source] 受け入れ済み: 手描きの写真');
+
+  put(root, 'docs/p.md', page);
   fs.rmSync(path.join(root, '.svg-diagram.json'));
   put(root, 'diagrams/foo.ts', GOOD_TS);
   const ok = svgd(root, [...args, '--strict']);

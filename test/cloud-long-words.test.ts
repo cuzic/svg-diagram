@@ -100,11 +100,11 @@ test('the narrowest figure that renders (columns of 120px) stays ok with one-cha
 test('the overflow of one character in every box keeps the gap positive at the narrowest width', () => {
   const w = 3 * 120 + 2 * 110; // the narrowest cloud: columns of 120px
   const wide = (a: string): number => [...a].length * 10;
-  const t = '品質品質品質品質品。です'; // 9 characters fill a 92px line: 。 goes past the edge
+  const t = '品質品質品質品質品。です'; // 9 characters fill a 92px line: 。 takes 品 to the next line (ADR 0120 D2; it went past the edge before)
   const out = layoutCloudBand({type: 'cloud', a: 'A', b: t, c: t, d: t, d2: t} as never, 0, 0, w, wide as never, ROLES, env('phrase'));
   const [a, b, d] = [out.nodes[0]!, out.nodes[1]!, out.nodes[3]!];
   assert.ok(b.x >= a.x + a.w && d.x >= b.x + b.w, 'no box overlaps the next');
-  assert.ok(b.w > 120, 'the overflow is there');
+  assert.ok(b.w <= 120, 'no overflow: the mark does not hang');
 });
 
 test('an opening bracket pulled to a full next line may overflow it by one character, without throwing', async () => {

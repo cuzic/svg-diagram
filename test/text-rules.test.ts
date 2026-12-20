@@ -8,7 +8,10 @@ test.after(() => closeMeasurer());
 
 test('midWordBreaks: katakana and Latin words split across lines; a space or a newline in the source is the author\'s break', () => {
   assert.deepEqual(midWordBreaks(['コンテキス', 'ト'], 'コンテキスト'), [{before: 'ンテキス', after: 'ト', word: 'コンテキスト'}]);
-  assert.deepEqual(midWordBreaks(['configurat', 'ion'], 'configuration'), [{before: 'urat', after: 'ion', word: 'configuration'}]);
+  assert.deepEqual(midWordBreaks(['the configurat', 'ion'], 'the configuration'), [{before: 'urat', after: 'ion', word: 'configuration'}]);
+  // a word that is a line by itself was wider than the line, broken where it had to be (ADR 0120 D1): not reported; one letter sent on with a closing mark is (D2)
+  assert.deepEqual(midWordBreaks(['configurat', 'ion'], 'configuration'), []);
+  assert.deepEqual(midWordBreaks(['abcdefg', 'h）'], 'abcdefgh）'), [{before: 'defg', after: 'h）', word: 'abcdefgh'}]);
   assert.deepEqual(midWordBreaks(['load', 'balancer'], 'load balancer'), []);
   assert.deepEqual(midWordBreaks(['コンテキスト', 'の切替'], 'コンテキストの切替'), []);
   assert.deepEqual(midWordBreaks(['リフレッシュ', 'ルール'], 'リフレッシュ\nルール'), []);
