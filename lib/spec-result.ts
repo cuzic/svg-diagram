@@ -151,8 +151,12 @@ export function locateVerdict(spec: unknown, verdict: Verdict): {problems: Locat
 }
 
 function overflowMessage(o: NonNullable<RenderChecks['overflow']>): string {
-  const sides = [o.left === undefined ? '' : `, ${o.left}px past the left edge`, o.top === undefined ? '' : `, ${o.top}px past the top edge`].join('');
-  return `content runs past the canvas by ${o.dx}px horizontally and ${o.dy}px vertically${sides}${sides ? ' (pad: {x: 0} keeps the top and bottom margin)' : ''}`;
+  // only the sides it runs past; the fix for the top (a box's tag above the first row) is to keep the top margin
+  const sides = [
+    ...(o.dx > 2 ? [`${o.dx}px past the right edge`] : []), ...(o.dy > 2 ? [`${o.dy}px past the bottom edge`] : []),
+    ...(o.left === undefined ? [] : [`${o.left}px past the left edge (raise pad.x)`]), ...(o.top === undefined ? [] : [`${o.top}px past the top edge (pad: {x: 0} keeps the top margin)`]),
+  ];
+  return o.left === undefined && o.top === undefined ? `content runs past the canvas by ${o.dx}px horizontally and ${o.dy}px vertically` : `content runs past the canvas: ${sides.join(', ')}`;
 }
 
 /** What the checks found, as lines a model or a person can act on: `errors` fail `svg-diagram lint`, `advisories` are heuristics it only reports. */

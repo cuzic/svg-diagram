@@ -102,8 +102,38 @@ export async function browserChecks(page: Page, src: string): Promise<RenderChec
     const croppedPics = ([...svg.querySelectorAll('image[clip-path], g[clip-path]')] as SVGGraphicsElement[])
       // (only those in the root's own space: getBBox() is in the element's user space, so one inside a nested <svg> (a chat avatar's face) stays in the root's box)
       .filter(e => !e.closest('defs, clipPath, mask, pattern, marker, symbol') && e.ownerSVGElement === svg);
-    for (const im of croppedPics) im.style.display = 'none';
+    // a nested <svg> that clips (overflow not visible: a chat avatar's face) counts only inside its viewport: getBBox() does not clip, so it is
+    // measured on the screen (its content, and its viewport through its parent's matrix) and brought back into the root's user space
+    const toUser = svg.getScreenCTM()?.inverse();
+    const ports = ([...svg.querySelectorAll('svg')] as SVGSVGElement[]).filter(e => toUser && !e.closest('defs, clipPath, mask, pattern, marker, symbol')
+      && !/^(visible|auto)$/.test(getComputedStyle(e).overflow) && e.width.baseVal.value > 0 && e.height.baseVal.value > 0
+      && !e.parentElement?.closest('svg svg')); // the outermost one clips everything inside it
+    const userBox = (pts: DOMPoint[]) => {
+      const q = pts.map(p => p.matrixTransform(toUser!)), xs = q.map(p => p.x), ys = q.map(p => p.y);
+      return {x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys)};
+    };
+    const corners = (r: {x: number; y: number; width: number; height: number}) => [new DOMPoint(r.x, r.y), new DOMPoint(r.x + r.width, r.y), new DOMPoint(r.x, r.y + r.height), new DOMPoint(r.x + r.width, r.y + r.height)];
+    const portBoxes = ports.map(e => {
+      const parent = (e.parentElement as unknown as SVGGraphicsElement).getScreenCTM(), own = e.getScreenCTM();
+      if (!parent || !own) return null;
+      let inner: {x: number; y: number; width: number; height: number};
+      try { inner = e.getBBox(); } catch { return null; }
+      if (!inner.width && !inner.height) return null;
+      const v = userBox(corners({x: e.x.baseVal.value, y: e.y.baseVal.value, width: e.width.baseVal.value, height: e.height.baseVal.value}).map(p => p.matrixTransform(parent)));
+      const c = userBox(corners(inner).map(p => p.matrixTransform(own)));
+      const x = Math.max(v.x, c.x), y = Math.max(v.y, c.y), w = Math.min(v.x + v.width, c.x + c.width) - x, h = Math.min(v.y + v.height, c.y + c.height) - y;
+      return w < 0 || h < 0 ? null : {x, y, width: w, height: h};
+    });
+    const hiddenForBox = [...croppedPics, ...ports] as (SVGGraphicsElement | SVGSVGElement)[];
+    for (const im of hiddenForBox) im.style.display = 'none';
     try { bbAll = svg.getBBox(); } catch { bbAll = null; }
+    for (const e of ports) e.style.display = '';
+    for (const q of portBoxes) {
+      if (!q) continue;
+      if (!bbAll?.width) { bbAll = q; continue; }
+      const x = Math.min(bbAll.x, q.x), y = Math.min(bbAll.y, q.y);
+      bbAll = {x, y, width: Math.max(bbAll.x + bbAll.width, q.x + q.width) - x, height: Math.max(bbAll.y + bbAll.height, q.y + q.height) - y};
+    }
     for (const im of croppedPics) {
       im.style.display = '';
       const q = picBox(im);

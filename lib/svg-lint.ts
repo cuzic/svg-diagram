@@ -38,10 +38,11 @@ const intersect = (b: Box, c: Box | null): Box | null => {
   return w < 0 || h < 0 ? null : {x, y, w, h};
 };
 /** A nested <svg>'s viewport (in its parent's space) and the map from its viewBox into it (preserveAspectRatio as written, default xMidYMid meet).
- *  shortcut: a nested <svg> without a numeric width and height (a percentage, or left out) is read as a plain group; map it when one is drawn. */
-function nestedViewport(el: El): {box: Box; m: Matrix} | null {
+ *  shortcut: a nested <svg> without a numeric width and height (a percentage, or left out) is only moved to its x / y (box.w -1: not clipped,
+ *  its viewBox not applied); size it from the parent's viewport when one is drawn. */
+function nestedViewport(el: El): {box: Box; m: Matrix} {
   const n = (k: string) => parseFloat(el.attrs[k] ?? ''), x = n('x') || 0, y = n('y') || 0, w = n('width'), h = n('height');
-  if (!(w > 0 && h > 0) || /%/.test(`${el.attrs['width']}${el.attrs['height']}`)) return null;
+  if (!(w > 0 && h > 0) || /%/.test(`${el.attrs['width']}${el.attrs['height']}`)) return {box: {x, y, w: -1, h: -1}, m: [1, 0, 0, 1, x, y]};
   const v = (el.attrs['viewBox'] ?? '').trim().split(/[\s,]+/).map(Number);
   if (v.length !== 4 || !v.every(Number.isFinite) || !(must(v[2]) > 0 && must(v[3]) > 0)) return {box: {x, y, w, h}, m: [1, 0, 0, 1, x, y]};
   const [vx, vy, vw, vh] = v as [number, number, number, number], par = el.attrs['preserveAspectRatio'] ?? '';
@@ -91,7 +92,9 @@ export function lintGeometry(src: string, measure: TextBoxFn): RenderChecks | nu
     // a nested <svg> (a chat avatar's face): its children are in its own viewBox, placed at its x / y, and cut to its viewport unless overflow is visible
     const port = el === root || el.tag !== 'svg' ? null : nestedViewport(el);
     if (port) {
-      if (!/^(visible|auto)$/.test(el.attrs['overflow'] ?? /overflow\s*:\s*(\w+)/.exec(el.attrs['style'] ?? '')?.[1] ?? '')) clip = intersect(transformBox(port.box, m), clip) ?? NOWHERE;
+      // the style property wins over the attribute. shortcut: a stylesheet rule for overflow is not read; read it if an emitter writes one
+      const overflow = /overflow\s*:\s*(\w+)/.exec(el.attrs['style'] ?? '')?.[1] ?? el.attrs['overflow'] ?? '';
+      if (port.box.w >= 0 && !/^(visible|auto)$/.test(overflow)) clip = intersect(transformBox(port.box, m), clip) ?? NOWHERE;
       m = multiply(m, port.m);
     }
     if (!hidden && SIZED.has(el.tag)) {
