@@ -521,6 +521,11 @@
           "minLength": 1,
           "description": "スライド用キャンバス(16:9)の高さに収まらない（許容する理由を書く）"
         },
+        "ref-in-figure": {
+          "type": "string",
+          "minLength": 1,
+          "description": "図の中の {ref:} は置き換わらない（許容する理由を書く）"
+        },
         "deck-fill-width": {
           "type": "string",
           "minLength": 1,

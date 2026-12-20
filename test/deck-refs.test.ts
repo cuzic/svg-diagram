@@ -160,3 +160,12 @@ test('review fixes: {ref: x} in a string callout is not cut at its colon; one is
     assert.ok(numbered.length > plain.length, 'the number is drawn as more outline');
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
+
+test('{ref:…} written in a figure is drawn as written, and check says so (ref-in-figure)', async () => {
+  const {checkDiagram, closeMeasurer, diagram, table} = await import('../lib/dsl.ts');
+  const {verdict} = await checkDiagram(diagram({theme: 'blue', title: 'T'}).add(table([{label: 'A'}, {label: 'B'}], [['x', '参照 {ref:two}']])));
+  assert.ok(verdict.warnings.some(w => w.startsWith('[ref-in-figure] ') && w.includes('{ref:two}')), verdict.warnings.join('\n'));
+  const clean = await checkDiagram(diagram({theme: 'blue', title: 'T'}).add(table([{label: 'A'}, {label: 'B'}], [['x', '参照 p.3']])));
+  assert.ok(!clean.verdict.warnings.some(w => w.startsWith('[ref-in-figure] ')));
+  await closeMeasurer();
+});
