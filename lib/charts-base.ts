@@ -210,9 +210,11 @@ export class Canvas {
     for (const c of cands) if (this.free(this.boxOf(s, Math.round(c.x), Math.round(c.y), c.anchor, o.bold), o.host ?? -1, 0, !!o.plate)) return this.text(s, c.x, c.y, c.anchor, fill, o);
     return undefined;
   }
-  /** Wraps text into lines no wider than `maxW` (a word wider than that is broken, ADR 0120 D1). */
+  /** Wraps text into lines no wider than `maxW` (an atom wider than that stays on a line of its own). A chart tries a label in several
+   *  places and drops or moves the one that does not fit, judging by the width of its lines: a word broken to fit (ADR 0120 D1) would
+   *  always fit, as unreadable pieces, so the charts keep words whole. */
   wrap(s: string, maxW: number, bold = false): string[] {
-    return wrapAtoms(splitAtoms(s), {maxWidth: Math.max(20, maxW), atomWidth: a => textWidth(this.widthOf, a, this.size, bold ? 700 : 400), mode: this.mode});
+    return wrapAtoms(splitAtoms(s), {maxWidth: Math.max(20, maxW), atomWidth: a => textWidth(this.widthOf, a, this.size, bold ? 700 : 400), mode: this.mode, breakLong: false});
   }
   /** Several lines of one label, centred on x, the first line's baseline at `base`. */
   lines(ls: string[], x: number, base: number, anchor: 'start' | 'middle' | 'end', fill: ColorKey, o: {bold?: boolean; of?: string; plate?: boolean} = {}): void {

@@ -1,0 +1,54 @@
+// ADR 0120 U1: a word wider than a line is broken after a symbol, then between its characters (D1); a mark that may not start a
+// line takes what stands before it to the next line instead of hanging past the line's end (D2).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {splitAtoms} from '../lib/atoms.ts';
+import {midWordBreaks} from '../lib/text-rules.ts';
+import {wrapAtoms, wrapStyledAtoms} from '../lib/wrap.ts';
+
+const w10 = (a: string): number => [...a].length * 10; // every character 10px
+const wrap = (text: string, maxWidth: number, mode: 'phrase' | 'char' | 'bunsetsu' = 'phrase') => wrapAtoms(splitAtoms(text), {maxWidth, atomWidth: w10, mode});
+
+test('D1: a URL, a host and port, a path break after their symbols; the word starts a line of its own', () => {
+  assert.deepEqual(wrap('URL https://example.com/a/very/long/path/name 終わり', 150), ['URL', 'https://', 'example.com/a/', 'very/long/path/', 'name 終わり']);
+  assert.deepEqual(wrap('192.0.2.10:8080', 100), ['192.0.2.', '10:8080']);
+});
+
+test('D1: a piece still wider than the line is broken between characters; a number keeps its decimal point and thousands comma', () => {
+  assert.deepEqual(wrap('Supercalifragilistic', 80), ['Supercal', 'ifragili', 'stic']);
+  assert.deepEqual(wrap('v1.2.3-rc', 60), ['v1.2.', '3-rc']);
+  assert.deepEqual(wrap('合計12,000.50円', 60), ['合計', '12,000', '.50円'], 'a number is not broken after its comma or its one point; wider than the line, it is broken between characters');
+});
+
+test('D1: breakLong: false keeps a word whole (the charts drop a label that does not fit instead)', () => {
+  assert.deepEqual(wrapAtoms(splitAtoms('Supercalifragilistic x'), {maxWidth: 80, atomWidth: w10, mode: 'phrase', breakLong: false}), ['Supercalifragilistic', 'x']);
+});
+
+test('D1: a word that a bold span cuts in two is judged as one, and each piece keeps its span', () => {
+  const atoms = [{text: 'https://exa', b: true}, {text: 'mple.com/abc', glue: true, b: false}];
+  const lines = wrapStyledAtoms(atoms, {maxWidth: 150, atomWidth: a => w10(a.text), mode: 'phrase'});
+  assert.deepEqual(lines.map(l => l.map(a => a.text).join('')), ['https://', 'example.com/abc']);
+  assert.deepEqual(lines[1]!.map(a => [a.text, a.b]), [['exa', true], ['mple.', false], ['com/', false], ['abc', false]]);
+});
+
+test('D2: a closing mark takes the unit before it along (a katakana or kanji run whole), never hangs past the width', () => {
+  assert.deepEqual(wrap('あいうえおかきテスト）です', 100), ['あいうえおかき', 'テスト）です']);
+  assert.deepEqual(wrap('これは。」と言った', 40), ['これ', 'は。」と', '言った']);
+  for (const lines of [wrap('あいうえおかきテスト）です', 100), wrap('これは。」と言った', 40)]) assert.ok(lines.every(l => w10(l) <= Math.max(100, 40)));
+});
+
+test('D2: a line of one unit sends its last piece: after a symbol, else its last character', () => {
+  assert.deepEqual(wrap('abcdefgh）', 80), ['abcdefg', 'h）']);
+  assert.deepEqual(wrap('192.0.2.10:8080）', 150), ['192.0.2.10:', '8080）']);
+  assert.deepEqual(wrap('あ）', 10), ['あ）'], 'a line of one character: the mark hangs, as nothing can go with it');
+});
+
+test('D2: an opening bracket goes to the next line before the line is filled, so the next line keeps its width', () => {
+  assert.deepEqual(wrap('あいうえ（かきくけこさしす', 50), ['あいうえ', '（かきくけ', 'こさしす']);
+  for (const l of wrap('あいうえ（かきくけこさしす', 50)) assert.ok(w10(l) <= 50, l);
+});
+
+test('the mid-word rule: a line that is one overlong word is not reported; one letter sent on with a mark is', () => {
+  assert.deepEqual(midWordBreaks(wrap('Supercalifragilistic', 80), 'Supercalifragilistic'), []);
+  assert.equal(midWordBreaks(wrap('abcdefgh）', 80), 'abcdefgh）').length, 1);
+});

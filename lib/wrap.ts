@@ -236,7 +236,11 @@ function breakOverlongUnits<A extends {text: string; glue?: boolean}>(atoms: A[]
     };
     const pieces: A[][] = [];
     let s = 0;
-    chars.forEach((c, x) => { if (BREAK_AFTER.has(c.g)) { pieces.push(piece(s, x + 1)); s = x + 1; } });
+    // (not after a thousands comma or the one decimal point of a number: "12,000.5" is one; "192.0.2.10" has several points and breaks)
+    const digit = (x: number): boolean => /^[0-9]$/.test(chars[x]?.g ?? '');
+    const points = (x: number): number => { let a = x, b = x; while (a > 0 && /^[0-9.,]$/.test(must(chars[a - 1]).g)) a--; while (b + 1 < chars.length && /^[0-9.,]$/.test(must(chars[b + 1]).g)) b++; return chars.slice(a, b + 1).filter(c => c.g === '.').length; };
+    const inNumber = (c: {g: string}, x: number): boolean => digit(x - 1) && digit(x + 1) && (c.g === ',' || (c.g === '.' && points(x) === 1));
+    chars.forEach((c, x) => { if (BREAK_AFTER.has(c.g) && !inNumber(c, x)) { pieces.push(piece(s, x + 1)); s = x + 1; } });
     if (s < chars.length) pieces.push(piece(s, chars.length));
     const first = out.length;
     for (const p of pieces) {
@@ -251,8 +255,8 @@ function breakOverlongUnits<A extends {text: string; glue?: boolean}>(atoms: A[]
 
 // wrapAtoms(atoms, {maxWidth, atomWidth, mode}) -> string[] (one per rendered line)
 // atomWidth: (atomText) => number, typically from measureAtoms()'s `width`.
-export function wrapAtoms(atoms: string[], {maxWidth, atomWidth, mode}: WrapOptions): string[] {
-  return wrapStyledAtoms(atoms.map(text => ({text})), {maxWidth, atomWidth: a => atomWidth(a.text), mode}).map(line => line.map(a => a.text).join('').trimEnd());
+export function wrapAtoms(atoms: string[], {maxWidth, atomWidth, mode, breakLong}: WrapOptions): string[] {
+  return wrapStyledAtoms(atoms.map(text => ({text})), {maxWidth, atomWidth: a => atomWidth(a.text), mode, ...(breakLong === undefined ? {} : {breakLong})}).map(line => line.map(a => a.text).join('').trimEnd());
 }
 
 /** `atoms` with each atom wider than `maxWidth` that has several characters (a URL, a path, a long Latin word) cut into one atom per grapheme (a joined emoji or a letter with its marks stays whole), so that wrapAtoms breaks it by character instead of placing it whole. */
