@@ -306,3 +306,12 @@ svg-diagram には次の検査がすでにある。
 | M5 媒体の読み違い | C2 で範囲の言葉を決め直した。D9 の範囲と対象外を書いた |
 | M6 描画を変える項目 | D15 を明示の口にした(O6)。D6 を調べるだけにした。「結果」に見た目の変わるものを書いた |
 | m1〜m8・n1〜n6 | 第 2 版で対応(第 2 巡のレビューの表で確認済み) |
+
+## 実装の結果: C5・C6・D1 と、タイトルの検査 D11・D21・D31(2026-12-20)
+
+- `lib/deck-rules.ts`: `DECK_RULE_DOCS`、`deckFindings(deck, accept)`、`deckOutline`、`deckAcceptFor`、`figureAccept`。検査は描く形に直したデッキ(`prepareDeck` の後。「here」・問いのスライドのタイトルが入っている)に掛ける。`prepareDeck` はスライドの数と順を変えないので、場所は書いたデッキの `slides[i]` のまま。
+- 3 つの道: `pptx-deck` は `⚠ [規則] 場所: 文`、present(`serve`・`site`)は `warnings` に `[規則] ` を付けて足す、Worker は `DeckEdgeResult` に `findings` と `outline` を足した(描けなかったときは空)。
+- C5 の `figures`(図の要約)と `figureDigest` は、使う規則(D2・D3・D7・D9・D30)と一緒に次の PR で入れる。この PR の規則は、スライドの文字だけで決まる。
+- C6: 図の JSON spec とデッキの最上位の `accept` は `{規則id: 理由}`(理由は 200 字まで、30 個まで)。スキーマの検証器(`lib/spec-validation.ts`)に、キーの自由な object(`additionalProperties` にスキーマ、`propertyNames`、`maxProperties`)を足した。CLI の道は、`.ts` の図にも渡るように、デッキの `accept` を設定(`cfg.accept`)に合わせて渡す(デッキが設定に勝ち、図が両方に勝つ)。
+- `accept-unknown-rule` は全部入りの描画(`legacy-core`。MCP の `svg-diagram/spec/edge` もこれ)でだけ出す。規則の id の一覧は、説明を bundle に入れないために `lib/rule-ids.ts`(`RULE_IDS`)に分け、`RULE_DOCS` と同じであることをテストで確かめる。`RULE_DOCS` をそのまま読み込むと `./browser` が約 52 KB 増えた。部品を選んで描く道(`pptx-deck` などの JSON の図)では出さない。
+- D11 は「です」「ます」で終わるもの(後ろの句点・感嘆符は除く)だけに当てる。「でした」「ません」は当てない。D21 の「数字に挟まれたコロン」は、ラベルの最後と次の字がどちらも数字のとき。
