@@ -3,32 +3,42 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {diagram, box, row, areas, branch, connect, checkDiagram, closeMeasurer} from '../lib/dsl.ts';
-import {assertBuildOutput, reasonLines, UNNAMED_PROBLEM} from '../lib/build-verdict.ts';
-import {verifyWithServices} from '../lib/verify-core.ts';
+import {assertBuildOutput, reasonIssues, UNNAMED_PROBLEM} from '../lib/build-verdict.ts';
 import {FILLED_ARROW_LENGTH} from '../lib/tokens.ts';
+import {fanRoom} from '../lib/connect-rules.ts';
 import type {LaidOutConnect} from '../lib/types/containers.ts';
-import type {LaidOutDiagram} from '../lib/types/index.ts';
 
 test.after(() => closeMeasurer());
 
 const body = '1行目\n2行目\n3行目';
 const kids = () => [box({id: 'a', title: '通常', body}), box({id: 'b', title: '例外', body}), box({id: 'c', title: '境界', body})];
-const labels = ['通常', '例外', '境界'];
-const fan = (labelled: boolean, opts = {}) => branch('p:bottom', ['a', 'b', 'c'].map((to, i) => ({to: `${to}:top`, ...(labelled ? {label: must(labels[i])} : {})})), opts);
+const fan = (labelled: boolean, chip = false) => labelled
+  ? branch('p:bottom', [{to: 'a:top', label: '通常', chip}, {to: 'b:top', label: '例外', chip}, {to: 'c:top', label: '境界', chip}])
+  : branch('p:bottom', [{to: 'a:top'}, {to: 'b:top'}, {to: 'c:top'}]);
 function must<T>(x: T | undefined): T { assert.ok(x !== undefined); return x; }
 /** The last leg of each fan line: where its arrowhead sits. */
 const lastLegs = (cs: LaidOutConnect[]): number[] => cs.map(c => { const p = c.points, a = must(p[p.length - 2]), b = must(p[p.length - 1]); return Math.hypot(b.x - a.x, b.y - a.y); });
 
-for (const [what, labelled, opts] of [['plain lines', false, {}], ['labels', true, {}], ['chips', true, {chip: true}]] as const) {
+test('fanRoom: each arrowhead gets a leg, the label clears the source, unknown places ask for nothing', () => {
+  const widthOf = (s: string, size: number) => s.length * size, r = {connectLabel: 13} as never, at = (o: object) => fanRoom({bend: 0.5, arrow: 'end', chip: false, ...o}, r, widthOf);
+  assert.equal(at({}), (FILLED_ARROW_LENGTH + 4) / 0.5);
+  assert.equal(at({arrow: 'none'}), 0);
+  assert.equal(fanRoom({bend: 0.25, arrow: 'both', chip: false}, r, widthOf, 6, 12), 12 / 0.25);
+  assert.equal(at({label: 'abcd'}), (17 + 2 + 6) / 0.5); // a plain label (17px high) above the middle leg, 6px clear of the source
+  assert.equal(at({label: 'abcd', chip: true}), 24 / 0.6); // a chip (24px) on the straight middle line leaves the arrow visible (labelRoom)
+  for (const o of [{bend: 'auto'}, {bend: 'start'}, {written: {labelAt: true}}]) assert.equal(at({label: 'abcd', ...o}), 0);
+});
+
+for (const [what, labelled, chip] of [['plain lines', false, false], ['labels', true, false], ['chips', true, true]] as const) {
   test(`1 -> 3 below in a stack, ${what}: the gap grows, the checks pass, every arrowhead has a leg of its own`, async () => {
-    const d = diagram({theme: 'blue', title: '要件', showTitle: false, legend: false}).add(box({id: 'p', title: '要件'}), row(kids()), fan(labelled, opts));
+    const d = diagram({theme: 'blue', title: '要件', showTitle: false, legend: false}).add(box({id: 'p', title: '要件'}), row(kids()), fan(labelled, chip));
     const {laidOut, verdict} = await checkDiagram(d);
     assert.deepEqual(verdict.problems, []);
     for (const leg of lastLegs(laidOut.connects)) assert.ok(leg >= FILLED_ARROW_LENGTH, `last leg ${leg}px`);
   });
   test(`1 -> 3 in the next row of areas, ${what}: rowGap grows`, async () => {
     const d = diagram({theme: 'blue', title: '要件', showTitle: false, legend: false}).add(
-      areas('. p .\na b c', {p: box({title: '要件'}), a: kids()[0]!, b: kids()[1]!, c: kids()[2]!}), fan(labelled, opts));
+      areas('. p .\na b c', {p: box({title: '要件'}), a: kids()[0]!, b: kids()[1]!, c: kids()[2]!}), fan(labelled, chip));
     const {laidOut, verdict} = await checkDiagram(d);
     assert.deepEqual(verdict.problems, []);
     for (const leg of lastLegs(laidOut.connects)) assert.ok(leg >= FILLED_ARROW_LENGTH, `last leg ${leg}px`);
@@ -57,11 +67,7 @@ test('a failed verification always prints a reason line: no empty list, no blank
     assert.ok(lines.length > 0 && lines.every(l => l.trim()), JSON.stringify(problems));
     assert.ok(at(problems).includes(UNNAMED_PROBLEM));
   }
-  assert.deepEqual(reasonLines(['a', '', 'b']), ['a', 'b']);
-  // at the source too: a check that fails with no message still gives one, so build, check and show all print it
-  const services = {collectRects: () => [], checkFigures: () => ({issues: [{message: ''}], warnings: []}), contrastProblems: () => [], lintDiagram: () => [], acceptHint: () => undefined, mergeFindingSides: (l: never[]) => l, hasMutedBox: () => false};
-  const v = verifyWithServices(services as never, {bands: [], laidOut: [], connects: [], width: 100, canvasHeight: 100} as unknown as LaidOutDiagram);
-  assert.equal(v.ok, false);
-  assert.deepEqual(v.problems, [UNNAMED_PROBLEM]);
-  assert.equal(v.issues?.[0]?.message, UNNAMED_PROBLEM);
+  // check prints the same list (with each issue's place)
+  assert.deepEqual(reasonIssues({issues: [{message: 'a'}, {message: ''}], problems: ['a', '']}).map(i => i.message), ['a', UNNAMED_PROBLEM]);
+  assert.deepEqual(reasonIssues({problems: []}), [{message: UNNAMED_PROBLEM}]);
 });
