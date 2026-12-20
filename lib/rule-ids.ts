@@ -24,3 +24,8 @@ export const RULE_IDS: ReadonlySet<string> = new Set([
   'wf-note-no-callout', 'wf-states-ragged', 'wf-states-required', 'wf-states-todo', 'whywhy-dig-below-root', 'whywhy-measure-without-root',
   'whywhy-no-root', 'whywhy-single-chain', 'wrap-fell-back',
 ]);
+/** The ids of DECK_RULE_DOCS (lib/deck-rules.ts), for the same reason. */
+export const DECK_RULE_IDS: ReadonlySet<string> = new Set([
+  'deck-callout-repeats-title', 'deck-chart-no-message', 'deck-same-form', 'deck-term-variant', 'deck-title-count', 'deck-title-count-mismatch', 'deck-title-label',
+  'deck-title-polite', 'text-two-sentences',
+]);

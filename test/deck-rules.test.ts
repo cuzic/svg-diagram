@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {closeMeasurer} from '../lib/dsl.ts';
-import {deckAcceptFor, deckFindings, deckOutline, figureAccept} from '../lib/deck-rules.ts';
+import {deckAcceptFor, deckFindings, deckOutline, figureAccept, isConclusionTitle, sentenceCount, specTexts, titleCount} from '../lib/deck-rules.ts';
 import {validateDeck} from '../lib/deck-spec.ts';
 import {prepareDeck} from '../lib/deck-prepare.ts';
 import {validateSpec} from '../lib/spec.ts';
@@ -148,4 +148,75 @@ test('a project may accept a deck rule in .svg-diagram.json; an unknown id is st
     fs.writeFileSync(path.join(dir, '.svg-diagram.json'), JSON.stringify({accept: {'deck-title-labels': 'x'}}));
     assert.throws(() => loadConfig(dir), /unknown rule "deck-title-labels"/);
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});
+
+// ADR 0095 D2, D3, D7: the checks that read what the figures show (specDigest)
+const chart = (title = 'x') => ({version: 1, title, parts: [{type: 'bars', items: [{label: 'A', value: 3}, {label: 'B', value: 5}]}]});
+const stepsOf = (n: number) => ({version: 1, title: 's', parts: [{type: 'steps', items: Array.from({length: n}, (_, i) => ({title: `手順${i + 1}`}))}]});
+
+test('D7: a conclusion title, per the ADR\'s table (an English title is taken as one)', () => {
+  for (const t of ['2020〜2025 年の地域別売上の推移', '主要 5 製品の月次出荷数の比較', '顧客区分別の解約率(2025 年度)', '当社が占めるシェアの推移(%)', '部門ごとの違い']) assert.equal(isConclusionTitle(t), false, t);
+  for (const t of ['売上は 3 年で 2 倍に', '解約の 6 割が初月に起きる', '関東だけが目標を下回った', '人件費が上昇', '解約率は業界平均より高い(2025 年度)', 'Sales by region']) assert.equal(isConclusionTitle(t), true, t);
+});
+
+test('D7: a chart slide needs a conclusion title, a lead, callouts or a text column; a table is not a chart', () => {
+  assert.deepEqual(rules({slides: [
+    {title: '地域別売上の推移', figure: chart()},
+    {title: '地域別売上の推移', figure: chart(), lead: '関東だけが伸びた。'},
+    {title: '地域別売上の推移', figure: chart(), callouts: [{text: '関東に人を寄せる'}]},
+    {title: '地域別売上の推移', columns: [{figure: chart()}, {text: '関東だけが伸びた'}]},
+    {title: '関東だけが伸びた', figure: chart()},
+    {figure: chart()},
+    {title: '地域別の比較', figure: {version: 1, title: 't', parts: [{type: 'compare', columns: ['A'], rows: [{label: 'x', cells: ['○']}]}]}},
+  ]}).filter(r => r.startsWith('deck-chart')), ['deck-chart-no-message slides[0].title', 'deck-chart-no-message slides[5]']);
+});
+
+test('D3: a count put before what is counted (the clean-room table), and a count the figure does not have', () => {
+  for (const t of ['3 つのポイント', '成功のための 5 つの要因', 'DX 推進における３つの課題', '三つの視点', '今期の 4 つの施策：', '新人に伝えたい 7 つのコツ', '品質を支える 4 本の柱', '三つの論点｜議論の整理', 'Three key takeaways', '5 reasons to migrate now', 'Four lessons from the outage', 'The 3 pillars of our strategy', 'Top 10 tips for onboarding', 'Seven critical factors: Q3 review']) assert.notEqual(titleCount(t), undefined, t);
+  for (const t of ['5 拠点のうち 2 拠点が目標未達', '売上が前年の 3 倍に', '第 2 段階の施策', '2 つ目の施策', '5 段階評価で 4 以上', '2026 年 3 月の課題', '売上 3 億円の理由', '満足度 72% の要因', '1 つの視点', '3 つの課題を解消し納期を 2 週間短縮', '10 個の課題のうち 9 個を解決', 'Revenue grew 3x in Q2', '2 of 5 regions missed target', 'Phase 2 lessons applied to rollout', 'Sales fell 12% for three reasons we can fix', 'Q3 2026 priorities', 'A rating of 4 out of 5']) assert.equal(titleCount(t), undefined, t);
+  assert.equal(titleCount('三つの視点'), 3);
+  assert.equal(titleCount('Top 10 tips for onboarding'), 10);
+  assert.deepEqual(rules({slides: [{title: '導入の 3 つの施策', figure: stepsOf(4)}, {title: '導入の 4 つの施策', figure: stepsOf(4)}]}),
+    ['deck-title-count slides[0].title', 'deck-title-count-mismatch slides[0].title', 'deck-title-count slides[1].title']);
+});
+
+test('D2: six body slides or more, six in ten of one form; a cover, a figureless slide and a .ts figure are not counted', () => {
+  const same = (n: number) => Array.from({length: n}, (_, i) => ({title: `売上は ${i + 2} 倍に`, figure: chart()}));
+  const other = {title: '手順を 4 つに分ける', figure: stepsOf(4)};
+  const said = (slides: unknown[]) => rules({slides} as DeckSpec).filter(r => r.startsWith('deck-same-form'));
+  assert.deepEqual(said([{layout: 'cover', title: '表紙'}, ...same(4), other, {title: '文字だけ'}, {title: 'x', figure: 'a.ts'}]), [], 'five body slides');
+  assert.deepEqual(said([...same(3), other, other, other]), [], 'three in six');
+  assert.deepEqual(said([...same(3), other, other, {title: 'y', columns: [{figure: chart()}, {text: '文'}]}]), [], 'a column slide is a form of its own');
+  assert.deepEqual(said([...same(4), other, other]), ['deck-same-form slides'], 'four in six is six in ten or more');
+  assert.equal(deckFindings({slides: [...same(5), other]} as DeckSpec, {'deck-same-form': '地域ごとに同じ形で比べる'}).find(f => f.rule === 'deck-same-form')?.accepted, '地域ごとに同じ形で比べる');
+});
+
+// ADR 0095 D9, D30: the texts of the slides and their figures
+test('D9: two sentences in one box of a deck figure; quotes, brackets, a lone mark and the slide\'s own lead are not counted', () => {
+  assert.deepEqual(['受付を早める。', '受付を早める。発送も早める。', '「早める。」と言った', '受付(仮。)を早める', 'ok?', 'Faster intake. Faster shipping.', '受付を早める。ね', '受付を早める。早い'].map(sentenceCount), [1, 2, 1, 1, 1, 1, 1, 2], 'only 。！？ cut (ADR 0095 D9), a last piece of one character is no sentence');
+  const fig = {version: 1, title: 'f', parts: [{type: 'flowchart', nodes: [{id: 'a', label: '受付を早める。発送も早める。'}, {id: 'b', label: '発送'}], edges: [{from: 'a', to: 'b'}]}]};
+  assert.deepEqual(rules({slides: [{title: '受付を早める', lead: '一文目。二文目。', columns: [{figure: fig}, {text: 'x'}]}]} as DeckSpec).filter(r => r.startsWith('text-two')),
+    ['text-two-sentences slides[0].columns[0].figure.parts[0].nodes[0].label']);
+});
+
+test('D30: a spelling that differs across slides, words compared whole; within one slide it is the figure\'s term-variant', () => {
+  const said = (slides: unknown[]) => deckFindings({slides} as DeckSpec).filter(f => f.rule === 'deck-term-variant').map(f => f.message);
+  assert.match(said([{title: 'ユーザーが増えた'}, {title: 'ユーザの声', callouts: [{text: '声を聞く'}]}])[0] ?? '', /「ユーザ」（2 枚目）、「ユーザー」（1 枚目）/);
+  assert.deepEqual(said([{title: 'ユーザーが増えた'}, {title: 'ユーザーの声'}]), []);
+  assert.deepEqual(said([{title: 'ユーザーとユーザ'}, {title: '声'}]), [], 'only one slide holds them');
+  assert.equal(said([{title: 'ユーザーとユーザ'}, {title: 'ユーザの声'}]).length, 1, 'a slide holding both does not hide the deck\'s');
+  assert.equal(said([{title: '表', columns: [{text: 'ユーザーの声'}, {text: 'x'}]}, {title: 'z', answer: 'ユーザの声'}]).length, 1, 'a column\'s text and an answer count');
+  assert.equal(said([{title: 'x', figure: {version: 1, title: 'f', parts: [{type: 'pyramid', layers: ['サーバー', 'b']}]}}, {title: 'サーバの数'}]).length, 1, 'a figure\'s text counts');});
+
+test('review round 1 of the D2/D3/D7 PR: a "here" map is not the title\'s count; D7 reads ず, 〜合い, nested brackets and a word that starts with は / が', () => {
+  const deck = {sections: ['3つの課題', '打ち手', 'まとめ', '付録'].map((title, k) => ({id: `s${k}`, title, short: title})), slides: [{layout: 'here', section: 's0'}, {title: 'x', section: 's1'}]};
+  const got = deckFindings(prepareDeck(deck as unknown as DeckSpec), {}, deck as unknown as DeckSpec).map(f => `${f.rule} ${f.path}`);
+  assert.ok(!got.some(r => r.startsWith('deck-title-count-mismatch')), got.join('\n'));
+  assert.deepEqual(['在庫が減らず', '結果の意味合い', '売上は伸びた（ただし関東（東京）のみ）', 'がん患者数の年次 2025', 'はじめての購入者数 2025'].map(isConclusionTitle), [true, false, true, false, false]);
+});
+
+test('D9 reads every string of a part but ids and enum values: a table\'s rows, a fmea\'s fields', () => {
+  const fig = {version: 1, title: 'f', parts: [{type: 'table', columns: [{label: 'a'}], rows: [['止める。次へ。']], tone: 'muted'}]};
+  assert.deepEqual(rules({slides: [{title: '表', figure: fig}]} as DeckSpec).filter(r => r.startsWith('text-two')), ['text-two-sentences slides[0].figure.parts[0].rows[0][0]']);
+  assert.deepEqual(specTexts({parts: [{type: 'flowchart', nodes: [{id: 'a', label: 'L', tone: 'accent'}], edges: [{from: 'a', to: 'a'}]}]}).map(t => t.text), ['L']);
 });
