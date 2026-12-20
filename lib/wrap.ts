@@ -135,7 +135,9 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
         const uw = widthOfAll(unit);
         if (!broken && curWidth + uw <= maxWidth) { starts.push(cur.length); cur.push(...unit); curWidth += uw; continue; } // the mark alone fits
       }
-      moved = pushOut(widthOfAll(unit));
+      let incoming = widthOfAll(unit); // the mark and the marks right after it (「、」」) come onto the carried line too
+      for (let k = i + 1; k < atoms.length && CANNOT_START_LINE.has(must(atoms[k]).text); k++) incoming += atomWidth(must(atoms[k]));
+      moved = pushOut(incoming);
       if (moved && broken && dropped && moved.carry.length && widthOfAll(moved.carry) + atomWidth(dropped) + widthOfAll(unit) <= maxWidth) { moved.at.push(moved.carry.length); moved.carry.push(dropped); }
       if (!moved) { while (starts.length > 1 && isWhitespace(must(cur[must(starts.at(-1))]).text)) curWidth -= atomWidth(must(cur[must(starts.at(-1))])), cur.length = must(starts.pop()); starts.push(cur.length); cur.push(...unit); curWidth += widthOfAll(unit); continue; } // a line of one character: the mark hangs on it
     } else moved = bracketsOut();
@@ -152,21 +154,29 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
   function pushOut(incoming: number): {carry: A[]; at: number[]} | null {
     let b = starts.length - 1;
     while (b > 0 && (CANNOT_START_LINE.has(must(cur[must(starts[b])]).text) || isWhitespace(must(cur[must(starts[b])]).text))) b--; // (not a line that starts with white space)
+    // opening brackets before unit c go too, over any white space between (not the line's first unit: the line would be empty)
+    const withBrackets = (c: number): number => {
+      while (c > 1) {
+        const t = must(cur[must(starts[c - 1])]).text;
+        if (isWhitespace(t)) c--;
+        else if (CANNOT_END_LINE.has(t)) c--;
+        else break;
+      }
+      while (c < starts.length - 1 && isWhitespace(must(cur[must(starts[c])]).text)) c++; // (not a line that starts with white space)
+      return c;
+    };
+    b = withBrackets(b);
     // in 'phrase' a hiragana is a unit of its own: the mark takes the whole bunsetsu before it (a kanji / katakana run and the hiragana
-    // after it, as 'bunsetsu' groups them) when that and the mark fit a line and something stays: 「確認されていて、」, not 「確認されてい／て、」
+    // after it, grouped as runGlueOf(…, 'bunsetsu') does) when that, its brackets and the marks fit a line and two characters or more stay
     if (mode === 'phrase' && b > 0) {
       const glued = runGlueOf(cur, 'bunsetsu');
       let c = b;
       while (c > 0 && glued[must(starts[c])]) c--;
-      const kept = cur.slice(0, must(starts[c]));
-      if (c < b && c > 0 && !CANNOT_START_LINE.has(must(cur[must(starts[c])]).text) && !kept.every(a => CANNOT_END_LINE.has(a.text) || isWhitespace(a.text)) && widthOfAll(cur.slice(must(starts[c]))) + incoming <= maxWidth) b = c;
-    }
-    // opening brackets before it go too, over any white space between (not the line's first unit: the line would be empty)
-    for (let c = b; c > 1;) {
-      const t = must(cur[must(starts[c - 1])]).text;
-      if (isWhitespace(t)) c--;
-      else if (CANNOT_END_LINE.has(t)) b = c = c - 1;
-      else break;
+      if (c < b && !CANNOT_START_LINE.has(must(cur[must(starts[c])]).text)) {
+        c = withBrackets(c);
+        const solid = cur.slice(0, must(starts[c])).filter(a => !CANNOT_END_LINE.has(a.text) && !isWhitespace(a.text));
+        if (c > 0 && graphemes(solid.map(a => a.text).join('')).length >= 2 && widthOfAll(cur.slice(must(starts[c]))) + incoming <= maxWidth) b = c;
+      }
     }
     // the line keeps what stands before unit b, unless that is only opening brackets and white space (a bracket would end the line)
     const from = must(starts[b]);

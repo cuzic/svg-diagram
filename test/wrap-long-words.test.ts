@@ -77,3 +77,10 @@ test('D2 in phrase: a mark takes the whole bunsetsu before it when that fits, no
   assert.deepEqual(wrap('Claude が変更した部分を見て、確かめる', 90), ['Claude が', '変更した部分を', '見て、確かめる']);
   assert.deepEqual(wrap('確認されていて、', 50), ['確認されて', 'いて、'], 'the bunsetsu does not fit a line: the hiragana before the mark go, as before');
 });
+
+test('D2 in phrase: the bunsetsu is carried only when it fits with its opening brackets and the marks after the mark, and two characters stay', () => {
+  const mixed = (a: string): number => [...a].reduce((s, c) => s + (c.codePointAt(0)! > 0xff ? 10 : 5), 0);
+  assert.deepEqual(wrapAtoms(splitAtoms('a「確認されて、'), {maxWidth: 65, atomWidth: mixed, mode: 'phrase'}), ['a「確認され', 'て、'], 'with its bracket it would not fit');
+  assert.deepEqual(wrap('あ確認されて、」', 60), ['あ確認され', 'て、」'], 'with the 」 after the mark it would not fit');
+  assert.deepEqual(wrap('ア確認されて、', 60), ['ア確認され', 'て、'], 'one character would stay');
+});
