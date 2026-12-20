@@ -71,3 +71,14 @@ test('a failed verification always prints a reason line: no empty list, no blank
   assert.deepEqual(reasonIssues({issues: [{message: 'a'}, {message: ''}], problems: ['a', '']}).map(i => i.message), ['a', UNNAMED_PROBLEM]);
   assert.deepEqual(reasonIssues({problems: []}), [{message: UNNAMED_PROBLEM}]);
 });
+
+test('connect() with sides, 1 -> 3 below at the default gap: the slanted lines to the outer boxes do not count as crossing the middle box', async () => {
+  // the reported shape: before the line itself was checked (#624), the slanted line's bounding box "overlapped" the middle box by ~150x3px
+  for (const flex of [[1, 1, 1], [1, 2, 1], [2, 1, 2]] as const) {
+    const d = diagram({theme: 'blue', title: '要件', showTitle: false, legend: false}).add(
+      box({id: 'req', title: '要件', body: '要件の説明'}),
+      row([box({id: 'n', title: '通常', body, flex: flex[0]}), box({id: 'b', title: '例外', body, flex: flex[1]}), box({id: 'c', title: '境界', body, flex: flex[2]})]),
+      connect('req:bottom', 'n:top'), connect('req:bottom', 'b:top'), connect('req:bottom', 'c:top'));
+    assert.deepEqual((await checkDiagram(d)).verdict.problems, [], flex.join(':'));
+  }
+});
