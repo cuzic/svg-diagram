@@ -161,6 +161,8 @@ export interface LadderOpts extends RevealOpts, ScopeOpts {
   question?: 'box' | 'diamond';
   /** Number the questions 1..N with the badge of box({step}) at the left of each (the answers and the final box are not numbered). Not with `question: 'diamond'`. Default false. */
   numbered?: boolean;
+  /** 'center' (default): the two columns as wide as their text, in the middle of the band. 'stretch': the boxes widen to fill the band (ADR 0121 D2). The opposite default of row's `justify`. */
+  justify?: 'center' | 'stretch';
   maxNodeW?: number;
   id?: string;
 }
@@ -192,6 +194,8 @@ export interface StatesBand extends Omit<StatesOpts, 'focus'> {
   arrange?: 'ladder';
   /** Internal: decisionLadder({numbered}). */
   numbered?: true;
+  /** Internal: decisionLadder({justify: 'stretch'}). */
+  stretch?: true;
   /** Internal (discussionMap, ADR 0115 D3): the outer width of these nodes (the text wraps to it; wider when the text cannot), so a column of the graph takes the figure's spare width. */
   nodeW?: Readonly<Record<string, number>>;
   states: StateItem[];
@@ -518,6 +522,8 @@ export interface LaidOutStates extends Rect, Dimmed {
   /** The number of layouts the width search for `betterW` made (a cost check). */
   searched?: number;
   betterW?: {w: number; fromH: number; toH: number; gain: number};
+  /** decisionLadder(): the diagram's margins around the band that `ladder-height-bound` adds (left + right 2 * padX, top + bottom 2 * padY, ADR 0121 D2). Absent = 40 each. */
+  margins?: {x: number; y: number};
   /** The step badges of a numbered decisionLadder(): the circle's centre and radius, the number and its size (as box({step}) draws it). */
   badges?: {cx: number; cy: number; r: number; size: number; label: string}[];
   initial?: {x: number; y: number; r: number};

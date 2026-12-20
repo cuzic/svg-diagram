@@ -4140,6 +4140,14 @@
         "numbered": {
           "type": "boolean",
           "description": "true numbers the questions 1..N with the step badge of a box at the left of each (answers and the final box are not numbered). Not with question: 'diamond'. Default false."
+        },
+        "justify": {
+          "type": "string",
+          "enum": [
+            "center",
+            "stretch"
+          ],
+          "description": "'center' (default): the two columns as wide as their text, in the middle of the figure. 'stretch': the boxes widen to fill the figure's width (a question may then take one line where it took two; the figure is never taller)."
         }
       },
       "required": [
