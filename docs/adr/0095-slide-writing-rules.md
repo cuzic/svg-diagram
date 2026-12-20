@@ -324,3 +324,9 @@ svg-diagram には次の検査がすでにある。
 - D2: 見せ方は、図の部品の名前を `+` でつなぎ、段・セルは列ごとに ` | ` でつなぐ(文の列は `text`)。6 枚・6 割は ADR のまま。目次の地図(デッキが作る図)も数える。
 - D7: 満たすものに、問いのスライドの `answer`(リードの場所に描く)を足した。(a) の「い」で終わる名詞の一覧は 30 語ほど(違い・扱い・狙い・問い・使い など)。
 - D3: 形と名詞の一覧は、ADR も [J] も渡さない別のエージェントに、観点の題目と [M] の 1 文だけを渡して作った(クリーンルームの手順)。語ごとの出どころ: (M) Minto『The Pyramid Principle』の「中身の無い主張(「問題が 3 つある」)を避ける」、(A) Alley『The Craft of Scientific Presentations』の主張の見出し、(P) 米連邦 Plain Language Guidelines の「Use informative headings」、(G) スライドやブログの見出しの型の一般の観察。日本語は ポイント(G,A)・理由(M)・課題(M)・要因(M)・施策・視点・観点・教訓・要素・秘訣・コツ・原則・柱・法則・メリット・鍵・カギ・学び(G)・提言(M)・論点(M)、英語は takeaways(A,G)・reasons(M)・lessons・pillars・principles・tips(G)・insights(G,A)・factors(M)・ways・secrets・keys(G)・things(G,P)・points(A)・challenges(M)・considerations(P)・learnings(G)。作り手が「確かでない」とした 条件・特徴・ステップ は外した。1 と「第」の後の数、末尾か区切りの前に名詞が無い形(「3 つの課題を解消し…」)は当てない。[J] の一覧との重なりは、作り手が [J] を開かない手順なので、この PR では測っていない(レビューで測る)。
+
+## 実装の結果: D9・D30(2026-12-20)
+
+- 図の文字は、JSON の図の spec から取る(`specTexts`: `title`・`label`・`body`・`note`・`sub`・`text`・`caption`・`heading`・`name` の欄と、`layers`・`cells`・`items`・`steps` の配列の中の文字。漫画は除く)。`.ts` の図の文字は読まない(D2 と同じ shortcut)。
+- D9(`text-two-sentences`)はデッキの規則として `deckFindings` が出す(id は `DECK_RULE_DOCS`)。canvas の図の側(図の検査が spec の `canvas` を見て出す)はまだ作っていない。区切りは「。」「！」「？」だけで、英語の文の `.` は数えない。
+- D30(`deck-term-variant`)は、`termVariants` をデッキ全体の文字に掛け、どれか 1 枚のスライドに全部の表記がそろう揺れは出さない(そのスライドの中の揺れとして、図なら `term-variant` が出す)。語は単語として比べる(「ユーザー」は「ユーザ」を含まない)。

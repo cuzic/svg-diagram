@@ -2,6 +2,7 @@
 // function the three ways of drawing a deck call once (the CLI's pptx-deck, the Worker's renderDeckPptxEdge, present), and `accept` for a
 // deck (C6): the deck's rules accepted here, the figures' rules handed to each figure's spec.
 import type {DeckSpec} from './deck-spec-core.ts';
+import {termVariants} from './term-rules.ts';
 
 /** The rules of a deck, apart from the figures' RULE_DOCS (C3): what each says, as `check --explain` shows a figure's. */
 export const DECK_RULE_DOCS = {
@@ -12,6 +13,8 @@ export const DECK_RULE_DOCS = {
   'deck-title-count': 'タイトルが「3 つのポイント」のように中身の個数を先に示す。中身を数に合わせたくなるので、結論を書き、数は中身から決める',
   'deck-title-count-mismatch': 'タイトルの個数（「3 つの施策」）と、図（steps・chevron・pyramid）の項目の数が違う',
   'deck-chart-no-message': 'チャートのスライドに、言いたいこと（結論の文のタイトル、lead、callouts、文の段）が無い',
+  'deck-term-variant': '同じ語の表記が、スライドをまたいで揺れている（ユーザ / ユーザー など）。デッキ全体で 1 つに揃える',
+  'text-two-sentences': 'デッキの図の 1 つの箱に 2 文以上ある。1 つの箱には 1 文（要点）を置き、説明はノートか別の箱へ',
 } as const;
 export type DeckRuleId = keyof typeof DECK_RULE_DOCS;
 
@@ -88,6 +91,35 @@ export function titleCount(title: string): number | undefined {
   return NUMBER_WORDS[n] ?? Number(n);
 }
 
+/** The fields of a spec that hold text a reader sees, and the lists whose strings are such text (pyramid layers, table cells). */
+const TEXT_FIELDS: ReadonlySet<string> = new Set(['title', 'label', 'body', 'note', 'sub', 'text', 'caption', 'heading', 'name']);
+const TEXT_LISTS: ReadonlySet<string> = new Set(['layers', 'cells', 'items', 'steps']);
+/** D9, D30: the texts of a figure written as a JSON spec, with their places (`parts[0].items[1].body`); a comic's balloons are left out (D9). */
+export function specTexts(figure: unknown): {text: string; at: string}[] {
+  const out: {text: string; at: string}[] = [];
+  const walk = (v: unknown, at: string, text: boolean): void => {
+    if (typeof v === 'string') { if (text && v.trim()) out.push({text: v, at}); return; }
+    if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${at}[${i}]`, text)); return; }
+    if (typeof v !== 'object' || v === null) return;
+    for (const [k, x] of Object.entries(v)) walk(x, `${at}.${k}`, TEXT_FIELDS.has(k) || (TEXT_LISTS.has(k) && Array.isArray(x)));
+  };
+  const parts = (figure as {parts?: unknown} | null)?.parts;
+  if (Array.isArray(parts)) parts.forEach((p, i) => { if ((p as {type?: unknown} | null)?.type !== 'comic') walk(p, `parts[${i}]`, false); });
+  return out;
+}
+
+/** D9: the sentences of a text: cut at 。！？ outside 「」 and (), a last piece of two characters or more counting as one. */
+export function sentenceCount(text: string): number {
+  let depth = 0, n = 0, since = 0;
+  for (const ch of text) {
+    if ('「『(（'.includes(ch)) depth++;
+    else if ('」』)）'.includes(ch)) depth = Math.max(0, depth - 1);
+    else if (depth === 0 && '。！？'.includes(ch)) { if (since > 0) n++; since = 0; continue; }
+    if (!/\s/u.test(ch)) since++;
+  }
+  return n + (since >= 2 ? 1 : 0);
+}
+
 /** D2: the least body slides, and the share of them one form may take before the deck reads as the same slide over and over. */
 const SAME_FORM_MIN = 6, SAME_FORM_SHARE = 0.6;
 
@@ -109,6 +141,8 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckS
   const out: DeckFinding[] = [];
   /** D2: each body slide's form (the parts of its figure, or of each column or cell in order), null for a slide not judged. */
   const forms: (string | null)[] = [];
+  /** D30: each slide's texts: its title, lead, callouts and its figures' texts. */
+  const slideTexts: string[][] = [];
   deck.slides.forEach((s, i) => {
     const w = written.slides[i] as WrittenSlide | undefined, at = titlePath(w, i);
     // an agenda item's number (「K1 」) is the deck's, not the writer's
@@ -116,6 +150,11 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckS
     const cells = (s as {cells?: {figure?: unknown; text?: string}[]}).cells;
     const holders = s.columns ?? cells ?? (s.figure === undefined ? [] : [{figure: s.figure}]);
     const digests = holders.map(h => h.figure === undefined ? null : specDigest(h.figure));
+    const holderAt = (k: number) => s.columns ? `slides[${i}].columns[${k}].figure` : cells ? `slides[${i}].cells[${k}].figure` : `slides[${i}].figure`;
+    const figureTexts = holders.flatMap((h, k) => specTexts(h.figure).map(t => ({...t, at: `${holderAt(k)}.${t.at}`})));
+    // D9: one box, one sentence
+    for (const t of figureTexts) if (sentenceCount(t.text) >= 2) out.push({rule: 'text-two-sentences', severity: 'info', path: t.at, message: `「${t.text.length > 30 ? `${t.text.slice(0, 30)}…` : t.text}」に 2 文以上ある。要点の 1 文にし、説明はノートか別の箱へ`});
+    slideTexts.push([s.title, s.lead, ...(s.callouts ?? []).map(c => c.text), ...figureTexts.map(t => t.text)].filter((t): t is string => typeof t === 'string'));
     const judged = !isCover(s) && holders.some(h => h.figure !== undefined) && !digests.includes(undefined);
     forms.push(judged ? digests.map(d => d ? d.kinds.join('+') : 'text').join(' | ') : null);
     // D7: a chart says nothing unless the slide does
@@ -141,6 +180,14 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckS
       if (b === t || b.includes(t)) out.push({rule: 'deck-callout-repeats-title', severity: 'info', path: `slides[${i}].callouts[${k}].text`, message: `強調の行「${c.text}」がタイトルの言い換えになっている。意味合いか次の打ち手を書く`});
     });
   });
+  // D30: a spelling that differs across slides (one slide's own variants are its figure's term-variant)
+  // the words of each slide whole (「ユーザー」 does not hold 「ユーザ」), as termVariants reads them
+  const words = slideTexts.map(ts => new Set(ts.flatMap(t => t.match(/[ァ-ヴー]{3,}|(?<![A-Za-z0-9_-])[A-Za-z]{3,}(?![A-Za-z0-9_-])/gu) ?? [])));
+  for (const v of termVariants(slideTexts.flat())) {
+    const on = (w: string) => words.flatMap((ws, i) => ws.has(w) ? [i + 1] : []);
+    if (words.some(ws => v.every(w => ws.has(w)))) continue;
+    out.push({rule: 'deck-term-variant', severity: 'warn', path: 'slides', message: `同じ語の表記がスライドをまたいで揺れている: ${v.map(w => `「${w}」（${on(w).join('・')} 枚目）`).join('、')}。1 つに揃える`});
+  }
   // D2: a long deck where most body slides take one form
   const body = forms.filter((f): f is string => f !== null);
   const counts = new Map<string, number>();

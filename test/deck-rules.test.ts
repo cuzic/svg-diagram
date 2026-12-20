@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {closeMeasurer} from '../lib/dsl.ts';
-import {deckAcceptFor, deckFindings, deckOutline, figureAccept, isConclusionTitle, titleCount} from '../lib/deck-rules.ts';
+import {deckAcceptFor, deckFindings, deckOutline, figureAccept, isConclusionTitle, sentenceCount, titleCount} from '../lib/deck-rules.ts';
 import {validateDeck} from '../lib/deck-spec.ts';
 import {prepareDeck} from '../lib/deck-prepare.ts';
 import {validateSpec} from '../lib/spec.ts';
@@ -189,4 +189,20 @@ test('D2: six body slides or more, six in ten of one form; a cover, a figureless
   assert.deepEqual(said([...same(3), other, other, {title: 'y', columns: [{figure: chart()}, {text: '文'}]}]), [], 'a column slide is a form of its own');
   assert.deepEqual(said([...same(4), other, other]), ['deck-same-form slides'], 'four in six is six in ten or more');
   assert.equal(deckFindings({slides: [...same(5), other]} as DeckSpec, {'deck-same-form': '地域ごとに同じ形で比べる'}).find(f => f.rule === 'deck-same-form')?.accepted, '地域ごとに同じ形で比べる');
+});
+
+// ADR 0095 D9, D30: the texts of the slides and their figures
+test('D9: two sentences in one box of a deck figure; quotes, brackets, a lone mark and the slide\'s own lead are not counted', () => {
+  assert.deepEqual(['受付を早める。', '受付を早める。発送も早める。', '「早める。」と言った', '受付(仮。)を早める', 'ok?', 'Faster intake. Faster shipping.', '受付を早める。ね', '受付を早める。早い'].map(sentenceCount), [1, 2, 1, 1, 1, 1, 1, 2], 'only 。！？ cut (ADR 0095 D9), a last piece of one character is no sentence');
+  const fig = {version: 1, title: 'f', parts: [{type: 'flowchart', nodes: [{id: 'a', label: '受付を早める。発送も早める。'}, {id: 'b', label: '発送'}], edges: [{from: 'a', to: 'b'}]}]};
+  assert.deepEqual(rules({slides: [{title: '受付を早める', lead: '一文目。二文目。', columns: [{figure: fig}, {text: 'x'}]}]} as DeckSpec).filter(r => r.startsWith('text-two')),
+    ['text-two-sentences slides[0].columns[0].figure.parts[0].nodes[0].label']);
+});
+
+test('D30: a spelling that differs across slides, words compared whole; within one slide it is the figure\'s term-variant', () => {
+  const said = (slides: unknown[]) => deckFindings({slides} as DeckSpec).filter(f => f.rule === 'deck-term-variant').map(f => f.message);
+  assert.match(said([{title: 'ユーザーが増えた'}, {title: 'ユーザの声', callouts: [{text: '声を聞く'}]}])[0] ?? '', /「ユーザ」（2 枚目）、「ユーザー」（1 枚目）/);
+  assert.deepEqual(said([{title: 'ユーザーが増えた'}, {title: 'ユーザーの声'}]), []);
+  assert.deepEqual(said([{title: 'ユーザーとユーザ'}, {title: 'ユーザの声'}]), [], 'one slide holds both');
+  assert.equal(said([{title: 'x', figure: {version: 1, title: 'f', parts: [{type: 'pyramid', layers: ['サーバー', 'b']}]}}, {title: 'サーバの数'}]).length, 1, 'a figure\'s text counts');
 });
