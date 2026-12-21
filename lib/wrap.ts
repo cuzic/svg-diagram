@@ -239,10 +239,11 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
         && atomWidth(moved) + between.reduce((w, a) => w + atomWidth(a), 0) + atomWidth(must(last[0])) <= maxWidth) {
         prev.length = at;            // drops the moved atom and the white space after it ...
         last.unshift(moved, ...between); // ... which both go to the front of the last line
-      } else if (moved && HANGS.has(moved.text) && at >= 3) {
-        // a line that ends with a hung 「、」: the character before the mark comes down with it ('…け、' / 'こ' -> '…く' / 'け、こ')
-        const ch = must(prev[at - 1]);
-        if (!ch.glue && !CANNOT_START_LINE.has(ch.text) && !CANNOT_END_LINE.has(must(prev[at - 2]).text) && !isWhitespace(must(prev[at - 2]).text)
+      } else if (moved && HANGS.has(moved.text) && at >= 3 && prev.reduce((w, a) => w + atomWidth(a), 0) > maxWidth) {
+        // a line that ends with a hung 「、」: the character before the mark comes down with it ('…け、' / 'こ' -> '…く' / 'け、こ'),
+        // not out of a katakana / kanji run ('テスト、' stays whole: ADR 0120 D2)
+        const ch = must(prev[at - 1]), before = must(prev[at - 2]), run = scriptRun(ch.text);
+        if (!ch.glue && !(run && scriptRun(before.text) === run) && !CANNOT_START_LINE.has(ch.text) && !CANNOT_END_LINE.has(before.text) && !isWhitespace(before.text)
           && atomWidth(ch) + atomWidth(moved) + between.reduce((w, a) => w + atomWidth(a), 0) + atomWidth(must(last[0])) <= maxWidth) {
           prev.length = at - 1;
           last.unshift(ch, moved, ...between);

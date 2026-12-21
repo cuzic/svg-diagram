@@ -78,6 +78,11 @@ test('a line-ending 「、」「。」 hangs in the padding (`hang`); closing br
   assert.deepEqual(w('あいうえおかきくけ）こさし', 20), ['あいうえおかきく', 'け）こさし'], 'a closing bracket does not hang');
   assert.deepEqual(w('あいうえおかきくけ。」こ', 20), ['あいうえおかきく', 'け。」こ'], 'a 「。」 with a mark after it goes on with it');
   assert.deepEqual(w('あいうえおかきくけ、こ', 20), ['あいうえおかきく', 'け、こ'], 'no last line of one character: the hung mark comes down with the character before it');
+  for (const mode of ['phrase', 'bunsetsu'] as const) {
+    const m = (t: string) => wrapStyledAtoms(splitAtoms(t).map(text => ({text})), {maxWidth: 126, atomWidth: () => 14, mode, hang: 20}).map(l => l.map(a => a.text).join(''));
+    assert.deepEqual(m('あいうえおかテスト、こ'), ['あいうえおかテスト、', 'こ'], `${mode}: a katakana word is not split to fix the last line`);
+    assert.deepEqual(m('あいうえお東京都、こ'), ['あいうえお東京都、', 'こ'], `${mode}: nor a kanji run`);
+  }
   for (const mode of ['char', 'bunsetsu'] as const)
     assert.deepEqual(wrapStyledAtoms(splitAtoms('あいうえおかきくけ、こ').map(text => ({text})), {maxWidth: 126, atomWidth: () => 14, mode, hang: 20}).map(l => l.map(a => a.text).join('')).at(-1)!.length > 1, true, mode);
 });
