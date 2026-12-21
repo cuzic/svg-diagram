@@ -112,7 +112,8 @@ ADR 0027 は、帯ごとに「図形・線・表・画像」を決める表と�
 
 ### D6: 出力の形
 
-- `svg-diagram slides <src> --out <dir>` は、Slides の型が読むファイルを書く: `project/deck.json`、`project/deck.css`、`project/slides/<id>.html`(と D5 の `assets/`・`uploads.json`)。
+- `svg-diagram slides <src> --out <dir>` は、Slides の型が読むファイルを書く: `project/deck.json`、`project/deck.css`、`project/slides/<id>.html`、`uploads.json`(絵が無くても `[]`。このコマンドの書き出しの目印)、D5 の `assets/`。
+- `--out` は、新しいフォルダ、空のフォルダ、またはこのコマンドの前の書き出し(`project/deck.json` と `uploads.json` がある)に限る。前の書き出しなら、そのスライド(`figure`・`sNN`)と `uploads.json` に並ぶ画像を消してから書く。ほかのフォルダは断り、何も消さない(S2 のレビューで決めた)。
 - `deck.json` は型の指定どおりの値で書く: `"v":5`、`"lists":"css"`、`"format":{"v":1,"shared":["project/deck.css"]}`、`createdOnFiles`、`title`、`order`、`faces`。新しいデッキとしてだけ書く(既にスライドのあるデッキに `lists` や `format` を足さない)。
 - そのまま `publish_files` で、Slides の型から作ったアーティファクトへ送れる形にする(送るのは利用者か Claude。このコマンドはネットワークに出ない)。
 - デッキの文字(タイトル・リード・注記・出典)は `<h2>` と `<p>`、スピーカーノートは `<aside>`。
