@@ -45,7 +45,7 @@ export function readDeckFile(deckFile: string): DeckFileError | {ok: true; loade
       const v = readVideo(f, dir, where, errors);
       if (v) {
         const same = [...videos.values()].find(o => o.src === v.src);
-        if (same && (same.poster !== v.poster || same.title !== v.title)) errors.push(`${where}.video: the same video is used with another poster or title on an earlier slide: write the same poster and title in both places`);
+        if (same && (same.poster !== v.poster || same.title !== v.title)) errors.push(`${where}.video: the same video is used with another poster or title elsewhere in the deck: write the same poster and title in both places`);
         else { videos.set(key, v); sources.set(key, v.src); if (v.poster) files.push(v.poster); }
       }
       return {keep: false};
@@ -106,7 +106,7 @@ function mediaPath(p: unknown, dir: string, where: string, ext: RegExp, kinds: s
   let real: string;
   try { real = fs.realpathSync(path.resolve(dir, p)); } catch { errors.push(`${where}: ${p} does not exist`); return null; }
   const rel = path.relative(fs.realpathSync(dir), real);
-  if (rel.startsWith('..') || path.isAbsolute(rel)) { errors.push(`${where}: ${p} is outside the deck's folder: put the file in the deck's folder or below it`); return null; }
+  if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) { errors.push(`${where}: ${p} is outside the deck's folder: put the file in the deck's folder or below it`); return null; }
   if (!fs.statSync(real).isFile()) { errors.push(`${where}: ${p} is not a file`); return null; }
   return real;
 }

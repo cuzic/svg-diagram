@@ -71,10 +71,12 @@ export function videoMagicOk(file: string, head: Uint8Array): boolean {
 export function byteRange(header: string | undefined, size: number): {start: number; end: number} | null | 'bad' {
   if (!header) return null;
   const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
-  if (!m || (m[1] === '' && m[2] === '')) return m ? 'bad' : null; // a form this does not read (several ranges): the whole file
+  // a form this does not read (several ranges, an empty or backwards one) is no Range at all: the whole file (RFC 9110)
+  if (!m || (m[1] === '' && m[2] === '') || (m[1] !== '' && m[2] !== '' && Number(m[2]) < Number(m[1]))) return null;
+  if (m[1] === '' && Number(m[2]) === 0) return 'bad';
   const start = m[1] === '' ? Math.max(0, size - Number(m[2])) : Number(m[1]);
   const end = m[1] === '' || m[2] === '' ? size - 1 : Math.min(size - 1, Number(m[2]));
-  return start > end || start >= size ? 'bad' : {start, end};
+  return start >= size ? 'bad' : {start, end};
 }
 
 /** ADR 0124 D4: each slide with videos gets "動画: <file>" lines at the head of its notes (for the .pptx, where the video is a picture). `videos` by figureKey. */

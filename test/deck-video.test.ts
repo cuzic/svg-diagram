@@ -35,13 +35,14 @@ const deckFile = write('d/deck.json', {title: '動画', slides: [
   {title: '全体', figure: video, notes: 'もとのノート'},
   {title: '列', columns: [{caption: '録画', figure: video}, {text: '・一\n・二'}]},
   {title: 'ポスター無し', figure: {video: 'media/demo2.webm'}},
+  {title: 'セル', areas: ['a b'], cols: [2, 1], cells: [{area: 'b', text: '・手順'}, {area: 'a', figure: video}]},
 ]});
 
 test('the figure is taken out of the deck as a video (slide, column, cell); a deck without files says it needs one', () => {
   const got = loadDeck(deckFile);
   assert.ok(got.ok, got.ok ? '' : got.errors.join('\n'));
   if (!got.ok) return;
-  assert.deepEqual([...got.loaded.videos?.keys() ?? []], ['0', '1:0', '2']);
+  assert.deepEqual([...got.loaded.videos?.keys() ?? []], ['0', '1:0', '2', '3:1']);
   assert.equal(got.loaded.videos?.get('0')?.poster, fs.realpathSync(path.join(proj, 'd/media/demo.jpg')));
   assert.equal(got.loaded.videos?.get('2')?.title, 'demo2.webm');
   assert.equal(got.loaded.sources.get('2'), fs.realpathSync(path.join(proj, 'd/media/demo2.webm')));
@@ -109,6 +110,17 @@ test('serve draws a picture in the video\'s place, and says where the page lays 
   assert.match(r.slides[2]?.svg ?? '', /data:image\/png;base64/);
 });
 
+test('examples/video-deck.json draws with no error or warning', async () => {
+  installResolveHook();
+  configureMeasure({measure: 'font', fonts: JA_FONTS});
+  const got = loadDeck(path.join(ROOT, 'examples', 'video-deck.json'));
+  assert.ok(got.ok, got.ok ? '' : got.errors.join('\n'));
+  if (!got.ok) return;
+  const r = await renderDeck(got.loaded, {measure: 'font', fonts: JA_FONTS});
+  assert.deepEqual([r.errors, r.warnings], [[], []]);
+  assert.equal(r.slides.filter(s => s?.videos?.length).length, 3);
+});
+
 test('site copies the videos by their content\'s hash, lists them in slides.json, manifest.json and _headers (ADR 0124 D5)', () => {
   const out = path.join(proj, 'dist');
   const r = spawnSync(process.execPath, [path.join(ROOT, 'site-diagram.ts'), deckFile, '--out', out], {cwd: proj, encoding: 'utf8', timeout: 120_000});
@@ -148,7 +160,9 @@ test('the helpers: Range, names, magic bytes, notes, sizes', () => {
   assert.deepEqual(byteRange('bytes=90-500', 100), {start: 90, end: 99});
   assert.deepEqual(byteRange('bytes=-10', 100), {start: 90, end: 99});
   assert.equal(byteRange('bytes=100-', 100), 'bad');
-  assert.equal(byteRange('bytes=20-10', 100), 'bad');
+  assert.equal(byteRange('bytes=20-10', 100), null);
+  assert.equal(byteRange('bytes=-', 100), null);
+  assert.equal(byteRange('bytes=-0', 100), 'bad');
   assert.equal(byteRange('bytes=0-1,5-6', 100), null);
   assert.equal(mediaName('/a/B.MP4', 'ab'.repeat(32)), `m/${'ab'.repeat(8)}.mp4`);
   assert.ok(videoMagicOk('x.mp4', fs.readFileSync(path.join(MEDIA, 'demo.mp4')).subarray(0, 8)));

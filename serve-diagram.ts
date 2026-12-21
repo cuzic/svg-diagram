@@ -8,6 +8,7 @@
 import {createHash, randomBytes} from 'node:crypto';
 import {execFile, spawn} from 'node:child_process';
 import fs from 'node:fs';
+import {pipeline} from 'node:stream';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -157,7 +158,8 @@ function sendMedia(req: http.IncomingMessage, res: http.ServerResponse, m: Media
   const {start, end} = r ?? {start: 0, end: st.size - 1};
   res.writeHead(r ? 206 : 200, {...base, 'content-length': String(end - start + 1), ...(r ? {'content-range': `bytes ${start}-${end}/${st.size}`} : {})});
   if (req.method === 'HEAD' || st.size === 0) { res.end(); return; }
-  fs.createReadStream(m.file, {start, end}).on('error', () => res.destroy()).pipe(res);
+  // pipeline: a request the browser drops (every seek does) closes the file too (M1)
+  pipeline(fs.createReadStream(m.file, {start, end}), res, () => {});
 }
 const viewers = () => [...clients].filter(c => !c.presenter).length;
 function broadcastState(): void { const m = stateMessage(); for (const c of clients) sendTo(c, m); }

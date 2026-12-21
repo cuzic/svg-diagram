@@ -270,5 +270,5 @@ let largest = {rel: '', size: 0};
 for (const [rel, body] of files) { const n = Buffer.byteLength(body); if (n > largest.size) largest = {rel, size: n}; }
 for (const [rel, from] of copies) { const n = fs.statSync(from).size; if (n > largest.size) largest = {rel, size: n}; }
 const mib = (n: number) => `${(n / 1048576).toFixed(n < 1048576 ? 2 : 1)} MiB`;
-console.log(`\n✓ ${out}: ${drawn.length} decks, ${files.size} files (largest: ${largest.rel}, ${mib(largest.size)})`);
+console.log(`\n✓ ${out}: ${drawn.length} decks, ${files.size + copies.size} files (largest: ${largest.rel}, ${mib(largest.size)})`);
 console.log('  deploy it, for example to Cloudflare (Workers static assets): npx wrangler deploy   (see docs/deck-site-deploy.md)');
