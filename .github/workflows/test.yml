@@ -77,7 +77,7 @@ jobs:
       - name: examples pass the rule check
         if: matrix.shard == 1
         run: node check-diagram.ts --strict examples/*.ts
-  # the goldens (examples/out/*.svg) are rebuilt and compared byte for byte (pnpm golden without writing anything).
+  # the goldens (examples/out/*.svg) are rebuilt and compared byte for byte (pnpm golden without writing anything), then the PowerPoint golden (pnpm golden:pptx).
   # Text widths come from the font files fontconfig picks. The text is measured with the pinned Noto Sans JP (the font the Worker bundles),
   # installed into fontconfig here (not in the test job, whose browser comparisons keep their fonts); the rest is the test job's fonts:
   # fonts-noto-cjk and what `playwright install --with-deps chromium` installs (install-deps: the same apt packages, without the browser).
@@ -114,4 +114,16 @@ jobs:
         run: |
           msg="examples/out の golden が、CI のフォントでの再生成と一致しない。CI と同じフォントの Docker で作り直す: scripts/golden-docker.sh --write（変わった図を目で確かめてから examples/out をコミットする）。手元の pnpm golden はフォントが違うので正解にならない。README の「golden（examples/out）の検査と作り直し」を参照"
           echo "::error title=golden drift::$msg"
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+      # the PowerPoint golden (examples/out/pptx-golden.json) holds for the same fonts, so it is compared here too (about 6 seconds on a runner);
+      # it runs after an SVG golden failure as well, so both are reported. Rewriting it is the hand-run workflow pptx-golden.yml (update=true)
+      - name: the PowerPoint golden matches a rebuild
+        id: pptx
+        if: success() || steps.golden.outcome == 'failure'
+        run: pnpm golden:pptx
+      - name: how to regenerate the PowerPoint golden
+        if: failure() && steps.pptx.outcome == 'failure'
+        run: |
+          msg="examples/out/pptx-golden.json（PowerPoint の golden）が、CI のフォントでの再生成と一致しない。CI で作り直す: gh workflow run pptx-golden.yml --ref <このブランチ> -f update=true を回し、終わったら gh run list --workflow pptx-golden.yml --branch <このブランチ> -L 1 で run-id を調べ、gh run download <run-id> -n pptx-golden -D <一時ディレクトリ> で取った pptx-golden.json を examples/out/ にコピーしてコミットする（上の changed: の名前が、変えるつもりの図だけかを確かめてから）。手元の pnpm golden:pptx はフォントが違うので正解にならない。README の「golden（examples/out）の検査と作り直し」を参照"
+          echo "::error title=pptx golden drift::$msg"
           echo "$msg" >> "$GITHUB_STEP_SUMMARY"
