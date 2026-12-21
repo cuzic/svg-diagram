@@ -52,9 +52,19 @@ if (value('--urls') !== undefined) {
 } else {
   const out = value('--out');
   if (!out) usage('--out DIR is needed');
-  // the folder is new, empty, or an earlier export (its project/deck.json): no other folder's files are replaced or removed
-  const earlier = fs.existsSync(path.join(out as string, 'project', 'deck.json'));
-  if (!earlier && fs.existsSync(out as string) && fs.readdirSync(out as string).length) usage(`${out} is not empty and holds no earlier export (project/deck.json): give a new or empty folder`);
+  // the folder is new, empty, or an earlier export of this command (project/deck.json and its uploads.json, which every export writes):
+  // no other folder's files are replaced or removed, and what an earlier export lists is read before anything goes
+  if (fs.existsSync(out as string) && !fs.statSync(out as string).isDirectory()) usage(`${out} is a file: give a folder`);
+  const list = path.join(out as string, 'uploads.json');
+  const earlier = fs.existsSync(path.join(out as string, 'project', 'deck.json')) && fs.existsSync(list);
+  if (!earlier && fs.existsSync(out as string) && fs.readdirSync(out as string).length) usage(`${out} is not empty and holds no earlier export of svg-diagram slides (project/deck.json and uploads.json): give a new or empty folder`);
+  let oldAssets: string[] = [];
+  if (earlier) {
+    let old: unknown;
+    try { old = JSON.parse(fs.readFileSync(list, 'utf8')); } catch { usage(`${list} cannot be read: remove the folder's export by hand, or give a new folder`); }
+    if (!Array.isArray(old)) usage(`${list} is not a list: remove the folder's export by hand, or give a new folder`);
+    oldAssets = (old as {file?: unknown}[]).map(u => u?.file).filter((f): f is string => typeof f === 'string' && /^assets\/\d+\.(svg|png)$/.test(f));
+  }
   if (!rest.length || rest.some(f => !f.endsWith('.ts'))) usage('slides takes one or more .ts diagram sources');
   // D6: --created-at, else SOURCE_DATE_EPOCH, else now; a time with its zone, so the bytes do not depend on the machine's
   const given = value('--created-at'), epoch = process.env['SOURCE_DATE_EPOCH'];
@@ -93,11 +103,9 @@ if (value('--urls') !== undefined) {
       } else {
         // an earlier export's slides and pictures go first: the type shows every slide file in the folder, listed in order or not
         if (earlier) {
-          const slidesDir = path.join(out as string, 'project', 'slides'), list = path.join(out as string, 'uploads.json');
+          const slidesDir = path.join(out as string, 'project', 'slides');
           for (const f of fs.existsSync(slidesDir) ? fs.readdirSync(slidesDir) : []) if (/^(figure|s\d+)\.html$/.test(f)) fs.rmSync(path.join(slidesDir, f));
-          const old = fs.existsSync(list) ? JSON.parse(fs.readFileSync(list, 'utf8')) as {file?: unknown}[] : [];
-          for (const u of old) if (typeof u.file === 'string' && /^assets\/\d+\.(svg|png)$/.test(u.file)) fs.rmSync(path.join(out as string, u.file), {force: true});
-          fs.rmSync(list, {force: true});
+          for (const f of oldAssets) fs.rmSync(path.join(out as string, f), {force: true});
         }
         for (const f of x.files) { const file = path.join(out as string, f.path); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, f.data); }
         for (const s of x.slides) console.log(`wrote ${path.join(out as string, 'project', 'slides', s.id + '.html')} (${s.name}, ×${s.scale.toFixed(2)}, ${Math.round(s.bytes / 1024)}KB)`);

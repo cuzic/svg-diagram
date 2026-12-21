@@ -21,7 +21,7 @@ test.after(() => closeMeasurer());
 
 test('one figure: the type\'s three kinds of file, the slide id "figure", the index as the type asks (D6)', async () => {
   const x = exportSlides([{laidOut: await laid(flow()), name: 'flow'}], {font, measure, createdAt: AT, rasterize: () => new Uint8Array()});
-  assert.deepEqual(x.files.map(f => f.path), ['project/deck.json', 'project/deck.css', 'project/slides/figure.html']);
+  assert.deepEqual(x.files.map(f => f.path), ['project/deck.json', 'project/deck.css', 'project/slides/figure.html', 'uploads.json']);
   const deck = JSON.parse(x.files[0]!.data as string) as Record<string, unknown>;
   assert.equal(deck['v'], 5);
   assert.equal(deck['lists'], 'css');
@@ -69,7 +69,7 @@ test('pictures: their text is outlined (no <text> reaches a slide), a raster pic
   const again = spawnSync(process.execPath, [path.join(ROOT, 'slides-diagram.ts'), path.join(ROOT, 'examples/chart-combo.ts'), '--out', out, '--created-at', AT], {encoding: 'utf8', cwd: ROOT});
   assert.equal(again.status, 0, again.stderr);
   assert.deepEqual(fs.readdirSync(path.join(out, 'project/slides')), ['figure.html']);
-  assert.equal(fs.existsSync(path.join(out, 'uploads.json')), false);
+  assert.equal(fs.readFileSync(path.join(out, 'uploads.json'), 'utf8'), '[]\n');
   assert.deepEqual(fs.readdirSync(path.join(out, 'assets')), []);
   // a folder that is not an earlier export is refused, and nothing in it is removed
   const other = fs.mkdtempSync(path.join(os.tmpdir(), 'slides-other-'));
@@ -77,6 +77,10 @@ test('pictures: their text is outlined (no <text> reaches a slide), a raster pic
   const refused = spawnSync(process.execPath, [path.join(ROOT, 'slides-diagram.ts'), path.join(ROOT, 'examples/chart-combo.ts'), '--out', other, '--created-at', AT], {encoding: 'utf8', cwd: ROOT});
   assert.equal(refused.status, 2);
   assert.ok(fs.existsSync(path.join(other, 'assets/logo.png')));
+  // nor a deck made by hand (a deck.json but no uploads.json of this command)
+  fs.mkdirSync(path.join(other, 'project/slides'), {recursive: true}); fs.writeFileSync(path.join(other, 'project/deck.json'), '{}'); fs.writeFileSync(path.join(other, 'project/slides/s01.html'), '<section></section>');
+  assert.equal(spawnSync(process.execPath, [path.join(ROOT, 'slides-diagram.ts'), path.join(ROOT, 'examples/chart-combo.ts'), '--out', other, '--created-at', AT], {encoding: 'utf8', cwd: ROOT}).status, 2);
+  assert.ok(fs.existsSync(path.join(other, 'project/slides/s01.html')));
 });
 
 test('D7: a table past the type\'s 100 rows is a problem', async () => {

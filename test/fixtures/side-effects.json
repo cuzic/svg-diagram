@@ -142,7 +142,7 @@
   "pptx-diagram.ts": {"count": 82, "reason": "Runs the PPTX CLI and exports presentations."},
   "preview-svg.ts": {"count": 66, "reason": "Runs the preview CLI and renders a PNG or terminal image."},
   "serve-diagram.ts": {"count": 170, "reason": "Runs the serve CLI and starts the presenter server."},
-  "slides-diagram.ts": {"count": 211, "reason": "Runs the slides CLI and writes the files of a deck of Claude's Slides type."},
+  "slides-diagram.ts": {"count": 227, "reason": "Runs the slides CLI and writes the files of a deck of Claude's Slides type."},
   "show-diagram.ts": {"count": 222, "reason": "Runs the show CLI and displays or writes diagram previews."},
   "site-diagram.ts": {"count": 379, "reason": "Runs the site CLI and writes the deck website."},
   "spec-diagram.ts": {"count":10,"reason":"Runs the JSON spec CLI and reports its exit code."},

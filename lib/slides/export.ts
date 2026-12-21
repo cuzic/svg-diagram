@@ -104,7 +104,7 @@ export function exportSlides(figures: readonly SlidesFigure[], opts: SlidesOptio
   files.unshift(
     {path: 'project/deck.json', data: JSON.stringify(deck, null, 2) + '\n'},
     {path: 'project/deck.css', data: "section { padding: 128px; background: #ffffff; font-family: 'BIZ UDPGothic', sans-serif; color: #22201b; }\nsection p { margin: 0; }\n"});
-  if (uploads.length) files.push({path: 'uploads.json', data: JSON.stringify(uploads, null, 2) + '\n'});
+  files.push({path: 'uploads.json', data: JSON.stringify(uploads, null, 2) + '\n'}); // (also when empty: it marks the folder as this command's export)
   return {files, uploads, problems, warnings, stats, slides};
 }
 
