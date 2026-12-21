@@ -8,6 +8,7 @@ import {bandXml} from '../pptx/bands.ts';
 import {bandPicture} from '../pptx/image-band.ts';
 import {svgShapesXml} from '../pptx/svg-shapes.ts';
 import {planSlideWith, fontsOf} from '../pptx/slide-core.ts';
+import type {Fonts} from '../pptx/xml.ts';
 import {imageRids} from '../pptx/package.ts';
 import {evalConnector, type ConnXfrm, type Pt} from '../pptx/geom.ts';
 import {at, kid, kids, parse, isEl, type El} from './xml.ts';
@@ -21,19 +22,23 @@ interface Para {align: 'left' | 'center' | 'right'; marL: number; pitch: number;
 interface TextFrame {l: number; t: number; r: number; b: number; anchor: 't' | 'ctr' | 'b'; paras: Para[]}
 interface Paint {fill?: string; fillAlpha?: number; stroke?: string; strokeW: number; dash: boolean; head: string; tail: string}
 type Geo = {k: 'rect'} | {k: 'round'; r: number} | {k: 'ellipse'} | {k: 'path'; subpaths: string[][]; open: boolean; w: number; h: number; segs: Pt[][] | null};
-export interface Part {annot?: boolean; kind: 'shape' | 'line' | 'pic' | 'table'; band: string; name: string; x: number; y: number; w: number; h: number; geo?: Geo; paint?: Paint; text?: TextFrame; pts?: Pt[]; svg?: string; table?: El}
+export interface Part {kind: 'shape' | 'line' | 'pic' | 'table'; band: string; name: string; x: number; y: number; w: number; h: number; geo?: Geo; paint?: Paint; text?: TextFrame; pts?: Pt[]; svg?: string; table?: El}
 
 export interface Stats {[k: string]: number}
-/** ADR 0122 D2: may this line be an <x-connector> (its band is on the list, and it is not an annotation)? */
-export const CONNECTOR_BANDS_OF = (p: Part): boolean => CONNECTOR_BANDS.has(p.band) && !p.annot;
+/** ADR 0122 D2: may this line be an <x-connector> (its band is on the list; an annotation's band is `annot …`, which is not)? */
+export const CONNECTOR_BANDS_OF = (p: Part): boolean => CONNECTOR_BANDS.has(p.band);
 const bump = (s: Stats, k: string, n = 1): void => { s[k] = (s[k] ?? 0) + n; };
 
 /** planSlide, with each band's XML marked by comments so that every part knows its band. */
-export function planMarked(ld: LaidOutDiagram) {
+/** The slide as the PPTX writer plans it, each band's shapes between `<!--band:TYPE-->` and `<!--/band-->` (D1), and each connect's in
+ *  `connects` or, for an annotation's line (drawn as a picture, D2), `annot <its words>` (the picture's alt text); a connect drawn as no shape at all is marked `<!--lost-->`. */
+export function planMarked(ld: LaidOutDiagram, fonts: Fonts = fontsOf()) {
   const title = ld.medium === 'doc' ? diagramTitle(ld) : '';
   const marked: typeof bandXml = (band, ctx, index) => `<!--band:${band.type}-->${bandXml(band, ctx, index)}<!--/band-->`;
-  return planSlideWith(ld, fontsOf(), marked, {title, desc: title ? diagramDesc(ld) : '', spans: {group: groupSpan, swimlane: swimlaneSpan},
-    overlay: {picture: (band, index) => bandPicture(ld, band, index), shapes: svgShapesXml}});
+  const markConnect = (c: LaidOutDiagram['connects'][number], xml: string): string =>
+    /<p:(?:cxnSp|sp)>/.test(xml) ? `<!--band:${c.annot ? `annot ${(c.label ?? '').replace(/-/g, '‐').replace(/[<>&]/g, ' ')}`.trimEnd() : 'connects'}-->${xml}<!--/band-->` : `<!--lost-->${xml}`;
+  return planSlideWith(ld, fonts, marked, {title, desc: title ? diagramDesc(ld) : '', spans: {group: groupSpan, swimlane: swimlaneSpan},
+    overlay: {picture: (band, index) => bandPicture(ld, band, index), shapes: svgShapesXml}, markConnect});
 }
 
 const num = (v: string | undefined, d = 0): number => v === undefined ? d : Number(v);
@@ -133,16 +138,17 @@ const xfrmOf = (e: El | undefined): {x: number; y: number; w: number; h: number;
   return {x: num(off?.attrs['x']) / EMU, y: num(off?.attrs['y']) / EMU, w: num(ext?.attrs['cx']) / EMU, h: num(ext?.attrs['cy']) / EMU, rot: num(e?.attrs['rot']), flipH: e?.attrs['flipH'] === '1', flipV: e?.attrs['flipV'] === '1'};
 };
 
-export function readSlide(xml: string, pictures: readonly {svg: string}[], stats: Stats): {parts: Part[]; bg?: string} {
+/** `lost`: how many of the diagram's connects were drawn as no shape (planMarked). */
+export function readSlide(xml: string, pictures: readonly {svg: string}[], stats: Stats): {parts: Part[]; bg?: string; lost: number} {
   const root = parse(xml), sld = kid(root, 'p:sld'), tree = at(sld, 'p:cSld', 'p:spTree');
   const bg = color(at(sld, 'p:cSld', 'p:bg', 'p:bgPr')).c;
   const parts: Part[] = [];
   const bandStack: string[] = [];
-  let seenBand = false;
-  const band = (): string => bandStack[bandStack.length - 1] ?? (seenBand ? 'connects' : 'root');
+  let lost = 0;
+  const band = (): string => bandStack[bandStack.length - 1] ?? 'root';
   const walk = (e: El): void => {
     for (const n of e.children) {
-      if ('comment' in n) { if (n.comment.startsWith('band:')) { bandStack.push(n.comment.slice(5)); seenBand = true; } else if (n.comment === '/band') bandStack.pop(); continue; }
+      if ('comment' in n) { if (n.comment.startsWith('band:')) bandStack.push(n.comment.slice(5)); else if (n.comment === '/band') bandStack.pop(); else if (n.comment === 'lost') lost++; continue; }
       if (!isEl(n)) continue;
       const name = at(n, n.name === 'p:sp' ? 'p:nvSpPr' : n.name === 'p:cxnSp' ? 'p:nvCxnSpPr' : n.name === 'p:pic' ? 'p:nvPicPr' : n.name === 'p:graphicFrame' ? 'p:nvGraphicFramePr' : 'p:nvGrpSpPr', 'p:cNvPr')?.attrs['name'] ?? '';
       if (n.name === 'p:grpSp') { bump(stats, 'group (flattened)'); walk(n); continue; }
@@ -186,5 +192,5 @@ export function readSlide(xml: string, pictures: readonly {svg: string}[], stats
     }
   };
   if (tree) walk(tree);
-  return {parts, ...(bg ? {bg} : {})};
+  return {parts, lost, ...(bg ? {bg} : {})};
 }

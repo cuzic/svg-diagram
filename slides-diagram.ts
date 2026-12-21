@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// svg-diagram slides <source.ts>... --out DIR [--title TEXT] [--created-at ISO]   (ADR 0122: the files of a deck of Claude's Slides type)
+// svg-diagram slides <source.ts>... | <deck.json> --out DIR [--title TEXT] [--created-at ISO]   (ADR 0122: the files of a deck of Claude's Slides type)
 // svg-diagram slides --urls DIR N=URL...                                         (D5: put the uploaded pictures' addresses in the slides)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,11 +10,13 @@ import {renderDiagram} from './lib/dsl/render.ts';
 import {closeMeasurer} from './lib/measure.ts';
 import {outlineFontCheck, outlineFontFromFiles, textBox} from './lib/font-metrics.ts';
 import {formatBuildError} from './lib/error-format.ts';
-import {exportSlides, fillUploads, type SlidesFigure} from './lib/slides/export.ts';
+import {exportDeckSlides, exportSlides, fillUploads, type SlidesExport, type SlidesFigure} from './lib/slides/export.ts';
+import {planDeckFile} from './lib/deck-plan-node.ts';
+import {planMarked} from './lib/slides/read.ts';
 import type {FontFamily} from './lib/types/core.ts';
 
 installResolveHook();
-const USAGE = 'Usage: svg-diagram slides <source.ts>... --out DIR [--title TEXT] [--created-at ISO]\n       svg-diagram slides --urls DIR N=URL...';
+const USAGE = 'Usage: svg-diagram slides <source.ts>... | <deck.json> --out DIR [--title TEXT] [--created-at ISO]\n       svg-diagram slides --urls DIR N=URL...';
 const args = process.argv.slice(2), values = ['--out', '--title', '--created-at', '--urls'];
 const usage = (message?: string): never => { console.error(message ? `✗ ${message}\n${USAGE}` : USAGE); process.exit(2); };
 if (args.includes('--help') || args.includes('-h')) { console.log(USAGE); process.exit(0); }
@@ -48,41 +50,55 @@ if (value('--urls') !== undefined) {
 } else {
   const out = value('--out');
   if (!out) usage('--out DIR is needed');
-  if (!rest.length || rest.some(f => !f.endsWith('.ts'))) usage('slides takes one or more .ts diagram sources');
+  const deckFile = rest.length === 1 && rest[0]!.endsWith('.json') ? path.resolve(rest[0]!) : undefined;
+  if (!deckFile && (!rest.length || rest.some(f => !f.endsWith('.ts')))) usage('slides takes one or more .ts diagram sources, or one deck .json');
   const created = value('--created-at') ?? (process.env['SOURCE_DATE_EPOCH'] ? new Date(Number(process.env['SOURCE_DATE_EPOCH']) * 1000).toISOString() : new Date().toISOString());
   const createdAt = new Date(created);
   if (Number.isNaN(createdAt.getTime())) usage(`--created-at needs a time such as 2026-12-20T09:00:00Z (got ${created})`);
-  try {
-    const figures: SlidesFigure[] = [], failures: string[] = [];
-    let cfg = loadConfig(path.dirname(path.resolve(rest[0] as string)));
-    for (const source of rest) {
-      try {
-        const abs = path.resolve(source);
-        cfg = loadConfig(path.dirname(abs));
-        const r = await renderDiagram(await loadDiagram(abs, cfg), {name: path.basename(abs, '.ts') + '.svg', budget: 'cacheOnly'});
-        figures.push({laidOut: r.laidOut, name: path.basename(abs, '.ts')});
-      } catch (error) { failures.push(formatBuildError(source, error)); }
-    }
-    if (failures.length) {
-      failures.forEach(f => console.error(f));
-      console.error(`✗ ${failures.length} of ${rest.length} inputs failed; nothing was written`);
+  const title = value('--title'), at = createdAt.toISOString().replace(/\.\d+Z$/, 'Z');
+  const fontsFor = (cfg: ReturnType<typeof loadConfig>) => {
+    const fonts = outlineFontCheck(cfg.fonts);
+    if (!fonts.ok) { console.error(`✗ the fonts to outline the pictures' text are missing: ${fonts.missing.join(', ')}`); process.exit(1); }
+    return {font: outlineFontFromFiles(cfg.fonts), measure: (t: string, family: FontFamily, s: number, w: number) => textBox(t, family, s, w, cfg.fonts), createdAt: at};
+  };
+  const write = (x: SlidesExport): void => {
+    for (const w of x.warnings) console.error(`⚠ ${w}`);
+    if (x.problems.length) {
+      for (const p of x.problems) console.error(`✗ ${p}`);
+      console.error(`✗ ${x.problems.length} problem(s); nothing was written`);
       process.exitCode = 1;
-    } else {
-      const fonts = outlineFontCheck(cfg.fonts);
-      if (!fonts.ok) { console.error(`✗ the fonts to outline the pictures' text are missing: ${fonts.missing.join(', ')}`); process.exit(1); }
-      const measure = (t: string, family: FontFamily, s: number, w: number) => textBox(t, family, s, w, cfg.fonts);
-      const title = value('--title');
-      const x = exportSlides(figures, {font: outlineFontFromFiles(cfg.fonts), measure, createdAt: createdAt.toISOString().replace(/\.\d+Z$/, 'Z'), ...(title ? {title} : {})});
-      for (const w of x.warnings) console.error(`⚠ ${w}`);
-      if (x.problems.length) {
-        for (const p of x.problems) console.error(`✗ ${p}`);
-        console.error(`✗ ${x.problems.length} problem(s); nothing was written`);
-        process.exitCode = 1;
-      } else {
-        for (const f of x.files) { const file = path.join(out as string, f.path); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, f.data); }
-        for (const s of x.slides) console.log(`wrote ${path.join(out as string, 'project', 'slides', s.id + '.html')} (${s.name}, ×${s.scale.toFixed(2)}, ${Math.round(s.bytes / 1024)}KB)`);
-        if (x.uploads.length) console.log(`${x.uploads.length} picture(s) to upload: see ${path.join(out as string, 'uploads.json')}, then svg-diagram slides --urls ${out} 0=/_blob/<id> ...`);
+      return;
+    }
+    for (const f of x.files) { const file = path.join(out as string, f.path); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, f.data); }
+    for (const s of x.slides) console.log(`wrote ${path.join(out as string, 'project', 'slides', s.id + '.html')} (${s.name}, ×${s.scale.toFixed(2)}, ${Math.round(s.bytes / 1024)}KB)`);
+    if (x.uploads.length) console.log(`${x.uploads.length} picture(s) to upload: see ${path.join(out as string, 'uploads.json')}, then svg-diagram slides --urls ${out} 0=/_blob/<id> ...`);
+  };
+  try {
+    if (deckFile) {
+      // a deck (D4): planned as pptx-deck plans it, each figure marked by band for the reader
+      const got = await planDeckFile(deckFile, {plan: planMarked, warn: line => console.error(`⚠ ${line}`)});
+      if (!got.ok) { got.errors.forEach(e => console.error(`✗ ${e}`)); console.error('✗ nothing was written'); process.exitCode = 1; }
+      else {
+        const base = fontsFor(got.cfg), width = (t: string, s: number, b: boolean) => textBox(t, 'sans', s, b ? 700 : 400, got.cfg.fonts).w;
+        const slides = got.planned.map((p, i) => ({xml: p.xml, pictures: p.pictures, notes: p.notes, name: p.name, ...(got.deck.slides[i]?.trail ? {trail: got.deck.slides[i]!.trail!} : {})}));
+        write(exportDeckSlides(slides, {...base, width, ...(title ?? got.deck.title ? {deckTitle: (title ?? got.deck.title)!} : {})}));
       }
+    } else {
+      const figures: SlidesFigure[] = [], failures: string[] = [];
+      let cfg = loadConfig(path.dirname(path.resolve(rest[0] as string)));
+      for (const source of rest) {
+        try {
+          const abs = path.resolve(source);
+          cfg = loadConfig(path.dirname(abs));
+          const r = await renderDiagram(await loadDiagram(abs, cfg), {name: path.basename(abs, '.ts') + '.svg', budget: 'cacheOnly'});
+          figures.push({laidOut: r.laidOut, name: path.basename(abs, '.ts')});
+        } catch (error) { failures.push(formatBuildError(source, error)); }
+      }
+      if (failures.length) {
+        failures.forEach(f => console.error(f));
+        console.error(`✗ ${failures.length} of ${rest.length} inputs failed; nothing was written`);
+        process.exitCode = 1;
+      } else write(exportSlides(figures, {...fontsFor(cfg), ...(title ? {title} : {})}));
     }
   } finally { await closeMeasurer(); }
 }
