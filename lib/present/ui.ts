@@ -474,8 +474,8 @@ wake();
 document.addEventListener('keydown', function (e) {
   if (e.altKey || e.ctrlKey || e.metaKey || (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) return;
   var k = e.key, o = $('overview'), hp = $('help');
-  // a video with the focus keeps its keys (space: play / pause, arrows: seek and volume); a clicker's PageDown / PageUp and Esc still work
-  if (e.target && e.target.tagName === 'VIDEO' && k !== 'PageDown' && k !== 'PageUp' && k !== 'Escape') return;
+  // a video with the focus keeps its keys (space: play / pause, arrows: seek and volume); a clicker's PageDown / PageUp still turn the slides, Esc gives the keys back to the page
+  if (e.target && e.target.tagName === 'VIDEO') { if (k === 'Escape') { e.target.blur(); return; } if (k !== 'PageDown' && k !== 'PageUp') return; }
   if (k === '?' || (k === 'Escape' && !hp.hidden)) { toggleHelp(); e.preventDefault(); return; }
   if (k === 'Escape' && !o.hidden) { o.hidden = true; return; }
   // zoomed in: Esc is the whole slide again, and the arrows move the view (as PowerPoint Live does); at 100% they turn the slides

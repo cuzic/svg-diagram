@@ -13,7 +13,7 @@ import {installResolveHook} from '../lib/resolve-hook.ts';
 import {renderDeck} from '../lib/present/render-deck.ts';
 import {checkSlideSvg} from '../lib/present/svg-allow.ts';
 import {PAGE_CSP_META, PRESENT_JS} from '../lib/present/ui.ts';
-import {byteRange, mediaName, mediaReport, MEDIA_WARN_BYTES, pageVideos, videoMagicOk, withVideoNotes} from '../lib/deck-video.ts';
+import {byteRange, isVideoFigure, mediaName, videoDiagram, videoOnSlide, mediaReport, MEDIA_WARN_BYTES, pageVideos, videoMagicOk, withVideoNotes} from '../lib/deck-video.ts';
 import {JA_FONTS} from './helpers/text-engine.ts';
 import {unzipEntry, unzipNames} from './helpers/pptx/unzip.ts';
 
@@ -138,6 +138,10 @@ test('pptx-deck draws the poster as a picture and names the video in the notes (
 });
 
 test('the helpers: Range, names, magic bytes, notes, sizes', () => {
+  assert.ok(isVideoFigure({video: 'a.mp4'}) && !isVideoFigure({version: 1}) && !isVideoFigure('a.mp4'));
+  assert.equal(videoDiagram({src: '/a/v.mp4', title: 't'}).bands.length, 1);
+  const laid = {laidOut: [{x: 21, y: 20, w: 900, h: 506}]} as unknown as Parameters<typeof videoOnSlide>[1];
+  assert.deepEqual(videoOnSlide({src: '/a/v.mp4', title: 't'}, laid, {x: 100, y: 50, k: 0.5}, {w: 1000, h: 500}), {src: '/a/v.mp4', title: 't', x: 0.11, y: 0.12, w: 0.45, h: 0.508});
   assert.equal(byteRange(undefined, 100), null);
   assert.deepEqual(byteRange('bytes=0-', 100), {start: 0, end: 99});
   assert.deepEqual(byteRange('bytes=10-19', 100), {start: 10, end: 19});
@@ -162,7 +166,7 @@ test('the helpers: Range, names, magic bytes, notes, sizes', () => {
 test('the page lays a <video> over the slide and leaves its controls to it (ADR 0124 D4a)', () => {
   assert.match(PAGE_CSP_META, /media-src 'self'/);
   for (const s of ["  showVideos(s);", "el.preload = 'metadata'", "el.setAttribute('playsinline', '')", 'el.controls = true', "$('vids').style.transform = img.style.transform",
-    "e.target.tagName === 'VIDEO' && k !== 'PageDown' && k !== 'PageUp' && k !== 'Escape'", "if (onVideo(e)) { sx = null; panFrom = null; return; }", "layer.getAttribute('data-for') === key", "poster: v.poster ? new URL(String(v.poster), base).href : ''", "src: new URL(String(v.src), base).href"]) {
+    "if (k === 'Escape') { e.target.blur(); return; } if (k !== 'PageDown' && k !== 'PageUp') return;", "if (onVideo(e)) { sx = null; panFrom = null; return; }", "layer.getAttribute('data-for') === key", "poster: v.poster ? new URL(String(v.poster), base).href : ''", "src: new URL(String(v.src), base).href"]) {
     assert.ok(PRESENT_JS.includes(s), s);
   }
   assert.doesNotMatch(PRESENT_JS, /autoplay|\.muted\s*=/);
