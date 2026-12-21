@@ -10,16 +10,19 @@ import {inlineSvg, uploadImg, writeSection, type Placed} from './write.ts';
 export const SLIDE_W = 1920, SLIDE_H = 1080, MARGIN = 128;
 const INNER_W = SLIDE_W - 2 * MARGIN, INNER_H = SLIDE_H - 2 * MARGIN;
 /** The type's limits (its format.md): a slide's file, and what is outside its drawings (<svg>) and embeds; a table's cells. */
-export const SLIDE_MAX_BYTES = 500 * 1024, SLIDE_MAX_TEXT_BYTES = 240 * 1024, TABLE_MAX_CELLS = 4000;
+export const SLIDE_MAX_BYTES = 500 * 1024, SLIDE_MAX_TEXT_BYTES = 240 * 1024, TABLE_MAX_CELLS = 4000, TABLE_MAX_ROWS = 100, TABLE_MAX_COLS = 64;
+/** The reader's counts of what it left out (read.ts): each is a D7 problem. */
+const UNREAD = /^(unread |shape rotated|picture not found)/;
 /** A picture larger than this goes to a file to upload instead of an inline <svg> (D5). */
 export const INLINE_SVG_MAX_BYTES = 500 * 1024;
 
 export interface SlidesFigure {laidOut: LaidOutDiagram; name: string}
-export interface SlidesOptions {font: OutlineFont; measure: TextBoxFn; createdAt: string; title?: string}
+/** `rasterize`: a picture holding a raster image as PNG bytes (D5: an uploaded SVG loses its embedded images). */
+export interface SlidesOptions {font: OutlineFont; measure: TextBoxFn; createdAt: string; title?: string; rasterize: (svg: string) => Uint8Array}
 export interface Upload {n: number; file: string; slide: string; alt: string}
 export interface SlidesExport {
   /** Paths under the output folder: project/deck.json, project/deck.css, project/slides/<id>.html, and assets/… + uploads.json (D5). */
-  files: {path: string; data: string}[];
+  files: {path: string; data: string | Uint8Array}[];
   uploads: Upload[];
   /** D7: any problem fails the export (nothing is written); warnings do not. Each names its slide. */
   problems: string[];
@@ -49,7 +52,11 @@ export function exportSlides(figures: readonly SlidesFigure[], opts: SlidesOptio
   figures.forEach((fig, i) => {
     const id = figures.length === 1 ? 'figure' : `s${String(i + 1).padStart(2, '0')}`, at = `${id} (${fig.name})`;
     const plan = planMarked(fig.laidOut);
+    const seen = {...stats};
     const {parts, bg} = readSlide(plan.xml, plan.pictures, stats);
+    // D1/D7: what the reader could not read would be left out of the slide: a problem, not a silent loss
+    const unread = Object.keys(stats).filter(k => UNREAD.test(k) && stats[k] !== seen[k]).map(k => `${k} ×${(stats[k] ?? 0) - (seen[k] ?? 0)}`);
+    if (unread.length) problems.push(`${at}: スライドに写せない部品がある(${unread.join('、')})`);
     const lost = markAnnotations(parts, fig.laidOut.connects.map(c => !!(c as {annot?: unknown}).annot));
     if (lost) warnings.push(`${at}: 図の線 ${fig.laidOut.connects.length} 本のうち、スライドで線として読めたのは ${fig.laidOut.connects.length - lost} 本`);
     const W = plan.cx / 9525, H = plan.cy / 9525, k = Math.min(INNER_W / W, INNER_H / H);
@@ -59,25 +66,27 @@ export function exportSlides(figures: readonly SlidesFigure[], opts: SlidesOptio
       pictured.push(name);
       const o = outlineText(svg, opts.font, opts.measure, {liveEmoji: true});
       for (const m of o.missing) missing.add(m.char);
-      if (/<image[\s>]/.test(o.svg) || Buffer.byteLength(o.svg) > INLINE_SVG_MAX_BYTES) {
-        const n = uploads.length, file = `assets/${String(n).padStart(2, '0')}.svg`;
+      const raster = /<image[\s>]/.test(o.svg);
+      if (raster || Buffer.byteLength(o.svg) > INLINE_SVG_MAX_BYTES) {
+        const n = uploads.length, file = `assets/${String(n).padStart(2, '0')}.${raster ? 'png' : 'svg'}`;
         uploads.push({n, file, slide: id, alt: label});
-        files.push({path: file, data: o.svg});
+        files.push({path: file, data: raster ? opts.rasterize(o.svg) : o.svg});
         return uploadImg(n, box, label);
       }
       return inlineSvg(o.svg, box, label);
     };
     const w = writeSection(id, parts, bg, {k, ox: MARGIN + (INNER_W - W * k) / 2, oy: MARGIN + (INNER_H - H * k) / 2}, stats, picture);
     const bytes = Buffer.byteLength(w.html);
-    const drawn = [...w.html.matchAll(/<svg\b[\s\S]*?<\/svg>/g)].reduce((s, m) => s + Buffer.byteLength(m[0]), 0);
+    const drawn = drawingBytes(w.html);
     if (bytes > SLIDE_MAX_BYTES) problems.push(`${at}: スライドが ${kb(bytes)} で、上限の ${kb(SLIDE_MAX_BYTES)} を超える(Slides で読み取り専用になる)。図を分ける`);
     if (bytes - drawn > SLIDE_MAX_TEXT_BYTES) problems.push(`${at}: 絵(<svg>)の外が ${kb(bytes - drawn)} で、上限の ${kb(SLIDE_MAX_TEXT_BYTES)} を超える。図を分ける`);
     if (w.cells > TABLE_MAX_CELLS) problems.push(`${at}: 表のセルが ${w.cells} で、上限の ${TABLE_MAX_CELLS} を超える`);
+    if (w.rows > TABLE_MAX_ROWS || w.cols > TABLE_MAX_COLS) problems.push(`${at}: 表が ${w.rows} 行 × ${w.cols} 列で、上限の ${TABLE_MAX_ROWS} 行 × ${TABLE_MAX_COLS} 列を超える`);
     const out = w.boxes.filter(b => b.x < -0.5 || b.y < -0.5 || b.x + b.w > SLIDE_W + 0.5 || b.y + b.h > SLIDE_H + 0.5);
     if (out.length) problems.push(`${at}: ${out.length} 個の部品がスライドの外に出る(${names(out)})`);
     const past = w.boxes.filter(b => b.painted && !out.includes(b) && (b.x < MARGIN - 0.5 || b.y < MARGIN - 0.5 || b.x + b.w > SLIDE_W - MARGIN + 0.5 || b.y + b.h > SLIDE_H - MARGIN + 0.5));
     if (past.length) warnings.push(`${at}: ${past.length} 個の部品が 128px の余白にかかる(${names(past)})`);
-    if (w.smallRuns) warnings.push(`${at}: 24px 未満の字が ${w.smallRuns} 件(最小 ${px1(w.minPx)}px、倍率 ×${k.toFixed(2)})。字を大きくするか、図を分ける`);
+    if (w.smallRuns) warnings.push(`${at}: 24px 未満の字が ${w.smallRuns} 件(最小 ${px1(w.minPx)}px、倍率 ×${k.toFixed(2)}${w.minPx < 8 ? '。8px 未満は Slides が 8px に上げる' : ''})。字を大きくするか、図を分ける`);
     if (pictured.length) warnings.push(`${at}: ${pictured.length} 個の帯を、編集できない絵にした(${[...new Set(pictured)].slice(0, 5).join('、')}${pictured.length > 5 ? ' ほか' : ''})`);
     if (missing.size) warnings.push(`${at}: 絵の中の字 ${[...missing].map(c => `「${c}」`).join('')} は字体に無く、輪郭にできない`);
     files.push({path: `project/slides/${id}.html`, data: w.html});
@@ -97,6 +106,16 @@ export function exportSlides(figures: readonly SlidesFigure[], opts: SlidesOptio
     {path: 'project/deck.css', data: "section { padding: 128px; background: #ffffff; font-family: 'BIZ UDPGothic', sans-serif; color: #22201b; }\nsection p { margin: 0; }\n"});
   if (uploads.length) files.push({path: 'uploads.json', data: JSON.stringify(uploads, null, 2) + '\n'});
   return {files, uploads, problems, warnings, stats, slides};
+}
+
+/** The bytes of the slide's drawings: its outermost <svg> elements (an <svg> inside a picture is part of it). */
+function drawingBytes(html: string): number {
+  let depth = 0, start = 0, total = 0;
+  for (const m of html.matchAll(/<svg\b|<\/svg>/g)) {
+    if (m[0] === '</svg>') { if (--depth === 0) total += Buffer.byteLength(html.slice(start, m.index + 6)); }
+    else if (depth++ === 0) start = m.index;
+  }
+  return total;
 }
 
 const names = (bs: Placed[]): string => [...new Set(bs.map(b => b.name))].slice(0, 3).join('、') + (bs.length > 3 ? ' ほか' : '');

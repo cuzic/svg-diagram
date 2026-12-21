@@ -13,14 +13,14 @@ export interface Placement {k: number; ox: number; oy: number}
 /** A box of the slide (px on the 1920×1080 canvas), for the D7 checks. */
 /** `painted`: it draws something across its box (a fill, an outline, a picture, a table); a text box only draws its words, which may be narrower. */
 export interface Placed {name: string; x: number; y: number; w: number; h: number; painted: boolean}
-export interface Written {html: string; minPx: number; smallRuns: number; boxes: Placed[]; cells: number}
+export interface Written {html: string; minPx: number; smallRuns: number; boxes: Placed[]; cells: number; /** The largest table's rows and columns. */ rows: number; cols: number}
 /** Writes a picture (an <svg> or an <img>) at the slide's px: `svg` is the PPTX writer's picture, `name` its shape's name. */
 export type PictureWriter = (svg: string, box: {x: number; y: number; w: number; h: number}, name: string) => string;
 
 export function writeSection(id: string, parts: Part[], bg: string | undefined, p: Placement, stats: Stats, picture: PictureWriter): Written {
   const X = (x: number): number => p.ox + x * p.k, Y = (y: number): number => p.oy + y * p.k, S = (v: number): number => v * p.k;
   const out: string[] = [];
-  let minPx = Infinity, smallRuns = 0, cells = 0;
+  let minPx = Infinity, smallRuns = 0, cells = 0, rows = 0, cols = 0;
   const boxes: Placed[] = [];
   const buckets = new Map<string, {d: string; paint: Part['paint']; fill: boolean}[]>();
   const bucketBox = new Map<string, {x0: number; y0: number; x1: number; y1: number}>();
@@ -91,7 +91,7 @@ export function writeSection(id: string, parts: Part[], bg: string | undefined, 
       continue;
     }
     if (part.kind === 'pic') { out.push(picture(part.svg!, {x, y, w, h}, part.name)); bump(stats, 'picture'); continue; }
-    if (part.kind === 'table') { cells += kids(part.table!, 'a:tr').reduce((s, tr) => s + kids(tr, 'a:tc').length, 0); out.push(tableHtml(part.table!, x, y, w, p.k, stats, px => { minPx = Math.min(minPx, px); if (px < 24) smallRuns++; })); continue; }
+    if (part.kind === 'table') { const trs = kids(part.table!, 'a:tr'); cells += trs.reduce((s, tr) => s + kids(tr, 'a:tc').length, 0); rows = Math.max(rows, trs.length); cols = Math.max(cols, ...trs.map(tr => kids(tr, 'a:tc').length)); out.push(tableHtml(part.table!, x, y, w, p.k, stats, px => { minPx = Math.min(minPx, px); if (px < 24) smallRuns++; })); continue; }
     const geo = part.geo!;
     if (geo.k === 'path' && geo.open && !pt?.fill) {
       const seg = geo.segs?.length === 1 ? geo.segs[0]! : null;
@@ -135,7 +135,7 @@ export function writeSection(id: string, parts: Part[], bg: string | undefined, 
     const body = items.map(it => `<path d="${it.d}" fill="${it.fill && it.paint?.fill ? it.paint.fill : 'none'}"${it.paint?.fillAlpha !== undefined && it.fill ? ` fill-opacity="${it.paint.fillAlpha}"` : ''} stroke="${it.paint?.stroke ?? 'none'}" stroke-width="${f1(S(it.paint?.strokeW ?? 0))}"${it.paint?.dash ? ' stroke-dasharray="6 4"' : ''} stroke-linejoin="round"/>`).join('');
     html = html.replace(`<!--svg:${band}-->`, `<svg aria-label="${esc(band.replace(/#\d+$/, ''))}" style="position:absolute;left:${vb.x}px;top:${vb.y}px" width="${vb.w}" height="${vb.h}" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}">${body}</svg>`);
   }
-  return {html: `<section id="${id}" lang="ja"${bg ? ` style="background:${bg}"` : ''}>\n${html}\n</section>\n`, minPx: minPx === Infinity ? 0 : minPx, smallRuns, boxes, cells};
+  return {html: `<section id="${id}" lang="ja"${bg ? ` style="background:${bg}"` : ''}>\n${html}\n</section>\n`, minPx: minPx === Infinity ? 0 : minPx, smallRuns, boxes, cells, rows, cols};
 }
 
 const rgba = (hex: string, a: number): string => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${Math.round(a * 1000) / 1000})`;

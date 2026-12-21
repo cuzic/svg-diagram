@@ -10,6 +10,7 @@ import {renderDiagram} from './lib/dsl/render.ts';
 import {closeMeasurer} from './lib/measure.ts';
 import {outlineFontCheck, outlineFontFromFiles, textBox} from './lib/font-metrics.ts';
 import {formatBuildError} from './lib/error-format.ts';
+import {fontFilesOf, rasterize} from './lib/pptx/emit.ts';
 import {exportSlides, fillUploads, type SlidesFigure} from './lib/slides/export.ts';
 import type {FontFamily} from './lib/types/core.ts';
 
@@ -38,28 +39,34 @@ if (value('--urls') !== undefined) {
     urls.set(Number(m![1]), url);
   }
   if (!urls.size) usage('--urls needs one or more N=URL');
-  const filled = new Set<number>();
+  // every number checked before any file is written: a mistake writes nothing
+  const filled = new Set<number>(), changed: {file: string; html: string}[] = [];
   for (const f of fs.readdirSync(slidesDir).filter(f => f.endsWith('.html')).sort()) {
     const file = path.join(slidesDir, f), r = fillUploads(fs.readFileSync(file, 'utf8'), urls);
-    if (r.filled.length) { fs.writeFileSync(file, r.html); r.filled.forEach(n => filled.add(n)); console.log(`wrote ${path.relative(process.cwd(), file)}`); }
+    if (r.filled.length) { changed.push({file, html: r.html}); r.filled.forEach(n => filled.add(n)); }
   }
   const unknown = [...urls.keys()].filter(n => !filled.has(n));
-  if (unknown.length) { console.error(`✗ no picture waits for ${unknown.join(', ')} (see uploads.json)`); process.exitCode = 1; }
+  if (unknown.length) { console.error(`✗ no picture waits for ${unknown.join(', ')} (see uploads.json; a filled one is not filled again); nothing was written`); process.exit(1); }
+  for (const c of changed) { fs.writeFileSync(c.file, c.html); console.log(`wrote ${path.relative(process.cwd(), c.file)}`); }
 } else {
   const out = value('--out');
   if (!out) usage('--out DIR is needed');
   if (!rest.length || rest.some(f => !f.endsWith('.ts'))) usage('slides takes one or more .ts diagram sources');
-  const created = value('--created-at') ?? (process.env['SOURCE_DATE_EPOCH'] ? new Date(Number(process.env['SOURCE_DATE_EPOCH']) * 1000).toISOString() : new Date().toISOString());
-  const createdAt = new Date(created);
-  if (Number.isNaN(createdAt.getTime())) usage(`--created-at needs a time such as 2026-12-20T09:00:00Z (got ${created})`);
+  // D6: --created-at, else SOURCE_DATE_EPOCH, else now; a time with its zone, so the bytes do not depend on the machine's
+  const given = value('--created-at'), epoch = process.env['SOURCE_DATE_EPOCH'];
+  if (given !== undefined && !/(Z|[+-]\d\d:\d\d)$/.test(given)) usage(`--created-at needs a time with its zone, such as 2026-12-20T09:00:00Z (got ${given})`);
+  if (given === undefined && epoch !== undefined && !/^\d+$/.test(epoch)) usage(`SOURCE_DATE_EPOCH must be whole seconds (got ${JSON.stringify(epoch)})`);
+  const createdAt = new Date(given ?? (epoch !== undefined ? Number(epoch) * 1000 : Date.now()));
+  if (Number.isNaN(createdAt.getTime())) usage(`--created-at needs a time such as 2026-12-20T09:00:00Z (got ${given})`);
   try {
     const figures: SlidesFigure[] = [], failures: string[] = [];
-    let cfg = loadConfig(path.dirname(path.resolve(rest[0] as string)));
+    const cfg = loadConfig(path.dirname(path.resolve(rest[0] as string)));
     for (const source of rest) {
       try {
-        const abs = path.resolve(source);
-        cfg = loadConfig(path.dirname(abs));
-        const r = await renderDiagram(await loadDiagram(abs, cfg), {name: path.basename(abs, '.ts') + '.svg', budget: 'cacheOnly'});
+        const abs = path.resolve(source), own = loadConfig(path.dirname(abs));
+        // the pictures' text is outlined with one set of fonts: sources from projects with other fonts go in exports of their own
+        if (JSON.stringify(own.fonts ?? null) !== JSON.stringify(cfg.fonts ?? null)) throw new Error(`its project's fonts differ from those of ${rest[0]}: export it on its own`);
+        const r = await renderDiagram(await loadDiagram(abs, own), {name: path.basename(abs, '.ts') + '.svg', budget: 'cacheOnly'});
         figures.push({laidOut: r.laidOut, name: path.basename(abs, '.ts')});
       } catch (error) { failures.push(formatBuildError(source, error)); }
     }
@@ -72,13 +79,17 @@ if (value('--urls') !== undefined) {
       if (!fonts.ok) { console.error(`✗ the fonts to outline the pictures' text are missing: ${fonts.missing.join(', ')}`); process.exit(1); }
       const measure = (t: string, family: FontFamily, s: number, w: number) => textBox(t, family, s, w, cfg.fonts);
       const title = value('--title');
-      const x = exportSlides(figures, {font: outlineFontFromFiles(cfg.fonts), measure, createdAt: createdAt.toISOString().replace(/\.\d+Z$/, 'Z'), ...(title ? {title} : {})});
+      const rasterFonts = fontFilesOf(cfg.fonts);
+      const x = exportSlides(figures, {font: outlineFontFromFiles(cfg.fonts), measure, createdAt: createdAt.toISOString().replace(/\.\d+Z$/, 'Z'), rasterize: svg => rasterize(svg, rasterFonts, 2), ...(title ? {title} : {})});
       for (const w of x.warnings) console.error(`⚠ ${w}`);
       if (x.problems.length) {
         for (const p of x.problems) console.error(`✗ ${p}`);
         console.error(`✗ ${x.problems.length} problem(s); nothing was written`);
         process.exitCode = 1;
       } else {
+        // the files of an earlier export to this folder go first: the type shows every slide file there, listed in order or not (M1)
+        for (const old of ['project/slides', 'assets']) for (const f of fs.existsSync(path.join(out as string, old)) ? fs.readdirSync(path.join(out as string, old)) : []) if (/\.(html|svg|png)$/.test(f)) fs.rmSync(path.join(out as string, old, f));
+        fs.rmSync(path.join(out as string, 'uploads.json'), {force: true});
         for (const f of x.files) { const file = path.join(out as string, f.path); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, f.data); }
         for (const s of x.slides) console.log(`wrote ${path.join(out as string, 'project', 'slides', s.id + '.html')} (${s.name}, ×${s.scale.toFixed(2)}, ${Math.round(s.bytes / 1024)}KB)`);
         if (x.uploads.length) console.log(`${x.uploads.length} picture(s) to upload: see ${path.join(out as string, 'uploads.json')}, then svg-diagram slides --urls ${out} 0=/_blob/<id> ...`);
