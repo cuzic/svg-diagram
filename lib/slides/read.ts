@@ -14,7 +14,7 @@ import {at, kid, kids, parse, isEl, type El} from './xml.ts';
 
 const EMU = 9525;
 /** ADR 0122 D2: bands whose lines may become <x-connector> (others, and annotations, are drawn as one <svg>). */
-const CONNECTOR_BANDS = new Set(['box', 'banner', 'caption', 'row', 'grid', 'group', 'swimlane', 'sequence', 'bpmn', 'classes', 'states', 'tree', 'cause', 'fta', 'bowtie', 'gantt', 'chevron', 'funnel', 'cycle', 'venn', 'concentric', 'emblem', 'valueChain', 'legend', 'connects']);
+const CONNECTOR_BANDS: ReadonlySet<string> = new Set(['box', 'banner', 'caption', 'row', 'grid', 'group', 'swimlane', 'sequence', 'bpmn', 'classes', 'states', 'tree', 'cause', 'fta', 'bowtie', 'gantt', 'chevron', 'funnel', 'cycle', 'venn', 'concentric', 'emblem', 'valueChain', 'legend', 'connects']);
 
 interface Run {text: string; px: number; bold: boolean; color: string; mono: boolean}
 interface Para {align: 'left' | 'center' | 'right'; marL: number; pitch: number; before: number; tabs: {pos: number; align: string}[]; lines: Run[][]}

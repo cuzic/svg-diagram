@@ -8,6 +8,9 @@ import {spawnSync} from 'node:child_process';
 import {box, closeMeasurer, connect, diagram, renderDiagram, row, table} from '../lib/dsl.ts';
 import {outlineFontFromFiles, textBox} from '../lib/font-metrics.ts';
 import {exportSlides, fillUploads} from '../lib/slides/export.ts';
+import {CONNECTOR_BANDS_OF, planMarked, readSlide} from '../lib/slides/read.ts';
+import {uploadImg, writeSection} from '../lib/slides/write.ts';
+import {isEl, kid, kids, parse} from '../lib/slides/xml.ts';
 import type {FontFamily} from '../lib/types/core.ts';
 import {JA_FONTS} from './helpers/text-engine.ts';
 
@@ -118,4 +121,19 @@ test('a failing source writes nothing', () => {
   const r = spawnSync(process.execPath, [path.join(ROOT, 'slides-diagram.ts'), path.join(ROOT, 'examples/image.ts'), src, '--out', out, '--created-at', AT], {encoding: 'utf8', cwd: ROOT});
   assert.equal(r.status, 1);
   assert.equal(fs.existsSync(out), false);
+});
+
+test('the pieces: the XML reader, reading a planned slide back, writing its section (D1–D3)', async () => {
+  const x = kid(parse('<a:p xmlns:a="x"><a:r><a:t>字 &amp; 字</a:t></a:r><a:r/></a:p>'), 'a:p');
+  assert.ok(isEl(x));
+  assert.equal(kids(x, 'a:r').length, 2);
+  const plan = planMarked(await laid(flow()));
+  const stats = {};
+  const {parts} = readSlide(plan.xml, plan.pictures, stats);
+  const line = parts.find(p => p.kind === 'line');
+  assert.ok(line && CONNECTOR_BANDS_OF(line), 'the connect is drawn as an x-connector');
+  const w = writeSection('figure', parts, undefined, {k: 1, ox: 0, oy: 0}, stats, () => '');
+  assert.match(w.html, /<x-connector /);
+  assert.match(w.html, /受け付ける/);
+  assert.match(uploadImg(3, {x: 1, y: 2, w: 30, h: 40}, '写真'), /^<img data-upload="3" alt="写真"/);
 });
