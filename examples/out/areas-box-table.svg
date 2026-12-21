@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="312" viewBox="0 0 940 312" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">部門ごとの現状・課題・打ち手</title>
+  <desc id="svg-desc">要素: 営業、見積もりの型を作る、開発、要件の凍結点を決める</desc>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/areas-box-table.ts","sourceSha256":"b72cb38a8e7d388dd2a79caf5c884d2eb50a96f1382e45b500e0a4e63bd9dc97","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <defs>
+    <marker id="dsl-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#22201b"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="940" height="312" fill="#ffffff"/>
+
+  
+
+  <polygon points="192,20 410,20 432,50 410,80 192,80" fill="#ffffff" stroke="#22201b" stroke-width="2"/>
+  <polygon points="436,20 654,20 676,50 654,80 436,80 458,50" fill="#ffffff" stroke="#22201b" stroke-width="2"/>
+  <polygon points="680,20 898,20 920,50 898,80 680,80 702,50" fill="#ffffff" stroke="#22201b" stroke-width="2"/>
+  <text x="312" y="55.6" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">現状</text>
+  <text x="556" y="55.6" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">課題</text>
+  <text x="800" y="55.6" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">打ち手</text>
+
+  <rect x="20" y="112" width="156" height="56" rx="8" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5"/>
+  <text x="40" y="143" font-size="15" font-weight="700" fill="#22201b">営業</text>
+
+  <rect x="192" y="112" width="232" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="212" y="142" font-size="14" font-weight="400" fill="#22201b">見積もりが担当者ごとに違う</text>
+
+  <rect x="440" y="112" width="232" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="460" y="142" font-size="14" font-weight="400" fill="#22201b">粗利が案件ごとにぶれる</text>
+
+  <rect x="688" y="112" width="232" height="56" rx="8" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="2.5"/>
+  <text x="708" y="143" font-size="15" font-weight="700" fill="#ffffff">見積もりの型を作る</text>
+
+  <rect x="20" y="200" width="156" height="56" rx="8" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5"/>
+  <text x="40" y="231" font-size="15" font-weight="700" fill="#22201b">開発</text>
+
+  <rect x="192" y="200" width="232" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="212" y="230" font-size="14" font-weight="400" fill="#22201b">手戻りが多い</text>
+
+  <rect x="440" y="200" width="232" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="460" y="230" font-size="14" font-weight="400" fill="#22201b">要件が後から変わる</text>
+
+  <rect x="688" y="200" width="232" height="56" rx="8" fill="#1d5fa8" stroke="#1d5fa8" stroke-width="2.5"/>
+  <text x="708" y="231" font-size="15" font-weight="700" fill="#ffffff">要件の凍結点を決める</text>
+
+  <text x="20" y="286" font-size="14" font-weight="400" fill="#6f6659">出典: 説明用の例</text>
+
+  <path d="M804,168 L804,200" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+  <text x="840" y="189" text-anchor="middle" font-size="14" fill="#22201b">型が前提</text>
+</svg>
