@@ -324,7 +324,8 @@ type AddInput = AddBand | AddBand[];
 /** Width of one break atom at (size, weight, font), from the batched measurement. */
 export type WidthOf = (atom: string, size: number, weight: number, font: FontFamily) => number;
 export interface MeasureRequest {text: string; size: number; weight?: number; font?: FontFamily}
-export interface Measured {w: number; h: number}
+/** `ascent` / `descent`: the primary font's, in px, from a measurer that reads the font (ADR 0120 D3); else the bundled font's ratios are used. */
+export interface Measured {w: number; h: number; ascent?: number; descent?: number}
 /** [text, size, weight, font]: what collectTextRequests() reports for one string. */
 export type TextRequest = [text: string, size: number, weight: number, font: FontFamily];
 /** 'phrase' (default): a katakana run and a kanji run are one unit for breaking ('アプリ' is never ア/プ/リ); 'char': any CJK character may end a line;

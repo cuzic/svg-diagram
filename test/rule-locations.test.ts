@@ -93,6 +93,7 @@ test('rule location coverage uses the marked part or diagram', async t => {
   const examples: Record<string, RuleId[]> = {
     'areas-trace': ['layout-unused-space', 'graph-disconnected'],
     bowtie: ['auto-fit-applied'],
+    'fmea-basic': ['text-near-rule'],
     'bracket-callout': ['layout-sibling-size'],
     'chart-multi': ['aspect-tall'],
     'chevron-vertical': ['layout-figure-narrow'],
@@ -260,6 +261,7 @@ const EXPECTED_SCOPE = {
   'swimlane-lane-order': 'band',
   'swimlane-shared-end': 'band',
   'text-mid-word-break': 'band-grouped',
+  'text-near-rule': 'band',
   'glyph-missing': 'band-grouped',
   'connect-label-covers-arrow': 'band-grouped',
   'chart-axis-mismatch': 'band-grouped',
