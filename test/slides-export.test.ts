@@ -71,6 +71,12 @@ test('pictures: their text is outlined (no <text> reaches a slide), a raster pic
   assert.deepEqual(fs.readdirSync(path.join(out, 'project/slides')), ['figure.html']);
   assert.equal(fs.existsSync(path.join(out, 'uploads.json')), false);
   assert.deepEqual(fs.readdirSync(path.join(out, 'assets')), []);
+  // a folder that is not an earlier export is refused, and nothing in it is removed
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), 'slides-other-'));
+  fs.mkdirSync(path.join(other, 'assets')); fs.writeFileSync(path.join(other, 'assets/logo.png'), 'x');
+  const refused = spawnSync(process.execPath, [path.join(ROOT, 'slides-diagram.ts'), path.join(ROOT, 'examples/chart-combo.ts'), '--out', other, '--created-at', AT], {encoding: 'utf8', cwd: ROOT});
+  assert.equal(refused.status, 2);
+  assert.ok(fs.existsSync(path.join(other, 'assets/logo.png')));
 });
 
 test('D7: a table past the type\'s 100 rows is a problem', async () => {

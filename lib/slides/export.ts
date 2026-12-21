@@ -17,8 +17,8 @@ const UNREAD = /^(unread |shape rotated|picture not found)/;
 export const INLINE_SVG_MAX_BYTES = 500 * 1024;
 
 export interface SlidesFigure {laidOut: LaidOutDiagram; name: string}
-/** `rasterize`: a picture holding a raster image as PNG bytes (D5: an uploaded SVG loses its embedded images). */
-export interface SlidesOptions {font: OutlineFont; measure: TextBoxFn; createdAt: string; title?: string; rasterize: (svg: string) => Uint8Array}
+/** `rasterize`: a picture holding a raster image as PNG bytes, for a slide that draws it `scale` times its size (D5: an uploaded SVG loses its embedded images). */
+export interface SlidesOptions {font: OutlineFont; measure: TextBoxFn; createdAt: string; title?: string; rasterize: (svg: string, scale: number) => Uint8Array}
 export interface Upload {n: number; file: string; slide: string; alt: string}
 export interface SlidesExport {
   /** Paths under the output folder: project/deck.json, project/deck.css, project/slides/<id>.html, and assets/… + uploads.json (D5). */
@@ -70,7 +70,7 @@ export function exportSlides(figures: readonly SlidesFigure[], opts: SlidesOptio
       if (raster || Buffer.byteLength(o.svg) > INLINE_SVG_MAX_BYTES) {
         const n = uploads.length, file = `assets/${String(n).padStart(2, '0')}.${raster ? 'png' : 'svg'}`;
         uploads.push({n, file, slide: id, alt: label});
-        files.push({path: file, data: raster ? opts.rasterize(o.svg) : o.svg});
+        files.push({path: file, data: raster ? opts.rasterize(o.svg, k) : o.svg});
         return uploadImg(n, box, label);
       }
       return inlineSvg(o.svg, box, label);

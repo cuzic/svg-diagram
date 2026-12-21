@@ -36,6 +36,7 @@ if (value('--urls') !== undefined) {
     if (!m) usage(`each address is N=URL (got ${a})`);
     const url = m![2] as string;
     if (!/^\/?_blob\/[A-Za-z0-9_-]+$|^project\/ds\/[A-Za-z0-9._/-]+$/.test(url) || url.includes('..')) usage(`${a}: the address is the upload's /_blob/<id> (or a project/ds/ path)`);
+    if (urls.has(Number(m![1]))) usage(`${m![1]} is given twice`);
     urls.set(Number(m![1]), url);
   }
   if (!urls.size) usage('--urls needs one or more N=URL');
@@ -51,6 +52,9 @@ if (value('--urls') !== undefined) {
 } else {
   const out = value('--out');
   if (!out) usage('--out DIR is needed');
+  // the folder is new, empty, or an earlier export (its project/deck.json): no other folder's files are replaced or removed
+  const earlier = fs.existsSync(path.join(out as string, 'project', 'deck.json'));
+  if (!earlier && fs.existsSync(out as string) && fs.readdirSync(out as string).length) usage(`${out} is not empty and holds no earlier export (project/deck.json): give a new or empty folder`);
   if (!rest.length || rest.some(f => !f.endsWith('.ts'))) usage('slides takes one or more .ts diagram sources');
   // D6: --created-at, else SOURCE_DATE_EPOCH, else now; a time with its zone, so the bytes do not depend on the machine's
   const given = value('--created-at'), epoch = process.env['SOURCE_DATE_EPOCH'];
@@ -80,16 +84,21 @@ if (value('--urls') !== undefined) {
       const measure = (t: string, family: FontFamily, s: number, w: number) => textBox(t, family, s, w, cfg.fonts);
       const title = value('--title');
       const rasterFonts = fontFilesOf(cfg.fonts);
-      const x = exportSlides(figures, {font: outlineFontFromFiles(cfg.fonts), measure, createdAt: createdAt.toISOString().replace(/\.\d+Z$/, 'Z'), rasterize: svg => rasterize(svg, rasterFonts, 2), ...(title ? {title} : {})});
+      const x = exportSlides(figures, {font: outlineFontFromFiles(cfg.fonts), measure, createdAt: createdAt.toISOString().replace(/\.\d+Z$/, 'Z'), rasterize: (svg, k) => rasterize(svg, rasterFonts, Math.max(2, Math.ceil(k))), ...(title ? {title} : {})});
       for (const w of x.warnings) console.error(`⚠ ${w}`);
       if (x.problems.length) {
         for (const p of x.problems) console.error(`✗ ${p}`);
         console.error(`✗ ${x.problems.length} problem(s); nothing was written`);
         process.exitCode = 1;
       } else {
-        // the files of an earlier export to this folder go first: the type shows every slide file there, listed in order or not (M1)
-        for (const old of ['project/slides', 'assets']) for (const f of fs.existsSync(path.join(out as string, old)) ? fs.readdirSync(path.join(out as string, old)) : []) if (/\.(html|svg|png)$/.test(f)) fs.rmSync(path.join(out as string, old, f));
-        fs.rmSync(path.join(out as string, 'uploads.json'), {force: true});
+        // an earlier export's slides and pictures go first: the type shows every slide file in the folder, listed in order or not
+        if (earlier) {
+          const slidesDir = path.join(out as string, 'project', 'slides'), list = path.join(out as string, 'uploads.json');
+          for (const f of fs.existsSync(slidesDir) ? fs.readdirSync(slidesDir) : []) if (/^(figure|s\d+)\.html$/.test(f)) fs.rmSync(path.join(slidesDir, f));
+          const old = fs.existsSync(list) ? JSON.parse(fs.readFileSync(list, 'utf8')) as {file?: unknown}[] : [];
+          for (const u of old) if (typeof u.file === 'string' && /^assets\/\d+\.(svg|png)$/.test(u.file)) fs.rmSync(path.join(out as string, u.file), {force: true});
+          fs.rmSync(list, {force: true});
+        }
         for (const f of x.files) { const file = path.join(out as string, f.path); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, f.data); }
         for (const s of x.slides) console.log(`wrote ${path.join(out as string, 'project', 'slides', s.id + '.html')} (${s.name}, ×${s.scale.toFixed(2)}, ${Math.round(s.bytes / 1024)}KB)`);
         if (x.uploads.length) console.log(`${x.uploads.length} picture(s) to upload: see ${path.join(out as string, 'uploads.json')}, then svg-diagram slides --urls ${out} 0=/_blob/<id> ...`);
