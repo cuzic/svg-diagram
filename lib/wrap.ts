@@ -130,7 +130,8 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
     }
     let moved: {carry: A[]; at: number[]} | null;
     // a 「、」「。」 alone (no mark after it) hangs in the padding when it fits there
-    if (!broken && unit.length === 1 && HANGS.has(atom.text) && curWidth + w <= maxWidth + hang && !CANNOT_START_LINE.has(atoms[i + 1]?.text ?? '')) { starts.push(cur.length); cur.push(atom); curWidth += w; continue; }
+    const hangs = !broken && unit.length === 1 && HANGS.has(atom.text) && !CANNOT_START_LINE.has(atoms[i + 1]?.text ?? '');
+    if (hangs && curWidth + w <= maxWidth + hang) { starts.push(cur.length); cur.push(atom); curWidth += w; continue; }
     if (CANNOT_START_LINE.has(atom.text)) {
       // A katakana run the mark opens ('・テスト') is not dragged along: the run starts afresh after it.
       const cut = unit.findIndex((a, k) => k > 0 && !a.glue);
@@ -238,6 +239,14 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
         && atomWidth(moved) + between.reduce((w, a) => w + atomWidth(a), 0) + atomWidth(must(last[0])) <= maxWidth) {
         prev.length = at;            // drops the moved atom and the white space after it ...
         last.unshift(moved, ...between); // ... which both go to the front of the last line
+      } else if (moved && HANGS.has(moved.text) && at >= 3) {
+        // a line that ends with a hung 「、」: the character before the mark comes down with it ('…け、' / 'こ' -> '…く' / 'け、こ')
+        const ch = must(prev[at - 1]);
+        if (!ch.glue && !CANNOT_START_LINE.has(ch.text) && !CANNOT_END_LINE.has(must(prev[at - 2]).text) && !isWhitespace(must(prev[at - 2]).text)
+          && atomWidth(ch) + atomWidth(moved) + between.reduce((w, a) => w + atomWidth(a), 0) + atomWidth(must(last[0])) <= maxWidth) {
+          prev.length = at - 1;
+          last.unshift(ch, moved, ...between);
+        }
       }
     }
   }

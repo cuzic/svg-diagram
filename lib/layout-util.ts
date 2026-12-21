@@ -5,7 +5,7 @@ import {textWidth} from './atoms.ts';
 import {INK_MID} from './badge.ts';
 import {wrapAtoms, wrapText} from './wrap.ts';
 import type {GroupBand, RowBand, GridBand} from './types/containers.ts';
-import type {Roles, TextTone, WidthOf, Rect} from './types/core.ts';
+import type {Align, Roles, TextTone, WidthOf, Rect} from './types/core.ts';
 import type {CaptionBand} from './types/text-bands.ts';
 
 /** The chip that names a swimlane boundary: one line of `note` text, 3px above and below. */
@@ -243,3 +243,11 @@ export function gridChildGeometry(band: GridBand, contentWidth: number) {
 export const LADDER_SLIDE_ASPECT = 0.47;
 /** `margins`: the diagram's left + right (x, 2 * padX) and top + bottom (y, 2 * padY) margins around the band; 40 each for the default pad. */
 export const tooTall = (bandH: number, bandW: number, margins = {x: 40, y: 40}): boolean => bandH + margins.y > LADDER_SLIDE_ASPECT * (bandW + margins.x);
+
+/** ADR 0120 D2: the room a line-ending 「、」「。」 may hang in: the box's padding less 4px, so the mark stays clear of the frame's ink
+ *  (the build lint's container check); only for left-aligned text (a centred or right-aligned line is placed by its width, mark and all). */
+export function hangRoom(band: {type: string; align?: Align; iconAt?: string; padX?: number}): number {
+  const align = band.align ?? (band.type === 'banner' || band.iconAt === 'top' ? 'center' : 'left');
+  return align === 'left' ? Math.max(0, (band.padX ?? BOX_PAD_X) - 4) : 0;
+}
+

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {splitAtoms} from '../lib/measure.ts';
 import {wrapAtoms, wrapStyledAtoms} from '../lib/wrap.ts';
+import {hangRoom} from '../lib/layout-util.ts';
 
 const CANNOT_START_LINE = new Set('、。，．・：；！？」』）〕】〉》ゝゞーぁぃぅぇぉっゃゅょァィゥェォッャュョ'.split(''));
 const CANNOT_END_LINE = new Set('「『（〔【〈《'.split(''));
@@ -76,4 +77,15 @@ test('a line-ending 「、」「。」 hangs in the padding (`hang`); closing br
   assert.deepEqual(w('あいうえおかきくけ、こさし', 10), ['あいうえおかきく', 'け、こさし'], 'the mark is wider than the padding');
   assert.deepEqual(w('あいうえおかきくけ）こさし', 20), ['あいうえおかきく', 'け）こさし'], 'a closing bracket does not hang');
   assert.deepEqual(w('あいうえおかきくけ。」こ', 20), ['あいうえおかきく', 'け。」こ'], 'a 「。」 with a mark after it goes on with it');
+  assert.deepEqual(w('あいうえおかきくけ、こ', 20), ['あいうえおかきく', 'け、こ'], 'no last line of one character: the hung mark comes down with the character before it');
+  for (const mode of ['char', 'bunsetsu'] as const)
+    assert.deepEqual(wrapStyledAtoms(splitAtoms('あいうえおかきくけ、こ').map(text => ({text})), {maxWidth: 126, atomWidth: () => 14, mode, hang: 20}).map(l => l.map(a => a.text).join('')).at(-1)!.length > 1, true, mode);
+});
+
+test('the room to hang in: the padding less 4px, for left-aligned text only (ADR 0120 D2)', () => {
+  assert.equal(hangRoom({type: 'box'}), 16);
+  assert.equal(hangRoom({type: 'box', padX: 3}), 0);
+  assert.equal(hangRoom({type: 'box', align: 'right'}), 0);
+  assert.equal(hangRoom({type: 'banner'}), 0, 'a banner is centred');
+  assert.equal(hangRoom({type: 'box', iconAt: 'top'}), 0);
 });

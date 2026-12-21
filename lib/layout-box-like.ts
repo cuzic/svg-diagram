@@ -1,7 +1,7 @@
 import {textWidth} from './atoms.ts';
 import type {LayoutCtx, Placed} from './layout-ctx.ts';
 import {layoutBoxContent, lineWidth} from './layout-text.ts';
-import {BOX_PAD_X, BOX_PAD_Y, ICON_H, STAMP_GAP, TAG_H, TAG_PAD_X, TOP_ICON_GAP, TOP_ICON_SIZE, fitStamp, snapGrid, topIcon} from './layout-util.ts';
+import {BOX_PAD_X, BOX_PAD_Y, hangRoom, ICON_H, STAMP_GAP, TAG_H, TAG_PAD_X, TOP_ICON_GAP, TOP_ICON_SIZE, fitStamp, snapGrid, topIcon} from './layout-util.ts';
 import {must} from './must.ts';
 import {TAG_SIZE} from './tokens.ts';
 import type {Roles, WidthOf, WrapMode} from './types/core.ts';
@@ -13,7 +13,7 @@ export function layoutBoxLike<B extends CaptionBand | BoxBand | BannerBand>(
   const y = snapGrid(y0); // the top sits on the grid, so its text (y + padY + line offset) is always the same distance below the frame the emitter draws
   const chrome = band as BoxChrome; // caption has no padX / padY / tag / id: they read as undefined (its `tone` is a TextTone, unused here)
   const wrapWidth = isBoxLike ? w - 2 * (chrome.padX ?? BOX_PAD_X) : w;
-  const content = layoutBoxContent(band, wrapWidth, widthOf, roles, wrap, isBoxLike ? chrome.padX ?? BOX_PAD_X : 0);
+  const content = layoutBoxContent(band, wrapWidth, widthOf, roles, wrap, isBoxLike ? hangRoom(band as BoxBand | BannerBand) : 0);
   // an icon above the text pushes every line down by its own height; a left icon only sets a minimum height
   const topShift = band.type === 'box' && topIcon(band) ? ((band as BoxBand).iconSize ?? TOP_ICON_SIZE) + TOP_ICON_GAP : 0;
   // a left icon is taller than a line or two of text: the text is centred beside it, not hung from the top with the room left below
