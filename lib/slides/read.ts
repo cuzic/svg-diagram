@@ -15,7 +15,7 @@ import {at, kid, kids, parse, isEl, type El} from './xml.ts';
 
 const EMU = 9525;
 /** ADR 0122 D2: bands whose lines may become <x-connector> (others, and annotations, are drawn as one <svg>). */
-const CONNECTOR_BANDS = new Set(['box', 'banner', 'caption', 'row', 'grid', 'group', 'swimlane', 'sequence', 'bpmn', 'classes', 'states', 'tree', 'cause', 'fta', 'bowtie', 'gantt', 'chevron', 'funnel', 'cycle', 'venn', 'concentric', 'emblem', 'valueChain', 'legend', 'connects']);
+const CONNECTOR_BANDS: ReadonlySet<string> = new Set(['box', 'banner', 'caption', 'row', 'grid', 'group', 'swimlane', 'sequence', 'bpmn', 'classes', 'states', 'tree', 'cause', 'fta', 'bowtie', 'gantt', 'chevron', 'funnel', 'cycle', 'venn', 'concentric', 'emblem', 'valueChain', 'legend', 'connects']);
 
 interface Run {text: string; px: number; bold: boolean; color: string; mono: boolean}
 interface Para {align: 'left' | 'center' | 'right'; marL: number; pitch: number; before: number; tabs: {pos: number; align: string}[]; lines: Run[][]}
@@ -29,6 +29,10 @@ export interface Stats {[k: string]: number}
 export const CONNECTOR_BANDS_OF = (p: Part): boolean => CONNECTOR_BANDS.has(p.band);
 const bump = (s: Stats, k: string, n = 1): void => { s[k] = (s[k] ?? 0) + n; };
 
+/** An annotation line's picture name (D2): 「注記: its words」, else its kind. A comment may hold neither '--' nor a final '-': such a '-' is written ‐. */
+const annotLabel = (label: string | undefined, kind: 'bracket' | 'callout'): string =>
+  (label?.trim() ? `注記: ${label.trim()}` : kind === 'bracket' ? '括弧' : '吹き出し').replace(/-(?=-|$)/g, '‐');
+
 /** planSlide, with each band's XML marked by comments so that every part knows its band. */
 /** The slide as the PPTX writer plans it, each band's shapes between `<!--band:TYPE-->` and `<!--/band-->` (D1), and each connect's in
  *  `connects` or, for an annotation's line (drawn as a picture, D2), `annot <its words>` (the picture's alt text); a connect drawn as no shape at all is marked `<!--lost-->`. */
@@ -36,9 +40,9 @@ export function planMarked(ld: LaidOutDiagram, fonts: Fonts = fontsOf()) {
   const title = ld.medium === 'doc' ? diagramTitle(ld) : '';
   const marked: typeof bandXml = (band, ctx, index) => `<!--band:${band.type}-->${bandXml(band, ctx, index)}<!--/band-->`;
   const markConnect = (c: LaidOutDiagram['connects'][number], xml: string): string =>
-    /<p:(?:cxnSp|sp)>/.test(xml) ? `<!--band:${c.annot ? `annot ${(c.label ?? '').replace(/-/g, '‐').replace(/[<>&]/g, ' ')}`.trimEnd() : 'connects'}-->${xml}<!--/band-->` : `<!--lost-->${xml}`;
+    /<p:(?:cxnSp|sp)>/.test(xml) ? `<!--band:${c.annot ? `annot ${annotLabel(c.label, c.annot.kind)}` : 'connects'}-->${xml}<!--/band-->` : `<!--lost-->${xml}`;
   return planSlideWith(ld, fonts, marked, {title, desc: title ? diagramDesc(ld) : '', spans: {group: groupSpan, swimlane: swimlaneSpan},
-    overlay: {picture: (band, index) => bandPicture(ld, band, index), shapes: svgShapesXml}, markConnect});
+    overlay: {picture: (band, index) => bandPicture(ld, band, index), shapes: svgShapesXml}, markConnect, markLabel: xml => `<!--band:connects-->${xml}<!--/band-->`});
 }
 
 const num = (v: string | undefined, d = 0): number => v === undefined ? d : Number(v);

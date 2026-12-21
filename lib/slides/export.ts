@@ -18,8 +18,8 @@ const UNREAD = /^(unread |shape rotated|picture not found)/;
 export const INLINE_SVG_MAX_BYTES = 500 * 1024;
 
 export interface SlidesFigure {laidOut: LaidOutDiagram; name: string}
-/** `rasterize`: a picture holding a raster image as PNG bytes (D5: an uploaded SVG loses its embedded images). */
-export interface SlidesOptions {font: OutlineFont; measure: TextBoxFn; createdAt: string; title?: string; rasterize: (svg: string) => Uint8Array}
+/** `rasterize`: a picture holding a raster image as PNG bytes, for a slide that draws it `scale` times its size (D5: an uploaded SVG loses its embedded images). */
+export interface SlidesOptions {font: OutlineFont; measure: TextBoxFn; createdAt: string; title?: string; rasterize: (svg: string, scale: number) => Uint8Array}
 export interface Upload {n: number; file: string; slide: string; alt: string}
 export interface SlidesExport {
   /** Paths under the output folder: project/deck.json, project/deck.css, project/slides/<id>.html, and assets/… + uploads.json (D5). */
@@ -71,7 +71,7 @@ function writeSlide(o: Sink, opts: SlidesOptions, id: string, name: string, xml:
     if (raster || Buffer.byteLength(out.svg) > INLINE_SVG_MAX_BYTES) {
       const n = o.uploads.length, file = `assets/${String(n).padStart(2, '0')}.${raster ? 'png' : 'svg'}`;
       o.uploads.push({n, file, slide: id, alt: label});
-      o.files.push({path: file, data: raster ? opts.rasterize(out.svg) : out.svg});
+      o.files.push({path: file, data: raster ? opts.rasterize(out.svg, place.k) : out.svg});
       return uploadImg(n, box, label);
     }
     return inlineSvg(out.svg, box, label);
@@ -107,7 +107,7 @@ function finish(o: Sink, opts: SlidesOptions, title: string): SlidesExport {
   o.files.unshift(
     {path: 'project/deck.json', data: JSON.stringify(deck, null, 2) + '\n'},
     {path: 'project/deck.css', data: "section { padding: 128px; background: #ffffff; font-family: 'BIZ UDPGothic', sans-serif; color: #22201b; }\nsection p, section h2 { margin: 0; }\n"});
-  if (o.uploads.length) o.files.push({path: 'uploads.json', data: JSON.stringify(o.uploads, null, 2) + '\n'});
+  o.files.push({path: 'uploads.json', data: JSON.stringify(o.uploads, null, 2) + '\n'}); // (also when empty: it marks the folder as this command's export)
   return {files: o.files, uploads: o.uploads, problems: o.problems, warnings: o.warnings, stats: o.stats, slides: o.slides};
 }
 
@@ -138,8 +138,8 @@ function drawingBytes(html: string): number {
 
 
 /** A deck's slide as planned (lib/deck-plan-node.ts with planMarked), with what the chrome needs: its breadcrumb's names and progress. */
-export interface DeckSlideOut {xml: string; pictures: readonly {svg: string}[]; notes: string; name: string; trail?: {crumb: readonly string[]; progress?: {at: number; of: number}}}
-const CHROME = new Set(['breadcrumb', 'progress track', 'progress', 'page number']);
+export interface DeckSlideOut {xml: string; pictures: readonly {svg: string}[]; notes: string; name: string; /** The page number it shows (withPageNumbers). */ page?: string; trail?: {crumb: readonly string[]; progress?: {at: number; of: number}}}
+const CHROME: ReadonlySet<string> = new Set(['breadcrumb', 'progress track', 'progress', 'page number']);
 /** The type's footer row (its SKILL.md): one 24px row at bottom:64px, and the slide's bottom padding 160px instead of 128. */
 const FOOTER = 32;
 
@@ -151,21 +151,21 @@ const FOOTER = 32;
 export function exportDeckSlides(deckSlides: readonly DeckSlideOut[], opts: SlidesOptions & {deckTitle?: string; width: TextWidth}): SlidesExport {
   if (!deckSlides.length) throw new Error('exportDeckSlides: no slides');
   const o = sink();
-  const footer = deckSlides.some(s => /name="page number"/.test(s.xml));
+  const footer = deckSlides.some(s => s.page !== undefined);
   const H = INNER_H - (footer ? FOOTER : 0), k = Math.min(INNER_W / CONTENT.w, H / CONTENT.h);
   const place: Placement = {k, ox: MARGIN + (INNER_W - CONTENT.w * k) / 2 - CONTENT.x * k, oy: MARGIN + (H - CONTENT.h * k) / 2 - CONTENT.y * k};
   const grey = '#6b7280';
   deckSlides.forEach((s, i) => {
     const id = `s${String(i + 1).padStart(2, '0')}`;
-    const page = /name="page number"[\s\S]*?<a:t>([^<]*)<\/a:t>/.exec(s.xml)?.[1];
+    const page = s.page;
     const before: string[] = [];
     const p = s.trail?.progress;
     if (p && p.of > 0) before.push(`<div style="position:absolute;left:${MARGIN}px;top:40px;width:${INNER_W}px;height:6px;background:#e5e7eb"><div style="width:${Math.round(Math.min(1, p.at / p.of) * 1000) / 10}%;height:6px;background:#1f5fa8"></div></div>`);
     const crumb = s.trail?.crumb.length ? crumbText(s.trail.crumb, opts.width, INNER_W, 24) : '';
     if (crumb) before.push(`<p style="position:absolute;left:${MARGIN}px;top:60px;width:${INNER_W}px;margin:0;font-size:24px;line-height:32px;text-align:right;white-space:nowrap;color:${grey}">${esc(crumb)}</p>`);
-    if (page) before.push(`<p style="position:absolute;left:${MARGIN}px;bottom:64px;width:${INNER_W}px;margin:0;font-size:24px;line-height:24px;text-align:right;color:${grey}">${page}</p>`);
+    if (page) before.push(`<p style="position:absolute;left:${MARGIN}px;bottom:64px;width:${INNER_W}px;margin:0;font-size:24px;line-height:24px;text-align:right;color:${grey}">${esc(page)}</p>`);
     writeSlide(o, opts, id, s.name || id, s.xml, s.pictures, place, {
-      take: part => CHROME.has(part.name), heading: part => part.name === 'title', ...(before.length ? {before: before.join('\n')} : {}),
+      take: part => part.band === 'root' && CHROME.has(part.name), heading: part => part.band === 'root' && part.name === 'title', ...(before.length ? {before: before.join('\n')} : {}),
       ...(footer ? {style: `padding:${MARGIN}px ${MARGIN}px ${MARGIN + FOOTER}px`, footer: true} : {}), ...(s.notes ? {notes: s.notes} : {})});
   });
   return finish(o, opts, opts.deckTitle ?? (deckSlides[0]?.name || 'Deck'));

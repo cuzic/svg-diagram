@@ -8,6 +8,9 @@ import {spawnSync} from 'node:child_process';
 import {box, closeMeasurer, connect, diagram, renderDiagram, row, table} from '../lib/dsl.ts';
 import {outlineFontFromFiles, textBox} from '../lib/font-metrics.ts';
 import {exportSlides, fillUploads} from '../lib/slides/export.ts';
+import {CONNECTOR_BANDS_OF, planMarked, readSlide} from '../lib/slides/read.ts';
+import {uploadImg, writeSection} from '../lib/slides/write.ts';
+import {isEl, kid, kids, parse} from '../lib/slides/xml.ts';
 import type {FontFamily} from '../lib/types/core.ts';
 import {JA_FONTS} from './helpers/text-engine.ts';
 
@@ -21,7 +24,7 @@ test.after(() => closeMeasurer());
 
 test('one figure: the type\'s three kinds of file, the slide id "figure", the index as the type asks (D6)', async () => {
   const x = exportSlides([{laidOut: await laid(flow()), name: 'flow'}], {font, measure, createdAt: AT, rasterize: () => new Uint8Array()});
-  assert.deepEqual(x.files.map(f => f.path), ['project/deck.json', 'project/deck.css', 'project/slides/figure.html']);
+  assert.deepEqual(x.files.map(f => f.path), ['project/deck.json', 'project/deck.css', 'project/slides/figure.html', 'uploads.json']);
   const deck = JSON.parse(x.files[0]!.data as string) as Record<string, unknown>;
   assert.equal(deck['v'], 5);
   assert.equal(deck['lists'], 'css');
@@ -69,8 +72,18 @@ test('pictures: their text is outlined (no <text> reaches a slide), a raster pic
   const again = spawnSync(process.execPath, [path.join(ROOT, 'slides-diagram.ts'), path.join(ROOT, 'examples/chart-combo.ts'), '--out', out, '--created-at', AT], {encoding: 'utf8', cwd: ROOT});
   assert.equal(again.status, 0, again.stderr);
   assert.deepEqual(fs.readdirSync(path.join(out, 'project/slides')), ['figure.html']);
-  assert.equal(fs.existsSync(path.join(out, 'uploads.json')), false);
+  assert.equal(fs.readFileSync(path.join(out, 'uploads.json'), 'utf8'), '[]\n');
   assert.deepEqual(fs.readdirSync(path.join(out, 'assets')), []);
+  // a folder that is not an earlier export is refused, and nothing in it is removed
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), 'slides-other-'));
+  fs.mkdirSync(path.join(other, 'assets')); fs.writeFileSync(path.join(other, 'assets/logo.png'), 'x');
+  const refused = spawnSync(process.execPath, [path.join(ROOT, 'slides-diagram.ts'), path.join(ROOT, 'examples/chart-combo.ts'), '--out', other, '--created-at', AT], {encoding: 'utf8', cwd: ROOT});
+  assert.equal(refused.status, 2);
+  assert.ok(fs.existsSync(path.join(other, 'assets/logo.png')));
+  // nor a deck made by hand (a deck.json but no uploads.json of this command)
+  fs.mkdirSync(path.join(other, 'project/slides'), {recursive: true}); fs.writeFileSync(path.join(other, 'project/deck.json'), '{}'); fs.writeFileSync(path.join(other, 'project/slides/s01.html'), '<section></section>');
+  assert.equal(spawnSync(process.execPath, [path.join(ROOT, 'slides-diagram.ts'), path.join(ROOT, 'examples/chart-combo.ts'), '--out', other, '--created-at', AT], {encoding: 'utf8', cwd: ROOT}).status, 2);
+  assert.ok(fs.existsSync(path.join(other, 'project/slides/s01.html')));
 });
 
 test('D7: a table past the type\'s 100 rows is a problem', async () => {
@@ -125,4 +138,45 @@ test('a deck (D4): one scale for every slide, the chrome at the type\'s places a
   assert.match(s02, /<h2 [^>]*>流れ<\/h2>/);
   assert.match(s02, /<aside>話すこと<\/aside>/);
   assert.doesNotMatch(s02, /<text[\s>]/);
+});
+
+test('the pieces: the XML reader, reading a planned slide back, writing its section (D1–D3)', async () => {
+  const x = kid(parse('<a:p xmlns:a="x"><a:r><a:t>字 &amp; 字</a:t></a:r><a:r/></a:p>'), 'a:p');
+  assert.ok(isEl(x));
+  assert.equal(kids(x, 'a:r').length, 2);
+  const plan = planMarked(await laid(flow()));
+  const stats = {};
+  const {parts} = readSlide(plan.xml, plan.pictures, stats);
+  const line = parts.find(p => p.kind === 'line');
+  assert.ok(line && CONNECTOR_BANDS_OF(line), 'the connect is drawn as an x-connector');
+  const w = writeSection('figure', parts, undefined, {k: 1, ox: 0, oy: 0}, stats, () => '');
+  assert.match(w.html, /<x-connector /);
+  assert.match(w.html, /受け付ける/);
+  assert.match(uploadImg(3, {x: 1, y: 2, w: 30, h: 40}, '写真'), /^<img data-upload="3" alt="写真"/);
+});
+
+test('a deck without page numbers: the larger scale, no footer row; the progress bar; a long breadcrumb shortened at 24px', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slides-deck2-'));
+  const long = '第 1 部 とても長い部の名前を書いて、パンくずが一行に収まらないようにする試しのための見出しの文字列をさらに続ける';
+  fs.writeFileSync(path.join(dir, 'deck.json'), JSON.stringify({breadcrumb: {progress: true}, sections: [{id: 'a', title: long, sections: [{id: 'b', title: long + 'の下の節'}]}],
+    slides: [{section: 'b', title: '一', figure: path.join(ROOT, 'examples/approval-flowchart.ts')}, {section: 'b', title: '二'}]}));
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'slides-diagram.ts'), path.join(dir, 'deck.json'), '--out', path.join(dir, 'o'), '--created-at', AT], {encoding: 'utf8', cwd: ROOT});
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /s01\.html \(一, ×1\.25,/);
+  const s01 = fs.readFileSync(path.join(dir, 'o/project/slides/s01.html'), 'utf8');
+  assert.match(s01, /^<section id="s01" lang="ja">/);
+  assert.doesNotMatch(s01, /bottom:64px/);
+  assert.match(s01, /top:40px;width:1664px;height:6px[^>]*><div style="width:50%/);
+  const crumb = /top:60px;[^>]*>([^<]*)<\/p>/.exec(s01)?.[1] ?? '';
+  assert.match(crumb, /…/, 'shortened to the 1664px row');
+  assert.ok(crumb.length < long.length * 2);
+});
+
+test('an annotation line is a picture named by its words (D2); a connect label sits in the connects band', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slides-annot-'));
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'slides-diagram.ts'), path.join(ROOT, 'examples/bracket-callout.ts'), '--out', path.join(dir, 'o'), '--created-at', AT], {encoding: 'utf8', cwd: ROOT});
+  assert.equal(r.status, 0, r.stderr);
+  const html = fs.readFileSync(path.join(dir, 'o/project/slides/figure.html'), 'utf8');
+  assert.match(html, /<svg aria-label="注記: 対象の区間"/);
+  assert.match(html, /<svg aria-label="注記: 結果はメールで届く"/);
 });

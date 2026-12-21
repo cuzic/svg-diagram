@@ -38,6 +38,7 @@ if (value('--urls') !== undefined) {
     if (!m) usage(`each address is N=URL (got ${a})`);
     const url = m![2] as string;
     if (!/^\/?_blob\/[A-Za-z0-9_-]+$|^project\/ds\/[A-Za-z0-9._/-]+$/.test(url) || url.includes('..')) usage(`${a}: the address is the upload's /_blob/<id> (or a project/ds/ path)`);
+    if (urls.has(Number(m![1]))) usage(`${m![1]} is given twice`);
     urls.set(Number(m![1]), url);
   }
   if (!urls.size) usage('--urls needs one or more N=URL');
@@ -53,6 +54,19 @@ if (value('--urls') !== undefined) {
 } else {
   const out = value('--out');
   if (!out) usage('--out DIR is needed');
+  // the folder is new, empty, or an earlier export of this command (project/deck.json and its uploads.json, which every export writes):
+  // no other folder's files are replaced or removed, and what an earlier export lists is read before anything goes
+  if (fs.existsSync(out as string) && !fs.statSync(out as string).isDirectory()) usage(`${out} is a file: give a folder`);
+  const list = path.join(out as string, 'uploads.json');
+  const earlier = fs.existsSync(path.join(out as string, 'project', 'deck.json')) && fs.existsSync(list);
+  if (!earlier && fs.existsSync(out as string) && fs.readdirSync(out as string).length) usage(`${out} is not empty and holds no earlier export of svg-diagram slides (project/deck.json and uploads.json): give a new or empty folder`);
+  let oldAssets: string[] = [];
+  if (earlier) {
+    let old: unknown;
+    try { old = JSON.parse(fs.readFileSync(list, 'utf8')); } catch { usage(`${list} cannot be read: remove the folder's export by hand, or give a new folder`); }
+    if (!Array.isArray(old)) usage(`${list} is not a list: remove the folder's export by hand, or give a new folder`);
+    oldAssets = (old as {file?: unknown}[]).map(u => u?.file).filter((f): f is string => typeof f === 'string' && /^assets\/\d+\.(svg|png)$/.test(f));
+  }
   const deckFile = rest.length === 1 && rest[0]!.endsWith('.json') ? path.resolve(rest[0]!) : undefined;
   if (!deckFile && (!rest.length || rest.some(f => !f.endsWith('.ts')))) usage('slides takes one or more .ts diagram sources, or one deck .json');
   // D6: --created-at, else SOURCE_DATE_EPOCH, else now; a time with its zone, so the bytes do not depend on the machine's
@@ -67,7 +81,7 @@ if (value('--urls') !== undefined) {
     if (!fonts.ok) { console.error(`✗ the fonts to outline the pictures' text are missing: ${fonts.missing.join(', ')}`); process.exit(1); }
     const rasterFonts = fontFilesOf(cfg.fonts);
     return {font: outlineFontFromFiles(cfg.fonts), measure: (t: string, family: FontFamily, s: number, w: number) => textBox(t, family, s, w, cfg.fonts), createdAt: at,
-      rasterize: (svg: string) => rasterize(svg, rasterFonts, 2)};
+      rasterize: (svg: string, k: number) => rasterize(svg, rasterFonts, Math.max(2, Math.ceil(k)))};
   };
   const write = (x: SlidesExport): void => {
     for (const w of x.warnings) console.error(`⚠ ${w}`);
@@ -77,9 +91,12 @@ if (value('--urls') !== undefined) {
       process.exitCode = 1;
       return;
     }
-    // the files of an earlier export to this folder go first: the type shows every slide file there, listed in order or not
-    for (const old of ['project/slides', 'assets']) for (const f of fs.existsSync(path.join(out as string, old)) ? fs.readdirSync(path.join(out as string, old)) : []) if (/\.(html|svg|png)$/.test(f)) fs.rmSync(path.join(out as string, old, f));
-    fs.rmSync(path.join(out as string, 'uploads.json'), {force: true});
+    // an earlier export's slides and pictures go first: the type shows every slide file in the folder, listed in order or not
+    if (earlier) {
+      const slidesDir = path.join(out as string, 'project', 'slides');
+      for (const f of fs.existsSync(slidesDir) ? fs.readdirSync(slidesDir) : []) if (/^(figure|s\d+)\.html$/.test(f)) fs.rmSync(path.join(slidesDir, f));
+      for (const f of oldAssets) fs.rmSync(path.join(out as string, f), {force: true});
+    }
     for (const f of x.files) { const file = path.join(out as string, f.path); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, f.data); }
     for (const s of x.slides) console.log(`wrote ${path.join(out as string, 'project', 'slides', s.id + '.html')} (${s.name}, ×${s.scale.toFixed(2)}, ${Math.round(s.bytes / 1024)}KB)`);
     if (x.uploads.length) console.log(`${x.uploads.length} picture(s) to upload: see ${path.join(out as string, 'uploads.json')}, then svg-diagram slides --urls ${out} 0=/_blob/<id> ...`);
@@ -91,7 +108,7 @@ if (value('--urls') !== undefined) {
       if (!got.ok) { got.errors.forEach(e => console.error(`✗ ${e}`)); console.error('✗ nothing was written'); process.exitCode = 1; }
       else {
         const width = (t: string, s: number, b: boolean) => textBox(t, 'sans', s, b ? 700 : 400, got.cfg.fonts).w;
-        const slides = got.planned.map((p, i) => ({xml: p.xml, pictures: p.pictures, notes: p.notes, name: p.name, ...(got.deck.slides[i]?.trail ? {trail: got.deck.slides[i]!.trail!} : {})}));
+        const slides = got.planned.map((p, i) => ({xml: p.xml, pictures: p.pictures, notes: p.notes, name: p.name, ...(got.deck.slides[i]?.page ? {page: got.deck.slides[i]!.page!} : {}), ...(got.deck.slides[i]?.trail ? {trail: got.deck.slides[i]!.trail!} : {})}));
         const deckTitle = title ?? got.deck.title;
         write(exportDeckSlides(slides, {...optsFor(got.cfg), width, ...(deckTitle ? {deckTitle} : {})}));
       }
