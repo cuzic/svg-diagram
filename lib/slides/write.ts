@@ -1,8 +1,8 @@
-// ADR 0122 S1 spike: parts (read.ts) → one <section> of Claude's Slides type. Coordinates are scaled by k and moved by (ox, oy) as they
-// are written (Slides drops transform: scale). Counts what it could not write as editable parts.
-import type {Pt} from '../../lib/pptx/geom.ts';
+// ADR 0122: parts (read.ts) → one <section> of Claude's Slides type. Coordinates are scaled by k and moved by (ox, oy) as they are
+// written (Slides drops transform: scale). Counts what it wrote how in `stats`; a picture is written by the caller (`picture`, D5).
+import type {Pt} from '../pptx/geom.ts';
 import {at, kid, kids, type El} from './xml.ts';
-import {CONNECTOR_BANDS_OF, type Part, type Stats} from './slides.ts';
+import {CONNECTOR_BANDS_OF, type Part, type Stats} from './read.ts';
 
 const bump = (s: Stats, k: string, n = 1): void => { s[k] = (s[k] ?? 0) + n; };
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -10,12 +10,18 @@ const f1 = (v: number): string => String(Math.round(v * 10) / 10);
 const HEAD: Record<string, string> = {none: 'none', triangle: 'filled', stealth: 'filled', arrow: 'open', diamond: 'diamond', oval: 'dot'};
 
 export interface Placement {k: number; ox: number; oy: number}
-export interface Written {html: string; minPx: number; smallRuns: number}
+/** A box of the slide (px on the 1920×1080 canvas), for the D7 checks. */
+/** `painted`: it draws something across its box (a fill, an outline, a picture, a table); a text box only draws its words, which may be narrower. */
+export interface Placed {name: string; x: number; y: number; w: number; h: number; painted: boolean}
+export interface Written {html: string; minPx: number; smallRuns: number; boxes: Placed[]; cells: number}
+/** Writes a picture (an <svg> or an <img>) at the slide's px: `svg` is the PPTX writer's picture, `name` its shape's name. */
+export type PictureWriter = (svg: string, box: {x: number; y: number; w: number; h: number}, name: string) => string;
 
-export function writeSection(id: string, parts: Part[], bg: string | undefined, p: Placement, stats: Stats): Written {
+export function writeSection(id: string, parts: Part[], bg: string | undefined, p: Placement, stats: Stats, picture: PictureWriter): Written {
   const X = (x: number): number => p.ox + x * p.k, Y = (y: number): number => p.oy + y * p.k, S = (v: number): number => v * p.k;
   const out: string[] = [];
-  let minPx = Infinity, smallRuns = 0;
+  let minPx = Infinity, smallRuns = 0, cells = 0;
+  const boxes: Placed[] = [];
   const buckets = new Map<string, {d: string; paint: Part['paint']; fill: boolean}[]>();
   const bucketBox = new Map<string, {x0: number; y0: number; x1: number; y1: number}>();
   // ADR 0122 D2: consecutive svg-bound items of one band share an <svg>; any other part in between starts the next one
@@ -77,14 +83,15 @@ export function writeSection(id: string, parts: Part[], bg: string | undefined, 
 
   for (const part of parts) {
     const x = X(part.x), y = Y(part.y), w = S(part.w), h = S(part.h), pt = part.paint;
+    boxes.push({name: part.name, x, y, w, h, painted: part.kind !== 'shape' || !!(pt?.fill || pt?.stroke)});
     if (part.kind === 'line') {
       const pts = part.pts!;
       if (CONNECTOR_BANDS_OF(part)) out.push(connector(pts, pt!, true, true));
       else { toBucket(part.band, 'M' + pts.map(q => `${f1(X(q.x))} ${f1(Y(q.y))}`).join(' L'), pt, false, pts.map(q => ({x: X(q.x), y: Y(q.y)}))); bump(stats, 'line → svg (band ' + part.band + ')'); }
       continue;
     }
-    if (part.kind === 'pic') { out.push(inlineSvg(part.svg!, x, y, w, h, part.name, stats)); continue; }
-    if (part.kind === 'table') { out.push(tableHtml(part.table!, x, y, w, p.k, stats, px => { minPx = Math.min(minPx, px); if (px < 24) smallRuns++; })); continue; }
+    if (part.kind === 'pic') { out.push(picture(part.svg!, {x, y, w, h}, part.name)); bump(stats, 'picture'); continue; }
+    if (part.kind === 'table') { cells += kids(part.table!, 'a:tr').reduce((s, tr) => s + kids(tr, 'a:tc').length, 0); out.push(tableHtml(part.table!, x, y, w, p.k, stats, px => { minPx = Math.min(minPx, px); if (px < 24) smallRuns++; })); continue; }
     const geo = part.geo!;
     if (geo.k === 'path' && geo.open && !pt?.fill) {
       const seg = geo.segs?.length === 1 ? geo.segs[0]! : null;
@@ -128,7 +135,7 @@ export function writeSection(id: string, parts: Part[], bg: string | undefined, 
     const body = items.map(it => `<path d="${it.d}" fill="${it.fill && it.paint?.fill ? it.paint.fill : 'none'}"${it.paint?.fillAlpha !== undefined && it.fill ? ` fill-opacity="${it.paint.fillAlpha}"` : ''} stroke="${it.paint?.stroke ?? 'none'}" stroke-width="${f1(S(it.paint?.strokeW ?? 0))}"${it.paint?.dash ? ' stroke-dasharray="6 4"' : ''} stroke-linejoin="round"/>`).join('');
     html = html.replace(`<!--svg:${band}-->`, `<svg aria-label="${esc(band.replace(/#\d+$/, ''))}" style="position:absolute;left:${vb.x}px;top:${vb.y}px" width="${vb.w}" height="${vb.h}" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}">${body}</svg>`);
   }
-  return {html: `<section id="${id}" lang="ja"${bg ? ` style="background:${bg}"` : ''}>\n${html}\n</section>\n`, minPx: minPx === Infinity ? 0 : minPx, smallRuns};
+  return {html: `<section id="${id}" lang="ja"${bg ? ` style="background:${bg}"` : ''}>\n${html}\n</section>\n`, minPx: minPx === Infinity ? 0 : minPx, smallRuns, boxes, cells};
 }
 
 const rgba = (hex: string, a: number): string => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${Math.round(a * 1000) / 1000})`;
@@ -144,15 +151,17 @@ function outlinePct(d: string, w: number, h: number): string {
   return d.replace(/-?\d+(?:\.\d+)?/g, m => f1(Number(m) / (i++ % 2 === 0 ? w : h) * 100)).replace(/([MLQCZ])/g, ' $1').trim();
 }
 
-function inlineSvg(svg: string, x: number, y: number, w: number, h: number, name: string, stats: Stats): string {
-  const vb = /viewBox="([^"]+)"/.exec(svg)?.[1]?.split(/[\s,]+/).map(Number) ?? [0, 0, w, h];
+/** A picture as an inline <svg> at the slide's px: its own viewBox scaled into the box (Slides needs width/height equal to the viewBox). */
+export function inlineSvg(svg: string, box: {x: number; y: number; w: number; h: number}, label: string): string {
+  const vb = /viewBox="([^"]+)"/.exec(svg)?.[1]?.split(/[\s,]+/).map(Number) ?? [0, 0, box.w, box.h];
   const inner = svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '').replace(/<title>[\s\S]*?<\/title>|<desc>[\s\S]*?<\/desc>/g, '');
-  if (/<text[\s>]/.test(inner)) bump(stats, 'inline svg with <text> (to be outlined in S2)');
-  if (/<image[\s>]/.test(inner)) bump(stats, 'inline svg with <image> (D5: upload)');
-  if (/<use[\s>]/.test(inner)) bump(stats, 'inline svg with <use>');
-  bump(stats, 'picture → inline svg');
-  const W = Math.round(w), H = Math.round(h);
-  return `<svg aria-label="${esc(name)}" style="position:absolute;left:${f1(x)}px;top:${f1(y)}px" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><g transform="scale(${W / vb[2]!} ${H / vb[3]!}) translate(${-vb[0]!} ${-vb[1]!})">${inner}</g></svg>`;
+  const W = Math.round(box.w), H = Math.round(box.h);
+  return `<svg aria-label="${esc(label)}" style="position:absolute;left:${f1(box.x)}px;top:${f1(box.y)}px" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><g transform="scale(${W / vb[2]!} ${H / vb[3]!}) translate(${-vb[0]!} ${-vb[1]!})">${inner}</g></svg>`;
+}
+
+/** A picture to upload (ADR 0122 D5): an <img> with no src, its number in data-upload (`svg-diagram slides --urls` fills the src). */
+export function uploadImg(n: number, box: {x: number; y: number; w: number; h: number}, alt: string): string {
+  return `<img data-upload="${n}" alt="${esc(alt)}" width="${Math.round(box.w)}" height="${Math.round(box.h)}" style="position:absolute;left:${f1(box.x)}px;top:${f1(box.y)}px;width:${Math.round(box.w)}px;height:${Math.round(box.h)}px;object-fit:contain">`;
 }
 
 function tableHtml(tbl: El, x: number, y: number, w: number, k: number, stats: Stats, seen: (px: number) => void): string {

@@ -1,16 +1,15 @@
-// ADR 0122 S1 spike: the PPTX writer's slide (DrawingML, the repository's own subset) read back into parts, and written as a slide of
-// Claude's Slides type (one <section> on the 1920×1080 canvas). Lines become <x-connector>; text becomes <p>; what cannot be read or
-// written as parts becomes an inline <svg>. Not product code: it counts what it could not map, so that the ADR can be settled.
-import type {LaidOutDiagram} from '../../lib/types/index.ts';
-import {diagramDesc, diagramTitle} from '../../lib/diagram-summary.ts';
-import {groupSpan} from '../../lib/pptx/group-span.ts';
-import {swimlaneSpan} from '../../lib/pptx/swimlane-span.ts';
-import {bandXml} from '../../lib/pptx/bands.ts';
-import {bandPicture} from '../../lib/pptx/image-band.ts';
-import {svgShapesXml} from '../../lib/pptx/svg-shapes.ts';
-import {planSlideWith, fontsOf} from '../../lib/pptx/slide-core.ts';
-import {imageRids} from '../../lib/pptx/package.ts';
-import {evalConnector, type ConnXfrm, type Pt} from '../../lib/pptx/geom.ts';
+// ADR 0122 D1: the PPTX writer's slide (DrawingML, the repository's own subset) read back into parts, to be written as a slide of
+// Claude's Slides type (write.ts). Each band's shapes are marked with comments as the slide is planned, so a part knows its band (D2).
+import type {LaidOutDiagram} from '../types/index.ts';
+import {diagramDesc, diagramTitle} from '../diagram-summary.ts';
+import {groupSpan} from '../pptx/group-span.ts';
+import {swimlaneSpan} from '../pptx/swimlane-span.ts';
+import {bandXml} from '../pptx/bands.ts';
+import {bandPicture} from '../pptx/image-band.ts';
+import {svgShapesXml} from '../pptx/svg-shapes.ts';
+import {planSlideWith, fontsOf} from '../pptx/slide-core.ts';
+import {imageRids} from '../pptx/package.ts';
+import {evalConnector, type ConnXfrm, type Pt} from '../pptx/geom.ts';
 import {at, kid, kids, parse, isEl, type El} from './xml.ts';
 
 const EMU = 9525;
@@ -118,7 +117,7 @@ function readPath(cg: El, w: number, h: number, stats: Stats): Geo {
 const r1 = (v: number): number => Math.round(v * 10) / 10;
 
 /** A rounded or plain rectangle drawn as a custGeom (the boxes are): its corner radius, else null. */
-function roundRectOf(cg: El, w: number, h: number): number | null {
+function roundRectOf(cg: El, w: number): number | null {
   const paths = kids(at(cg, 'a:pathLst'), 'a:path');
   if (paths.length !== 1) return null;
   const sx = w / (num(paths[0]!.attrs['w']) / EMU || 1) / EMU;
@@ -165,7 +164,7 @@ export function readSlide(xml: string, pictures: readonly {svg: string}[], stats
         if (prst === 'rect') geo = {k: 'rect'};
         else if (prst === 'roundRect') geo = {k: 'round', r: Math.min(xf.w, xf.h) * num(at(spPr, 'a:prstGeom', 'a:avLst', 'a:gd')?.attrs['fmla']?.split(' ')[1], 16667) / 100000};
         else if (prst === 'ellipse') geo = {k: 'ellipse'};
-        else if (cg) { const rr = roundRectOf(cg, xf.w, xf.h); geo = rr !== null ? {k: 'round', r: rr} : readPath(cg, xf.w, xf.h, stats); }
+        else if (cg) { const rr = roundRectOf(cg, xf.w); geo = rr !== null ? {k: 'round', r: rr} : readPath(cg, xf.w, xf.h, stats); }
         else { bump(stats, 'unread preset ' + prst); continue; }
         parts.push({kind: 'shape', band: band(), name, ...xf, geo, paint: readPaint(spPr), ...(readText(kid(n, 'p:txBody'), stats) ? {text: readText(kid(n, 'p:txBody'), stats)!} : {})});
         continue;

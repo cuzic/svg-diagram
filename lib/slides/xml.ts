@@ -1,5 +1,5 @@
-// ADR 0122 S1 spike: a small reader for the DrawingML this repository writes (no DTD, no CDATA, no processing instructions inside).
-// Comments are kept as nodes: the spike marks where each band starts and ends with them.
+// ADR 0122: a small reader for the DrawingML this repository writes (no DTD, no CDATA, no processing instructions inside).
+// Comments are kept as nodes: read.ts marks where each band starts and ends with them.
 
 export interface El {name: string; attrs: Record<string, string>; children: Node[]}
 export type Node = El | {text: string} | {comment: string};
