@@ -11,16 +11,19 @@ import {CONTENT, crumbText, type TextWidth} from '../deck-layout.ts';
 export const SLIDE_W = 1920, SLIDE_H = 1080, MARGIN = 128;
 const INNER_W = SLIDE_W - 2 * MARGIN, INNER_H = SLIDE_H - 2 * MARGIN;
 /** The type's limits (its format.md): a slide's file, and what is outside its drawings (<svg>) and embeds; a table's cells. */
-export const SLIDE_MAX_BYTES = 500 * 1024, SLIDE_MAX_TEXT_BYTES = 240 * 1024, TABLE_MAX_CELLS = 4000;
+export const SLIDE_MAX_BYTES = 500 * 1024, SLIDE_MAX_TEXT_BYTES = 240 * 1024, TABLE_MAX_CELLS = 4000, TABLE_MAX_ROWS = 100, TABLE_MAX_COLS = 64;
+/** The reader's counts of what it left out (read.ts): each is a D7 problem. */
+const UNREAD = /^(unread |shape rotated|picture not found)/;
 /** A picture larger than this goes to a file to upload instead of an inline <svg> (D5). */
 export const INLINE_SVG_MAX_BYTES = 500 * 1024;
 
 export interface SlidesFigure {laidOut: LaidOutDiagram; name: string}
-export interface SlidesOptions {font: OutlineFont; measure: TextBoxFn; createdAt: string; title?: string}
+/** `rasterize`: a picture holding a raster image as PNG bytes (D5: an uploaded SVG loses its embedded images). */
+export interface SlidesOptions {font: OutlineFont; measure: TextBoxFn; createdAt: string; title?: string; rasterize: (svg: string) => Uint8Array}
 export interface Upload {n: number; file: string; slide: string; alt: string}
 export interface SlidesExport {
   /** Paths under the output folder: project/deck.json, project/deck.css, project/slides/<id>.html, and assets/… + uploads.json (D5). */
-  files: {path: string; data: string}[];
+  files: {path: string; data: string | Uint8Array}[];
   uploads: Upload[];
   /** D7: any problem fails the export (nothing is written); warnings do not. Each names its slide. */
   problems: string[];
@@ -51,7 +54,11 @@ const sink = (): Sink => ({stats: {}, problems: [], warnings: [], uploads: [], f
 /** One slide from a planned slide's DrawingML, placed by `place`; its D7 checks go to the sink. */
 function writeSlide(o: Sink, opts: SlidesOptions, id: string, name: string, xml: string, pictures: readonly {svg: string}[], place: Placement, extras: SectionExtras = {}): void {
   const at = `${id} (${name})`;
+  const seen = {...o.stats};
   const {parts, bg, lost} = readSlide(xml, pictures, o.stats);
+  // D1/D7: what the reader could not read would be left out of the slide: a problem, not a silent loss
+  const unread = Object.keys(o.stats).filter(k => UNREAD.test(k) && o.stats[k] !== seen[k]).map(k => `${k} ×${(o.stats[k] ?? 0) - (seen[k] ?? 0)}`);
+  if (unread.length) o.problems.push(`${at}: スライドに写せない部品がある(${unread.join('、')})`);
   const own = extras.take ? parts.filter(p => !extras.take!(p)) : parts;
   if (lost) o.warnings.push(`${at}: 図の線のうち ${lost} 本は、スライドで線として描かれない`);
   const pictured: string[] = [], missing = new Set<string>();
@@ -60,26 +67,28 @@ function writeSlide(o: Sink, opts: SlidesOptions, id: string, name: string, xml:
     pictured.push(pname);
     const out = outlineText(svg, opts.font, opts.measure, {liveEmoji: true});
     for (const m of out.missing) missing.add(m.char);
-    if (/<image[\s>]/.test(out.svg) || Buffer.byteLength(out.svg) > INLINE_SVG_MAX_BYTES) {
-      const n = o.uploads.length, file = `assets/${String(n).padStart(2, '0')}.svg`;
+    const raster = /<image[\s>]/.test(out.svg);
+    if (raster || Buffer.byteLength(out.svg) > INLINE_SVG_MAX_BYTES) {
+      const n = o.uploads.length, file = `assets/${String(n).padStart(2, '0')}.${raster ? 'png' : 'svg'}`;
       o.uploads.push({n, file, slide: id, alt: label});
-      o.files.push({path: file, data: out.svg});
+      o.files.push({path: file, data: raster ? opts.rasterize(out.svg) : out.svg});
       return uploadImg(n, box, label);
     }
     return inlineSvg(out.svg, box, label);
   };
   const w = writeSection(id, own, bg, place, o.stats, picture, extras);
   const bytes = Buffer.byteLength(w.html);
-  const drawn = [...w.html.matchAll(/<svg\b[\s\S]*?<\/svg>/g)].reduce((s, m) => s + Buffer.byteLength(m[0]), 0);
+  const drawn = drawingBytes(w.html);
   if (bytes > SLIDE_MAX_BYTES) o.problems.push(`${at}: スライドが ${kb(bytes)} で、上限の ${kb(SLIDE_MAX_BYTES)} を超える(Slides で読み取り専用になる)。図を分ける`);
   if (bytes - drawn > SLIDE_MAX_TEXT_BYTES) o.problems.push(`${at}: 絵(<svg>)の外が ${kb(bytes - drawn)} で、上限の ${kb(SLIDE_MAX_TEXT_BYTES)} を超える。図を分ける`);
   if (w.cells > TABLE_MAX_CELLS) o.problems.push(`${at}: 表のセルが ${w.cells} で、上限の ${TABLE_MAX_CELLS} を超える`);
+  if (w.rows > TABLE_MAX_ROWS || w.cols > TABLE_MAX_COLS) o.problems.push(`${at}: 表が ${w.rows} 行 × ${w.cols} 列で、上限の ${TABLE_MAX_ROWS} 行 × ${TABLE_MAX_COLS} 列を超える`);
   const out = w.boxes.filter(b => b.x < -0.5 || b.y < -0.5 || b.x + b.w > SLIDE_W + 0.5 || b.y + b.h > SLIDE_H + 0.5);
   if (out.length) o.problems.push(`${at}: ${out.length} 個の部品がスライドの外に出る(${names(out)})`);
   const bottom = SLIDE_H - MARGIN - (extras.footer ? FOOTER : 0);
   const past = w.boxes.filter(b => b.painted && !out.includes(b) && (b.x < MARGIN - 0.5 || b.y < MARGIN - 0.5 || b.x + b.w > SLIDE_W - MARGIN + 0.5 || b.y + b.h > bottom + 0.5));
   if (past.length) o.warnings.push(`${at}: ${past.length} 個の部品が 128px の余白にかかる(${names(past)})`);
-  if (w.smallRuns) o.warnings.push(`${at}: 24px 未満の字が ${w.smallRuns} 件(最小 ${px1(w.minPx)}px、倍率 ×${place.k.toFixed(2)})。字を大きくするか、図を分ける`);
+  if (w.smallRuns) o.warnings.push(`${at}: 24px 未満の字が ${w.smallRuns} 件(最小 ${px1(w.minPx)}px、倍率 ×${place.k.toFixed(2)}${w.minPx < 8 ? '。8px 未満は Slides が 8px に上げる' : ''})。字を大きくするか、図を分ける`);
   if (pictured.length) o.warnings.push(`${at}: ${pictured.length} 個の帯を、編集できない絵にした(${[...new Set(pictured)].slice(0, 5).join('、')}${pictured.length > 5 ? ' ほか' : ''})`);
   if (missing.size) o.warnings.push(`${at}: 絵の中の字 ${[...missing].map(c => `「${c}」`).join('')} は字体に無く、輪郭にできない`);
   o.files.push({path: `project/slides/${id}.html`, data: w.html});
@@ -116,6 +125,17 @@ export function exportSlides(figures: readonly SlidesFigure[], opts: SlidesOptio
   });
   return finish(o, opts, opts.title ?? (firstTitle || 'Figures'));
 }
+
+/** The bytes of the slide's drawings: its outermost <svg> elements (an <svg> inside a picture is part of it). */
+function drawingBytes(html: string): number {
+  let depth = 0, start = 0, total = 0;
+  for (const m of html.matchAll(/<svg\b|<\/svg>/g)) {
+    if (m[0] === '</svg>') { if (--depth === 0) total += Buffer.byteLength(html.slice(start, m.index + 6)); }
+    else if (depth++ === 0) start = m.index;
+  }
+  return total;
+}
+
 
 /** A deck's slide as planned (lib/deck-plan-node.ts with planMarked), with what the chrome needs: its breadcrumb's names and progress. */
 export interface DeckSlideOut {xml: string; pictures: readonly {svg: string}[]; notes: string; name: string; trail?: {crumb: readonly string[]; progress?: {at: number; of: number}}}

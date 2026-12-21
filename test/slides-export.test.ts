@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {box, closeMeasurer, connect, diagram, renderDiagram, row} from '../lib/dsl.ts';
+import {box, closeMeasurer, connect, diagram, renderDiagram, row, table} from '../lib/dsl.ts';
 import {outlineFontFromFiles, textBox} from '../lib/font-metrics.ts';
 import {exportSlides, fillUploads} from '../lib/slides/export.ts';
 import type {FontFamily} from '../lib/types/core.ts';
@@ -20,15 +20,15 @@ const flow = () => diagram({theme: 'blue', title: '受付の流れ'}).add(row([b
 test.after(() => closeMeasurer());
 
 test('one figure: the type\'s three kinds of file, the slide id "figure", the index as the type asks (D6)', async () => {
-  const x = exportSlides([{laidOut: await laid(flow()), name: 'flow'}], {font, measure, createdAt: AT});
+  const x = exportSlides([{laidOut: await laid(flow()), name: 'flow'}], {font, measure, createdAt: AT, rasterize: () => new Uint8Array()});
   assert.deepEqual(x.files.map(f => f.path), ['project/deck.json', 'project/deck.css', 'project/slides/figure.html']);
-  const deck = JSON.parse(x.files[0]!.data) as Record<string, unknown>;
+  const deck = JSON.parse(x.files[0]!.data as string) as Record<string, unknown>;
   assert.equal(deck['v'], 5);
   assert.equal(deck['lists'], 'css');
   assert.deepEqual(deck['format'], {v: 1, shared: ['project/deck.css']});
   assert.deepEqual(deck['createdOnFiles'], {v: 1, at: AT});
   assert.deepEqual(deck['order'], ['figure']);
-  const html = x.files[2]!.data;
+  const html = x.files[2]!.data as string;
   assert.match(html, /^<section id="figure" lang="ja"/);
   assert.equal(html.match(/<section\b/g)?.length, 1, 'exactly one section, nothing around it');
   assert.match(html, /<x-connector [^>]*head-end="filled"/, 'the arrow is an editable connector (D2)');
@@ -39,8 +39,8 @@ test('one figure: the type\'s three kinds of file, the slide id "figure", the in
 
 test('the same input gives the same bytes (ADR 0007); several figures are s01, s02…', async () => {
   const ld = await laid(flow());
-  const a = exportSlides([{laidOut: ld, name: 'a'}, {laidOut: ld, name: 'b'}], {font, measure, createdAt: AT});
-  const b = exportSlides([{laidOut: ld, name: 'a'}, {laidOut: ld, name: 'b'}], {font, measure, createdAt: AT});
+  const a = exportSlides([{laidOut: ld, name: 'a'}, {laidOut: ld, name: 'b'}], {font, measure, createdAt: AT, rasterize: () => new Uint8Array()});
+  const b = exportSlides([{laidOut: ld, name: 'a'}, {laidOut: ld, name: 'b'}], {font, measure, createdAt: AT, rasterize: () => new Uint8Array()});
   assert.deepEqual(a.files, b.files);
   assert.deepEqual(a.slides.map(s => s.id), ['s01', 's02']);
 });
@@ -54,14 +54,38 @@ test('pictures: their text is outlined (no <text> reaches a slide), a raster pic
   assert.match(slides[0]!, /<img data-upload="0" alt="[^"]+"/);
   const uploads = JSON.parse(fs.readFileSync(path.join(out, 'uploads.json'), 'utf8')) as {n: number; file: string; slide: string}[];
   assert.deepEqual(uploads.map(u => [u.n, u.slide]), [[0, 's01']]);
-  assert.ok(fs.existsSync(path.join(out, uploads[0]!.file)));
-  assert.doesNotMatch(fs.readFileSync(path.join(out, uploads[0]!.file), 'utf8'), /<text[\s>]/, 'the uploaded picture is outlined too');
+  assert.match(uploads[0]!.file, /^assets\/00\.png$/, 'a picture holding a photo is a PNG: an uploaded SVG loses its embedded images');
+  assert.deepEqual([...fs.readFileSync(path.join(out, uploads[0]!.file)).subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
   // the second step: the address goes in its <img>
   const u = spawnSync(process.execPath, [path.join(ROOT, 'slides-diagram.ts'), '--urls', out, '0=/_blob/abc123'], {encoding: 'utf8', cwd: ROOT});
   assert.equal(u.status, 0, u.stderr);
   assert.match(fs.readFileSync(path.join(out, 'project/slides/s01.html'), 'utf8'), /<img src="\/_blob\/abc123" alt=/);
   const bad = spawnSync(process.execPath, [path.join(ROOT, 'slides-diagram.ts'), '--urls', out, '0=https://example.com/a.png'], {encoding: 'utf8', cwd: ROOT});
   assert.equal(bad.status, 2, 'only an upload\'s address');
+  const late = spawnSync(process.execPath, [path.join(ROOT, 'slides-diagram.ts'), '--urls', out, '0=/_blob/other', '7=/_blob/x'], {encoding: 'utf8', cwd: ROOT});
+  assert.equal(late.status, 1, 'a number no picture waits for: nothing is written');
+  assert.match(fs.readFileSync(path.join(out, 'project/slides/s01.html'), 'utf8'), /<img src="\/_blob\/abc123"/);
+  // a second export to the folder leaves none of the first one's slides or pictures (the type shows every slide file it finds)
+  const again = spawnSync(process.execPath, [path.join(ROOT, 'slides-diagram.ts'), path.join(ROOT, 'examples/chart-combo.ts'), '--out', out, '--created-at', AT], {encoding: 'utf8', cwd: ROOT});
+  assert.equal(again.status, 0, again.stderr);
+  assert.deepEqual(fs.readdirSync(path.join(out, 'project/slides')), ['figure.html']);
+  assert.equal(fs.existsSync(path.join(out, 'uploads.json')), false);
+  assert.deepEqual(fs.readdirSync(path.join(out, 'assets')), []);
+});
+
+test('D7: a table past the type\'s 100 rows is a problem', async () => {
+  const rows = Array.from({length: 101}, (_, i) => [`${i + 1}`]);
+  const x = exportSlides([{laidOut: await laid(diagram({theme: 'blue', title: 't'}).add(table([{label: 'n'}], rows))), name: 'long'}], {font, measure, createdAt: AT, rasterize: () => new Uint8Array()});
+  assert.match(x.problems.join('\n'), /表が 10[12] 行 × 1 列で、上限の 100 行 × 64 列を超える/);
+});
+
+test('the time of the index: a zone is needed, SOURCE_DATE_EPOCH is whole seconds', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slides-'));
+  const run = (extra: string[], env: Record<string, string> = {}) => spawnSync(process.execPath, [path.join(ROOT, 'slides-diagram.ts'), path.join(ROOT, 'examples/chart-combo.ts'), '--out', path.join(dir, 'o'), ...extra], {encoding: 'utf8', cwd: ROOT, env: {...process.env, ...env}});
+  assert.equal(run(['--created-at', '2026-12-21T00:00:00']).status, 2);
+  assert.equal(run([], {SOURCE_DATE_EPOCH: 'abc'}).status, 2);
+  assert.equal(run([], {SOURCE_DATE_EPOCH: '1798243200'}).status, 0);
+  assert.equal((JSON.parse(fs.readFileSync(path.join(dir, 'o/project/deck.json'), 'utf8')) as {createdOnFiles: {at: string}}).createdOnFiles.at, '2026-12-26T00:00:00Z');
 });
 
 test('fillUploads fills only the numbers given', () => {
@@ -71,7 +95,7 @@ test('fillUploads fills only the numbers given', () => {
 
 test('D4/D7: text under 24px once scaled is one warning per slide, with the smallest size and the count', async () => {
   const many = diagram({theme: 'blue', title: 't', width: 1800}).add(row(Array.from({length: 12}, (_, i) => box({title: `箱 ${i + 1}`})), {gap: 24}));
-  const x = exportSlides([{laidOut: await laid(many), name: 'many'}], {font, measure, createdAt: AT});
+  const x = exportSlides([{laidOut: await laid(many), name: 'many'}], {font, measure, createdAt: AT, rasterize: () => new Uint8Array()});
   const small = x.warnings.filter(w => w.includes('24px 未満'));
   assert.equal(small.length, 1);
   assert.match(small[0]!, /^figure \(many\): 24px 未満の字が \d+ 件\(最小 [\d.]+px/);
