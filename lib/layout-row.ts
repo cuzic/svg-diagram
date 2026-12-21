@@ -56,7 +56,7 @@ function rowGeometry(band: RowBand, gap: number, cw: number, ctx: LayoutCtx): {w
 /** A step box of a steps() row whose title the badge's indent breaks into a 1-character piece where the title alone wraps into fewer lines
  *  (a title that wraps into whole pieces beside the badge keeps it there; with the icon on top, also one that reads as vertical text). */
 function badgeAbove(c: RowBand['children'][number], w: number, ctx: LayoutCtx): boolean {
-  const b = c as BoxBand, lines = (x: BoxBand) => layoutBoxContent(x, w - 2 * (b.padX ?? BOX_PAD_X), ctx.widthOf, ctx.roles, ctx.wrap).wrappedRuns[0]?.lines ?? [];
+  const b = c as BoxBand, lines = (x: BoxBand) => layoutBoxContent(x, w - 2 * (b.padX ?? BOX_PAD_X), ctx.widthOf, ctx.roles, ctx.wrap, b.padX ?? BOX_PAD_X).wrappedRuns[0]?.lines ?? [];
   if (b.step == null || !b.title) return false;
   const beside = lines(b);
   const fewer = lines({...b, step: undefined}).length < beside.length;
@@ -79,7 +79,7 @@ export function placeStepIcons(children: readonly Child[], widths: readonly numb
   if (!children.some(stepIconOf)) return children;
   const inner = (i: number, c: Child) => must(widths[i]) - 2 * ((c as BoxBand).padX ?? BOX_PAD_X);
   const onTop = (c: Child): BoxBand => ({...(c as BoxBand), iconAt: 'top', iconSize: ICON_SIZE, align: (c as BoxBand).align ?? 'center'});
-  const runs = (b: BoxBand, w: number) => layoutBoxContent(b, w, ctx.widthOf, ctx.roles, ctx.wrap).wrappedRuns;
+  const runs = (b: BoxBand, w: number) => layoutBoxContent(b, w, ctx.widthOf, ctx.roles, ctx.wrap, b.padX ?? BOX_PAD_X).wrappedRuns;
   const fits = (c: Child, i: number) => inner(i, c) >= ICON_SIZE;
   const top = children.every(c => stepIconOf(c) === 'auto') && children.some((c, i) => {
     if (!fits(c, i)) return false;

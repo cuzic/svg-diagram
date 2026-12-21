@@ -67,3 +67,13 @@ test('the last line is never a single character (a character moves down from the
   assert.deepEqual(wrapAtoms([...'月曜は報告を書いて\n出'], o), ['月曜は報告を書いて', '出'], 'a line the author broke is theirs');
   assert.deepEqual(wrapAtoms([...'月曜は報告を書いて（出'], o), ['月曜は報告を書いて', '（出'].length ? wrapAtoms([...'月曜は報告を書いて（出'], o) : [], 'an opening bracket is never left at a line end');
 });
+
+test('a line-ending 「、」「。」 hangs in the padding (`hang`); closing brackets and a mark with a mark after it still move on (ADR 0120 D2, amended)', () => {
+  const w = (t: string, hang: number) => wrapStyledAtoms(splitAtoms(t).map(text => ({text})), {maxWidth: 126, atomWidth: () => 14, mode: 'phrase', hang}).map(l => l.map(a => a.text).join(''));
+  assert.deepEqual(w('あいうえおかきくけ、こさし', 0), ['あいうえおかきく', 'け、こさし'], 'no room to hang in: the unit goes with the mark');
+  assert.deepEqual(w('あいうえおかきくけ、こさし', 20), ['あいうえおかきくけ、', 'こさし']);
+  assert.deepEqual(w('あいうえおかきくけ。こさし', 20), ['あいうえおかきくけ。', 'こさし']);
+  assert.deepEqual(w('あいうえおかきくけ、こさし', 10), ['あいうえおかきく', 'け、こさし'], 'the mark is wider than the padding');
+  assert.deepEqual(w('あいうえおかきくけ）こさし', 20), ['あいうえおかきく', 'け）こさし'], 'a closing bracket does not hang');
+  assert.deepEqual(w('あいうえおかきくけ。」こ', 20), ['あいうえおかきく', 'け。」こ'], 'a 「。」 with a mark after it goes on with it');
+});

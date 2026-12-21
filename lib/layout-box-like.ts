@@ -13,7 +13,7 @@ export function layoutBoxLike<B extends CaptionBand | BoxBand | BannerBand>(
   const y = snapGrid(y0); // the top sits on the grid, so its text (y + padY + line offset) is always the same distance below the frame the emitter draws
   const chrome = band as BoxChrome; // caption has no padX / padY / tag / id: they read as undefined (its `tone` is a TextTone, unused here)
   const wrapWidth = isBoxLike ? w - 2 * (chrome.padX ?? BOX_PAD_X) : w;
-  const content = layoutBoxContent(band, wrapWidth, widthOf, roles, wrap);
+  const content = layoutBoxContent(band, wrapWidth, widthOf, roles, wrap, isBoxLike ? chrome.padX ?? BOX_PAD_X : 0);
   // an icon above the text pushes every line down by its own height; a left icon only sets a minimum height
   const topShift = band.type === 'box' && topIcon(band) ? ((band as BoxBand).iconSize ?? TOP_ICON_SIZE) + TOP_ICON_GAP : 0;
   // a left icon is taller than a line or two of text: the text is centred beside it, not hung from the top with the room left below
