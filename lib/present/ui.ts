@@ -7,7 +7,7 @@ export const ASSET_JS = '/assets/present.js', ASSET_CSS = '/assets/present.css';
 /** The CSP of a slide SVG, the same wherever it is served (`serve`, the Worker, `svg-diagram site`'s _headers; ADR 0056 D3, ADR 0067 D8). */
 export const SVG_CSP = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'";
 /** The CSP of a page, but for frame-ancestors (which a <meta> CSP cannot carry): `serve` and the Worker add it in their header. */
-export const PAGE_CSP_META = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'";
+export const PAGE_CSP_META = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'";
 export const PAGE_CSP = `${PAGE_CSP_META}; frame-ancestors 'none'`;
 
 /**
@@ -67,7 +67,7 @@ const HELP = `<div id="help" class="help" hidden role="dialog" aria-label="シ�
  * a swipe, the wheel, the overview, a slide number); the bar shows where the presenter is and brings the viewer back there.
  */
 export function viewerPage(title: string, cfg: PageConfig, assets: PageAssets = SERVED): string {
-  return page(title, cfg, `<main class="stage" id="stage"><div class="zbox" id="zbox"><img id="slide" alt="" draggable="false"></div><div id="spot" class="spot" hidden></div><div id="laser" class="laser" hidden></div></main>`
+  return page(title, cfg, `<main class="stage" id="stage"><div class="zbox" id="zbox"><img id="slide" alt="" draggable="false"><div id="vids" class="vids"></div></div><div id="spot" class="spot" hidden></div><div id="laser" class="laser" hidden></div></main>`
     + `<div id="progress" class="progress"><div id="progressbar"></div></div>`
     + `<nav id="nav" class="nav" aria-label="スライドの操作">`
     + `<button id="prev" type="button" title="前 (←)" aria-label="前のスライド">‹</button><span id="pos" class="pos">-</span>`
@@ -83,7 +83,7 @@ export function viewerPage(title: string, cfg: PageConfig, assets: PageAssets = 
 /** The presenter's page: the current and next slides, the notes, the timer and pace, linking, the laser, the count of viewers, the QR, the problems. */
 export function presenterPage(title: string, cfg: PageConfig): string {
   return page(title, cfg, `<div class="pgrid">`
-    + `<section class="cur"><div class="curwrap zbox" id="stage"><img id="slide" alt="" draggable="false"><div id="spot" class="spot" hidden></div><div id="laser" class="laser" hidden></div></div><div id="live" class="sr" aria-live="polite"></div>`
+    + `<section class="cur"><div class="curwrap zbox" id="stage"><img id="slide" alt="" draggable="false"><div id="vids" class="vids"></div><div id="spot" class="spot" hidden></div><div id="laser" class="laser" hidden></div></div><div id="live" class="sr" aria-live="polite"></div>`
     + `<div class="pnav"><button id="prev" type="button" aria-label="前のスライド">‹ 前</button><span id="pos" class="pos">-</span><button id="next" type="button" aria-label="次のスライド">次 ›</button>`
     + `<span class="zctl"><button id="zout" type="button" title="縮小 (-)" aria-label="縮小">－</button><button id="zreset" type="button" title="元の大きさ (0)。連動中は聴き手にも見える">100%</button><button id="zin" type="button" title="拡大 (+)" aria-label="拡大">＋</button></span></div></section>`
     + `<aside class="side"><div class="nextslide"><div class="label">次</div><img id="nextimg" alt=""></div>`
@@ -141,6 +141,7 @@ button:focus-visible,.nav a:focus-visible{outline:2px solid #60a5fa;outline-offs
 .stage .zbox{width:100vw;max-height:100vh;aspect-ratio:16/9}
 @media (min-aspect-ratio:16/9){.stage .zbox{width:auto;height:100vh}}
 .zbox img{display:block;width:100%;height:100%;background:#fff;transition:opacity .18s;transform-origin:0 0;user-select:none;-webkit-user-drag:none}
+.vids{position:absolute;inset:0;transform-origin:0 0;pointer-events:none}.vids video{position:absolute;display:block;object-fit:contain;background:#000;pointer-events:auto}
 body.zoomed .zbox{cursor:grab}body.zoomed .stage .zbox{overflow:visible}body.zoomed.panning .zbox{cursor:grabbing}
 .zctl{display:inline-flex;gap:4px;margin-left:12px}.zctl button{font-size:15px;padding:6px 10px}
 img.fading{opacity:.15}
@@ -234,6 +235,7 @@ function draw() {
   if (!s) return;
   if (zoom.shown !== i) { zoom.shown = i; zoom.z = 1; zoom.x = 0.5; zoom.y = 0.5; zoom.own = false; applyZoom(); }
   setImg($('slide'), s.url, s.text);
+  showVideos(s);
   var n = total();
   $('pos').textContent = (i + 1) + ' / ' + n;
   $('live').textContent = (i + 1) + ' / ' + n + (s.text ? ': ' + s.text.split('\n')[0] : '');
@@ -255,6 +257,22 @@ function draw() {
   if (!$('overview').hidden) drawOverview();
 }
 
+// ADR 0124: a slide's videos as <video> elements over the pictures the slide draws of them (the slide's SVG holds no media)
+function showVideos(s) {
+  // made again only when the slide or its videos change: a state message or a link toggle leaves a playing video alone
+  var key = s.url + ' ' + (s.videos || []).map(function (v) { return v.src; }).join(' '), layer = $('vids');
+  if (!layer || layer.getAttribute('data-for') === key) return;
+  layer.textContent = ''; layer.setAttribute('data-for', key);
+  (s.videos || []).forEach(function (v) {
+    var el = document.createElement('video');
+    el.controls = true; el.preload = 'metadata'; el.playsInline = true; el.setAttribute('playsinline', '');
+    if (v.poster) el.poster = v.poster;
+    el.src = v.src; el.title = v.title || ''; el.setAttribute('aria-label', v.title || '動画');
+    el.style.left = v.x * 100 + '%'; el.style.top = v.y * 100 + '%'; el.style.width = v.w * 100 + '%'; el.style.height = v.h * 100 + '%';
+    layer.appendChild(el);
+  });
+}
+
 // --- zoom ------------------------------------------------------------------------------------------------------------------------
 var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 // the frame's exact size (offsetWidth / offsetHeight round to whole pixels, and the error grows with every step of a gesture)
@@ -263,6 +281,7 @@ function applyZoom() {
   var img = $('slide'), z = zoom.z, f = frame(), w = f.width, h = f.height;
   zoom.x = clamp(zoom.x, 0.5 / z, 1 - 0.5 / z); zoom.y = clamp(zoom.y, 0.5 / z, 1 - 0.5 / z);
   img.style.transform = z === 1 ? '' : 'translate(' + (w / 2 - z * zoom.x * w) + 'px,' + (h / 2 - z * zoom.y * h) + 'px) scale(' + z + ')';
+  if ($('vids')) $('vids').style.transform = img.style.transform;
   document.body.classList.toggle('zoomed', z > 1);
   var r = $('zreset'); if (r) r.textContent = Math.round(z * 100) + '%';
   showLaser();
@@ -455,6 +474,8 @@ wake();
 document.addEventListener('keydown', function (e) {
   if (e.altKey || e.ctrlKey || e.metaKey || (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) return;
   var k = e.key, o = $('overview'), hp = $('help');
+  // a video with the focus keeps its keys (space: play / pause, arrows: seek and volume); a clicker's PageDown / PageUp and Esc still work
+  if (e.target && e.target.tagName === 'VIDEO' && k !== 'PageDown' && k !== 'PageUp' && k !== 'Escape') return;
   if (k === '?' || (k === 'Escape' && !hp.hidden)) { toggleHelp(); e.preventDefault(); return; }
   if (k === 'Escape' && !o.hidden) { o.hidden = true; return; }
   // zoomed in: Esc is the whole slide again, and the arrows move the view (as PowerPoint Live does); at 100% they turn the slides
@@ -485,7 +506,9 @@ var touchedAt = 0, sx = null, sy = null, pinch = null, panFrom = null, tapAt = 0
 var dist = function (t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); };
 var mid = function (t) { return {x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2}; };
 var pinchOf = function (t) { return {d: dist(t), z: zoom.z, m: mid(t)}; };
+var onVideo = function (e) { return !!(e.target && e.target.closest && e.target.closest('video')); };
 $('stage').addEventListener('touchstart', function (e) {
+  if (onVideo(e)) { sx = null; panFrom = null; return; } // the video's own controls: no swipe, no pan
   if (e.touches.length >= 2) { pinch = pinchOf(e.touches); sx = null; panFrom = null; return; }
   sx = e.touches[0].clientX; sy = e.touches[0].clientY; panFrom = zoom.z > 1 ? {x: sx, y: sy} : null;
 }, {passive: true});
@@ -535,9 +558,9 @@ $('stage').addEventListener('wheel', function (e) {
   step((Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) > 0 ? 1 : -1);
 }, {passive: false});
 // (after a touch, the browser's own dblclick would undo the double tap's zoom)
-$('stage').addEventListener('dblclick', function (e) { if (Date.now() - touchedAt < 1000) return; if (zoom.z > 1) resetZoom(); else zoomBy(2.5, e.clientX, e.clientY); });
+$('stage').addEventListener('dblclick', function (e) { if (Date.now() - touchedAt < 1000 || onVideo(e)) return; if (zoom.z > 1) resetZoom(); else zoomBy(2.5, e.clientX, e.clientY); });
 var drag = null;
-$('stage').addEventListener('mousedown', function (e) { if (zoom.z > 1 && !lasering && e.button === 0) { drag = {x: e.clientX, y: e.clientY}; document.body.classList.add('panning'); e.preventDefault(); } });
+$('stage').addEventListener('mousedown', function (e) { if (onVideo(e)) return; if (zoom.z > 1 && !lasering && e.button === 0) { drag = {x: e.clientX, y: e.clientY}; document.body.classList.add('panning'); e.preventDefault(); } });
 window.addEventListener('mousemove', function (e) { if (drag) { panBy(e.clientX - drag.x, e.clientY - drag.y); drag = {x: e.clientX, y: e.clientY}; } });
 window.addEventListener('mouseup', function () { drag = null; document.body.classList.remove('panning'); });
 $('zin').onclick = function () { zoomBy(1.25); };
@@ -647,7 +670,7 @@ function loadStatic() {
   try { base = new URL(cfg.slides, location.href); } catch (e) { status('スライドを読めませんでした', true); return; }
   fetch(base.href, {credentials: 'same-origin'}).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then(function (j) {
     if (!j || !Array.isArray(j.slides) || !j.slides.length) throw new Error('no slides');
-    deck = {type: 'deck', slides: j.slides.map(function (s) { return {url: new URL(String(s.url), base).href, title: String(s.title || ''), text: String(s.text || '')}; })};
+    deck = {type: 'deck', slides: j.slides.map(function (s) { return {url: new URL(String(s.url), base).href, title: String(s.title || ''), text: String(s.text || ''), videos: (Array.isArray(s.videos) ? s.videos : []).map(function (v) { return {src: new URL(String(v.src), base).href, poster: v.poster ? new URL(String(v.poster), base).href : '', title: String(v.title || ''), x: +v.x, y: +v.y, w: +v.w, h: +v.h}; })}; })};
     var h = /^#(\d+)$/.exec(location.hash), n = h ? Number(h[1]) : 0;
     pos = n >= 1 && n <= deck.slides.length ? n - 1 : 0; following = false;
     draw();

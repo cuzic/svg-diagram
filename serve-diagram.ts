@@ -22,6 +22,8 @@ import {ASSET_CSS, ASSET_JS, PRESENT_CSS, PRESENT_JS, presenterPage, printPage, 
 import {qrSvg, qrTerminal} from './lib/present/qr.ts';
 import {deletePresentation, ensurePresentation, newPresenterToken, overLimits, presenterUrlOf, PublishError, pushSlides, readRecord, revokePresenterTokens, viewerUrlOf, workerLimits, type Limits, type PublishRecord, type PublishTarget} from './lib/present/publish.ts';
 import type {RenderedDeck, RenderedSlide} from './lib/present/render-deck.ts';
+import {hashFile} from './lib/deck-file.ts';
+import {byteRange, MEDIA_TYPES, mediaFiles, mediaName, mediaReport, pageVideos} from './lib/deck-video.ts';
 import type {RenderReply, RenderRequest} from './lib/present/render-thread.ts';
 
 const USAGE = 'Usage: svg-diagram serve <deck.json> [--port N] [--host ADDR] [--allow-host NAME]... [--open]\n       svg-diagram serve <deck.json> --publish [ORIGIN] [--new-presenter-token | --revoke-presenter-tokens | --delete]';
@@ -123,7 +125,40 @@ function stateMessage(): StateMessage {
   const s = slides[state.index];
   return {type: 'state', ...state, slide: s ? slideUrl(s) : '', alt: s?.text ?? '', total: slides.length, moved, linked};
 }
-const deckMessage = () => ({type: 'deck', version: state.version, slides: slides.map(s => ({url: slideUrl(s), title: s.title, text: s.text}))});
+const pageSlides = (list: readonly RenderedSlide[], urls: ReadonlyMap<string, string>) => list.map(s => ({url: slideUrl(s), title: s.title, text: s.text, ...pageVideos(s.videos, f => `/${urls.get(f) ?? ''}`)}));
+const deckMessage = () => ({type: 'deck', version: state.version, slides: pageSlides(slides, mediaUrls)});
+
+// --- the slides' videos and posters (ADR 0124 D5): served at /m/<name>, the name from the file's content ---------------------------
+interface MediaFile {file: string; size: number; mtimeMs: number}
+let media = new Map<string, MediaFile>(), mediaUrls = new Map<string, string>();
+const hashed = new Map<string, MediaFile & {name: string}>();
+/** The media of `list`: name → file, and file → name; a file's hash is kept while its size and time stay the same. */
+function nameMedia(list: readonly RenderedSlide[]): {table: Map<string, MediaFile>; urls: Map<string, string>} {
+  const table = new Map<string, MediaFile>(), urls = new Map<string, string>();
+  for (const file of mediaFiles(list)) {
+    const st = fs.statSync(file), known = hashed.get(file);
+    const got = known && known.size === st.size && known.mtimeMs === st.mtimeMs ? known : {file, size: st.size, mtimeMs: st.mtimeMs, name: mediaName(file, hashFile(file))};
+    hashed.set(file, got);
+    table.set(got.name.slice(2), {file, size: got.size, mtimeMs: got.mtimeMs}); urls.set(file, got.name);
+  }
+  return {table, urls};
+}
+function sendMedia(req: http.IncomingMessage, res: http.ServerResponse, m: MediaFile, name: string): void {
+  let st: fs.Stats;
+  try { st = fs.statSync(m.file); } catch { notFound(res); return; }
+  // changed since it was named: the name is no longer its content's (the page gets the new one when the deck is drawn again)
+  if (st.size !== m.size || st.mtimeMs !== m.mtimeMs) { schedule(); notFound(res); return; }
+  const type = MEDIA_TYPES[path.extname(name)] ?? 'application/octet-stream', etag = `"${name}"`;
+  const base = {'content-type': type, 'cache-control': 'no-cache', etag, 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes'};
+  // the name is the content's hash: a page that has it already need not read it again
+  if (req.headers['if-none-match'] === etag) { send(res, 304, base, ''); return; }
+  const r = byteRange(req.headers.range, st.size);
+  if (r === 'bad') { send(res, 416, {...base, 'content-range': `bytes */${st.size}`}, ''); return; }
+  const {start, end} = r ?? {start: 0, end: st.size - 1};
+  res.writeHead(r ? 206 : 200, {...base, 'content-length': String(end - start + 1), ...(r ? {'content-range': `bytes ${start}-${end}/${st.size}`} : {})});
+  if (req.method === 'HEAD' || st.size === 0) { res.end(); return; }
+  fs.createReadStream(m.file, {start, end}).on('error', () => res.destroy()).pipe(res);
+}
 const viewers = () => [...clients].filter(c => !c.presenter).length;
 function broadcastState(): void { const m = stateMessage(); for (const c of clients) sendTo(c, m); }
 function toPresenters(m: unknown): void { for (const c of clients) if (c.presenter) sendTo(c, m); }
@@ -159,8 +194,12 @@ async function redraw(): Promise<void> {
     const errors = [...r.errors, ...(r.deck?.errors ?? [])], warnings = r.deck?.warnings ?? [];
     const complete = r.deck && !errors.length && r.deck.slides.every(s => s !== null);
     if (complete && r.deck) {
-      const next = r.deck.slides as RenderedSlide[];
-      const changed = next.length !== slides.length || next.some((s, i) => s.hash !== slides[i]?.hash);
+      const next = r.deck.slides as RenderedSlide[], named = nameMedia(next);
+      // a video replaced alone leaves the slide's SVG as it was: its new name must still reach the pages (ADR 0124 D5)
+      const videosChanged = JSON.stringify(pageSlides(next, named.urls)) !== JSON.stringify(pageSlides(slides, mediaUrls));
+      const changed = next.length !== slides.length || next.some((s, i) => s.hash !== slides[i]?.hash) || videosChanged;
+      if (videosChanged) { const said = mediaReport([...named.table.values()].map(m => ({file: path.relative(process.cwd(), m.file), bytes: m.size}))); for (const l of said.lines) console.log(l); for (const w of said.warnings) console.error(`⚠ ${w}`); }
+      media = named.table; mediaUrls = named.urls;
       deck = r.deck;
       // the notes are not in the picture: a change to them alone goes to the presenters (their page reads the notes again)
       const notesChanged = !changed && next.some((s, i) => s.notes !== slides[i]?.notes);
@@ -198,6 +237,8 @@ async function publish(t: PublishTarget, title: string, list: readonly RenderedS
   // what is sent: the slides' contents and what is said about them; the same again is not sent
   const digest = createHash('sha256').update(JSON.stringify([title, list.map(x => [x.hash, x.title, x.text, x.notes])])).digest('hex');
   if (digest === published) return;
+  // ADR 0124 D4: the Worker has nowhere to keep a video; the slides are not sent rather than sent without it
+  if (list.some(x => x.videos?.length)) { console.error('✗ 動画のあるデッキは --publish できない(Worker には動画を置けない): serve(手元)か site で見せる'); published = digest; return; }
   try {
     limits ??= await workerLimits(t);
     const over = overLimits(list, limits);
@@ -305,6 +346,8 @@ const server = http.createServer(async (req, res) => {
   if (p === '/presenter') return send(res, 200, PAGE_HEADERS, presenterPage(title, pageConfig('presenter')));
   if (p === ASSET_JS) return send(res, 200, {'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff'}, PRESENT_JS);
   if (p === ASSET_CSS) return send(res, 200, {'content-type': 'text/css; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff'}, PRESENT_CSS);
+  const m = /^\/m\/([0-9a-f]{16}\.(?:mp4|webm|png|jpe?g))$/.exec(p), known = m ? media.get(m[1] as string) : undefined;
+  if (m) return known ? sendMedia(req, res, known, m[1] as string) : notFound(res);
   const svg = /^\/s\/([0-9a-f]{64})\.svg$/.exec(p);
   if (svg) {
     // only the slides of the current deck: a slide taken out or rewritten is gone (ADR 0056 D6)

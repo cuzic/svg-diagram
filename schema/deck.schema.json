@@ -550,6 +550,36 @@
                 "description": "The path of a diagram source (.ts) or of a figure file (.json), relative to this deck file."
               },
               {
+                "type": "object",
+                "properties": {
+                  "video": {
+                    "type": "string",
+                    "pattern": "\\.([Mm][Pp]4|[Ww][Ee][Bb][Mm])$",
+                    "patternErrorMessage": "A video is a .mp4 or .webm file (relative to this deck, inside its folder).",
+                    "description": "The video file (.mp4 or .webm), relative to this deck file and inside its folder. serve and site play it on the slide."
+                  },
+                  "poster": {
+                    "type": "string",
+                    "pattern": "\\.([Pp][Nn][Gg]|[Jj][Pp][Ee]?[Gg])$",
+                    "patternErrorMessage": "A poster is a .png, .jpg or .jpeg file (relative to this deck, inside its folder).",
+                    "description": "The still picture (PNG or JPEG) shown before it plays, and in the PNG, PDF and PowerPoint. Without one: a grey plate with the file name."
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                    "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character.",
+                    "description": "What the video is, in a few words (read out, and the alternative text). Default: the file name."
+                  }
+                },
+                "required": [
+                  "video"
+                ],
+                "additionalProperties": false,
+                "description": "A video (ADR 0124): played on the slide by serve and site; a picture of its poster with a \"▶ 動画\" mark elsewhere."
+              },
+              {
                 "$ref": "#/definitions/figure"
               }
             ],
@@ -575,6 +605,36 @@
                       "pattern": "\\.(ts|json)$",
                       "patternErrorMessage": "A figure path ends in .ts or .json (relative to this deck); or write the spec itself.",
                       "description": "The path of a diagram source (.ts) or of a figure file (.json), relative to this deck file."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "video": {
+                          "type": "string",
+                          "pattern": "\\.([Mm][Pp]4|[Ww][Ee][Bb][Mm])$",
+                          "patternErrorMessage": "A video is a .mp4 or .webm file (relative to this deck, inside its folder).",
+                          "description": "The video file (.mp4 or .webm), relative to this deck file and inside its folder. serve and site play it on the slide."
+                        },
+                        "poster": {
+                          "type": "string",
+                          "pattern": "\\.([Pp][Nn][Gg]|[Jj][Pp][Ee]?[Gg])$",
+                          "patternErrorMessage": "A poster is a .png, .jpg or .jpeg file (relative to this deck, inside its folder).",
+                          "description": "The still picture (PNG or JPEG) shown before it plays, and in the PNG, PDF and PowerPoint. Without one: a grey plate with the file name."
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80,
+                          "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                          "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character.",
+                          "description": "What the video is, in a few words (read out, and the alternative text). Default: the file name."
+                        }
+                      },
+                      "required": [
+                        "video"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A video (ADR 0124): played on the slide by serve and site; a picture of its poster with a \"▶ 動画\" mark elsewhere."
                     },
                     {
                       "$ref": "#/definitions/figure"
@@ -685,6 +745,36 @@
                       "pattern": "\\.(ts|json)$",
                       "patternErrorMessage": "A figure path ends in .ts or .json (relative to this deck); or write the spec itself.",
                       "description": "The path of a diagram source (.ts) or of a figure file (.json), relative to this deck file."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "video": {
+                          "type": "string",
+                          "pattern": "\\.([Mm][Pp]4|[Ww][Ee][Bb][Mm])$",
+                          "patternErrorMessage": "A video is a .mp4 or .webm file (relative to this deck, inside its folder).",
+                          "description": "The video file (.mp4 or .webm), relative to this deck file and inside its folder. serve and site play it on the slide."
+                        },
+                        "poster": {
+                          "type": "string",
+                          "pattern": "\\.([Pp][Nn][Gg]|[Jj][Pp][Ee]?[Gg])$",
+                          "patternErrorMessage": "A poster is a .png, .jpg or .jpeg file (relative to this deck, inside its folder).",
+                          "description": "The still picture (PNG or JPEG) shown before it plays, and in the PNG, PDF and PowerPoint. Without one: a grey plate with the file name."
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80,
+                          "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                          "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character.",
+                          "description": "What the video is, in a few words (read out, and the alternative text). Default: the file name."
+                        }
+                      },
+                      "required": [
+                        "video"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A video (ADR 0124): played on the slide by serve and site; a picture of its poster with a \"▶ 動画\" mark elsewhere."
                     },
                     {
                       "$ref": "#/definitions/figure"
