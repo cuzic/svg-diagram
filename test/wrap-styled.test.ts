@@ -83,8 +83,10 @@ test('a line-ending 「、」「。」 hangs in the padding (`hang`); closing br
     assert.deepEqual(m('あいうえおかテスト、こ'), ['あいうえおかテスト、', 'こ'], `${mode}: a katakana word is not split to fix the last line`);
     assert.deepEqual(m('あいうえお東京都、こ'), ['あいうえお東京都、', 'こ'], `${mode}: nor a kanji run`);
   }
-  for (const mode of ['char', 'bunsetsu'] as const)
-    assert.deepEqual(wrapStyledAtoms(splitAtoms('あいうえおかきくけ、こ').map(text => ({text})), {maxWidth: 126, atomWidth: () => 14, mode, hang: 20}).map(l => l.map(a => a.text).join('')).at(-1)!.length > 1, true, mode);
+  const lines = (t: string, mode: 'char' | 'bunsetsu') => wrapStyledAtoms(splitAtoms(t).map(text => ({text})), {maxWidth: 126, atomWidth: () => 14, mode, hang: 20}).map(l => l.map(a => a.text).join(''));
+  assert.deepEqual(lines('あいうえおかきくけ、こ', 'char'), ['あいうえおかきく', 'け、こ']);
+  assert.deepEqual(lines('あいうえおかテスト、こ', 'char'), ['あいうえおかテス', 'ト、こ'], 'char: any character may come down');
+  assert.deepEqual(lines('あいうえお東京都に、こ', 'bunsetsu'), ['あいうえお東京都に、', 'こ'], 'bunsetsu: a bunsetsu is not split to fix the last line');
 });
 
 test('the room to hang in: the padding less 4px, for left-aligned text only (ADR 0120 D2)', () => {
