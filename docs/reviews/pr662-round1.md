@@ -43,7 +43,7 @@ Not checked: playback in a real browser (Safari 206, touch, focus and keys); gol
 
 | Finding | Fix |
 |---|---|
-| B1 | 3dc… `test(deck)`: direct tests for the three functions, side-effects counts updated (pushed before this review was saved) |
+| B1 | e7468c2a `test(deck)`: direct tests for the three functions, side-effects counts updated (pushed before this review was saved) |
 | M1 | `stream.pipeline` in `sendMedia` |
 | M2 | `test/deck-video-serve.test.ts`: 200, 206 with `content-range`, 416, 304 by ETag, 404 for an unknown name, and a replaced video gets a new name in the next `deck` message while the old one answers 404. Mutation: the 304 branch removed → fails |
 | M3 | The branch merges `docs/adr-deck-video` (round 3 text). The ADR stays 提案 on purpose: D7 is for the owner, listed under Open questions; this PR stays a draft and is not merged |
