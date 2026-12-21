@@ -65,7 +65,7 @@ function readText(tx: El | undefined, stats: Stats): TextFrame | undefined {
     const lines: Run[][] = [[]];
     for (const c of p.children.filter(isEl)) {
       if (c.name === 'a:br') lines.push([]);
-      else if (c.name === 'a:r') {
+      else if (c.name === 'a:r' || c.name === 'a:fld') { // a field (the page number) is read as the text it shows
         const rPr = kid(c, 'a:rPr'), t = kid(c, 'a:t');
         const text = t ? t.children.map(n => 'text' in n ? n.text : '').join('') : '';
         lines[lines.length - 1]!.push({text, px: num(rPr?.attrs['sz'], 1800) / 100 * 96 / 72, bold: rPr?.attrs['b'] === '1', color: color(rPr).c ?? '#000000',

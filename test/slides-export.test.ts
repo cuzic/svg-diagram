@@ -109,3 +109,20 @@ test('a failing source writes nothing', () => {
   assert.equal(r.status, 1);
   assert.equal(fs.existsSync(out), false);
 });
+
+test('a deck (D4): one scale for every slide, the chrome at the type\'s places at 24px, the title an <h2>, the notes an <aside>', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slides-deck-'));
+  fs.writeFileSync(path.join(dir, 'deck.json'), JSON.stringify({title: '試し', pageNumbers: true, sections: [{id: 'a', title: '第 1 部'}],
+    slides: [{layout: 'cover', title: '試し'}, {section: 'a', title: '流れ', figure: path.join(ROOT, 'examples/approval-flowchart.ts'), notes: '話すこと'}]}));
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'slides-diagram.ts'), path.join(dir, 'deck.json'), '--out', path.join(dir, 'o'), '--created-at', AT], {encoding: 'utf8', cwd: ROOT});
+  assert.equal(r.status, 0, r.stderr);
+  const deck = JSON.parse(fs.readFileSync(path.join(dir, 'o/project/deck.json'), 'utf8')) as {title: string; order: string[]};
+  assert.deepEqual([deck.title, deck.order], ['試し', ['s01', 's02']]);
+  const s02 = fs.readFileSync(path.join(dir, 'o/project/slides/s02.html'), 'utf8');
+  assert.match(s02, /<section id="s02" lang="ja" style="padding:128px 128px 160px">/, 'the footer row under the slide\'s inside');
+  assert.match(s02, /bottom:64px;[^>]*font-size:24px[^>]*>2<\/p>/, 'the page number at the type\'s footer');
+  assert.match(s02, /top:60px;[^>]*font-size:24px[^>]*>第 1 部<\/p>/, 'the breadcrumb at 24px, not scaled');
+  assert.match(s02, /<h2 [^>]*>流れ<\/h2>/);
+  assert.match(s02, /<aside>話すこと<\/aside>/);
+  assert.doesNotMatch(s02, /<text[\s>]/);
+});
