@@ -6,6 +6,7 @@ import {outlineText} from '../svg-outline.ts';
 import type {TextBoxFn} from '../svg-geom.ts';
 import {planMarked, readSlide, type Part, type Stats} from './read.ts';
 import {inlineSvg, uploadImg, writeSection, type Placed} from './write.ts';
+import {must} from '../must.ts';
 
 export const SLIDE_W = 1920, SLIDE_H = 1080, MARGIN = 128;
 const INNER_W = SLIDE_W - 2 * MARGIN, INNER_H = SLIDE_H - 2 * MARGIN;
@@ -39,7 +40,7 @@ const px1 = (v: number): string => String(Math.round(v * 10) / 10);
 
 /** The words a picture shows (its <text>), for its alt text: the band's name and its words (D5). */
 function pictureLabel(svg: string, name: string): string {
-  const words = [...svg.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].map(m => unesc(m[1]!.replace(/<[^>]+>/g, '')).trim()).filter(Boolean);
+  const words = [...svg.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].map(m => unesc(must(m[1]).replace(/<[^>]+>/g, '')).trim()).filter(Boolean);
   const label = [name, words.join(' ')].filter(Boolean).join(': ');
   return label.length > 500 ? label.slice(0, 499) + '…' : label;
 }

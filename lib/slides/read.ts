@@ -11,6 +11,7 @@ import {planSlideWith, fontsOf} from '../pptx/slide-core.ts';
 import {imageRids} from '../pptx/package.ts';
 import {evalConnector, type ConnXfrm, type Pt} from '../pptx/geom.ts';
 import {at, kid, kids, parse, isEl, type El} from './xml.ts';
+import {must} from '../must.ts';
 
 const EMU = 9525;
 /** ADR 0122 D2: bands whose lines may become <x-connector> (others, and annotations, are drawn as one <svg>). */
@@ -41,14 +42,14 @@ const color = (e: El | undefined): {c?: string; a?: number} => {
   const clr = at(e, 'a:solidFill', 'a:srgbClr');
   if (!clr) return {};
   const alpha = kid(clr, 'a:alpha');
-  return {c: '#' + clr.attrs['val']!.toLowerCase(), ...(alpha ? {a: num(alpha.attrs['val']) / 100000} : {})};
+  return {c: '#' + must(clr.attrs['val']).toLowerCase(), ...(alpha ? {a: num(alpha.attrs['val']) / 100000} : {})};
 };
 
 function readPaint(spPr: El | undefined): Paint {
   const f = color(spPr), ln = kid(spPr, 'a:ln'), lc = color(ln);
   const end = (n: string): string => kid(ln, n)?.attrs['type'] ?? 'none';
   return {...(f.c ? {fill: f.c} : {}), ...(f.a !== undefined ? {fillAlpha: f.a} : {}), ...(lc.c ? {stroke: lc.c} : {}),
-    strokeW: lc.c ? num(ln?.attrs['w'], 12700) / EMU : 0, dash: !!kid(ln, 'a:prstDash') && kid(ln, 'a:prstDash')!.attrs['val'] !== 'solid', head: end('a:headEnd'), tail: end('a:tailEnd')};
+    strokeW: lc.c ? num(ln?.attrs['w'], 12700) / EMU : 0, dash: !!kid(ln, 'a:prstDash') && must(kid(ln, 'a:prstDash')).attrs['val'] !== 'solid', head: end('a:headEnd'), tail: end('a:tailEnd')};
 }
 
 function readText(tx: El | undefined, stats: Stats): TextFrame | undefined {
@@ -63,7 +64,7 @@ function readText(tx: El | undefined, stats: Stats): TextFrame | undefined {
       else if (c.name === 'a:r') {
         const rPr = kid(c, 'a:rPr'), t = kid(c, 'a:t');
         const text = t ? t.children.map(n => 'text' in n ? n.text : '').join('') : '';
-        lines[lines.length - 1]!.push({text, px: num(rPr?.attrs['sz'], 1800) / 100 * 96 / 72, bold: rPr?.attrs['b'] === '1', color: color(rPr).c ?? '#000000',
+        must(lines[lines.length - 1]).push({text, px: num(rPr?.attrs['sz'], 1800) / 100 * 96 / 72, bold: rPr?.attrs['b'] === '1', color: color(rPr).c ?? '#000000',
           mono: /Mono|Code|UDGothic\b/.test(kid(rPr, 'a:latin')?.attrs['typeface'] ?? '') && !/UDPGothic/.test(kid(rPr, 'a:latin')?.attrs['typeface'] ?? '')});
       } else if (c.name !== 'a:pPr' && c.name !== 'a:endParaRPr') bump(stats, 'unread text element ' + c.name);
     }
@@ -90,10 +91,10 @@ function readPath(cg: El, w: number, h: number, stats: Stats): Geo {
     const flush = (): void => { if (cur) { subpaths.push(cur); if (!closed) open = true; if (segs) segs.push(pts); } cur = null; pts = []; closed = false; };
     for (const c of kids(path)) {
       const ps = kids(c, 'a:pt').map(pt);
-      if (c.name === 'a:moveTo') { flush(); here = ps[0]!; cur = [`M${r1(here.x)} ${r1(here.y)}`]; pts = [here]; }
-      else if (c.name === 'a:lnTo') { here = ps[0]!; cur?.push(`L${r1(here.x)} ${r1(here.y)}`); pts.push(here); }
-      else if (c.name === 'a:cubicBezTo') { here = ps[2]!; cur?.push(`C${ps.map(p => `${r1(p.x)} ${r1(p.y)}`).join(' ')}`); segs = null; }
-      else if (c.name === 'a:quadBezTo') { here = ps[1]!; cur?.push(`Q${ps.map(p => `${r1(p.x)} ${r1(p.y)}`).join(' ')}`); segs = null; }
+      if (c.name === 'a:moveTo') { flush(); here = must(ps[0]); cur = [`M${r1(here.x)} ${r1(here.y)}`]; pts = [here]; }
+      else if (c.name === 'a:lnTo') { here = must(ps[0]); cur?.push(`L${r1(here.x)} ${r1(here.y)}`); pts.push(here); }
+      else if (c.name === 'a:cubicBezTo') { here = must(ps[2]); cur?.push(`C${ps.map(p => `${r1(p.x)} ${r1(p.y)}`).join(' ')}`); segs = null; }
+      else if (c.name === 'a:quadBezTo') { here = must(ps[1]); cur?.push(`Q${ps.map(p => `${r1(p.x)} ${r1(p.y)}`).join(' ')}`); segs = null; }
       else if (c.name === 'a:arcTo') {
         // DrawingML arc: from the current point, on the ellipse wR×hR, from stAng sweeping swAng (60000ths of a degree): as cubic pieces
         const wR = num(c.attrs['wR']) * sx, hR = num(c.attrs['hR']) * sy, st = num(c.attrs['stAng']) / 60000 * Math.PI / 180, sw = num(c.attrs['swAng']) / 60000 * Math.PI / 180;
@@ -120,12 +121,12 @@ const r1 = (v: number): number => Math.round(v * 10) / 10;
 function roundRectOf(cg: El, w: number): number | null {
   const paths = kids(at(cg, 'a:pathLst'), 'a:path');
   if (paths.length !== 1) return null;
-  const sx = w / (num(paths[0]!.attrs['w']) / EMU || 1) / EMU;
+  const sx = w / (num(must(paths[0]).attrs['w']) / EMU || 1) / EMU;
   const arcs = kids(paths[0]).filter(c => c.name === 'a:arcTo'), others = kids(paths[0]).filter(c => !['a:moveTo', 'a:lnTo', 'a:arcTo', 'a:close'].includes(c.name));
   if (others.length || !arcs.length) return null;
   const rs = new Set(arcs.map(a => a.attrs['wR'] + ',' + a.attrs['hR']));
   if (rs.size !== 1 || arcs.some(a => a.attrs['wR'] !== a.attrs['hR'] || num(a.attrs['swAng']) % 5400000 !== 0)) return null;
-  return num(arcs[0]!.attrs['wR']) * sx;
+  return num(must(arcs[0]).attrs['wR']) * sx;
 }
 
 const xfrmOf = (e: El | undefined): {x: number; y: number; w: number; h: number; rot: number; flipH: boolean; flipV: boolean} => {
@@ -166,7 +167,7 @@ export function readSlide(xml: string, pictures: readonly {svg: string}[], stats
         else if (prst === 'ellipse') geo = {k: 'ellipse'};
         else if (cg) { const rr = roundRectOf(cg, xf.w); geo = rr !== null ? {k: 'round', r: rr} : readPath(cg, xf.w, xf.h, stats); }
         else { bump(stats, 'unread preset ' + prst); continue; }
-        parts.push({kind: 'shape', band: band(), name, ...xf, geo, paint: readPaint(spPr), ...(readText(kid(n, 'p:txBody'), stats) ? {text: readText(kid(n, 'p:txBody'), stats)!} : {})});
+        parts.push({kind: 'shape', band: band(), name, ...xf, geo, paint: readPaint(spPr), ...(readText(kid(n, 'p:txBody'), stats) ? {text: must(readText(kid(n, 'p:txBody'), stats))} : {})});
         continue;
       }
       if (n.name === 'p:pic') {
@@ -174,12 +175,12 @@ export function readSlide(xml: string, pictures: readonly {svg: string}[], stats
         const rid = at(n, 'p:blipFill', 'a:blip')?.attrs['r:embed'] ?? '';
         const i = pictures.findIndex((_, k) => imageRids(k).png === rid);
         if (i < 0) { bump(stats, 'picture not found'); continue; }
-        parts.push({kind: 'pic', band: band(), name, ...xf, svg: pictures[i]!.svg});
+        parts.push({kind: 'pic', band: band(), name, ...xf, svg: must(pictures[i]).svg});
         continue;
       }
       if (n.name === 'p:graphicFrame') {
         const off = at(n, 'p:xfrm', 'a:off'), ext = at(n, 'p:xfrm', 'a:ext');
-        parts.push({kind: 'table', band: band(), name, x: num(off?.attrs['x']) / EMU, y: num(off?.attrs['y']) / EMU, w: num(ext?.attrs['cx']) / EMU, h: num(ext?.attrs['cy']) / EMU, table: at(n, 'a:graphic', 'a:graphicData', 'a:tbl')!});
+        parts.push({kind: 'table', band: band(), name, x: num(off?.attrs['x']) / EMU, y: num(off?.attrs['y']) / EMU, w: num(ext?.attrs['cx']) / EMU, h: num(ext?.attrs['cy']) / EMU, table: must(at(n, 'a:graphic', 'a:graphicData', 'a:tbl'))});
         continue;
       }
       bump(stats, 'unread element ' + n.name);

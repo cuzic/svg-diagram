@@ -13,6 +13,7 @@ import {formatBuildError} from './lib/error-format.ts';
 import {fontFilesOf, rasterize} from './lib/pptx/emit.ts';
 import {exportSlides, fillUploads, type SlidesFigure} from './lib/slides/export.ts';
 import type {FontFamily} from './lib/types/core.ts';
+import {must} from './lib/must.ts';
 
 installResolveHook();
 const USAGE = 'Usage: svg-diagram slides <source.ts>... --out DIR [--title TEXT] [--created-at ISO]\n       svg-diagram slides --urls DIR N=URL...';
@@ -34,10 +35,10 @@ if (value('--urls') !== undefined) {
   for (const a of rest) {
     const m = /^(\d+)=(\S+)$/.exec(a);
     if (!m) usage(`each address is N=URL (got ${a})`);
-    const url = m![2] as string;
+    const url = must(m)[2] as string;
     if (!/^\/?_blob\/[A-Za-z0-9_-]+$|^project\/ds\/[A-Za-z0-9._/-]+$/.test(url) || url.includes('..')) usage(`${a}: the address is the upload's /_blob/<id> (or a project/ds/ path)`);
-    if (urls.has(Number(m![1]))) usage(`${m![1]} is given twice`);
-    urls.set(Number(m![1]), url);
+    if (urls.has(Number(must(m)[1]))) usage(`${must(m)[1]} is given twice`);
+    urls.set(Number(must(m)[1]), url);
   }
   if (!urls.size) usage('--urls needs one or more N=URL');
   // every number checked before any file is written: a mistake writes nothing
