@@ -2,7 +2,7 @@
 // svg-diagram site <deck.json...|site.json> --out DIR
 // Several decks as a static site (ADR 0067): an index, and for each deck the viewer of `serve` (without a presenter), a print page and the
 // slides as outlined SVGs with hashed names. Plain files only: deploying them (wrangler, CI, any static host) is not this command's job.
-// Nothing is written unless every slide of every deck is drawn (with --keep-going, ADR 0127: a slide that cannot be drawn is written as a
+// Nothing is written unless every slide of every deck is drawn (with --keep-going, ADR 0134: a slide that cannot be drawn is written as a
 // placeholder that says why, the rest is written, and the exit code is still 1; a deck that cannot be drawn at all still writes nothing); DIR is replaced only when `site` wrote it and nobody added to it since.
 import {createHash, randomBytes} from 'node:crypto';
 import fs from 'node:fs';
@@ -134,7 +134,7 @@ if (siteOut) checkOut();
 const reads = new Set<string>();
 recordResolved(url => { if (url.startsWith('file:')) reads.add(fileURLToPath(url)); });
 recordImageReads(f => reads.add(path.resolve(f)));
-interface Drawn {deck: SiteDeck; slug: string; title: string; slides: RenderedSlide[]; /** ADR 0127: the indexes of the placeholders. */ failed: Set<number>; /** The project's fonts: the emoji left as text are drawn with them in the PNGs. */ fonts: ReturnType<typeof loadConfig>['fonts']}
+interface Drawn {deck: SiteDeck; slug: string; title: string; slides: RenderedSlide[]; /** ADR 0134: the indexes of the placeholders. */ failed: Set<number>; /** The project's fonts: the emoji left as text are drawn with them in the PNGs. */ fonts: ReturnType<typeof loadConfig>['fonts']}
 const drawn: Drawn[] = [], errors: string[] = [], placeholders: string[] = [];
 let chromium = false;
 for (const [i, d] of plan.decks.entries()) {
@@ -148,7 +148,7 @@ for (const [i, d] of plan.decks.entries()) {
   for (const f of fonts.files) reads.add(path.resolve(dir, f));
   configureMeasure(cfg);
   if (currentMeasure().backend === 'chromium') chromium = true;
-  // ADR 0127: with --keep-going, each slide a problem is about is replaced by a placeholder and the deck read and drawn again, until it is
+  // ADR 0134: with --keep-going, each slide a problem is about is replaced by a placeholder and the deck read and drawn again, until it is
   // drawn or a problem is about no single slide (or about a placeholder: the deck is left out)
   const failed = new Map<number, string>(), bare = new Set<number>(), said: string[] = [], folders = [os.homedir(), process.cwd(), dir, os.tmpdir()];
   const t0 = Date.now();
@@ -184,9 +184,9 @@ recordResolved(null);
 recordImageReads(null);
 await closeMeasurer();
 if (chromium) console.error('⚠ a project measures text with Chromium: the result depends on its version, and the outlines come from the font files');
-// ADR 0127 D4: a deck that cannot be drawn even with placeholders writes nothing, with --keep-going too (leaving it out would delete it from the site)
+// ADR 0134 D4: a deck that cannot be drawn even with placeholders writes nothing, with --keep-going too (leaving it out would delete it from the site)
 if (errors.length) fail([...errors, keepGoing ? 'nothing was written (a problem above is about a deck as a whole, not one slide: --keep-going cannot replace it)' : 'nothing was written (the site is written only when every slide is drawn; --keep-going writes the rest)']);
-/** ADR 0127: the placeholders, said last; the exit code is 1 when there is any. */
+/** ADR 0134: the placeholders, said last; the exit code is 1 when there is any. */
 const keptGoing = (): number => {
   if (placeholders.length) console.error(`✗ ${placeholders.length} slide(s) could not be drawn and are placeholders: ${placeholders.join(', ')}`);
   return placeholders.length ? 1 : 0;

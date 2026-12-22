@@ -140,7 +140,7 @@ export function headersFile(): string {
   ].join('\n');
 }
 
-export interface ManifestDeck {slug: string; title: string; slides: number; cover: string; /** ADR 0127: the slides (from 1) drawn as placeholders by `--keep-going`. */ failed?: number[]}
+export interface ManifestDeck {slug: string; title: string; slides: number; cover: string; /** ADR 0134: the slides (from 1) drawn as placeholders by `--keep-going`. */ failed?: number[]}
 export interface Manifest {version: number; generator: string; title: string; files: string[]; decks: ManifestDeck[]}
 
 /** manifest.json (D6): `files` sorted, every path relative to DIR with "/". */
@@ -150,11 +150,11 @@ export function manifestJson(title: string, files: readonly string[], decks: rea
 }
 
 /** A deck's slides.json (D4): the fields the page reads, as `serve` sends them; the URLs relative to slides.json. No notes (D9). */
-export function slidesJson(title: string, slides: readonly {hash: string; title: string; text: string; /** ADR 0124: as the page reads them, the URLs relative to slides.json. */ videos?: readonly object[]; /** ADR 0127: a placeholder. */ failed?: boolean}[]): string {
+export function slidesJson(title: string, slides: readonly {hash: string; title: string; text: string; /** ADR 0124: as the page reads them, the URLs relative to slides.json. */ videos?: readonly object[]; /** ADR 0134: a placeholder. */ failed?: boolean}[]): string {
   return `${JSON.stringify({version: 1, title, slides: slides.map(s => ({url: `s/${s.hash}.svg`, title: s.title, text: s.text, ...(s.videos?.length ? {videos: s.videos} : {}), ...(s.failed ? {failed: true} : {})}))})}\n`;
 }
 
-// --- `--keep-going` (ADR 0127): a slide that cannot be drawn becomes a placeholder slide -----------------------------------------------
+// --- `--keep-going` (ADR 0134): a slide that cannot be drawn becomes a placeholder slide -----------------------------------------------
 
 export const PLACEHOLDER_TITLE = 'このスライドは描けませんでした';
 /** The fields a placeholder keeps from the slide it stands for: the deck's references, sections and agenda still find it. */

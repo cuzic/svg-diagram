@@ -60,7 +60,7 @@ test('a slide that cannot be drawn: nothing written, DIR as it was', () => {
   assert.deepEqual(tree(out), before);
 });
 
-test('--keep-going (ADR 0127): a broken slide is a placeholder, the rest is written, exit 1; a broken deck still writes nothing', () => {
+test('--keep-going (ADR 0134): a broken slide is a placeholder, the rest is written, exit 1; a broken deck still writes nothing', () => {
   write('kg/.svg-diagram.json', {measure: 'font', fonts: JA_FONTS});
   write('kg/boom.ts', `throw new Error('cannot read ${path.join(os.homedir(), 'My Files', 'private', 'data.csv').replace(/\\/g, '/')}');\n`);
   const deck = write('kg/talk.json', {slides: [{title: '最初'}, {title: '壊れた図', figure: {version: 1, title: 'x', parts: [{type: 'no-such-part'}]}}, {title: '次', lead: 'リード'}, {title: '読めない図', figure: 'boom.ts'}]});

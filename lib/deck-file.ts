@@ -31,7 +31,7 @@ export const hasSource = (sources: ReadonlyMap<string, string>, i: number): bool
 const message = (e: unknown): string => e instanceof Error ? e.message : String(e);
 
 /** Resolve figure paths and retain the input used for validation. */
-/** `json`: the deck as read already (and changed: `site --keep-going`, ADR 0127), its paths still taken from `deckFile`'s folder. */
+/** `json`: the deck as read already (and changed: `site --keep-going`, ADR 0134), its paths still taken from `deckFile`'s folder. */
 export function readDeckFile(deckFile: string, json?: unknown): DeckFileError | {ok: true; loaded: LoadedDeck; checked: unknown} {
   const abs = path.resolve(deckFile), dir = path.dirname(abs), rel = path.relative(process.cwd(), abs), shown = rel && !rel.startsWith('..') ? rel : abs;
   const files = [abs];

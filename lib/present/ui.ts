@@ -108,7 +108,7 @@ export function printPage(title: string, slides: readonly {url: string; text: st
 }
 
 /** A deck on a static site's index (ADR 0067 D12): its page (`<slug>/`), title, number of slides, and its first slide (relative to the index). */
-export interface SiteIndexDeck {href: string; title: string; slides: number; cover: string; /** ADR 0127: how many are placeholders. */ failed?: number}
+export interface SiteIndexDeck {href: string; title: string; slides: number; cover: string; /** ADR 0134: how many are placeholders. */ failed?: number}
 
 /** A static site's index (ADR 0067 D12): every deck, with its first slide as the picture. No script. */
 export function siteIndexPage(title: string, decks: readonly SiteIndexDeck[], assets: {css: string; csp?: string}): string {

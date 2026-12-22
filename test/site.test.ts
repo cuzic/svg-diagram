@@ -72,7 +72,7 @@ test('manifest.json and slides.json: sorted files, no notes, the page\'s field n
   assert.deepEqual(s, {version: 1, title: 'T', slides: [{url: 's/h.svg', title: '一', text: '一\n二'}]});
 });
 
-test('--keep-going (ADR 0127): problems placed on slides, reasons without folders, placeholders keep the references', () => {
+test('--keep-going (ADR 0134): problems placed on slides, reasons without folders, placeholders keep the references', () => {
   const sources = new Map([['3', '/w/deck/fig.ts'], ['5:1', '/w/deck/col.ts']]);
   assert.deepEqual(failedSlides(['✗ /w/deck/fig.ts: Cannot find module x imported from /w/deck/col.ts'], sources), new Map([[3, '✗ /w/deck/fig.ts: Cannot find module x imported from /w/deck/col.ts']]));
   assert.equal(failedSlides(['Error: x\n    at /w/deck/fig.ts:1:1'], sources), null); // only where the line begins
