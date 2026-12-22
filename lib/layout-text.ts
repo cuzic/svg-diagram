@@ -109,14 +109,14 @@ function fittedSize(run: TextRun, avail: number, widthOf: WidthOf): number {
 }
 
 // Wraps a box-like band's text runs at `wrapWidth` (content width, i.e.
-// already excluding BOX_PAD_X*2) and returns {wrappedRuns, textHeight}.
-export function layoutBoxContent(band: Band, wrapWidth: number, widthOf: WidthOf, roles: Roles, mode: WrapMode): {wrappedRuns: WrappedRun[]; textHeight: number} {
+// already excluding BOX_PAD_X*2) and returns {wrappedRuns, textHeight}. `hang`: the padding a line-ending 「、」「。」 may sit in (ADR 0120 D2).
+export function layoutBoxContent(band: Band, wrapWidth: number, widthOf: WidthOf, roles: Roles, mode: WrapMode, hang = 0): {wrappedRuns: WrappedRun[]; textHeight: number} {
   let relY = 0;
   const wrappedRuns = textRuns(band, roles).map((run): WrappedRun => {
     const font = run.mono ? 'mono' : 'sans';
     const indent = run.indent ?? 0;
     const size = run.fit && run.nowrap ? fittedSize(run, wrapWidth - indent, widthOf) : run.size; // the one size a stat value is drawn at
-    const atomLines = run.nowrap ? null : wrapStyledAtoms(styledAtoms(run), {maxWidth: wrapWidth - indent, atomWidth: a => widthOf(a.text, run.size, a.weight, font), mode});
+    const atomLines = run.nowrap ? null : wrapStyledAtoms(styledAtoms(run), {maxWidth: wrapWidth - indent, atomWidth: a => widthOf(a.text, run.size, a.weight, font), mode, hang});
     const lines = atomLines ? atomLines.map(l => l.map(a => a.text).join('')) : [run.text];
     const lineYs = lines.map(() => {
       relY += size;

@@ -16,6 +16,8 @@ import {loadDeckSelective} from './lib/deck-load-selective.ts';
 import {renderDeck, type RenderedSlide} from './lib/present/render-deck.ts';
 import {PAGE_CSP_META, PRESENT_CSS, PRESENT_JS, printPage, SITE_CSS, siteIndexPage, viewerPage, type PageConfig} from './lib/present/ui.ts';
 import {rasterize} from './lib/raster.ts';
+import {hashFile} from './lib/deck-file.ts';
+import {mediaFiles, mediaName, mediaReport, pageVideos} from './lib/deck-video.ts';
 import {assignSlugs, extraClash, headersFile, isInside, manifestJson, onlyOsFiles, parseSite, slidesJson, strangers, writtenBefore, type ManifestDeck, type SiteDeck, type SitePlan} from './lib/site.ts';
 
 installResolveHook();
@@ -205,10 +207,17 @@ files.set(js, PRESENT_JS); files.set(css, PRESENT_CSS); files.set(siteCss, SITE_
 const deckAssets = {js: `../${js}`, css: `../${css}`, csp: PAGE_CSP_META};
 const viewerCfg: PageConfig = {role: 'viewer', transport: 'static', events: '', slides: 'slides.json', print: 'print.html'};
 const manifestDecks: ManifestDeck[] = [];
+// ADR 0124 D5: the videos and posters are copied, not read into memory: where each goes, and where it comes from
+const copies = new Map<string, string>();
 for (const d of drawn) {
+  const urls = new Map(mediaFiles(d.slides).map(f => [f, mediaName(f, hashFile(f))]));
+  for (const [f, name] of urls) copies.set(`${d.slug}/${name}`, f);
+  const said = mediaReport([...urls.keys()].map(f => ({file: path.relative(process.cwd(), f), bytes: fs.statSync(f).size})));
+  for (const l of said.lines) console.log(l);
+  for (const w of said.warnings) console.error(`⚠ ${w}`);
   files.set(`${d.slug}/index.html`, viewerPage(d.title, viewerCfg, deckAssets));
   files.set(`${d.slug}/print.html`, printPage(d.title, d.slides.map(s => ({url: `s/${s.hash}.svg`, text: s.text})), deckAssets));
-  files.set(`${d.slug}/slides.json`, slidesJson(d.title, d.slides));
+  files.set(`${d.slug}/slides.json`, slidesJson(d.title, d.slides.map(s => ({...s, ...pageVideos(s.videos, f => urls.get(f) ?? '')}))));
   for (const s of d.slides) files.set(`${d.slug}/s/${s.hash}.svg`, s.svg);
   manifestDecks.push({slug: d.slug, title: d.title, slides: d.slides.length, cover: `${d.slug}/s/${(d.slides[0] as RenderedSlide).hash}.svg`});
 }
@@ -216,7 +225,7 @@ const siteTitle = plan.title || (drawn.length === 1 ? (drawn[0] as Drawn).title 
 files.set('index.html', siteIndexPage(siteTitle, manifestDecks.map(m => ({href: `${m.slug}/`, title: m.title, slides: m.slides, cover: m.cover})), {css: siteCss, csp: PAGE_CSP_META}));
 files.set('_headers', headersFile());
 for (const x of plan.extra) files.set(x.to, fs.readFileSync(x.from));
-files.set('manifest.json', manifestJson(siteTitle, [...files.keys(), 'manifest.json'], manifestDecks));
+files.set('manifest.json', manifestJson(siteTitle, [...files.keys(), ...copies.keys(), 'manifest.json'], manifestDecks));
 
 // --- written beside DIR, then put in its place (D10) -----------------------------------------------------------------------------
 fs.mkdirSync(parent, {recursive: true});
@@ -226,6 +235,13 @@ try {
     const f = path.join(tmp, ...rel.split('/'));
     fs.mkdirSync(path.dirname(f), {recursive: true});
     fs.writeFileSync(f, body);
+  }
+  for (const [rel, from] of copies) {
+    const f = path.join(tmp, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(f), {recursive: true});
+    fs.copyFileSync(from, f);
+    // named by its content when the slides were drawn: a copy that no longer matches would sit under another content's name
+    if (hashFile(f).slice(0, 16) !== path.basename(rel).replace(/\..*$/, '')) throw new Error(`${from} changed while the site was written: run site again`);
   }
 } catch (e) {
   fs.rmSync(tmp, {recursive: true, force: true});
@@ -252,6 +268,7 @@ if (old) { try { fs.rmSync(old, {recursive: true, force: true}); } catch (e) { c
 // --- what was written (D11: the host's limits are the host's; the largest file and the count are told) ----------------------------------
 let largest = {rel: '', size: 0};
 for (const [rel, body] of files) { const n = Buffer.byteLength(body); if (n > largest.size) largest = {rel, size: n}; }
+for (const [rel, from] of copies) { const n = fs.statSync(from).size; if (n > largest.size) largest = {rel, size: n}; }
 const mib = (n: number) => `${(n / 1048576).toFixed(n < 1048576 ? 2 : 1)} MiB`;
-console.log(`\n✓ ${out}: ${drawn.length} decks, ${files.size} files (largest: ${largest.rel}, ${mib(largest.size)})`);
+console.log(`\n✓ ${out}: ${drawn.length} decks, ${files.size + copies.size} files (largest: ${largest.rel}, ${mib(largest.size)})`);
 console.log('  deploy it, for example to Cloudflare (Workers static assets): npx wrangler deploy   (see docs/deck-site-deploy.md)');

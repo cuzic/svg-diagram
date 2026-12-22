@@ -40,6 +40,14 @@
 | 体制・役割 | 誰が決め、誰が動くか | `tree`（組織）、役割分担は `raci` |
 | 業務の流れ | 部署をまたぐ手順 | `swimlane` |
 | 図 2 つと文 | 大きな図と補足を 1 枚に | `areas` / `cells`。2〜3 つを横に並べるだけなら `columns` |
+| 操作の録画 | スライドの中で動画を再生する | `figure` に `{"video": "media/x.mp4", "poster": "media/x.jpg", "title": "…"}`（下の「動画」） |
+
+### 動画（deck.json のファイルだけ。ADR 0124）
+
+- `figure`（スライド・`columns[j]`・`cells[k]`）に `{"video": "media/demo.mp4", "poster": "media/demo.jpg", "title": "申請の操作の録画"}` と書く。パスはデッキのファイルからの相対で、デッキのフォルダの中に置く。動画は `.mp4` / `.webm`、ポスターは `.png` / `.jpg`。
+- `serve` と `site` では、スライドの上に `<video controls>` が重なり、クリックで再生する（自動再生しない。発表者の画面と聴き手の画面の再生は連動しない）。PNG・印刷（PDF）・`pptx-deck` では、ポスターに「▶ 動画」の札を付けた絵になる（PowerPoint に動画は埋め込まない。ノートの先頭に「動画: ファイル名」）。
+- ポスターは必ず付ける。無いと灰色の板とファイル名になる。最初のコマは、例えば `ffmpeg -i demo.mp4 -frames:v 1 demo.jpg` で作れる。`.mov` は `ffmpeg -i in.mov -c:v libx264 -pix_fmt yuv420p -movflags +faststart out.mp4` で mp4 にする。
+- MCP の `render_deck` では使えない（動画のファイルを渡せない）。`serve --publish` も動画のあるデッキは送らない。1 ファイル 25 MiB を超えると、Cloudflare に置けない警告が出る。
 
 ## 避けること
 

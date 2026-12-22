@@ -9,7 +9,8 @@ import {autoColumns, cellPaths, columnFigurePath, figurePath, figureProblemError
 import {figureKey} from './deck-file.ts';
 import {deckFindings, figureAccept} from './deck-rules.ts';
 import {loadDeckSelective} from './deck-load-selective.ts';
-import {drawColumnFigure, fillWidthWarning, growColumnFigure, renderDeckFigure} from './deck-render-figure.ts';
+import {drawColumnFigure, fillWidthWarning, growColumnFigure, renderDeckFigure, seedVideos} from './deck-render-figure.ts';
+import {withVideoNotes} from './deck-video.ts';
 import {figureMinPt} from './pptx/deck-figure.ts';
 import {figurePartTypes, deckTexts, planDeckSlide, slideIssues, type DeckFigure, type PlannedSlide, type TextWidth} from './pptx/deck.ts';
 import {fontsOf} from './pptx/slide.ts';
@@ -29,7 +30,7 @@ export async function planDeckFile(deckFile: string, opts: DeckPlanOptions): Pro
   const dir = path.dirname(deckFile);
   const got = await loadDeckSelective(deckFile);
   if (!got.ok) return {ok: false, errors: got.errors};
-  const {deck: written, sources} = (got as Extract<typeof got, {ok: true}>).loaded, deck = withAreaColumns(written);
+  const {deck: written, sources, videos} = (got as Extract<typeof got, {ok: true}>).loaded, deck = withVideoNotes(withAreaColumns(written), videos);
   const placed = cellPaths(written).line; // ADR 0096 D1: messages about cells placed back on them
   const project = loadConfig(dir);
   // ADR 0095 C6: the deck's accept over the project's, its figure rules handed to every figure (a .ts one has no spec to hold them)
@@ -37,7 +38,7 @@ export async function planDeckFile(deckFile: string, opts: DeckPlanOptions): Pro
   configureMeasure(cfg);
   const fonts = fontsOf(opts.font);
   const errors: string[] = [];
-  const read = new Map<string, Promise<Diagram>>(); // ADR 0106 D1: each .ts figure read once in this render
+  const read = seedVideos(new Map<string, Promise<Diagram>>(), videos, cfg); // ADR 0106 D1, ADR 0124: each .ts figure read once in this render
   // the slide's own text is measured as the figures are: in one batch, by atoms (lib/atoms.ts); first, as it decides each figure's room
   const requests = new Map<string, MeasureRequest>();
   const key = (atom: string, size: number, weight: number) => `${size}|${weight}|${atom}`;
