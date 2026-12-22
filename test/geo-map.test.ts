@@ -168,7 +168,7 @@ test('the eight places beside a marker are each g clear of its square (D4), in t
 });
 
 const DENSE: GeoPlace[] = ['集合場所', '第一倉庫', '第二倉庫', '南の詰所', '北の詰所', '資材置き場', '管理棟', '東門', '西門', '仮設事務所', '休憩所', '駐車場']
-  .map((label, i) => ({id: `p${i}`, lat: 34.5 + ((i * 37) % 11) * 0.0008, lon: 133.2 + ((i * 53) % 12) * 0.0009, label}));
+  .map((label, i) => ({id: `p${i}`, lat: 31.5 + ((i * 37) % 11) * 0.0008, lon: 153.2 + ((i * 53) % 12) * 0.0009, label}));
 
 test('names: the background example has every name on the map at 940 and 440; a dense map at 440 sends some to the list, clear of every hard obstacle', async () => {
   for (const width of [940, 440]) {
@@ -197,18 +197,18 @@ test('names: the background example has every name on the map at 940 and 440; a 
   assert.deepEqual(rules(list.verdict), []);
 });
 
-// what stopped the requester's plane() attempt, with made-up numbers: six places (two close), nine outlines of about 500 points, two routes
+// a busy map, all made up (open sea): six places (two close), nine outlines of about 500 points, two routes
 const BUSY: GeoMapOpts = {
   places: [
-    {id: 'a', lat: 34.31, lon: 132.84, label: '北の港'}, {id: 'b', lat: 34.2, lon: 132.95, label: '灯台'}, {id: 'c', lat: 34.205, lon: 132.958, label: '灯台下の茶屋'},
-    {id: 'd', lat: 34.12, lon: 132.81, label: '城跡'}, {id: 'e', lat: 34.26, lon: 132.7, label: '温泉'}, {id: 'f', lat: 34.08, lon: 132.99, label: '南の浜'},
+    {id: 'a', lat: 31.31, lon: 152.84, label: '北の港'}, {id: 'b', lat: 31.2, lon: 152.95, label: '灯台'}, {id: 'c', lat: 31.205, lon: 152.958, label: '灯台下の茶屋'},
+    {id: 'd', lat: 31.12, lon: 152.81, label: '城跡'}, {id: 'e', lat: 31.26, lon: 152.7, label: '温泉'}, {id: 'f', lat: 31.08, lon: 152.99, label: '南の浜'},
   ],
   routes: [{through: ['a', 'b', 'c', 'f'], label: '一日目'}, {through: ['f', 'd', 'e', 'a'], label: '二日目'}],
-  outlines: Array.from({length: 9}, (_, k) => Array.from({length: 56}, (_, i) => [132.6 + i * 0.0085, 34.03 + k * 0.035 + 0.01 * Math.sin(i / 3 + k)] as const)),
+  outlines: Array.from({length: 9}, (_, k) => Array.from({length: 56}, (_, i) => [152.6 + i * 0.0085, 31.03 + k * 0.035 + 0.01 * Math.sin(i / 3 + k)] as const)),
   source: '輪郭: 架空',
 };
 
-test('the requester-like map: no problems at 940 and 440, light and dark; build() passes the rendered SVG lint', async () => {
+test('a busy map: no problems at 940 and 440, light and dark; build() passes the rendered SVG lint', async () => {
   for (const width of [940, 440]) for (const appearance of ['light', 'dark'] as const) {
     const {verdict} = await run(BUSY, {width, appearance});
     assert.equal(verdict.problems.length, 0, `${width} ${appearance}: ${verdict.problems.join()}`);
@@ -395,4 +395,74 @@ test('PowerPoint: shapes, not a picture; level and upright legs are glued sysDot
     assert.ok([...xml.matchAll(/<p:sp>([\s\S]*?)<\/p:sp>/g)].some(m => m[1]!.includes('<a:custGeom>') && m[1]!.includes('fill="none"') && !m[1]!.includes('<a:t>')), 'the outline is an unfilled freeform');
     assert.match(xml, /<a:prstGeom prst="rect">(?:(?!<\/p:sp>)[\s\S])*?<a:noFill\/><a:ln w="9525">/, 'the frame is not filled');
   }
+});
+
+// review round 1 (docs/reviews/pr685-round1.md)
+test('canvas: a list on a canvas with room keeps the map; written height stays written (M1)', async () => {
+  const tall = {canvas: {width: 1280, height: 2160, minText: 24, fit: 'content' as const}};
+  const one = (await run({places: DENSE.slice(0, 1), height: 300}, tall)).band.frame.h;
+  const dense = await run({places: DENSE, height: 300}, tall);
+  assert.ok(dense.band.listed.length > 0);
+  assert.equal(dense.band.frame.h, one);
+});
+
+test('shared stretches: a stretch too short for one route is too short for all (m1)', async () => {
+  const probe = (await run({places: [{lat: 35.1, lon: 138.1, label: 'O'}], bounds: BOUNDS})).band;
+  const R0 = probe.markers[0]!.r + 1, px = 1 / (probe.k * KM_PER_DEG * cos(35.1));
+  for (const d of [2 * R0 + 5.5, 2 * R0 + 7]) {
+    const places: GeoPlace[] = [{id: 'a', lat: 35.1, lon: 138.1, label: 'A'}, {id: 'b', lat: 35.1, lon: 138.1 + d * px, label: 'B'}];
+    const {band} = await run({places, bounds: BOUNDS, labels: 'list', routes: [{through: ['a', 'b']}, {through: ['a', 'b']}, {through: ['b', 'a']}]});
+    assert.deepEqual(band.routes.map(r => r.lines.length), d < 2 * R0 + 6 ? [0, 0, 0] : [1, 1, 1], `${d}`);
+  }
+});
+
+test('route colours alike only in dark warn under auto, and say so (m2)', async () => {
+  const places: GeoPlace[] = [{id: 'a', lat: 35.1, lon: 138.1, label: 'A'}, {id: 'b', lat: 35.2, lon: 138.2, label: 'B'}, {id: 'c', lat: 35.1, lon: 138.3, label: 'C'}];
+  const routes = [{through: ['a', 'b'], tone: 'accent' as const, label: '行き'}, {through: ['b', 'c'], tone: 'c5' as const, label: '帰り'}];
+  assert.ok(!rules((await run({places, routes}, {appearance: 'light'})).verdict).includes('geo-map-routes-alike'));
+  assert.ok(rules((await run({places, routes}, {appearance: 'dark'})).verdict).includes('geo-map-routes-alike'));
+  const auto = await run({places, routes}, {appearance: 'auto'});
+  assert.match(auto.verdict.findings.find(f => f.rule === 'geo-map-routes-alike')!.message, /\(暗い図で\)/);
+});
+
+test('an outline written from the west side of the date line is drawn next to the places; the drift is measured to ±85° (m2)', async () => {
+  const places: GeoPlace[] = [{lat: -16.5, lon: 179.5, label: '西'}, {lat: -16.6, lon: -179.8, label: '東'}];
+  const {band, verdict} = await run({places, outlines: [[[-179.6, -16.56], [179.9, -16.58], [179.2, -16.52]]], source: '架空'});
+  assert.equal(band.outlines.length, 1);
+  assert.deepEqual(rules(verdict), []);
+  assert.equal(distortion(80, 75, 89), distortion(80, 75, 85));
+});
+
+test('a name takes the free place with the fewest outline squares (m2)', async () => {
+  const probe = (await run({places: [{lat: 35.1, lon: 138.1, label: 'O'}], bounds: BOUNDS})).band;
+  const px = 1 / (probe.k * KM_PER_DEG * cos(35.1)), py = 1 / (probe.k * KM_PER_DEG);
+  // an outline through the right-hand place of the name
+  const x = 138.1 + 40 * px, outline = [[x, 35.1 - 30 * py], [x, 35.1 + 30 * py]] as const;
+  const {band} = await run({places: [{lat: 35.1, lon: 138.1, label: '名前'}], bounds: BOUNDS, outlines: [outline], source: '架空'});
+  assert.equal(band.texts.find(t => t.text === '名前')!.anchor, 'end');
+});
+
+test('canvas: a hidden number passes build() at slide size (m3)', async () => {
+  const probe = (await run({places: [{lat: 35.1, lon: 138.1, label: 'O'}], bounds: BOUNDS}, SLIDE)).band;
+  const r = probe.markers[0]!.r, px = 1 / (probe.k * KM_PER_DEG * cos(35.1));
+  const places: GeoPlace[] = Array.from({length: 9}, (_, i) => ({lat: 35.01 + i * 0.012, lon: 138.01, label: `p${i}`}));
+  places.push({lat: 35.1, lon: 138.1, label: '下'}, {lat: 35.1, lon: 138.1 + 1.6 * r * px, label: '上'});
+  const opts: GeoMapOpts = {places, bounds: BOUNDS, labels: 'list'};
+  assert.equal((await run(opts, SLIDE)).band.markers[9]!.number, false);
+  await builds(opts, SLIDE, 'canvas-hidden');
+});
+
+test('a line that crosses the map with every point outside it is drawn, not a swap error (m4)', async () => {
+  const places = [{lat: 34, lon: 40, label: 'A'}, {lat: 36, lon: 42, label: 'B'}];
+  const outlines = [[[35, 41], [45, 31]] as const];
+  assert.deepEqual(geoMapIssues({places, outlines}), []);
+  const {band, verdict} = await run({places, outlines, source: '架空'});
+  assert.equal(band.outlines.length, 1);
+  assert.ok(!rules(verdict).includes('geo-map-outline-outside'));
+});
+
+test('bounds that read the long way round hint at the swap; one warning per lower marker (n1, n5)', async () => {
+  assert.throws(() => geoMap({places: [{lat: 0, lon: 175, label: 'A'}], bounds: {west: -170, south: -1, east: 170, north: 1}}), /west と east を取り違えていないか/);
+  const {verdict} = await run({places: ['A', 'B', 'C'].map(label => ({lat: 35.1, lon: 138.1, label}))});
+  assert.equal(rules(verdict).filter(r => r === 'geo-map-markers-overlap').length, 2);
 });
