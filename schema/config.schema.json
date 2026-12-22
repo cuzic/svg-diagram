@@ -69,7 +69,7 @@
         "image-redact-embedded": {
           "type": "string",
           "minLength": 1,
-          "description": "redact を画像に焼き込めなかった（PNG・JPEG・GIF 以外）ので、覆うだけになり、元の画素が SVG に残る。PNG に変換するか、元の画像を加工してから使う（許容する理由を書く）"
+          "description": "redact を画像に焼き込めなかった（PNG・JPEG・GIF 以外の形式か、resvg が使えない）ので、覆うだけになり、元の画素が SVG に残る。PNG に変換するか、元の画像を加工してから使う（許容する理由を書く）"
         },
         "image-note-covers-content": {
           "type": "string",

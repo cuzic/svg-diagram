@@ -7,6 +7,8 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {checkDiagram, closeMeasurer, diagram, image, renderDiagram} from '../lib/dsl.ts';
 import {emitPptx} from '../lib/pptx/emit.ts';
+import {redactPixels} from '../lib/image.ts';
+import type {ImageBand} from '../lib/types/image.ts';
 import {makePng} from './helpers/png.ts';
 import {unzipEntry, unzipNames} from './helpers/pptx/unzip.ts';
 
@@ -33,6 +35,14 @@ const hasSecret = (px: Uint8Array) => {
   for (let i = 0; i < px.length; i += 4) if (SECRET.some(c => px[i] === c[0] && px[i + 1] === c[1] && px[i + 2] === c[2])) return true;
   return false;
 };
+
+test('redactPixels widens a rect to whole pixels of the shown region and cuts it to the region', () => {
+  const region = {x: 10, y: 0, w: 80, h: 60};
+  const band = (units: 'px' | 'fraction', rect: [number, number, number, number]) => ({units, redact: [{rect}, {rect: [500, 0, 5, 5]}]}) as unknown as ImageBand;
+  assert.deepEqual(redactPixels(band('px', [18.4, 8.6, 10, 10]), region), [{x: 8, y: 8, w: 11, h: 11, style: 'fill'}]);
+  assert.deepEqual(redactPixels(band('px', [0, -5, 20, 20]), region), [{x: 0, y: 0, w: 10, h: 15, style: 'fill'}]);
+  assert.deepEqual(redactPixels(band('fraction', [0.5, 0.5, 0.25, 0.5]), region), [{x: 40, y: 30, w: 20, h: 30, style: 'fill'}]);
+});
 
 for (const style of ['fill', 'blur', 'pixelate'] as const) {
   test(`redact ${style}: the covered pixels are in neither the SVG nor the PPTX, and the rest is kept`, async () => {
