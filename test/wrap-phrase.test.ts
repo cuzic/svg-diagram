@@ -52,4 +52,7 @@ test('「・」 stays with the word before it, and a Latin word after it stays w
   assert.deepEqual(wrapText('言語は JDK・Python を使う', opts(80)), ['言語は JDK・', 'Python を', '使う']);
   assert.deepEqual(wrapText('保守・Linux サーバー', opts(100)), ['保守・Linux', 'サーバー']);
   assert.deepEqual(wrapText('アプリ・サーバー', opts(60)), ['アプリ・', 'サーバー'], 'a katakana word after it may go to the next line');
+  assert.deepEqual(wrapText('データ基盤・ETL', opts(40)), ['データ', '基盤・', 'ETL'], 'a word before it is not broken');
+  assert.deepEqual(wrapText('設定の管理画面・API', opts(60)), ['設定の', '管理画面・', 'API']);
+  assert.deepEqual(wrapText('東京・おおさか', opts(50, 'bunsetsu')), ['東京・', 'おおさか']);
 });

@@ -41,9 +41,10 @@ function runGlueOf(atoms: {text: string}[], mode: WrapMode): boolean[] {
   return atoms.map((a, i) => {
     if (!phrase || i === 0) return false;
     const prev = must(atoms[i - 1]).text;
-    // 「JDK・Python」「保守・Linux」: a 「・」 stays with the word before it (JIS: no 「・」 at a line's start) and a Latin word after it stays with it (a
-    // katakana or kanji word after it does not: the line may break after 「・」)
-    if (a.text === '・' && !isWhitespace(prev) && prev !== '\n') return true;
+    // 「JDK・Python」「保守・Linux」: a Latin word after 「・」 stays with it, and 「・」 with a Latin word before it (after a kanji or
+    // katakana word the line-start rule keeps 「・」 off a line's start, and the word is not made part of a longer unit that may be broken
+    // letter by letter); a katakana or kanji word after 「・」 may start the next line
+    if (a.text === '・' && /[A-Za-z0-9]$/.test(prev)) return true;
     if (prev === '・') return /^[A-Za-z0-9]/.test(a.text) || (mode === 'bunsetsu' && isHiragana(a.text));
     if (scriptRun(a.text) !== '' && scriptRun(a.text) === scriptRun(prev)) return true;
     return mode === 'bunsetsu' && isHiragana(a.text) && !isWhitespace(prev) && prev !== '\n' && !CLAUSE_END.has(prev);
