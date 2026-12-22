@@ -6,7 +6,7 @@ import type {Band} from './index.ts';
 export type ImagePoint = readonly [x: number, y: number];
 /** A region as fractions of the picture: [x, y, w, h]. */
 export type ImageRect = readonly [x: number, y: number, w: number, h: number];
-/** Where a mark's `label` (its number) sits: on the outline's top-left corner inside it (default), outside one of its sides, or 'auto' (the first of left, top, right, bottom outside the outline that stays in the picture and clear of the other marks and plates; else inside). */
+/** Where a mark's `label` (its number) sits: on the outline's top-left corner inside it (default), outside one of its sides, or 'auto' (of eight places outside the outline's corners that stay in the picture and clear of the other marks and the plates before it, the one that hides least of the picture's text; else inside). */
 export type ImageBadge = 'inside' | 'auto' | 'outside-left' | 'outside-top' | 'outside-right' | 'outside-bottom';
 /** Which side of its mark a note (or a zoom) goes to. 'auto' tries right, left, below, above and takes the nearest free place. */
 export type ImageSide = 'auto' | 'right' | 'left' | 'below' | 'above';

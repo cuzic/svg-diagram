@@ -269,3 +269,10 @@ test('a note in the column whose line would cross another outline aims at a clea
   const {verdict} = await laid({alt: 'x', width: 600, notes: 'right', marks: [{rect: [0.05, 0.4, 0.2, 0.2], note: '左の枠'}, {rect: [0.5, 0.3, 0.2, 0.4]}]});
   assert.ok(verdict.findings.some(f => f.rule === 'image-note-covers'));
 });
+
+test('a zoom of a region inside a mark: its line ends in that mark, which is not "another outline" (ADR 0127 D3)', async () => {
+  for (const notes of ['over', 'right'] as const) {
+    const {verdict} = await laid({alt: 'x', width: 600, notes, marks: [{rect: [0.1, 0.1, 0.5, 0.5]}], zooms: [{rect: [0.15, 0.15, 0.1, 0.1]}]});
+    assert.ok(!verdict.findings.some(f => f.rule === 'image-note-covers'), notes);
+  }
+});

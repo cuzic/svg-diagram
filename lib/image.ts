@@ -389,7 +389,7 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
     const crosses = (l: Seg, r: Box) => rects.some(m => m !== r && !holds(m, r) && segHits(l, m, 8)); // 8: clear of the outline's stroke, not just of the check's 4
     const aim = (r: Box): number => {
       const mid = r.y + r.h / 2, cx = band.notes === 'left' ? colX + col : colX, ex = band.notes === 'left' ? r.x : r.x + r.w;
-      for (let d = 0; d <= r.h / 2; d += 4) for (const at of [mid - d, mid + d]) if (!crosses([cx, at, ex, at], r)) return at;
+      for (let d = 0; d <= r.h / 2 - 6; d += 4) for (const at of [mid - d, mid + d]) if (!crosses([cx, at, ex, at], r)) return at; // 6px off the corners
       return mid;
     };
     const order = column.map((c, k) => { const a = aim(c.target); return {c, k, a, want: a - c.h / 2}; }).sort((a, b) => a.want - b.want || a.k - b.k);
@@ -411,7 +411,7 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
       let line = lineAt(ly0, clamp(ly0, r.y, r.y + r.h));
       // the item sits off its aim (the stack pushed it): move the target's end along its side, the item's end following as far as it reaches
       if (crosses(line, r)) for (let d = 4; d <= r.h; d += 4) {
-        const next = [o.a - d, o.a + d].filter(ty => ty >= r.y && ty <= r.y + r.h).map(ty => lineAt(clamp(ty, t + 6, t + o.c.h - 6), ty)).find(l => !crosses(l, r));
+        const next = [o.a - d, o.a + d].filter(ty => ty >= r.y + 6 && ty <= r.y + r.h - 6).map(ty => lineAt(clamp(ty, t + 6, t + o.c.h - 6), ty)).find(l => !crosses(l, r));
         if (next) { line = next; break; }
       }
       o.c.put(box, line);
@@ -440,9 +440,12 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
   const hidden = out.plates.flatMap(p => {
     const mode = p.mark === undefined ? 'inside' : marks[p.mark]?.badge ?? band.badge ?? 'inside';
     if (mode === 'inside' || content(p, true) < COVERS_WARN) return [];
-    // a badge placed by hand: where 'auto' would find room for it, the other plates staying where they are
-    const free = mode === 'auto' ? undefined : autoSpot(must(p.mark), p.w, p.h, out.plates.filter(q => q !== p));
-    return [{text: p.text, ...(free && content({x: free.p[0], y: free.p[1], w: p.w, h: p.h}, true) < COVERS_WARN ? {free: free.name} : {})}];
+    // a badge placed by hand: where 'auto' on that mark alone would put it (it keeps off the plates before it), when that hides little and
+    // is clear of the plates after it too
+    const k = must(p.mark), free = mode === 'auto' ? undefined : autoSpot(k, p.w, p.h, out.plates.filter(q => q.mark === undefined || q.mark < k));
+    const b = free && {x: free.p[0], y: free.p[1], w: p.w, h: p.h};
+    const ok = b && content(b, true) < COVERS_WARN && !out.plates.some(q => q.mark !== undefined && q.mark > k && hits(b, q, 2));
+    return [{text: p.text, ...(ok ? {free: free.name} : {})}];
   });
   if (hidden.length) out.badgesCover = hidden;
   if (col || bottom > y + h) out.outer = {x: x0, y, w: total, h: Math.round(bottom - y)};

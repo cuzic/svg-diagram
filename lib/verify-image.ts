@@ -66,7 +66,8 @@ export function imageLayoutFindings(band: LaidOutImage): Finding[] {
   // a leader line through another outline reads as pointing at it
   for (const n of [...band.notes, ...band.zooms]) {
     if (n.clash) continue; // already said, with what it covers
-    const own = 'mark' in n ? band.marks[n.mark] : undefined;
+    // a note's own mark, or the region a zoom enlarges: the line ends on it, so an outline round it is not another one
+    const own = 'mark' in n ? band.marks[n.mark] : n.src;
     for (const [k, m] of band.marks.entries()) {
       if (m === own || (own && m.x <= own.x && m.y <= own.y && m.x + m.w >= own.x + own.w && m.y + m.h >= own.y + own.h)) continue;
       if (segHits(n.line, m, 4)) { out.push({...at(band), rule: 'image-note-covers', severity: 'warn', message: `image: the line of ${'lines' in n ? `the note "${n.lines.join('').slice(0, 20)}"` : 'a zoom'} crosses mark ${k + 1} — ${n.x >= band.x + band.w || n.x + n.w <= band.x ? `give that note a side or at (it then goes over the picture instead of the column)` : `give the note a side or at, or put the notes beside the picture: notes: 'right'`}`}); break; }
