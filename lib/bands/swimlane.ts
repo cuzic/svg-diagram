@@ -41,6 +41,7 @@ const CANNOT_DRAW_BPMN_DATA = '帯「bpmn」のデータは描けなくなりま
 /** The placed hooks of a `cols: 'auto'` figure (its laid-out shape keeps `type: 'bpmn'`), shared by outputDefinitions and FULL_DEFINITIONS. Raw `{type: 'bpmn'}` data no longer draws and says how to rebuild it. */
 const autoDefinition = {
   type: 'bpmn',
+  nodeBoxes: true,
   selfDimming: true,
   textSizes: textsAndLabels,
   ids: (data: BpmnBand) => data.nodes.map(item => item.id),
@@ -69,12 +70,13 @@ const autoDefinition = {
 /** A `cols: 'auto'` figure: the auto engine lays it out, and the placed figure (`type: 'bpmn'`) is appended like a band the public layout shape placed. The duplicate-anchor message is the authored one: the branch cannot see core's `authored`. */
 function layoutSwimlaneAutoBand(band: SwimlaneAutoBand, ctx: LayoutCtx, x: number, w: number): void {
   const placed = (band.dir === 'v' ? layoutSwimlaneAutoVertical : layoutSwimlaneAuto)(
-    band, x, ctx.originOf(band, ctx.y), w, ctx.widthOf, ctx.roles, {wrap: ctx.wrap, keepWords: ctx.keepWords, space: ctx.space, geometryScale: geometryScaleOf(ctx.d.canvas)});
+    band, x, ctx.originOf(band, ctx.y), w, ctx.widthOf, ctx.roles, {wrap: ctx.nodeWrap ?? ctx.wrap, keepWords: ctx.keepWords, space: ctx.space, geometryScale: geometryScaleOf(ctx.d.canvas)});
   appendPlacedBand(band, placed, ctx, 'each band needs a unique id', 'a figure item takes an id that another anchor already has');
 }
 
 const definition = {
   type: 'swimlane',
+  nodeBoxes: true,
   // the laid.type === 'bpmn' branches below (textSizes, emit, rects) never run: a placed auto figure resolves
   // through outputDefinitions.bpmn (and FULL_DEFINITIONS.bpmn in the full renderer). They exist only so this
   // definition can be typed BandDef<SwimlaneBand, LaidOutSwimlane | LaidOutBpmn>.

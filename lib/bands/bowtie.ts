@@ -13,6 +13,7 @@ import {bowtieRects} from '../verify-bowtie-rects.ts';
 
 const definition = {
   type: 'bowtie',
+  nodeBoxes: true,
   selfDimming: true,
   textSizes: texts,
   measure(data, {atoms, roles}) {

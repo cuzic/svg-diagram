@@ -1014,6 +1014,7 @@ routeStrip([
 - 短すぎて文字が入らない区間は、太い帯と点線を時間に比例したまま描き、その下に時間を表さない細い線(余白)を足す。図の下の注記(`legend: false` で消す)が、細い線の意味を言う。余白が線の 40% を超えると `route-strip-distorted`、名前の欄が 180px(canvas では geometryScale 倍)より狭いと `route-strip-narrow`、細い線があるのに注記を消すと `route-strip-unexplained`(どれも警告)。
 - `lang: 'en'` で、所要時間(「2 h 15 min」)・注記・`desc` の文が英語になる。PowerPoint では編集できる図形(帯・輪・点と、それにつながる線)になる。
 - 使い分け: 時間を表さない順序だけなら `steps`、何本もの作業の期間なら `gantt`、軸と行が要るなら `timeline`。例は `examples/route-strip.ts`(幅 940、横に並ぶ)と `examples/route-strip-narrow.ts`(幅 440、積む)。
+- JSON spec(deck.json・MCP)では部品 `{"type": "routeStrip", "strips": [...], "height"?, "legend"?}` で同じ図になる。時刻と順序の誤りは DSL と同じ文が `parts[0].strips[0].stops[2].at` のような場所つきで返り、spec の `lang: "en"` で所要時間が英語になる。部品だけの入口は `svg-diagram/spec/parts/route-strip`。デッキの例は `examples/route-strip-deck.json`。
 
 ### クラス図（`classDiagram`）
 
@@ -1864,9 +1865,11 @@ math(String.raw`\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}`, {role: 'stat
 「見た目は変わらない。再生成してよい」か「見た目が変わる。再生成して、目で確かめる」かが分かる。`<metadata>` に残した `today`（`gantt` の `today: 'auto'`）と `noSourceLine`（`build --no-source-line`）も読んで、同じ条件で作り直す。`pnpm golden` は、`examples/out/` の SVG が、今のコードの再生成と一致するかを調べる。
 
 ## 日本語の折り返し（`diagram({wrap})`）
-ラベルは文節に近い単位で折り返す（既定 `wrap: 'phrase'`）。**カタカナの連続**と**漢字の連続**は 1 語として扱い、「アプリ」が「ア / プ / リ」に割れない。英数字の連続は以前から割らない。折り返したあと、行末が「・」で次の行が英数字の語で始まるときは、「・」の前の語（と開き括弧）を次の行へ移す（「JDK・ / Python」が「JDK・Python」になる）。次の行に入りきるときだけ移すので、行がはみ出すことも、行が増えることもない。書いた改行はまたがない。禁則（行頭に句読点・小書きかな、行末に開き括弧を置かない）はそのまま。語が 1 行より長いときだけ、その語を 1 文字ずつ折る。従来どおり 1 文字ごとに折るなら `diagram({wrap: 'char'})`。外部の分かち書きライブラリは使わず、文字種で決める簡易な方式（ひらがなの中の助詞では切らない）。`'phrase'` と `'char'` は辞書を持たず、`'bunsetsu'` も形態素解析（`Intl.Segmenter`）は使わない（ICU の版で切れ目が変わり、出力が環境で変わるため）。
+**既定の折り方**: `wrap` を書かない図は、文章の箱（box・表・グラフの文字・キャンバスなど）を `'bunsetsu-soft'` で折る（ひらがなを前の語に付けて文節で折り、収まらない図は `'phrase'` に戻る。既定のときは `wrap-fell-back` を出さない）。木の図・フロー図の箱（tree・mindmap・causeTree・stateDiagram・faultTree・bowtie・decisionLadder・cloud・swimlane / bpmn・classes・discussion など）は、既定では今まで通り `'phrase'` で折る。`wrap` を書けば、どちらもその折り方になる。
 
-日本語の長い文を**文節で**折るなら `diagram({wrap: 'bunsetsu'})`。ひらがなは直前の文字（漢字・カタカナ・英数字・ひらがな）に付き、折るのは「ひらがなの直後で、次がひらがな以外（漢字・カタカナ・英数字・記号）」のときと、`、` `。` の後だけ（「評価されるため / 仕掛りが」）。禁則・1 文字だけの最終行の直し・単位が 1 行より長いときの文字ごとの折り返しは `'phrase'` と同じ。`tree` / `mindmap` / `causeTree` / `stateDiagram` などの箱は、最も長い単位に合わせて広がる（`maxNodeW` の 1.5 倍まで。`maxNodeW` は語を割らない範囲での目安になる）。`wrap` は図全体の指定で、帯ごとには変えられない。既定は `'phrase'` のまま。
+ラベルは文節に近い単位で折り返す（`wrap: 'phrase'`）。**カタカナの連続**と**漢字の連続**は 1 語として扱い、「アプリ」が「ア / プ / リ」に割れない。英数字の連続は以前から割らない。折り返したあと、行末が「・」で次の行が英数字の語で始まるときは、「・」の前の語（と開き括弧）を次の行へ移す（「JDK・ / Python」が「JDK・Python」になる）。次の行に入りきるときだけ移すので、行がはみ出すことも、行が増えることもない。書いた改行はまたがない。禁則（行頭に句読点・小書きかな、行末に開き括弧を置かない）はそのまま。語が 1 行より長いときだけ、その語を 1 文字ずつ折る。従来どおり 1 文字ごとに折るなら `diagram({wrap: 'char'})`。外部の分かち書きライブラリは使わず、文字種で決める簡易な方式（ひらがなの中の助詞では切らない）。`'phrase'` と `'char'` は辞書を持たず、`'bunsetsu'` も形態素解析（`Intl.Segmenter`）は使わない（ICU の版で切れ目が変わり、出力が環境で変わるため）。
+
+日本語の長い文を**文節で**折るなら `diagram({wrap: 'bunsetsu'})`。ひらがなは直前の文字（漢字・カタカナ・英数字・ひらがな）に付き、折るのは「ひらがなの直後で、次がひらがな以外（漢字・カタカナ・英数字・記号）」のときと、`、` `。` の後だけ（「評価されるため / 仕掛りが」）。禁則・1 文字だけの最終行の直し・単位が 1 行より長いときの文字ごとの折り返しは `'phrase'` と同じ。`tree` / `mindmap` / `causeTree` / `stateDiagram` などの箱は、最も長い単位に合わせて広がる（`maxNodeW` の 1.5 倍まで。`maxNodeW` は語を割らない範囲での目安になる）。`wrap` は図全体の指定で、帯ごとには変えられない。既定の折り方は上のとおり。
 
 **カタカナの語を割らない（`keepWords`）**: 箱が最長の語より狭いと、`phrase` でも「コンテキス/ト」と割れる（語が 1 行より広いと、文字単位に戻すため）。`diagram({keepWords: true})`（`.svg-diagram.json` の `"keepWords": true` で案件全体にも書ける）は、箱を**最長のカタカナの語より狭くしない**（内側の幅で 240px まで。それより長い語は割れる）。`causeTree` / `tree` / `mindmap` / `faultTree` / `stateDiagram`（円のノードを除く）/ `bpmn` の task に効く。`cloud`、枠が先に決まる `chevron` / `cycle` / `swimlane` には効かない。`maxNodeW` を書いた図にも効く。幅に収まらないときは、語を守る試行（狭める → 折る）を先に全部試し、それでも収まらなければ、語を守らない試行（従来と同じ）に戻る（割れは `text-mid-word-break` が報告する）。既定は off で、書かなければ何も変わらない。
 
