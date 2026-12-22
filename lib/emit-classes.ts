@@ -1,4 +1,4 @@
-import {PALETTE, colorOf, toneStyle, isSolidTone} from './tokens.ts';
+import {PALETTE, colorOf, toneStyle, isSolidTone, ownsFillText} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {Theme} from './types/core.ts';
 import type {LaidOutClasses} from './types/diagrams.ts';
@@ -39,7 +39,7 @@ export function renderClasses(b: LaidOutClasses, day: Theme, tones: ToneEnv): st
   }
   for (const t of b.texts) {
     const n = b.nodes.find(r => t.x >= r.x && t.x <= r.x + r.w && t.y > r.y && t.y <= r.y + r.h);
-    out.push(`<text x="${Math.round(t.x)}" y="${Math.round(t.y)}"${t.anchor === 'middle' ? ' text-anchor="middle"' : ''} font-size="${t.size}"${t.bold ? ' font-weight="700"' : ''} fill="${b.dim ? PALETTE.muted : n && isSolidTone(n.tone) ? tone(n.tone) : t.muted ? (n && toneStyle(tones, n.tone).fill === 'soft' ? PALETTE.text : PALETTE.muted) : tone(n?.tone)}"${cls(t.owner)}>${emojiSpan(t.text)}</text>`);
+    out.push(`<text x="${Math.round(t.x)}" y="${Math.round(t.y)}"${t.anchor === 'middle' ? ' text-anchor="middle"' : ''} font-size="${t.size}"${t.bold ? ' font-weight="700"' : ''} fill="${b.dim ? PALETTE.muted : n && ownsFillText(n.tone) ? tone(n.tone) : t.muted ? (n && toneStyle(tones, n.tone).fill === 'soft' ? PALETTE.text : PALETTE.muted) : tone(n?.tone)}"${cls(t.owner)}>${emojiSpan(t.text)}</text>`);
   }
   for (const l of b.labels) {
     out.push(`<rect x="${snap4(l.x)}" y="${snap4(l.y)}" width="${snap4(l.w)}" height="${l.h}" fill="${bg}"${rel(l.edge)}/>`);

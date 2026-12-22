@@ -11,7 +11,7 @@ import {swimlane as build} from '../dsl/swimlane.ts';
 import {renderSwimlane} from '../emit-swimlane.ts';
 import {layoutSwimlane} from '../layout-swimlane.ts';
 import {swimlaneFindings} from '../swimlane-rules.ts';
-import {CONNECT_LABEL_SIZE} from '../tokens.ts';
+import {CONNECT_LABEL_SIZE, geometryScaleOf} from '../tokens.ts';
 import {checked} from '../reveal-visibility.ts';
 import type {AnchorsOf, FlowCheck, FlowIn, LaneCheck, StepCheck, StepIds, SwimlaneStepIn} from '../strict.ts';
 import type {ConnectBand, LaidOutConnect} from '../types/containers.ts';
@@ -69,7 +69,7 @@ const autoDefinition = {
 /** A `cols: 'auto'` figure: the auto engine lays it out, and the placed figure (`type: 'bpmn'`) is appended like a band the public layout shape placed. The duplicate-anchor message is the authored one: the branch cannot see core's `authored`. */
 function layoutSwimlaneAutoBand(band: SwimlaneAutoBand, ctx: LayoutCtx, x: number, w: number): void {
   const placed = (band.dir === 'v' ? layoutSwimlaneAutoVertical : layoutSwimlaneAuto)(
-    band, x, ctx.originOf(band, ctx.y), w, ctx.widthOf, ctx.roles, {wrap: ctx.wrap, keepWords: ctx.keepWords, space: ctx.space});
+    band, x, ctx.originOf(band, ctx.y), w, ctx.widthOf, ctx.roles, {wrap: ctx.wrap, keepWords: ctx.keepWords, space: ctx.space, geometryScale: geometryScaleOf(ctx.d.canvas)});
   appendPlacedBand(band, placed, ctx, 'each band needs a unique id', 'a figure item takes an id that another anchor already has');
 }
 

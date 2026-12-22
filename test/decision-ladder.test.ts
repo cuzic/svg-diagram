@@ -2,7 +2,8 @@
 import test from 'node:test';
 import './helpers/strict-width.ts'; // a label the layout did not register for measuring throws instead of measuring 0 wide
 import assert from 'node:assert/strict';
-import {checkDiagram, closeMeasurer, connect, decisionLadder, diagram} from '../lib/dsl.ts';
+import {checkDiagram, closeMeasurer, connect, decisionLadder, diagram, flowchart, renderDiagram} from '../lib/dsl.ts';
+import {geometryChecks} from '../lib/geometry-checks.ts';
 import {isNoFit} from '../lib/fit-width.ts';
 import {layoutLadder} from '../lib/ladder.ts';
 import {statesWords} from '../lib/states-words.ts';
@@ -333,7 +334,7 @@ test('answers fit beside the questions at every width, measured: no box reaches 
 
 test('the 4 character last-line rule decides between wraps of equal height (removing it leaves a 3 character last line here)', async () => {
   const mk = (n: number) => Array.from({length: n}, (_, i) => '本書図館資'[i % 5]).join('') + '？';
-  const {t} = await laid(decisionLadder([{q: mk(21), yes: '答え'}, {q: mk(24), yes: '答え'}], END));
+  const {t} = await laid(decisionLadder([{q: mk(19), yes: '答え'}, {q: mk(23), yes: '答え'}], END)); // (lengths for ADR 0120 D2: ？ no longer hangs past the line)
   assert.equal(boldLines(t, 'q1').length, 1);
   const lines = boldLines(t, 'q2');
   assert.equal(lines.length, 2);
@@ -356,11 +357,11 @@ test('at the narrowest width that fits, the columns are the narrowest wraps (the
   assert.ok(rect(t, 'q1').w <= 100 && rect(t, 'a1').w <= 100, `${rect(t, 'q1').w} ${rect(t, 'a1').w}`);
 });
 
-test('a narrow figure keeps the wider wrap: the 4px grid never rounds a column past what fits (548px, not 588px, at width 296)', async () => {
+test('a narrow figure keeps the wider wrap: the 4px grid never rounds a column past what fits (560px, not 588px, at width 296; 548px before ？ stopped hanging, ADR 0120 D2)', async () => {
   const q = '本人確認の書類を窓口で確認した？';
   const steps = [1, 2, 3, 4].map(i => ({q, yes: i % 2 === 0 ? '延滞の窓口へ案内して手続きをする' : '受付'}));
   const {t} = await laid(decisionLadder(steps, '終', {yes: '可', no: '該当しない'}), {width: 296});
-  assert.ok(t.h <= 548, `${t.h}`);
+  assert.ok(t.h <= 560, `${t.h}`);
 });
 
 test('a row is as tall as its tallest box: an answer far taller than its question pushes the next row down, nothing overlaps', async () => {
@@ -403,4 +404,69 @@ test('the no-fit message keeps the "not tried" line and a height that counts the
     assert.ok(h > 5 * 36 + 4 * 32, `${h}`);
     return true;
   });
+});
+
+test('the no-fit message and its fix read the same margins (pad 60): the width the fix writes fits', async () => {
+  let need = 0, fix = 0;
+  await assert.rejects(() => checkDiagram(diagram({theme: 'blue', title: 't', width: 200, pad: 60}).add(decisionLadder(STEPS, END))), (e: Error) => {
+    need = Number(/margins 120\): the narrowest attempt needs diagram width (\d+) or more/.exec(e.message)?.[1]);
+    fix = Number(/diagram\(\{width: (\d+)\}\)/.exec(e.message)?.[1]);
+    assert.ok(need > 0 && fix >= need && fix < need + 20, e.message);
+    return true;
+  });
+  await checkDiagram(diagram({theme: 'blue', title: 't', width: fix, pad: 60}).add(decisionLadder(STEPS, END)));
+});
+
+test('the yes/no chips (default words) leave the lint nothing to report, at 14px and at canvas minText 26 and 32', async () => {
+  for (const minText of [undefined, 26, 32]) {
+    const canvas = minText ? {canvas: {width: 1280, height: 720, minText}} : {};
+    for (const d of [
+      // a ladder's words have no chip (see the backing test below): here the lint's other checks only
+      diagram({theme: 'blue', title: 't', ...canvas}).add(decisionLadder([{q: '使っている？', yes: '上げる'}, {q: '困る？', yes: '直す'}], '見送る')),
+      diagram({theme: 'blue', title: 't', ...canvas}).add(flowchart([{id: 's', kind: 'terminator', label: '開始'}, {id: 'd', kind: 'decision', label: '在庫あり？'}, {id: 'a', label: '出荷'}, {id: 'b', label: '発注'}],
+        [{from: 's', to: 'd'}, {from: 'd', to: 'a', label: 'はい'}, {from: 'd', to: 'b', label: 'いいえ'}])),
+      // Latin words with descenders (g y p): the chip grows at a large size so they stay inside it
+      diagram({theme: 'blue', title: 't', ...canvas}).add(flowchart([{id: 'd', kind: 'decision', label: 'Ready?'}, {id: 'a', label: 'Ship'}, {id: 'b', label: 'Order'}],
+        [{from: 'd', to: 'a', label: 'Yes'}, {from: 'd', to: 'b', label: 'Typography'}])),
+    ]) {
+      const r = await renderDiagram(d, {name: 'chips', budget: 'measure'});
+      assert.deepEqual(r.verdict.problems, [], `minText ${minText}`);
+      assert.deepEqual(geometryChecks(r.svg)!.containerOverflow, [], `minText ${minText}`);
+    }
+  }
+});
+
+// A ladder's yes/no words sit beside their arrows, not on them: a white backing behind them hides nothing, but it covered the edge of the box above
+// or below once its rect was snapped to the 4px grid, and it showed as a white square on a coloured slide under `transparent`. The words have none.
+test('the yes/no words have no white backing: no fill-only rect covers a box edge (default, canvas minText 26, stretch, transparent)', async () => {
+  const two = [{q: '使っている？', yes: '上げる'}, {q: '困る？', yes: '直す'}];
+  const cases: [string, ReturnType<typeof diagram>][] = [
+    ['default', diagram({theme: 'blue', title: 't'}).add(decisionLadder([{q: '使っている？', yes: '上げる'}], '見送る'))],
+    ['minText 26', diagram({theme: 'blue', title: 't', canvas: {width: 1280, height: 720, minText: 26}}).add(decisionLadder(two, '見送る'))],
+    ['stretch', diagram({theme: 'blue', title: 't', canvas: {width: 1280, height: 720, minText: 26}}).add(decisionLadder(two, '見送る', {justify: 'stretch'}))],
+    ['transparent', diagram({theme: 'blue', title: 't', transparent: true}).add(decisionLadder(two, '見送る'))],
+  ];
+  for (const [name, d] of cases) {
+    const {svg} = await renderDiagram(d, {name: 'x.svg', budget: 'cacheOnly'});
+    const rects = [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"([^>]*)\/>/g)].map(m => ({x: +m[1]!, y: +m[2]!, w: +m[3]!, h: +m[4]!, stroked: /stroke="#/.test(m[5]!)}));
+    const boxes = rects.filter(r => r.stroked), fills = rects.filter(r => !r.stroked && !(r.x === 0 && r.y === 0)); // not the page
+    assert.ok(boxes.length >= 3, name);
+    assert.deepEqual(fills, [], `${name}: a backing rect behind a word`);
+    const {laidOut} = await checkDiagram(d), t = laidOut.laidOut.find((b): b is LaidOutStates => b.type === 'states')!;
+    for (const l of t.labels) assert.match(svg, new RegExp(`y="${Math.round(l.ty)}"[^>]*>${l.text}</text>`), `${name}: ${l.text} at the layout's baseline`);
+  }
+});
+
+test('PPTX: the yes/no words are text boxes with no fill (as the SVG draws them)', async () => {
+  const {prepareBands} = await import('../lib/core.ts');
+  const {planPreparedPptx} = await import('../lib/pptx/selective.ts');
+  const {statesPptx} = await import('../lib/pptx/states-band.ts');
+  const {decisionLadder: ladderBand} = await import('../lib/bands/states.ts');
+  const opts = {measure: ({text, size}: {text: string; size: number}) => ({w: [...text].length * size * 0.6, h: size}), title: '受付'};
+  for (const o of [{}, {justify: 'stretch' as const}]) {
+    const {plan} = planPreparedPptx(await prepareBands([ladderBand(STEPS, END, o)], opts), {...opts, bands: {states: statesPptx}, strict: true});
+    const labels = [...plan.xml.matchAll(/<p:sp><p:nvSpPr><p:cNvPr id="\d+" name="label: [^"]*"[\s\S]*?<\/p:sp>/g)].map(m => m[0]);
+    assert.equal(labels.length, 10, JSON.stringify(o));
+    for (const l of labels) assert.match(l, /<\/a:prstGeom><a:noFill\/>/); // the shape's own fill (the text keeps its colour)
+  }
 });

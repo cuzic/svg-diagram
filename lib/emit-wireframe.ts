@@ -12,6 +12,9 @@ export function primRectGeometry(rect: Rect): Rect {
   return {x, y, w: Math.max(0, snap4(rect.x + rect.w) - x), h: Math.max(0, snap4(rect.y + rect.h) - y)};
 }
 
+/** The text sizes a wireframe / screens figure draws (its text, badge and pill prims), for the slide-fit and canvas checks. */
+export const primTextSizes = (b: {prims: readonly Prim[]}): number[] => b.prims.flatMap(p => p.k === 'text' || p.k === 'badge' || p.k === 'pill' ? [p.size] : []);
+
 export function renderPrims(b: LaidOutWireframe | LaidOutScreens, day: Theme): string {
   const col = (k: ColorKey | null): string => k == null ? 'none' : colorOf(k, day);
   const stroke = (p: PaintPrim): string => {
@@ -29,7 +32,7 @@ export function renderPrims(b: LaidOutWireframe | LaidOutScreens, day: Theme): s
     } else if (p.k === 'path') {
       out.push(`<path d="${p.d}" ${fill(p)}${stroke(p)}${p.stroke ? ' stroke-linejoin="round"' : ''}/>`);
     } else if (p.k === 'pill') {
-      out.push(pillSvg({...primRectGeometry(p), fill: col(p.fill), stroke: p.stroke ? col(p.stroke) : null, cx: p.x + p.w / 2, baseline: p.base, rawY: p.y, text: col(p.text), size: p.size, labelHtml: emojiSpan(p.label)}));
+      out.push(pillSvg({...primRectGeometry(p), fill: col(p.fill), stroke: p.stroke ? col(p.stroke) : null, cx: p.x + p.w / 2, text: col(p.text), size: p.size, labelHtml: emojiSpan(p.label)}));
     } else if (p.k === 'badge') {
       out.push(badgeSvg({cx: p.cx, cy: p.cy, r: p.r, w: p.w, shape: p.shape, label: p.label, aria: p.aria, size: p.size, fill: col(p.fill), stroke: PALETTE.bg, sw: 2, snap: snap4, esc: escapeXml}));
     } else if (p.k === 'text') {

@@ -7,6 +7,7 @@ import type {BarDatum, BarsBand, BarsInk, BarsLine, LaidOutBars} from './types/b
 import type {ColorKey, FontFamily, WidthOf, Roles} from './types/core.ts';
 
 import {must} from './must.ts';
+import {TONES, isColourTone, type ToneStyle} from './tokens.ts';
 const SERIES: Record<NonNullable<BarDatum['series']>, ColorKey> = {a: 'accent', b: 'text', c: 'muted'};
 const TICK = 6, BAR = 28, GAP = 18, STACK_GAP = 2;
 
@@ -49,7 +50,13 @@ function flags(band: BarsBand) {
 /** Text inside / beside a stacked segment: label and value, or what labels: leaves of them. */
 const segmentOf = (d: BarDatum, band: BarsBand, labels: 'all' | 'category' | 'none') =>
   labels === 'all' ? `${d.label} ${valueText(d, band)}` : labels === 'category' ? d.label : '';
-const series = (d: BarDatum): ColorKey => d.tone ?? SERIES[d.series ?? 'a'];
+// a c1..c6 bar (ADR 0113) is drawn as a box of its tone: the tone's fill, its outline, the tone's text colour on it and its ink beside it
+const colourTone = (d: BarDatum): ToneStyle | undefined => isColourTone(d.tone) ? TONES[d.tone] : undefined;
+const series = (d: BarDatum): ColorKey => colourTone(d)?.fill ?? (d.tone as ColorKey | undefined) ?? SERIES[d.series ?? 'a'];
+/** The colour of a bar's value written on the bar: white, or a c1..c6 tone's own text colour. */
+const onBar = (d: BarDatum): ColorKey => colourTone(d)?.text ?? 'bg';
+/** The colour of a bar's value written beside it: the bar's colour, or a c1..c6 tone's ink (its pale fill would not read on the page). */
+const besideBar = (d: BarDatum): ColorKey => colourTone(d)?.ink ?? series(d);
 
 /** Every string bars() draws, registered before its geometry is calculated. */
 export function barsTexts(band: BarsBand, roles: Roles): [string, number, number, FontFamily][] {
@@ -167,11 +174,18 @@ function verticalValues(band: BarsBand, plotL: number, plotR: number, plotT: num
     const cut = (at: number, base: number): boolean => cumSegs.some(sg => segHitsRect(sg, {x: at - tw / 2, y: base - S + 2, w: tw, h: S}));
     const fitsIn = (base: number) => bw >= tw + 12 && base - S >= rY && base <= rY + bh && cx - tw / 2 >= bx - 0.5 && cx + tw / 2 <= bx + bw + 0.5;
     const places: {base: number; inside: boolean}[] = [];
-    if (bh >= S + 10) places.push({base: rY + S + 4, inside: true});
+    // a bar of runs (ADR 0104): its value goes above the runs' line (inside the bar the line would cross it)
+    if (d.runs) {
+      const top = plotB - Math.max(hi, ...d.runs) / band.max * (plotB - plotT) - RUN_DOT;
+      for (const base of [top - 6, top - 6 - S - 6]) places.push({base, inside: false});
+    }
+    if (!d.runs && bh >= S + 10) places.push({base: rY + S + 4, inside: true});
     places.push({base: rY - 6, inside: false});
-    if (bh >= 2 * S + 14) places.push({base: rY + bh - 8, inside: true});
-    places.push({base: rY - 6 - S - 6, inside: false});
-    if (bh < S + 10 && cumSegs.length) places.push({base: rY + S + 2, inside: true});
+    if (!d.runs) {
+      if (bh >= 2 * S + 14) places.push({base: rY + bh - 8, inside: true});
+      places.push({base: rY - 6 - S - 6, inside: false});
+      if (bh < S + 10 && cumSegs.length) places.push({base: rY + S + 2, inside: true});
+    }
     const ok = places.filter(p => !p.inside || fitsIn(p.base));
     const pick = must((cumSegs.length ? ok.find(p => !cut(p.inside ? cx : cxOut, p.base)) : undefined) ?? ok[0] ?? places[1]);
     const at = pick.inside ? cx : cxOut;
@@ -207,12 +221,12 @@ function putText(
 ): void {
   out.texts.push({text, x, y, anchor, fill, size: S, bold, reveal: bar === undefined ? undefined : must(out.bars[bar]).reveal, ...(bar === undefined || must(out.bars[bar]).until === undefined ? {} : {until: must(out.bars[bar]).until}), bar, ...(part ? {part} : {})});
   const w = textWidth(widthOf, text, S, bold ? 700 : 400);
-  out.labelBoxes.push({label: text, x: anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x, y: y - S, w, h: S + 4, background, bar});
+  out.labelBoxes.push({label: text, x: anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x, y: y - S, w, h: S + 4, background, ...((background && fill !== 'bg') || (bar !== undefined && must(out.bars[bar]).stroke && fill !== 'text') ? {foreground: fill} : {}), bar});
 }
 
 function addBar(out: LaidOutBars, d: BarDatum, r: Omit<LaidOutBars['bars'][number], 'fill' | 'id'>): LaidOutBars['bars'][number] {
   // ADR 0054: a bar, its value and its category name are one part
-  const bar = {...r, fill: series(d), id: d.id, reveal: d.reveal, ...(d.until === undefined ? {} : {until: d.until}), part: partStep('bar', d.id ?? out.bars.length, d.label)};
+  const bar = {...r, fill: series(d), ...(colourTone(d)?.stroke ? {stroke: colourTone(d)?.stroke as ColorKey} : {}), id: d.id, reveal: d.reveal, ...(d.until === undefined ? {} : {until: d.until}), part: partStep('bar', d.id ?? out.bars.length, d.label)};
   out.bars.push(bar);
   if (d.id) out.anchors.push({...bar, id: d.id});
   return bar;
@@ -250,7 +264,7 @@ function layoutHorizontal(band: BarsBand, x: number, y0: number, w: number, widt
   const tickH = f.axis ? S + TICK + 8 : 0;
   const ticks = f.axis ? ticksOf({max: band.max}, 'bars') : [];
   const labelW = band.stack || !f.showCats ? 0 : Math.max(...band.data.map(d => textWidth(widthOf, d.label, S, 400))) + 12;
-  const valueW = band.stack || !f.showValues ? 0 : Math.max(...band.data.map(d => textWidth(widthOf, valueText(d, band), S, 700))) + 12;
+  const valueW = band.stack || !f.showValues ? 0 : Math.max(...band.data.map(d => textWidth(widthOf, valueText(d, band), S, 700) + (d.runs ? RUN_DOT : 0))) + 12;
   const tickPadL = band.stack && f.axis ? textWidth(widthOf, must(ticks[0]).label, S, 400) / 2 : 0;
   const tickPadR = band.stack && f.axis ? textWidth(widthOf, must(ticks[ticks.length - 1]).label, S, 400) / 2 : 0;
   const [insetL, insetR] = insetOrNeed('bars()', band.plotInset, labelW + tickPadL, valueW + tickPadR);
@@ -282,8 +296,8 @@ function layoutHorizontal(band: BarsBand, x: number, y0: number, w: number, widt
       const r = addBar(out, d, {x: at, y, w: bw, h: BARH});
       const bar = out.bars.length - 1;
       const text = must(segs[i]), tw = textWidth(widthOf, text, S, 700);
-      if (text && bw >= tw + 12) putText(out, S, text, r.x + r.w / 2, r.y + BARH / 2 + S * .36, 'middle', 'bg', widthOf, true, r.fill, bar);
-      else if (text) putText(out, S, text, r.x + r.w / 2, r.y + BARH + S + 4, 'middle', r.fill, widthOf, true, undefined, bar);
+      if (text && bw >= tw + 12) putText(out, S, text, r.x + r.w / 2, r.y + BARH / 2 + S * .36, 'middle', onBar(d), widthOf, true, r.fill, bar);
+      else if (text) putText(out, S, text, r.x + r.w / 2, r.y + BARH + S + 4, 'middle', besideBar(d), widthOf, true, undefined, bar);
       at += rawW;
     });
   } else band.data.forEach((d, i) => {
@@ -296,11 +310,13 @@ function layoutHorizontal(band: BarsBand, x: number, y0: number, w: number, widt
     // a vertical reference line must not cut the value: inside at the end, inside at the start, beside the bar, then beside the bar right of the line
     const cuts = (lo: number): boolean => lx.some(v => v > lo - 3 && v < lo + tw + 3);
     const roomOut = (lo: number): boolean => lo + tw <= x + w - 2;
-    const inside = bw >= tw + 12 ? [x0 + bw - 6 - tw, x0 + 6].find(lo => !cuts(lo)) : undefined;
-    if (inside !== undefined) putText(out, S, text, inside + tw, ty, 'end', 'bg', widthOf, true, r.fill, bar);
+    // a bar of runs (ADR 0104): the value goes past the runs' line, never inside the bar (the line would cross it)
+    const end = d.runs ? plotL + Math.max(hi, ...d.runs) / band.max * plotW + RUN_DOT : x0 + bw;
+    const inside = !d.runs && bw >= tw + 12 ? [x0 + bw - 6 - tw, x0 + 6].find(lo => !cuts(lo)) : undefined;
+    if (inside !== undefined) putText(out, S, text, inside + tw, ty, 'end', onBar(d), widthOf, true, r.fill, bar);
     else {
-      const beside = [x0 + bw + 6, ...lx.filter(v => v > x0 + bw + 6 - 3).map(v => v + 5)].find(lo => !cuts(lo) && roomOut(lo)) ?? x0 + bw + 6;
-      putText(out, S, text, beside, ty, 'start', r.fill, widthOf, true, undefined, bar);
+      const beside = [end + 6, ...lx.filter(v => v > end + 6 - 3).map(v => v + 5)].find(lo => !cuts(lo) && roomOut(lo)) ?? end + 6;
+      putText(out, S, text, beside, ty, 'start', besideBar(d), widthOf, true, undefined, bar);
     }
   });
   if (f.axis) out.ticks.push({x1: plotL, y1: axisY, x2: plotR, y2: axisY});
@@ -315,6 +331,7 @@ function layoutHorizontal(band: BarsBand, x: number, y0: number, w: number, widt
     }
     out.ink = ink;
   }
+  runsInk(out, band, v => plotL + v / band.max * plotW, 'h');
   return out;
 }
 
@@ -334,7 +351,9 @@ function layoutVertical(band: BarsBand, x: number, y: number, w: number, widthOf
   const topLabels = [...band.lines ?? [], ...band.vlines ?? []].some(l => l.label);
   const plotB = f.showCats || band.edges ? y + h - S * 1.4 - 14 * geom : y + h - 4;
   const underGap = 10 * geom; // the category / edge labels under the plot: clear of the value axis's lowest tick label, whose box reaches 5S/14 + 4 under the axis
-  const plotTOf = (rows: number) => y + (f.axis || f.showValues || topLabels || band.cumulative ? S + 8 : 4) + Math.max(0, rows - 1) * (S + 4);
+  // a bar of runs (ADR 0104) holds its value above the top dot: the dot's radius and its stroke more room at the top
+  const runsTop = band.data.some(d => d.runs) ? RUN_DOT + 2 : 0;
+  const plotTOf = (rows: number) => y + (f.axis || f.showValues || topLabels || band.cumulative ? S + 8 + runsTop : 4 + runsTop) + Math.max(0, rows - 1) * (S + 4);
   // the labels of the vertical reference lines stand on rows above the plot; one that would touch its neighbour or a value label goes a row higher
   const rowsAt = (rows: number) => {
     const plotT = plotTOf(rows), yOf = (v: number) => plotB - v / band.max * (plotB - plotT);
@@ -367,9 +386,9 @@ function layoutVertical(band: BarsBand, x: number, y: number, w: number, widthOf
       const bar = out.bars.length - 1;
       const text = segmentOf(d, band, f.labels);
       const tw = textWidth(widthOf, text, S, 700);
-      if (text && bh >= S + 10 && bw >= tw + 12) putText(out, S, text, bx + bw / 2, r.y + bh / 2 + S * .36, 'middle', 'bg', widthOf, true, r.fill, bar);
+      if (text && bh >= S + 10 && bw >= tw + 12) putText(out, S, text, bx + bw / 2, r.y + bh / 2 + S * .36, 'middle', onBar(d), widthOf, true, r.fill, bar);
       // a segment too small for its label: the label goes beside the column (above it would sit inside the next segment)
-      else if (text) putText(out, S, text, bx + bw + 8, r.y + bh / 2 + S * .36, 'start', r.fill, widthOf, true, undefined, bar);
+      else if (text) putText(out, S, text, bx + bw + 8, r.y + bh / 2 + S * .36, 'start', besideBar(d), widthOf, true, undefined, bar);
       bottom -= rawH;
     });
   } else {
@@ -382,14 +401,45 @@ function layoutVertical(band: BarsBand, x: number, y: number, w: number, widthOf
       const pick = values[i];
       if (!pick) return;
       const text = valueText(d, band);
-      if (pick.inside) putText(out, S, text, pick.cx, pick.base, 'middle', 'bg', widthOf, true, r.fill, bar);
-      else putText(out, S, text, pick.cx, pick.base, 'middle', r.fill, widthOf, true, undefined, bar);
+      if (pick.inside) putText(out, S, text, pick.cx, pick.base, 'middle', onBar(d), widthOf, true, r.fill, bar);
+      else putText(out, S, text, pick.cx, pick.base, 'middle', besideBar(d), widthOf, true, undefined, bar);
     });
   }
   if (f.axis) out.ticks.push({x1: plotL, y1: plotT, x2: plotL, y2: plotB});
   if (f.baseline) out.ticks.push({x1: plotL, y1: plotB, x2: plotR, y2: plotB});
   overlays(out, band, {plotL, plotR, plotT, plotB, S, widthOf, yOf, vrows, underGap});
+  runsInk(out, band, yOf, 'v');
   return out;
+}
+
+/** The radius of a run's dot, as the ink's dots are drawn (lib/emit-bars.ts). */
+const RUN_DOT = 4;
+
+/**
+ * Each bar's runs (ADR 0104): a line from the least to the greatest along the middle of the bar, a short cap at each end, and a dot per run
+ * on the line (two runs too close to tell apart side by side, so both are seen). `at` is a value's place along the value axis.
+ */
+function runsInk(out: LaidOutBars, band: BarsBand, at: (v: number) => number, dir: 'h' | 'v'): void {
+  if (!band.data.some(d => d.runs)) return;
+  const ink: BarsInk = out.ink ?? {lines: [], polylines: [], dots: []};
+  band.data.forEach((d, i) => {
+    const r = out.bars[i], runs = d.runs;
+    if (!r || !runs) return;
+    const across = dir === 'v' ? r.w : r.h, mid = dir === 'v' ? r.x + r.w / 2 : r.y + r.h / 2, part = r.part;
+    const lo = at(Math.min(...runs)), hi = at(Math.max(...runs)), cap = Math.min(8, across / 4);
+    const line = (a1: number, b1: number, a2: number, b2: number) => ink.lines.push(dir === 'v' ? {x1: a1, y1: b1, x2: a2, y2: b2, fill: 'text', dashed: false, part} : {x1: b1, y1: a1, x2: b2, y2: a2, fill: 'text', dashed: false, part});
+    line(mid, lo, mid, hi);
+    for (const end of [lo, hi]) line(mid - cap, end, mid + cap, end);
+    // the dots sit on the line; one that would cover an earlier one steps aside (right / below, then left / above, then further)
+    const placed: {a: number; off: number}[] = [], step = 2 * RUN_DOT + 1;
+    for (const v of runs) {
+      const a = at(v), offs = [0, 1, -1, 2, -2, 3, -3].map(k => k * step).filter(o => Math.abs(o) <= Math.max(across / 2, step));
+      const off = offs.find(o => !placed.some(p => Math.abs(p.a - a) < step && Math.abs(p.off - o) < step)) ?? 0;
+      placed.push({a, off});
+      ink.dots.push(dir === 'v' ? {x: mid + off, y: a, fill: 'text', part} : {x: a, y: mid + off, fill: 'text', part});
+    }
+  });
+  out.ink = ink;
 }
 
 /** Reference lines, edge labels, the cumulative line (with its 0-100% axis) and the curve of a vertical bars(). */

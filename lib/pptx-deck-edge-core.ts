@@ -1,11 +1,14 @@
 // A deck (lib/deck-spec.ts) as one PowerPoint file of 16:9 slides, where there is no file system and no native code, such as a Cloudflare
 // Worker ("svg-diagram/pptx/deck/edge", ADR 0055). Each figure is drawn as renderPptxEdge draws one (native shapes, pictures with a PNG
 // fallback) and scaled onto its slide with the heading, lead, callouts, source and notes (lib/pptx/deck.ts).
+import {prepareDeck} from './deck-prepare.ts';
+import {deckAcceptFor, deckFindings, deckOutline, type DeckFinding} from './deck-rules.ts';
 import {capped} from './spec-validation.ts';
 import type {SpecIssue} from './spec-kit.ts';
-import {autoColumns, columnFallbackWarning, columnFigurePath, columnSpec, figurePath, figureProblemMessages, fitOf, sharedColumns, withCalloutObjects, type DeckSpec} from './deck-spec-core.ts';
+import {autoColumns, cellPaths, columnFallbackWarning, columnFigurePath, columnSpec, figurePath, figureProblemMessages, fitOf, sharedColumns, withAreaColumns, withCalloutObjects, type DeckSpec} from './deck-spec-core.ts';
 import {DOC_LAYOUT_WIDTH, chooseColumns, columnWidths, figureRooms, fillSearch, maxScale, ruleIds, type FigureFit} from './deck-layout.ts';
 import {growFigure} from './deck-grow.ts';
+import {fillWidthMessage, fillWidthNote} from './deck-fill-width.ts';
 import {guardedEngine, type TextEngine} from './spec-edge-core.ts';
 import {zipPackage, type FigurePlan, type PptxEdgeOptions} from './pptx-edge-core.ts';
 import {figurePartTypes, deckEntries, minTextPt, placeShapes, planDeckSlide, slideIssues, type DeckFigure, type PlannedSlide, type TextWidth} from './pptx/deck.ts';
@@ -30,14 +33,27 @@ export interface DeckEdgeResult {
   /** The file is made, but a slide may be hard to read (a figure scaled until its text is small). */
   warnings: SpecIssue[];
   slides: DeckSlideResult[];
+  /** ADR 0095 C5: what the deck as a whole says to fix, by rule (accepted ones as info, with the reason). Empty without a file. */
+  findings: DeckFinding[];
+  /** ADR 0095 D1: the slides' titles in order, the cover left out: read them alone to see whether they make the argument. */
+  outline: string[];
 }
 
-const none = (issues: SpecIssue[]): DeckEdgeResult => ({pptx: null, issues: capped(issues), warnings: [], slides: []});
+const noneAt = (issues: SpecIssue[]): DeckEdgeResult => ({pptx: null, issues: capped(issues), warnings: [], slides: [], findings: [], outline: []});
 
 /**
  * The deck as a .pptx. A bad deck, a figure that cannot be laid out or a slide with no room for its figure comes back as issues; a failure of
  * the engine throws TextEngineError, and one of `rasterize` throws as it is. Each figure's own checks are renderSpecEdge's: run that first.
  */
+/**
+ * ADR 0095 C5: the deck's own findings and its outline, without drawing it, for a caller that draws the figures itself (MCP's render_deck).
+ * The deck must be valid (validateDeck).
+ */
+export function deckReview(input: unknown): {findings: DeckFinding[]; outline: string[]} {
+  const written = withCalloutObjects(input) as DeckSpec, prepared = prepareDeck(written);
+  return {findings: deckFindings(prepared, written.accept, written), outline: deckOutline(prepared)};
+}
+
 export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEngine, opts: PptxEdgeOptions, services: {
   validate(input: unknown): SpecIssue[];
   /** `width`: a layout width past the spec's own 940 (a wide room, B6). */
@@ -47,8 +63,11 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
   const pngScale = opts.pngScale ?? 2;
   if (!(Number.isFinite(pngScale) && pngScale > 0)) throw new Error(`pngScale must be a positive number (got ${String(pngScale)})`);
   const invalid = services.validate(input);
-  if (invalid.length) return none(invalid);
-  const deck = withCalloutObjects(input) as DeckSpec, engine = guardedEngine(givenEngine), fonts = fontsOf(opts.font);
+  if (invalid.length) return noneAt(invalid);
+  // ADR 0096 D1: a slide's areas drawn as columns that know their places; their messages placed back on the cells
+  // ADR 0095 C6: the deck's accept handed to its figures, the ones prepareDeck makes (maps) too; the caller checks each figure with renderSpecEdge first: hand it deckAcceptFor's too
+  const written = withCalloutObjects(input) as DeckSpec, prepared = deckAcceptFor(prepareDeck(written)), deck = withAreaColumns(prepared), paths = cellPaths(written), engine = guardedEngine(givenEngine), fonts = fontsOf(opts.font);
+  const none = (found: SpecIssue[]): DeckEdgeResult => noneAt(found.map(paths.issue));
   const issues: SpecIssue[] = [];
   /** A figure planned as PowerPoint shapes: slide i's own, or its column j's (ADR 0058). */
   const fallbacks: SpecIssue[] = [];
@@ -61,6 +80,16 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
       return 'issues' in again ? null : sized(again);
     });
     return out.f;
+  };
+  /** ADR 0106 D5: the `deck-fill-width` warning for a spec that gives its own width, planned as `f` in `room` on a 'fill' slide (no `accept` here: the project's is not read). */
+  const fillWidth = async (spec: unknown, f: FigurePlan, room: {w: number; h: number}, cap: number, path: string): Promise<void> => {
+    if (typeof spec !== 'object' || spec === null || Array.isArray(spec) || (spec as {width?: unknown}).width === undefined) return;
+    const {width: _own, ...rest} = spec as Record<string, unknown>;
+    const note = await fillWidthNote(room, cap, {w: f.width, h: f.height, flags: ruleIds(f.findings)}, async w => {
+      const g = await (w === null ? services.plan(rest, engine) : w > DOC_LAYOUT_WIDTH ? services.plan(rest, engine, w) : services.plan({...rest, width: w}, engine));
+      return 'issues' in g ? {ok: false, why: g.issues[0]?.message ?? ''} : {ok: true, w: g.width, h: g.height, value: null, flags: ruleIds(g.findings)};
+    });
+    if (note) fallbacks.push({path, message: fillWidthMessage(note, false, DOC_LAYOUT_WIDTH)});
   };
   const plan = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number): Promise<DeckFigure & {native: number} | undefined> => {
     if (spec === undefined) return undefined;
@@ -90,7 +119,10 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
       f = wide;
       drewNarrow = false;
     }
-    if (drewNarrow && !('issues' in f) && !f.problems.length) f = await grownPlan(narrow.spec, f, room, maxScale(fit));
+    if (drewNarrow && !('issues' in f) && !f.problems.length) {
+      if (fit === 'fill' && room && narrow.auto === null) await fillWidth(spec, f, room, maxScale(fit), place(''));
+      f = await grownPlan(narrow.spec, f, room, maxScale(fit));
+    }
     if ('issues' in f) { issues.push(...f.issues.map(x => ({path: j === undefined ? figurePath(i, x.path) : columnFigurePath(i, j, x.path), message: x.message}))); return undefined; }
     if (f.problems.length) { issues.push(...figureProblemMessages(f.problems).map(message => ({path: place(''), message}))); return undefined; }
     return {plan: f.plan, w: f.width, h: f.height, native: f.native};
@@ -117,6 +149,8 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
       // ADR 0085 D2: each column's figure planned again with larger labels where its room (now the shares are chosen) makes that worthwhile
       const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
       const grownColumns = await Promise.all(chosen.figures.map((f, j) => f ? grownPlan(columns[j]?.figure, f.value, room.columns[j] ?? null, maxScale(fit), f.value.width) : undefined));
+      // ADR 0106 D5: a column figure that keeps the width it gives, in the room its chosen share leaves
+      for (const [j, f] of chosen.figures.entries()) { const box = room.columns[j]; if (f && box) await fillWidth(columns[j]?.figure, f.value, box, maxScale(fit), columnFigurePath(i, j, '')); }
       columnFigures.push(grownColumns.map(f => f ? {plan: f.plan, w: f.width, h: f.height, native: f.native} : undefined));
       shares.push(chosen.shares);
       continue;
@@ -124,7 +158,7 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
     const cols0 = s.columns ? sharedColumns(s.columns) : undefined, rooms = figureRooms({...s, columns: cols0}, width);
     figures.push(await plan(i, s.figure, fit, rooms.figure));
     const cols: (DeckFigure & {native: number} | undefined)[] = [];
-    const px = columnWidths(cols0 ?? []);
+    const px = columnWidths(cols0 ?? [], s.grid);
     for (const [j, c] of (s.columns ?? []).entries()) cols.push(await plan(i, c.figure, fit, rooms.columns[j] ?? null, j, px[j]));
     columnFigures.push(cols);
     shares.push(undefined);
@@ -132,12 +166,12 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
   if (issues.length) return none(issues);
   const planned: PlannedSlide[] = deck.slides.map(({figure: _spec, columns, ...s}, i) => {
     const f = figures[i];
-    const cols = columns && sharedColumns(columns, shares[i]).map((c, j) => ({caption: c.caption, text: c.text, width: c.width, figure: columnFigures[i]?.[j]}));
+    const cols = columns && sharedColumns(columns, shares[i]).map((c, j) => ({caption: c.caption, text: c.text, width: c.width, figure: columnFigures[i]?.[j], ...(c.cell ? {cell: c.cell} : {})}));
     return planDeckSlide({...s, fit: fitOf(deck, deck.slides[i] ?? {}), ...(f ? {figure: f} : {}), ...(cols ? {columns: cols} : {})}, fonts, width);
   });
   const warnings: SpecIssue[] = [...fallbacks];
   planned.forEach((p, i) => {
-    const r = slideIssues(p, i, figures[i] !== undefined, (deck.slides[i]?.columns ?? []).map(c => c.text === undefined ? 'figure' : 'text'), {figure: figurePartTypes(deck.slides[i]?.figure), columns: (deck.slides[i]?.columns ?? []).map(c => figurePartTypes(c.figure))});
+    const r = slideIssues(p, i, figures[i] !== undefined, (deck.slides[i]?.columns ?? []).map(c => c.text === undefined ? 'figure' : 'text'), {figure: figurePartTypes(deck.slides[i]?.figure), columns: (deck.slides[i]?.columns ?? []).map(c => figurePartTypes(c.figure)), same: deck.slides[i]?.columnScale === 'same'});
     issues.push(...r.errors);
     warnings.push(...r.warnings);
   });
@@ -149,5 +183,5 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
     pngs.push(list);
   }
   const pptx = await zipPackage(deckEntries(planned, pngs, deck.title));
-  return {pptx, issues: [], warnings: capped(warnings), slides: planned.map((p, i) => ({scale: p.scale, minTextPt: p.minTextPt, native: (figures[i]?.native ?? 0) + (columnFigures[i] ?? []).reduce((n, f) => n + (f?.native ?? 0), 0), pictures: p.pictures.length, columns: (p.columns ?? []).map(c => ({scale: c.scale, minTextPt: c.minTextPt}))}))};
+  return {pptx, issues: [], warnings: capped(warnings.map(paths.issue)), findings: deckFindings(prepared, written.accept, written), outline: deckOutline(prepared), slides: planned.map((p, i) => ({scale: p.scale, minTextPt: p.minTextPt, native: (figures[i]?.native ?? 0) + (columnFigures[i] ?? []).reduce((n, f) => n + (f?.native ?? 0), 0), pictures: p.pictures.length, columns: (p.columns ?? []).map(c => ({scale: c.scale, minTextPt: c.minTextPt}))}))};
 }

@@ -5,6 +5,7 @@ import path from 'node:path';
 import {areas, box, caption, checkDiagram, closeMeasurer, connect, diagram, group, image, renderDiagram, rewrite, row, spacer, stat, table} from '../lib/dsl.ts';
 import {areasColumns, parseAreaTemplate} from '../lib/areas.ts';
 import {canvasRowHeights, trackRowYs} from '../lib/canvas.ts';
+import {anchorRect, iconAnchored} from '../lib/layout-util.ts';
 import {fontsOf, planSlide} from '../lib/pptx/slide.ts';
 import type {LaidOutBox} from '../lib/types/text-bands.ts';
 import type {LaidOutConnect, LaidOutGroup, LaidOutRow} from '../lib/types/containers.ts';
@@ -305,8 +306,26 @@ test('areas(): an area that would be squeezed under 70% keeps the declared gap, 
   assert.ok(verdict.problems.some(p => /\dpx or more/.test(p)) || verdict.warnings.some(w => /\d+ ?px/.test(w) && w.includes('connect-label-covers-arrow')), [...verdict.problems, ...verdict.warnings].join('\n'));
 });
 
+test('areas(): a framed box with its icon on top is joined at its frame; a frameless one (node()) at its icon', async () => {
+  const joined = async (frame?: false) => {
+    const a = box({title: '長い題名の箱です', body: '本文の説明', icon: 'note', iconAt: 'top', ...(frame === false ? {frame} : {})});
+    const l = await render(areas('a b', {a, b: box({title: 'B'})}, {gap: 60}), connect('a:right', 'b:left'));
+    const c = l.connects.find(k => k.fromId === 'a')!;
+    return {c, a: boxOf(l, 'a')};
+  };
+  const framed = await joined();
+  assert.equal(framed.c.from.x, framed.a.x + framed.a.w, 'the line leaves the frame\'s right edge, not the icon beside the text');
+  const bare = await joined(false);
+  assert.ok(bare.c.from.x < bare.a.x + bare.a.w, 'a frameless node still meets its icon');
+  const r = {type: 'box', x: 0, y: 0, w: 200, h: 120, icon: 'note', iconAt: 'top'};
+  assert.equal(iconAnchored(r), false);
+  assert.deepEqual(anchorRect(r), {x: 0, y: 0, w: 200, h: 120}, 'framed: the whole box');
+  assert.equal(iconAnchored({...r, frame: false}), true);
+  assert.notEqual(anchorRect({...r, frame: false}).w, 200, 'frameless: the icon');
+});
+
 test('areas(): a node below is joined at its icon (inside the box): the row gap leaves room for the label above the box', async () => {
-  const node = (id: string) => box({title: id, icon: 'user', iconAt: 'top'});
+  const node = (id: string) => box({title: id, icon: 'user', iconAt: 'top', frame: false});
   for (const label of ['とても長いラベルの例です', '確認']) for (const labelAt of [0.5, 0.3]) for (const chip of [false, true]) {
     await assertClean(diagram({theme: 'blue'}).add(areas(['a', 'b'], {a: node('a'), b: node('b')}, {rowGap: 8}), connect('a:bottom', 'b:top', {label, labelAt, chip})), `"${label}" @${labelAt} chip ${chip}`);
   }
@@ -333,4 +352,12 @@ test('areas(): an areas() among the parts over a picture is not widened (the pic
   const {laidOut, verdict} = await checkDiagram(d);
   assert.equal(boxOf(laidOut, 'b').y - (boxOf(laidOut, 'a').y + boxOf(laidOut, 'a').h), 8, 'the declared row gap');
   assert.ok(verdict.problems.some(p => p.includes('overlaps its own end')), verdict.problems.join('\n'));
+});
+
+test('PowerPoint: a caption in an areas() cell gets no frame — its frameless wrapper is an invisible anchor, as in the SVG', async () => {
+  const r = await render(areas('a b', {a: caption('見出し', {bold: true, tone: 'text'}), b: box({title: 'B'})}));
+  const xml = planSlide(r, fontsOf()).xml;
+  const f = /<p:sp><p:nvSpPr><p:cNvPr id="\d+" name="frame \[a\]"\/>[\s\S]*?<\/p:sp>/.exec(xml)?.[0] ?? '';
+  assert.ok(f, 'the cell keeps a shape connectors glue to');
+  assert.match(f, /<a:noFill\/><a:ln><a:noFill\/><\/a:ln>/, 'no fill and no outline');
 });

@@ -5,7 +5,7 @@ import type {Band, LaidOutDiagram} from './types/index.ts';
 import {segHitsRect} from './bars.ts';
 import {must} from './must.ts';
 import {PALETTE, colorOf} from './tokens.ts';
-import type {DiagramData, Theme} from './types/core.ts';
+import type {ColorKey, DiagramData, Theme} from './types/core.ts';
 import type {LaidOutBars} from './types/bars.ts';
 import type {CheckRect, Finding} from './types/verdicts.ts';
 import {CONTRAST_THRESHOLD, dxdy, neverTogether, outsideBox, rectOverlap} from './verify-base.ts';
@@ -35,12 +35,18 @@ export function barsRects(band: LaidOutBars): CheckRect[] {
   return band.bars.map((b, i) => ({id: b.id ?? null, label: b.id ?? `bar ${i + 1}`, x: b.x, y: b.y, w: b.w, h: b.h, ...(b.until === undefined && !b.reveal ? {} : {life: {reveal: b.reveal, until: b.until}})}));
 }
 
-export function barsContrastProblems(band: LaidOutBars, theme: Theme, luminance: (hex: string) => number, dimFill = false): string[] {
+export function barsContrastProblems(band: LaidOutBars, theme: Theme, luminance: (hex: string) => number, dimFill = false, paint: {shape: (key: ColorKey) => ColorKey; text: (key: ColorKey) => ColorKey} = {shape: k => k, text: k => k}): string[] {
   const problems: string[] = [];
   for (const b of band.labelBoxes) {
-    if (!b.background) continue;
     const dim = b.bar !== undefined && must(band.bars[b.bar]).dim; // a dimmed bar draws its label muted on bg (on the pale fill when spotlight dim is 'fill')
-    const fg = dim ? PALETTE.muted : colorOf('bg', theme), bg = dim ? (dimFill ? PALETTE.border : PALETTE.bg) : colorOf(b.background, theme);
+    if (!b.background) {
+      // a value beside a c1..c6 bar (ADR 0113) is in the tone's ink on the page: an override may make it unreadable
+      if (dim || !b.foreground) continue;
+      const fg = colorOf(paint.text(b.foreground), theme), bg = colorOf('bg', theme), delta = Math.abs(luminance(fg) - luminance(bg));
+      if (delta < CONTRAST_THRESHOLD) problems.push(`bars: value label "${b.label}" (${fg} on ${bg}) has low contrast (delta=${delta.toFixed(0)}, want >= ${CONTRAST_THRESHOLD})`);
+      continue;
+    }
+    const fg = dim ? PALETTE.muted : colorOf(paint.text(b.foreground ?? 'bg'), theme), bg = dim ? (dimFill ? PALETTE.border : PALETTE.bg) : colorOf(paint.shape(b.background), theme);
     const delta = Math.abs(luminance(fg) - luminance(bg));
     if (delta < CONTRAST_THRESHOLD) problems.push(`bars: value label "${b.label}" (${fg} on ${bg}) has low contrast (delta=${delta.toFixed(0)}, want >= ${CONTRAST_THRESHOLD})`);
   }

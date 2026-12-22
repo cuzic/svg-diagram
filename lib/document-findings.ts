@@ -1,7 +1,7 @@
 import {definedDiagramTitle} from './diagram-title.ts';
 import {walkDefinedBands} from './band-def.ts';
 import {budgetWarnings} from './budget.ts';
-import {missingGlyphs} from './text-rules.ts';
+import {missingGlyphs, sourceText} from './text-rules.ts';
 import type {SourceRef} from './source-ref.ts';
 import {findingAcceptanceHint, fromSources} from './finding-rules.ts';
 import type {DiagramData} from './types/core.ts';
@@ -42,6 +42,12 @@ export function aspectTallFindings(d: Pick<LintTarget, 'medium' | 'canvas' | 'ca
   return [{rule: 'aspect-tall', severity: 'info', message: `幅 ${d.width}px に対して高さ ${d.canvasHeight}px（縦横比 ${(d.canvasHeight / d.width).toFixed(2)}）。本の 1 ページに収まりにくい。${ways.join('、')}を検討する（${ASPECT_TALL} 倍までは出さない）`}];
 }
 
+/** ADR 0111: {ref:<slide id>} is replaced only in the text of a deck's JSON; written in a figure, it is drawn as written. */
+export function refInFigureFindings(d: Pick<DiagramData, 'bands'>): Finding[] {
+  const m = /\{ref:[^{}]*\}?/.exec(sourceText(d.bands));
+  return m ? [{rule: 'ref-in-figure', severity: 'warn', message: `「${m[0]}」は置き換わらない（デッキの JSON の中だけ）`}] : [];
+}
+
 export function missingTitleFindings(d: Pick<DiagramData, 'medium'>, title: string): Finding[] {
   return d.medium === 'doc' && !title
     ? [{rule: 'a11y-no-title', severity: 'warn', message: 'SVG の題名にできるテキストがない。diagram({title}) を指定する'}]
@@ -56,6 +62,7 @@ export function documentFindings(diagram: LaidOutDiagram, stage?: number): Findi
     ...aspectTallFindings(diagram, () => walkDefinedBands(diagram.bands)),
     ...documentWidthFindings(diagram),
     ...textBudgetFindings(diagram),
+    ...refInFigureFindings(diagram),
     ...missingTitleFindings(diagram, definedDiagramTitle(diagram, stage)),
   ];
 }

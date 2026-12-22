@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="512" viewBox="0 0 940 512" role="img" aria-labelledby="svg-title svg-desc">
   <title id="svg-title">差し戻しのある手順</title>
   <desc id="svg-desc">要素: 調べる、直す、確かめる、出す、振り返る</desc>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/steps-loop-back.ts","sourceSha256":"465fa7c163925e2da7cb855f2ba18a01ae2c122e7c5eda6ed71fad775e9dc22e"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/steps-loop-back.ts","sourceSha256":"465fa7c163925e2da7cb855f2ba18a01ae2c122e7c5eda6ed71fad775e9dc22e","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <defs>
     <marker id="dsl-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#22201b"/>
@@ -18,35 +18,35 @@
   <rect x="20" y="56" width="164" height="52" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="80" y="87" font-size="15" font-weight="700" fill="#22201b">調べる</text>
   <g role="img" aria-label="手順 1" data-badge="">
-  <circle cx="56" cy="80" r="15" fill="#1d5fa8"/>
+  <circle cx="56" cy="81" r="15" fill="#1d5fa8"/>
   <text x="56" y="87" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">1</text>
   </g>
 
   <rect x="204" y="56" width="164" height="52" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="264" y="87" font-size="15" font-weight="700" fill="#22201b">直す</text>
   <g role="img" aria-label="手順 2" data-badge="">
-  <circle cx="240" cy="80" r="15" fill="#1d5fa8"/>
+  <circle cx="240" cy="81" r="15" fill="#1d5fa8"/>
   <text x="240" y="87" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">2</text>
   </g>
 
   <rect x="388" y="56" width="164" height="52" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="448" y="87" font-size="15" font-weight="700" fill="#22201b">確かめる</text>
   <g role="img" aria-label="手順 3" data-badge="">
-  <circle cx="424" cy="80" r="15" fill="#1d5fa8"/>
+  <circle cx="424" cy="81" r="15" fill="#1d5fa8"/>
   <text x="424" y="87" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">3</text>
   </g>
 
   <rect x="572" y="56" width="164" height="52" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="632" y="87" font-size="15" font-weight="700" fill="#22201b">出す</text>
   <g role="img" aria-label="手順 4" data-badge="">
-  <circle cx="608" cy="80" r="15" fill="#1d5fa8"/>
+  <circle cx="608" cy="81" r="15" fill="#1d5fa8"/>
   <text x="608" y="87" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">4</text>
   </g>
 
   <rect x="756" y="56" width="164" height="52" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="816" y="87" font-size="15" font-weight="700" fill="#22201b">振り返る</text>
   <g role="img" aria-label="手順 5" data-badge="">
-  <circle cx="792" cy="80" r="15" fill="#1d5fa8"/>
+  <circle cx="792" cy="81" r="15" fill="#1d5fa8"/>
   <text x="792" y="87" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">5</text>
   </g>
 

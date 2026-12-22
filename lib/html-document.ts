@@ -33,7 +33,7 @@ const CSS = (id: string, transparent = false) => `
 
 export function htmlDocument(d: LaidOutDiagram, tones: ToneEnv, body: string, id?: string): string {
   const {width, canvasHeight} = d;
-  const cssId = id ?? `sd-${sha1Hex(JSON.stringify([width, canvasHeight, d.transparent ?? false, d.appearance ?? null, body])).slice(0, 8)}`;
+  const cssId = id ?? `sd-${sha1Hex(JSON.stringify([width, canvasHeight, d.transparent ?? false, d.appearance ?? null, body, ...(tones.palette ? [tones.palette] : [])])).slice(0, 8)}`;
   return recolor(tones, `<style>${CSS(cssId, d.transparent)}
 </style>
 <div id="${cssId}" class="sd" style="width:${px(width)};height:${px(canvasHeight)}">${body}</div>

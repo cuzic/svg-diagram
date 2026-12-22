@@ -1,12 +1,15 @@
 // Where everything goes on a 16:9 deck slide (ADR 0055, ADR 0056 D2): the heading and lead from the top, the source and callouts from the
 // bottom, the figure scaled into what is left; a cover centred (ADR 0066). One calculation for the PowerPoint writer (lib/pptx/deck.ts) and the slide SVG
 // (lib/present/slide-svg.ts), so a slide shown by `serve` and the same slide in the .pptx sit the same. Pure: the widths come in as a function.
-import {wrapBalanced, wrapText} from './wrap.ts';
+import {longestUnitWidth, wrapBalanced, wrapText} from './wrap.ts';
+import {splitAtoms} from './atoms.ts';
 
 /** The slide, in px at 96 dpi: 13.333 × 7.5 in, PowerPoint's 16:9. */
 export const SLIDE_W = 1280, SLIDE_H = 720;
 export const MARGIN_X = 56;
 const TOP = 32, BOTTOM = 28, GAP = 16, FIG_PAD = 6;
+/** A slide's content area (ADR 0122 D4): inside the side margins, between the breadcrumb's band and the page number's; the same on every slide. */
+export const CONTENT = {x: MARGIN_X, y: TOP, w: SLIDE_W - 2 * MARGIN_X, h: SLIDE_H - TOP - BOTTOM} as const;
 /** A figure is never drawn larger than this many times its own size: past it the text looks shouted. */
 export const MAX_FIGURE_SCALE = 1.25;
 /** How a figure takes the room the slide leaves (ADR 0060): 'fill' (default) lays it out at the width that draws it largest, up to FILL_FIGURE_SCALE;
@@ -30,6 +33,8 @@ export const SOURCE_MAX_LINES = 12;
 export const STYLE = {
   title: {size: 37, bold: true, color: '1F2328'},
   lead: {size: 19, bold: false, color: '5B6370'},
+  /** A question slide's answer (ADR 0099): in place of the lead, larger, bold and in the accent colour. */
+  answer: {size: 24, bold: true, color: '1F5FA8'},
   callout: {size: 16, bold: false, color: '3A4A5A', strong: '1A2A3A', fill: 'EEF4FB', bar: '1F5FA8', padX: 16, padY: 8},
   source: {size: 13, bold: false, color: '6B7280'},
 } as const;
@@ -37,15 +42,21 @@ export const STYLE = {
 /** The width of `text` in px at `size` px, bold or not, in the font the slide is measured with. */
 export type TextWidth = (text: string, size: number, bold: boolean) => number;
 export interface DeckCalloutIn {label?: string; text: string}
-export interface DeckTextIn {title?: string; lead?: string; callouts?: readonly DeckCalloutIn[]; source?: string; /** ADR 0066: a cover, with its own fields. */ layout?: 'cover'; event?: string; date?: string; presenter?: string}
+/** Where a cell sits in a slide's areas (ADR 0096 D1): its first column and row, and how many it spans. */
+export interface CellPlace {col: number; row: number; cs: number; rs: number}
+/** A slide's areas: the column shares, and each row's share or 'auto' (as tall as the text of the cells in that row alone). */
+export interface GridIn {cols: readonly number[]; rows: readonly (number | 'auto')[]}
+export interface DeckTextIn {title?: string; lead?: string; callouts?: readonly DeckCalloutIn[]; source?: string; /** ADR 0096 D1: the columns are the cells of these areas. */ grid?: GridIn; /** ADR 0066: a cover, with its own fields. */ layout?: 'cover'; event?: string; date?: string; presenter?: string; /** ADR 0097: the breadcrumb and progress bar (lib/deck-sections.ts). */ trail?: TrailIn; /** ADR 0099: a question slide's answer, under its heading. */ answer?: string; /** ADR 0111 D6: the page number it shows at its bottom right (lib/deck-refs.ts). */ page?: string}
+/** What a slide shows of where it is in the deck (ADR 0097): the sections' names, outermost first, and its place in its outermost section. */
+export interface TrailIn {crumb: readonly string[]; progress?: {at: number; of: number}}
 /** A column to place (ADR 0058): a figure (its laid-out size) or text, under an optional caption; `width` its share of the row. */
-export interface ColumnIn {caption?: string; figure?: {w: number; h: number}; text?: string; width?: number}
+export interface ColumnIn {caption?: string; figure?: {w: number; h: number}; text?: string; width?: number; /** ADR 0096 D1: a cell of the slide's areas. */ cell?: CellPlace}
 /** Where a column's parts go: its caption, and its figure or its text (one block per paragraph); `noRoom` when its content does not fit. */
 export interface ColumnPlace {x: number; width: number; caption: TextBlock | null; figure: FigurePlace | null; text: TextBlock[]; noRoom: boolean; /** The room for the column's content (under the captions). */ box: {w: number; h: number}}
 
 export interface Run {text: string; bold: boolean; color: string}
 /** A text box: lines of runs, each line `pitch` px below the last, inside an inset; `align` 'center' puts each line in the middle of the box (ADR 0066). */
-export interface TextBlock {kind: 'text'; name: string; x: number; y: number; width: number; size: number; pitch: number; lines: Run[][]; inset: {x: number; y: number}; align?: 'center'; /** 'none': the lines are already broken (a cover, the source): the box does not wrap them again. */ wrap?: 'none'}
+export interface TextBlock {kind: 'text'; name: string; x: number; y: number; width: number; size: number; pitch: number; lines: Run[][]; inset: {x: number; y: number}; align?: 'center' | 'right'; /** 'none': the lines are already broken (a cover, the source): the box does not wrap them again. */ wrap?: 'none'; /** ADR 0111 D6: the text is the slide's number (a slide-number field in the .pptx). */ field?: 'slidenum'}
 export interface RectBlock {kind: 'rect'; name: string; x: number; y: number; w: number; h: number; fill: string}
 export type Block = TextBlock | RectBlock;
 export interface FigurePlace {x: number; y: number; w: number; h: number; k: number}
@@ -67,6 +78,8 @@ export interface DeckLayout {
   sourceError: string | null;
   /** How many lines the source wraps to (0 without one). */
   sourceLines: number;
+  /** ADR 0096 D1: set when the text of a slide's 'auto' rows leaves its other rows too little height, or (every row 'auto') runs past the room: the error to report at `slides[i].rows` (the slide is then `noRoom`). */
+  gridError?: string;
 }
 
 /** Between two columns, px. */
@@ -81,7 +94,17 @@ function wrapped(text: string, size: number, width: number, w: TextWidth, bold: 
 
 /** A title wrapped to `width` px with its lines alike in length (no stub on the last line); `\n` forces a break. */
 function wrappedTitle(text: string, size: number, width: number, w: TextWidth, bold: boolean): string[] {
-  return wrapBalanced(text, {maxWidth: width, atomWidth: a => w(a, size, bold), mode: 'phrase'});
+  const atomWidth = (a: string) => w(a, size, bold), parts = text.split('\n');
+  if (parts.length > 1 && parts.at(-1) === '') parts.pop(); // a trailing \n adds no empty last line (as wrapBalanced)
+  const widest = (ls: string[]) => Math.max(0, ...ls.map(l => splitAtoms(l).reduce((n, a) => n + atomWidth(a), 0)));
+  // each paragraph between bunsetsu (not 咲き終わってい／る), unless a bunsetsu is wider than a line, or that takes more lines or a
+  // line over two characters longer than breaking as before (a long kana bunsetsu: uneven lines, and a cover's title smaller)
+  return parts.flatMap(p => {
+    const phrase = wrapBalanced(p, {maxWidth: width, atomWidth, mode: 'phrase'});
+    if (longestUnitWidth(splitAtoms(p), atomWidth, 'bunsetsu') > width) return phrase;
+    const bunsetsu = wrapBalanced(p, {maxWidth: width, atomWidth, mode: 'bunsetsu'});
+    return bunsetsu.length <= phrase.length && widest(bunsetsu) <= widest(phrase) + 2 * size ? bunsetsu : phrase;
+  });
 }
 
 /** A callout's text split into lines, each line's runs: the label's characters plain, the rest bold. */
@@ -107,7 +130,9 @@ const textBlock = (name: string, x: number, y: number, width: number, size: numb
  * the room the figure would have, side by side; `scale` 'same' puts every column figure at one scale.
  */
 export function planDeckLayout(s: DeckTextIn, figure: {w: number; h: number} | undefined, w: TextWidth, columns?: readonly ColumnIn[], scale: 'each' | 'same' = 'each', fit: FigureFit = 'width'): DeckLayout {
-  const l = planDeckLayoutInner(s, figure, w, columns, scale, fit);
+  const l0 = planDeckLayoutInner(s, figure, w, columns, scale, fit);
+  const l1 = s.trail && s.layout !== 'cover' ? {...l0, top: [...l0.top, ...trailBlocks(s.trail, w)]} : l0;
+  const l = s.page && s.layout !== 'cover' ? {...l1, top: [...l1.top, pageBlock(s.page)]} : l1;
   const lines = (l.bottom.flat().find(b => b.kind === 'text' && b.name === 'source') as TextBlock | undefined)?.lines.length ?? 0;
   if (lines <= SOURCE_MAX_LINES) return {...l, sourceLines: lines};
   return {...l, sourceLines: lines, noRoom: true, sourceError: sourceMessage((s.source ?? '').length, lines)};
@@ -126,6 +151,11 @@ function planDeckLayoutInner(s: DeckTextIn, figure: {w: number; h: number} | und
     const st = STYLE.title, lines = wrappedTitle(s.title, st.size, width, w, st.bold);
     top.push(textBlock('title', MARGIN_X, y, width, st.size, lines.map(t => [{text: t, bold: st.bold, color: st.color}])));
     y += lines.length * Math.round(st.size * LINE) + 6;
+  }
+  if (s.answer) {
+    const st = STYLE.answer, lines = wrappedTitle(s.answer, st.size, width, w, st.bold);
+    top.push(textBlock('answer', MARGIN_X, y, width, st.size, lines.map(t => [{text: t, bold: st.bold, color: st.color}])));
+    y += lines.length * Math.round(st.size * LINE) + 4;
   }
   if (s.lead) {
     const st = STYLE.lead, lines = wrapped(s.lead, st.size, width, w, st.bold);
@@ -146,12 +176,13 @@ function planDeckLayoutInner(s: DeckTextIn, figure: {w: number; h: number} | und
   }
   let place: FigurePlace | null = null, noRoom = false;
   if (columns?.length) {
-    const roomTop = y + (s.title || s.lead ? GAP : 0) + FIG_PAD, roomH = low - (bottom.length ? GAP - 10 : 0) - roomTop - FIG_PAD;
+    const roomTop = y + (s.title || s.lead || s.answer ? GAP : 0) + FIG_PAD, roomH = low - (bottom.length ? GAP - 10 : 0) - roomTop - FIG_PAD;
+    if (s.grid) { const cells = planCells(columns, s.grid, roomTop, roomH, w, scale, maxScale(fit)); return {top, bottom, sourceError: null, sourceLines: 0, figure: null, noRoom: roomH < 48 || cells.short !== null, columns: cells.places, room: {w: width, h: roomH}, ...(roomH >= 48 && cells.short ? {gridError: cells.short} : {})}; }
     return {top, bottom, sourceError: null, sourceLines: 0, figure: null, noRoom: roomH < 48, columns: planColumns(columns, roomTop, roomH, w, scale, maxScale(fit)), room: {w: width, h: roomH}};
   }
   if (figure) {
     // FIG_PAD on each side: a figure's ink may reach a few px past its laid-out size (a shadow, a label's overhang)
-    const roomTop = y + (s.title || s.lead ? GAP : 0) + FIG_PAD, roomH = low - (bottom.length ? GAP - 10 : 0) - roomTop - FIG_PAD;
+    const roomTop = y + (s.title || s.lead || s.answer ? GAP : 0) + FIG_PAD, roomH = low - (bottom.length ? GAP - 10 : 0) - roomTop - FIG_PAD;
     const k = Math.min(width / figure.w, roomH / figure.h, maxScale(fit));
     if (!(k > 0) || roomH < 48) noRoom = true;
     else {
@@ -159,9 +190,41 @@ function planDeckLayoutInner(s: DeckTextIn, figure: {w: number; h: number} | und
       place = {x: MARGIN_X + (width - fw) / 2, y: roomTop + (roomH - fh) / 2, w: fw, h: fh, k};
     }
   } else if (y > low + 10) noRoom = true;
-  const roomTop = y + (s.title || s.lead ? GAP : 0) + FIG_PAD, roomH = low - (bottom.length ? GAP - 10 : 0) - roomTop - FIG_PAD;
+  const roomTop = y + (s.title || s.lead || s.answer ? GAP : 0) + FIG_PAD, roomH = low - (bottom.length ? GAP - 10 : 0) - roomTop - FIG_PAD;
   return {top, bottom, sourceError: null, sourceLines: 0, figure: place, noRoom, columns: [], room: {w: width, h: roomH}};
 }
+
+/** The breadcrumb (ADR 0097 D5): small, muted, right-aligned, in the top margin above the heading, so the rest of the slide does not move. */
+export const CRUMB = {size: 13, bold: false, color: '6B7280', y: 8, separator: ' › ', elided: '…'} as const;
+/** The progress bar (ADR 0097 D6): along the top edge, the track and the part done. */
+export const PROGRESS = {h: 4, track: 'E5E7EB', fill: '1F5FA8'} as const;
+
+/** The breadcrumb's text: the names joined, the outer ones left out (an "…" first) until it fits the slide's width. */
+export function crumbText(crumb: readonly string[], w: TextWidth, width = SLIDE_W - 2 * MARGIN_X, size: number = CRUMB.size): string {
+  const fits = (t: string) => w(t, size, CRUMB.bold) <= width;
+  for (let k = 0; k < crumb.length; k++) {
+    const t = (k ? [CRUMB.elided, ...crumb.slice(k)] : crumb).join(CRUMB.separator);
+    if (fits(t) || k === crumb.length - 1) return t;
+  }
+  return '';
+}
+
+function trailBlocks(trail: TrailIn, w: TextWidth): Block[] {
+  const out: Block[] = [];
+  const p = trail.progress;
+  if (p && p.of > 0) {
+    out.push({kind: 'rect', name: 'progress track', x: 0, y: 0, w: SLIDE_W, h: PROGRESS.h, fill: PROGRESS.track});
+    out.push({kind: 'rect', name: 'progress', x: 0, y: 0, w: Math.round(SLIDE_W * Math.min(1, p.at / p.of) * 100) / 100, h: PROGRESS.h, fill: PROGRESS.fill});
+  }
+  const t = crumbText(trail.crumb, w);
+  if (t) out.push({...textBlock('breadcrumb', MARGIN_X, CRUMB.y, SLIDE_W - 2 * MARGIN_X, CRUMB.size, [[{text: t, bold: CRUMB.bold, color: CRUMB.color}]]), align: 'right', wrap: 'none'});
+  return out;
+}
+
+/** The page number (ADR 0111 D6): in the bottom margin, under the source, right-aligned as the breadcrumb is in the top one. */
+export const PAGE_NUMBER = {size: 13, bold: false, color: '6B7280', y: SLIDE_H - 20} as const;
+const pageBlock = (page: string): TextBlock =>
+  ({...textBlock('page number', MARGIN_X, PAGE_NUMBER.y, SLIDE_W - 2 * MARGIN_X, PAGE_NUMBER.size, [[{text: page, bold: PAGE_NUMBER.bold, color: PAGE_NUMBER.color}]]), align: 'right', wrap: 'none', field: 'slidenum'});
 
 /** The source line at the bottom, pushed to `bottom`; the y above it that the rest of the slide may reach. */
 function sourceBlock(s: DeckTextIn, w: TextWidth, bottom: Block[][]): number {
@@ -228,8 +291,20 @@ function planCover(s: DeckTextIn, w: TextWidth): DeckLayout {
   return {top, bottom, sourceError: null, sourceLines: 0, figure: null, noRoom: h > room || tooWide, columns: [], room: {w: SLIDE_W - 2 * MARGIN_X, h: Math.max(0, room - h)}};
 }
 
-/** Each column's width in px: the row (the slide less its margins and the gaps) shared by the columns' `width`. */
-export function columnWidths(columns: readonly {width?: number}[]): number[] {
+/** Track sizes: `room` less the gaps between `shares.length` tracks, shared by `shares`. */
+const shareOut = (shares: readonly number[], room: number): number[] => {
+  const total = shares.reduce((a, b) => a + b, 0), inner = room - COLUMN_GAP * (shares.length - 1);
+  return shares.map(v => inner * v / total);
+};
+/** Where a span of tracks starts and how long it is, given the tracks' sizes. */
+const span = (sizes: readonly number[], first: number, count: number): {at: number; size: number} => ({
+  at: sizes.slice(0, first).reduce((a, b) => a + b + COLUMN_GAP, 0),
+  size: sizes.slice(first, first + count).reduce((a, b) => a + b, 0) + COLUMN_GAP * (count - 1),
+});
+
+/** Each column's width in px: the row (the slide less its margins and the gaps) shared by the columns' `width`; with `grid` (ADR 0096 D1), each cell's width. */
+export function columnWidths(columns: readonly {width?: number; cell?: CellPlace}[], grid?: GridIn): number[] {
+  if (grid) { const cols = shareOut(grid.cols, SLIDE_W - 2 * MARGIN_X); return columns.map(c => c.cell ? span(cols, c.cell.col, c.cell.cs).size : 0); }
   const shares = columns.map(c => c.width ?? 1), total = shares.reduce((a, b) => a + b, 0);
   const inner = SLIDE_W - 2 * MARGIN_X - COLUMN_GAP * (columns.length - 1);
   return shares.map(share => inner * share / total);
@@ -262,20 +337,71 @@ function planColumns(columns: readonly ColumnIn[], top: number, height: number, 
       const fw = k.c.figure.w * kk, fh = k.c.figure.h * kk;
       return {x: k.x, width: k.width, caption: k.caption, figure: {x: k.x + (k.width - fw) / 2, y: contentTop, w: fw, h: fh, k: kk}, text: [], noRoom: false, box: {w: k.width, h: contentH}};
     }
-    // text: a paragraph a line of the input; a bullet's following lines hang under its text, not under the bullet
-    const st = STYLE.lead, pitch = Math.round(st.size * LINE), blocks: TextBlock[] = [];
-    let yy = contentTop;
-    for (const para of (k.c.text ?? '').split(/\r\n|\r|\n/)) {
-      if (!para.trim()) { yy += Math.round(pitch / 2); continue; }
-      const bullet = BULLET.exec(para), body = bullet ? para.slice(bullet[0].length).trimStart() : para;
-      const indent = bullet ? w('・', st.size, false) : 0;
-      const lines = wrapped(body, st.size, k.width - indent, w, false);
-      if (bullet) blocks.push(textBlock('column bullet', k.x, yy, indent, st.size, [[{text: '・', bold: false, color: '1F2328'}]]));
-      blocks.push(textBlock('column text', k.x + indent, yy, k.width - indent, st.size, lines.map(t => [{text: t, bold: false, color: '1F2328'}])));
-      yy += lines.length * pitch + 4;
-    }
-    return {x: k.x, width: k.width, caption: k.caption, figure: null, text: blocks, noRoom: yy - 4 > contentTop + contentH, box: {w: k.width, h: contentH}};
+    const {blocks, bottom} = columnText(k.c.text ?? '', k.x, contentTop, k.width, w);
+    return {x: k.x, width: k.width, caption: k.caption, figure: null, text: blocks, noRoom: bottom > contentTop + contentH, box: {w: k.width, h: contentH}};
   });
+}
+
+/** A column's (or cell's) text from `top`: a paragraph a line of the input; a bullet's following lines hang under its text, not under the bullet. `bottom`: where the last line ends. */
+function columnText(text: string, x: number, top: number, width: number, w: TextWidth): {blocks: TextBlock[]; bottom: number} {
+  const st = STYLE.lead, pitch = Math.round(st.size * LINE), blocks: TextBlock[] = [];
+  let yy = top;
+  for (const para of text.split(/\r\n|\r|\n/)) {
+    if (!para.trim()) { yy += Math.round(pitch / 2); continue; }
+    const bullet = BULLET.exec(para), body = bullet ? para.slice(bullet[0].length).trimStart() : para;
+    const indent = bullet ? w('・', st.size, false) : 0;
+    const lines = wrapped(body, st.size, width - indent, w, false);
+    if (bullet) blocks.push(textBlock('column bullet', x, yy, indent, st.size, [[{text: '・', bold: false, color: '1F2328'}]]));
+    blocks.push(textBlock('column text', x + indent, yy, width - indent, st.size, lines.map(t => [{text: t, bold: false, color: '1F2328'}])));
+    yy += lines.length * pitch + 4;
+  }
+  return {blocks, bottom: yy - 4};
+}
+
+/** A caption over a cell or column `width` wide at (x, top), and the height it takes (with the space under it). */
+function captionBlock(caption: string | undefined, x: number, top: number, width: number, w: TextWidth): {block: TextBlock | null; h: number} {
+  const lines = caption ? wrapped(caption, CAPTION.size, width, w, CAPTION.bold) : [];
+  if (!lines.length) return {block: null, h: 0};
+  const block = textBlock('column caption', x, top, width, CAPTION.size, lines.map(t => [{text: t, bold: true, color: CAPTION.color}]));
+  return {block, h: lines.length * block.pitch + 6};
+}
+
+/**
+ * The cells of a slide's areas (ADR 0096 D1) in the room (top, height) the slide's text leaves: the column tracks share the width, an 'auto'
+ * row is as tall as the tallest text (with its caption) of the cells in that row alone, and the other rows share what is left. Each cell is a
+ * column of its own rectangle: its caption at its top, its figure fitted under it (at the top, centred across), or its text. `short`: what is
+ * wrong when the 'auto' rows leave the other rows under 48px, or (every row 'auto') their text runs past the room; null when it fits.
+ */
+function planCells(columns: readonly ColumnIn[], grid: GridIn, top: number, height: number, w: TextWidth, scale: 'each' | 'same', cap: number): {places: ColumnPlace[]; short: string | null} {
+  const colW = shareOut(grid.cols, SLIDE_W - 2 * MARGIN_X);
+  const widthOf = (c: ColumnIn) => c.cell ? span(colW, c.cell.col, c.cell.cs).size : 0;
+  const textH = (c: ColumnIn) => captionBlock(c.caption, 0, 0, widthOf(c), w).h + Math.max(0, columnText(c.text ?? '', 0, 0, widthOf(c), w).bottom);
+  const autoH = grid.rows.map((r, row) => r !== 'auto' ? 0 : Math.max(0, ...columns.filter(c => c.text !== undefined && c.cell?.row === row && c.cell.rs === 1).map(textH)));
+  const shares = grid.rows.map(r => r === 'auto' ? 0 : r), total = shares.reduce((a, b) => a + b, 0);
+  const left = height - COLUMN_GAP * (grid.rows.length - 1) - autoH.reduce((a, b) => a + b, 0);
+  const rowH = grid.rows.map((r, row) => r === 'auto' ? autoH[row] ?? 0 : total > 0 ? Math.max(0, left) * r / total : 0);
+  const autoTotal = Math.round(autoH.reduce((a, b) => a + b, 0));
+  const short = total > 0
+    ? left < 48 ? `the text of the "auto" rows takes ${autoTotal}px, which leaves the other rows ${Math.max(0, Math.round(left))}px (under 48px): shorten that text, give those rows a share (a number), or split the slide` : null
+    : left < -0.5 ? `the text of the cells needs ${Math.ceil(-left)}px more height than the heading, lead, callouts and source leave: shorten it, or split the slide` : null;
+  const cells = columns.map(c => {
+    const p = c.cell ?? {col: 0, row: 0, cs: 1, rs: 1}, x = MARGIN_X + span(colW, p.col, p.cs).at, y = top + span(rowH, p.row, p.rs).at;
+    const width = span(colW, p.col, p.cs).size, h = span(rowH, p.row, p.rs).size, cap0 = captionBlock(c.caption, x, y, width, w);
+    return {c, x, y, width, h, caption: cap0.block, contentTop: y + cap0.h, contentH: h - cap0.h};
+  });
+  const fits = cells.map(k => k.c.figure ? Math.min(k.width / k.c.figure.w, k.contentH / k.c.figure.h, cap) : 0);
+  const common = Math.min(...fits.filter((_, j) => cells[j]?.c.figure));
+  const places = cells.map((k, j): ColumnPlace => {
+    if (k.c.figure) {
+      const kk = scale === 'same' ? common : fits[j] ?? 0;
+      if (!(kk > 0) || k.contentH < 48) return {x: k.x, width: k.width, caption: k.caption, figure: null, text: [], noRoom: true, box: {w: k.width, h: Math.max(0, k.contentH)}};
+      const fw = k.c.figure.w * kk, fh = k.c.figure.h * kk;
+      return {x: k.x, width: k.width, caption: k.caption, figure: {x: k.x + (k.width - fw) / 2, y: k.contentTop, w: fw, h: fh, k: kk}, text: [], noRoom: false, box: {w: k.width, h: k.contentH}};
+    }
+    const {blocks, bottom} = columnText(k.c.text ?? '', k.x, k.contentTop, k.width, w);
+    return {x: k.x, width: k.width, caption: k.caption, figure: null, text: blocks, noRoom: bottom > k.contentTop + k.contentH + 0.5, box: {w: k.width, h: Math.max(0, k.contentH)}};
+  });
+  return {places, short};
 }
 
 /** Every text of the slide that is measured, at its size and weight: for a shell that measures in a batch first. */
@@ -295,9 +421,13 @@ export function deckTexts(s: DeckTextIn & {columns?: readonly {caption?: string;
       ...(c.text ? [{text: c.text.replace(/\r\n|\r|\n/g, ' '), size: STYLE.lead.size, bold: false}, {text: '・', size: STYLE.lead.size, bold: false}] : []),
     ]),
     ...(s.title ? [{text: s.title, size: STYLE.title.size, bold: STYLE.title.bold}] : []),
+    ...(s.answer ? [{text: s.answer, size: STYLE.answer.size, bold: STYLE.answer.bold}] : []),
     ...(s.lead ? [{text: s.lead, size: STYLE.lead.size, bold: false}] : []),
     ...(s.source ? [{text: s.source, size: STYLE.source.size, bold: false}] : []),
     ...(s.callouts ?? []).map(c => ({text: (c.label ?? '') + c.text, size: STYLE.callout.size, bold: true})),
+    // the breadcrumb, whole and with its outer names left out (crumbText), every variant measured (ADR 0097 D5)
+    ...(s.trail?.crumb ?? []).map((_, k, crumb) => ({text: (k ? [CRUMB.elided, ...crumb.slice(k)] : crumb).join(CRUMB.separator), size: CRUMB.size, bold: CRUMB.bold})),
+    ...(s.page ? [{text: s.page, size: PAGE_NUMBER.size, bold: PAGE_NUMBER.bold}] : []),
   ];
 }
 
@@ -335,17 +465,33 @@ function smallFigureAdvice(parts: readonly string[], column: boolean): string {
  * A warning for a slide whose figure's smallest text is under MIN_TEXT_PT, or (ADR 0085 D1) under MIN_FIGURE_TEXT_PX on the slide, or null.
  * `parts`: the part types of the figure, to say what helps.
  */
-export function smallTextWarning(p: {scale: number | null; minTextPt: number | null; sourceLines?: number; parts?: readonly string[]; /** The figure is in a column of its slide. */ column?: boolean}): string | null {
+export function smallTextWarning(p: {scale: number | null; minTextPt: number | null; sourceLines?: number; parts?: readonly string[]; /** The figure is in a column of its slide. */ column?: boolean; /** The slide's columnScale is 'same': the column with the least room sets every figure's scale. */ same?: boolean; /** ADR 0102: the smallest text itself, to say where it is. */ minText?: string}): string | null {
   if (p.minTextPt === null || p.scale === null) return null;
   const how = p.scale < 1 ? `scaled to ${Math.round(p.scale * 100)}% to fit the slide, its` : 'its';
+  const where = p.minText ? `, in 「${clipText(p.minText, 30)}」` : '';
+  // with columnScale 'same' this figure's room may not be what sets its scale: say so, or the fix points at the wrong column
+  const same = p.same ? ' (columnScale "same": every column\'s figure is drawn at the scale of the one with the least room, so make that one smaller or give it more room, or use columnScale "each")' : '';
   if (p.minTextPt < MIN_TEXT_PT) {
     const fix = (p.sourceLines ?? 0) > 4 ? 'split the figure, move text off the slide, or move part of the source to the notes' : 'split the figure, or move text off the slide';
-    return `${how} smallest text is ${p.minTextPt.toFixed(1)}pt (under ${MIN_TEXT_PT}pt): ${fix}`;
+    return `${how} smallest text is ${p.minTextPt.toFixed(1)}pt (under ${MIN_TEXT_PT}pt)${where}; ${howMuch(p.minTextPt, MIN_TEXT_PT, 'pt')}${same}: ${fix}`;
   }
   const px = p.minTextPt * 96 / 72;
   if (px >= MIN_FIGURE_TEXT_PX - 0.02) return null;
   const scaled = p.scale < 1 ? `, scaled to ${Math.round(p.scale * 100)}% to fit the slide` : '';
-  return `figure text is ~${px.toFixed(1)}px on the slide (under ${MIN_FIGURE_TEXT_PX}px, the figure's text size at scale 1)${scaled}: ${smallFigureAdvice(p.parts ?? [], p.column === true)}`;
+  return `figure text is ~${px.toFixed(1)}px on the slide (under ${MIN_FIGURE_TEXT_PX}px, the figure's text size at scale 1)${scaled}${where}; ${howMuch(px, MIN_FIGURE_TEXT_PX, 'px')}${same}: ${smallFigureAdvice(p.parts ?? [], p.column === true)}`;
+}
+
+const clipText = (t: string, n: number): string => [...t].length <= n ? t : `${[...t].slice(0, n - 1).join('')}…`;
+
+/**
+ * How much the figure would have to change for its smallest text to reach `goal` (ADR 0102): the text grows with the figure's scale, and the
+ * scale with the room over the figure's laid-out size, so the figure has to be drawn goal / now times larger: its laid-out width or height
+ * (the one that limits it) that much smaller, or its room that much larger.
+ */
+export function howMuch(now: number, goal: number, unit: 'pt' | 'px'): string {
+  // 1e-9 off: (1 - 8.1 / 9) * 100 is 10.000000000000009 in floating point, which is 10 %, not 11 %
+  const larger = Math.ceil((goal / now - 1) * 100 - 1e-9), smaller = Math.ceil((1 - now / goal) * 100 - 1e-9);
+  return `to reach ${goal}${unit} it has to be drawn ${larger}% larger (the figure about ${smaller}% narrower or shorter, whichever limits it, or ${larger}% more room for it)`;
 }
 
 /** The layout widths 'fill' tries (ADR 0060): the document's 940 and narrower, each about 12 % less, down to the spec's 320. */
@@ -375,53 +521,85 @@ export type Drawn<T> = {ok: true; w: number; h: number; value: T; flags: readonl
 export const ruleIds = (findings: readonly string[]): string[] => [...new Set(findings.map(f => /\[([a-z0-9-]+)\]/.exec(f)?.[1] ?? f))];
 export interface FillResult<T> {ok: true; value: T; /** The layout width chosen (past 940 only for a wide room), or null for the figure as it is (940). */ width: number | null; k: number; tried: number; /** Why the first narrower width that failed failed. */ narrower: {width: number; why: string} | null}
 
+type DrawnOk<T> = Extract<Drawn<T>, {ok: true}>;
+
+/**
+ * The wider side of 'fill' (B6, ADR 0106 D2): the widths of `wideWidths` past `from` (the figure as it is, when it was drawn), then, when
+ * one of them is held back by its height and a wider one by its width, the widths between bisected (at most 4 more, until they are
+ * within 1 %), since the figure is largest where it fills both. A width that cannot be laid out, or that raises a check the figure as
+ * it is (else the first width drawn) does not, is passed over and the search goes on: a figure's height is a step function of its
+ * width, and a check can come at one width only. The width found that draws the figure largest.
+ */
+async function wideSearch<T>(box: {w: number; h: number}, cap: number, from: DrawnOk<T> | null, draw: (width: number) => Promise<Drawn<T>>, tried: () => void, baseline?: readonly string[]): Promise<{width: number; d: DrawnOk<T>; k: number} | null> {
+  const scale = (d: {w: number; h: number}) => Math.min(box.w / d.w, box.h / d.h, cap);
+  const heightBound = (d: {w: number; h: number}) => box.h / d.h <= box.w / d.w;
+  let base: readonly string[] | null = baseline ?? from?.flags ?? null, found: {width: number; d: DrawnOk<T>; k: number} | null = null;
+  // the bracket is of wide widths only (D2): the widths between 940 and the first wide one are not tried
+  let lo: number | null = null, hi: number | null = null;
+  const at = async (width: number): Promise<DrawnOk<T> | null> => {
+    const d = await draw(width);
+    tried();
+    if (!d.ok) return null;
+    if (base === null) base = d.flags;
+    else if (d.flags.some(f => !base?.includes(f))) return null;
+    const k = scale(d);
+    // the largest here; whether it is worth taking (1 % larger than the figure as it is) is for the caller to say
+    if (!found || k > found.k) found = {width, d, k};
+    return d;
+  };
+  for (const width of wideWidths(box.w)) {
+    if (from && width <= from.w) continue;
+    const d = await at(width);
+    if (!d) continue;
+    if (scale(d) >= cap) return found;
+    if (heightBound(d)) lo = width;
+    else { hi = width; break; }
+  }
+  for (let n = 0; lo !== null && hi !== null && n < 4 && (hi - lo) / lo >= 0.01; n++) {
+    const mid = Math.round((lo + hi) / 2);
+    if (mid <= lo || mid >= hi) break;
+    const d = await at(mid);
+    if (d && scale(d) >= cap) break;
+    // a width passed over says nothing of which side the best is on: go on from the wider side of it
+    if (!d || heightBound(d)) lo = mid; else hi = mid;
+  }
+  return found;
+}
+
 /**
  * The layout width that draws a figure largest in `box` (ADR 0060): the figure as it is first, then narrower widths while it is the width
- * that holds it back (a narrower figure is taller, so once the height holds it back, narrower only makes it smaller). A width that cannot be
- * laid out ends the search, and so does one that raises a check the figure as it is does not (a narrower box breaking a word in the middle,
- * text crowding: a larger figure that reads worse is not wanted). The scale is min(box width / figure width, box height / figure height, cap);
- * a narrower width is taken only when it draws the figure at least 1 % larger.
+ * that holds it back (a narrower figure is taller, so once the height holds it back, narrower only makes it smaller), or wider ones while
+ * its height does (`wideSearch`, ADR 0106 D2). On the narrower side a width that cannot be laid out ends the search, and so does one that
+ * raises a check the figure as it is does not (a narrower box breaking a word in the middle, text crowding: a larger figure that reads worse
+ * is not wanted). The scale is min(box width / figure width, box height / figure height, cap); another width is taken only when it draws
+ * the figure at least 1 % larger. `baseline`: the checks a width may raise without being passed over, in place of the figure as it is
+ * (ADR 0106 D5: those of the figure drawn at its own width).
  */
-export async function fillSearch<T>(box: {w: number; h: number}, cap: number, draw: (width: number | null) => Promise<Drawn<T>>): Promise<FillResult<T> | {ok: false; why: string}> {
+export async function fillSearch<T>(box: {w: number; h: number}, cap: number, draw: (width: number | null) => Promise<Drawn<T>>, baseline?: readonly string[]): Promise<FillResult<T> | {ok: false; why: string}> {
   const scale = (d: {w: number; h: number}) => Math.min(box.w / d.w, box.h / d.h, cap);
   const heightBound = (d: {w: number; h: number}) => box.h / d.h <= box.w / d.w;
   const first = await draw(null);
-  const wide = wideWidths(box.w);
+  let tried = 1;
+  const count = () => { tried++; };
   // a figure that does not fit the document's 940 (a flowchart in one row) may fit a slide room wider than that (B6)
   if (!first.ok) {
-    let found: FillResult<T> | null = null, tried = 1;
-    for (const width of wide) {
-      const d = await draw(width);
-      tried++;
-      if (!d.ok) continue;
-      const k = scale(d);
-      if (!found || k > found.k * 1.01) found = {ok: true, value: d.value, width, k, tried, narrower: null};
-      // a wider width is only worth trying while the height is not what holds this one back
-      if (!heightBound(d) || k >= cap) break;
-    }
-    return found ? {...found, tried} : first;
+    const found = await wideSearch(box, cap, null, draw, count, baseline);
+    return found ? {ok: true, value: found.d.value, width: found.width, k: found.k, tried, narrower: null} : first;
   }
   let best: FillResult<T> = {ok: true, value: first.value, width: null, k: scale(first), tried: 1, narrower: null};
   if (best.k >= cap) return best;
   if (heightBound(first)) {
     // held back by its height: a wider layout is flatter, and its text (which does not change with the layout width) is drawn larger
-    for (const width of wide) {
-      if (width <= first.w) continue;
-      const d = await draw(width);
-      best.tried++;
-      if (!d.ok || d.flags.some(f => !first.flags.includes(f))) break;
-      const k = scale(d);
-      if (k > best.k * 1.01) best = {...best, value: d.value, width, k};
-      if (!heightBound(d) || k >= cap) break;
-    }
-    return best;
+    const found = await wideSearch(box, cap, first, draw, count, baseline);
+    if (found && found.k > best.k * 1.01) best = {...best, value: found.d.value, width: found.width, k: found.k};
+    return {...best, tried};
   }
   for (const width of FILL_WIDTHS) {
     if (width >= first.w) continue;
     const d = await draw(width);
     best.tried++;
     if (!d.ok) { best.narrower = {width, why: d.why}; break; }
-    if (d.flags.some(f => !first.flags.includes(f))) break;
+    if (d.flags.some(f => !(baseline ?? first.flags).includes(f))) break;
     const k = scale(d);
     if (k > best.k * 1.01) best = {...best, value: d.value, width, k};
     if (heightBound(d) || k >= cap) break;
@@ -430,8 +608,9 @@ export async function fillSearch<T>(box: {w: number; h: number}, cap: number, dr
 }
 
 /** The room each figure of a slide is fitted into (ADR 0060): the slide's figure's, and each figure column's (null for a text column). */
-export function figureRooms(s: DeckTextIn & {columns?: readonly {caption?: string; text?: string; width?: number}[]}, w: TextWidth): {figure: {w: number; h: number}; columns: ({w: number; h: number} | null)[]} {
-  const cols = s.columns?.map(c => ({caption: c.caption, text: c.text === undefined ? undefined : '', width: c.width, figure: c.text === undefined ? {w: 1, h: 1} : undefined}));
+export function figureRooms(s: DeckTextIn & {columns?: readonly {caption?: string; text?: string; width?: number; cell?: CellPlace}[]}, w: TextWidth): {figure: {w: number; h: number}; columns: ({w: number; h: number} | null)[]} {
+  // the texts count where they set a row's height ('auto' rows of areas); in columns they do not (each column's room is under its caption)
+  const cols = s.columns?.map(c => ({caption: c.caption, text: c.text === undefined ? undefined : s.grid ? c.text : '', width: c.width, figure: c.text === undefined ? {w: 1, h: 1} : undefined, ...(c.cell ? {cell: c.cell} : {})}));
   const l = planDeckLayout(s, cols ? undefined : {w: 1, h: 1}, w, cols);
   return {figure: l.room, columns: l.columns.map((c, j) => s.columns?.[j]?.text === undefined ? c.box : null)};
 }

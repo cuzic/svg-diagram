@@ -3,7 +3,7 @@ import {band} from './band-def.ts';
 import type {BandDef, WithBandDef} from './band-def.ts';
 import {stateMatrix as buildMatrix} from './dsl/state-matrix.ts';
 import {screens as build} from './dsl/wireframe.ts';
-import {primRectGeometry, renderPrims} from './emit-wireframe.ts';
+import {primRectGeometry, primTextSizes, renderPrims} from './emit-wireframe.ts';
 import type {ScreensItemInput, StateRowLoose, ValidateStateRows} from './strict.ts';
 import type {LaidOutScreens, PartRow, ScreensBand, ScreensOpts, StateMatrixOpts} from './types/wireframe.ts';
 import {frameRects} from './verify-rects.ts';
@@ -16,6 +16,7 @@ export function screensDefinition(collect: (data: ScreensBand) => TextRequest[],
     offGrid: true,
     internal: true,
     layout: place,
+    textSizes: primTextSizes,
     ids: data => data.items.flatMap(item => item.id ? [item.id] : []),
     measure(data, {atoms}) {
       for (const [text, size, weight, font] of collect(data)) atoms(text, size, weight, font);

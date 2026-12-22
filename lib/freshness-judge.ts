@@ -50,6 +50,7 @@ export function staleNoticeAt(f: Freshness, svgPath: string, cwd: string): {shor
   return {
     short: `古い: ${what}`,
     banner: `古い: ${f.reason === 'deps' ? 'import 先が変わっています' : 'ソースが変わっています'}`,
-    long: `⚠ ${svgPath} は古い: ${what}(${src})。svg-diagram build ${src} で作り直す`,
+    // a .json source is an annotate config (ADR 0101): .ts sources are built
+    long: `⚠ ${svgPath} は古い: ${what}(${src})。svg-diagram ${src.endsWith('.json') ? 'annotate' : 'build'} ${src} で作り直す`,
   };
 }

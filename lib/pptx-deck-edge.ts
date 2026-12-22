@@ -7,7 +7,9 @@ import type {TextEngine} from './spec-edge-core.ts';
 
 export {TextEngineError, type TextEngine} from './spec-edge-core.ts';
 export {deckSchema, validateDeck, MAX_SLIDES, type DeckSpec, type DeckSlide} from './deck-spec.ts';
-export type {DeckEdgeResult, DeckSlideResult} from './pptx-deck-edge-core.ts';
+export {deckReview, type DeckEdgeResult, type DeckSlideResult} from './pptx-deck-edge-core.ts';
+/** ADR 0095 C6: the deck's accept on each figure spec, for the caller that checks the figures itself (renderSpecEdge) before drawing the deck. */
+export {deckAcceptFor, type DeckFinding} from './deck-rules.ts';
 export type DeckEdgeOptions = PptxEdgeOptions;
 
 export function renderDeckPptxEdge(input: unknown, engine: TextEngine, opts: DeckEdgeOptions): Promise<DeckEdgeResult> {

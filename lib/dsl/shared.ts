@@ -1,5 +1,5 @@
 import {copyBand} from '../band-def.ts';
-import {MIN_FONT_SIZE, isSolidTone} from '../tokens.ts';
+import {EMPHASIS_TONES as TONE_EMPHASIS, MIN_FONT_SIZE, isColourTone, isSolidTone} from '../tokens.ts';
 import {assertScope, scopeOf} from '../scope-name.ts';
 import type {Band} from '../types/index.ts';
 import type {TreeItem} from '../types/diagrams.ts';
@@ -43,6 +43,11 @@ export function assertNoReveal(opts: object | undefined, what: string): void {
 export function assertBoxTone(tone: string | undefined, what: string): void {
   if (isSolidTone(tone)) throw new Error(`${what}: tone '${tone}' is for a box (box() / banner() / stat() / a swimlane step / a legend item) or an item of a figure (a tree / cause / class / bpmn node, a state, a chevron / funnel / cycle / emblem / valueChain item) only — what sits on it would read dark on the fill; use 'accent' here`);
 }
+/** A frame (group) or a lane (`lane`) is drawn under dark text: a frame takes no c5 / c6, a lane no c1..c6 (ADR 0109). */
+export function assertFrameTone(tone: string | undefined, what: string, lane = false): void {
+  assertBoxTone(tone, what);
+  if (lane ? isColourTone(tone) : tone === 'c5' || tone === 'c6') throw new Error(`${what}: tone '${tone}' is not for a ${lane ? 'lane; colour the steps' : 'frame; use c1..c4'}`);
+}
 // A JS caller (or a typo past the editor) can pass a value the types would refuse; a band built from it draws something other than what was
 // written without a word. Same message shape as assertTextRole.
 export function assertOneOf(value: unknown, allowed: readonly string[], what: string): void {
@@ -50,7 +55,7 @@ export function assertOneOf(value: unknown, allowed: readonly string[], what: st
 }
 export const ALIGNS = ['left', 'center', 'right'] as const;
 export const TEXT_TONES = ['text', 'accent', 'muted', 'danger'] as const;
-export const EMPHASIS_TONES = ['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger', 'solid', 'solid-danger'] as const;
+export const EMPHASIS_TONES = TONE_EMPHASIS;
 export function assertTextRole(role: string | undefined, allowed: readonly string[], what: string): void {
   if (role !== undefined && !allowed.includes(role)) throw new Error(`${what} must be ${allowed.map(r => `'${r}'`).join(' | ')} (got ${JSON.stringify(role)})`);
 }
@@ -89,4 +94,4 @@ export function assertFontSize(size: number): void {
   }
 }
 
-export const TREE_TONES: readonly string[] = ['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger', 'solid', 'solid-danger'];
+export const TREE_TONES: readonly string[] = TONE_EMPHASIS;

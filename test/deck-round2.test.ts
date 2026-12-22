@@ -26,11 +26,11 @@ test('spotlight dim fill: a dimmed bar keeps a pale fill; the default stays a do
 });
 
 // ---- #2 bar tone ----
-test('a bar takes a tone (accent / danger / muted); not together with series; a bad tone throws', async () => {
+test('a bar takes a tone (accent / danger / muted / c1〜c6); not together with series; a bad tone throws', async () => {
   const svg = await render(diagram({theme: 'blue'}).add(bars([{label: 'a', value: 5, tone: 'danger'}, {label: 'b', value: 4, series: 'b'}], {max: 10})));
   assert.match(svg, /fill="#b91c1c"/);
   assert.throws(() => bars([{label: 'a', value: 5, tone: 'danger', series: 'a'}]), /both series and tone/);
-  assert.throws(() => bars([{label: 'a', value: 5, tone: 'red' as never}]), /tone for "a" must be accent, danger, or muted/);
+  assert.throws(() => bars([{label: 'a', value: 5, tone: 'red' as never}]), /tone for "a" must be accent, danger, muted, or c1 to c6/);
 });
 
 // ---- #3 emoji ----

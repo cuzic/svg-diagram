@@ -181,8 +181,8 @@ test('items given the same coordinates are pushed apart, and those that moved fa
   for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) assert.ok(Math.hypot(f.bubbles[i]!.x - f.bubbles[j]!.x, f.bubbles[i]!.y - f.bubbles[j]!.y) >= f.bubbles[i]!.cr + f.bubbles[j]!.cr);
 });
 
-test('a label wider than its cell throws and says which', async () => {
-  await assert.rejects(laid(quadrant({x: {title: 'x'}, y: {title: 'y'}, grid: [8, 1], items: [{label: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', cell: [0, 0]}]})), /fewer columns|wider than its cell/);
+test('a label of one word wider than its cell is broken in it (ADR 0120 D1), not refused', async () => {
+  await assert.doesNotReject(laid(quadrant({x: {title: 'x'}, y: {title: 'y'}, grid: [8, 1], items: [{label: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', cell: [0, 0]}]})));
 });
 
 test('an impossible crowd throws a message naming the item', async () => {

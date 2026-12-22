@@ -1,4 +1,4 @@
-import {BOX_TONE, EMPHASIS_TONE, id, items, list, mustExist, object, oneOf, text, uniqueIds} from '../spec-kit.ts';
+import {EMPHASIS_TONE, MEANING_TONE, id, items, list, mustExist, object, oneOf, text, uniqueIds} from '../spec-kit.ts';
 import {MAX_BPMN_NODES, MAX_BPMN_FLOWS, withoutMarks} from './r3-common.ts';
 import type {PartDef} from '../spec-kit.ts';
 
@@ -9,7 +9,7 @@ export function defineBpmnPart<Result>(builder: (lanes: never, nodes: never, flo
     description: "A business process in BPMN style: lanes (who) as rows, tasks, a start and an end event, and gateways (xor: one way, and: all ways in parallel, or: some ways) joined by flows. A flow out of a gateway carries its condition as a label; a dashed flow is a message between lanes. The columns follow the flow; a wide figure is narrowed to fit. Deprecated but working: for a new figure write a swimlane part with kind steps and cols: 'auto' (dir: 'v' for a vertical figure); this part is removed in v1.0.",
     schema: object({
       type: {const: 'bpmn'},
-      lanes: list(object({id: id('Referred to by nodes.'), label: text('Who works in the lane.', 30), tone: BOX_TONE}, ['id', 'label']), 8, 1),
+      lanes: list(object({id: id('Referred to by nodes.'), label: text('Who works in the lane.', 30), tone: MEANING_TONE}, ['id', 'label']), 8, 1),
       nodes: list(object({
         id: id('Referred to by flows.'),
         lane: id('A lane id.'),

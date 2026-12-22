@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="136" viewBox="0 0 440 136" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">決定メモの共有先</title>
+  <desc id="svg-desc">要素: 配布資料、決定メモ、サイト</desc>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/narrow-board.ts","sourceSha256":"19a7ce2aba2cdc277458e296c79d9b1126cb03e58f04993a6743a88384e2f782","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <defs>
+    <marker id="dsl-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#22201b"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="440" height="136" fill="#ffffff"/>
+
+  <text x="20" y="35" font-size="15" font-weight="700" fill="#22201b">決定メモの共有先</text>
+
+  <rect x="20" y="60" width="112" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="40" y="91" font-size="15" font-weight="700" fill="#22201b">配布資料</text>
+
+  <rect x="164" y="60" width="112" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="184" y="91" font-size="15" font-weight="700" fill="#22201b">決定メモ</text>
+
+  <rect x="308" y="60" width="112" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="328" y="91" font-size="15" font-weight="700" fill="#22201b">サイト</text>
+
+  <path d="M164,88 L132,88" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+
+  <path d="M276,88 L308,88" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+</svg>

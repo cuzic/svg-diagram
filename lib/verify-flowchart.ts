@@ -8,11 +8,12 @@ export function flowchartFindings(b: LaidOutStates): Finding[] {
   const out: Finding[] = [];
   if (!b.nodes) return out;
   // a decisionLadder() taller than a 16:9 slide allows even with its row gaps packed: the slide draws it by its height, so a wider figure does not give larger text (ADR 0083 U4)
-  if (b.arrange === 'ladder' && tooTall(b.h, b.w)) {
-    const now = `高さ ${Math.round(b.h + 40)}px / 幅 ${Math.round(b.w + 40)}px = ${((b.h + 40) / (b.w + 40)).toFixed(2)}（${LADDER_SLIDE_ASPECT} まで）`, better = b.betterW;
+  const m = b.margins ?? {x: 40, y: 40}; // the diagram's margins around the band (2 * padX, 2 * padY, ADR 0121 D2)
+  if (b.arrange === 'ladder' && tooTall(b.h, b.w, m)) {
+    const now = `高さ ${Math.round(b.h + m.y)}px / 幅 ${Math.round(b.w + m.x)}px = ${((b.h + m.y) / (b.w + m.x)).toFixed(2)}（${LADDER_SLIDE_ASPECT} まで）`, better = b.betterW;
     // the width is named only when laying the figure out at it draws it larger on a slide (its text scale, ADR 0083 U4); else the height is what binds
     const advice = better
-      ? `diagram({width: ${better.w + 40}}) にすると高さが ${Math.round(better.fromH + 40)}px から ${Math.round(better.toH + 40)}px になり、スライドで文字が最大で約 ${Math.round((better.gain - 1) * 100)}% 大きくなる。段か sub を減らしても大きくなる`
+      ? `diagram({width: ${better.w + m.x}}) にすると高さが ${Math.round(better.fromH + m.y)}px から ${Math.round(better.toH + m.y)}px になり、スライドで文字が最大で約 ${Math.round((better.gain - 1) * 100)}% 大きくなる。段か sub を減らしても大きくなる`
       : '高さで大きさが決まり、幅を変えても文字は大きくならない。段か sub を減らす';
     out.push({...at(b), rule: 'ladder-height-bound', severity: 'info', message: `decisionLadder(): ${now}。${advice}`});
   }

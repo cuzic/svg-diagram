@@ -42,7 +42,7 @@ test('validateDeck: a bad deck comes back with places in the deck, a figure\'s m
   assert.equal(figurePath(0, 'parts[1].nodes'), 'slides[0].figure.parts[1].nodes');
   assert.deepEqual(validateAgainst({type: 'string', maxLength: 2}, 'abc', 'x').map(i => i.path), ['x']);
   assert.deepEqual(validateDeck({slides: []}).map(i => i.path), ['slides']);
-  assert.deepEqual(validateDeck({slides: [{lead: 'x'}]}), [{path: 'slides[0]', message: 'needs a title, a figure or columns'}]);
+  assert.deepEqual(validateDeck({slides: [{lead: 'x'}]}), [{path: 'slides[0]', message: 'needs a title, a figure, columns or areas'}]);
   const bad = validateDeck({slides: [{title: 'a'}, {figure: {version: 1, title: 't', parts: [{type: 'flowchart', nodes: 'x'}]}}]});
   assert.ok(bad.length > 0 && bad.every(i => i.path.startsWith('slides[1].figure.parts[0]')), JSON.stringify(bad));
   assert.deepEqual(validateDeck({slides: [{title: 'a', callouts: [{text: '1'}, {text: '2'}, {text: '3'}, {text: '4'}]}]}).map(i => i.path), ['slides[0].callouts']);
@@ -177,7 +177,8 @@ test('a slide whose text leaves no room says so (roomMessage), and a figure whos
   assert.match(roomMessage(true), /no room for the figure/);
   assert.match(roomMessage(false), /run into the callouts/);
   assert.match(smallTextWarning(wide) ?? '', /^scaled to 29% to fit the slide/);
-  assert.equal(smallTextWarning({...wide, scale: 1.25, minTextPt: 7}), 'its smallest text is 7.0pt (under 9pt): split the figure, or move text off the slide', 'an enlarged figure is not said to be scaled to fit');
+  assert.equal(smallTextWarning({...wide, minText: undefined, scale: 1.25, minTextPt: 7}), 'its smallest text is 7.0pt (under 9pt); to reach 9pt it has to be drawn 29% larger (the figure about 23% narrower or shorter, whichever limits it, or 29% more room for it): split the figure, or move text off the slide', 'an enlarged figure is not said to be scaled to fit');
+  assert.match(smallTextWarning(wide) ?? '', /, in 「[^」]+」; to reach 9pt/, 'the smallest text is named');
   assert.equal(smallTextWarning({...wide, minTextPt: 12}), null);
   assert.ok(wide.scale !== null && wide.scale < 0.3 && wide.minTextPt !== null && wide.minTextPt < 4, JSON.stringify({scale: wide.scale, min: wide.minTextPt}));
 });

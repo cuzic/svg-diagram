@@ -4,7 +4,7 @@
 import {splitAtoms, textWidth} from './atoms.ts';
 import {wrapStyledAtoms} from './wrap.ts';
 import {assertSpans} from './rich.ts';
-import {isSolidTone, statFitMin} from './tokens.ts';
+import {ownsFillText, statFitMin} from './tokens.ts';
 import {BOX_INNER_GAP, ICON_INDENT, LINE_HEIGHT_EM, stepIndent, topIcon} from './layout-util.ts';
 import type {FontWeight, Roles, TextTone, WidthOf, WrapMode} from './types/core.ts';
 import type {Band} from './types/index.ts';
@@ -29,7 +29,7 @@ const captionRuns: TextRunsOf<BandOf<'caption'>> = (band, roles) =>
 
 const bannerRuns: TextRunsOf<BandOf<'banner'>> = (band, roles) => {
   const runs: TextRun[] = [withSpans({text: band.headline, size: roles[band.headlineRole ?? 'banner'], weight: 700, mono: false, tone: band.headlineTone}, band.spans?.headline)];
-  if (band.sub) runs.push(withSpans({text: band.sub, size: roles.note, weight: 400, mono: false, tone: band.subTone ?? (isSolidTone(band.tone) ? undefined : 'muted')}, band.spans?.sub));
+  if (band.sub) runs.push(withSpans({text: band.sub, size: roles.note, weight: 400, mono: false, tone: band.subTone ?? (ownsFillText(band.tone) ? undefined : 'muted')}, band.spans?.sub));
   return runs;
 };
 
@@ -43,7 +43,7 @@ const boxRuns: TextRunsOf<BandOf<'box'>> = (band, roles) => {
     const size = roles[line.role ?? 'body'], nowrap = band.statValue === line.text && runs.length === 0;
     runs.push(withSpans({text: line.text, size, weight: line.bold ? 700 : 400, mono: !!line.mono, tone: line.tone, nowrap, ...(nowrap ? {fit: {min: statFitMin(roles, size)}} : {}), ...iconIndent}, line.spans));
   }
-  if (band.note) runs.push(withSpans({text: band.note, size: roles.note, weight: 400, mono: false, tone: band.noteTone ?? (isSolidTone(band.tone) ? undefined : 'muted'), ...iconIndent}, band.spans?.note));
+  if (band.note) runs.push(withSpans({text: band.note, size: roles.note, weight: 400, mono: false, tone: band.noteTone ?? (ownsFillText(band.tone) ? undefined : 'muted'), ...iconIndent}, band.spans?.note));
   return runs;
 };
 
@@ -109,14 +109,14 @@ function fittedSize(run: TextRun, avail: number, widthOf: WidthOf): number {
 }
 
 // Wraps a box-like band's text runs at `wrapWidth` (content width, i.e.
-// already excluding BOX_PAD_X*2) and returns {wrappedRuns, textHeight}.
-export function layoutBoxContent(band: Band, wrapWidth: number, widthOf: WidthOf, roles: Roles, mode: WrapMode): {wrappedRuns: WrappedRun[]; textHeight: number} {
+// already excluding BOX_PAD_X*2) and returns {wrappedRuns, textHeight}. `hang`: the padding a line-ending 「、」「。」 may sit in (ADR 0120 D2).
+export function layoutBoxContent(band: Band, wrapWidth: number, widthOf: WidthOf, roles: Roles, mode: WrapMode, hang = 0): {wrappedRuns: WrappedRun[]; textHeight: number} {
   let relY = 0;
   const wrappedRuns = textRuns(band, roles).map((run): WrappedRun => {
     const font = run.mono ? 'mono' : 'sans';
     const indent = run.indent ?? 0;
     const size = run.fit && run.nowrap ? fittedSize(run, wrapWidth - indent, widthOf) : run.size; // the one size a stat value is drawn at
-    const atomLines = run.nowrap ? null : wrapStyledAtoms(styledAtoms(run), {maxWidth: wrapWidth - indent, atomWidth: a => widthOf(a.text, run.size, a.weight, font), mode});
+    const atomLines = run.nowrap ? null : wrapStyledAtoms(styledAtoms(run), {maxWidth: wrapWidth - indent, atomWidth: a => widthOf(a.text, run.size, a.weight, font), mode, hang});
     const lines = atomLines ? atomLines.map(l => l.map(a => a.text).join('')) : [run.text];
     const lineYs = lines.map(() => {
       relY += size;

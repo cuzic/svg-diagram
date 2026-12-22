@@ -2,9 +2,9 @@
 // Column 0: the questions stacked down, then the final box. Column 1: each question's "yes" answer on its row.
 // "yes" runs right along the row, "no" runs straight down to the next question: every arrow is a 2 point line, so there is no layered layout and no routing.
 // The states are q1 a1 q2 a2 ... qN aN otherwise and the arrows yes1 no1 yes2 no2 ... (what decisionLadder() writes).
-import {textWidth} from './atoms.ts';
+import {chipH, textWidth} from './atoms.ts';
 import {diamondLines} from './flow-nodes.ts';
-import {fitFailure, isNoFit, type NoFit, widerThan} from './fit-width.ts';
+import {fitFailure, isNoFit, marginsOf, type NoFit, widenTo, widerThan} from './fit-width.ts';
 import {measureNode, nodeRuns} from './tree.ts';
 import type {NodeLines} from './tree.ts';
 import {must} from './must.ts';
@@ -18,7 +18,7 @@ const grid4 = (v: number): number => Math.ceil(v / 4) * 4;
 type Col = {lines: NodeLines[]; w: number};
 
 export function layoutLadder(band: StatesBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, probe = false): LaidOutStates | NoFit {
-  const S = roles.note, sp = env.space ?? 1, n = (band.states.length - 1) / 2, cap = band.maxNodeW ?? 360, lh = S + 8; // lh: a chip's height
+  const S = roles.note, sp = env.space ?? 1, n = (band.states.length - 1) / 2, cap = band.maxNodeW ?? 360, lh = chipH(S); // lh: a chip's height
   const rows = Array.from({length: n}, (_, i) => i), qIds = [...rows.map(i => 2 * i), 2 * n], aIds = rows.map(i => 2 * i + 1);
   const state = (i: number) => must(band.states[i]);
   const chipW = (k: number): number => { const t = band.transitions[k]?.label; return t ? Math.ceil(textWidth(widthOf, t, S, 400)) + 12 : 0; };
@@ -45,26 +45,52 @@ export function layoutLadder(band: StatesBand, x: number, y: number, w: number, 
   // The question column's width is tried from the cap down on a fixed grid (so a wider figure only adds candidates), and the narrowest wrap last (when it does not fit, nothing does).
   // The answers take the widest wrap that fits beside it: a box may come out a few px wider than the width it was wrapped at, so narrower wraps are tried.
   const widths = [...Array.from({length: Math.ceil((cap - MIN_BOX) / STEP) + 1}, (_, k) => cap - k * STEP).filter(m => m >= MIN_BOX && m <= w - MIN_BOX - baseGap), MIN_BOX];
-  const cands = widths.flatMap(m => {
+  // 'stretch' without maxNodeW (ADR 0121 D2): the question column may also be wider than the cap (which a canvas does not scale), up to what leaves the answers MIN_BOX;
+  // the widths 'center' tries stay, so its choice is still a candidate
+  const stretch = band.stretch === true, wider = stretch && band.maxNodeW === undefined ? Array.from({length: Math.max(0, Math.floor((w - MIN_BOX - baseGap - cap) / STEP))}, (_, k) => cap + (k + 1) * STEP) : [];
+  const cands = [...widths, ...wider].flatMap(m => {
     const q = column(qIds, m), gap = gapFor(q.w), room = w + 0.5 - q.w - gap;
     if (room < MIN_BOX) return [];
     // an answer may be as wide as the room: its second line (`sub`) stays on one line when it can (an explicit maxNodeW still caps it)
     for (let am = Math.min(band.maxNodeW ?? Infinity, Math.floor(room)); ; am -= STEP) {
       const a = column(aIds, Math.max(am, MIN_BOX));
-      if (a.w <= room) return [{q, a, gap, h: total(q, a), ok: q.lines.every(l => l.label.length < 2 || [...must(l.label.at(-1))].length >= TAIL)}];
+      if (a.w <= room) return [{q, a, gap, wider: m > cap, h: total(q, a), ok: q.lines.every(l => l.label.length < 2 || [...must(l.label.at(-1))].length >= TAIL)}];
       if (am <= MIN_BOX) return [];
     }
   });
   // fewest lines (the shortest figure) first; of those a wrap with no stray last line; then the narrower column (ADR 0083 D2)
-  const best = cands.reduce<(typeof cands)[number] | undefined>((b, c) => !b || (c.h !== b.h ? c.h < b.h : c.ok !== b.ok ? c.ok : c.q.w < b.q.w) ? c : b, undefined);
+  type Cand = (typeof cands)[number];
+  const pick = (list: Cand[]): Cand | undefined => list.reduce<Cand | undefined>((b, c) => !b || (c.h !== b.h ? c.h < b.h : c.ok !== b.ok ? c.ok : c.q.w < b.q.w) ? c : b, undefined);
+  const centred = pick(cands.filter(c => !c.wider)), best = pick(cands);
   if (!best) {
     const q = column(qIds, MIN_BOX), a = column(aIds, MIN_BOX), need = q.w + gapFor(q.w) + a.w;
-    return {noFit: true, failure: () => fitFailure('decisionLadder()', w, [{label: `narrowest wrap (questions ${q.w}px, answers ${a.w}px)`, w: Math.ceil(need), h: total(q, a) + gaps}],
-      // the band sits inside the diagram's 40px margins: the width to write is the one the figure needs plus them
-      `widen the figure (diagram({width: ${widerThan([{label: '', w: need, h: 0}], 40)}})) or shorten the text`, ['the other direction (a ladder always has the questions down the left, the answers on their rows)'])};
+    return {noFit: true, failure: frame => fitFailure('decisionLadder()', w, [{label: `narrowest wrap (questions ${q.w}px, answers ${a.w}px)`, w: Math.ceil(need), h: total(q, a) + gaps}],
+      // the band sits inside the diagram's margins (40px when not told): the width to write is the one the figure needs plus them
+      `${widenTo(widerThan([{label: '', w: need, h: 0}], marginsOf(w, frame) ?? 40), frame)} or shorten the text`, ['the other direction (a ladder always has the questions down the left, the answers on their rows)'], undefined, undefined, frame)};
   }
-  const {q: qc, a: ac, gap} = best, heights = rowHs(qc, ac), diamond = state(0).shape === 'diamond';
-  const x0 = x + Math.max(0, (w - qc.w - gap - ac.w) / 2), ax = x0 + qc.w + gap, cx = x0 + qc.w / 2;
+  // every row's rect first (the "no" arrow of a row ends at the next one)
+  // The gap between two rows is 32 (scaled by the figure's spacing), and no less than the no chip and the next yes chip need. A figure taller than a 16:9 slide
+  // allows (LADDER_SLIDE_ASPECT) packs the gaps toward GAP_FLOOR first: the slide then draws it larger, as its height is what holds it back.
+  // The gap is one value for every row (even spacing). The no chip hangs right of the arrow in the question column and the next yes chip sits between the columns: when they
+  // are side by side, the strip needs only the no chip's height; when they are not, the yes chip's rise above its row (a short row) is added, for the tallest of them.
+  // Decided at the columns' own widths: 'stretch' only moves the chips apart (the no chip by half what the question column gains, the yes chip by all of it).
+  const margins = env.margins ?? {x: 40, y: 40}; // the diagram's margins around the band (2 * padX, 2 * padY, ADR 0121 D2): the slide aspect is the diagram's
+  const rowsOf = ({q: qc, a: ac, gap}: Cand) => {
+    const heights = rowHs(qc, ac);
+    const noRight = qc.w / 2 + 6 + noW, yesLeft = qc.w + gap / 2 - yesW / 2, clear = noW === 0 || yesW === 0 || noRight + 2 <= yesLeft;
+    const needed = (noW ? lh + Math.round(3 * sp) : 0) + (clear ? 0 : Math.max(0, ...heights.map((_h, i) => rise(i + 1, heights[i + 1] ?? 0))));
+    const rowGap = (g: number): number => Math.max(g, needed);
+    const stacked = (g: number): number => rise(0, must(heights[0])) + heights.reduce((t, rh) => t + rh + rowGap(g), 0) + must(qc.lines[n]).h;
+    let rowG = Math.round(32 * sp);
+    while (tooTall(stacked(rowG), w, margins) && rowG > GAP_FLOOR) rowG = Math.max(GAP_FLOOR, rowG - 2);
+    return {heights, gapOf: rowGap(rowG), h: stacked(rowG)};
+  };
+  // a wider question column has fewer lines, but its row gaps may pack less: 'stretch' is never taller than 'center'
+  const chosen = centred && best !== centred && rowsOf(best).h > rowsOf(centred).h ? centred : best;
+  const {q: qc, a: ac, gap} = chosen, {heights, gapOf} = rowsOf(chosen), diamond = state(0).shape === 'diamond';
+  // 'stretch' (ADR 0121 D2): what is left of the band goes to the two columns by their widths (a diamond keeps its size: all of it to the answers); the gap between them stays
+  const spare = stretch ? Math.max(0, w - qc.w - gap - ac.w) : 0, qw0 = diamond ? qc.w : qc.w + spare * qc.w / (qc.w + ac.w), aw0 = ac.w + spare - (qw0 - qc.w);
+  const x0 = x + (stretch ? 0 : Math.max(0, (w - qc.w - gap - ac.w) / 2)), ax = x0 + qw0 + gap, cx = x0 + qw0 / 2;
   const out: LaidOutStates = {
     type: 'states', flavor: 'flowchart', arrange: 'ladder', id: band.id, reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until}), x, y, w, h: 0,
     nodes: [], edges: [], texts: [], icons: [], labels: [], anchors: [], labelBoxes: [],
@@ -89,37 +115,27 @@ export function layoutLadder(band: StatesBand, x: number, y: number, w: number, 
     out.labels.push({text: t.label, ...box, tx: box.x + cw / 2, ty: box.y + S + 2, size: S, edge: out.edges.length - 1});
     out.labelBoxes.push({label: t.label, ...box});
   };
-  // every row's rect first (the "no" arrow of a row ends at the next one)
-  // The gap between two rows is 32 (scaled by the figure's spacing), and no less than the no chip and the next yes chip need. A figure taller than a 16:9 slide
-  // allows (LADDER_SLIDE_ASPECT) packs the gaps toward GAP_FLOOR first: the slide then draws it larger, as its height is what holds it back.
-  // The gap is one value for every row (even spacing). The no chip hangs right of the arrow in the question column and the next yes chip sits between the columns: when they
-  // are side by side, the strip needs only the no chip's height; when they are not, the yes chip's rise above its row (a short row) is added, for the tallest of them.
-  const noRight = qc.w / 2 + 6 + noW, yesLeft = qc.w + gap / 2 - yesW / 2, clear = noW === 0 || yesW === 0 || noRight + 2 <= yesLeft;
-  const needed = (noW ? lh + Math.round(3 * sp) : 0) + (clear ? 0 : Math.max(0, ...heights.map((_h, i) => rise(i + 1, heights[i + 1] ?? 0))));
-  const rowGap = (g: number): number => Math.max(g, needed);
-  const stacked = (g: number): number => rise(0, must(heights[0])) + heights.reduce((t, rh) => t + rh + rowGap(g), 0) + must(qc.lines[n]).h;
-  let rowG = Math.round(32 * sp);
-  while (tooTall(stacked(rowG), w) && rowG > GAP_FLOOR) rowG = Math.max(GAP_FLOOR, rowG - 2);
   const tops: number[] = [];
   let cy = y + rise(0, must(heights[0])); // the first yes chip rises above its row: the band starts above it
-  for (const rh of heights) { tops.push(cy); cy += rh + rowGap(rowG); }
+  for (const rh of heights) { tops.push(cy); cy += rh + gapOf; }
   // a question box is as tall as its row (as the answer is), so the gap between two boxes is the row gap in both columns, whatever an answer's second line adds; a diamond keeps its own height
   const qRect = (i: number) => {
-    const l = must(qc.lines[i]), top = must(tops[i] ?? cy), rh = i < n ? must(heights[i]) : l.h, qw = diamond ? l.w : qc.w, h = diamond || i === n ? l.h : rh;
-    return {x: x0 + (qc.w - qw) / 2, y: top + (rh - h) / 2, w: qw, h};
+    const l = must(qc.lines[i]), top = must(tops[i] ?? cy), rh = i < n ? must(heights[i]) : l.h, qw = diamond ? l.w : qw0, h = diamond || i === n ? l.h : rh;
+    return {x: x0 + (qw0 - qw) / 2, y: top + (rh - h) / 2, w: qw, h};
   };
   for (const i of rows) {
     const rh = must(heights[i]), top = must(tops[i]), mid = top + rh / 2, al = must(ac.lines[i]);
-    const qr = place(2 * i, must(qc.lines[i]), qRect(i)), ar = place(2 * i + 1, al, {x: ax, y: top, w: ac.w, h: rh}), next = qRect(i + 1);
+    const qr = place(2 * i, must(qc.lines[i]), qRect(i)), ar = place(2 * i + 1, al, {x: ax, y: top, w: aw0, h: rh}), next = qRect(i + 1);
     arrow(2 * i, 2 * i, 2 * i + 1, {x: qr.x + qr.w, y: mid}, {x: ar.x, y: mid}, cw => (qr.x + qr.w + ar.x) / 2 - cw / 2, mid - lh / 2 - 3); // the yes chip: centred over the arrow, just above it
     arrow(2 * i + 1, 2 * i, 2 * i + 2, {x: cx, y: qr.y + qr.h}, {x: cx, y: next.y}, () => cx + 6, qr.y + qr.h + 2 + lh / 2); // the no chip: right of the arrow, at the top of it
   }
   place(2 * n, must(qc.lines[n]), qRect(n));
   out.h = qRect(n).y + must(qc.lines[n]).h - y;
   // The width that draws this figure larger on a slide: lay it out at the other widths and score each by the text scale of a slide's figure room (min(room w / W, room h / H) with
-  // the room 0.47 as tall as wide; the diagram is the band + 40px margins). Named by `ladder-height-bound` only when it beats this width by 3 %. Only for a figure too tall for a slide.
-  if (!probe && tooTall(out.h, w)) {
-    const score = (bw: number, bh: number): number => Math.min(1 / (bw + 40), LADDER_SLIDE_ASPECT / (bh + 40)), now = score(w, out.h);
+  // the room 0.47 as tall as wide; the diagram is the band + its margins, 2 * padX and 2 * padY). Named by `ladder-height-bound` only when it beats this width by 3 %. Only for a figure too tall for a slide.
+  if (margins.x !== 40 || margins.y !== 40) out.margins = margins;
+  if (!probe && tooTall(out.h, w, margins)) {
+    const score = (bw: number, bh: number): number => Math.min(1 / (bw + margins.x), LADDER_SLIDE_ASPECT / (bh + margins.y)), now = score(w, out.h);
     let top = {w, h: out.h, s: now}, probes = 0;
     const at = (m: number): void => {
       if (m === w || m < 380 || m > 900) return;
@@ -131,10 +147,10 @@ export function layoutLadder(band: StatesBand, x: number, y: number, w: number, 
     // does not depend on the width, ends here). Else a coarse pass (32px), then the 8px steps around its best.
     const widest = layoutLadder(band, x, y, 900, widthOf, roles, env, true);
     probes++;
-    if (!isNoFit(widest) && LADDER_SLIDE_ASPECT / (widest.h + 40) >= now * 1.03) {
-      for (let m = 380; m <= 900 && 1 / (m + 40) > top.s; m += 32) at(m); // a wider figure cannot beat the best so far once its width alone caps the scale below it
+    if (!isNoFit(widest) && LADDER_SLIDE_ASPECT / (widest.h + margins.y) >= now * 1.03) {
+      for (let m = 380; m <= 900 && 1 / (m + margins.x) > top.s; m += 32) at(m); // a wider figure cannot beat the best so far once its width alone caps the scale below it
       const c = top.w;
-      for (let m = c - 24; m <= c + 24 && 1 / (m + 40) > top.s; m += 8) at(m);
+      for (let m = c - 24; m <= c + 24 && 1 / (m + margins.x) > top.s; m += 8) at(m);
     }
     out.searched = probes;
     if (top.w !== w && top.s >= now * 1.03) out.betterW = {w: top.w, fromH: out.h, toH: top.h, gain: top.s / now};

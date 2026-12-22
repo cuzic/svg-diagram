@@ -5,7 +5,7 @@ import {LIGHT_COLORS} from '../tokens.ts';
 import type {GroupBand, GroupOpts, GroupStroke} from '../types/containers.ts';
 import type {BandInput} from '../types/core.ts';
 import type {Band} from '../types/index.ts';
-import {assertBoxTone, revealOf, withHandle} from './shared.ts';
+import {assertFrameTone, revealOf, withHandle} from './shared.ts';
 
 const HEX6 = /^#[0-9a-fA-F]{6}$/;
 // the light #rrggbb and its dark side, normalised. A tone name is not one (the frame of a borderless tone has no colour to take).
@@ -40,7 +40,7 @@ export function groupBand(children: BandInput, opts: GroupOpts & {id?: string} =
 }
 
 function buildGroup(children: BandInput, opts: GroupOpts, onIcon?: (band: GroupBand, name: string) => void): GroupBand {
-  assertBoxTone(opts.tone, 'group()');
+  assertFrameTone(opts.tone, 'group()');
   if ('gap' in opts && (opts as {gap?: unknown}).gap !== undefined) throw new Error('group(): there is no gap option — the space between boxes is the gap of the row() they sit in (row([...], {gap})), or diagram({gap}) between bands');
   if (opts.valign !== undefined && !['top', 'center', 'stretch'].includes(opts.valign)) throw new Error(`group(): valign must be 'top', 'center' or 'stretch', got ${JSON.stringify(opts.valign)}`);
   const styled = opts.frameStyle !== undefined;

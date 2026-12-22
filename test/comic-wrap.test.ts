@@ -44,8 +44,8 @@ test('parseTemplate: blanks {id}, {{ and }} are the braces themselves, a stray b
 const NINE: [string, number, string, string[]][] = [
   ['先に{p}しておきます。', 6, '188x100', ['先に', '{p}してお', 'きます。']],
   ['{p}しておきます。', 6, '188x72', ['{p}してお', 'きます。']],
-  ['明日までに{p}をお願いしてもいいですか？', 6, '204x100', ['明日までに', '{p}をお願', 'いしてもいいですか？']],
-  ['{p}だと思っているんですけど…', 6, '204x72', ['{p}だと思っ', 'ているんですけど…']],
+  ['明日までに{p}をお願いしてもいいですか？', 6, '224x100', ['明日までに', '{p}をお', '願いしてもいいですか？']], // ？ does not hang (ADR 0120 D2): the bubble widens by 1 em instead of leaving "か？" alone
+  ['{p}だと思っているんですけど…', 6, '224x72', ['{p}だと', '思っているんですけど…']],
   ['最近、{p}ですね。', 9, '188x100', ['最近、', '{p}', 'ですね。']],
   ['{p}してもらえると助かります。', 9, '188x100', ['{p}', 'してもらえると', '助かります。']],
   ['ちょっと{p}かもしれません。', 4, '188x100', ['ちょっと', '{p}かもしれま', 'せん。']],
@@ -60,18 +60,18 @@ for (const [tpl, max, box, lines] of NINE) {
   });
 }
 
-test('nine patterns: the boxes keep two bubbles side by side (188 + 204 <= 404px), and breaks inside a hiragana run are no more than the same sentence in kanji', () => {
+test('nine patterns: the boxes are 188, 204 or 224 px (a closing mark no longer hangs: ADR 0120 D2), and breaks inside a hiragana run are no more than the same sentence in kanji', () => {
   const hira = (c?: string) => !!c && /[ぁ-ゟ]/.test(c);
   const splits = (lines: string[]) => lines.filter((l, i) => i > 0 && hira(l[0]) && hira(lines[i - 1]!.at(-1))).length;
   let withBlank = 0, literal = 0;
   for (const [tpl, max] of NINE) {
     const w = Number(wrapped(tpl, max).box.split('x')[0]);
-    assert.ok(w === 188 || w === 204, `${tpl}: ${w}`);
+    assert.ok(w === 188 || w === 204 || w === 224, `${tpl}: ${w}`);
     withBlank += splits(wrapped(tpl, max).lines);
     literal += splits(wrapped(tpl.replace('{p}', '漢'.repeat(max)), 0).lines);
   }
-  assert.equal(withBlank, 4);
-  assert.equal(literal, 4);
+  assert.equal(withBlank, 3);
+  assert.equal(literal, 3);
 });
 
 test('the glue rule: a particle after a blank stays with it, but the で of です is not taken for one', () => {

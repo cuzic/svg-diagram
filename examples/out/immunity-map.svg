@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="363" viewBox="0 0 940 363" role="img" aria-labelledby="svg-title svg-desc">
   <title id="svg-title">免疫マップ(任せられない課長)</title>
   <desc id="svg-desc">要素: 部下に仕事を任せる、自分で直してしまう、細かく確認する、頼まずに抱え込む、不安: 任せて失敗し、責められる、失敗を見せないことに専心、(未記入)</desc>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/immunity-map.ts","sourceSha256":"7b1e903b435048ce1aec351ca63b7025b20334d18d0fc5399741e7be69390ea9"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/immunity-map.ts","sourceSha256":"7b1e903b435048ce1aec351ca63b7025b20334d18d0fc5399741e7be69390ea9","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }

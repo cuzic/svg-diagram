@@ -3,6 +3,7 @@ import {COMIC_ID} from '../comic/template.ts';
 import {CHAT_W, CHAT_W_MAX} from '../chat/constants.ts';
 import {FONT_SIZE_MAX, FONT_SIZE_MIN} from '../comic/constants.ts';
 import {loadCharacter} from '../comic/character.ts';
+import {checkCastMember} from '../comic/cast.ts';
 import type {Declares, HandleOf} from '../strict.ts';
 import type {ChatBand, ChatInput, ChatMessage, ChatOpts, ChatSheet} from '../types/chat.ts';
 import {revealOf, scopeOpt, withHandle} from './shared.ts';
@@ -44,6 +45,7 @@ function sheetOf(input: ChatInput): ChatSheet {
   for (const [k, c] of Object.entries(input.cast)) {
     if (!COMIC_ID.test(k)) throw new Error(`chat(): cast id ${JSON.stringify(k)} must be letters, digits, _ and - (starting with a letter; no . : @ #)`);
     if (c?.asset !== undefined && !COMIC_ID.test(c.asset)) throw new Error(`chat(): cast ${k}: asset id ${JSON.stringify(c.asset)} must be letters, digits, _ and -`);
+    checkCastMember('chat()', k, c);
   }
   return {version: 1, title: input.title, cast: {...input.cast}, dialogue, ...copy(input.blank)};
 }

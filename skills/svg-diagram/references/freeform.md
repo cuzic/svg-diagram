@@ -67,13 +67,34 @@ d.add(
 
 全体は `examples/areas-trace.ts` と `examples/areas-memo.ts`。
 
+### 箱の表（中身は表、見た目は箱）
+
+スライドでよく見る「箱を縦横にそろえて表に見せる」図も `areas` で書く。左上の空きは `.`、列の見出しは見出しの行全体に `chevron` を 1 つ置き、行の見出しは `muted` の箱にする。
+
+```ts
+areas(`
+  .      head   head   head
+  sales  s1     s2     s3
+  dev    d1     d2     d3
+`, {
+  head: chevron([{label: '現状'}, {label: '課題'}, {label: '打ち手'}]),
+  sales: box({title: '営業', tone: 'muted'}), s1: box({body: '…'}), s2: box({body: '…'}), s3: box({title: '…', tone: 'solid'}),
+  dev: box({title: '開発', tone: 'muted'}), d1: box({body: '…'}), d2: box({body: '…'}), d3: box({title: '…', tone: 'solid'}),
+}, {cols: [2, 3, 3, 3]}),
+connect('s3:bottom', 'd3:top', {label: '型が前提'}),   // 辺を書く（書かないと中心どうしを結び、文字を横切る）
+```
+
+- **`table` ではなくこちらを選ぶとき**: セルをすき間のあるカードにしたい、見出しを矢羽根にしたい、セルの間に矢印を引きたい、セルが行や列をまたぐ、PPTX でセルごとにアニメーションを付けたい。PPTX では箱と矢羽根の図形になる。
+- **`table` を選ぶとき**: 受け取った人が PowerPoint で行を足したり文字を増やしたりする（箱の表は行を足すと箱を全部手で動かすことになり、文字が増えても高さは伸びない）、Excel に写す。`table` は PPTX でネイティブの表になる。
+- 矢羽根の区切りは列の縁と数 px ずれる（矢の先がすき間に入る）。全体は `examples/areas-box-table.ts`。
+
 ## つなぎ方
 
 - 参照は `'id:side'`（side は `left` / `right` / `top` / `bottom` / `center`）。group の `id` も、group の中の箱の `id` も参照先になる。
 - `connect('a:right', 'b:left')` は、高さが違っても、水平に引ける所があれば水平に引く: 片方の辺の真ん中がもう片方の箱の高さの中にあれば、その高さで引く。そうでなく、2 つの高さの重なりが十分にあれば、重なりの真ん中で引く。どちらでもなければ、それぞれの辺の真ん中を結ぶ（斜め）。`branch()` の線は元の端を動かさない（扇の根元は 1 点のまま）。端の位置を決めたいときは `'a:right@0.3'`（`@` を書いた端は動かさない）。
 - 1 つから複数へ扇形に出す線は `branch('memo:right', [{to: 'c1:left'}, {to: 'c2:left', label: '…'}])`。既定は `route: 'elbow'`。`connect` を同じ元から何本も書かない。
 - 折れ線は `route: 'elbow'`、`bend: 'auto'` で他の箱を横切らない曲がり位置を選ぶ。戻りの線は `loop-under`（下を回る）と `loop-side`（同じ側の外を回る）。
-- ラベルは `label`、線の上に載せるなら `chip: true`。間隔は次の節。
+- ラベルは `label`、線の上に載せるなら `chip: true`。間隔は次の節。縦の直線のラベルは線の右（図の外に出るなら左）。図からはみ出すラベルは `check` が誤りにする。
 
 ## 枠で止める: `via`
 
@@ -101,13 +122,14 @@ connect('a:right', 'b:left', {via: 'group'}),            // 枠の中にある�
 - **縦**: `connect('a:bottom', 'b:top')` で、続く 2 つの帯（箱、row、group など。間の `connect` は数えない）を結ぶと、その 2 つの帯の間が広がる。group の中の箱どうしも同じ。`diagram({gap: 56})` と書かなくてよい。
 - 要る長さは、ラベルの幅（縦の線では高さ）、`chip` の有無、`labelAt` で決まる。`labelAt: 0.3` のように端に寄せると、近い方の端の箱に重ならないよう長く要る。
 - `areas` では、横に並ぶ領域を結ぶと `gap` が、上下に並ぶ領域を結ぶと `rowGap` が広がる（`rowGap: 56` と書かなくてよい）。
+- **`branch()` で下の段へラベル付きで扇形に出す**（縦に並べた箱 → すぐ下の素の row の 3 つ。幅を書いた狭い箱から出る扇も同じに扱う。`branch('p:bottom', [{to: 'a:top', label: '通常'}, …])`）: ラベルが元の箱に重なって止まる間隔のときだけ、2 つの帯の間（`areas` では次の行との `rowGap`。`rowGap` は全部の行で共通なので、扇のない行の間も広がる）が広がる。`spacer` を足さなくてよい。ラベルのない扇は広げない（矢じりは検査しない）。辺を書いた `connect('p:bottom', 'a:top')` を並べた 1→3 は直線で、既定の間隔のままで真ん中の箱をかすめたことにはならない。
 - 今の間隔で足りていれば変えない。
 
 **広がらない場合**（`check` / `build` が「overlaps its own end」のエラーか `connect-label-covers-arrow` の警告で知らせ、文言に要る間隔「N px」を書く）:
 
 - 広げると子が細くなりすぎる row: `cols` の row で子が元の幅の 7 割を切る、`cols` のない row で子が 80px を切る。`areas` で領域が元の幅の 7 割（か 96px）を切る。ラベルを短くする、子を減らす、図の幅を広げる。
 - `justify: 'center'` / `'start'` の row（固定幅の子）。`gap` を要る間隔以上に書く。
-- `route: 'elbow'` と `branch()` の線、辺を書かない `connect('a', 'b')`。辺を書いて直線にするか、`gap` を書く。
+- `route: 'elbow'` の線と、横向きの `branch()`、`connect` を並べた elbow の扇、辺を書かない `connect('a', 'b')`。辺を書いて直線にするか、`gap` を書く。下向きの `branch()` でも、group の中の箱から出る扇、`justify: 'center'` や `flex` の違う row への扇、`bend: 'start'` の線、間に段をはさむ線、`labelAt` が 0・1 に近くて 160px を超えて広げないと足りない扇は広げない。
 - 縦で、2 つの帯の間に高さのある帯（`spacer` など）がある線、`areas` で間に行をはさむ上下の領域を結ぶ線（間の行の高さは配置まで分からない）、隣り合わない子を結ぶ横の線（間の子を線が横切る）。
 - `image({over})` の上に置いた部品どうしの縦の線（絵の高さは変わらない）。tree・flowchart などの項目につなぐ線。
 

@@ -1,3 +1,4 @@
+import {EMPHASIS_TONES, GROUP_TONES, isColourTone} from './tokens.ts';
 // The pieces every spec part is written with (lib/spec.ts and lib/spec-parts/*.ts): the JSON Schema subset, the issue type, the schema
 // helpers and the checks shared between parts. Like lib/spec.ts, nothing here touches the disk or a process.
 export const SPEC_VERSION = 1;
@@ -30,13 +31,17 @@ export const MAX_QUOTED = 80;
 
 /** The subset of JSON Schema this file writes and validates. */
 export interface JsonSchema {
-  type?: 'object' | 'array' | 'string' | 'integer' | 'number' | 'boolean';
+  type?: 'object' | 'array' | 'string' | 'integer' | 'number' | 'boolean' | 'null';
   description?: string;
   const?: string | number;
   enum?: readonly (string | number | boolean)[];
   properties?: Readonly<Record<string, JsonSchema>>;
   required?: readonly string[];
-  additionalProperties?: false;
+  /** false: no other field; a schema: any other field, its value of this schema (a map, such as `accept`). */
+  additionalProperties?: false | JsonSchema;
+  /** With a map: what each key must be. */
+  propertyNames?: JsonSchema;
+  maxProperties?: number;
   items?: JsonSchema;
   oneOf?: readonly JsonSchema[];
   minItems?: number;
@@ -78,11 +83,19 @@ export const object = (properties: Record<string, JsonSchema>, required: readonl
 export const list = (items: JsonSchema, maxItems: number, minItems = 0): JsonSchema => ({type: 'array', items, minItems, maxItems});
 export const oneOf = (...values: readonly string[]): JsonSchema => ({type: 'string', enum: values});
 export const count = (description: string, maximum: number): JsonSchema => ({type: 'integer', minimum: 1, maximum, description});
+/** `accept` of a figure or a deck (ADR 0095 C6): rule id → why the finding is fine. Ids are checked when drawing, not here (an unknown id is info). */
+export const acceptField = (description: string, maxProperties: number): JsonSchema => ({type: 'object', properties: {}, additionalProperties: text('Why the finding is fine here.', 200),
+  propertyNames: {type: 'string', minLength: 1, maxLength: 64}, maxProperties, description});
+/** A deck's accept, and a figure's: a deck hands its ids to each figure (deckAcceptFor), so a figure holds the deck's and its own. */
+export const DECK_ACCEPT_MAX = 30, FIGURE_ACCEPT_MAX = 2 * DECK_ACCEPT_MAX;
 
-export const BOX_TONE = oneOf('plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger');
+export const BOX_TONE = oneOf(...GROUP_TONES);
+/** A frame (group) tone: not the dark c5 / c6 (its title and captions are dark). MEANING_TONE: no c1..c6, for a lane or a quadrant cell (ADR 0109). */
+export const FRAME_TONE = oneOf(...GROUP_TONES.filter(t => t !== 'c5' && t !== 'c6'));
+export const MEANING_TONE = oneOf(...GROUP_TONES.filter(t => !isColourTone(t)));
 export const TEXT_TONE = oneOf('text', 'accent', 'muted', 'danger');
 export const LINE = oneOf('solid', 'dashed', 'dotted');
-export const EMPHASIS_TONE = oneOf('plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger', 'solid', 'solid-danger');
+export const EMPHASIS_TONE = oneOf(...EMPHASIS_TONES);
 export const MAX_NODE_WIDTH: JsonSchema = {type: 'integer', minimum: 120, maximum: 400, description: 'The widest a box may grow, in px.'};
 export const ARROW = oneOf('end', 'start', 'both', 'none');
 
@@ -116,6 +129,8 @@ export interface PartDef<Result = unknown> {
   description: string;
   schema: JsonSchema;
   example: Json;
+  /** More valid examples, for a part whose uses differ in shape (board: pillars, a lever between two states, layers). The catalog lists them. */
+  examples?: readonly Json[];
   check: Check;
   build: (part: Json, at: string) => Result;
   /**
@@ -123,6 +138,8 @@ export interface PartDef<Result = unknown> {
    * function that gathers them with their places (a part whose ids are nested, such as board's groups).
    */
   anchors?: string | ((part: Json, at: string) => {id: string; path: string}[]);
+  /** A check across the figure's parts, made once however many parts hold it (the owners: ADR 0096 D4). Only the parts that need it carry it. */
+  acrossParts?: (parts: readonly Json[], issues: SpecIssue[]) => void;
   /** Said after a clash of this part's anchors with another part's, when the ids are fixed by the part (so the author cannot rename them). */
   anchorsHint?: string;
   /** Options the part takes when the spec says `lang: 'en'` and the part does not give them. */

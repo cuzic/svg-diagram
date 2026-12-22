@@ -29,7 +29,7 @@ test('sizes: a tag is 24px high with 8px padding, 6px apart, and sits in the top
   assert.equal(verdict.ok, true, verdict.problems?.join('\n'));
   const a = t.nodes.find(n => n.id === 'a') as LaidOutTree['nodes'][number], tags = a.tags ?? [];
   assert.equal(tags.length, 2);
-  for (const g of tags) { assert.equal(g.h, 24); assert.equal(g.y, a.y + 8, 'the row starts below the 8px padding'); assert.equal(g.size, 14); assert.equal(g.baseline, g.y + 17); }
+  for (const g of tags) { assert.equal(g.h, 24); assert.equal(g.y, a.y + 8, 'the row starts below the 8px padding'); assert.equal(g.size, 14); }
   assert.equal((tags[1] as {x: number}).x - ((tags[0] as {x: number}).x + (tags[0] as {w: number}).w), 6);
   const rowW = tags.reduce((s, g) => s + g.w, 0) + 6;
   assert.ok(Math.abs((tags[0] as {x: number}).x - (a.x + (a.w - rowW) / 2)) < 0.01, 'centred');
@@ -59,7 +59,6 @@ test('canvas: slide scales the tag with roles.tag and the text stays inside, wit
   assert.ok(f > 14, `roles.tag grows on a slide canvas (${f})`);
   const s = f / 14;
   assert.equal(g.h, Math.round(24 * s));
-  assert.equal(g.baseline, g.y + Math.round(17 * s));
   assert.equal(verdict.findings.filter(x => /overflow|clip|outside|overlap/i.test(x.rule)).length, 0, JSON.stringify(verdict.findings.map(x => x.rule)));
   const {svg} = await render(mindmap(item(['決定', '要確認']), {layout: 'right'}), {theme: 'blue', canvas: 'slide'});
   assert.match(svg, new RegExp(`font-size="${f}" font-weight="700" fill="#ffffff">決定`));
