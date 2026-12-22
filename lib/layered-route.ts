@@ -211,8 +211,6 @@ export interface Faces {
   loop?: (id: string) => {clear: number; turn: number} | undefined;
   /** A box that is not a rectangle (a circle, a diamond, a pill): one end per outer face, at its middle (D3.5). */
   round?: (id: string) => boolean;
-  /** A round box whose outer faces' middles the arrows inside may take (a diamond whose answers leave from its corners, `vertexDrops`): its outer ends leave from its sides (D3.5). */
-  taken?: (id: string) => boolean;
 }
 
 /**
@@ -254,7 +252,7 @@ export function faceEnds(lay: LayeredLayout, faces: Faces, portStep = 14): {ends
       r.forEach((e, k) => put(e, {x: c + (k - (n - 1) / 2) * step, y: face}));
     };
     if (faces.round?.(id)) {
-      if (!loop && !faces.taken?.(id)) row([must(list.toSorted((a, b) => b.far - a.far || a.i - b.i)[0])], N.x, N.x + N.w);
+      if (!loop) row([must(list.toSorted((a, b) => b.far - a.far || a.i - b.i)[0])], N.x, N.x + N.w);
       continue;
     }
     const lefts = list.filter(e => e.left).toSorted((a, b) => a.far - b.far || a.i - b.i), rights = list.filter(e => !e.left).toSorted((a, b) => b.far - a.far || a.i - b.i);
