@@ -150,8 +150,10 @@ export function geoMapIssues(input: {[K in 'places' | 'routes' | 'outlines' | 'b
   // judged by the segments, as the layout clips them (D6): a line that crosses the range with every point outside it is not swapped
   const frame = {x0: range.west, x1: range.east, y0: range.south, y1: range.north};
   const crosses = (l: readonly (readonly number[])[]) => clipLine(nearLon0(unwrapLine(l), range.lon0), frame).length > 0;
+  // the whole data swapped, not one far line of a bundle of coastlines: an error only when no outline as written crosses the range
+  if (lines.some(crosses)) return out;
   lines.forEach((l, i) => {
-    if (crosses(l) || !l.every(q => Math.abs(q[0] as number) <= 90)) return;
+    if (!l.every(q => Math.abs(q[0] as number) <= 90)) return;
     if (crosses(l.map(([lon, lat]) => [lat as number, lon as number]))) add(`outlines[${i}]`, 'この線は地図の範囲に入らないが、2 つの数を入れ替えると入る。点は [経度, 緯度] の順で書く');
   });
   return out;

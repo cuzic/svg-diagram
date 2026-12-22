@@ -204,12 +204,12 @@ export function layoutGeoMap(data: GeoMapBand, env: PublicEnv): {laid: LaidOutGe
     laid.markers = at.map(([mx, my], i) => ({cx: mx, cy: my, r, n: i + 1, ...(data.places[i]?.tone ? {tone: data.places[i]?.tone} : {}), number: true}));
     laid.markers.forEach((m, j) => {
       // one warning per lower marker: it names the first marker over it, and whether its number is left out
-      let first: {k: number; d: number} | undefined;
+      let first: {k: number; d: number; covers: boolean} | undefined;
       for (let k = j + 1; k < laid.markers.length; k++) {
         const o = must(laid.markers[k]), d = Math.hypot(o.cx - m.cx, o.cy - m.cy);
         const covers = overlaps({x: o.cx - R0, y: o.cy - R0, w: 2 * R0, h: 2 * R0}, {x: m.cx - must(nw[j]) / 2, y: m.cy - 0.8 * N, w: must(nw[j]), h: 1.5 * N}, 0);
         if (covers) m.number = false;
-        if ((covers || d < 1.5 * r) && !first) first = {k, d};
+        if ((covers || d < 1.5 * r) && (!first || (covers && !first.covers))) first = {k, d, covers};
       }
       if (!first) return;
       const a = must(data.places[j]), b = must(data.places[first.k]);
@@ -275,11 +275,11 @@ export function layoutGeoMap(data: GeoMapBand, env: PublicEnv): {laid: LaidOutGe
   };
 
   let laid = place(H);
-  if (env.canvas && laid.listed.length) {
-    // D3 3: on a canvas a list that pushes the band past the budget makes the map shorter by the list's height, once (the list
-    // grows as the map shrinks, so the overflow alone is not enough); a band that still fits keeps its map
-    const grown = laid.h - H - footerBase;
-    if (grown > 0 && H + grown > budget) laid = place(Math.max(floor, H - grown));
+  // D3 3: on a canvas, a list that pushes the band past the budget makes the map shorter by the overflow; a shorter map can send
+  // more names to the list, so again, at most four times (what still overflows is core's slide-canvas-overflow)
+  for (let h = H, n = 0; env.canvas && laid.listed.length && n < 4 && h > floor && laid.h - footerBase > budget + 0.5; n++) {
+    h = Math.max(floor, h - (laid.h - footerBase - budget));
+    laid = place(h);
   }
   if (laid.listed.length && data.labels !== 'list') {
     const names = laid.listed.map(i => `${i + 1} ${must(data.places[i]).label}`).join('、');

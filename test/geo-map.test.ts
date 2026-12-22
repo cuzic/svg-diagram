@@ -64,10 +64,10 @@ test('the east–west drift reproduces the D2 table, and warns past 5% at the ed
 });
 
 test('the date line: 179.5 and −179.8 are 0.7° apart, west to east; bounds may cross; a crossing outline stays one line; 180°+ is an error', async () => {
-  const places: GeoPlace[] = [{lat: -16.5, lon: 179.5, label: '西'}, {lat: -16.6, lon: -179.8, label: '東'}];
+  const places: GeoPlace[] = [{lat: 5.0, lon: 179.5, label: '西'}, {lat: 4.9, lon: -179.8, label: '東'}];
   const r = requiredRange(places, []);
   assert.ok(Math.abs(r.west - 179.5) < 0.01 && Math.abs(r.east - 180.2) < 0.01, JSON.stringify(r));
-  const {band, verdict} = await run({places, outlines: [[[179.2, -16.52], [179.9, -16.58], [-179.6, -16.56]]], source: '架空'});
+  const {band, verdict} = await run({places, outlines: [[[179.2, 4.98], [179.9, 4.92], [-179.6, 4.94]]], source: '架空'});
   const [w, e] = band.markers as [typeof band.markers[0], typeof band.markers[0]];
   assert.ok(w.cx < e.cx);
   for (const m of band.markers) assert.ok(m.cx > band.frame.x && m.cx < band.frame.x + band.frame.w);
@@ -77,7 +77,7 @@ test('the date line: 179.5 and −179.8 are 0.7° apart, west to east; bounds ma
   assert.equal(verdict.problems.length, 0);
   // bounds over the date line, and a road that starts outside them
   const withIds = places.map((p, i) => ({...p, id: ['w', 'e'][i]}));
-  const road = await run({places: withIds, bounds: {west: 179, south: -17, east: -179, north: -16}, routes: [{through: ['w', 'e'], path: [[178.8, -16.5], [179.6, -16.5], [-179.7, -16.6]]}], source: '架空'});
+  const road = await run({places: withIds, bounds: {west: 179, south: 4.5, east: -179, north: 5.5}, routes: [{through: ['w', 'e'], path: [[178.8, 5.0], [179.6, 5.0], [-179.7, 4.9]]}], source: '架空'});
   const pts = road.band.routes[0]!.paths.flat();
   assert.ok(pts.length >= 2 && pts.every(([x]) => x >= road.band.frame.x - 0.01), 'the road is drawn inside the frame from its edge');
   assert.throws(() => geoMap({places: [{lat: 0, lon: -100, label: 'A'}, {lat: 0, lon: 0, label: 'B'}, {lat: 0, lon: 100, label: 'C'}]}), /places: 地点が経度 200 度に広がる。簡易地図は狭い範囲向け。地図を分ける/);
@@ -121,7 +121,7 @@ test('the range: one place gets 2 km each way; bounds fit in the inner rectangle
   // the four corners: at the scale k, the bounds' size in px is within the inner rectangle (D3 2)
   const wPx = (bounds.east - bounds.west) * KM_PER_DEG * cos(35.15) * band.k, hPx = (bounds.north - bounds.south) * KM_PER_DEG * band.k;
   assert.ok(wPx <= band.frame.w - 2 * 28 + 0.5 && hPx <= band.frame.h + 0.5);
-  const tall: GeoMapOpts = {places: [{lat: 35, lon: 138, label: 'A'}, {lat: 36, lon: 138.01, label: 'B'}]};
+  const tall: GeoMapOpts = {places: [{lat: 35, lon: 138, label: 'A'}, {lat: 35.9, lon: 138.01, label: 'B'}]};
   assert.equal((await run(tall)).band.frame.h, 600);
   assert.equal((await run(tall, {width: 440})).band.frame.h, 560);
   assert.equal((await run({...tall, height: 300})).band.frame.h, 300);
@@ -426,8 +426,8 @@ test('route colours alike only in dark warn under auto, and say so (m2)', async 
 });
 
 test('an outline written from the west side of the date line is drawn next to the places; the drift is measured to ±85° (m2)', async () => {
-  const places: GeoPlace[] = [{lat: -16.5, lon: 179.5, label: '西'}, {lat: -16.6, lon: -179.8, label: '東'}];
-  const {band, verdict} = await run({places, outlines: [[[-179.6, -16.56], [179.9, -16.58], [179.2, -16.52]]], source: '架空'});
+  const places: GeoPlace[] = [{lat: 5.0, lon: 179.5, label: '西'}, {lat: 4.9, lon: -179.8, label: '東'}];
+  const {band, verdict} = await run({places, outlines: [[[-179.6, 4.94], [179.9, 4.92], [179.2, 4.98]]], source: '架空'});
   assert.equal(band.outlines.length, 1);
   assert.deepEqual(rules(verdict), []);
   assert.equal(distortion(80, 75, 89), distortion(80, 75, 85));
@@ -453,8 +453,9 @@ test('canvas: a hidden number passes build() at slide size (m3)', async () => {
 });
 
 test('a line that crosses the map with every point outside it is drawn, not a swap error (m4)', async () => {
-  const places = [{lat: 34, lon: 40, label: 'A'}, {lat: 36, lon: 42, label: 'B'}];
-  const outlines = [[[35, 41], [45, 31]] as const];
+  // open sea; swapped, the first point would lie inside the range
+  const places = [{lat: -36, lon: -20, label: 'A'}, {lat: -34, lon: -18, label: 'B'}];
+  const outlines = [[[-35, -19], [-3, -51]] as const];
   assert.deepEqual(geoMapIssues({places, outlines}), []);
   const {band, verdict} = await run({places, outlines, source: '架空'});
   assert.equal(band.outlines.length, 1);
@@ -465,4 +466,22 @@ test('bounds that read the long way round hint at the swap; one warning per lowe
   assert.throws(() => geoMap({places: [{lat: 0, lon: 175, label: 'A'}], bounds: {west: -170, south: -1, east: 170, north: 1}}), /west と east を取り違えていないか/);
   const {verdict} = await run({places: ['A', 'B', 'C'].map(label => ({lat: 35.1, lon: 138.1, label}))});
   assert.equal(rules(verdict).filter(r => r === 'geo-map-markers-overlap').length, 2);
+});
+
+// review round 2 (docs/reviews/pr685-round2.md)
+test('canvas: the map shrinks by the overflow until the band fits, a written height to the budget exactly', async () => {
+  for (const height of [640, 660]) {
+    const {band, verdict, laidOut} = await run({places: DENSE}, {canvas: {width: 1280, height, minText: 24, fit: 'content'}});
+    assert.ok(band.listed.length > 0);
+    assert.ok(!verdict.findings.some(f => f.rule === 'slide-canvas-overflow'), `${height}`);
+    assert.ok(band.y + band.h + laidOut.padY <= height + 0.5);
+  }
+  const {band, laidOut} = await run({places: DENSE, height: 300}, {canvas: {width: 1280, height: 680, minText: 24, fit: 'content'}});
+  assert.ok(Math.abs(band.y + band.h + laidOut.padY - 680) <= 0.5, `${band.y + band.h + laidOut.padY}`);
+});
+
+test('a correct far outline in a bundle that crosses the map is not a swap error; lon 180 is inside bounds from −180', () => {
+  const places = [{lat: 10, lon: -30, label: 'A'}, {lat: 10.5, lon: -29.5, label: 'B'}];
+  assert.deepEqual(geoMapIssues({places, outlines: [[[-30.2, 10.2], [-29.3, 10.3]], [[9.8, -29.9], [10.6, -29.6]]]}), []);
+  assert.deepEqual(geoMapIssues({places: [{lat: 0, lon: 180, label: 'A'}], bounds: {west: -180, south: -1, east: -170, north: 1}}), []);
 });
