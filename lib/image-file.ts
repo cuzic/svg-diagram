@@ -5,6 +5,8 @@ import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {describeImage, readDataImage, type ImageFile} from './image-sniff.ts';
+import {PALETTE} from './tokens.ts';
+import {redactPixels} from './image.ts';
 import type {ImageBand} from './types/image.ts';
 import type {Band} from './types/index.ts';
 import {atBand} from './source-ref.ts';
@@ -57,10 +59,10 @@ const EDGE = 60;
  * in the SVG), and map where it has content, so that what is laid over it (notes, zooms, badges) can keep off text it would hide.
  */
 export function prepareImage(band: ImageBand): void {
-  if (band.content || band.cut || !band.href) return;
+  if (band.content || band.cut || band.baked || !band.href) return;
   // only what resvg reads (not WebP: it would draw a blank page), and only when something needs it: a crop, or what is laid over the picture
   if (!/^data:image\/(png|jpeg|gif);/.test(band.href)) return;
-  if (!band.crop && !band.marks?.length && !band.zooms?.length && !band.clicks?.length) return;
+  if (!band.crop && !band.marks?.length && !band.zooms?.length && !band.clicks?.length && !band.redact?.length) return;
   const lib = loadResvg();
   if (!lib) return;
   const W = band.naturalW, H = band.naturalH;
@@ -80,14 +82,53 @@ export function prepareImage(band: ImageBand): void {
   for (let i = 3; i < px.length; i += 4) if (px[i]) { any = true; break; }
   if (!any) return;
   band.content = contentMap(px, r.w, r.h);
-  if (band.crop) {
-    const png = Buffer.from(drawn.asPng());
-    if (png.length < band.bytes) {
+  // redact: the shown region drawn again without the covered pixels, so they are in no output (ADR 0128); larger or not
+  const baked = band.redact?.length ? bakeRedact(lib, svg, px, r, band) : null;
+  if (baked || band.crop) {
+    const png = baked ?? Buffer.from(drawn.asPng());
+    if (baked || png.length < band.bytes) {
       const cut = describeImage(png);
-      band.cut = {x: r.x, y: r.y, fileW: W, fileH: H};
+      if (band.crop) band.cut = {x: r.x, y: r.y, fileW: W, fileH: H};
       band.href = cut.href; band.naturalW = cut.w; band.naturalH = cut.h; band.bytes = cut.bytes;
+      if (baked) band.baked = true;
     }
   }
+}
+
+type Box = {x: number; y: number; w: number; h: number};
+/**
+ * The shown region `r` (drawn by `svg` as `px`, premultiplied RGBA) as a PNG with each redact rect rebuilt: the picture is drawn
+ * through a mask with the rects cut out, so no covered pixel is drawn, and each rect gets its own content (ADR 0128 D1, D4).
+ * A blur or pixelate rect reads the picture without the fill rects, so what a fill hides does not reach its neighbours.
+ */
+function bakeRedact(lib: Resvg, svg: string, px: Uint8Array | Buffer, r: Box, band: ImageBand): Buffer | null {
+  const rects = redactPixels(band, r);
+  if (!rects.length) return null;
+  const pic = /<image[^>]*\/>/.exec(svg)?.[0] ?? '';
+  const rectEl = (b: Box, fill: string) => `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${fill}"/>`;
+  // masks, not an even-odd clip: two overlapping rects must both stay out
+  const fills = rects.filter(b => b.style === 'fill'), inFill = (x: number, y: number) => fills.some(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
+  const mask = (id: string, out: readonly Box[]) => `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${r.w}" height="${r.h}">${rectEl({x: 0, y: 0, w: r.w, h: r.h}, '#fff')}${out.map(b => rectEl(b, '#000')).join('')}</mask>`;
+  const body: string[] = [mask('keep', rects), mask('nofill', fills), `<g mask="url(#keep)">${pic}</g>`];
+  // fills last: nothing drawn after them reaches into them
+  [...rects.filter(b => b.style !== 'fill'), ...fills].forEach((b, i) => {
+    if (b.style === 'blur') {
+      body.push(`<clipPath id="c${i}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/></clipPath><filter id="f${i}" filterUnits="userSpaceOnUse" x="0" y="0" width="${r.w}" height="${r.h}"><feGaussianBlur stdDeviation="${Math.max(8, Math.round(Math.min(b.w, b.h) / 3))}"/></filter>`);
+      // over the page colour: the blur fades to transparent at the picture's edge
+      body.push(`<g clip-path="url(#c${i})">${rectEl(b, PALETTE.bg)}<g filter="url(#f${i})"><g mask="url(#nofill)">${pic}</g></g></g>`);
+    } else if (b.style === 'pixelate') {
+      // about one text line per square: a line of text becomes one row of squares (ADR 0128 D4)
+      const cell = Math.min(32, Math.max(12, Math.min(b.w, b.h)));
+      for (let cy = b.y; cy < b.y + b.h; cy += cell) for (let cx = b.x; cx < b.x + b.w; cx += cell) {
+        const cw = Math.min(cell, b.x + b.w - cx), ch = Math.min(cell, b.y + b.h - cy), sum = [0, 0, 0, 0];
+        for (let y = cy; y < cy + ch; y++) for (let x = cx; x < cx + cw; x++) if (!inFill(x, y)) for (let k = 0; k < 4; k++) sum[k] = (sum[k] ?? 0) + (px[(y * r.w + x) * 4 + k] ?? 0);
+        const [sr = 0, sg = 0, sb = 0, sa = 0] = sum, rgb = (v: number) => sa ? Math.round(v * 255 / sa) : 0; // premultiplied: divide by the alpha
+        if (sa) body.push(`<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="rgb(${rgb(sr)},${rgb(sg)},${rgb(sb)})" fill-opacity="${Math.round(sa / (cw * ch)) / 255}"/>`);
+      }
+    } else body.push(rectEl(b, PALETTE.muted));
+  });
+  const out = svg.replace(pic, body.join(''));
+  try { return Buffer.from(new lib.Resvg(out, {fitTo: {mode: 'original'}, font: {loadSystemFonts: false}}).render().asPng()); } catch { return null; }
 }
 
 /** The share of each CONTENT_CELL square's pixels that sit on a sharp edge (RGBA pixels, w x h). */

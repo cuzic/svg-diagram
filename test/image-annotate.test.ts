@@ -146,12 +146,12 @@ test('a zoom draws the region enlarged in a window tied to it by a line; its id 
   void laidOut;
 });
 
-test('redact covers a region and warns that the pixels stay in the file; a zoom of a redacted region is a problem', async () => {
+test('redact is baked into the picture: a fill keeps its tone over it, a blur needs no filter, and nothing warns (ADR 0128)', async () => {
   const r = await renderDiagram(diagram({theme: 'blue', title: 't'}).add(image(kitchen, {alt: 'x', width: 480, redact: [{rect: [0, 0, 0.3, 0.2]}, {rect: [0.5, 0.5, 0.2, 0.2], style: 'blur'}]})), {name: 'r.svg', budget: 'cacheOnly'});
-  assert.ok(r.verdict.findings.some(f => f.rule === 'image-redact-embedded'));
-  assert.match(r.svg, /<feGaussianBlur/);
-  const {verdict} = await laid({alt: 'x', redact: [{rect: [0, 0, 0.3, 0.2]}], zooms: [{rect: [0.1, 0.05, 0.1, 0.1]}]});
-  assert.ok(verdict.problems.some(p => /redacted region/.test(p)));
+  assert.ok(!r.verdict.findings.some(f => f.rule === 'image-redact-embedded'));
+  assert.doesNotMatch(r.svg, /<feGaussianBlur/);
+  assert.match(r.svg, /<rect x="\d+" y="\d+" width="144" height="64" fill="#/);
+  assert.ok(!r.svg.includes(kitchenPng().toString('base64').slice(40, 120)), 'the file is rebuilt, not embedded as it was');
 });
 
 test('clicks draw a pointer and a ripple at the point', async () => {
