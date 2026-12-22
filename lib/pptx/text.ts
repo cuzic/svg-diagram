@@ -43,7 +43,7 @@ export function paragraphsOf(runs: Run[], boxTone: string | undefined, day: Laid
     const base = hex(runColorOf(tones, r.tone, boxTone, day));
     const spaced = align === 'l' ? breakSpaces(r.text, r.lines) : r.lines;
     const lines = spaced.map((ln, k) => {
-      const spans = r.lineSpans?.[k], tail = ln.length > (r.lines[k] ?? '').length ? ' ' : '';
+      const spans = r.lineSpans?.[k], tail = ln.slice((r.lines[k] ?? '').length);
       const body = spans ? spans.map((sp, j) => runXml(sp.text + (j === spans.length - 1 ? tail : ''), r.size, sp.bold === true || r.weight === 700, r.mono, sp.tone && !isColourTone(boxTone) ? hex(textColorOf(tones, sp.tone, day)) : base, fonts)).join('') : runXml(ln, r.size, r.weight === 700, r.mono, base, fonts);
       return (k ? `<a:br><a:rPr lang="ja-JP" sz="${Math.round(r.size * 75)}"/></a:br>` : '') + body;
     }).join('');
