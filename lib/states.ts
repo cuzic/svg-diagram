@@ -163,6 +163,8 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
         return {clear: Math.max(LOOP_W, along / 2) + 14, turn: Math.max(stubOf(env.space), (along - len) / 2 + 14)};
       },
       round: id => { const sh = band.states.find(st => st.id === id)?.shape; return sh === 'circle' || sh === 'diamond' || sh === 'pill'; },
+      // D3.5: a diamond with two or three answers inside may start them at its corners (vertexDrops), which are its outer faces' middles in either dir: the inside arrows keep them
+      taken: id => { const inner = band.transitions.filter((t, i) => t.from === id && t.to !== id && !picked.has(i)).length; return band.states.find(st => st.id === id)?.shape === 'diamond' && inner >= 2 && inner <= 3; },
     };
     const thick = (t: {label?: string; approval?: ApprovalChip}): number => dir === 'right' ? chipOf(t)?.h ?? chipH(S) : edgeW(t) + 6;
     const tOf = (i: number) => band.transitions[i];

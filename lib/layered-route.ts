@@ -211,6 +211,8 @@ export interface Faces {
   loop?: (id: string) => {clear: number; turn: number} | undefined;
   /** A box that is not a rectangle (a circle, a diamond, a pill): one end per outer face, at its middle (D3.5). */
   round?: (id: string) => boolean;
+  /** A round box whose outer faces' middles the arrows inside may take (a diamond whose answers leave from its corners, `vertexDrops`): its outer ends leave from its sides (D3.5). */
+  taken?: (id: string) => boolean;
 }
 
 /**
@@ -252,7 +254,7 @@ export function faceEnds(lay: LayeredLayout, faces: Faces, portStep = 14): {ends
       r.forEach((e, k) => put(e, {x: c + (k - (n - 1) / 2) * step, y: face}));
     };
     if (faces.round?.(id)) {
-      if (!loop) row([must(list.toSorted((a, b) => b.far - a.far || a.i - b.i)[0])], N.x, N.x + N.w);
+      if (!loop && !faces.taken?.(id)) row([must(list.toSorted((a, b) => b.far - a.far || a.i - b.i)[0])], N.x, N.x + N.w);
       continue;
     }
     const lefts = list.filter(e => e.left).toSorted((a, b) => a.far - b.far || a.i - b.i), rights = list.filter(e => !e.left).toSorted((a, b) => b.far - a.far || a.i - b.i);
@@ -565,8 +567,9 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
     lay.edges.forEach((e, i) => {
       if (e.self || !e.outer) return;
       const f = face?.get(i), l1 = layerOf(e.from), l2 = layerOf(e.to), fw = l1 < l2, lane = laneY(i);
-      const farOf = (id: string): number => { const n = nodeOf(id); return Math.abs(lane - (n.y + n.h / 2)); };
       const low = lane < nodeOf(e.from).y;
+      // how far out its lane is (the order of the lanes, not the distance from its own box: two boxes of one layer differ more than two lanes do)
+      const farOf = (_id: string): number => low ? -lane : lane;
       outerTurns.set(i, {tail: NaN, head: NaN});
       if (!f?.tail) list.push({i, end: 0, g: fw ? l1 : l1 - 1, fromLeft: fw, far: farOf(e.from), id: e.from, low});
       if (!f?.head) list.push({i, end: 1, g: fw ? l2 - 1 : l2, fromLeft: !fw, far: farOf(e.to), id: e.to, low});

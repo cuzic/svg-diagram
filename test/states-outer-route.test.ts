@@ -277,3 +277,22 @@ test('statesProblems (ADR 0123 D3.7): an outer arrow\'s label above the band is 
   assert.match(statesProblems(band(true)).join('\n'), /label "即貸出" runs outside the figure above or below/);
   assert.deepEqual(statesProblems(band(false)), []);
 });
+
+test('ADR 0123 D3.2 (review M1): side ends of two states of one layer turn in lane order: the outer lane turns nearer the states, no crossing between them', async () => {
+  const st = [S('s', '開始'), S('p', '状態P'), S('q', '状態Q'), S('x', '状態X'), S('y', '状態Y'), S('z', '状態Z')];
+  const ts: Transition[] = [{from: 's', to: 'p'}, {from: 's', to: 'q'}, {from: 'p', to: 'p', label: 'くり返し処理'}, {from: 'p', to: 'x'}, {from: 'q', to: 'x'}, {from: 'x', to: 'y'}, {from: 'y', to: 'z'}, {from: 'p', to: 'z', label: '飛ぶP', ...O}, {from: 'q', to: 'y', label: '飛ぶQ', ...O}];
+  const {t, verdict} = await laid(stateDiagram(st, ts, {dir: 'right'}), {width: 1300});
+  assert.deepEqual(verdict.problems, []);
+  assert.equal(crossingsOf([edge(t, 'p', 'z').points, edge(t, 'q', 'y').points], {margin: 2, tol: 0.5}), 0);
+});
+
+test('ADR 0123 D3.5 (review M2): a diamond whose answers may leave from its corners keeps them; its outer arrow leaves from a side', async () => {
+  const st = [S('s', '開始'), S('d', '判断', {shape: 'diamond'}), S('y', 'はい側'), S('n', 'いいえ側'), S('e', '終わり')];
+  const base: Transition[] = [{from: 's', to: 'd'}, {from: 'd', to: 'y', label: 'はい'}, {from: 'd', to: 'n', label: 'いいえ'}, {from: 'y', to: 'e'}, {from: 'n', to: 'e'}];
+  for (const extra of [{from: 'd', to: 'e', label: '直行', ...O}, {from: 'e', to: 'd', label: '戻す', ...O}] as Transition[]) {
+    const {t, verdict} = await laid(stateDiagram(st, [...base, extra], {dir: 'right'}));
+    assert.deepEqual(verdict.problems, []);
+    const outer = edge(t, extra.from, extra.to).points, at = extra.from === 'd' ? outer[0]! : outer.at(-1)!;
+    for (const e of t.edges.filter(x => x.from === 'd' && !x.outer)) assert.ok(Math.hypot(e.points[0]!.x - at.x, e.points[0]!.y - at.y) > 1, `${extra.from} -> ${extra.to} shares a corner with d -> ${e.to}`);
+  }
+});
