@@ -87,6 +87,12 @@ test('what a fill hides does not reach a blur or pixelate next to it or over it'
   }
 });
 
+test('a pixelate square half under a fill stays opaque beside it', async () => {
+  const r = await renderDiagram(diagram({theme: 'blue', title: 't'}).add(image(file, {alt: 'x', units: 'px', redact: [{rect: [20, 10, 30, 30], style: 'pixelate'}, {rect: [20, 10, 15, 30]}]})), {name: 'r.svg', budget: 'cacheOnly'});
+  const {px, w} = pixels(hrefs(r.svg)[0]!);
+  assert.equal(px[(20 * w + 45) * 4 + 3], 255);
+});
+
 test('a transparent picture, overlapping rects and a rect at the edge keep no covered pixel', async () => {
   const clear = path.join(dir, 'clear.png');
   fs.writeFileSync(clear, makePng(100, 60, (x, y) => x >= 20 && x < 50 && y >= 10 && y < 40 ? [...SECRET[(x + y) % 2]!, 120] : [0, 0, 0, 0], true));

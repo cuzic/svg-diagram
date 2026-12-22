@@ -120,14 +120,21 @@ function bakeRedact(lib: Resvg, svg: string, px: Uint8Array | Buffer, r: Box, ba
       // about one text line per square: a line of text becomes one row of squares (ADR 0128 D4)
       const cell = Math.min(32, Math.max(12, Math.min(b.w, b.h)));
       for (let cy = b.y; cy < b.y + b.h; cy += cell) for (let cx = b.x; cx < b.x + b.w; cx += cell) {
-        const cw = Math.min(cell, b.x + b.w - cx), ch = Math.min(cell, b.y + b.h - cy), sum = [0, 0, 0, 0];
-        for (let y = cy; y < cy + ch; y++) for (let x = cx; x < cx + cw; x++) if (!inFill(x, y)) for (let k = 0; k < 4; k++) sum[k] = (sum[k] ?? 0) + (px[(y * r.w + x) * 4 + k] ?? 0);
-        const [sr = 0, sg = 0, sb = 0, sa = 0] = sum, rgb = (v: number) => sa ? Math.round(v * 255 / sa) : 0; // premultiplied: divide by the alpha
-        if (sa) body.push(`<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="rgb(${rgb(sr)},${rgb(sg)},${rgb(sb)})" fill-opacity="${Math.round(sa / (cw * ch)) / 255}"/>`);
+        const cw = Math.min(cell, b.x + b.w - cx), ch = Math.min(cell, b.y + b.h - cy);
+        const touched = fills.some(f => f.x < cx + cw && cx < f.x + f.w && f.y < cy + ch && cy < f.y + f.h);
+        let sr = 0, sg = 0, sb = 0, sa = 0, n = 0;
+        for (let y = cy; y < cy + ch; y++) for (let x = cx; x < cx + cw; x++) {
+          if (touched && inFill(x, y)) continue;
+          const i = (y * r.w + x) * 4;
+          sr += px[i] ?? 0; sg += px[i + 1] ?? 0; sb += px[i + 2] ?? 0; sa += px[i + 3] ?? 0; n++;
+        }
+        const rgb = (v: number) => Math.round(v * 255 / sa); // premultiplied: divide by the alpha
+        // the alpha over the pixels averaged (not the cell): the part beside a fill is not left see-through
+        if (sa) body.push(`<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="rgb(${rgb(sr)},${rgb(sg)},${rgb(sb)})" fill-opacity="${Math.round(sa / n) / 255}"/>`);
       }
     } else body.push(rectEl(b, PALETTE.muted));
   });
-  const out = svg.replace(pic, body.join(''));
+  const out = svg.replace(pic, () => body.join(''));
   try { return Buffer.from(new lib.Resvg(out, {fitTo: {mode: 'original'}, font: {loadSystemFonts: false}}).render().asPng()); } catch { return null; }
 }
 
