@@ -84,7 +84,9 @@ test('--keep-going (ADR 0127): a broken slide is a placeholder, the rest is writ
   assert.deepEqual(slides.map(s => [s.title, s.failed ?? false]), [['最初', false], ['このスライドは描けませんでした', true], ['次', false], ['このスライドは描けませんでした', true]]);
   for (const s of slides) assert.ok(files[path.join('talk', s.url)]?.startsWith('<svg'), s.url);
   assert.match(slides[1]?.text ?? '', /理由: slides\[1\]\.figure\.parts\[0\]\.type: must be one of/);
-  assert.match(slides[3]?.text ?? '', /理由: boom\.ts: .*cannot read data\.csv/);
+  assert.match(slides[3]?.text ?? '', /理由: boom\.ts を実行できませんでした/);
+  assert.ok(!(slides[3]?.text ?? '').includes('data.csv'), 'a .ts figure\'s own message is not on the site');
+  assert.match(r.stderr, /boom\.ts: .*data\.csv/); // it is in stderr
   for (const [f, body] of Object.entries(files)) assert.ok(!body.includes(proj) && !body.includes('My Files') && !body.includes(os.homedir()), `a folder of this machine in ${f}`);
   assert.match(files['index.html'] as string, /4 枚\(2 枚は描けず\)/);
 });

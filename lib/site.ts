@@ -183,13 +183,26 @@ export function failedSlides(errors: readonly string[], sources: ReadonlyMap<str
  */
 export function shortReason(error: string, folders: readonly string[] = []): string {
   let line = (error.split('\n')[0] ?? '').replace(/^[✗\s]+/, '');
-  for (const f of [...folders].filter(Boolean).sort((a, b) => b.length - a.length)) {
-    const forms = [`file://${f.replace(/\\/g, '/')}`, f, f.replace(/\\/g, '/')].map(x => x.replace(/[\\/]+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    line = line.replace(new RegExp(`(?:${forms.join('|')})(?:[\\\\/][^\\\\/:\\n]*(?=[\\\\/]))*[\\\\/]?`, 'g'), '');
+  // a root (`/`, `C:\`) is no folder to cut: everything would go
+  for (const f of folders.map(x => x.replace(/[\\/]+$/, '')).filter(x => x && !/^[A-Za-z]:$/.test(x)).sort((a, b) => b.length - a.length)) {
+    const forms = [`file://${f.replace(/\\/g, '/')}`, f, f.replace(/\\/g, '/')].map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    // only the whole folder (not /home/al in /home/alice); a drive letter in either case
+    line = line.replace(new RegExp(`(?:${forms.join('|')})(?=[\\\\/]|$|[\\s:'")」）])(?:[\\\\/][^\\\\/:\\n]*(?=[\\\\/]))*[\\\\/]?`, /^[A-Za-z]:/.test(f) ? 'gi' : 'g'), '');
   }
   line = line
     .replace(/(?<![\w.~-])(?:file:\/\/)?(?:[A-Za-z]:)?[\\/](?:[^\s\\/]+[\\/])+([^\s\\/:'"」）)]+)/g, '$1').replace(/\{/g, '｛').replace(/\}/g, '｝').trim(); // a {ref:…} in the message is not a reference in the placeholder
   return line.length > 100 ? `${line.slice(0, 99)}…` : line;
+}
+
+/**
+ * The reason a placeholder shows: a .ts figure's own exception is its author's text (data, addresses, tokens may be in it), so only that
+ * the file failed is shown; the deck's and the figures' checks are said as they are (shortened).
+ */
+export function placeholderReason(error: string, folders: readonly string[] = []): string {
+  const head = error.replace(/^[✗\s]+/, '');
+  if (/^[^A-Za-z]*slides\[\d+\]/.test(head)) return shortReason(error, folders);
+  const file = /^(.*?\.[cm]?[jt]sx?):/.exec(head)?.[1];
+  return file ? `${shortReason(file, folders)} を実行できませんでした(誤りの全文は site の標準エラーに出ています)` : shortReason(error, folders);
 }
 
 /** The deck (as read from its file) with each slide in `failed` (index → problem) replaced by a placeholder that says why; one in `bare` keeps no field (a kept one may be what is wrong). */
@@ -199,8 +212,10 @@ export function withPlaceholders(deck: unknown, failed: ReadonlyMap<number, stri
   return {...(deck as Record<string, unknown>), slides: slides.map((s: unknown, i) => {
     const why = failed.get(i);
     if (why === undefined) return s;
-    const kept = isObject(s) && !bare.has(i) ? Object.fromEntries(KEPT.filter(k => s[k] !== undefined).map(k => [k, s[k]])) : {};
-    return {...kept, title: PLACEHOLDER_TITLE, lead: `理由: ${shortReason(why, folders)}`};
+    // bare: no kept field and no reason either (a reason quoting a character no font has would fail again)
+    if (bare.has(i)) return {title: PLACEHOLDER_TITLE};
+    const kept = isObject(s) ? Object.fromEntries(KEPT.filter(k => s[k] !== undefined).map(k => [k, s[k]])) : {};
+    return {...kept, title: PLACEHOLDER_TITLE, lead: `理由: ${placeholderReason(why, folders)}`};
   })};
 }
 

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {assignSlugs, extraClash, extraPathProblem, failedSlides, headersFile, isInside, manifestJson, onlyOsFiles, parseSite, PLACEHOLDER_TITLE, shortReason, slidesJson, slugify, slugSource, strangers, withPlaceholders, writtenBefore} from '../lib/site.ts';
+import {assignSlugs, extraClash, extraPathProblem, failedSlides, placeholderReason, headersFile, isInside, manifestJson, onlyOsFiles, parseSite, PLACEHOLDER_TITLE, shortReason, slidesJson, slugify, slugSource, strangers, withPlaceholders, writtenBefore} from '../lib/site.ts';
 import {PAGE_CSP, PAGE_CSP_META, PRESENT_JS, printPage, siteIndexPage, SVG_CSP, viewerPage} from '../lib/present/ui.ts';
 import {PAGE_HEADERS, SVG_HEADERS} from '../lib/present/guard.ts';
 
@@ -85,9 +85,14 @@ test('--keep-going (ADR 0127): problems placed on slides, reasons without folder
   assert.equal(shortReason('x'.repeat(200)).length, 100);
   assert.equal(shortReason('✗ /home/Jo Ann/deck/fig.ts: cannot read /home/Jo Ann/My Data/x.csv (file:///home/Jo Ann/deck/fig.ts:1:7)', ['/home/Jo Ann']), 'fig.ts: cannot read x.csv (fig.ts:1:7)');
   assert.equal(shortReason('C:\\Users\\Jo Ann\\OneDrive - Acme\\fig.ts: x', ['C:\\Users\\Jo Ann']), 'fig.ts: x');
+  assert.equal(shortReason('c:\\Users\\Jo Ann\\deck\\x.ts: boom', ['C:\\Users\\Jo Ann']), 'x.ts: boom');
+  assert.equal(shortReason('/home/alice/x.ts: a', ['/home/al']), 'x.ts: a');
+  assert.equal(shortReason('1/2 of the room, see a/b', ['/', 'C:\\']), '1/2 of the room, see a/b');
+  assert.equal(placeholderReason('✗ /home/Jo Ann/deck/fig.ts: token=SECRET at https://x', ['/home/Jo Ann']), 'fig.ts を実行できませんでした(誤りの全文は site の標準エラーに出ています)');
+  assert.equal(placeholderReason('slides[1].figure: bad', []), 'slides[1].figure: bad');
   const deck = {title: 'T', slides: [{title: 'a'}, {id: 'b', section: 's', layout: 'cover', title: 'b', figure: 'f.ts'}]};
-  assert.deepEqual((withPlaceholders(deck, new Map([[1, 'x']]), [], new Set([1])) as {slides: unknown[]}).slides[1], {title: PLACEHOLDER_TITLE, lead: '理由: x'});
-  assert.deepEqual(withPlaceholders(deck, new Map([[1, '✗ /w/f.ts: boom']])), {title: 'T', slides: [{title: 'a'}, {id: 'b', section: 's', title: PLACEHOLDER_TITLE, lead: '理由: f.ts: boom'}]});
+  assert.deepEqual((withPlaceholders(deck, new Map([[1, 'x']]), [], new Set([1])) as {slides: unknown[]}).slides[1], {title: PLACEHOLDER_TITLE});
+  assert.deepEqual(withPlaceholders(deck, new Map([[1, '✗ /w/f.ts: boom']])), {title: 'T', slides: [{title: 'a'}, {id: 'b', section: 's', title: PLACEHOLDER_TITLE, lead: '理由: f.ts を実行できませんでした(誤りの全文は site の標準エラーに出ています)'}]});
   assert.equal(JSON.parse(slidesJson('T', [{hash: 'h', title: 't', text: 'x', failed: true}])).slides[0].failed, true);
 });
 

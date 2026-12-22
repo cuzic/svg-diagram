@@ -176,7 +176,7 @@ for (const [i, d] of plan.decks.entries()) {
   for (const k of [...failed.keys()].sort((a, b) => a - b)) placeholders.push(`${slug}/ slide ${k + 1}`);
   for (const w of r.warnings) console.error(`⚠ ${shown}: ${w}`);
   const slides = r.slides as RenderedSlide[];
-  const title = d.title || r.title || slides[0]?.title || path.basename(d.deck, '.json');
+  const title = d.title || r.title || slides.find((_s, k) => !failed.has(k))?.title || path.basename(d.deck, '.json'); // a placeholder's title is no deck's
   drawn.push({deck: d, slug, title, slides, failed: new Set(failed.keys()), fonts: cfg.fonts});
   console.log(`✓ ${slug}/: ${slides.length} slides (${Date.now() - t0} ms)  ${shown}`);
 }
