@@ -349,6 +349,7 @@ const EXPECTED_SCOPE = {
   'doc-width': 'diagram',
   'flowchart-decision-edges': 'band',
   'ladder-height-bound': 'band',
+  'states-outer-hint': 'band',
   'forest-clipped': 'band',
   'forest-weight-partial': 'band',
   'auto-fit-applied': 'band',

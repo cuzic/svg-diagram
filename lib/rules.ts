@@ -13,6 +13,7 @@ import {rcaRules} from './rca-rules.ts';
 import {shrinkRules} from './verify-shrink.ts';
 import {axisRules} from './axis-comparison.ts';
 import {flowchartRules} from './verify-flowchart.ts';
+import {statesOuterRules} from './verify-states-outer.ts';
 import {concentricRules} from './verify-concentric.ts';
 import {gridRules} from './verify-grid.ts';
 import {boxLikeRules} from './verify-box-like.ts';
@@ -144,6 +145,7 @@ export const RULE_DOCS = {
   'doc-width': '文書の図の幅が本文の表示幅（約 930px）を超え、文字が縮む（canvas の図と slide + fill の図は対象外。デッキが描くときは出さないが、同じファイルの check / build は出す。diagram({maxWidth}) で図ごとに閾値を変える。幅そのものは diagram({width})）',
   'flowchart-decision-edges': flowchartRules['flowchart-decision-edges'].doc,
   'ladder-height-bound': flowchartRules['ladder-height-bound'].doc,
+  'states-outer-hint': statesOuterRules['states-outer-hint'].doc,
   'forest-clipped': forestRules['forest-clipped'].doc,
   'forest-weight-partial': forestRules['forest-weight-partial'].doc,
   'auto-fit-applied': layoutFitRules['auto-fit-applied'].doc,
@@ -294,6 +296,7 @@ export const RULE_LOCATION = {
   'doc-width': 'diagram',
   'flowchart-decision-edges': flowchartRules['flowchart-decision-edges'].scope,
   'ladder-height-bound': flowchartRules['ladder-height-bound'].scope,
+  'states-outer-hint': statesOuterRules['states-outer-hint'].scope,
   'forest-clipped': forestRules['forest-clipped'].scope,
   'forest-weight-partial': forestRules['forest-weight-partial'].scope,
   'auto-fit-applied': layoutFitRules['auto-fit-applied'].scope,

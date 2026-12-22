@@ -1,0 +1,12 @@
+{
+  "$schema": "../schema/deck.schema.json",
+  "title": "動画のあるデッキ",
+  "slides": [
+    {"title": "申請の操作", "lead": "画面の右上から申請を始める。", "figure": {"video": "media/demo.mp4", "poster": "media/demo.jpg", "title": "申請の操作の録画"}},
+    {"title": "録画と手順", "columns": [
+      {"caption": "録画", "figure": {"video": "media/demo.mp4", "poster": "media/demo.jpg", "title": "申請の操作の録画"}},
+      {"caption": "手順", "text": "・右上の「申請」を押す\n・内容を書く\n・「送る」を押す"}
+    ]},
+    {"title": "ポスターの無い動画", "figure": {"video": "media/demo2.webm"}}
+  ]
+}

@@ -12,6 +12,7 @@ export const SHELL: Record<string, Shell> = {
   'deck-file': {reason: 'reads deck and figure files from disk'},
   'deck-load': {reason: 'loads decks from disk with the full spec validator'},
   'deck-load-selective': {reason: 'loads decks from disk with the selected spec validators'},
+  'deck-plan-node': {reason: 'plans a deck file from disk: loads its config, fonts and figures (pptx-deck and slides share it)'},
   'deck-render-figure': {reason: 'loads figure sources and dispatches to the Node renderers'},
   'deck-render-spec': {reason: 'measures deck figure text with the Node measurement backend'},
   'deck-viewer': {reason: 'reads the viewer assets'},

@@ -10,6 +10,7 @@ import {askTextSize} from './flow-grow.ts';
 import {definitionFor} from './full-definitions.ts';
 import {formatBuildError} from './error-format.ts';
 import type {Diagram} from './types/core.ts';
+import {videoDiagram, type DeckVideo} from './deck-video.ts';
 import type {Config} from './types/project.ts';
 import type {RenderResult} from './types/verdicts.ts';
 
@@ -101,6 +102,12 @@ export async function renderDeckFigure(i: number, spec: unknown, source: string 
 }
 
 /** A reader of .ts figures that reads each once into `loaded` (ADR 0106 D1): a watcher's fresh read makes a new copy of its modules each time. */
+/** ADR 0124: the video figures as diagrams in `loaded` (by their video file, as `sources` names them), so they are drawn as .ts figures are. */
+export function seedVideos(loaded: Map<string, Promise<Diagram>>, videos: ReadonlyMap<string, DeckVideo> | undefined, cfg: Config): Map<string, Promise<Diagram>> {
+  for (const v of videos?.values() ?? []) if (!loaded.has(v.src)) loaded.set(v.src, Promise.resolve(applyConfig(videoDiagram(v), cfg)));
+  return loaded;
+}
+
 function loadOnce(loaded: Map<string, Promise<Diagram>>, cfg: Config, fresh?: boolean): (src: string) => Promise<Diagram> {
   return src => {
     const known = loaded.get(src);

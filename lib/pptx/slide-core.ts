@@ -81,14 +81,14 @@ function bandsXml(ctx: Ctx, from: number, to: number, bandXml: BandXml<LaidOutBa
   return out;
 }
 
-export function planSlideWith(ld: LaidOutDiagram, fonts: Fonts, bandXml: BandXml<LaidOutBand>, {title = '', desc = '', stage, spans = {}, overlay}: {title?: string; desc?: string; stage?: number; spans?: PptxSpans; overlay?: Ctx['overlay']} = {}): SlidePlan {
+export function planSlideWith(ld: LaidOutDiagram, fonts: Fonts, bandXml: BandXml<LaidOutBand>, {title = '', desc = '', stage, spans = {}, overlay, markConnect, markLabel}: {title?: string; desc?: string; stage?: number; spans?: PptxSpans; overlay?: Ctx['overlay']; /** Wraps each connect's shapes (ADR 0122 D1: marks them for the Slides reader). */ markConnect?: (c: LaidOutDiagram['connects'][number], xml: string) => string; /** Wraps each connect's label (the same, for its words and chips). */ markLabel?: (xml: string) => string} = {}): SlidePlan {
   let last = 1;
   // the tone overrides are resolved here, from the diagram itself: the native shapes draw them as the svg does (ADR 0031 §2)
   const {bands, tones, palette, appearance} = ld;
   const ctx: Ctx = {ld, tones: strokeEnvDefOf(bands)?.strokeEnv?.(tones, bands, palette) ?? toneEnv(tones, palette), fonts, stage, next: () => ++last, glue: new Map(), pictures: [], count: new Map(), overlay};
   const shapes = bandsXml(ctx, 0, ld.laidOut.length, bandXml, spans);
-  const lines = ld.connects.map(c => connectXml(c, ctx)); // after the shapes, so they sit on top as in the svg
-  const labels = ld.connects.map(c => labelXml(c, ctx));
+  const lines = ld.connects.map(c => markConnect ? markConnect(c, connectXml(c, ctx)) : connectXml(c, ctx)); // after the shapes, so they sit on top as in the svg
+  const labels = ld.connects.map(c => { const x = labelXml(c, ctx); return markLabel && x ? markLabel(x) : x; });
   // Recolour native shapes from the same table as the SVG. A transparent dark figure still needs a panel on the slide.
   const recoloured = mapOf(ctx.tones, appearance) !== null, paint = paintOf(ctx.tones, appearance);
   let body = [...shapes, ...lines, ...labels].join('');
