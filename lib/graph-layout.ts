@@ -168,7 +168,21 @@ export interface LayeredOpts {
    * of them or only the `declared` ones (`back`). The first lane is `gap` beyond the boxes on the far across side, the next ones `step` further out,
    * the longest return outermost. Such an edge comes out with `outer` set and four points (its two centres and two points on its lane); the router draws it.
    */
-  outer?: {which: 'all' | 'declared'; gap: number; step: number; /** which side of the figure a return's lane is on: 'far' (default) past the boxes on the high across side, 'near' on the side its two ends are nearer to (fewer arrows to cross on the way to the lane), 'low' all of them on the low across side */ side?: 'far' | 'near' | 'low'};
+  outer?: {
+    which?: 'all' | 'declared'; gap: number; step: number; /** which side of the figure a return's lane is on: 'far' (default) past the boxes on the high across side, 'near' on the side its two ends are nearer to (fewer arrows to cross on the way to the lane), 'low' all of them on the low across side */ side?: 'far' | 'near' | 'low';
+    /** ADR 0123 D3.1: edges (by input index) that run in an outer lane whatever the layers they skip and their direction (`route: 'outer'`). */
+    pick?: ReadonlySet<number>;
+    /** ADR 0123 D3.1: edges that stay inside even when `which` takes them (`route: 'inline'`). */
+    keep?: ReadonlySet<number>;
+    /** ADR 0123 D2: the side of each outer edge's lane, by its index and whether the layering reversed it (in place of `side`). */
+    sideOf?: (index: number, reversed: boolean) => 'low' | 'high';
+    /** ADR 0123 D3.4: the room from an outer edge's lane to the next lane out (default `step`). */
+    stepAfter?: (index: number) => number;
+    /** ADR 0123 D3.4/D3.8: the room past the outermost lane of a side (its label), by that lane's edge. Default 2. */
+    roomAfter?: (index: number) => number;
+    /** ADR 0123 D3.6: added before the first lane of a side (a self-loop and its label sit between the boxes and the lanes). */
+    extraGap?: {low?: number; high?: number};
+  };
   /**
    * The most a row may take on the across axis (ADR 0010 D7). A layer whose nodes (and the dummies of the arrows passing through it) add up to more is cut,
    * in input order, into rows, and each row is a layer of its own (the later layers move down one number per row), so the corridors between layers still
@@ -408,11 +422,17 @@ export function layoutLayered(nodes: LayeredNode[], edges: LayeredEdge[], opts: 
     }
   }
 
+  // an edge that runs in an outer lane (no dummies): a return two layers or more long that `which` takes, or one `pick` names (ADR 0123 D3.1); `keep` stays inside
+  const declaredSet = new Set(opts.back ?? []);
+  const outerEdge = (d: typeof dag[number]): boolean => {
+    const o = opts.outer;
+    if (!o || o.keep?.has(d.index)) return false;
+    return !!o.pick?.has(d.index) || (d.rev && Math.abs(must(layer.get(d.b)) - must(layer.get(d.a))) >= 2 && (o.which === 'all' || (o.which === 'declared' && declaredSet.has(d.index))));
+  };
   // 2b. fold: a layer wider than `fold` becomes rows, each its own layer (ADR 0010 D7). The order is not known yet, so the nodes go to the rows in input order.
   const folded = opts.fold === undefined ? [] : foldLayers();
   function foldLayers(): {layer: number; rows: number}[] {
     const limit = must(opts.fold), nOld = Math.max(0, ...layer.values()) + 1;
-    const outerEdge = (d: typeof dag[number]): boolean => !!opts.outer && d.rev && Math.abs(must(layer.get(d.b)) - must(layer.get(d.a))) >= 2 && (opts.outer.which === 'all' || (opts.back ?? []).includes(d.index));
     const through = dag.filter(d => must(layer.get(d.a)) !== must(layer.get(d.b)) && !outerEdge(d)); // the edges that get dummies
     const skips = Array.from({length: nOld}, () => 0); // dummies of the arrows that pass over a whole layer: in every row of it
     const inOf = new Map<string, number>(), outOf = new Map<string, number>(); // edges that begin / end at a node and go to another layer
@@ -455,7 +475,6 @@ export function layoutLayered(nodes: LayeredNode[], edges: LayeredEdge[], opts: 
   interface Slot {id: string; real: boolean; size: Size; layer: number}
   const slots = new Map<string, Slot>(nodes.map(n => [n.id, {id: n.id, real: true, size: n.size, layer: must(layer.get(n.id))}]));
   const chains: {e: LayeredEdge; index: number; ids: string[]; rev: boolean; outer?: true}[] = [];
-  const declaredSet = new Set(opts.back ?? []);
   const succ = new Map<string, string[]>(), pred = new Map<string, string[]>();
   for (const s of slots.keys()) { succ.set(s, []); pred.set(s, []); }
   const link = (a: string, b: string): void => { must(succ.get(a)).push(b); must(pred.get(b)).push(a); };
@@ -466,7 +485,7 @@ export function layoutLayered(nodes: LayeredNode[], edges: LayeredEdge[], opts: 
     const to = d.b, step = lb >= la ? 1 : -1;
     if (la === lb) { chain.push(d.b); chains.push({e: d.e, index: d.index, ids: chain, rev: d.rev}); return; }
     // a return two layers or more long that runs outside the figure: no dummies, so it neither crosses the layers it skips nor widens them
-    if (opts.outer && d.rev && Math.abs(lb - la) >= 2 && (opts.outer.which === 'all' || declaredSet.has(d.index))) { chains.push({e: d.e, index: d.index, ids: [d.a, d.b], rev: true, outer: true}); return; }
+    if (outerEdge(d)) { chains.push({e: d.e, index: d.index, ids: [d.a, d.b], rev: d.rev, outer: true}); return; }
     for (let l = la + step; l !== lb; l += step) {
       const id = `\u0000d${i}.${l}`;
       slots.set(id, {id, real: false, size: {w: 1, h: 1}, layer: l});
@@ -588,12 +607,18 @@ export function layoutLayered(nodes: LayeredNode[], edges: LayeredEdge[], opts: 
   // outer lanes: past the boxes on the across side the return is assigned to (far = the high side; near = the side its ends are nearer to), the shortest return nearest
   const laneOf = new Map<LayeredEdge, number>();
   const outers = chains.filter(c => c.outer).sort((p, q) => Math.abs(must(layer.get(p.e.from)) - must(layer.get(p.e.to))) - Math.abs(must(layer.get(q.e.from)) - must(layer.get(q.e.to))) || p.index - q.index);
-  const lowSide = (c: typeof outers[number]): boolean => must(opts.outer).side === 'low' || (must(opts.outer).side === 'near' && (must(cross.get(c.e.from)) + must(cross.get(c.e.to))) / 2 < hi / 2);
+  const oo = opts.outer;
+  const lowSide = (c: typeof outers[number]): boolean => must(oo).sideOf ? must(oo).sideOf?.(c.index, c.rev) === 'low' : must(oo).side === 'low' || (must(oo).side === 'near' && (must(cross.get(c.e.from)) + must(cross.get(c.e.to))) / 2 < hi / 2);
   const lows = outers.filter(lowSide), highs = outers.filter(c => !lowSide(c));
-  const lowShift = lows.length ? must(opts.outer).gap + (lows.length - 1) * must(opts.outer).step + 2 : 0; // the figure moves over by what the low lanes take
-  lows.forEach((c, k) => laneOf.set(c.e, lowShift - must(opts.outer).gap - k * must(opts.outer).step));
-  highs.forEach((c, k) => laneOf.set(c.e, lowShift + hi + must(opts.outer).gap + k * must(opts.outer).step));
-  hi = lowShift + hi + (highs.length ? must(opts.outer).gap + (highs.length - 1) * must(opts.outer).step + 2 : 0);
+  // a side's lanes from the boxes out: the first `gap` (+ extraGap) beyond them, each next one `stepAfter` of the one inside it, then the room past the last
+  const stepOf = (c: typeof outers[number]): number => must(oo).stepAfter?.(c.index) ?? must(oo).step;
+  const offsets = (list: typeof outers, extra: number): number[] => { if (!list.length) return []; let at = must(oo).gap + extra; return list.map((c, k) => { const o = at; at += k + 1 < list.length ? stepOf(c) : 0; return o; }); };
+  const reach = (list: typeof outers, offs: number[]): number => list.length ? must(offs[offs.length - 1]) + (must(oo).roomAfter?.(must(list[list.length - 1]).index) ?? 2) : 0;
+  const lowOffs = offsets(lows, oo?.extraGap?.low ?? 0), highOffs = offsets(highs, oo?.extraGap?.high ?? 0);
+  const lowShift = reach(lows, lowOffs); // the figure moves over by what the low lanes take
+  lows.forEach((c, k) => laneOf.set(c.e, lowShift - must(lowOffs[k])));
+  highs.forEach((c, k) => laneOf.set(c.e, lowShift + hi + must(highOffs[k])));
+  hi = lowShift + hi + reach(highs, highOffs);
   // The level gap changes only the along-axis coordinates.
   const finish = (levelGap: number): LayeredLayout => {
     const at: number[] = [];
@@ -613,7 +638,9 @@ export function layoutLayered(nodes: LayeredNode[], edges: LayeredEdge[], opts: 
       if (c.outer) {
         const a = centre(c.e.from), b = centre(c.e.to), lane = must(laneOf.get(c.e));
         const at2 = (p: Pt, d: number): Pt => dir === 'down' ? {x: lane, y: p.y + d} : {x: p.x + d, y: lane};
-        edgesOut.push({from: c.e.from, to: c.e.to, index: c.index, points: [a, at2(a, -1), at2(b, 1), b], reversed: true, self: false, outer: true});
+        // a return leaves its tail toward the earlier layers; a forward edge in an outer lane (ADR 0123 D3.2) toward the later ones
+        const s = c.rev ? -1 : 1;
+        edgesOut.push({from: c.e.from, to: c.e.to, index: c.index, points: [a, at2(a, s), at2(b, -s), b], reversed: c.rev, self: false, outer: true});
         continue;
       }
       // the chain runs in layering order; a reversed edge's real direction is the other way

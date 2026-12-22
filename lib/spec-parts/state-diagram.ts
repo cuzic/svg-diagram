@@ -21,6 +21,7 @@ export function defineStateDiagramPart<Result>(builder: (states: never, transiti
         label: text('The event or condition.', 40),
         line: LINE,
         tone: oneOf('danger', 'accent', 'muted'),
+        route: {...oneOf('outer'), description: "'outer': runs outside the states. A forward arrow goes above them (dir down: to their left), a return below (to their right)."},
       }, ['from', 'to']), 40),
       initial: id('The state that starts.'),
       dir: {...oneOf('right', 'down', 'auto'), description: 'The direction of the flow (default right, turning when it does not fit).'},
@@ -31,6 +32,7 @@ export function defineStateDiagramPart<Result>(builder: (states: never, transiti
       items(part, 'transitions').forEach((t, i) => {
         mustExist(t['from'], states, `${at}.transitions[${i}].from`, 'state id', issues);
         mustExist(t['to'], states, `${at}.transitions[${i}].to`, 'state id', issues);
+        if (t['route'] !== undefined && t['from'] === t['to']) issues.push({path: `${at}.transitions[${i}].route`, message: 'route does not apply to a loop to the same state (it is always drawn outside; remove route)'});
       });
       if (part['initial'] !== undefined) mustExist(part['initial'], states, `${at}.initial`, 'state id', issues);
     },

@@ -96,7 +96,8 @@ export function arrowDiagram(activities: readonly ArrowActivity[], opts: ArrowDi
     ...(a.critical ? {tone: 'danger' as const, strong: true} : {}),
   }));
   const {times: _t, unit: _u, summary, ...rest} = opts;
-  const band = stateDiagram(states, transitions, {...rest, ...(opts.dir === undefined ? {} : {dir: opts.dir})}) as StatesBand;
+  // ADR 0123 D5: the transitions are made from the activities, so the author cannot write route: no states-outer-hint
+  const band = Object.assign(stateDiagram(states, transitions, {...rest, ...(opts.dir === undefined ? {} : {dir: opts.dir})}) as StatesBand, {hint: false as const});
   return summary === false ? [band] : [band, caption(`全体で ${exact(r.length)}${unit}　クリティカルパス: ${r.path.join(' → ')}${r.activities.filter(a => a.critical && !a.dummy).length > r.path.length ? '（ほかにも同じ長さの経路がある）' : ''}`, {align: 'left'})];
 }
 export {affinity} from './affinity.ts';

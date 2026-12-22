@@ -74,11 +74,13 @@ export const outsideBox = (r: Rect, fig: Rect): boolean => outsideX(r, fig) || r
  * What the check finds wrong in a laid-out state diagram: a transition through a state it does not touch, a label chip outside the figure, on a state, on another arrow or on another chip.
  * The check (verify-handlers.ts) and the layout (states.ts: `density: 'compact'` falls back to the normal gaps when this finds more) use the same list.
  */
-export function statesProblems(band: Rect & {flavor?: 'flowchart'; arrange?: 'ladder'; edges: readonly {from: string; to: string; points: readonly Pt[]}[]; anchors: readonly (Rect & {id: string})[]; labels: readonly (Rect & {text: string; edge: number})[]}): string[] {
+export function statesProblems(band: Rect & {flavor?: 'flowchart'; arrange?: 'ladder'; edges: readonly {from: string; to: string; points: readonly Pt[]; outer?: true}[]; anchors: readonly (Rect & {id: string})[]; labels: readonly (Rect & {text: string; edge: number})[]}): string[] {
   const w = statesWords(band.flavor, band.arrange);
   const problems = routesThroughNodes(band.edges, band.anchors, (e, n) => `${w.prefix}: ${w.edge} ${e.from} -> ${e.to} runs through ${w.node} "${n.id}" (reorder the ${w.node}s, or change dir)`);
   for (const [i, l] of band.labels.entries()) {
     if (outsideX(l, band)) problems.push(`${w.prefix}: label "${l.text}" runs outside the figure (shorten it or widen the figure)`);
+    // ADR 0123 D3.7: an outer arrow's label (route: 'outer') has its room inside the band, above and below too
+    else if (band.edges[l.edge]?.outer && outsideBox(l, band)) problems.push(`${w.prefix}: label "${l.text}" runs outside the figure above or below (shorten it, or remove route: 'outer' from its ${w.edge})`);
     for (const n of band.anchors) if (rectOverlap(l, n)) problems.push(`${w.prefix}: label "${l.text}" overlaps ${w.node} "${n.id}" (shorten the label)`);
     band.edges.forEach((e, k) => { // the chip is white: on another arrow it would cut it
       if (k !== l.edge && routeHits(e.points, l)) problems.push(`${w.prefix}: label "${l.text}" sits on the arrow ${e.from} -> ${e.to} (it belongs to another arrow)`);
