@@ -323,7 +323,10 @@ PR #562 の head は main から 605 コミット遅れ(`git rev-list --count c9
 | 原因ツリー 20 節(AND なし、上限に届かない図) | 0.4 秒 | 0.5 秒 |
 
 - **退行ではない**。28fae733 が速いのは A1 の上限で簡易の描画に移るか断るからで(どちらになったかは、この測定では分けていない)、上限のない main は前から重い。PR #562 の基点に近い main(0e067213、2026-12-08)でも、いちばん重い図は 29.7 秒だった。
-- **A2 の T = 20 秒は、MCP の `cpu_ms` を 30,000 にすること(MCP の PR #43、A2-2)を前提にしている**。#43 はまだマージされておらず、手元の MCP の checkout の多くは `cpu_ms` が 5,000 のまま。MCP の上限の確認結果は別途追記。
+- **A2 の T = 20 秒は、MCP の `cpu_ms` を 30,000 にすること(MCP の PR #43、A2-2)を前提にしている**。2026-12-22 に確かめた結果:
+  - MCP の GitHub の main(06101f67)は、`wrangler.jsonc` も `wrangler.preview.jsonc` も `cpu_ms` が 5,000 のまま。#43 は 12-10 から開いたまま(マージされていない)。デプロイは GitHub Actions ではなく手で行っている(Actions は test だけ)。
+  - 本番(svg-diagram.app)に、この節の表で 26.5 秒だった要求(3840×2160 の canvas に同じ原因ツリー 4 つ、`found39.jsonl` の 7 行目)を `render_diagram` で送ると、`Error 1102: Worker exceeded resource limits`(503)で止まった。スキーマが受け付ける要求で、今の本番は落ちる。
+  - 本番の設定値そのもの(Cloudflare のダッシュボード)は見ていない。1102 は CPU 時間とメモリのどちらでも出るが、Node の CPU 時間が 26.5 秒なので、CPU の上限と見るのが自然。
 - **デッキの配置の回数**(今の main、`services.plan` の呼び出しを数えた):
   - 原因ツリー 1 枚のデッキ: 図 1 つにつき 3 回。すべて `fillSearch` の幅の探索(`width: null`、広い側の 1056 と 1168)。文字を大きくする描き直し(`growFigure`)は 0 回(`growFigure` が描き直すのは `lib/deck-grow.ts` の `GROWN_PARTS` の `concentric`・`venn`・`cycle` を含む図だけで、原因ツリーは描き直さない)。
   - 図に `width: 940` を書くと 4 回: 自分の幅の 1 回と、`fillWidth`(`deck-fill-width` の警告のための `fillSearch`)の 3 回。
