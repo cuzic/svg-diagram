@@ -145,7 +145,8 @@ export function linkBoxes(a: Box, b: Box): Seg {
 type Placing = {box: Box; line: Seg; clash?: string; cost: number};
 const ZOOMED = 'a zoomed region';
 /** An outline a line to `own` may pass: one round a note's mark; for a zoom, one round or inside the region it enlarges (its line ends on that region's edge). */
-const ownsLine = (m: Box, own: Box & {what?: string}): boolean => holds(m, own) || (own.what === ZOOMED && holds(own, m));
+// (an obstacle is an outline grown by its stroke: one flush with the region's edge is still inside it)
+const ownsLine = (m: Box, own: Box & {what?: string}): boolean => holds(m, own) || (own.what === ZOOMED && holds({x: own.x - MARK_STROKE, y: own.y - MARK_STROKE, w: own.w + 2 * MARK_STROKE, h: own.h + 2 * MARK_STROKE}, m));
 type Obstacle = Box & {what: string; soft?: boolean; /** a mark's own label: the mark's line may pass it */ of?: Box};
 /**
  * Where a note / zoom of size bw x bh goes over the picture `pic`, next to its target `r`: the nearest place (sides in `order`, gaps from 16px)
@@ -392,9 +393,10 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
     const crosses = (l: Seg, r: Box) => rects.some(m => m !== r && !ownsLine(m, rects.includes(r) ? r : {...r, what: ZOOMED}) && segHits(l, m, 8)); // 8: clear of the outline's stroke, not just of the check's 4
     const aim = (r: Box): number => {
       const mid = r.y + r.h / 2, cx = band.notes === 'left' ? colX + col : colX, ex = band.notes === 'left' ? r.x : r.x + r.w;
-      const tries = [];
-      for (let d = 0; d <= r.h / 2 - 6; d += 4) tries.push(mid - d, mid + d);
-      for (const at of [...tries, r.y + 6, r.y + r.h - 6]) if (!crosses([cx, at, ex, at], r)) return at; // 6px off the corners
+      const tries = [mid];
+      for (let d = 4; d <= r.h / 2 - 6; d += 4) tries.push(mid - d, mid + d);
+      if (r.h >= 12) tries.push(r.y + 6, r.y + r.h - 6); // 6px off the corners
+      for (const at of tries) if (!crosses([cx, at, ex, at], r)) return at;
       return mid;
     };
     // in the order of the heights they aim at, so the lines do not cross one another
