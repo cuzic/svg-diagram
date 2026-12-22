@@ -353,7 +353,8 @@ test('prepared specs batch all text atoms through the project measurement backen
     batches.push(requests.size);
     return measureAll(requests, measureSettingsOf(config));
   }});
-  assert.equal(batches.length, 1);
+  // the layout's batch, and the check's second batch of whole drawn lines (ADR 0120 D3: only what the layout did not measure)
+  assert.equal(batches.length, 2);
   assert.ok((batches[0] ?? 0) > 1);
   const {renderDiagram} = await import('../lib/dsl/render.ts');
   const {applyConfig} = await import('../lib/config.ts');

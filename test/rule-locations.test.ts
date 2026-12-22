@@ -260,6 +260,7 @@ const EXPECTED_SCOPE = {
   'swimlane-lane-order': 'band',
   'swimlane-shared-end': 'band',
   'text-mid-word-break': 'band-grouped',
+  'text-near-rule': 'band',
   'glyph-missing': 'band-grouped',
   'connect-label-covers-arrow': 'band-grouped',
   'chart-axis-mismatch': 'band-grouped',

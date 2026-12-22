@@ -116,6 +116,11 @@
           "minLength": 1,
           "description": "レーンの並べ替えで、レーンをまたぐ距離を減らせる（swimlane の opts に laneOrder: 'auto' を渡すと、この順に自動で並べる）（許容する理由を書く）"
         },
+        "text-near-rule": {
+          "type": "string",
+          "minLength": 1,
+          "description": "枠の中の字が枠の線まで 2px 未満(ADR 0120)。越えると problem(text-crosses-rule)。余白・幅を広げるか、文言を短くする（許容する理由を書く）"
+        },
         "text-mid-word-break": {
           "type": "string",
           "minLength": 1,

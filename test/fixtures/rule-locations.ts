@@ -39,6 +39,7 @@ export function ruleLocationFixtures(): Case[] {
   };
 
   add(['steps-icon-dropped'], [steps(['受付', '確認', '判断', '実行', '報告', '保管'].map(title => ({title, icon: 'note'})), {iconPosition: 'top'})], {width: 300});
+  add(['text-near-rule'], [box({title: '箱の字', padX: 2})]);
   add(['text-narrow-wrap'], [row([node({icon: 'vm', label: '入口', sub: '確認の手順を順に示す補足の文章'}), node({icon: 'vm', label: '本体', sub: '確認の手順'})], {cols: [1, 15]})], {width: 320});
 
   // An undeclared cycle is rejected by layout. Exercise the authored TOC check directly.

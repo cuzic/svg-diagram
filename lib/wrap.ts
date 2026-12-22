@@ -253,7 +253,33 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
   }
 
   for (const line of lines) while (line.length && isWhitespace(must(line[line.length - 1]).text)) line.pop();
+  if (mode !== 'char') keepDotWithWord(lines, atoms, atomWidth, maxWidth);
   return lines;
+}
+
+/** 「JDK・ / Python を」: a line that ends with 「・」 before a line that starts with a Latin word gives the word before 「・」 (and the 「・」)
+ *  to the next line, when the next line still fits and this line keeps something; never across a written line break. Done after the wrap,
+ *  so it only ever joins what fits: no line grows past `maxWidth` and the line count stays. */
+function keepDotWithWord<A extends {text: string}>(lines: A[][], atoms: readonly A[], atomWidth: (atom: A) => number, maxWidth: number): void {
+  const kind = (t: string): string => /^[A-Za-z0-9]/.test(t) ? 'latin' : scriptRun(t);
+  const widthOf = (as: readonly A[]): number => as.reduce((w, a) => w + atomWidth(a), 0);
+  for (let k = 0; k + 1 < lines.length; k++) {
+    const line = must(lines[k]), next = must(lines[k + 1]);
+    const first = next[0], dot = line.length - 1;
+    if (!first || line[dot]?.text !== '・' || kind(first.text) !== 'latin') continue;
+    const at = atoms.indexOf(first) - 1;
+    if (at < 0 || must(atoms[at]).text !== '・') continue; // 「・」 right before the next line (not a written break, not 「・ Python」)
+    const word = kind(line[dot - 1]?.text ?? '');
+    if (word === '') continue;
+    let from = dot;
+    while (from > 0 && line[from - 1]?.text !== '・' && kind(must(line[from - 1]).text) === word) from--; // (back to the 「・」 before, not past it)
+    while (from > 0 && CANNOT_END_LINE.has(must(line[from - 1]).text)) from--; // 「（P1・」: its opening bracket goes with it
+    let keep = from;
+    while (keep > 0 && isWhitespace(must(line[keep - 1]).text)) keep--;
+    if (keep === 0 || CANNOT_START_LINE.has(must(line[from]).text) || CANNOT_END_LINE.has(must(line[keep - 1]).text) || widthOf(line.slice(from)) + widthOf(next) > maxWidth) continue;
+    next.unshift(...line.slice(from));
+    line.length = keep;
+  }
 }
 
 /** `atoms` with each unit (an atom and the atoms glued to it) wider than `maxWidth` cut into pieces: after each BREAK_AFTER mark, and a piece
