@@ -155,8 +155,10 @@ test('canvas: a short strip and a long one side by side both fit, at the k the b
   assert.ok(band.k < kTarget && band.k > kTarget / 4, String(band.k));
   // the longer strip's lengths fill the budget exactly: k solves Σ max(k·t, m) = budget for it
   assert.ok(Math.abs(band.y + band.h + laidOut.padY - canvas.height) < 0.5, String(band.y + band.h + laidOut.padY));
-  const k1 = fitScale(band.strips[1]!.segments.map(s => ({t: s.minutes, m: s.min})), band.strips[1]!.segments.reduce((a, s) => a + s.len, 0));
-  assert.ok(Math.abs(k1 - band.k) < 1e-6, `${k1} vs ${band.k}`);
+  // and it is the budget that sets k: a canvas 40px shorter gives a smaller k that still fills it
+  const lower = await canvasRun([short, long], {...canvas, height: canvas.height - 40});
+  assert.ok(lower.band.k < band.k, `${lower.band.k} < ${band.k}`);
+  assert.ok(Math.abs(lower.band.y + lower.band.h + lower.laidOut.padY - (canvas.height - 40)) < 0.5);
   assert.deepEqual(verdict.problems, []);
 });
 
@@ -311,4 +313,52 @@ test('layoutRouteStrip and fitScale: the budget solve is exact on the broken lin
   const {laid, h} = layoutRouteStrip(data, {x: 20, y: 20, w: 900, widthOf, roles: ROLES, theme: 'blue', tones: undefined as never, wrap: 'phrase'});
   assert.equal(laid.h, h);
   assert.ok(Math.abs(laid.k - 480 / 490) < 1e-9);
+});
+
+// #675 review M1, m1, m3: a small k (a long strip) and a stay at the start.
+test('a travel that takes time always shows dots, and no thin line starts at a ring or hides inside a mark', async () => {
+  // 23 hours on 480px: k = 0.348, so the first 20-minute travel's k·t (7px) is all inside the ring it leaves
+  const night: RouteStripInput = {title: '夜の巡回', leg: '徒歩', stops: [{at: '18:00', label: '詰所'}, {at: '18:20', until: '19:00', label: '東門'}, {at: '40:20', label: '西門'}, {at: '41:00', label: '詰所'}]};
+  // a 46-minute travel whose thin line would be shorter than the dot it ends on
+  const hidden: RouteStripInput = {title: '昼', stops: [{at: '8:00', label: 'A'}, {at: '8:46', label: 'B'}, {at: '16:10', label: 'C'}]};
+  for (const strip of [night, hidden]) {
+    const {band, verdict} = await run([strip]);
+    assert.deepEqual(verdict.problems, []);
+    const marks = [...band.rings, ...band.dots];
+    for (const seg of band.strips[0]!.segments.filter(s => s.kind === 'travel' && s.minutes > 0)) {
+      assert.ok(band.travels.some(t => t.y1 >= seg.y && t.y2 <= seg.y + seg.len && t.y2 > t.y1), `${strip.title}: dots for the travel at ${seg.y}`);
+    }
+    for (const p of band.pads) {
+      assert.ok(p.y2 - p.y1 >= 2, `${strip.title}: a thin line ${p.y1}..${p.y2}`);
+      assert.ok(!marks.some(c => Math.abs(p.y1 - (c.cy + c.r)) < 0.01), `${strip.title}: a thin line starts at a mark's outline (${p.y1})`);
+    }
+    if (band.pads.length === 0) assert.deepEqual(band.notes.filter(n => n.rule === 'route-strip-padded'), []);
+  }
+  assert.ok((await run([night])).band.k < 0.36);
+  assert.deepEqual((await run([hidden])).band.pads, [], 'the hidden thin line is not drawn and not reported');
+});
+
+test('a strip may start and end with a stay; stay colours follow tone, light and dark', async () => {
+  const strip: RouteStripInput = {title: '工房', stops: [{at: '9:05', until: '10:15', label: '受付', tone: 'muted'}, {at: '10:40', until: '12:20', label: '作業場', tone: 'danger', note: '火気'}, {at: '12:35', until: '13:25', label: '食堂'}]};
+  const {band, verdict} = await run([strip]);
+  assert.deepEqual(verdict.problems, []);
+  assert.deepEqual(band.rings, [], 'no ring when the ends are stays');
+  assert.equal(band.bars.length, 3);
+  assert.equal(band.strips[0]!.stops[0]!.y, band.bars[0]!.y, 'the first stay starts where the strip starts');
+  assert.deepEqual([...band.tones].sort(), ['accent', 'danger', 'muted']);
+  for (const [look, pal] of [[{}, {danger: '#b91c1c', muted: '#6f6659', accent: null}], [{appearance: 'dark' as const}, {danger: '#f05252', muted: '#a79e8e', accent: '#7ab2ee'}]] as const) {
+    const {svg} = await renderDiagram(diagram({theme: 'blue', title: '工房', ...look}).add(routeStrip([strip])), {name: 'route', budget: 'cacheOnly'});
+    const fills = [...svg.matchAll(/<rect class="route-strip"[^>]* fill="([^"]+)"/g)].map(m => m[1]!.toLowerCase());
+    assert.equal(fills.length, 3);
+    assert.equal(fills[0], pal.muted);
+    assert.equal(fills[1], pal.danger);
+    if (pal.accent) assert.equal(fills[2], pal.accent);
+  }
+});
+
+test('the overnight hint is left out when adding 24 hours would still be early', () => {
+  const msgs = (a: string, b: string) => routeStripIssues({strips: [{stops: [{at: '23:10', until: a, label: 'A'}, {at: b, label: 'B'}]}]}).map(i => i.message);
+  assert.ok(msgs('25:00', '0:40').every(m => !/24 を足して/.test(m)), String(msgs('25:00', '0:40')));
+  assert.equal(msgs('25:00', '0:40').length, 1, 'the reversal itself is still reported');
+  assert.ok(msgs('23:50', '0:40').some(m => /'24:40' のように 24 を足して/.test(m)));
 });
