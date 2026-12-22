@@ -1,4 +1,4 @@
-# ADR 0128 Opus レビュー 2 巡目
+# ADR 0129 Opus レビュー 2 巡目
 
 対象: 1 巡目の指摘を直した ADR と、積み上げた実装(`feat/image-redact-bake-impl`)。レビューは Opus(読むだけ。試しのテストを手元で回した)。
 
