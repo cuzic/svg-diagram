@@ -1,6 +1,6 @@
-# ADR 0127: 画面写真の番号の振り方と、番号の板・説明の線の置き場所の案内
+# ADR 0136: 画面写真の番号の振り方と、番号の板・説明の線の置き場所の案内
 
-- 状態: 提案。Opus のレビューは 2 巡(`0127-opus-review-round1.md`・`round2.md`)
+- 状態: 提案。Opus のレビューは 2 巡(`0136-opus-review-round1.md`・`round2.md`)
 - 日付: 2026-12-22
 - 基点: `origin/main`(b8980c67)
 - 関連: ADR 0093(画面写真の注釈)、ADR 0101(`svg-diagram annotate`。JSON の欄は `image()` の欄そのもの)、PR #583(`note`・`badge`・`crop`・`zooms`)

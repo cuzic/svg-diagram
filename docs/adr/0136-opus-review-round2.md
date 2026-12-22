@@ -1,4 +1,4 @@
-# ADR 0127 Opus レビュー 2 巡目
+# ADR 0136 Opus レビュー 2 巡目
 
 対象: `docs/adr/0127-image-note-numbers-and-badge-hints.md`(757f886b)。コードと照らし合わせ、小窓と横の列は白い PNG の data URI で `checkDiagram` を回して確かめた。
 

@@ -1,4 +1,4 @@
-# ADR 0127 Opus レビュー 1 巡目
+# ADR 0136 Opus レビュー 1 巡目
 
 対象: `docs/adr/0127-image-note-numbers-and-badge-hints.md`(提案、c5a2e7e3)。レビュアーは worktree の写しで既定を `auto` に書き換え、関係するテスト 452 件と PPTX の golden を回して確かめた。
 
