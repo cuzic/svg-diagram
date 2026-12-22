@@ -60,7 +60,7 @@ export function createLayoutWith(services: LayoutServices) {
   return function layoutWith(data: DiagramData, roles: Roles, widthOf: WidthOf, maxHeight?: number): LaidOutDiagram {
     const routing: LayoutCtx['routing'] = {};
     const lay = (mode: WrapMode): LayoutResult => {
-      const place = (lines?: LayoutCtx['lines']) => layoutBands(services, data, roles, widthOf, mode, routing, lines);
+      const place = (lines?: LayoutCtx['lines']) => layoutBands(services, data, roles, widthOf, mode, routing, lines, data.wrap === undefined ? 'phrase' : undefined);
       return services.fitLineScale?.(data, place, maxHeight) ?? place();
     };
     const setting = data.wrap ?? 'bunsetsu-soft';
@@ -76,7 +76,7 @@ export function createLayoutWith(services: LayoutServices) {
   };
 }
 
-function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, widthOf: WidthOf, wrap: WrapMode, routing: LayoutCtx['routing'], lines = {seen: 0, drop: 0, exchange: true, taller: false}): LayoutResult {
+function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, widthOf: WidthOf, wrap: WrapMode, routing: LayoutCtx['routing'], lines = {seen: 0, drop: 0, exchange: true, taller: false}, nodeWrap?: WrapMode): LayoutResult {
   const tones = toneEnv(d.tones, d.palette), keepWords = d.keepWords === true;
   const space = d.density === 'compact' ? 0.75 : 1; // Compact density closes the layered figures' gaps by a quarter.
   const {resolve, hasChildrenHandler, childrenOf, scopesOf} = services;
@@ -136,7 +136,7 @@ function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, wid
     if (scope) addScoped(scopes, scope, id);
   };
   const ctx: LayoutCtx = {
-    d, roles, widthOf, tones, wrap, keepWords, space, lines, routing, y: d.padY, laidOut, anchors, nodeBottoms, areaIds, connects, deferred, scopes,
+    d, roles, widthOf, tones, wrap, ...(nodeWrap ? {nodeWrap} : {}), keepWords, space, lines, routing, y: d.padY, laidOut, anchors, nodeBottoms, areaIds, connects, deferred, scopes,
     setBox, claimed, register, placeBoxLike,
     originOf: (band, y) => services.offGrid?.(band) ? y : snapGrid(y),
     gapForLabels: (band, width) => gaps?.gapForLabels(band, width) ?? band.gap,

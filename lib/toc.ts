@@ -423,7 +423,7 @@ function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, 
     const vertical = dir === 'up' || dir === 'down', flip = dir === 'up' || dir === 'left';
     const pad = padOf(vertical);
     const iw = w - 2 * pad.x; // the width the figure itself has: the badge room at both ends of the arrows' axis is kept free
-    const lines = new Map(band.nodes.map(n => [n.id, measureNode(n.label, n.sub, maxW, widthOf, roles, env.wrap, floor)]));
+    const lines = new Map(band.nodes.map(n => [n.id, measureNode(n.label, n.sub, maxW, widthOf, roles, env.nodeWrap ?? env.wrap, floor)]));
     // the causes of one AND are written next to each other, so that sharing a layer they stay neighbours (an OR cause between them would cross their arrows)
     const ranked = rankedIds(prep, band, anotherOrder).map(id => must(band.nodes.find(n => n.id === id)));
     // the most arrows that meet one node (each needs its own lane in the gap beside it)

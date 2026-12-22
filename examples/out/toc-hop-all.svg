@@ -1,111 +1,108 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="940" height="675" viewBox="0 0 940 675" role="img" aria-labelledby="svg-title">
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="621" viewBox="0 0 940 621" role="img" aria-labelledby="svg-title">
   <title id="svg-title">施策で納期遵守と残業削減を実現する未来現実ツリー</title>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/toc-hop-all.ts","sourceSha256":"62d880090958e41b8059da310a1bb4b1ff015d24c0fee21701a0f2920e4c5d25","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/toc-hop-all.ts","sourceSha256":"62d880090958e41b8059da310a1bb4b1ff015d24c0fee21701a0f2920e4c5d25"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
   </style>
-  <rect x="0" y="0" width="940" height="675" fill="#ffffff"/>
+  <rect x="0" y="0" width="940" height="621" fill="#ffffff"/>
 
-  <path d="M140,104 L260,104" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M268,104 L256,109 L256,99 z" fill="#22201b"/>
-  <path d="M132,192 L164,192 L164,128 L260,128" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M268,128 L256,133 L256,123 z" fill="#22201b"/>
-  <path d="M396,104 L516,104" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M524,104 L512,109 L512,99 z" fill="#22201b"/>
-  <path d="M148,344 L260,344" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M268,344 L256,349 L256,339 z" fill="#22201b"/>
-  <path d="M148,408 L272,408" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M284,408 L272,413 L272,403 z" fill="#22201b"/>
-  <path d="M396,304 L520,304" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M532,304 L520,309 L520,299 z" fill="#22201b"/>
-  <path d="M148,540 L268,540" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M276,540 L264,545 L264,535 z" fill="#22201b"/>
-  <path d="M388,532 L412,532 L412,460 L520,460" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M532,460 L520,465 L520,455 z" fill="#22201b"/>
-  <path d="M380,436 L520,436" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M532,436 L520,441 L520,431 z" fill="#22201b"/>
-  <path d="M636,116 L676,116 L676,280 Q664,284 676,292 L676,344 L756,344" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M764,344 L752,349 L752,339 z" fill="#22201b"/>
-  <path d="M628,308 L660,308 L660,368 L756,368" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M764,368 L752,373 L752,363 z" fill="#22201b"/>
-  <path d="M628,448 L732,448 L732,412 L756,412" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M764,412 L752,417 L752,407 z" fill="#22201b"/>
-  <path d="M396,336 L652,336 L652,388 L756,388" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M764,388 L752,393 L752,383 z" fill="#22201b"/>
-  <path d="M636,96 L688,96 L688,220 L784,220" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M792,220 L780,225 L780,215 z" fill="#22201b"/>
-  <path d="M628,284 L704,284 L704,240 L784,240" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M792,240 L780,245 L780,235 z" fill="#22201b"/>
-  <path d="M628,428 L716,428 L716,396 Q704,388 716,384 L716,372 Q704,368 716,360 L716,352 Q704,344 716,340 L716,284 L784,284" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M792,284 L780,289 L780,279 z" fill="#22201b"/>
-  <path d="M388,552 L508,552" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M516,552 L504,557 L504,547 z" fill="#22201b"/>
-  <path d="M244,96 Q256,116 244,136" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M508,428 Q520,448 508,468" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M768,208 Q780,232 768,252" fill="none" stroke="#22201b" stroke-width="2"/>
-  <rect x="28" y="20" width="112" height="96" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
-  <rect x="20" y="340" width="128" height="76" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
-  <rect x="20" y="512" width="128" height="56" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
-  <rect x="36" y="144" width="96" height="96" rx="8" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5" stroke-dasharray="6,4"/>
-  <rect x="268" y="76" width="128" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <rect x="524" y="68" width="112" height="76" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <rect x="268" y="288" width="128" height="76" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <rect x="532" y="268" width="96" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <rect x="284" y="400" width="96" height="76" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <rect x="276" y="504" width="112" height="76" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <rect x="532" y="400" width="96" height="76" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <rect x="764" y="340" width="156" height="80" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
-  <rect x="792" y="212" width="100" height="80" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
-  <rect x="516" y="524" width="128" height="36" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
-  <text x="84" y="42" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">受注の投入を</text>
-  <text x="84" y="62" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">現場の余力に</text>
-  <text x="84" y="82" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">合わせて</text>
-  <text x="84" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">制限する</text>
-  <text x="84" y="360" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">営業と現場の</text>
-  <text x="84" y="380" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">情報共有の場を</text>
-  <text x="84" y="400" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">設ける</text>
-  <text x="84" y="536" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">手順書を最新に</text>
-  <text x="84" y="556" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">更新する</text>
-  <text x="84" y="166" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">現場が</text>
-  <text x="84" y="186" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">稼働率より</text>
-  <text x="84" y="206" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">納期で</text>
-  <text x="84" y="226" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">評価される</text>
-  <text x="332" y="99" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">受注してもすぐ</text>
-  <text x="332" y="119" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">着手しない</text>
-  <text x="580" y="89" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">仕掛りが減り</text>
-  <text x="580" y="109" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">作業が</text>
-  <text x="580" y="129" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">滞留しない</text>
-  <text x="332" y="308" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">営業が現場の</text>
-  <text x="332" y="328" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">状況を知って</text>
-  <text x="332" y="348" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">納期を約束する</text>
-  <text x="580" y="290" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">急ぎの割り</text>
-  <text x="580" y="310" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">込みが減る</text>
-  <text x="332" y="422" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">見積もりの</text>
-  <text x="332" y="442" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">工数が</text>
-  <text x="332" y="462" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">正確になる</text>
-  <text x="332" y="526" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">新人が自力で</text>
-  <text x="332" y="546" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">作業を</text>
-  <text x="332" y="566" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">進められる</text>
-  <text x="580" y="422" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">経験者への</text>
-  <text x="580" y="442" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">集中が</text>
-  <text x="580" y="462" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">解消される</text>
-  <text x="842" y="381" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">納期遅れがなくなる</text>
-  <text x="842" y="257" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">残業が減る</text>
-  <text x="580" y="546" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">新人が定着する</text>
+  <path d="M160,84 L272,84" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M284,84 L272,89 L272,79 z" fill="#22201b"/>
+  <path d="M160,164 L208,164 L208,108 L272,108" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M284,108 L272,113 L272,103 z" fill="#22201b"/>
+  <path d="M408,84 L528,84" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M540,84 L528,89 L528,79 z" fill="#22201b"/>
+  <path d="M160,308 L272,308" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M284,308 L272,313 L272,303 z" fill="#22201b"/>
+  <path d="M160,348 L180,348 L180,392 L272,392" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M284,392 L272,397 L272,387 z" fill="#22201b"/>
+  <path d="M408,268 L520,268" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M532,268 L520,273 L520,263 z" fill="#22201b"/>
+  <path d="M160,488 L280,488" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M292,488 L280,493 L280,483 z" fill="#22201b"/>
+  <path d="M404,476 L428,476 L428,416 L520,416" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M532,416 L520,421 L520,411 z" fill="#22201b"/>
+  <path d="M408,392 L520,392" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M532,392 L520,397 L520,387 z" fill="#22201b"/>
+  <path d="M652,96 L688,96 L688,244 Q676,252 688,256 L688,308 L768,308" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M780,308 L768,313 L768,303 z" fill="#22201b"/>
+  <path d="M656,272 L676,272 L676,332 L768,332" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M780,332 L768,337 L768,327 z" fill="#22201b"/>
+  <path d="M656,404 L744,404 L744,376 L768,376" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M780,376 L768,381 L768,371 z" fill="#22201b"/>
+  <path d="M408,300 L664,300 L664,352 L768,352" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M780,352 L768,357 L768,347 z" fill="#22201b"/>
+  <path d="M652,76 L704,76 L704,184 L784,184" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M792,184 L780,189 L780,179 z" fill="#22201b"/>
+  <path d="M656,252 L716,252 L716,208 L784,208" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M792,208 L780,213 L780,203 z" fill="#22201b"/>
+  <path d="M656,384 L732,384 L732,360 Q720,352 732,348 L732,336 Q720,332 732,324 L732,316 Q720,308 732,304 L732,252 L784,252" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M792,252 L780,257 L780,247 z" fill="#22201b"/>
+  <path d="M404,500 L520,500" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M532,500 L520,505 L520,495 z" fill="#22201b"/>
+  <path d="M260,76 Q272,96 260,116" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M508,384 Q520,404 508,424" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M768,176 Q780,196 768,216" fill="none" stroke="#22201b" stroke-width="2"/>
+  <rect x="36" y="20" width="124" height="76" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="36" y="300" width="124" height="76" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="36" y="460" width="124" height="56" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="36" y="124" width="124" height="76" rx="8" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5" stroke-dasharray="6,4"/>
+  <rect x="284" y="56" width="124" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="540" y="48" width="112" height="76" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="284" y="252" width="124" height="76" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="532" y="232" width="124" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="284" y="364" width="124" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="292" y="448" width="112" height="76" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="532" y="364" width="124" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="780" y="304" width="124" height="80" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="792" y="180" width="100" height="80" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="532" y="468" width="124" height="36" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <text x="98" y="42" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">受注の投入を</text>
+  <text x="98" y="62" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">現場の余力に合</text>
+  <text x="98" y="82" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">わせて制限する</text>
+  <text x="98" y="321" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">営業と現場の</text>
+  <text x="98" y="341" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">情報共有の場を</text>
+  <text x="98" y="361" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">設ける</text>
+  <text x="98" y="481" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">手順書を最新に</text>
+  <text x="98" y="501" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">更新する</text>
+  <text x="98" y="146" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">現場が稼働率よ</text>
+  <text x="98" y="166" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">り納期で評価さ</text>
+  <text x="98" y="186" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">れる</text>
+  <text x="346" y="80" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">受注してもすぐ</text>
+  <text x="346" y="100" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">着手しない</text>
+  <text x="594" y="70" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">仕掛りが減り</text>
+  <text x="594" y="90" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">作業が滞留し</text>
+  <text x="594" y="110" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">ない</text>
+  <text x="346" y="274" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">営業が現場の</text>
+  <text x="346" y="294" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">状況を知って</text>
+  <text x="346" y="314" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">納期を約束する</text>
+  <text x="594" y="255" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">急ぎの割り込み</text>
+  <text x="594" y="275" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">が減る</text>
+  <text x="346" y="387" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">見積もりの工数</text>
+  <text x="346" y="407" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">が正確になる</text>
+  <text x="346" y="471" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">新人が自力で</text>
+  <text x="346" y="491" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">作業を進めら</text>
+  <text x="346" y="511" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">れる</text>
+  <text x="594" y="387" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">経験者への集中</text>
+  <text x="594" y="407" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">が解消される</text>
+  <text x="842" y="336" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">納期遅れがなく</text>
+  <text x="842" y="356" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">なる</text>
+  <text x="842" y="222" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">残業が減る</text>
+  <text x="594" y="491" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">新人が定着する</text>
 
-  <rect x="192" y="600" width="28" height="16" rx="4" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
-  <text x="232" y="613" font-size="14" fill="#22201b">施策</text>
-  <rect x="292" y="600" width="28" height="16" rx="4" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5" stroke-dasharray="6,4"/>
-  <text x="332" y="613" font-size="14" fill="#22201b">現状の事実</text>
-  <rect x="436" y="600" width="28" height="16" rx="4" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
-  <text x="474" y="613" font-size="14" fill="#22201b">望む結果(DE)</text>
-  <path d="M584,604 L612,604" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M620,604 L608,609 L608,599 z" fill="#22201b"/>
-  <path d="M584,612 L612,612" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M620,612 L608,617 L608,607 z" fill="#22201b"/>
-  <path d="M600,603 Q604,608 600,613" fill="none" stroke="#22201b" stroke-width="2"/>
-  <text x="630" y="613" font-size="14" fill="#22201b">合わせて原因(AND)</text>
+  <rect x="192" y="544" width="28" height="16" rx="4" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
+  <text x="232" y="557" font-size="14" fill="#22201b">施策</text>
+  <rect x="292" y="544" width="28" height="16" rx="4" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5" stroke-dasharray="6,4"/>
+  <text x="332" y="557" font-size="14" fill="#22201b">現状の事実</text>
+  <rect x="436" y="544" width="28" height="16" rx="4" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <text x="474" y="557" font-size="14" fill="#22201b">望む結果(DE)</text>
+  <path d="M584,548 L612,548" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M620,548 L608,553 L608,543 z" fill="#22201b"/>
+  <path d="M584,556 L612,556" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M620,556 L608,561 L608,551 z" fill="#22201b"/>
+  <path d="M600,547 Q604,552 600,557" fill="none" stroke="#22201b" stroke-width="2"/>
+  <text x="630" y="557" font-size="14" fill="#22201b">合わせて原因(AND)</text>
 
-  <text x="20" y="650" font-size="14" font-weight="400" fill="#6f6659">出典: 説明用の例</text>
+  <text x="20" y="594" font-size="14" font-weight="400" fill="#6f6659">出典: 説明用の例</text>
 </svg>

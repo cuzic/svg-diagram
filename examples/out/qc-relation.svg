@@ -1,67 +1,67 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="1210" viewBox="0 0 940 1210" role="img" aria-labelledby="svg-title">
   <title id="svg-title">納期遅れの連関図</title>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/qc-relation.ts","sourceSha256":"a84a46f105093a4c2366f49c4f63d5c74a07bcfcf7b0c02991bed0f64f769a1c","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/qc-relation.ts","sourceSha256":"a84a46f105093a4c2366f49c4f63d5c74a07bcfcf7b0c02991bed0f64f769a1c"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
   </style>
   <rect x="0" y="0" width="940" height="1210" fill="#ffffff"/>
 
-  <path d="M468,704 L468,788" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M468,800 L463,788 L473,788 z" fill="#22201b"/>
-  <path d="M460,856 L460,940" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M460,948 L455,936 L465,936 z" fill="#22201b"/>
-  <path d="M532,1004 L532,1088" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M532,1100 L527,1088 L537,1088 z" fill="#22201b"/>
-  <path d="M412,84 L412,412 L504,412 L504,488" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M504,500 L499,488 L509,488 z" fill="#22201b"/>
-  <path d="M472,556 L472,640" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M472,648 L467,636 L477,636 z" fill="#22201b"/>
+  <path d="M476,704 L476,788" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M476,800 L471,788 L481,788 z" fill="#22201b"/>
+  <path d="M464,856 L464,940" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M464,948 L459,936 L469,936 z" fill="#22201b"/>
+  <path d="M536,1004 L536,1088" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M536,1100 L531,1088 L541,1088 z" fill="#22201b"/>
+  <path d="M416,84 L416,412 L512,412 L512,488" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M512,500 L507,488 L517,488 z" fill="#22201b"/>
+  <path d="M480,556 L480,640" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M480,648 L475,636 L485,636 z" fill="#22201b"/>
   <path d="M336,84 L336,168" fill="none" stroke="#22201b" stroke-width="2"/>
   <path d="M336,180 L331,168 L341,168 z" fill="#22201b"/>
-  <path d="M392,84 L392,772 L436,772 L436,788" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M436,800 L431,788 L441,788 z" fill="#22201b"/>
-  <path d="M632,80 L632,924 L508,924 L508,940" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M508,948 L503,936 L513,936 z" fill="#22201b"/>
-  <path d="M656,80 L656,1072 L576,1072 L576,1088" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M576,1100 L571,1088 L581,1088 z" fill="#22201b"/>
-  <path d="M296,236 L296,320" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M296,328 L291,316 L301,316 z" fill="#22201b"/>
-  <path d="M284,404 L284,1072 L512,1072 L512,1088" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M396,84 L396,772 L440,772 L440,788" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M440,800 L435,788 L445,788 z" fill="#22201b"/>
+  <path d="M636,80 L636,924 L512,924 L512,940" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M512,948 L507,936 L517,936 z" fill="#22201b"/>
+  <path d="M660,80 L660,1072 L580,1072 L580,1088" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M580,1100 L575,1088 L585,1088 z" fill="#22201b"/>
+  <path d="M300,236 L300,320" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M300,328 L295,316 L305,316 z" fill="#22201b"/>
+  <path d="M288,404 L288,1072 L512,1072 L512,1088" fill="none" stroke="#22201b" stroke-width="2"/>
   <path d="M512,1100 L507,1088 L517,1088 z" fill="#22201b"/>
-  <path d="M308,404 L308,424 L484,424 L484,488" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M484,500 L479,488 L489,488 z" fill="#22201b"/>
-  <path d="M496,556 L496,616 L644,616 L644,1032 L556,1032 L556,1088" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M312,404 L312,424 L488,424 L488,488" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M488,500 L483,488 L493,488 z" fill="#22201b"/>
+  <path d="M500,556 L500,616 L648,616 L648,1032 L556,1032 L556,1088" fill="none" stroke="#22201b" stroke-width="2"/>
   <path d="M556,1100 L551,1088 L561,1088 z" fill="#22201b"/>
-  <rect x="476" y="1100" width="112" height="56" rx="8" fill="#ffffff" stroke="#b91c1c" stroke-width="2.5" stroke-dasharray="6,4"/>
-  <rect x="420" y="648" width="128" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <rect x="372" y="800" width="124" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <rect x="424" y="948" width="124" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <rect x="412" y="500" width="140" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <rect x="328" y="20" width="128" height="64" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
-  <rect x="332" y="24" width="120" height="56" rx="5" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
-  <rect x="588" y="24" width="112" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <rect x="240" y="180" width="112" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <rect x="240" y="328" width="112" height="76" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <text x="533" y="1120" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">納期に遅れる</text>
-  <text x="533" y="1140" text-anchor="middle" font-size="14" fill="#6f6659">出 0・入 4</text>
-  <text x="483" y="670" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">急ぎの割り込み</text>
-  <text x="483" y="690" text-anchor="middle" font-size="14" fill="#6f6659">出 1・入 1</text>
-  <text x="434" y="820" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">並行作業が多い</text>
-  <text x="434" y="840" text-anchor="middle" font-size="14" fill="#6f6659">出 1・入 2</text>
-  <text x="487" y="970" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">切り替えのロス</text>
-  <text x="487" y="990" text-anchor="middle" font-size="14" fill="#6f6659">出 1・入 2</text>
-  <text x="483" y="520" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">計画が守られない</text>
-  <text x="483" y="540" text-anchor="middle" font-size="14" fill="#6f6659">出 2・入 2</text>
-  <text x="392" y="46" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">見積もりが甘い</text>
-  <text x="392" y="66" text-anchor="middle" font-size="14" fill="#22201b">出 3・入 0</text>
-  <text x="643" y="46" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">経験者に集中</text>
-  <text x="643" y="66" text-anchor="middle" font-size="14" fill="#6f6659">出 2・入 0</text>
-  <text x="297" y="200" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">残業が増える</text>
-  <text x="297" y="220" text-anchor="middle" font-size="14" fill="#6f6659">出 1・入 1</text>
-  <text x="297" y="350" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">疲れてミスが</text>
-  <text x="297" y="370" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">増える</text>
-  <text x="297" y="390" text-anchor="middle" font-size="14" fill="#6f6659">出 2・入 1</text>
+  <rect x="480" y="1100" width="112" height="56" rx="8" fill="#ffffff" stroke="#b91c1c" stroke-width="2.5" stroke-dasharray="6,4"/>
+  <rect x="428" y="648" width="124" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="376" y="800" width="128" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="428" y="948" width="124" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="420" y="500" width="140" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="332" y="20" width="124" height="64" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="336" y="24" width="116" height="56" rx="5" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="592" y="24" width="112" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="244" y="180" width="112" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="236" y="328" width="128" height="76" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="535" y="1120" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">納期に遅れる</text>
+  <text x="535" y="1140" text-anchor="middle" font-size="14" fill="#6f6659">出 0・入 4</text>
+  <text x="489" y="670" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">急ぎの割り込み</text>
+  <text x="489" y="690" text-anchor="middle" font-size="14" fill="#6f6659">出 1・入 1</text>
+  <text x="440" y="820" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">並行作業が多い</text>
+  <text x="440" y="840" text-anchor="middle" font-size="14" fill="#6f6659">出 1・入 2</text>
+  <text x="489" y="970" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">切り替えのロス</text>
+  <text x="489" y="990" text-anchor="middle" font-size="14" fill="#6f6659">出 1・入 2</text>
+  <text x="489" y="520" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">計画が守られない</text>
+  <text x="489" y="540" text-anchor="middle" font-size="14" fill="#6f6659">出 2・入 2</text>
+  <text x="394" y="46" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">見積もりが甘い</text>
+  <text x="394" y="66" text-anchor="middle" font-size="14" fill="#22201b">出 3・入 0</text>
+  <text x="648" y="46" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">経験者に集中</text>
+  <text x="648" y="66" text-anchor="middle" font-size="14" fill="#6f6659">出 2・入 0</text>
+  <text x="299" y="200" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">残業が増える</text>
+  <text x="299" y="220" text-anchor="middle" font-size="14" fill="#6f6659">出 1・入 1</text>
+  <text x="299" y="350" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">疲れてミスが増</text>
+  <text x="299" y="370" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">える</text>
+  <text x="299" y="390" text-anchor="middle" font-size="14" fill="#6f6659">出 2・入 1</text>
 
   <text x="20" y="1186" font-size="14" font-weight="400" fill="#6f6659">出典: 説明用の例</text>
 </svg>
