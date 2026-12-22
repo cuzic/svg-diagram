@@ -1,6 +1,6 @@
 # ADR 0127: スライドの箇条書きを、見出し・説明・数字・流れ・チップで描き分ける(段の `list`)
 
-- 状態: 提案(2026-12-22)。Opus のレビュー第 1 巡・第 2 巡(`0127-opus-review-round1.md`・`round2.md`)を反映した
+- 状態: 提案(2026-12-22)。Opus のレビュー第 1 巡〜第 3 巡(`0127-opus-review-round1.md`〜`round3.md`)を反映した
 - 日付: 2026-12-22
 - 基点: `origin/main`(b8980c67)
 - 関連: ADR 0003(部分強調。文字列の記法を採らなかった)、ADR 0055(デッキ)、ADR 0058(段組み)、ADR 0061(段の幅の選び方)、
@@ -134,7 +134,7 @@
 | 見出しと説明 | 見出しは 19px 太字 `1F2328`、説明はその下に 16px `5B6370`(`lead` の色)。頭に `・`(`numbered` なら番号、19px 太字 `1F5FA8`) |
 | 見出しだけ | 19px 太字の 1 行 |
 | 説明だけ | 文字列の行と同じ |
-| 強調(`emphasis`) | 色の帯(依頼のとおり): 塗り `EEF4FB`、左に 4px の棒 `1F5FA8`、内側の余白 横 16・縦 8。見出し・説明とも 19px 太字 `1A2A3A`。`・` も番号も付けない。帯の幅は段の幅ではなく、**文字の幅 + 余白**(長い文は段の幅で折り返し、そのときだけ段の幅)にする。`callouts` はスライドの端から端までの 16px の帯なので、段の幅いっぱいのセル(例 2)でも形で見分けられる(オーナーの決定 8) |
+| 強調(`emphasis`) | 色の帯(依頼のとおり): 塗り `EEF4FB`、左に 4px の棒 `1F5FA8`、内側の余白 横 16・縦 8。見出し・説明とも 19px 太字 `1A2A3A`。`・` も番号も付けない。帯の幅は段の幅ではなく、**文字の幅 + 余白**(長い文は段の幅で折り返し、そのときだけ段の幅)にする。1 行に収まる帯の文字の箱は `wrap: 'none'` にする(PowerPoint の文字の箱は測った幅 + 10px しか無く、閲覧側のフォントが少し広いと折り返して帯からはみ出すため。今の表紙と同じ扱い)。`callouts` はスライドの端から端までの 16px の帯なので、段の幅いっぱいのセル(例 2)でも形で見分けられる(オーナーの決定 8) |
 | 入れ子(`sub`) | 親の本文の左端から 1 字下げ、16px `1F2328`、頭に `–`(16px `5B6370`) |
 | 数字 | 続けて書いた数字の項目を、横に並べたタイル(1 行に最大 4 つ、それ以上は次の行)にする。数字 40px 太字 `1F5FA8`、単位 19px 太字 `1F5FA8`(数字と同じ基準線。D4 の 4)、説明はその下に 16px `5B6370` |
 | 時 | 続けて書いた時の項目の `when` を、左の欄(幅は、その並びでいちばん長い `when` の幅)に 19px 太字 `1F5FA8` で置き、右に見出しと説明(行と同じ形) |
@@ -142,7 +142,7 @@
 | チップ | `head` があれば上に 16px 太字。語を角の丸い枠(塗り `F3F6FA`、枠の線 1px `C9D3DF`、16px `1F2328`)で横に並べ、段の幅で折り返す。`F3F6FA` の上の `1F2328` のコントラストは 15:1 を超える |
 
 - 項目の間は 10px、種類が変わる所(行 → 数字など)は 16px。ただし文字列の項目どうしは、今の `text` の段落の間と同じ 4px(`lib/deck-layout.ts:356`)にする
-  (同じ中身を `text` から `list` に移しても背が伸びない)。
+  (`・` の行どうしは、同じ中身を `text` から `list` に移しても背が伸びない。`・` の無い `text` の行は、`list` では `・` が付いて 1 字分狭くなる)。
 - 数字と単位の間は 4px。
 - 文字の大きさの最小は 16px(12pt)で、ADR 0085 の下限(9pt)を下回らない。
 - 文字は今と同じ `wrapped`(句の境目で折り返す)で折り返す。数字・単位・`when`・チップ・流れの箱の 1 語は折り返さない(1 語が段の幅を超えたら、
@@ -194,12 +194,14 @@
      (`slide-svg.ts:78`、`pptx/deck.ts:175`)はすでに `blockSvg`・`blockShape` を呼んでいるので、変えなくてよい。
    - `RectBlock` に `radius?: number` と `stroke?: string` を足す。SVG は `rx`・`stroke`、PowerPoint は `prstGeom prst="roundRect"`(`adj` を半径から計算)と `a:ln`。
      **書かなければ今と同じ文字列を出す**(属性を足さない)。
-   - `Run` には大きさを足さない。数字と単位は別の `TextBlock` にする。単位の箱は、数字の箱と**同じ `y` と同じ `pitch`**(40px の行の pitch、52)で、
-     大きさだけ 19、`x = 数字の x + 数字の幅(40px 太字) + 4`。`TextBlock.pitch` は大きさから決まる値ではなく欄で、表紙もすでに自分の pitch を持つ
-     (`lib/deck-layout.ts:289`)。どちらの描き手も基準線を `y + pitch · a / (a + d)` に置き(SVG は `lib/present/slide-svg.ts:33`〜`:34`、PowerPoint は
-     行の高さ `spcPts` = pitch、`lib/pptx/deck.ts:100`)、`a / (a + d)` は文字の大きさに依らない(同じ字体・同じ太字)ので、2 つの箱の基準線は
-     フォントの寸法を配置に渡さなくても一致する。
-5. **名前**: PowerPoint の図形の名前は `list head`・`list text`・`list band`・`list stat`・`list unit`・`list when`・`list flow`・`list arrow`・`list chip` にする
+   - `Run` には大きさを足さない。数字と単位は別の `TextBlock` にする。単位の箱は 19px のふつうの `pitch`(25)で、
+     `y = 数字の y + 0.8 · (52 − 25)`、`x = 数字の x + 数字の幅(40px 太字) + 4`。0.8 は「行の高さを決めた行で、基準線は行の上端から行の高さの約 0.8」という、
+     リポジトリが PowerPoint にすでに使っている見方(`lib/pptx/shapes.ts:30`〜`:33`、`lib/pptx/table.ts:33`)で、配置にフォントの寸法を渡さずに済む。
+     単位の箱に数字と同じ `pitch` を持たせる案は採らない: Claude のスライドは行の高さを CSS の `line-height` で書き(`lib/slides/write.ts:60`)、余白を上下に
+     半分ずつ配るので、行の高さが文字の 2.7 倍だと単位が約 9px 浮く。この式では、SVG・PowerPoint・Claude のスライドのずれは 1px 前後に収まる
+     (第 3 巡のレビューが Noto Sans JP で計算した値。golden のフォントと PowerPoint の実機では実装の PR で確かめる)。
+     1px 前後のずれは 40px の数字の横の単位では見えない。
+5. **名前**: PowerPoint の図形の名前は `list head`・`list text`・`list band`・`list bar`(帯の左の棒)・`list stat`・`list unit`・`list when`・`list flow`(箱)・`list flow text`・`list arrow`・`list chip`(枠)・`list chip text` にする
    (今の `column text`・`column bullet` と同じ付け方)。
 
 HTML・PowerPoint が同じになるのは、今と同じく、1 つの配置(`planDeckLayout`)の `Block` の列を、スライドの SVG と PowerPoint の 2 つの描き手が描くからである。
@@ -218,7 +220,7 @@ PNG は、MCP の `render_deck` がどちらから作るかが、このリポジ
   `noRoomItem` が言う所まで届くように:
   - `slideIssues` が読む `PlannedSlide.columns[j]`(`lib/pptx/deck.ts:160`・`:169` の `{scale, minTextPt, noRoom}`)に `noRoomItem` を足す。
   - `chooseColumns` の失敗を `{ok: false, why, column?: number, item?: number}` にする(今は `{ok: false, why}`、`:690`)。どの候補でも入らないときは、
-    いちばん幅の広い候補で入らなかった段と項目を言う(狭い候補ほど多く入らないため)。呼ぶ 3 か所(`lib/present/render-deck.ts:101`、
+    どの候補でも入らない段のそれぞれについて、その段にいちばん大きい割り当てをした候補で入らなかった項目を言う(狭い候補ほど多く入らないため)。呼ぶ 3 か所(`lib/present/render-deck.ts:101`、
     `lib/deck-plan-node.ts:73`、`lib/pptx-deck-edge-core.ts:145`)は、`item` があれば `…columns[j].list[k]` に書く。
 
 ### D6: 検査 — 「短く書く」へ導く
@@ -233,7 +235,7 @@ ADR 0095 の `deckFindings` に足す。C4 に従い、文字の数と項目の�
 | `deck-list-long` | info | 見出しが 16 字超、説明・文字列の行が 50 字超、`sub` の 1 行が 30 字超 | 「『…』は 62 字。見出しは 16 字、説明は 50 字までを目安に短くし、残りはノートへ」 |
 | `deck-list-emphasis-many` | warn | 1 枚のスライドの `emphasis` が 2 つ以上 | 「強調が 3 か所ある。いちばん言いたい 1 つにする」 |
 | `deck-list-emphasis-long` | info | 強調の行の文字(見出しと説明の合計)が 40 字超 | 「強調の行は 1 文、40 字までにする」 |
-| `deck-list-stat-text` | warn | `stat` が数字(0〜9・全角の 0〜9)で始まらない(漢数字は数えない。「十分」「一流」を通さず、算用数字へ導く) | 「『多数』は数字でない。数字にするか、ふつうの行にする」 |
+| `deck-list-stat-text` | warn | `stat` に数字(0〜9・全角の 0〜9)が 1 つも無い(「+15%」「¥3億」「約 200」は通す。漢数字は数えない。「十分」「一流」を通さず、算用数字へ導く) | 「『多数』は数字でない。数字にするか、ふつうの行にする」 |
 | `deck-list-stat-many` | info | 続けた数字の項目が 5 つ以上 | 「数字が 5 つ並ぶ。いちばん効く 3 つにする」 |
 | `deck-list-flow-long` | info | 流れの段階が 6 以上 | 「流れが 7 段ある。`steps` か `chevron` の図にする」 |
 | `deck-list-when-many` | info | 続けた時の項目が 7 以上 | 「年表が 8 行ある。`timeline` の図にする」 |
@@ -243,7 +245,7 @@ ADR 0095 の `deckFindings` に足す。C4 に従い、文字の数と項目の�
 - `deck-list-emphasis-many` は `emphasis` だけを数え、下の `callouts` は数えない。`callouts` は「意味合い・次の行動」の欄で、本文の中の強調とは役目が違い、
   数は今のスキーマが決めている。置き場所と文字の大きさも違う(D3)。
 - 項目の文字には、今の `text-two-sentences`(ADR 0095 D9)も当てる(見出し・強調の行は 1 文)。`DECK_RULE_DOCS['text-two-sentences']` の文を
-  「デッキの図の 1 つの箱か、一覧の 1 つの項目に 2 文以上ある」に直し、場所は `…list[k].head` / `.text`。
+  「デッキの図の 1 つの箱か、一覧の 1 つの項目に 2 文以上ある」に直し、場所は `…list[k]`(文字列の項目)・`…list[k].head` / `.text`・`…list[k].sub[m]`。字数を数える規則(D6 の表)も `text-two-sentences` も、頭の `・`/`- ` を取った後の文字で数える(D1)。
 - 新しい規則 id は `DECK_RULE_DOCS`(`lib/deck-rules.ts:9`)と、`accept` を検べる `DECK_RULE_IDS`(`lib/rule-ids.ts:29`〜`:31`)の両方に足し、
   skill の規則の一覧(`skills/svg-diagram/references/workflow.md:26`)にも書く。
 - 値(6・16・50・40 …)は仮の値である。ADR 0095 の方針(O1・O10)に従い、出どころは [J] にしない。実装の PR で、D9 の 3 つの例と `examples/` のデッキで
@@ -338,11 +340,11 @@ ADR 0095 の `deckFindings` に足す。C4 に従い、文字の数と項目の�
 - 配置: 各種類の `Block` の位置と大きさ(見出しの下に説明、数字のタイルの横並び、時の左の欄の幅がそろう、流れ・チップの折り返し、`numbered` の番号と飛ばし方と `10` の幅、単位の箱の位置)。
   入らないときの `noRoom` と、CLI(`render-deck`)と `slideIssues` の両方の場所と文、セルでは `cellPaths` が「cell」に直すこと。
   `chooseColumns` が 2 つの `list` の段(例 3)で幅を選べること。測る文字: 登録の無い文字で throw する `TextWidth` で D9 の例を配置する(D4 の 3)。
-- 描き手: 同じ `Block` の列から、SVG と PowerPoint の座標・大きさ・色が一致すること(今の `test/` の deck の比べ方に足す)。`radius`・`stroke` が
+- 描き手: 同じ `Block` の列から、SVG・PowerPoint・Claude のスライド(`.pptx` を読んで書く道、ADR 0122)の座標・大きさ・色が一致すること(今の `test/` の deck の比べ方に足す)。数字と単位の基準線の差が 3 つの描き手とも 2px 以内であること。`radius`・`stroke` が
   無い `Block` の出力が今と同じ文字列であること。
 - 今の出力: D7。
 - 検査: D6 の各規則の当たる例・当たらない例(境目の値の前後)。`accept` で info になること。
-- 変異: `columnBody` が `list` を無視する、単位の箱の `pitch` を 19px の行のものに戻す、`deckTexts` が `list` を記録しない、`deck-list-emphasis-many` のしきい値を 1 つずらす。
+- 変異: `columnBody` が `list` を無視する、単位の箱の `y` から `0.8 · (52 − 25)` を落とす、`deckTexts` が `list` を記録しない、`deck-list-emphasis-many` のしきい値を 1 つずらす。
 
 ## 検討した案
 
@@ -378,8 +380,8 @@ ADR 0095 の `deckFindings` に足す。C4 に従い、文字の数と項目の�
 5. **今の `text`(`・`+`\n`)にも「文字の壁」の検査(`deck-text-wall`、info)を当てるか。**
    推奨: 当てる。描き方は変えず、検査の出力に参考の info が増えるだけで、`list` へ移る案内になる。要らなければ `accept` で受け入れられる。
 6. **数字の単位を、数字より小さい文字で描くか。**
-   推奨: 小さく描く(数字 40px、単位 19px、同じ基準線)。単位まで 40px だと重く、数字が目立たない。単位は数字と同じ `y`・同じ行の高さの別の
-   文字の箱にする(D4 の 4)ので、PowerPoint と HTML で同じ基準線に来る。
+   推奨: 小さく描く(数字 40px、単位 19px、同じ基準線)。単位まで 40px だと重く、数字が目立たない。単位は別の文字の箱にし、`y` を
+   リポジトリの PowerPoint の見方(行の高さの 0.8)で下げる(D4 の 4)。HTML・PowerPoint・Claude のスライドで基準線の差は 1px 前後。
 7. **PowerPoint で、1 つの項目の図形(見出し・説明・帯)をグループにするか。**
    推奨: グループにしない(今の段の文字と同じく 1 ブロック 1 図形)。グループにすると、項目を丸ごと動かしやすい反面、文字の直しに 1 回余計に
    クリックが要り、Claude のスライドへの書き出し(ADR 0122)の読み方にも手が入る。
@@ -419,3 +421,13 @@ ADR 0095 の `deckFindings` に足す。C4 に従い、文字の数と項目の�
 | m5 段の幅いっぱいのセルで `callouts` と同じに見える | 帯の幅を文字に合わせる(D3)。オーナーの決定 8 に足した |
 | m6 文字列の項目の番号と間 | 文字列の項目にも番号を振る。文字列どうしの間は今の 4px(D1・D3) |
 | n1〜n7 | 描き手は変えなくてよい、漢数字は数えず数字で始まることを見る、`withLists` を `prepareDeck` の最後に、`figureRooms` は `s.grid` のときだけ、数字と単位の間 4px、流れの箱に枠の線、改行を書けないこと・`deck-file.ts:155` の注意 |
+
+## レビューで直したこと(3 巡目)
+
+| 指摘 | 直したこと |
+|---|---|
+| M1 同じ `pitch` では Claude のスライドで単位が浮く | 単位の箱はふつうの `pitch` にし、`y` をリポジトリの PowerPoint の見方(0.8)で下げる。3 つの描き手で 1px 前後(D4 の 4、決定 6、変異) |
+| m1 1 行の帯が PowerPoint で折り返す | 1 行の帯の文字は `wrap: 'none'`(D3) |
+| m2 `deck-list-stat-text` が「+15%」に当たる | 数字を含むかで見る(D6) |
+| m3 Claude のスライドの道を比べない | 描き手のテストに足し、基準線の差 2px 以内を受け入れ条件にした |
+| n1〜n5 | `list bar` などの名前、`text-two-sentences` の場所、`・` を取った後で数える、「背が伸びない」は `・` の行どうし、どの候補の項目を言うか |
