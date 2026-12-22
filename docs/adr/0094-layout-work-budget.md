@@ -1,6 +1,6 @@
 # ADR 0094: 描画 1 回の作業量に上限を設ける(原因ツリーの探索と配置し直し)
 
-- 状態: 決定(2026-12-07。2026-12-08 に追記 A1(上限の作り直しと、重い図の簡易の描画の拡張。オーナーの決定。レビュー `0094-a1-opus-review-round1.md`・`round2.md`・`round3.md` を反映。第 4 巡で収束。A1-7 は `round5.md`・`round6.md` で収束)。2026-12-10 に追記 A2(時間の上限を 20 秒にする。決定)。2026-12-22 に追記 A3(PR #562 を今の main の上で作り直す。提案。Opus のレビュー round 1 を反映、round 2 はまだ)。方針はオーナーの決定。Opus のレビューは第 5 巡で収束。最初の案「順序探索の候補では D12/D13 を省く」と、途中で打ち切る第 2 版は取り下げた。実装は未着手)
+- 状態: 決定(2026-12-07。2026-12-08 に追記 A1(上限の作り直しと、重い図の簡易の描画の拡張。オーナーの決定。レビュー `0094-a1-opus-review-round1.md`・`round2.md`・`round3.md` を反映。第 4 巡で収束。A1-7 は `round5.md`・`round6.md` で収束)。2026-12-10 に追記 A2(時間の上限を 20 秒にする。決定)。2026-12-22 に追記 A3(PR #562 を今の main の上で作り直す。提案。Opus のレビューは round 4 で収束。A3-6 の問いはオーナーの答えを待つ)。方針はオーナーの決定。Opus のレビューは第 5 巡で収束。最初の案「順序探索の候補では D12/D13 を省く」と、途中で打ち切る第 2 版は取り下げた。実装は未着手)
 - 日付: 2026-12-07
 - 基点: `origin/main`(b3351ee6。PR #552・#558・#559 を含む)
 - レビュー: `0094-opus-review-round1.md`(取り下げた最初の案へのもの。測定の事実は背景に使った)、`0094-opus-review-round2.md`(途中で打ち切る版へのもの。M1〜M4 はこの版の D1〜D4 で解いた)、`0094-opus-review-round3.md`(M1〜M3 は D1・D4・D6 で解いた)、`0094-opus-review-round4.md`(M1・M2 は D3・D6 で解いた)、`0094-opus-review-round5.md`(収束。Minor と nit は反映した)
@@ -301,7 +301,7 @@ MCP は、どの段でも「core の時間の上限 < デプロイされる `cpu
 
 ## 追記 A3(2026-12-22): PR #562 を今の main の上で作り直す
 
-- 状態: 提案(2026-12-22)。Opus のレビュー round 1(`0094-a3-opus-review-round1.md`、Major 3・Minor 5・nit 3)と round 2(`0094-a3-opus-review-round2.md`、Major 1・Minor 3・nit 2)を反映した版。round 3 はまだ。A3-6 の問いはオーナーの決定を待つ。
+- 状態: 提案(2026-12-22)。Opus のレビュー round 1(`0094-a3-opus-review-round1.md`、Major 3・Minor 5・nit 3)・round 2(`0094-a3-opus-review-round2.md`、Major 1・Minor 3・nit 2)・round 3(`0094-a3-opus-review-round3.md`、Major 1・Minor 1・nit 1)を反映した版。round 4(`0094-a3-opus-review-round4.md`)で収束。A3-6 の問いはオーナーの決定を待つ。
 - 基点: `origin/main`(128c65b1。#674 を含む。下の表の時間は fde25a1b で測った)。比べる版: PR #562 の 28fae733(A1 の 3.5 秒の定数。A2-1 で固定した版)と、PR #562 の head(c90312c4、A2 を入れた版)。PR #562 の基点は 88a92b00。
 
 ### 分かったこと(2026-12-22、Node、1 回ずつ)
@@ -437,7 +437,8 @@ A1-5・A2-1 の受け入れを、比べる元を次のように読み替えて�
 
 - round 1(Opus): `0094-a3-opus-review-round1.md`。M1〜M3、m1〜m5、nit 1〜3 は、この版で反映した。M1 は (a)(`fillWidth` は全部の量にだけ数え、省くのは簡易の描画の後だけ)を採った。
 - round 2(Opus): `0094-a3-opus-review-round2.md`。M1 は (A)(`fillWidth` の探索も `used` に数える)を採った。m1〜m3、n1、n2 も、この版で反映した。
-- round 3 はまだ。
+- round 3(Opus): `0094-a3-opus-review-round3.md`。M1(未描画の図の予備に `fillWidth` を入れない)、m1、n1 を反映した。
+- round 4(Opus): `0094-a3-opus-review-round4.md`。収束(Blocker 0・Major 0)。
 
 ## 取り下げた案
 
