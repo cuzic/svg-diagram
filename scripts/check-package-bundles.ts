@@ -223,6 +223,18 @@ try {
     exclude: [...legacy, 'full-definitions.js', 'dsl-pure.js', 'layout-measure.js', 'layout-connect.js', 'reveal-handlers.js', 'band-ids.js',
       'emit-html.js', 'emit-figures.js', 'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js', 'web-measure.js'],
   }];
+  const geoMapDrawCases = [{
+    name: 'Geo map',
+    source: `
+      import {renderBands} from 'svg-diagram/core';
+      import {geoMap} from 'svg-diagram/bands/geo-map';
+      export const draw = (measure = ${measure}) => renderBands([geoMap({places: [{id: 'a', lat: 35.1, lon: 138.2, label: 'Station'}, {id: 'b', lat: 35.3, lon: 138.3, label: 'View'}], routes: [{through: ['a', 'b']}]})], {width: 480, measure});
+    `,
+    include: 'bands/geo-map.js', draw: true,
+    exclude: [...legacy, 'full-definitions.js', 'dsl-pure.js', 'layout-measure.js', 'layout-connect.js', 'reveal-handlers.js', 'band-ids.js',
+      'emit-html.js', 'emit-figures.js', 'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js', 'web-measure.js',
+      'bands/route-strip.js'],
+  }];
   const browserDrawCases = [
     {name: './browser', source: `
       import {box, diagram, renderInBrowser} from 'svg-diagram/browser';
@@ -303,6 +315,7 @@ try {
     ...comicDrawCases,
     ...chatDrawCases,
     ...routeStripDrawCases,
+    ...geoMapDrawCases,
     ...specCases,
     {name: 'HTML box adapter', source: "export {boxHtml} from 'svg-diagram/html/bands/box';",
       include: 'box-style.js',

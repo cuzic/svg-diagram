@@ -2,6 +2,7 @@
 import {barsRules} from './verify-bars.ts';
 import {forestRules} from './forest-rules.ts';
 import {routeStripRules} from './route-strip-rules.ts';
+import {geoMapRules} from './geo-map-rules.ts';
 import {imageRules} from './verify-image.ts';
 import {swimlaneRules} from './swimlane-rules.ts';
 import {edgeBendRules} from './verify-edge-bends.ts';
@@ -153,6 +154,14 @@ export const RULE_DOCS = {
   'route-strip-distorted': routeStripRules['route-strip-distorted'].doc,
   'route-strip-narrow': routeStripRules['route-strip-narrow'].doc,
   'route-strip-unexplained': routeStripRules['route-strip-unexplained'].doc,
+  'geo-map-listed': geoMapRules['geo-map-listed'].doc,
+  'geo-map-markers-overlap': geoMapRules['geo-map-markers-overlap'].doc,
+  'geo-map-distorted': geoMapRules['geo-map-distorted'].doc,
+  'geo-map-simplified': geoMapRules['geo-map-simplified'].doc,
+  'geo-map-outline-outside': geoMapRules['geo-map-outline-outside'].doc,
+  'geo-map-unexplained': geoMapRules['geo-map-unexplained'].doc,
+  'geo-map-routes-alike': geoMapRules['geo-map-routes-alike'].doc,
+  'geo-map-no-source': geoMapRules['geo-map-no-source'].doc,
   'auto-fit-applied': layoutFitRules['auto-fit-applied'].doc,
   'cause-line-scale-dropped': densityRules['cause-line-scale-dropped'].doc,
   'density-compact-restored': densityRules['density-compact-restored'].doc,
@@ -308,6 +317,14 @@ export const RULE_LOCATION = {
   'route-strip-distorted': routeStripRules['route-strip-distorted'].scope,
   'route-strip-narrow': routeStripRules['route-strip-narrow'].scope,
   'route-strip-unexplained': routeStripRules['route-strip-unexplained'].scope,
+  'geo-map-listed': geoMapRules['geo-map-listed'].scope,
+  'geo-map-markers-overlap': geoMapRules['geo-map-markers-overlap'].scope,
+  'geo-map-distorted': geoMapRules['geo-map-distorted'].scope,
+  'geo-map-simplified': geoMapRules['geo-map-simplified'].scope,
+  'geo-map-outline-outside': geoMapRules['geo-map-outline-outside'].scope,
+  'geo-map-unexplained': geoMapRules['geo-map-unexplained'].scope,
+  'geo-map-routes-alike': geoMapRules['geo-map-routes-alike'].scope,
+  'geo-map-no-source': geoMapRules['geo-map-no-source'].scope,
   'auto-fit-applied': layoutFitRules['auto-fit-applied'].scope,
   'cause-line-scale-dropped': densityRules['cause-line-scale-dropped'].scope,
   'density-compact-restored': densityRules['density-compact-restored'].scope,

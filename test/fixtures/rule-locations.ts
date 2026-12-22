@@ -4,7 +4,7 @@ import {
   faultTree, flowchart, funnel, isIsNot, isIsNotTests, legend, quadrant, raci, row, stat,
   stateDiagram, stateMatrix, steps, swimlane, table, wf, whyWhyTree, wireframe,
 } from '../../lib/dsl-pure.ts';
-import {curve, decisionLadder, forest, image, node, routeStrip} from '../../lib/dsl.ts';
+import {curve, decisionLadder, forest, geoMap, image, node, routeStrip} from '../../lib/dsl.ts';
 import {canvasFindings} from '../../lib/canvas-findings.ts';
 import {wrapFallbackFindings} from '../../lib/document-findings.ts';
 import {analysisFindings} from '../../lib/finding-rules.ts';
@@ -160,6 +160,14 @@ export function ruleLocationFixtures(): Case[] {
   add(['route-strip-padded', 'route-strip-distorted', 'route-strip-narrow', 'route-strip-unexplained'], [routeStrip([{title: '巡回', stops: [
     {at: '9:00', label: '倉庫'}, {at: '9:02', label: '一番'}, {at: '9:04', label: '二番'}, {at: '9:06', label: '三番'}, {at: '17:00', label: '倉庫'},
   ]}], {height: 120, legend: false})], {width: 280});
+  const spot = Array.from({length: 10}, (_, i) => ({id: `p${i}`, lat: 34.2, lon: 133.6, label: `地点${i + 1}`}));
+  const zigzag = Array.from({length: 600}, (_, i) => [133.55 + i * 0.0002, 34.21 + (i % 2) * 0.00001] as const);
+  add(['geo-map-listed', 'geo-map-markers-overlap', 'geo-map-simplified', 'geo-map-outline-outside', 'geo-map-unexplained', 'geo-map-routes-alike', 'geo-map-no-source'], [geoMap({
+    places: [...spot, {id: 'far', lat: 34.25, lon: 133.7, label: '港'}],
+    routes: [{through: ['p0', 'far'], tone: 'accent'}, {through: ['far', 'p1'], tone: 'c4'}],
+    outlines: [zigzag, [[10, 10], [10.1, 10.1]]], legend: false,
+  })], {});
+  add(['geo-map-distorted'], [geoMap({places: [{lat: 35, lon: 138, label: '南'}, {lat: 44, lon: 138.1, label: '北'}]})], {});
   add(['flowchart-decision-edges'], [flowchart([{id: 'a', label: '確認', kind: 'decision'}, {id: 'b', label: '次'}],
     [{from: 'a', to: 'b'}])], {});
   add(['concentric-label-crossing'], [concentric(['Adopt', 'Trial', 'Assess', 'Hold'].map(label => ({label})), {
