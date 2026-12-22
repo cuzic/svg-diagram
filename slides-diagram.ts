@@ -15,6 +15,7 @@ import {exportDeckSlides, exportSlides, fillUploads, type SlidesExport, type Sli
 import {planDeckFile} from './lib/deck-plan-node.ts';
 import {planMarked} from './lib/slides/read.ts';
 import type {FontFamily} from './lib/types/core.ts';
+import {must} from './lib/must.ts';
 
 installResolveHook();
 const USAGE = 'Usage: svg-diagram slides <source.ts>... | <deck.json> --out DIR [--title TEXT] [--created-at ISO]\n       svg-diagram slides --urls DIR N=URL...';
@@ -36,10 +37,10 @@ if (value('--urls') !== undefined) {
   for (const a of rest) {
     const m = /^(\d+)=(\S+)$/.exec(a);
     if (!m) usage(`each address is N=URL (got ${a})`);
-    const url = m![2] as string;
+    const url = must(m)[2] as string;
     if (!/^\/?_blob\/[A-Za-z0-9_-]+$|^project\/ds\/[A-Za-z0-9._/-]+$/.test(url) || url.includes('..')) usage(`${a}: the address is the upload's /_blob/<id> (or a project/ds/ path)`);
-    if (urls.has(Number(m![1]))) usage(`${m![1]} is given twice`);
-    urls.set(Number(m![1]), url);
+    if (urls.has(Number(must(m)[1]))) usage(`${must(m)[1]} is given twice`);
+    urls.set(Number(must(m)[1]), url);
   }
   if (!urls.size) usage('--urls needs one or more N=URL');
   // every number checked before any file is written: a mistake writes nothing
@@ -67,7 +68,7 @@ if (value('--urls') !== undefined) {
     if (!Array.isArray(old)) usage(`${list} is not a list: remove the folder's export by hand, or give a new folder`);
     oldAssets = (old as {file?: unknown}[]).map(u => u?.file).filter((f): f is string => typeof f === 'string' && /^assets\/\d+\.(svg|png)$/.test(f));
   }
-  const deckFile = rest.length === 1 && rest[0]!.endsWith('.json') ? path.resolve(rest[0]!) : undefined;
+  const deckFile = rest.length === 1 && must(rest[0]).endsWith('.json') ? path.resolve(must(rest[0])) : undefined;
   if (!deckFile && (!rest.length || rest.some(f => !f.endsWith('.ts')))) usage('slides takes one or more .ts diagram sources, or one deck .json');
   // D6: --created-at, else SOURCE_DATE_EPOCH, else now; a time with its zone, so the bytes do not depend on the machine's
   const given = value('--created-at'), epoch = process.env['SOURCE_DATE_EPOCH'];
@@ -108,7 +109,7 @@ if (value('--urls') !== undefined) {
       if (!got.ok) { got.errors.forEach(e => console.error(`✗ ${e}`)); console.error('✗ nothing was written'); process.exitCode = 1; }
       else {
         const width = (t: string, s: number, b: boolean) => textBox(t, 'sans', s, b ? 700 : 400, got.cfg.fonts).w;
-        const slides = got.planned.map((p, i) => ({xml: p.xml, pictures: p.pictures, notes: p.notes, name: p.name, ...(got.deck.slides[i]?.page ? {page: got.deck.slides[i]!.page!} : {}), ...(got.deck.slides[i]?.trail ? {trail: got.deck.slides[i]!.trail!} : {})}));
+        const slides = got.planned.map((p, i) => { const {page, trail} = got.deck.slides[i] ?? {}; return {xml: p.xml, pictures: p.pictures, notes: p.notes, name: p.name, ...(page ? {page} : {}), ...(trail ? {trail} : {})}; });
         const deckTitle = title ?? got.deck.title;
         write(exportDeckSlides(slides, {...optsFor(got.cfg), width, ...(deckTitle ? {deckTitle} : {})}));
       }

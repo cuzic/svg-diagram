@@ -3,6 +3,7 @@
 import type {Pt} from '../pptx/geom.ts';
 import {at, kid, kids, type El} from './xml.ts';
 import {CONNECTOR_BANDS_OF, type Part, type Stats} from './read.ts';
+import {must} from '../must.ts';
 
 const bump = (s: Stats, k: string, n = 1): void => { s[k] = (s[k] ?? 0) + n; };
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -33,7 +34,7 @@ export function writeSection(id: string, parts: Part[], bg: string | undefined, 
   const toBucket = (bandName: string, d: string, paint: Part['paint'], fill: boolean, pts: Pt[]): void => {
     if (!open.startsWith(bandName + '#') || out[out.length - 1] !== `<!--svg:${open}-->`) { open = `${bandName}#${++opened}`; buckets.set(open, []); out.push(`<!--svg:${open}-->`); }
     const band = open;
-    buckets.get(band)!.push({d, paint, fill});
+    must(buckets.get(band)).push({d, paint, fill});
     const b = bucketBox.get(band) ?? {x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity};
     for (const q of pts) { b.x0 = Math.min(b.x0, q.x); b.y0 = Math.min(b.y0, q.y); b.x1 = Math.max(b.x1, q.x); b.y1 = Math.max(b.y1, q.y); }
     bucketBox.set(band, b);
@@ -47,7 +48,7 @@ export function writeSection(id: string, parts: Part[], bg: string | undefined, 
   }).join('');
 
   const textPs = (part: Part, x: number, y: number, w: number, h: number, local: boolean): string => {
-    const tf = part.text!;
+    const tf = must(part.text);
     const total = tf.paras.reduce((s, q) => s + q.before + q.lines.length * q.pitch, 0);
     let top = tf.anchor === 't' ? tf.t : tf.anchor === 'b' ? h - tf.b - total : tf.t + (h - tf.t - tf.b - total) / 2;
     return tf.paras.map(q => {
@@ -71,38 +72,38 @@ export function writeSection(id: string, parts: Part[], bg: string | undefined, 
     const hs = startHead ? HEAD[pt.head] ?? 'filled' : 'none', he = endHead ? HEAD[pt.tail] ?? 'filled' : 'none';
     const one = (a: Pt, b: Pt, route: string, s: string, e: string): string =>
       `<x-connector x1="${f1(X(a.x))}" y1="${f1(Y(a.y))}" x2="${f1(X(b.x))}" y2="${f1(Y(b.y))}"${route === 'straight' ? '' : ` route="${route}"`} head-start="${s}" head-end="${e}" style="${st}"></x-connector>`;
-    const n = pts.length - 1, a = pts[0]!, b = pts[n]!;
-    const axis = pts.slice(1).every((q, i) => Math.abs(q.x - pts[i]!.x) < 0.01 || Math.abs(q.y - pts[i]!.y) < 0.01);
+    const n = pts.length - 1, a = must(pts[0]), b = must(pts[n]);
+    const axis = pts.slice(1).every((q, i) => Math.abs(q.x - must(pts[i]).x) < 0.01 || Math.abs(q.y - must(pts[i]).y) < 0.01);
     if (n === 1) { bump(stats, 'x-connector straight'); return one(a, b, 'straight', hs, he); }
-    if (axis && n === 2) { bump(stats, 'x-connector hv/vh'); return one(a, b, Math.abs(pts[1]!.y - a.y) < 0.01 ? 'hv' : 'vh', hs, he); }
+    if (axis && n === 2) { bump(stats, 'x-connector hv/vh'); return one(a, b, Math.abs(must(pts[1]).y - a.y) < 0.01 ? 'hv' : 'vh', hs, he); }
     if (axis && n === 3) {
-      const horizFirst = Math.abs(pts[1]!.y - a.y) < 0.01, dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y);
+      const horizFirst = Math.abs(must(pts[1]).y - a.y) < 0.01, dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y);
       const along = horizFirst ? dx >= dy : dy > dx;
-      const mid = horizFirst ? Math.abs(pts[1]!.x - (a.x + b.x) / 2) : Math.abs(pts[1]!.y - (a.y + b.y) / 2);
+      const mid = horizFirst ? Math.abs(must(pts[1]).x - (a.x + b.x) / 2) : Math.abs(must(pts[1]).y - (a.y + b.y) / 2);
       if (along && mid <= 0.5) { bump(stats, 'x-connector elbow'); return one(a, b, 'elbow', hs, he); }
     }
     bump(stats, `x-connector chain (${axis ? 'right angles' : 'diagonal'}, ${n} segments)`);
-    return pts.slice(1).map((q, i) => one(pts[i]!, q, 'straight', i === 0 ? hs : 'none', i === n - 1 ? he : 'none')).join('');
+    return pts.slice(1).map((q, i) => one(must(pts[i]), q, 'straight', i === 0 ? hs : 'none', i === n - 1 ? he : 'none')).join('');
   };
 
   for (const part of parts) {
     const x = X(part.x), y = Y(part.y), w = S(part.w), h = S(part.h), pt = part.paint;
     if (part.kind === 'line') {
-      const xs = part.pts!.map(q => X(q.x)), ys = part.pts!.map(q => Y(q.y));
+      const xs = must(part.pts).map(q => X(q.x)), ys = must(part.pts).map(q => Y(q.y));
       boxes.push({name: part.name, x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), painted: true});
     } else boxes.push({name: part.name, x, y, w, h, painted: part.kind !== 'shape' || !!(pt?.fill || pt?.stroke)});
     if (part.kind === 'line') {
-      const pts = part.pts!;
-      if (CONNECTOR_BANDS_OF(part)) out.push(connector(pts, pt!, true, true));
+      const pts = must(part.pts);
+      if (CONNECTOR_BANDS_OF(part)) out.push(connector(pts, must(pt), true, true));
       else { toBucket(part.band, 'M' + pts.map(q => `${f1(X(q.x))} ${f1(Y(q.y))}`).join(' L'), pt, false, pts.map(q => ({x: X(q.x), y: Y(q.y)}))); bump(stats, 'line → svg (band ' + part.band + ')'); }
       continue;
     }
-    if (part.kind === 'pic') { out.push(picture(part.svg!, {x, y, w, h}, part.name)); bump(stats, 'picture'); continue; }
-    if (part.kind === 'table') { const trs = kids(part.table!, 'a:tr'); cells += trs.reduce((s, tr) => s + kids(tr, 'a:tc').length, 0); rows = Math.max(rows, trs.length); cols = Math.max(cols, ...trs.map(tr => kids(tr, 'a:tc').length)); out.push(tableHtml(part.table!, x, y, w, p.k, stats, px => { minPx = Math.min(minPx, px); if (px < 24) smallRuns++; })); continue; }
-    const geo = part.geo!;
+    if (part.kind === 'pic') { out.push(picture(must(part.svg), {x, y, w, h}, part.name)); bump(stats, 'picture'); continue; }
+    if (part.kind === 'table') { const trs = kids(must(part.table), 'a:tr'); cells += trs.reduce((s, tr) => s + kids(tr, 'a:tc').length, 0); rows = Math.max(rows, trs.length); cols = Math.max(cols, ...trs.map(tr => kids(tr, 'a:tc').length)); out.push(tableHtml(must(part.table), x, y, w, p.k, stats, px => { minPx = Math.min(minPx, px); if (px < 24) smallRuns++; })); continue; }
+    const geo = must(part.geo);
     if (geo.k === 'path' && geo.open && !pt?.fill) {
-      const seg = geo.segs?.length === 1 ? geo.segs[0]! : null;
-      if (seg && seg.length - 1 <= 5 && CONNECTOR_BANDS_OF(part)) { out.push(connector(seg.map(q => ({x: q.x + part.x, y: q.y + part.y})), pt!, true, true)); bump(stats, 'custGeom line → x-connector'); }
+      const seg = geo.segs?.length === 1 ? must(geo.segs[0]) : null;
+      if (seg && seg.length - 1 <= 5 && CONNECTOR_BANDS_OF(part)) { out.push(connector(seg.map(q => ({x: q.x + part.x, y: q.y + part.y})), must(pt), true, true)); bump(stats, 'custGeom line → x-connector'); }
       else { toBucket(part.band, shiftPath(geo.subpaths.flat().join(' '), part.x, part.y, X, Y), pt, false, [{x, y}, {x: x + w, y: y + h}]); bump(stats, 'custGeom line → svg (band ' + part.band + (geo.segs?.length === 1 ? '' : ', not one straight subpath') + ')'); }
       if (part.text) out.push(textPs(part, x, y, w, h, false));
       continue;
@@ -118,19 +119,19 @@ export function writeSection(id: string, parts: Part[], bg: string | undefined, 
       const tf = part.text;
       const sizes = new Set(tf?.paras.flatMap(q => q.lines.flat().map(r => r.px)) ?? []), aligns = new Set(tf?.paras.map(q => q.align) ?? []);
       if (tf && sizes.size === 1 && aligns.size === 1 && tf.paras.every(q => !q.tabs.length && !q.marL && !q.before) && new Set(tf.paras.map(q => q.pitch)).size === 1) {
-        const q0 = tf.paras[0]!, first = q0.lines.flat()[0]!, base = {color: first.color, bold: first.bold};
+        const q0 = must(tf.paras[0]), first = must(q0.lines.flat()[0]), base = {color: first.color, bold: first.bold};
         const lines = tf.paras.flatMap(q => q.lines);
         const tag = extras.heading?.(part) ? 'h2' : 'p';
-        out.push(`<${tag} style="${box};${fillCss(pt!)}${radius};padding:${f1(S(tf.t))}px ${f1(S(tf.r))}px ${f1(S(tf.b))}px ${f1(S(tf.l))}px;margin:0;white-space:nowrap;font-size:${f1(S(first.px))}px;line-height:${f1(S(q0.pitch))}px;text-align:${q0.align};align-content:${tf.anchor === 't' ? 'start' : tf.anchor === 'b' ? 'end' : 'center'};color:${base.color};font-weight:${base.bold ? 700 : 400}">${lines.map(l => runsHtml(l, base)).join('<br>')}</${tag}>`);
+        out.push(`<${tag} style="${box};${fillCss(must(pt))}${radius};padding:${f1(S(tf.t))}px ${f1(S(tf.r))}px ${f1(S(tf.b))}px ${f1(S(tf.l))}px;margin:0;white-space:nowrap;font-size:${f1(S(first.px))}px;line-height:${f1(S(q0.pitch))}px;text-align:${q0.align};align-content:${tf.anchor === 't' ? 'start' : tf.anchor === 'b' ? 'end' : 'center'};color:${base.color};font-weight:${base.bold ? 700 : 400}">${lines.map(l => runsHtml(l, base)).join('<br>')}</${tag}>`);
         bump(stats, `box → one <${tag}>`);
       } else if (tf) {
-        out.push(`<div style="${box};${fillCss(pt!)}${radius}">${textPs(part, 0, 0, w, h, true)}</div>`);
+        out.push(`<div style="${box};${fillCss(must(pt))}${radius}">${textPs(part, 0, 0, w, h, true)}</div>`);
         bump(stats, 'box (mixed text) → painted <div> + <p>s');
-      } else if (pt?.fill || pt?.stroke) { out.push(`<div style="${box};${fillCss(pt!)}${radius}"></div>`); bump(stats, 'box without text → <div>'); }
+      } else if (pt?.fill || pt?.stroke) { out.push(`<div style="${box};${fillCss(must(pt))}${radius}"></div>`); bump(stats, 'box without text → <div>'); }
       continue;
     }
-    const shape = geo.k === 'ellipse' ? `<x-shape kind="ellipse" style="position:absolute;left:0;top:0;width:${f1(w)}px;height:${f1(h)}px;${fillCss(pt!)}"></x-shape>`
-      : `<x-shape kind="rect" outline="${outlinePct(geo.subpaths[0]!.join(' '), geo.w, geo.h)}" style="position:absolute;left:0;top:0;width:${f1(w)}px;height:${f1(h)}px;${fillCss(pt!)}"></x-shape>`;
+    const shape = geo.k === 'ellipse' ? `<x-shape kind="ellipse" style="position:absolute;left:0;top:0;width:${f1(w)}px;height:${f1(h)}px;${fillCss(must(pt))}"></x-shape>`
+      : `<x-shape kind="rect" outline="${outlinePct(must(geo.subpaths[0]).join(' '), geo.w, geo.h)}" style="position:absolute;left:0;top:0;width:${f1(w)}px;height:${f1(h)}px;${fillCss(must(pt))}"></x-shape>`;
     bump(stats, geo.k === 'ellipse' ? 'ellipse → x-shape' : 'custGeom → x-shape outline');
     out.push(part.text ? `<div data-group style="${box}">${shape}${textPs(part, 0, 0, w, h, true)}</div>` : `<div style="${box}">${shape}</div>`);
   }
@@ -138,10 +139,10 @@ export function writeSection(id: string, parts: Part[], bg: string | undefined, 
   // each band's svg-bound lines and shapes: one <svg> where its first member was
   let html = out.join('\n');
   for (const [band, items] of buckets) {
-    const b = bucketBox.get(band)!, pad = 8;
+    const b = must(bucketBox.get(band)), pad = 8;
     const vb = {x: Math.floor(b.x0 - pad), y: Math.floor(b.y0 - pad), w: Math.ceil(b.x1 - b.x0 + 2 * pad), h: Math.ceil(b.y1 - b.y0 + 2 * pad)};
     const body = items.map(it => `<path d="${it.d}" fill="${it.fill && it.paint?.fill ? it.paint.fill : 'none'}"${it.paint?.fillAlpha !== undefined && it.fill ? ` fill-opacity="${it.paint.fillAlpha}"` : ''} stroke="${it.paint?.stroke ?? 'none'}" stroke-width="${f1(S(it.paint?.strokeW ?? 0))}"${it.paint?.dash ? ' stroke-dasharray="6 4"' : ''} stroke-linejoin="round"/>`).join('');
-    html = html.replace(`<!--svg:${band}-->`, `<svg aria-label="${esc(band.replace(/#\d+$/, '').replace(/^annot /, ''))}" style="position:absolute;left:${vb.x}px;top:${vb.y}px" width="${vb.w}" height="${vb.h}" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}">${body}</svg>`);
+    html = html.replace(`<!--svg:${band}-->`, `<svg aria-label="${esc(band.replace(/(#\d+)+$/, '').replace(/^annot /, ''))}" style="position:absolute;left:${vb.x}px;top:${vb.y}px" width="${vb.w}" height="${vb.h}" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}">${body}</svg>`);
   }
   const style = [bg ? `background:${bg}` : '', extras.style ?? ''].filter(Boolean).join(';');
   const notes = extras.notes ? `\n<aside>${esc(extras.notes)}</aside>` : '';
@@ -166,7 +167,7 @@ export function inlineSvg(svg: string, box: {x: number; y: number; w: number; h:
   const vb = /viewBox="([^"]+)"/.exec(svg)?.[1]?.split(/[\s,]+/).map(Number) ?? [0, 0, box.w, box.h];
   const inner = svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '').replace(/<title>[\s\S]*?<\/title>|<desc>[\s\S]*?<\/desc>/g, '');
   const W = Math.round(box.w), H = Math.round(box.h);
-  return `<svg aria-label="${esc(label)}" style="position:absolute;left:${f1(box.x)}px;top:${f1(box.y)}px" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><g transform="scale(${W / vb[2]!} ${H / vb[3]!}) translate(${-vb[0]!} ${-vb[1]!})">${inner}</g></svg>`;
+  return `<svg aria-label="${esc(label)}" style="position:absolute;left:${f1(box.x)}px;top:${f1(box.y)}px" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><g transform="scale(${W / must(vb[2])} ${H / must(vb[3])}) translate(${-must(vb[0])} ${-must(vb[1])})">${inner}</g></svg>`;
 }
 
 /** A picture to upload (ADR 0122 D5): an <img> with no src, its number in data-upload (`svg-diagram slides --urls` fills the src). */

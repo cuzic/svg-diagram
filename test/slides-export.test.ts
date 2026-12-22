@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {box, closeMeasurer, connect, diagram, renderDiagram, row, table} from '../lib/dsl.ts';
+import {box, bracket, callout, closeMeasurer, connect, diagram, renderDiagram, row, table} from '../lib/dsl.ts';
 import {outlineFontFromFiles, textBox} from '../lib/font-metrics.ts';
 import {exportSlides, fillUploads} from '../lib/slides/export.ts';
 import {CONNECTOR_BANDS_OF, planMarked, readSlide} from '../lib/slides/read.ts';
@@ -179,4 +179,17 @@ test('an annotation line is a picture named by its words (D2); a connect label s
   const html = fs.readFileSync(path.join(dir, 'o/project/slides/figure.html'), 'utf8');
   assert.match(html, /<svg aria-label="注記: 対象の区間"/);
   assert.match(html, /<svg aria-label="注記: 結果はメールで届く"/);
+});
+
+test('annotations without words are named by their kind, each a picture of its own; a "--" stays readable; a connect label is in the connects band (D2)', async () => {
+  const r = row([box({title: 'A'}), box({title: 'B'}), box({title: 'C'}), box({title: 'D'})], {id: 'r', arrows: 'between'});
+  const d = diagram({theme: 'blue', title: 't'}).add(r, bracket(r.col(1).left, r.col(1).right), bracket(r.col(3).left, r.col(4).right), callout(r.col(2).bottom, {text: 'a--b-', side: 'below'}));
+  const plan = planMarked(await laid(d));
+  assert.doesNotMatch(plan.xml.replace(/<!--\/?band[^>]*?-->|<!--lost-->/g, m => m.replace(/^<!--|-->$/g, '')), /<!--[^>]*--[^>]*-->/);
+  const {parts} = readSlide(plan.xml, plan.pictures, {});
+  const w = writeSection('figure', parts, undefined, {k: 1, ox: 0, oy: 0}, {}, () => '');
+  assert.equal((w.html.match(/<svg aria-label="括弧"/g) ?? []).length, 2, 'two brackets, two pictures');
+  assert.match(w.html, /<svg aria-label="注記: a‐-b‐"/, "no -- and no final - in the comment");
+  const labelled = planMarked(await laid(diagram({theme: 'blue', title: 't'}).add(row([box({id: 'a', title: 'A'}), box({id: 'b', title: 'B'})], {gap: 120}), connect('a', 'b', {label: 'ラベル'}))));
+  assert.match(labelled.xml, /<!--band:connects-->(?:(?!<!--\/band-->).)*ラベル/s, 'the label is marked with the connects');
 });

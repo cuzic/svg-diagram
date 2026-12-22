@@ -67,6 +67,27 @@ d.add(
 
 全体は `examples/areas-trace.ts` と `examples/areas-memo.ts`。
 
+### 箱の表（中身は表、見た目は箱）
+
+スライドでよく見る「箱を縦横にそろえて表に見せる」図も `areas` で書く。左上の空きは `.`、列の見出しは見出しの行全体に `chevron` を 1 つ置き、行の見出しは `muted` の箱にする。
+
+```ts
+areas(`
+  .      head   head   head
+  sales  s1     s2     s3
+  dev    d1     d2     d3
+`, {
+  head: chevron([{label: '現状'}, {label: '課題'}, {label: '打ち手'}]),
+  sales: box({title: '営業', tone: 'muted'}), s1: box({body: '…'}), s2: box({body: '…'}), s3: box({title: '…', tone: 'solid'}),
+  dev: box({title: '開発', tone: 'muted'}), d1: box({body: '…'}), d2: box({body: '…'}), d3: box({title: '…', tone: 'solid'}),
+}, {cols: [2, 3, 3, 3]}),
+connect('s3:bottom', 'd3:top', {label: '型が前提'}),   // 辺を書く（書かないと中心どうしを結び、文字を横切る）
+```
+
+- **`table` ではなくこちらを選ぶとき**: セルをすき間のあるカードにしたい、見出しを矢羽根にしたい、セルの間に矢印を引きたい、セルが行や列をまたぐ、PPTX でセルごとにアニメーションを付けたい。PPTX では箱と矢羽根の図形になる。
+- **`table` を選ぶとき**: 受け取った人が PowerPoint で行を足したり文字を増やしたりする（箱の表は行を足すと箱を全部手で動かすことになり、文字が増えても高さは伸びない）、Excel に写す。`table` は PPTX でネイティブの表になる。
+- 矢羽根の区切りは列の縁と数 px ずれる（矢の先がすき間に入る）。全体は `examples/areas-box-table.ts`。
+
 ## つなぎ方
 
 - 参照は `'id:side'`（side は `left` / `right` / `top` / `bottom` / `center`）。group の `id` も、group の中の箱の `id` も参照先になる。

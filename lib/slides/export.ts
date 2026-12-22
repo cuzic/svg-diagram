@@ -7,6 +7,7 @@ import type {TextBoxFn} from '../svg-geom.ts';
 import {planMarked, readSlide, type Stats} from './read.ts';
 import {inlineSvg, uploadImg, writeSection, type Placed, type Placement, type SectionExtras} from './write.ts';
 import {CONTENT, crumbText, type TextWidth} from '../deck-layout.ts';
+import {must} from '../must.ts';
 
 export const SLIDE_W = 1920, SLIDE_H = 1080, MARGIN = 128;
 const INNER_W = SLIDE_W - 2 * MARGIN, INNER_H = SLIDE_H - 2 * MARGIN;
@@ -40,7 +41,7 @@ const px1 = (v: number): string => String(Math.round(v * 10) / 10);
 
 /** The words a picture shows (its <text>), for its alt text: the band's name and its words (D5). */
 function pictureLabel(svg: string, name: string): string {
-  const words = [...svg.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].map(m => unesc(m[1]!.replace(/<[^>]+>/g, '')).trim()).filter(Boolean);
+  const words = [...svg.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].map(m => unesc(must(m[1]).replace(/<[^>]+>/g, '')).trim()).filter(Boolean);
   const label = [name, words.join(' ')].filter(Boolean).join(': ');
   return label.length > 500 ? label.slice(0, 499) + '…' : label;
 }
@@ -59,7 +60,7 @@ function writeSlide(o: Sink, opts: SlidesOptions, id: string, name: string, xml:
   // D1/D7: what the reader could not read would be left out of the slide: a problem, not a silent loss
   const unread = Object.keys(o.stats).filter(k => UNREAD.test(k) && o.stats[k] !== seen[k]).map(k => `${k} ×${(o.stats[k] ?? 0) - (seen[k] ?? 0)}`);
   if (unread.length) o.problems.push(`${at}: スライドに写せない部品がある(${unread.join('、')})`);
-  const own = extras.take ? parts.filter(p => !extras.take!(p)) : parts;
+  const take = extras.take, own = take ? parts.filter(p => !take(p)) : parts;
   if (lost) o.warnings.push(`${at}: 図の線のうち ${lost} 本は、スライドで線として描かれない`);
   const pictured: string[] = [], missing = new Set<string>();
   const picture = (svg: string, box: {x: number; y: number; w: number; h: number}, pname: string): string => {

@@ -1,11 +1,12 @@
 // ADR 0122: a small reader for the DrawingML this repository writes (no DTD, no CDATA, no processing instructions inside).
 // Comments are kept as nodes: read.ts marks where each band starts and ends with them.
+import {must} from '../must.ts';
 
 export interface El {name: string; attrs: Record<string, string>; children: Node[]}
 export type Node = El | {text: string} | {comment: string};
 
 const ENT: Record<string, string> = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'"};
-export const unescape = (s: string): string => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) =>
+export const unescapeXml = (s: string): string => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) =>
   e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENT[e] ?? m);
 
 export function parse(xml: string): El {
@@ -13,16 +14,16 @@ export function parse(xml: string): El {
   const stack: El[] = [root];
   const re = /<!--([\s\S]*?)-->|<\?[\s\S]*?\?>|<\/([\w:.-]+)\s*>|<([\w:.-]+)((?:\s+[\w:.-]+="[^"]*")*)\s*(\/?)>|([^<]+)/g;
   for (let m = re.exec(xml); m; m = re.exec(xml)) {
-    const top = stack[stack.length - 1]!;
+    const top = must(stack[stack.length - 1]);
     if (m[1] !== undefined) top.children.push({comment: m[1]});
     else if (m[2]) { if (stack.length > 1) stack.pop(); }
     else if (m[3]) {
       const attrs: Record<string, string> = {};
-      for (const a of (m[4] ?? '').matchAll(/([\w:.-]+)="([^"]*)"/g)) attrs[a[1]!] = unescape(a[2]!);
+      for (const a of (m[4] ?? '').matchAll(/([\w:.-]+)="([^"]*)"/g)) attrs[must(a[1])] = unescapeXml(must(a[2]));
       const el: El = {name: m[3], attrs, children: []};
       top.children.push(el);
       if (!m[5]) stack.push(el);
-    } else if (m[6] !== undefined && m[6].trim()) top.children.push({text: unescape(m[6])});
+    } else if (m[6]?.trim()) top.children.push({text: unescapeXml(must(m[6]))});
   }
   return root;
 }
