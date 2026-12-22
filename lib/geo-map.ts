@@ -171,8 +171,8 @@ export function layoutGeoMap(data: GeoMapBand, env: PublicEnv): {laid: LaidOutGe
         const list = must(shared.get(`${lo}-${hi}`)), w = 3 * gs;
         // two routes: ∓(w/2 + 1), three: −(w + 2), 0, +(w + 2) (D5)
         const o = (list.indexOf(i) - (list.length - 1) / 2) * (w + 2 * gs);
+        if (d - 2 * R0 < 6 * gs) continue; // the same test for every route on the stretch (D5), not by its own t
         const t = Math.sqrt(R0 * R0 - o * o);
-        if (d - 2 * t < 6 * gs) continue;
         const ux = (bx - ax) / d, uy = (by - ay) / d, nx = uy, ny = -ux;
         route.lines.push({x1: ax + o * nx + t * ux, y1: ay + o * ny + t * uy, x2: bx + o * nx - t * ux, y2: by + o * ny - t * uy});
       }
@@ -203,15 +203,17 @@ export function layoutGeoMap(data: GeoMapBand, env: PublicEnv): {laid: LaidOutGe
     const nw = data.places.map((_, i) => width(String(i + 1), 700));
     laid.markers = at.map(([mx, my], i) => ({cx: mx, cy: my, r, n: i + 1, ...(data.places[i]?.tone ? {tone: data.places[i]?.tone} : {}), number: true}));
     laid.markers.forEach((m, j) => {
+      // one warning per lower marker: it names the first marker over it, and whether its number is left out
+      let first: {k: number; d: number; covers: boolean} | undefined;
       for (let k = j + 1; k < laid.markers.length; k++) {
         const o = must(laid.markers[k]), d = Math.hypot(o.cx - m.cx, o.cy - m.cy);
         const covers = overlaps({x: o.cx - R0, y: o.cy - R0, w: 2 * R0, h: 2 * R0}, {x: m.cx - must(nw[j]) / 2, y: m.cy - 0.8 * N, w: must(nw[j]), h: 1.5 * N}, 0);
         if (covers) m.number = false;
-        if (covers || d < 1.5 * r) {
-          const a = must(data.places[j]), b = must(data.places[k]);
-          laid.notes.push({rule: 'geo-map-markers-overlap', severity: 'warn', message: `geoMap: ${j + 1}「${a.label}」と ${k + 1}「${b.label}」の印が重なる(中心の間 ${Math.round(d)}px${covers ? `。${j + 1} の番号は描かない` : ''})。bounds で範囲を狭めるか、地図を分ける`});
-        }
+        if ((covers || d < 1.5 * r) && (!first || (covers && !first.covers))) first = {k, d, covers};
       }
+      if (!first) return;
+      const a = must(data.places[j]), b = must(data.places[first.k]);
+      laid.notes.push({rule: 'geo-map-markers-overlap', severity: 'warn', message: `geoMap: ${j + 1}「${a.label}」と ${first.k + 1}「${b.label}」の印が重なる(中心の間 ${Math.round(first.d)}px${m.number ? '' : `。${j + 1} の番号は描かない`})。bounds で範囲を狭めるか、地図を分ける`});
     });
 
     // D4: each name in the first of eight places free of the hard obstacles (fewest outline squares when two or more are free)
@@ -273,10 +275,11 @@ export function layoutGeoMap(data: GeoMapBand, env: PublicEnv): {laid: LaidOutGe
   };
 
   let laid = place(H);
-  if (env.canvas && laid.listed.length) {
-    // D3 3: on a canvas a list makes the map shorter by its height, once
-    const grown = laid.h - H - footerBase;
-    if (grown > 0) laid = place(Math.max(floor, H - grown));
+  // D3 3: on a canvas, a list that pushes the band past the budget makes the map shorter by the overflow; a shorter map can send
+  // more names to the list, so again, at most four times (what still overflows is core's slide-canvas-overflow)
+  for (let h = H, n = 0; env.canvas && laid.listed.length && n < 4 && h > floor && laid.h - footerBase > budget + 0.5; n++) {
+    h = Math.max(floor, h - (laid.h - footerBase - budget));
+    laid = place(h);
   }
   if (laid.listed.length && data.labels !== 'list') {
     const names = laid.listed.map(i => `${i + 1} ${must(data.places[i]).label}`).join('、');

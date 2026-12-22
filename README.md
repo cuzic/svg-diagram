@@ -1023,12 +1023,12 @@ routeStrip([
 ```ts
 geoMap({
   places: [
-    {id: 'st', lat: 37.452, lon: 140.061, label: '駅前'},
-    {id: 'vw', lat: 37.588, lon: 140.193, label: '展望台'},
-    {id: 'in', lat: 37.664, lon: 140.088, label: '宿', tone: 'accent'},
+    {id: 'st', lat: 30.252, lon: 148.061, label: '駅前'},
+    {id: 'vw', lat: 30.388, lon: 148.193, label: '展望台'},
+    {id: 'in', lat: 30.464, lon: 148.088, label: '宿', tone: 'accent'},
   ],
   routes: [{through: ['st', 'vw', 'in'], label: '行き'}],
-  outlines: [[[139.90, 37.402], [140.05, 37.409], [140.21, 37.414]]],  // 任意。GeoJSON と同じ [経度, 緯度]
+  outlines: [[[147.90, 30.202], [148.05, 30.209], [148.21, 30.214]]],  // 任意。GeoJSON と同じ [経度, 緯度]
   source: '輪郭: 例のための架空の線',
 })
 ```

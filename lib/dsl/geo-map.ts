@@ -1,6 +1,6 @@
 // geoMap() (ADR 0126 D1, D8): the input of a simple map, checked. The checks return {path, message} so that the DSL throws them and the
 // spec part (D12) lists them at its own place in the spec. Every check depends on the input only (not on the width or the canvas).
-import {lonFrom, lonSpan, MAX_LAT, requiredRange, unwrapLine, wrapLon} from '../geo.ts';
+import {clipLine, lonFrom, lonSpan, MAX_LAT, nearLon0, requiredRange, unwrapLine, wrapLon} from '../geo.ts';
 import type {Declares, HandleOf} from '../strict.ts';
 import type {GeoBounds, GeoMapBand, GeoMapOpts} from '../types/geo-map.ts';
 import {withHandle} from './shared.ts';
@@ -138,7 +138,7 @@ export function geoMapIssues(input: {[K in 'places' | 'routes' | 'outlines' | 'b
   if (box) {
     const {west, south, north} = box, east = box.east < west ? box.east + 360 : box.east;
     ps.forEach((p, i) => {
-      const lon = lonFrom(west, p.lon);
+      const lon = lonFrom(west, wrapLon(p.lon));
       if (p.lat < south || p.lat > north || lon > east) add(`places[${i}]`, `「${p.label}」(${p.lat}, ${p.lon})が bounds の外。bounds を広げるか、地点を外す`);
     });
   } else {
@@ -147,10 +147,14 @@ export function geoMapIssues(input: {[K in 'places' | 'routes' | 'outlines' | 'b
   }
   if (out.length) return out;
   const range = requiredRange(ps, paths, box);
-  const inside = (lon: number, lat: number) => lat >= range.south && lat <= range.north && lonFrom(range.west, wrapLon(lon)) <= range.east;
+  // judged by the segments, as the layout clips them (D6): a line that crosses the range with every point outside it is not swapped
+  const frame = {x0: range.west, x1: range.east, y0: range.south, y1: range.north};
+  const crosses = (l: readonly (readonly number[])[]) => clipLine(nearLon0(unwrapLine(l), range.lon0), frame).length > 0;
+  // the whole data swapped, not one far line of a bundle of coastlines: an error only when no outline as written crosses the range
+  if (lines.some(crosses)) return out;
   lines.forEach((l, i) => {
-    if (l.some(([lon, lat]) => inside(lon as number, lat as number))) return;
-    if (l.some(([lon, lat]) => Math.abs(lon as number) <= 90 && inside(lat as number, lon as number))) add(`outlines[${i}]`, 'この線は地図の範囲に入らないが、2 つの数を入れ替えると入る。点は [経度, 緯度] の順で書く');
+    if (!l.every(q => Math.abs(q[0] as number) <= 90)) return;
+    if (crosses(l.map(([lon, lat]) => [lat as number, lon as number]))) add(`outlines[${i}]`, 'この線は地図の範囲に入らないが、2 つの数を入れ替えると入る。点は [経度, 緯度] の順で書く');
   });
   return out;
 }
