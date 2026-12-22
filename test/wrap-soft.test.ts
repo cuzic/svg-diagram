@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {causeTree, checkDiagram, closeMeasurer, diagram, renderDiagram} from '../lib/dsl.ts';
+import {box, causeTree, checkDiagram, closeMeasurer, diagram, renderDiagram, table} from '../lib/dsl.ts';
 import {applyConfig, loadConfig} from '../lib/config.ts';
 
 test.after(() => closeMeasurer());
@@ -60,4 +60,15 @@ test('wrap is checked, and .svg-diagram.json takes it too (a diagram\'s own wins
   assert.equal(data({wrap: 'phrase'}).wrap, 'phrase');
   fs.writeFileSync(path.join(dir, '.svg-diagram.json'), JSON.stringify({wrap: 'bunsetu'}));
   assert.throws(() => loadConfig(dir), /"wrap" must be/);
+});
+
+test("no wrap: text (a box, a table) wraps 'bunsetsu-soft', a tree-like figure's boxes 'phrase'; a fall back says nothing", async () => {
+  for (const part of [box({title: 'R2 有効期限を確かめる手順を書く'}), table([{label: '手順'}], [['有効期限を確かめてから申請書を送る']])]) {
+    const text = (wrap?: string) => diagram({theme: 'blue', width: 200, ...(wrap ? {wrap} : {})} as never).add(part);
+    assert.equal(await svg(text()), await svg(text('bunsetsu-soft')), part.type);
+    assert.notEqual(await svg(text()), await svg(text('phrase')), `${part.type}: it breaks otherwise than phrase here`);
+  }
+  assert.equal(await svg(fig(4, undefined as never)), await svg(fig(4, 'phrase')), 'a cause tree keeps phrase');
+  const wide = await checkDiagram(fig(7, undefined as never));
+  assert.ok(!wide.verdict.findings.some(f => f.rule === 'wrap-fell-back'));
 });

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="422" viewBox="0 0 940 422" role="img" aria-labelledby="svg-title">
   <title id="svg-title">今週の ACT マトリックス</title>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/quadrant-act-matrix.ts","sourceSha256":"c0abffb5dd52f053eb5f8b77cfd8b0b149ff04c150c449b317cd059bc6378000"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/quadrant-act-matrix.ts","sourceSha256":"c0abffb5dd52f053eb5f8b77cfd8b0b149ff04c150c449b317cd059bc6378000","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
@@ -30,8 +30,8 @@
   <text x="550" y="241" font-size="15" font-weight="700" fill="#1d5fa8">大切な人や物事</text>
   <text x="550" y="260" font-size="14" fill="#6f6659">価値</text>
   <text x="540" y="203" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">気づいている自分</text>
-  <text x="308" y="326" text-anchor="middle" font-size="14" fill="#22201b">会議で失敗したらどう</text>
-  <text x="308" y="344" text-anchor="middle" font-size="14" fill="#22201b">しよう</text>
+  <text x="308" y="326" text-anchor="middle" font-size="14" fill="#22201b">会議で</text>
+  <text x="308" y="344" text-anchor="middle" font-size="14" fill="#22201b">失敗したらどうしよう</text>
   <text x="432" y="326" text-anchor="middle" font-size="14" fill="#22201b">胸のざわつき</text>
   <text x="280" y="154" text-anchor="middle" font-size="14" fill="#22201b">発言を控える</text>
   <text x="404" y="154" text-anchor="middle" font-size="14" fill="#22201b">資料を作り込みすぎる</text>

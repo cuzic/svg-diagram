@@ -53,7 +53,7 @@ function widenGraph(nodes: readonly FlowNode[], edges: readonly FlowEdge[], maxN
   const of = new Map(boxes.map(b => [b.id, b]));
   const columns = graphColumns(boxes).map(c => c.flatMap(id => { const b = of.get(id); return b ? [b] : []; }));
   // the width a box's text needs unwrapped (up to the cap): a column grows no wider than its widest such box
-  const natural = (n: FlowNode): number => Math.min(GRAPH_MAX_BOX_W, Math.ceil(measureNode(n.label, n.sub, GRAPH_MAX_BOX_W, ctx.widthOf, ctx.roles, ctx.wrap, false).w));
+  const natural = (n: FlowNode): number => Math.min(GRAPH_MAX_BOX_W, Math.ceil(measureNode(n.label, n.sub, GRAPH_MAX_BOX_W, ctx.widthOf, ctx.roles, ctx.nodeWrap ?? ctx.wrap, false).w));
   const widths = columns.map(c => Math.max(...c.map(b => b.w)));
   const caps = columns.map((c, i) => Math.max(widths[i] ?? 0, ...c.map(b => natural(b.node))));
   if (caps.every((cap, i) => cap <= (widths[i] ?? 0) + 1)) return undefined;
@@ -170,6 +170,7 @@ function spread(ctx: LayoutCtx, before: ReturnType<typeof snapshotCtx>, attempt:
 
 const definition = {
   type: 'discussion',
+  nodeBoxes: true,
   internal: true,
   ids: data => data.nodes.map(n => n.id),
   measure(data, env) {
