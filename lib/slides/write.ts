@@ -18,7 +18,11 @@ export interface Written {html: string; minPx: number; smallRuns: number; boxes:
 /** Writes a picture (an <svg> or an <img>) at the slide's px: `svg` is the PPTX writer's picture, `name` its shape's name. */
 export type PictureWriter = (svg: string, box: {x: number; y: number; w: number; h: number}, name: string) => string;
 
-export function writeSection(id: string, parts: Part[], bg: string | undefined, p: Placement, stats: Stats, picture: PictureWriter): Written {
+/** A deck's slide (D4, D6): which text parts are headings, what goes first (the chrome, at the type's places), the section's own style
+ *  (a footer's padding), and the speaker notes (the last child, an <aside>). */
+export interface SectionExtras {heading?: (part: Part) => boolean; before?: string; style?: string; notes?: string; /** Parts the caller writes itself (the chrome): left out here. */ take?: (part: Part) => boolean; /** The slide has the type's footer row (the D7 margin check stops above it). */ footer?: boolean}
+
+export function writeSection(id: string, parts: Part[], bg: string | undefined, p: Placement, stats: Stats, picture: PictureWriter, extras: SectionExtras = {}): Written {
   const X = (x: number): number => p.ox + x * p.k, Y = (y: number): number => p.oy + y * p.k, S = (v: number): number => v * p.k;
   const out: string[] = [];
   let minPx = Infinity, smallRuns = 0, cells = 0, rows = 0, cols = 0;
@@ -84,7 +88,10 @@ export function writeSection(id: string, parts: Part[], bg: string | undefined, 
 
   for (const part of parts) {
     const x = X(part.x), y = Y(part.y), w = S(part.w), h = S(part.h), pt = part.paint;
-    boxes.push({name: part.name, x, y, w, h, painted: part.kind !== 'shape' || !!(pt?.fill || pt?.stroke)});
+    if (part.kind === 'line') {
+      const xs = must(part.pts).map(q => X(q.x)), ys = must(part.pts).map(q => Y(q.y));
+      boxes.push({name: part.name, x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), painted: true});
+    } else boxes.push({name: part.name, x, y, w, h, painted: part.kind !== 'shape' || !!(pt?.fill || pt?.stroke)});
     if (part.kind === 'line') {
       const pts = must(part.pts);
       if (CONNECTOR_BANDS_OF(part)) out.push(connector(pts, must(pt), true, true));
@@ -114,8 +121,9 @@ export function writeSection(id: string, parts: Part[], bg: string | undefined, 
       if (tf && sizes.size === 1 && aligns.size === 1 && tf.paras.every(q => !q.tabs.length && !q.marL && !q.before) && new Set(tf.paras.map(q => q.pitch)).size === 1) {
         const q0 = must(tf.paras[0]), first = must(q0.lines.flat()[0]), base = {color: first.color, bold: first.bold};
         const lines = tf.paras.flatMap(q => q.lines);
-        out.push(`<p style="${box};${fillCss(must(pt))}${radius};padding:${f1(S(tf.t))}px ${f1(S(tf.r))}px ${f1(S(tf.b))}px ${f1(S(tf.l))}px;margin:0;white-space:nowrap;font-size:${f1(S(first.px))}px;line-height:${f1(S(q0.pitch))}px;text-align:${q0.align};align-content:${tf.anchor === 't' ? 'start' : tf.anchor === 'b' ? 'end' : 'center'};color:${base.color};font-weight:${base.bold ? 700 : 400}">${lines.map(l => runsHtml(l, base)).join('<br>')}</p>`);
-        bump(stats, 'box → one <p>');
+        const tag = extras.heading?.(part) ? 'h2' : 'p';
+        out.push(`<${tag} style="${box};${fillCss(must(pt))}${radius};padding:${f1(S(tf.t))}px ${f1(S(tf.r))}px ${f1(S(tf.b))}px ${f1(S(tf.l))}px;margin:0;white-space:nowrap;font-size:${f1(S(first.px))}px;line-height:${f1(S(q0.pitch))}px;text-align:${q0.align};align-content:${tf.anchor === 't' ? 'start' : tf.anchor === 'b' ? 'end' : 'center'};color:${base.color};font-weight:${base.bold ? 700 : 400}">${lines.map(l => runsHtml(l, base)).join('<br>')}</${tag}>`);
+        bump(stats, `box → one <${tag}>`);
       } else if (tf) {
         out.push(`<div style="${box};${fillCss(must(pt))}${radius}">${textPs(part, 0, 0, w, h, true)}</div>`);
         bump(stats, 'box (mixed text) → painted <div> + <p>s');
@@ -134,9 +142,11 @@ export function writeSection(id: string, parts: Part[], bg: string | undefined, 
     const b = must(bucketBox.get(band)), pad = 8;
     const vb = {x: Math.floor(b.x0 - pad), y: Math.floor(b.y0 - pad), w: Math.ceil(b.x1 - b.x0 + 2 * pad), h: Math.ceil(b.y1 - b.y0 + 2 * pad)};
     const body = items.map(it => `<path d="${it.d}" fill="${it.fill && it.paint?.fill ? it.paint.fill : 'none'}"${it.paint?.fillAlpha !== undefined && it.fill ? ` fill-opacity="${it.paint.fillAlpha}"` : ''} stroke="${it.paint?.stroke ?? 'none'}" stroke-width="${f1(S(it.paint?.strokeW ?? 0))}"${it.paint?.dash ? ' stroke-dasharray="6 4"' : ''} stroke-linejoin="round"/>`).join('');
-    html = html.replace(`<!--svg:${band}-->`, `<svg aria-label="${esc(band.replace(/#\d+$/, ''))}" style="position:absolute;left:${vb.x}px;top:${vb.y}px" width="${vb.w}" height="${vb.h}" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}">${body}</svg>`);
+    html = html.replace(`<!--svg:${band}-->`, () => `<svg aria-label="${esc(band.replace(/#\d+$/, '').replace(/^annot#\d+ /, ''))}" style="position:absolute;left:${vb.x}px;top:${vb.y}px" width="${vb.w}" height="${vb.h}" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}">${body}</svg>`);
   }
-  return {html: `<section id="${id}" lang="ja"${bg ? ` style="background:${bg}"` : ''}>\n${html}\n</section>\n`, minPx: minPx === Infinity ? 0 : minPx, smallRuns, boxes, cells, rows, cols};
+  const style = [bg ? `background:${bg}` : '', extras.style ?? ''].filter(Boolean).join(';');
+  const notes = extras.notes ? `\n<aside>${esc(extras.notes)}</aside>` : '';
+  return {html: `<section id="${id}" lang="ja"${style ? ` style="${style}"` : ''}>\n${extras.before ? extras.before + '\n' : ''}${html}${notes}\n</section>\n`, minPx: minPx === Infinity ? 0 : minPx, smallRuns, boxes, cells, rows, cols};
 }
 
 const rgba = (hex: string, a: number): string => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${Math.round(a * 1000) / 1000})`;

@@ -4,8 +4,9 @@ import type {LaidOutDiagram} from '../types/index.ts';
 import type {OutlineFont} from '../svg-outline.ts';
 import {outlineText} from '../svg-outline.ts';
 import type {TextBoxFn} from '../svg-geom.ts';
-import {planMarked, readSlide, type Part, type Stats} from './read.ts';
-import {inlineSvg, uploadImg, writeSection, type Placed} from './write.ts';
+import {planMarked, readSlide, type Stats} from './read.ts';
+import {inlineSvg, uploadImg, writeSection, type Placed, type Placement, type SectionExtras} from './write.ts';
+import {CONTENT, crumbText, type TextWidth} from '../deck-layout.ts';
 import {must} from '../must.ts';
 
 export const SLIDE_W = 1920, SLIDE_H = 1080, MARGIN = 128;
@@ -45,68 +46,85 @@ function pictureLabel(svg: string, name: string): string {
   return label.length > 500 ? label.slice(0, 499) + '…' : label;
 }
 
-export function exportSlides(figures: readonly SlidesFigure[], opts: SlidesOptions): SlidesExport {
-  if (!figures.length) throw new Error('exportSlides: no figures');
-  const stats: Stats = {}, problems: string[] = [], warnings: string[] = [], uploads: Upload[] = [];
-  const files: SlidesExport['files'] = [], slides: SlidesExport['slides'] = [], order: string[] = [];
-  let firstTitle = '';
-  figures.forEach((fig, i) => {
-    const id = figures.length === 1 ? 'figure' : `s${String(i + 1).padStart(2, '0')}`, at = `${id} (${fig.name})`;
-    const plan = planMarked(fig.laidOut);
-    const seen = {...stats};
-    const {parts, bg} = readSlide(plan.xml, plan.pictures, stats);
-    // D1/D7: what the reader could not read would be left out of the slide: a problem, not a silent loss
-    const unread = Object.keys(stats).filter(k => UNREAD.test(k) && stats[k] !== seen[k]).map(k => `${k} ×${(stats[k] ?? 0) - (seen[k] ?? 0)}`);
-    if (unread.length) problems.push(`${at}: スライドに写せない部品がある(${unread.join('、')})`);
-    const lost = markAnnotations(parts, fig.laidOut.connects.map(c => !!(c as {annot?: unknown}).annot));
-    if (lost) warnings.push(`${at}: 図の線 ${fig.laidOut.connects.length} 本のうち、スライドで線として読めたのは ${fig.laidOut.connects.length - lost} 本`);
-    const W = plan.cx / 9525, H = plan.cy / 9525, k = Math.min(INNER_W / W, INNER_H / H);
-    const pictured: string[] = [], missing = new Set<string>();
-    const picture = (svg: string, box: {x: number; y: number; w: number; h: number}, name: string): string => {
-      const label = pictureLabel(svg, name);
-      pictured.push(name);
-      const o = outlineText(svg, opts.font, opts.measure, {liveEmoji: true});
-      for (const m of o.missing) missing.add(m.char);
-      const raster = /<image[\s>]/.test(o.svg);
-      if (raster || Buffer.byteLength(o.svg) > INLINE_SVG_MAX_BYTES) {
-        const n = uploads.length, file = `assets/${String(n).padStart(2, '0')}.${raster ? 'png' : 'svg'}`;
-        uploads.push({n, file, slide: id, alt: label});
-        files.push({path: file, data: raster ? opts.rasterize(o.svg, k) : o.svg});
-        return uploadImg(n, box, label);
-      }
-      return inlineSvg(o.svg, box, label);
-    };
-    const w = writeSection(id, parts, bg, {k, ox: MARGIN + (INNER_W - W * k) / 2, oy: MARGIN + (INNER_H - H * k) / 2}, stats, picture);
-    const bytes = Buffer.byteLength(w.html);
-    const drawn = drawingBytes(w.html);
-    if (bytes > SLIDE_MAX_BYTES) problems.push(`${at}: スライドが ${kb(bytes)} で、上限の ${kb(SLIDE_MAX_BYTES)} を超える(Slides で読み取り専用になる)。図を分ける`);
-    if (bytes - drawn > SLIDE_MAX_TEXT_BYTES) problems.push(`${at}: 絵(<svg>)の外が ${kb(bytes - drawn)} で、上限の ${kb(SLIDE_MAX_TEXT_BYTES)} を超える。図を分ける`);
-    if (w.cells > TABLE_MAX_CELLS) problems.push(`${at}: 表のセルが ${w.cells} で、上限の ${TABLE_MAX_CELLS} を超える`);
-    if (w.rows > TABLE_MAX_ROWS || w.cols > TABLE_MAX_COLS) problems.push(`${at}: 表が ${w.rows} 行 × ${w.cols} 列で、上限の ${TABLE_MAX_ROWS} 行 × ${TABLE_MAX_COLS} 列を超える`);
-    const out = w.boxes.filter(b => b.x < -0.5 || b.y < -0.5 || b.x + b.w > SLIDE_W + 0.5 || b.y + b.h > SLIDE_H + 0.5);
-    if (out.length) problems.push(`${at}: ${out.length} 個の部品がスライドの外に出る(${names(out)})`);
-    const past = w.boxes.filter(b => b.painted && !out.includes(b) && (b.x < MARGIN - 0.5 || b.y < MARGIN - 0.5 || b.x + b.w > SLIDE_W - MARGIN + 0.5 || b.y + b.h > SLIDE_H - MARGIN + 0.5));
-    if (past.length) warnings.push(`${at}: ${past.length} 個の部品が 128px の余白にかかる(${names(past)})`);
-    if (w.smallRuns) warnings.push(`${at}: 24px 未満の字が ${w.smallRuns} 件(最小 ${px1(w.minPx)}px、倍率 ×${k.toFixed(2)}${w.minPx < 8 ? '。8px 未満は Slides が 8px に上げる' : ''})。字を大きくするか、図を分ける`);
-    if (pictured.length) warnings.push(`${at}: ${pictured.length} 個の帯を、編集できない絵にした(${[...new Set(pictured)].slice(0, 5).join('、')}${pictured.length > 5 ? ' ほか' : ''})`);
-    if (missing.size) warnings.push(`${at}: 絵の中の字 ${[...missing].map(c => `「${c}」`).join('')} は字体に無く、輪郭にできない`);
-    files.push({path: `project/slides/${id}.html`, data: w.html});
-    order.push(id);
-    slides.push({id, name: fig.name, scale: k, bytes});
-    firstTitle ||= plan.title ?? '';
-  });
-  const title = opts.title ?? (firstTitle || 'Figures');
+const names = (bs: Placed[]): string => [...new Set(bs.map(b => b.name))].slice(0, 3).join('、') + (bs.length > 3 ? ' ほか' : '');
+
+/** What one export collects across its slides. */
+interface Sink {stats: Stats; problems: string[]; warnings: string[]; uploads: Upload[]; files: SlidesExport['files']; slides: SlidesExport['slides']; order: string[]}
+const sink = (): Sink => ({stats: {}, problems: [], warnings: [], uploads: [], files: [], slides: [], order: []});
+
+/** One slide from a planned slide's DrawingML, placed by `place`; its D7 checks go to the sink. */
+function writeSlide(o: Sink, opts: SlidesOptions, id: string, name: string, xml: string, pictures: readonly {svg: string}[], place: Placement, extras: SectionExtras = {}): void {
+  const at = `${id} (${name})`;
+  const seen = {...o.stats};
+  const {parts, bg, lost} = readSlide(xml, pictures, o.stats);
+  // D1/D7: what the reader could not read would be left out of the slide: a problem, not a silent loss
+  const unread = Object.keys(o.stats).filter(k => UNREAD.test(k) && o.stats[k] !== seen[k]).map(k => `${k} ×${(o.stats[k] ?? 0) - (seen[k] ?? 0)}`);
+  if (unread.length) o.problems.push(`${at}: スライドに写せない部品がある(${unread.join('、')})`);
+  const take = extras.take, own = take ? parts.filter(p => !take(p)) : parts;
+  if (lost) o.warnings.push(`${at}: 図の線のうち ${lost} 本は、スライドで線として描かれない`);
+  const pictured: string[] = [], missing = new Set<string>();
+  const picture = (svg: string, box: {x: number; y: number; w: number; h: number}, pname: string): string => {
+    const label = pictureLabel(svg, pname);
+    pictured.push(pname);
+    const out = outlineText(svg, opts.font, opts.measure, {liveEmoji: true});
+    for (const m of out.missing) missing.add(m.char);
+    const raster = /<image[\s>]/.test(out.svg);
+    if (raster || Buffer.byteLength(out.svg) > INLINE_SVG_MAX_BYTES) {
+      const n = o.uploads.length, file = `assets/${String(n).padStart(2, '0')}.${raster ? 'png' : 'svg'}`;
+      o.uploads.push({n, file, slide: id, alt: label});
+      o.files.push({path: file, data: raster ? opts.rasterize(out.svg, place.k) : out.svg});
+      return uploadImg(n, box, label);
+    }
+    return inlineSvg(out.svg, box, label);
+  };
+  const w = writeSection(id, own, bg, place, o.stats, picture, extras);
+  const bytes = Buffer.byteLength(w.html);
+  const drawn = drawingBytes(w.html);
+  if (bytes > SLIDE_MAX_BYTES) o.problems.push(`${at}: スライドが ${kb(bytes)} で、上限の ${kb(SLIDE_MAX_BYTES)} を超える(Slides で読み取り専用になる)。図を分ける`);
+  if (bytes - drawn > SLIDE_MAX_TEXT_BYTES) o.problems.push(`${at}: 絵(<svg>)の外が ${kb(bytes - drawn)} で、上限の ${kb(SLIDE_MAX_TEXT_BYTES)} を超える。図を分ける`);
+  if (w.cells > TABLE_MAX_CELLS) o.problems.push(`${at}: 表のセルが ${w.cells} で、上限の ${TABLE_MAX_CELLS} を超える`);
+  if (w.rows > TABLE_MAX_ROWS || w.cols > TABLE_MAX_COLS) o.problems.push(`${at}: 表が ${w.rows} 行 × ${w.cols} 列で、上限の ${TABLE_MAX_ROWS} 行 × ${TABLE_MAX_COLS} 列を超える`);
+  const out = w.boxes.filter(b => b.x < -0.5 || b.y < -0.5 || b.x + b.w > SLIDE_W + 0.5 || b.y + b.h > SLIDE_H + 0.5);
+  if (out.length) o.problems.push(`${at}: ${out.length} 個の部品がスライドの外に出る(${names(out)})`);
+  const bottom = SLIDE_H - MARGIN - (extras.footer ? FOOTER : 0);
+  const past = w.boxes.filter(b => b.painted && !out.includes(b) && (b.x < MARGIN - 0.5 || b.y < MARGIN - 0.5 || b.x + b.w > SLIDE_W - MARGIN + 0.5 || b.y + b.h > bottom + 0.5));
+  if (past.length) o.warnings.push(`${at}: ${past.length} 個の部品が 128px の余白にかかる(${names(past)})`);
+  if (w.smallRuns) o.warnings.push(`${at}: 24px 未満の字が ${w.smallRuns} 件(最小 ${px1(w.minPx)}px、倍率 ×${place.k.toFixed(2)}${w.minPx < 8 ? '。8px 未満は Slides が 8px に上げる' : ''})。字を大きくするか、図を分ける`);
+  if (pictured.length) o.warnings.push(`${at}: ${pictured.length} 個の帯を、編集できない絵にした(${[...new Set(pictured)].slice(0, 5).join('、')}${pictured.length > 5 ? ' ほか' : ''})`);
+  if (missing.size) o.warnings.push(`${at}: 絵の中の字 ${[...missing].map(c => `「${c}」`).join('')} は字体に無く、輪郭にできない`);
+  o.files.push({path: `project/slides/${id}.html`, data: w.html});
+  o.order.push(id);
+  o.slides.push({id, name, scale: place.k, bytes});
+}
+
+/** The deck's index and shared rules (D6), put first; the uploads' list last. */
+function finish(o: Sink, opts: SlidesOptions, title: string): SlidesExport {
   const deck = {v: 5, createdOnFiles: {v: 1, at: opts.createdAt}, lists: 'css', format: {v: 1, shared: ['project/deck.css']},
-    title, order, cover: order[0], sections: {s1: {description: title, start: order[0]}},
+    title, order: o.order, cover: o.order[0], sections: {s1: {description: title, start: o.order[0]}},
     faces: {
       'biz-udpgothic': {family: 'BIZ UDPGothic', href: 'https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap'},
       'biz-udgothic': {family: 'BIZ UDGothic', href: 'https://fonts.googleapis.com/css2?family=BIZ+UDGothic:wght@400;700&display=swap'},
     }, designSystems: []};
-  files.unshift(
+  o.files.unshift(
     {path: 'project/deck.json', data: JSON.stringify(deck, null, 2) + '\n'},
-    {path: 'project/deck.css', data: "section { padding: 128px; background: #ffffff; font-family: 'BIZ UDPGothic', sans-serif; color: #22201b; }\nsection p { margin: 0; }\n"});
-  files.push({path: 'uploads.json', data: JSON.stringify(uploads, null, 2) + '\n'}); // (also when empty: it marks the folder as this command's export)
-  return {files, uploads, problems, warnings, stats, slides};
+    {path: 'project/deck.css', data: "section { padding: 128px; background: #ffffff; font-family: 'BIZ UDPGothic', sans-serif; color: #22201b; }\nsection p, section h2 { margin: 0; }\n"});
+  o.files.push({path: 'uploads.json', data: JSON.stringify(o.uploads, null, 2) + '\n'}); // (also when empty: it marks the folder as this command's export)
+  return {files: o.files, uploads: o.uploads, problems: o.problems, warnings: o.warnings, stats: o.stats, slides: o.slides};
+}
+
+/** Figures, one slide each, each scaled to fit inside the margins and centred (D4). */
+export function exportSlides(figures: readonly SlidesFigure[], opts: SlidesOptions): SlidesExport {
+  if (!figures.length) throw new Error('exportSlides: no figures');
+  const o = sink();
+  let firstTitle = '';
+  figures.forEach((fig, i) => {
+    const id = figures.length === 1 ? 'figure' : `s${String(i + 1).padStart(2, '0')}`;
+    const plan = planMarked(fig.laidOut);
+    const W = plan.cx / 9525, H = plan.cy / 9525, k = Math.min(INNER_W / W, INNER_H / H);
+    writeSlide(o, opts, id, fig.name, plan.xml, plan.pictures, {k, ox: MARGIN + (INNER_W - W * k) / 2, oy: MARGIN + (INNER_H - H * k) / 2});
+    firstTitle ||= plan.title ?? '';
+  });
+  return finish(o, opts, opts.title ?? (firstTitle || 'Figures'));
 }
 
 /** The bytes of the slide's drawings: its outermost <svg> elements (an <svg> inside a picture is part of it). */
@@ -119,20 +137,39 @@ function drawingBytes(html: string): number {
   return total;
 }
 
-const names = (bs: Placed[]): string => [...new Set(bs.map(b => b.name))].slice(0, 3).join('、') + (bs.length > 3 ? ' ほか' : '');
 
-/** The lines after the last band are the diagram's connects, one each in ld.connects order (D1): mark the annotations. Returns how many
- *  connects were not found as lines (0 when they all were). */
-function markAnnotations(parts: Part[], annot: boolean[]): number {
-  let i = 0;
-  for (const p of parts) {
-    if (p.band !== 'connects') continue;
-    const isLine = p.kind === 'line' || (p.kind === 'shape' && p.geo?.k === 'path' && p.geo.open && !p.paint?.fill);
-    if (!isLine) continue;
-    if (annot[i]) p.annot = true;
-    i++;
-  }
-  return Math.max(0, annot.length - i);
+/** A deck's slide as planned (lib/deck-plan-node.ts with planMarked), with what the chrome needs: its breadcrumb's names and progress. */
+export interface DeckSlideOut {xml: string; pictures: readonly {svg: string}[]; notes: string; name: string; /** The page number it shows (withPageNumbers). */ page?: string; trail?: {crumb: readonly string[]; progress?: {at: number; of: number}}}
+const CHROME: ReadonlySet<string> = new Set(['breadcrumb', 'progress track', 'progress', 'page number']);
+/** The type's footer row (its SKILL.md): one 24px row at bottom:64px, and the slide's bottom padding 160px instead of 128. */
+const FOOTER = 32;
+
+/**
+ * A deck (D4): every slide's content area (lib/deck-layout.ts CONTENT) scaled by one factor into the slide's inside (1664×792 above the
+ * footer when the deck has page numbers, else 1664×824) and centred, so headings keep their size and place from slide to slide. The
+ * breadcrumb, progress bar and page number go to the type's places at 24px, not scaled; the heading is an <h2>, the notes an <aside>.
+ */
+export function exportDeckSlides(deckSlides: readonly DeckSlideOut[], opts: SlidesOptions & {deckTitle?: string; width: TextWidth}): SlidesExport {
+  if (!deckSlides.length) throw new Error('exportDeckSlides: no slides');
+  const o = sink();
+  const footer = deckSlides.some(s => s.page !== undefined);
+  const H = INNER_H - (footer ? FOOTER : 0), k = Math.min(INNER_W / CONTENT.w, H / CONTENT.h);
+  const place: Placement = {k, ox: MARGIN + (INNER_W - CONTENT.w * k) / 2 - CONTENT.x * k, oy: MARGIN + (H - CONTENT.h * k) / 2 - CONTENT.y * k};
+  const grey = '#6b7280';
+  deckSlides.forEach((s, i) => {
+    const id = `s${String(i + 1).padStart(2, '0')}`;
+    const page = s.page;
+    const before: string[] = [];
+    const p = s.trail?.progress;
+    if (p && p.of > 0) before.push(`<div style="position:absolute;left:${MARGIN}px;top:40px;width:${INNER_W}px;height:6px;background:#e5e7eb"><div style="width:${Math.round(Math.min(1, p.at / p.of) * 1000) / 10}%;height:6px;background:#1f5fa8"></div></div>`);
+    const crumb = s.trail?.crumb.length ? crumbText(s.trail.crumb, opts.width, INNER_W, 24) : '';
+    if (crumb) before.push(`<p style="position:absolute;left:${MARGIN}px;top:60px;width:${INNER_W}px;margin:0;font-size:24px;line-height:32px;text-align:right;white-space:nowrap;color:${grey}">${esc(crumb)}</p>`);
+    if (page) before.push(`<p style="position:absolute;left:${MARGIN}px;bottom:64px;width:${INNER_W}px;margin:0;font-size:24px;line-height:24px;text-align:right;color:${grey}">${esc(page)}</p>`);
+    writeSlide(o, opts, id, s.name || id, s.xml, s.pictures, place, {
+      take: part => part.band === 'root' && CHROME.has(part.name), heading: part => part.band === 'root' && part.name === 'title', ...(before.length ? {before: before.join('\n')} : {}),
+      ...(footer ? {style: `padding:${MARGIN}px ${MARGIN}px ${MARGIN + FOOTER}px`, footer: true} : {}), ...(s.notes ? {notes: s.notes} : {})});
+  });
+  return finish(o, opts, opts.deckTitle ?? (deckSlides[0]?.name || 'Deck'));
 }
 
 /** `svg-diagram slides --urls` (D5): the uploaded pictures' addresses put in their <img>s. `urls` maps an upload's number to its src. */

@@ -8,6 +8,8 @@ import {splitAtoms} from './atoms.ts';
 export const SLIDE_W = 1280, SLIDE_H = 720;
 export const MARGIN_X = 56;
 const TOP = 32, BOTTOM = 28, GAP = 16, FIG_PAD = 6;
+/** A slide's content area (ADR 0122 D4): inside the side margins, between the breadcrumb's band and the page number's; the same on every slide. */
+export const CONTENT = {x: MARGIN_X, y: TOP, w: SLIDE_W - 2 * MARGIN_X, h: SLIDE_H - TOP - BOTTOM} as const;
 /** A figure is never drawn larger than this many times its own size: past it the text looks shouted. */
 export const MAX_FIGURE_SCALE = 1.25;
 /** How a figure takes the room the slide leaves (ADR 0060): 'fill' (default) lays it out at the width that draws it largest, up to FILL_FIGURE_SCALE;
@@ -198,8 +200,8 @@ export const CRUMB = {size: 13, bold: false, color: '6B7280', y: 8, separator: '
 export const PROGRESS = {h: 4, track: 'E5E7EB', fill: '1F5FA8'} as const;
 
 /** The breadcrumb's text: the names joined, the outer ones left out (an "…" first) until it fits the slide's width. */
-export function crumbText(crumb: readonly string[], w: TextWidth): string {
-  const width = SLIDE_W - 2 * MARGIN_X, fits = (t: string) => w(t, CRUMB.size, CRUMB.bold) <= width;
+export function crumbText(crumb: readonly string[], w: TextWidth, width = SLIDE_W - 2 * MARGIN_X, size: number = CRUMB.size): string {
+  const fits = (t: string) => w(t, size, CRUMB.bold) <= width;
   for (let k = 0; k < crumb.length; k++) {
     const t = (k ? [CRUMB.elided, ...crumb.slice(k)] : crumb).join(CRUMB.separator);
     if (fits(t) || k === crumb.length - 1) return t;
