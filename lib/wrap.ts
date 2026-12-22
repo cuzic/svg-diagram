@@ -115,9 +115,10 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
     while (j + 1 < atoms.length && (must(atoms[j + 1]).glue || runGlue[j + 1])) unit.push(must(atoms[++j]));
     let w = unit.reduce((s, a) => s + atomWidth(a), 0);
     // 「（P1・P2）」: a unit held together at a 「・」 that does not fit with the opening brackets before it and the marks after it (which go
-    // where it goes) is let go at its 「・」 first, so no line is left with an opening bracket alone
+    // where it goes) is let go at its 「・」 first, so no line is left with an opening bracket alone (one wider than a line by itself falls
+    // back to its characters below, as before)
     const atDot = (k: number): boolean => runGlue[k] === true && (must(atoms[k - 1]).text === '・' || must(atoms[k]).text === '・');
-    if (j > i && unit.some((_, n) => atDot(i + n)) && w + openedWidth(cur) + closingWidth(j) > maxWidth) {
+    if (j > i && w <= maxWidth && unit.some((_, n) => atDot(i + n)) && w + openedWidth(cur) + closingWidth(j) > maxWidth) {
       for (let k = i + 1; k <= j; k++) if (atDot(k)) runGlue[k] = false;
       j = i;
       unit = [atom];
