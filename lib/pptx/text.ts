@@ -12,6 +12,21 @@ type Run = LaidOutBox['wrappedRuns'][number];
 /** Line pitch of a run: measured when it wraps, the nominal line height otherwise. */
 export const pitchOf = (r: Run): number => r.lines.length > 1 ? must(r.lineYs[1]) - must(r.lineYs[0]) : Math.round(r.size * LINE_HEIGHT_EM);
 
+/** The lines as PowerPoint gets them: a line that the wrap broke at a space (lib/wrap.ts drops it) keeps one space at its end, so text
+ *  joined again in PowerPoint (a line break deleted, the box widened) reads "git revert", not "gitrevert". Lines that are not `text`
+ *  broken in order (an ellipsis, a word broken in two) are left as they are. */
+export function breakSpaces(text: string, lines: readonly string[]): string[] {
+  const out = [...lines];
+  let at = 0;
+  for (const [i, line] of lines.entries()) {
+    const found = text.indexOf(line, at);
+    if (found < 0 || /\S/.test(text.slice(at, found))) return [...lines];
+    at = found + line.length;
+    if (i < lines.length - 1 && /^[^\S\n]/.test(text.slice(at)) && line !== '') out[i] = line + ' ';
+  }
+  return out;
+}
+
 export function runXml(text: string, size: number, bold: boolean, mono: boolean, color: string, fonts: Fonts): string {
   const face = mono ? fonts.mono : fonts.sans;
   const rpr = `<a:rPr lang="ja-JP" sz="${Math.round(size * 75)}" b="${bold ? 1 : 0}" kern="0" dirty="0">${solidFill(color)}<a:latin typeface="${attr(face)}"/><a:ea typeface="${attr(face)}"/></a:rPr>`;
@@ -24,9 +39,10 @@ export function paragraphsOf(runs: Run[], boxTone: string | undefined, day: Laid
     const prev = i > 0 ? runs[i - 1] : undefined;
     const before = prev ? Math.max(0, (r.lineYs[0] ?? 0) - (prev.lineYs[prev.lineYs.length - 1] ?? 0) - pitch) : 0;
     const base = hex(runColorOf(tones, r.tone, boxTone, day));
-    const lines = r.lines.map((ln, k) => {
-      const spans = r.lineSpans?.[k];
-      const body = spans ? spans.map(sp => runXml(sp.text, r.size, sp.bold === true || r.weight === 700, r.mono, sp.tone && !isColourTone(boxTone) ? hex(textColorOf(tones, sp.tone, day)) : base, fonts)).join('') : runXml(ln, r.size, r.weight === 700, r.mono, base, fonts);
+    const spaced = breakSpaces(r.text, r.lines);
+    const lines = spaced.map((ln, k) => {
+      const spans = r.lineSpans?.[k], tail = ln.length > (r.lines[k] ?? '').length ? ' ' : '';
+      const body = spans ? spans.map((sp, j) => runXml(sp.text + (j === spans.length - 1 ? tail : ''), r.size, sp.bold === true || r.weight === 700, r.mono, sp.tone && !isColourTone(boxTone) ? hex(textColorOf(tones, sp.tone, day)) : base, fonts)).join('') : runXml(ln, r.size, r.weight === 700, r.mono, base, fonts);
       return (k ? `<a:br><a:rPr lang="ja-JP" sz="${Math.round(r.size * 75)}"/></a:br>` : '') + body;
     }).join('');
     // `indent` (room for a step badge / icon) narrows and shifts the whole run: every line of it (lib/emit-common.ts renderTextRuns)

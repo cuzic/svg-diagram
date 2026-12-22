@@ -6,7 +6,7 @@ import {LINE_HEIGHT_EM} from '../layout-util.ts';
 import type {LaidOutDiagram} from '../types/index.ts';
 import type {LaidOutTable} from '../types/sequence-table-swimlane.ts';
 import {emu, hex, solidFill, attr, type Fonts} from './xml.ts';
-import {runXml} from './text.ts';
+import {breakSpaces, runXml} from './text.ts';
 
 /** How many grid columns a cell covers: the layout gives x/w only, so match them back against the column grid. */
 function spanOf(b: LaidOutTable, c: {x: number; w: number}): number {
@@ -48,7 +48,7 @@ export function tableXml(id: number, b: LaidOutTable, ld: LaidOutDiagram, tones:
     const rowFill = row.header ? PALETTE[day].soft : row.tone ? resolveBoxStyle(tones, row.tone, day).fill : PALETTE.bg;
     const cells = row.cells.map(c => {
       const col = Math.max(0, b.colX.findIndex(x => Math.abs(x - c.x) < 1)), span = spanOf(b, c);
-      return cell(c.lines, {
+      return cell(breakSpaces(c.text, c.lines), {
         col, span, first: ri === 0 && !t, last: ri === b.rows.length - 1, top: c.top, rowY: row.y,
         fill: b.rowHeader && !row.header && col === 0 ? PALETTE[day].soft : rowFill, color: runColorOf(tones, c.tone, b.rowHeader && !row.header && col === 0 ? undefined : row.tone, day),
         bold: c.bold, mono: c.mono, align: c.align === 'center' ? 'ctr' : c.align === 'right' ? 'r' : 'l', size, marL: 12, body: ri >= firstBody && firstBody >= 0,
