@@ -10,7 +10,7 @@
 // legal boundary. Wrapping from measured atoms with kinsoku rules applied
 // makes that class of mistake structurally unavailable.
 //
-// Not a full Unicode line-breaking implementation (no hanging punctuation,
+// Not a full Unicode line-breaking implementation (hanging only for 「、」「。」 in a padding the caller gives,
 // no JIS X 4051 completeness) — covers the two rules that matter for this
 // deck's short UI-label-style text: don't orphan closing punctuation at a
 // line start, don't strand opening punctuation at a line end.
@@ -19,6 +19,8 @@ import {graphemes, splitAtoms} from './atoms.ts';
 import {must} from './must.ts';
 import type {WrapMode, WrapOptions} from './types/core.ts';
 
+/** The marks that may hang past a line's end (ADR 0120 D2, amended 2026-12): the Japanese comma and full stop. */
+const HANGS: ReadonlySet<string> = new Set(['、', '。', '，', '．', '､', '｡']);
 const CANNOT_START_LINE: ReadonlySet<string> = new Set(
   '、。，．・：；！？」』）〕】〉》ゝゞーぁぃぅぇぉっゃゅょァィゥェォッャュョ'.split(''),
 );
@@ -71,7 +73,9 @@ function scriptRun(atom: string): 'k' | 'h' | '' {
 // pieces' widths come from atomWidth, so a caller whose atoms carry a width of their own passes breakLong: false and keeps such a
 // unit whole). A mark that may not start a line takes the unit before it along to the next line rather than hang past the line's
 // end (ADR 0120 D2). Trailing whitespace atoms are dropped.
-export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input: A[], {maxWidth, atomWidth, mode, breakLong = true}: {maxWidth: number; atomWidth: (atom: A) => number; mode: WrapMode; breakLong?: boolean}): A[][] {
+// `hang`: room past maxWidth (the padding inside the frame) where a line-ending 「、」「。」 may sit instead of taking the unit before
+// it to the next line (ADR 0120 D2, amended): closing brackets and the other marks still go to the next line.
+export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input: A[], {maxWidth, atomWidth, mode, breakLong = true, hang = 0}: {maxWidth: number; atomWidth: (atom: A) => number; mode: WrapMode; breakLong?: boolean; hang?: number}): A[][] {
   const startsLine = new Set<A>();
   const atoms = breakLong ? breakOverlongUnits(input, atomWidth, maxWidth, startsLine) : input;
   const widthOfAll = (as: readonly A[]): number => as.reduce((s, a) => s + atomWidth(a), 0);
@@ -125,6 +129,9 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
       continue;
     }
     let moved: {carry: A[]; at: number[]} | null;
+    // a 「、」「。」 alone (no mark after it) hangs in the padding when it fits there
+    const hangs = !broken && unit.length === 1 && HANGS.has(atom.text) && !CANNOT_START_LINE.has(atoms[i + 1]?.text ?? '');
+    if (hangs && curWidth + w <= maxWidth + hang) { starts.push(cur.length); cur.push(atom); curWidth += w; continue; }
     if (CANNOT_START_LINE.has(atom.text)) {
       // A katakana run the mark opens ('・テスト') is not dragged along: the run starts afresh after it.
       const cut = unit.findIndex((a, k) => k > 0 && !a.glue);
@@ -232,6 +239,15 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
         && atomWidth(moved) + between.reduce((w, a) => w + atomWidth(a), 0) + atomWidth(must(last[0])) <= maxWidth) {
         prev.length = at;            // drops the moved atom and the white space after it ...
         last.unshift(moved, ...between); // ... which both go to the front of the last line
+      } else if (moved && HANGS.has(moved.text) && at >= 3 && prev.reduce((w, a) => w + atomWidth(a), 0) > maxWidth) {
+        // a line that ends with a hung 「、」: the character before the mark comes down with it ('…け、' / 'こ' -> '…く' / 'け、こ'),
+        // not out of what the mode keeps whole (a katakana / kanji run, a bunsetsu: 'テスト、' stays whole, ADR 0120 D2)
+        const ch = must(prev[at - 1]), before = must(prev[at - 2]);
+        if (!ch.glue && !runGlued.has(ch) && !CANNOT_START_LINE.has(ch.text) && !CANNOT_END_LINE.has(before.text) && !isWhitespace(before.text)
+          && atomWidth(ch) + atomWidth(moved) + between.reduce((w, a) => w + atomWidth(a), 0) + atomWidth(must(last[0])) <= maxWidth) {
+          prev.length = at - 1;
+          last.unshift(ch, moved, ...between);
+        }
       }
     }
   }

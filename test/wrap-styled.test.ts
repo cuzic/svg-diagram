@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {splitAtoms} from '../lib/measure.ts';
 import {wrapAtoms, wrapStyledAtoms} from '../lib/wrap.ts';
+import {hangRoom} from '../lib/emit-box-text.ts';
 
 const CANNOT_START_LINE = new Set('、。，．・：；！？」』）〕】〉》ゝゞーぁぃぅぇぉっゃゅょァィゥェォッャュョ'.split(''));
 const CANNOT_END_LINE = new Set('「『（〔【〈《'.split(''));
@@ -66,4 +67,32 @@ test('the last line is never a single character (a character moves down from the
   assert.deepEqual(wrapAtoms([...'月曜は報告を書いて」'], o), ['月曜は報告を', '書いて」'], 'closing punctuation takes the bunsetsu before it along (ADR 0120 D2)');
   assert.deepEqual(wrapAtoms([...'月曜は報告を書いて\n出'], o), ['月曜は報告を書いて', '出'], 'a line the author broke is theirs');
   assert.deepEqual(wrapAtoms([...'月曜は報告を書いて（出'], o), ['月曜は報告を書いて', '（出'].length ? wrapAtoms([...'月曜は報告を書いて（出'], o) : [], 'an opening bracket is never left at a line end');
+});
+
+test('a line-ending 「、」「。」 hangs in the padding (`hang`); closing brackets and a mark with a mark after it still move on (ADR 0120 D2, amended)', () => {
+  const w = (t: string, hang: number) => wrapStyledAtoms(splitAtoms(t).map(text => ({text})), {maxWidth: 126, atomWidth: () => 14, mode: 'phrase', hang}).map(l => l.map(a => a.text).join(''));
+  assert.deepEqual(w('あいうえおかきくけ、こさし', 0), ['あいうえおかきく', 'け、こさし'], 'no room to hang in: the unit goes with the mark');
+  assert.deepEqual(w('あいうえおかきくけ、こさし', 20), ['あいうえおかきくけ、', 'こさし']);
+  assert.deepEqual(w('あいうえおかきくけ。こさし', 20), ['あいうえおかきくけ。', 'こさし']);
+  assert.deepEqual(w('あいうえおかきくけ、こさし', 10), ['あいうえおかきく', 'け、こさし'], 'the mark is wider than the padding');
+  assert.deepEqual(w('あいうえおかきくけ）こさし', 20), ['あいうえおかきく', 'け）こさし'], 'a closing bracket does not hang');
+  assert.deepEqual(w('あいうえおかきくけ。」こ', 20), ['あいうえおかきく', 'け。」こ'], 'a 「。」 with a mark after it goes on with it');
+  assert.deepEqual(w('あいうえおかきくけ、こ', 20), ['あいうえおかきく', 'け、こ'], 'no last line of one character: the hung mark comes down with the character before it');
+  for (const mode of ['phrase', 'bunsetsu'] as const) {
+    const m = (t: string) => wrapStyledAtoms(splitAtoms(t).map(text => ({text})), {maxWidth: 126, atomWidth: () => 14, mode, hang: 20}).map(l => l.map(a => a.text).join(''));
+    assert.deepEqual(m('あいうえおかテスト、こ'), ['あいうえおかテスト、', 'こ'], `${mode}: a katakana word is not split to fix the last line`);
+    assert.deepEqual(m('あいうえお東京都、こ'), ['あいうえお東京都、', 'こ'], `${mode}: nor a kanji run`);
+  }
+  const lines = (t: string, mode: 'char' | 'bunsetsu') => wrapStyledAtoms(splitAtoms(t).map(text => ({text})), {maxWidth: 126, atomWidth: () => 14, mode, hang: 20}).map(l => l.map(a => a.text).join(''));
+  assert.deepEqual(lines('あいうえおかきくけ、こ', 'char'), ['あいうえおかきく', 'け、こ']);
+  assert.deepEqual(lines('あいうえおかテスト、こ', 'char'), ['あいうえおかテス', 'ト、こ'], 'char: any character may come down');
+  assert.deepEqual(lines('あいうえお東京都に、こ', 'bunsetsu'), ['あいうえお東京都に、', 'こ'], 'bunsetsu: a bunsetsu is not split to fix the last line');
+});
+
+test('the room to hang in: the padding less 4px, for left-aligned text only (ADR 0120 D2)', () => {
+  assert.equal(hangRoom({type: 'box'}), 16);
+  assert.equal(hangRoom({type: 'box', padX: 3}), 0);
+  assert.equal(hangRoom({type: 'box', align: 'right'}), 0);
+  assert.equal(hangRoom({type: 'banner'}), 0, 'a banner is centred');
+  assert.equal(hangRoom({type: 'box', iconAt: 'top'}), 0);
 });

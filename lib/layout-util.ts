@@ -243,3 +243,4 @@ export function gridChildGeometry(band: GridBand, contentWidth: number) {
 export const LADDER_SLIDE_ASPECT = 0.47;
 /** `margins`: the diagram's left + right (x, 2 * padX) and top + bottom (y, 2 * padY) margins around the band; 40 each for the default pad. */
 export const tooTall = (bandH: number, bandW: number, margins = {x: 40, y: 40}): boolean => bandH + margins.y > LADDER_SLIDE_ASPECT * (bandW + margins.x);
+

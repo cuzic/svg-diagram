@@ -33,8 +33,8 @@
   <text x="496" y="51" font-size="15" font-weight="700" fill="#22201b">3 隠れた競合目標</text>
 
   <rect x="496" y="64" width="180" height="76" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5" stroke-dasharray="6,4"/>
-  <text x="516" y="95" font-size="15" font-weight="700" fill="#22201b">不安: 任せて</text>
-  <text x="516" y="116" font-size="15" font-weight="700" fill="#22201b">失敗し、責められる</text>
+  <text x="516" y="95" font-size="15" font-weight="700" fill="#22201b">不安: 任せて失敗し、</text>
+  <text x="516" y="116" font-size="15" font-weight="700" fill="#22201b">責められる</text>
 
   <rect x="496" y="156" width="180" height="76" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="516" y="187" font-size="15" font-weight="700" fill="#22201b">失敗を見せないこと</text>
