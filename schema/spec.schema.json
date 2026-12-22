@@ -6861,8 +6861,11 @@
             "properties": {
               "label": {
                 "type": "string",
+                "minLength": 0,
                 "maxLength": 30,
-                "description": "The heading. Only the first may be \"\" (a blank top-left corner), with rowHeader: true."
+                "description": "The heading. Only the first may be \"\" (a blank top-left corner), with rowHeader: true.",
+                "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: no line break or other control character."
               },
               "flex": {
                 "type": "integer",
@@ -6889,8 +6892,11 @@
                   "oneOf": [
                     {
                       "type": "string",
+                      "minLength": 0,
                       "maxLength": 120,
-                      "description": "A cell; \"\" leaves it blank."
+                      "description": "A cell; \"\" leaves it blank.",
+                      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                      "patternErrorMessage": "Write plain text on one line: no line break or other control character."
                     },
                     {
                       "type": "number",
@@ -6948,8 +6954,11 @@
                       "oneOf": [
                         {
                           "type": "string",
+                          "minLength": 0,
                           "maxLength": 120,
-                          "description": "A cell; \"\" leaves it blank."
+                          "description": "A cell; \"\" leaves it blank.",
+                          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                          "patternErrorMessage": "Write plain text on one line: no line break or other control character."
                         },
                         {
                           "type": "number",

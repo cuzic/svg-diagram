@@ -23,22 +23,29 @@ test('table: a blank heading elsewhere, or top-left without rowHeader, is still 
   assert.deepEqual(noRowHeader.map(i => i.path), ['parts[0].columns[0].label']);
   assert.match(noRowHeader[0]!.message, /rowHeader: true/);
   assert.deepEqual(validateSpec(spec({...blankCorner, columns: [{label: ''}, {label: ' '}, {label: 'プロ'}]})).map(i => i.path), ['parts[0].columns[1].label']);
+  assert.deepEqual(validateSpec(spec({...blankCorner, rowHeader: false})).map(i => i.path), ['parts[0].columns[0].label']);
+  // a blank cell is still one line
+  assert.match(validateSpec(spec({...blankCorner, rows: [['月額', 'a\nb', '']]}))[0]!.message, /cannot be drawn/);
 });
 
 test('table: a blank cell draws nothing (no dash), and the description skips the blank heading', async () => {
   const {svg} = await renderDiagram(specToDiagram(spec(blankCorner)), {name: 'x.svg', budget: 'cacheOnly'});
-  assert.ok(!/>[-—–]</.test(svg));
+  // the blank cells hold no text at all, and the drawn texts are exactly the written ones
+  const texts = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(m => m[1]);
+  assert.deepEqual(texts.filter(t => !t?.trim()), []);
+  assert.ok(!texts.some(t => /^[-—–]$/.test(t ?? '')));
   assert.match(svg, /<desc id="svg-desc">[^<]*列 ライト、プロ/);
 });
 
-test('table html: a blank column heading is a <td>, not an empty <th>', async () => {
-  const d = diagram({theme: 'blue'}).add(table([{label: ''}, {label: '値'}], [['行', '1']], {rowHeader: true}));
+test('table html: a blank heading (corner or row heading) is a <td>, never an empty <th>', async () => {
+  const d = diagram({theme: 'blue'}).add(table([{label: ''}, {label: '値'}], [['行', '1'], ['', '2']], {rowHeader: true}));
   const {html} = await renderDiagram(d, {name: 't.svg', budget: 'cacheOnly', html: true});
-  assert.doesNotMatch(html!, /<th scope="col"[^>]*><\/th>/);
+  assert.doesNotMatch(html!, /<th scope="(col|row)"[^>]*><\/th>/);
+  assert.match(html!, /<th scope="row"[^>]*>.*行/);
   assert.match(html!, /<th scope="col"[^>]*>.*値/);
 });
 
-test('compare: with no reason in any rated cell, one issue that points to matrix', () => {
+test('compare: with no note anywhere and several bare ratings, one issue that points to matrix', () => {
   const issues = validateSpec(spec({type: 'compare', rows: ['コスト', '早さ'], cols: ['A', 'B'], cells: [[{mark: '○'}, {mark: '×'}], [{mark: '◎'}, {mark: '-'}]]}));
   assert.equal(issues.length, 1);
   assert.equal(issues[0]!.path, 'parts[0].cells');
@@ -49,6 +56,11 @@ test('compare: a rated cell without a reason among cells with reasons still says
   const issues = validateSpec(spec({type: 'compare', rows: ['コスト'], cols: ['A', 'B'], cells: [[{mark: '○', note: '安い'}, {mark: '×'}]]}));
   assert.deepEqual(issues.map(i => i.path), ['parts[0].cells[0][1].note']);
   assert.match(issues[0]!.message, /every rating says why.*matrix/);
+});
+
+test('compare: one bare rating among unrated cells is a per-cell issue (likely a forgotten note)', () => {
+  const issues = validateSpec(spec({type: 'compare', rows: ['コスト'], cols: ['A', 'B'], cells: [[{mark: '○'}, {mark: '-'}]]}));
+  assert.deepEqual(issues.map(i => i.path), ['parts[0].cells[0][0].note']);
 });
 
 test('compare DSL: a rating with an empty reason names matrix', () => {
