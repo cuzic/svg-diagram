@@ -1013,6 +1013,7 @@ routeStrip([
 - 短すぎて文字が入らない区間は、太い帯と点線を時間に比例したまま描き、その下に時間を表さない細い線(余白)を足す。図の下の注記(`legend: false` で消す)が、細い線の意味を言う。余白が線の 40% を超えると `route-strip-distorted`、名前の欄が 180px より狭いと `route-strip-narrow`、細い線があるのに注記を消すと `route-strip-unexplained`(どれも警告)。
 - `lang: 'en'` で、所要時間(「2 h 15 min」)・注記・`desc` の文が英語になる。PowerPoint では編集できる図形(帯・輪・点と、それにつながる線)になる。
 - 使い分け: 時間を表さない順序だけなら `steps`、何本もの作業の期間なら `gantt`、軸と行が要るなら `timeline`。例は `examples/route-strip.ts`(幅 940、横に並ぶ)と `examples/route-strip-narrow.ts`(幅 440、積む)。
+- JSON spec(deck.json・MCP)では部品 `{"type": "routeStrip", "strips": [...], "height"?, "legend"?}` で同じ図になる。時刻と順序の誤りは DSL と同じ文が `parts[0].strips[0].stops[2].at` のような場所つきで返り、spec の `lang: "en"` で所要時間が英語になる。部品だけの入口は `svg-diagram/spec/parts/route-strip`。デッキの例は `examples/route-strip-deck.json`。
 
 ### クラス図（`classDiagram`）
 

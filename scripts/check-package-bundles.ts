@@ -113,7 +113,7 @@ try {
   };
   const standaloneSpecBands = [
     'bowtie', 'bubble', 'butterfly', 'chevron', 'cloud', 'combo', 'compare', 'concentric', 'cycle',
-    'forest', 'funnel', 'gantt', 'harvey', 'heatmap', 'pert', 'pyramid', 'quadrant', 'radar', 'sankey', 'sequence',
+    'forest', 'funnel', 'gantt', 'harvey', 'heatmap', 'pert', 'pyramid', 'quadrant', 'radar', 'route-strip', 'sankey', 'sequence',
     'timeline', 'tornado', 'treemap', 'value-chain', 'venn', 'waterfall',
   ];
   const specBandEntries = [
@@ -129,7 +129,7 @@ try {
     'check-sheet', 'chevron', 'class-diagram', 'cloud', 'combo', 'compare', 'concentric', 'control-chart', 'cycle', 'decision-ladder',
     'dependency-network', 'fault-tree', 'flowchart', 'fmea', 'funnel', 'gantt', 'harvey', 'heatmap', 'histogram', 'is-is-not',
     'journey-map', 'lines', 'matrix', 'mekko', 'mindmap', 'pareto', 'pdpc', 'pert', 'pyramid', 'qfd', 'quadrant', 'raci', 'radar',
-    'range-bars', 'relation-diagram', 'sankey', 'scatter', 'sequence', 'stacked-bars', 'state-diagram', 'steps', 'strategy-canvas',
+    'range-bars', 'relation-diagram', 'route-strip', 'sankey', 'scatter', 'sequence', 'stacked-bars', 'state-diagram', 'steps', 'strategy-canvas',
     'swimlane', 'table', 'timeline', 'forest', 'tornado', 'tree', 'treemap', 'value-chain', 'venn', 'versus', 'waterfall', 'why-why-table',
     'why-why-tree',
   ];

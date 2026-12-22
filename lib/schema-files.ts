@@ -39,6 +39,18 @@ function oneLine(node: unknown): unknown {
   return o['type'] === 'string' && o['minLength'] !== undefined && o['pattern'] === undefined && o['enum'] === undefined ? {...o, ...ONE_LINE} : o;
 }
 
+/** A routeStrip time, for the editor only: the part's check (routeStripIssues) is what refuses one (ADR 0125 D11). */
+const CLOCK = {pattern: '^([0-9]|[0-3][0-9]|4[0-7]):[0-5][0-9]$', patternErrorMessage: "Write a time as H:MM, such as '9:05' (0:00 to 47:59; past 24 is the next day)."};
+/** `b` with CLOCK on its stops' `at` and `until` when it is the routeStrip part (the part schema language has no `pattern`). */
+function clockTimes(b: JsonSchema): JsonSchema {
+  if (b.properties?.['type']?.const !== 'routeStrip') return b;
+  type Node = {properties: {strips: Node; stops: Node; at: Node; until: Node}; items: Node};
+  const strips = (b as unknown as Node).properties.strips, stops = strips.items.properties.stops, stop = stops.items;
+  const times = {...stop.properties, at: {...stop.properties.at, ...CLOCK}, until: {...stop.properties.until, ...CLOCK}};
+  const items = {...strips.items, properties: {...strips.items.properties, stops: {...stops, items: {...stop, properties: times}}}};
+  return {...b, properties: {...b.properties, strips: {...strips, items}}} as JsonSchema;
+}
+
 const typeOf = (b: JsonSchema): string => {
   const t = b.properties?.['type']?.const;
   if (typeof t !== 'string') throw new Error(`a part schema without a "type" const: ${JSON.stringify(b).slice(0, 80)}`);
@@ -65,7 +77,7 @@ function partsDefinitions(): Record<string, SchemaNode> {
   };
   return {
     parts: oneLine({...parts, items}) as SchemaNode,
-    ...Object.fromEntries(branches.map(b => [`part.${typeOf(b)}`, oneLine({...b, description: about(b)}) as SchemaNode])),
+    ...Object.fromEntries(branches.map(b => [`part.${typeOf(b)}`, oneLine({...clockTimes(b), description: about(b)}) as SchemaNode])),
   };
 }
 
