@@ -14,7 +14,7 @@ test.after(() => closeMeasurer());
 const item = (x: number, anchor: 'start' | 'middle' | 'end' = 'start', ruled = true): InventoryItem => ({kind: 'framed-text', owner: 'b', size: 10,
   lines: [{x, y: 20, anchor, size: 10, runs: [{text: 'ab', weight: 400, font: 'sans'}, {text: 'c', weight: 700, font: 'sans'}]}],
   frame: {x: 0, y: 0, w: 100, h: 40}, ruled: {left: true, right: ruled, top: true, bottom: true}});
-const measure = (t: string) => ({w: t.length * 10, h: 12, ascent: 9, descent: 3});
+const measure = (t: string) => ({w: t.length * 10, h: 12});
 
 test('the line is measured whole, in its pieces\' weights; past a ruled side is a problem, within 2px a warn (D3)', () => {
   assert.deepEqual(framedTextRequests([item(10)]), [{text: 'ab', size: 10, weight: 400, font: 'sans'}, {text: 'c', size: 10, weight: 700, font: 'sans'}]);
@@ -30,9 +30,12 @@ test('the line is measured whole, in its pieces\' weights; past a ruled side is 
   assert.equal(NEAR_RULE_PX, 2);
 });
 
-test('without its ascent and descent the bundled font\'s ratios hold the line\'s top and bottom (D3)', () => {
-  const low = {...item(10), lines: [{x: 10, y: 39, anchor: 'start' as const, size: 10, runs: [{text: 'a', weight: 400, font: 'sans' as const}]}]} as InventoryItem;
-  assert.match(framedTextFindings([low], t => ({w: t.length * 10, h: 12})).problems[0]?.message ?? '', /下の線を 1\.4px 越える/);
+test('top and bottom: the letters\' ink (0.88 and 0.25 of the size), and only a crossing counts (D3, owner 2026-12-22)', () => {
+  const at = (y: number) => ({...item(10), lines: [{x: 10, y, anchor: 'start' as const, size: 10, runs: [{text: 'a', weight: 400, font: 'sans' as const}]}]}) as InventoryItem;
+  assert.match(framedTextFindings([at(39)], measure).problems[0]?.message ?? '', /下の線を 1\.5px 越える/);
+  assert.deepEqual(framedTextFindings([at(37)], measure), {problems: [], warns: []}, '0.5px above the bottom rule: no warn there');
+  assert.deepEqual(framedTextFindings([at(9)], measure), {problems: [], warns: []}, '0.2px below the top rule: no warn there');
+  assert.match(framedTextFindings([at(8)], measure).problems[0]?.message ?? '', /上の線を 0\.8px 越える/);
 });
 
 test('a box and a table cell declare their text and frame; a frameless box does not (D5)', async () => {
@@ -42,11 +45,18 @@ test('a box and a table cell declare their text and frame; a frameless box does 
   assert.ok(laidOut.inventory.items.some(i => i.kind === 'whole' && i.band === 'table'), 'the table keeps its whole rectangle');
 });
 
-test('a dense table\'s text near its rule is reported once per cell, at the table (D3)', async () => {
-  const {verdict} = await checkDiagram(diagram({theme: 'blue'}).add(table([{label: '項目'}], [['値']], {dense: true})));
-  const near = verdict.findings.filter(f => f.rule === 'text-near-rule');
-  assert.ok(near.length >= 1, JSON.stringify(verdict.findings.map(f => f.rule)));
-  assert.ok(verdict.ok, 'a warn, not a problem');
+test('a dense table (4px above and below its text) passes, on a slide too (D3)', async () => {
+  for (const canvas of [undefined, 'slide'] as const) {
+    const {verdict} = await checkDiagram(diagram({theme: 'blue', ...(canvas ? {canvas} : {})}).add(table([{label: '項目'}], [['値']], {dense: true})));
+    assert.deepEqual([verdict.problems, verdict.findings.filter(f => f.rule === 'text-near-rule')], [[], []], canvas ?? 'doc');
+  }
+});
+
+test('a box with almost no padding: its text near the frame is a warn at the box (D3)', async () => {
+  const b = box({title: '箱の字', padX: 2});
+  const {verdict} = await checkDiagram(diagram({theme: 'blue'}).add(b));
+  assert.equal(verdict.findings.filter(f => f.rule === 'text-near-rule').length, 1, JSON.stringify(verdict.findings.map(f => f.message)));
+  assert.ok(verdict.ok);
 });
 
 // D7: which parts declare framed text. The README's list of the parts this check does not reach yet is this test's second list.

@@ -2026,7 +2026,7 @@ MIT
 
 `LaidOutDiagram.inventory.items` には、配置後の内容の目録が入る。箱とキャプションの文字は余白をつけた行ごとの矩形で記録する。コネクタは折れ線・矢じり・ラベルの矩形を持ち、`row()` や `steps()` の箱を結ぶ矢印も目録に入る。タグの矩形は描画時の格子に合わせる。個別の目録に未対応の帯は、帯全体を表す `whole` として記録する。段階表示で隠れる内容も含む（ADR 0078 D3）。
 
-**枠の中の字の検査（ADR 0120 D3・D5・D7）**: 枠に収まるべき字を宣言する部品は、目録に `framed-text` の項目を足す（`{kind: 'framed-text', owner, size, lines, frame, ruled}`。`lines` は描く行ごとの基線の位置・寄せ・太さごとの文字、`frame` は枠の線のインクの内側の辺、`ruled` は線のある辺）。`check` と `build` は、この行を描く文字列のまま、描く太さで測り直し、線のある辺について判定する。字の箱が線のインクに重なる・越えると problem（`[text-crosses-rule]`、不合格）、2px 未満に近いと警告 `text-near-rule`。表は今までの `whole` を残したまま、セルごとに `framed-text` を足す（`InventoryItem` の種類が 1 つ増えた）。
+**枠の中の字の検査（ADR 0120 D3・D5・D7）**: 枠に収まるべき字を宣言する部品は、目録に `framed-text` の項目を足す（`{kind: 'framed-text', owner, size, lines, frame, ruled}`。`lines` は描く行ごとの基線の位置・寄せ・太さごとの文字、`frame` は枠の線のインクの内側の辺、`ruled` は線のある辺）。`check` と `build` は、この行を描く文字列のまま、描く太さで測り直し、線のある辺について判定する。字が線のインクに重なる・越えると problem（`[text-crosses-rule]`、不合格）。左右の線に 2px 未満まで近いと警告 `text-near-rule`。上下は越えたときだけ（密な表の上下の余白は 4px なので、近さは出さない）。上下の字の範囲は build の lint と同じ、基線から字の大きさの 0.88 倍上・0.25 倍下。表は今までの `whole` を残したまま、セルごとに `framed-text` を足す（`InventoryItem` の種類が 1 つ増えた）。
 - 検査が効く部品: `box`・`banner`・`grid` / `row` / `group-row` / `areas` の中の箱（`steps()` を含む）・`table` のセル（`test/framed-text.test.ts` の D7 の一覧）。枠の無い箱（`frame: false`）、表の題の帯は対象外。
 - この検査がまだ効かない部品: 上に無いすべての部品（sequence・swimlane・flowchart・表の形のグラフ・canvas の枠など。ADR 0120 の U3 以降で足す）。長い語を折らない折り返し（`breakLong: false`）を使う部品: グラフの文字（`lib/charts-base.ts`）・コマ漫画の予約（`lib/comic/reserve.ts`）。
 

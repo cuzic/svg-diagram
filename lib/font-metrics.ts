@@ -179,8 +179,7 @@ export function measureWithFonts(requests: Map<string, MeasureRequest>, specs?: 
     // Chromium's text box is the primary font's ascent and descent, each rounded to a whole pixel (a fallback font's are not
     // added: tried, and a mono stack's Japanese came out 1-2px taller than Chromium's box)
     const f = must(fontFor(family, weight, specs));
-    const ascent = Math.round(f.ascender / f.upem * r.size), descent = Math.round(-f.descender / f.upem * r.size);
-    out.set(key, {w: m.w, h: ascent + descent, ascent, descent});
+    out.set(key, {w: m.w, h: Math.round(f.ascender / f.upem * r.size) + Math.round(-f.descender / f.upem * r.size)});
   }
   return out;
 }
