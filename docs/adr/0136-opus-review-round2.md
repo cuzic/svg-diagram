@@ -1,6 +1,6 @@
 # ADR 0136 Opus レビュー 2 巡目
 
-対象: `docs/adr/0127-image-note-numbers-and-badge-hints.md`(757f886b)。コードと照らし合わせ、小窓と横の列は白い PNG の data URI で `checkDiagram` を回して確かめた。
+対象: `docs/adr/0127-image-note-numbers-and-badge-hints.md`(当時の番号。今は 0136)(757f886b)。コードと照らし合わせ、小窓と横の列は白い PNG の data URI で `checkDiagram` を回して確かめた。
 
 **判定: 収束していない。** Major 1 件、Minor 4 件。どれも ADR の文の修正で済み、D1〜D4 の方向は変えなくてよい。
 
