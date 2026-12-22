@@ -200,12 +200,84 @@ export function gapSegments(r: Pt[], x0: number, x1: number, num: (v: number) =>
 }
 
 /**
+ * ADR 0123 D3: how the outer edges of a band with `route: 'outer'` meet their boxes (layout axes). Such a band draws every outer edge from the face of its
+ * tail that looks at the lane to the face of its head that does (an end that cannot leaves from the box's side and turns in the gap beside it).
+ */
+export interface Faces {
+  /** The side of the boxes their self-loops are drawn on: 'low' (a state diagram running right: above) or 'high' (running down: to the right). */
+  loopSide: 'low' | 'high';
+  /** A box with a self-loop: how far from the middle of its face on `loopSide` an arrow end keeps (`clear`), and how far from the box's side an end
+   *  that leaves that side turns when its lane is on `loopSide` (`turn`, the loop's label may stick out past the box), D3.6. */
+  loop?: (id: string) => {clear: number; turn: number} | undefined;
+  /** A box that is not a rectangle (a circle, a diamond, a pill): one end per outer face, at its middle (D3.5). */
+  round?: (id: string) => boolean;
+}
+
+/**
+ * ADR 0123 D3.2・D3.5・D3.6: the ends of the outer edges that meet the face of their box that looks at the lane, at the place on that face where each meets
+ * it (`tail` / `head`, layout axes). The rest leave from the box's side. An end meets its face only when no other box and no other arrow's way point lies
+ * between the face and the lane. On one face the ends whose other end is to the left come first (the inner lane at the left end, the outer lanes toward the
+ * middle), then those whose other end is to the right (the outer lanes toward the middle, the inner lane at the right end), a step apart (closer when the
+ * face is short), 6px in from its ends. A face with a self-loop keeps its middle for the loop: each group takes the stretch on its own side. A round box takes
+ * one end, at the middle; the end of the outer lane wins. `blocked`: the edges between neighbouring layers neither end of which meets its face (D3.2: they
+ * would go out and back in one gap; the caller stops the build).
+ * Shared by the routes (`routeOnce`) and the counts of the turns in the gaps (`outerGaps`), so they agree.
+ */
+export function faceEnds(lay: LayeredLayout, faces: Faces, portStep = 14): {ends: Map<number, {tail?: Pt; head?: Pt}>; blocked: number[]} {
+  const node = (id: string): Placed => must(lay.nodes.get(id));
+  const ways = lay.edges.flatMap(e => e.self || e.outer ? [] : e.points.slice(1, -1)); // the dummies of the arrows through the layers
+  type End = {i: number; end: 0 | 1; id: string; far: number; left: boolean; low: boolean};
+  const groups = new Map<string, End[]>();
+  lay.edges.forEach((e, i) => {
+    if (e.self || !e.outer) return;
+    const lane = at(e.points, 1).y;
+    for (const end of [0, 1] as const) {
+      const id = end ? e.to : e.from, N = node(id), O = node(end ? e.from : e.to);
+      const low = lane < N.y + N.h / 2, face = low ? N.y : N.y + N.h, lo = Math.min(lane, face), hi = Math.max(lane, face);
+      const over = (x0: number, x1: number): boolean => x0 < N.x + N.w + 0.5 && x1 > N.x - 0.5;
+      if ([...lay.nodes].some(([k, n]) => k !== id && over(n.x, n.x + n.w) && n.y < hi && n.y + n.h > lo) || ways.some(p => over(p.x, p.x) && p.y > lo && p.y < hi)) continue;
+      const key = `${id}\u0000${low}`;
+      groups.set(key, [...groups.get(key) ?? [], {i, end, id, far: Math.abs(lane - face), left: O.x + O.w / 2 < N.x + N.w / 2, low}]);
+    }
+  });
+  const ends = new Map<number, {tail?: Pt; head?: Pt}>();
+  const put = (e: End, p: Pt): void => { const m = ends.get(e.i) ?? {}; if (e.end) m.head = p; else m.tail = p; ends.set(e.i, m); };
+  for (const list of groups.values()) {
+    const {id, low} = at(list, 0), N = node(id), face = low ? N.y : N.y + N.h, cx = N.x + N.w / 2;
+    const loop = low === (faces.loopSide === 'low') ? faces.loop?.(id) : undefined;
+    // a row of ends on the stretch x0..x1 of the face (none when it is under 12px)
+    const row = (r: End[], x0: number, x1: number): void => {
+      if (!r.length || x1 - x0 < 12) return;
+      const n = r.length, step = n > 1 ? Math.min(portStep, (x1 - x0 - 12) / (n - 1)) : 0, c = (x0 + x1) / 2;
+      r.forEach((e, k) => put(e, {x: c + (k - (n - 1) / 2) * step, y: face}));
+    };
+    if (faces.round?.(id)) {
+      if (!loop) row([must(list.toSorted((a, b) => b.far - a.far || a.i - b.i)[0])], N.x, N.x + N.w);
+      continue;
+    }
+    const lefts = list.filter(e => e.left).toSorted((a, b) => a.far - b.far || a.i - b.i), rights = list.filter(e => !e.left).toSorted((a, b) => b.far - a.far || a.i - b.i);
+    if (loop) { row(lefts, N.x, cx - loop.clear); row(rights, cx + loop.clear, N.x + N.w); } else row([...lefts, ...rights], N.x, N.x + N.w);
+  }
+  const layerOf = (id: string): number => must(lay.layers.get(id));
+  const blocked = lay.edges.flatMap((e, i) => !e.self && e.outer && !ends.has(i) && Math.abs(layerOf(e.from) - layerOf(e.to)) === 1 ? [i] : []);
+  return {ends, blocked};
+}
+
+/** The gaps (the one after layer g) an outer edge turns in: a return before its tail's layer and after its head's; with `face` (ADR 0123 D3.2) only its ends that leave a box's side, a forward edge after its tail's layer and before its head's. */
+function outerGaps(lay: LayeredLayout, i: number, face?: Map<number, {tail?: Pt; head?: Pt}>): number[] {
+  const e = at(lay.edges, i), l1 = must(lay.layers.get(e.from)), l2 = must(lay.layers.get(e.to));
+  if (!face) return [l1 - 1, l2];
+  const f = face.get(i), fw = l1 < l2;
+  return [...f?.tail ? [] : [fw ? l1 : l1 - 1], ...f?.head ? [] : [fw ? l2 - 1 : l2]];
+}
+
+/**
  * routeOnce twice: with the lanes of a gap at the fixed step, and spread over the room the gap has (`laneIn`). The spread routes are kept
  * only when (crossings, bends) is no worse: the order of the lanes is the same, but where they sit decides which runs cross.
  */
-export function routeLayered(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, groupOf?: (edge: number) => number | undefined, round?: (id: string) => boolean, straighten = true, laneShare = false, aside = false, detour = false, lonePorts = detour, space = 1, laneHeads = false, heads: HeadRoom = {}, tracks = false, scale = 1, memo = tracks ? routeMemos.create() : undefined): Map<number, Pt[]> {
-  const fixed = routeOnce(lay, place, portStep, groupOf, round, straighten, laneShare, aside, detour, lonePorts, space, laneHeads, false, heads, tracks, scale, memo);
-  const spread = routeOnce(lay, place, portStep, groupOf, round, straighten, laneShare, aside, detour, lonePorts, space, laneHeads, true, heads, tracks, scale, memo);
+export function routeLayered(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, groupOf?: (edge: number) => number | undefined, round?: (id: string) => boolean, straighten = true, laneShare = false, aside = false, detour = false, lonePorts = detour, space = 1, laneHeads = false, heads: HeadRoom = {}, tracks = false, scale = 1, memo = tracks ? routeMemos.create() : undefined, faces?: Faces): Map<number, Pt[]> {
+  const fixed = routeOnce(lay, place, portStep, groupOf, round, straighten, laneShare, aside, detour, lonePorts, space, laneHeads, false, heads, tracks, scale, memo, faces);
+  const spread = routeOnce(lay, place, portStep, groupOf, round, straighten, laneShare, aside, detour, lonePorts, space, laneHeads, true, heads, tracks, scale, memo, faces);
   const a = scoreOf([...fixed.values()]), b = scoreOf([...spread.values()]);
   // with tracks (ADR 0070 D4), by the placing's own measure: a pair of arrows on one line weighs as one crossing, then the bends. Without, as
   // it always was (the overlaps decide alone, before the crossings)
@@ -279,7 +351,7 @@ export function scoreOf2(mine: Arrow[], rest: Arrow[], lane: number): Score {
  * straightening (ADR 0016 D3): a direct arrow whose two boxes overlap across the layer axis becomes one straight line when that does not make
  * the drawing worse; `round` names the nodes that are not rectangles (a circle, a hexagon), whose arrows keep to the middle of the side.
  */
-function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, groupOf?: (edge: number) => number | undefined, round?: (id: string) => boolean, straighten = true, laneShare = false, aside = false, detour = false, lonePorts = detour, space = 1, laneHeads = false, spread = true, heads: HeadRoom = {}, tracks = false, scale = 1, memo?: RouteMemo): Map<number, Pt[]> {
+function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, groupOf?: (edge: number) => number | undefined, round?: (id: string) => boolean, straighten = true, laneShare = false, aside = false, detour = false, lonePorts = detour, space = 1, laneHeads = false, spread = true, heads: HeadRoom = {}, tracks = false, scale = 1, memo?: RouteMemo, faces?: Faces): Map<number, Pt[]> {
   // ADR 0070 D7: `unit` is the scale of every distance between lines (the gaps' scale `space` times the lines' `scale`, a cause tree on a canvas:
   // 1 elsewhere). The stub, the lane step and the 16 beside the lanes already had `space`; the bare numbers below (`sc`) take `scale` alone, so
   // that a figure with no canvas keeps its old numbers under `density: 'compact'` too
@@ -319,6 +391,8 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
   // laneHeads: a return in an outer lane ends on the face of its head that looks at the lane (the bottom or the top), not on the head's right side,
   // where it would cross the arrows that leave that side. Only where the run from the lane to the face passes no other box.
   const faceOf = new Map<number, {x: number; y: number}>();
+  // ADR 0123 D3: with `faces`, every outer edge meets the faces that look at its lane where it can (faceEnds)
+  const face = faces ? faceEnds(lay, faces, portStep).ends : undefined;
   if (laneHeads) {
     // the returns into one face of one box take places along it, a step apart; a box with a self-loop keeps its returns on the side (the loop is drawn outside the routes, on that face)
     const byFace = new Map<string, number[]>();
@@ -351,7 +425,7 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
     lay.edges.forEach((e, i) => {
       if (e.self) return;
       const l1 = layerOf(e.from), l2 = layerOf(e.to);
-      for (const g of e.outer ? [l1 - 1, l2] : e.points.length === 2 ? (level(i) ? [] : [Math.min(l1, l2)]) : l1 < l2 && groupOf ? [l2 - 1] : []) crowd.set(g, (crowd.get(g) ?? 0) + 1);
+      for (const g of e.outer ? outerGaps(lay, i, face) : e.points.length === 2 ? (level(i) ? [] : [Math.min(l1, l2)]) : l1 < l2 && groupOf ? [l2 - 1] : []) crowd.set(g, (crowd.get(g) ?? 0) + 1);
     });
     return crowd;
   };
@@ -366,8 +440,9 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
     if (e.self) return;
     const A = must(lay.nodes.get(e.from)), B = must(lay.nodes.get(e.to)), ca = {x: A.x + A.w / 2, y: A.y + A.h / 2}, cb = {x: B.x + B.w / 2, y: B.y + B.h / 2};
     const first = e.points[1] ?? cb, last = e.points[e.points.length - 2] ?? ca;
-    ends.push({key: `${e.from}:${first.x >= ca.x ? 'r' : 'l'}`, edge: i, end: 0, other: first.y});
-    if (!faceOf.has(i)) ends.push({key: `${e.to}:${last.x <= cb.x ? 'l' : 'r'}`, edge: i, end: 1, other: last.y});
+    const fe = face?.get(i); // an end on the face that looks at the lane takes no port on the box's side
+    if (!fe?.tail) ends.push({key: `${e.from}:${first.x >= ca.x ? 'r' : 'l'}`, edge: i, end: 0, other: first.y});
+    if (!faceOf.has(i) && !fe?.head) ends.push({key: `${e.to}:${last.x <= cb.x ? 'l' : 'r'}`, edge: i, end: 1, other: last.y});
     if (e.points.length === 2) { // direct arrows through one gap between two layers, in groups that go down / go up
       const k = `${Math.round(Math.min(ca.x, cb.x))}:${Math.round(Math.max(ca.x, cb.x))}`;
       corridors.set(k, [...(corridors.get(k) ?? []), i]);
@@ -461,13 +536,15 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
   // past the lanes of the direct arrows there (a tail counts from the gap's right side, a head from its left side)
   const gapBack = new Map<number, number>(), gapFwd = new Map<number, number>(), tailAt = new Map<number, number>(), headAt = new Map<number, number>();
   const outerTurns = new Map<number, {tail: number; head: number}>();
+  const faceGaps = new Map<string, {lo: number; hi: number; dir: 1 | -1; step: number}>(); // `${edge}:${end}` of a side-form face turn: its gap and the way away from its box
   const turnOuter = (): void => {
-  tailAt.clear(); headAt.clear(); gapBack.clear(); gapFwd.clear();
+  tailAt.clear(); headAt.clear(); gapBack.clear(); gapFwd.clear(); faceGaps.clear();
   lay.edges.forEach((e, i) => { // the direct arrows that have a lane there now (counted again whenever the lanes are laid again)
     if (e.self || e.points.length !== 2 || level(i)) return;
     const l1 = layerOf(e.from), l2 = layerOf(e.to), g = Math.min(l1, l2), m = l1 < l2 ? gapFwd : gapBack;
     m.set(g, (m.get(g) ?? 0) + 1);
   });
+  if (face) { faceTurns(); return; }
   const within = (g: number, x: number, head?: string): number => { if (!spread) return x; const gl = layerRight.get(g), gr = layerLeft.get(g + 1); return gl === undefined || gr === undefined ? x : Math.min(gr - STUB, Math.max(gl + (head !== undefined ? Math.max(STUB, headRunOf(head)) : STUB), x)); }; // a turn stays inside its gap; the last run into a head keeps room for the arrowhead
   lay.edges.forEach((e, i) => {
     if (!e.outer) return;
@@ -479,6 +556,60 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
     });
   });
   };
+  /**
+   * ADR 0123 D3.2 (`faces`): the ends of the outer edges that leave a box's side turn in the gap beside that box (a forward edge's tail after its layer, its head
+   * before; a return the other way), past the lanes of the direct arrows there, counted from the box's side of the gap. In one gap the end whose lane is farther
+   * out turns nearer its box, so the runs out to the lanes do not cross. Beside a box whose self-loop is on the lane's side, the turn keeps the loop's `turn` from it (D3.6).
+   */
+  function faceTurns(): void {
+    const list: {i: number; end: 0 | 1; g: number; fromLeft: boolean; far: number; id: string; low: boolean}[] = [];
+    lay.edges.forEach((e, i) => {
+      if (e.self || !e.outer) return;
+      const f = face?.get(i), l1 = layerOf(e.from), l2 = layerOf(e.to), fw = l1 < l2, lane = laneY(i);
+      const low = lane < nodeOf(e.from).y;
+      // how far out its lane is (the order of the lanes, not the distance from its own box: two boxes of one layer differ more than two lanes do)
+      const farOf = (_id: string): number => low ? -lane : lane;
+      outerTurns.set(i, {tail: NaN, head: NaN});
+      if (!f?.tail) list.push({i, end: 0, g: fw ? l1 : l1 - 1, fromLeft: fw, far: farOf(e.from), id: e.from, low});
+      if (!f?.head) list.push({i, end: 1, g: fw ? l2 - 1 : l2, fromLeft: !fw, far: farOf(e.to), id: e.to, low});
+    });
+    const taken = new Map<string, number>();
+    for (const t of list.toSorted((a, b) => b.far - a.far || a.i - b.i || a.end - b.end)) {
+      const key = `${t.g}:${t.fromLeft}`, k = taken.get(key) ?? 0;
+      taken.set(key, k + 1);
+      const gl = layerRight.get(t.g), gr = layerLeft.get(t.g + 1);
+      if (gl === undefined || gr === undefined) continue;
+      const loop = t.low === (faces?.loopSide === 'low') ? faces?.loop?.(t.id)?.turn ?? 0 : 0;
+      const room = Math.max(loop, t.end === 1 ? Math.max(STUB, headRunOf(t.id)) : STUB), step = laneIn(t.g);
+      const x = t.fromLeft ? gl + room + ((gapFwd.get(t.g) ?? 0) + k) * step : gr - room - ((gapBack.get(t.g) ?? 0) + k) * step;
+      const x2 = Math.min(gr - STUB, Math.max(gl + STUB, x)), turns = must(outerTurns.get(t.i));
+      if (t.end === 0) turns.tail = x2; else turns.head = x2;
+      faceGaps.set(`${t.i}:${t.end}`, {lo: gl + STUB, hi: gr - STUB, dir: t.fromLeft ? 1 : -1, step});
+    }
+  }
+  /**
+   * ADR 0123 (review round 3 M3-1): a side-form face turn is counted past the direct arrows' lanes only; a long arrow's turn in the same gap can sit on the
+   * same x. Such a turn moves one step on, away from its box, until its run out to the lane lies along no other arrow's run (it stays in its gap).
+   */
+  function unstack(out: Map<number, Pt[]>): void {
+    const runs = (skip: number): {x: number; a: number; b: number}[] => [...out].flatMap(([j, r]) => j === skip ? [] : r.slice(1).flatMap((q, k) => {
+      const p = must(r[k]);
+      return Math.abs(p.x - q.x) < 0.5 && Math.abs(p.y - q.y) > 0.5 ? [{x: p.x, a: Math.min(p.y, q.y), b: Math.max(p.y, q.y)}] : [];
+    }));
+    for (const [key, g] of faceGaps) {
+      const [i, end] = key.split(':').map(Number) as [number, number], r = out.get(i);
+      if (!r || r.length < 4) continue;
+      // the run out to the lane: the second segment from that end
+      const k = end === 0 ? 1 : r.length - 3, p = must(r[k]), q = must(r[k + 1]);
+      if (Math.abs(p.x - q.x) > 0.5) continue;
+      const a = Math.min(p.y, q.y), b = Math.max(p.y, q.y), others = runs(i);
+      const along = (x: number): boolean => others.some(o => Math.abs(o.x - x) < 4 && Math.min(b, o.b) - Math.max(a, o.a) > 0.5);
+      let x = p.x;
+      while (along(x) && x + g.dir * g.step >= g.lo - 0.01 && x + g.dir * g.step <= g.hi + 0.01) x += g.dir * g.step;
+      if (x === p.x || along(x)) continue;
+      out.set(i, r.map((v, m) => m === k || m === k + 1 ? {x, y: v.y} : v));
+    }
+  }
   turnOuter();
   // the routes for the ports as they stand (in the layout's own axes)
   const shiftOf = new Map<number, number>(); // a long arrow's way points moved across the layers (ADR 0016 D12)
@@ -803,6 +934,13 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
       const start = {x: first.x >= ca.x ? A.x + A.w : A.x, y: ca.y + (portOf.get((i * 2)) ?? 0)};
       const end = {x: last.x <= cb.x ? B.x : B.x + B.w, y: cb.y + (portOf.get((i * 2 + 1)) ?? 0)};
       const turns = outerTurns.get(i);
+      if (turns && face) { // ADR 0123 D3.2: from the face that looks at the lane (or out of the side and round), along the lane, into the head's face (or round into its side)
+        const lane = laneY(i), f = face.get(i), pts: Pt[] = [];
+        if (f?.tail) pts.push(f.tail, {x: f.tail.x, y: lane}); else pts.push(start, {x: turns.tail, y: start.y}, {x: turns.tail, y: lane});
+        if (f?.head) pts.push({x: f.head.x, y: lane}, f.head); else pts.push({x: turns.head, y: lane}, {x: turns.head, y: end.y}, end);
+        out.set(i, simplify(pts));
+        return;
+      }
       if (turns) { // out of the tail's left side, out to the lane, back along it, into the head's right side (or up into its face, see laneHeads)
         const lane = laneY(i), face = faceOf.get(i);
         if (face) { out.set(i, simplify([start, {x: turns.tail, y: start.y}, {x: turns.tail, y: lane}, {x: face.x, y: lane}, face])); return; }
@@ -842,6 +980,7 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
       const routeOf = placeTracks(pending, out);
       for (const o of pending) out.set(o.i, routeOf(o));
     }
+    if (face) unstack(out);
     return out;
   };
 
@@ -1078,7 +1217,8 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
  * boxes in a layer (which long arrows' turns overlap), so with it the layer coordinates differ from order to order and the order search (toc.ts, "the same layers") drops
  * its candidates (ADR 0070 U4c, review of PR #398).
  */
-export function corridorLoad(lay: LayeredLayout): number {
+export function corridorLoad(lay: LayeredLayout, faces?: Faces, portStep = 14): number {
+  const face = faces ? faceEnds(lay, faces, portStep).ends : undefined;
   const load = new Map<string, number>();
   for (const e of lay.edges) {
     if (e.self || e.points.length !== 2) continue;
@@ -1088,10 +1228,10 @@ export function corridorLoad(lay: LayeredLayout): number {
   }
   // the turns of the returns in an outer lane sit in the gaps too, beside the direct arrows
   const direct = new Map<number, number>(), outerIn = new Map<number, number>();
-  for (const e of lay.edges) {
+  for (const [i, e] of lay.edges.entries()) {
     if (e.self) continue;
     const l1 = must(lay.layers.get(e.from)), l2 = must(lay.layers.get(e.to));
-    if (e.outer) for (const g of [l1 - 1, l2]) outerIn.set(g, (outerIn.get(g) ?? 0) + 1);
+    if (e.outer) for (const g of outerGaps(lay, i, face)) outerIn.set(g, (outerIn.get(g) ?? 0) + 1);
     else if (e.points.length === 2) direct.set(Math.min(l1, l2), (direct.get(Math.min(l1, l2)) ?? 0) + 1);
   }
   return Math.max(1, ...load.values(), ...[...outerIn].map(([g, n]) => n + (direct.get(g) ?? 0)));
@@ -1100,8 +1240,8 @@ export function corridorLoad(lay: LayeredLayout): number {
 /**
  * Lay out once to see how many arrows share a gap, then adjust the along-axis coordinates to give each its own lane.
  */
-export function layoutWithLanes(nodes: LayeredNode[], edges: LayeredEdge[], opts: LayeredOpts & {start?: string[]; back?: readonly number[]}, chip = 0, space = 1, scale = 1): LayeredLayout {
-  return layoutLayered(nodes, edges, {...opts, regap: lay => gapFor(corridorLoad(lay), chip, space, scale)});
+export function layoutWithLanes(nodes: LayeredNode[], edges: LayeredEdge[], opts: LayeredOpts & {start?: string[]; back?: readonly number[]}, chip = 0, space = 1, scale = 1, faces?: Faces, portStep = 14): LayeredLayout {
+  return layoutLayered(nodes, edges, {...opts, regap: lay => gapFor(corridorLoad(lay, faces, portStep), chip, space, scale)});
 }
 
 // ---- one attempt ------------------------------------------------------------------------------------------------------------
@@ -1141,6 +1281,14 @@ export interface AttemptOpts {
   aside?: boolean;
   /** Returns two layers or more long run in lanes outside the figure: 'all' of them, or only the 'declared' ones (`back`). Default none (through the layers). */
   returns?: 'all' | 'declared';
+  /**
+   * ADR 0123: the edges written `route: 'outer'` (`pick`) and `route: 'inline'` (`keep`), by input index, the room of their lanes and how their ends meet the
+   * boxes. With it every outer edge (the returns `returns` takes too) goes on the low side when it runs forward and the high side when it returns (D2), from
+   * face to face (D3); the near / low sides and `laneHeads` are not tried.
+   */
+  route?: {pick: ReadonlySet<number>; faces: Faces; stepAfter?: (index: number) => number; roomAfter?: (index: number) => number; extraGap?: {low?: number; high?: number}};
+  /** ADR 0123 D1: the returns (by input index) written `route: 'inline'`: they stay inside though `returns` takes them. */
+  keep?: ReadonlySet<number>;
   /** Room before the heads and the ports next to an AND (routeLayered's `heads`, ADR 0070 D3・D8). Default: the old 22 / 26, even ports. */
   heads?: HeadRoom;
   /** ADR 0070 D4 (U4a): each turn of a long arrow across a gap gets a track of its own (routeLayered's `tracks`; a cause tree's own band only). Default false: half-way across the gap. */
@@ -1206,7 +1354,9 @@ export function layeredAttempt(nodes: LayeredNode[], edges: LayeredEdge[], layou
   let laneHeads = false; // the returns end on the face of their head that looks at the lane (routeLayered's `laneHeads`); set only for the last try below
   const optsOf = new WeakMap<Attempt, {opts: typeof layoutOpts; laneShare: boolean; near: Side}>();
   const build = (opts: typeof layoutOpts, laneShare = false, aside = false, near: Side = 'far'): Attempt => {
-    const lay = layoutWithLanes(nodes, edges, o.returns ? {...opts, outer: {which: o.returns, gap: stubOf(unit), step: laneStepOf(unit), ...(near === 'far' ? {} : {side: near})}} : opts, 0, o.space, o.scale);
+    const r = o.route, byDir = (_i: number, rev: boolean): 'low' | 'high' => rev ? 'high' : 'low';
+    const routeOuter = r ? {pick: r.pick, sideOf: byDir, ...(r.stepAfter ? {stepAfter: r.stepAfter} : {}), ...(r.roomAfter ? {roomAfter: r.roomAfter} : {}), ...(r.extraGap ? {extraGap: r.extraGap} : {})} : {};
+    const lay = layoutWithLanes(nodes, edges, o.returns || r ? {...opts, outer: {...(o.returns ? {which: o.returns} : {}), gap: stubOf(unit), step: laneStepOf(unit), ...(near === 'far' ? {} : {side: near}), ...(o.keep?.size ? {keep: o.keep} : {}), ...routeOuter}} : opts, 0, o.space, o.scale, r?.faces, o.portStep);
     const size = o.transpose ? {w: lay.h, h: lay.w} : {w: lay.w, h: lay.h};
     const groupOf = o.groupOf, place = o.place(size), face = laneHeads;
     const {portStep, round, straighten, detour, space, heads, tracks, scale, looseOf} = o;
@@ -1214,7 +1364,7 @@ export function layeredAttempt(nodes: LayeredNode[], edges: LayeredEdge[], layou
     let routed: Pick<Attempt, 'routes' | 'score' | 'loose'> | undefined;
     const read = () => {
       if (routed) return routed;
-      const routes = routeLayered(lay, place, portStep, groupOf && (i => groupOf(at(lay.edges, i).index)), round, straighten !== false, laneShare, aside, search, detour === true, space, face, heads, tracks === true, scale, memo);
+      const routes = routeLayered(lay, place, portStep, groupOf && (i => groupOf(at(lay.edges, i).index)), round, straighten !== false, laneShare, aside, search, detour === true, space, face, heads, tracks === true, scale, memo, o.route?.faces);
       return routed = {routes, score: scoreP(routes), loose: looseOf?.(routes, lay) ?? []};
     };
     const made: Attempt = {
@@ -1300,7 +1450,8 @@ export function layeredAttempt(nodes: LayeredNode[], edges: LayeredEdge[], layou
   };
   // a return's lane goes to the side its ends are nearer to, only when that is strictly better in (crossings, bends) and nothing else gets worse (the far side is the way it always was)
   const far = pick('far');
-  if (!o.returns || o.straighten === false || !far.lay.edges.some(e => e.outer)) return far; // straighten: false keeps the old coordinates, lanes included
+  // ADR 0123 D2: with `route` the sides are fixed by direction (no near / low sides, no laneHeads)
+  if (o.route || !o.returns || o.straighten === false || !far.lay.edges.some(e => e.outer)) return far; // straighten: false keeps the old coordinates, lanes included
   // not bigger than the far one: the width and the height are the caller's budget (a taller figure may not fit the canvas), and lanes on both sides take more room than on one
   // (ADR 0073 D2: `selectSides` chooses from the sides as one list)
   const result = selectSides(far, (['near', 'low'] as const).map(pick).filter(c => c.lay.edges.some(e => e.outer) && c.lay.w <= far.lay.w + 0.01 && c.lay.h <= far.lay.h + 0.01), worse, o.heightKey);

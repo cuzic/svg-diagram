@@ -323,6 +323,8 @@ test('layout problems keep their messages without source capture', async () => {
     '"First" at (20,-60) 360x53 exceeds the 400x297 canvas',
     '"Second" at (20,-24) 360x53 exceeds the 400x297 canvas',
     '"First" (#22201b on #222222, in "First") has low contrast (delta=2, want >= 70)',
+    // ADR 0120 D3: the same value measured again as drawn, against the stat box's frame
+    '[text-crosses-rule] row[2]/0: 「88888888888888888888888888888888」が左の線を 13.3px 越える',
   ];
   assert.deepEqual((await draw('light')).sort(), [...light].sort());
   assert.deepEqual((await draw('auto')).sort(), [

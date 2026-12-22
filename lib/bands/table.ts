@@ -6,6 +6,7 @@ import {band} from '../band-def.ts';
 import type {BandDef, WithBandDef} from '../band-def.ts';
 import {table as build} from '../dsl/table.ts';
 import {renderTable} from '../emit-table.ts';
+import {tableItems} from '../inventory-table.ts';
 import {snapGrid} from '../layout-util.ts';
 import {rowHeaderFindings, semanticTableFindings, tableRules} from '../table-rules.ts';
 import {layoutTable, tableTexts} from '../layout-table.ts';
@@ -26,6 +27,7 @@ export const tableDefinition: BandDef<TableBand, LaidOutTable> = {
     return {laid, h: laid.h};
   },
   emit: (laid, {theme, tones, roles}) => renderTable(laid, theme, tones, roles),
+  inventory: tableItems,
   verify: {
     acceptHint: rule => Object.hasOwn(tableRules, rule) ? findingAcceptanceHint(rule) : undefined,
     findings: (data, {rcaCheck}) => [...analysisFindings(data, data.rca?.findings ?? [], rcaCheck === 'strict' ? 'warn' : 'info'), ...semanticTableFindings(data), ...tableNumberFindings(data)],

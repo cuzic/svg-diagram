@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="605" viewBox="0 0 940 605" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">旅の道のり(行きと帰り)</title>
+  <desc id="svg-desc">行き: 9:10 駅前 → 車 2時間15分 → 11:25 展望台(40分) → 車 30分 → 12:35 植物園(3時間15分) → 車 1時間25分 → 17:15 宿。帰り: 9:20 宿 → 車 45分 → 10:05 湖畔の公園(1時間40分) → 車 1時間25分 → 13:10 駅前</desc>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/route-strip.ts","sourceSha256":"028870e7bedb8f116e4f3793e22a264f59ca9a2ea1736e6699043c77f987af4a","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="940" height="605" fill="#ffffff"/>
+
+  <line class="route-strip" x1="78.97" y1="261.89" x2="78.97" y2="270.2" stroke="#e0d6c5" stroke-width="1"/>
+<line class="route-strip" x1="540.97" y1="103.54" x2="540.97" y2="107" stroke="#e0d6c5" stroke-width="1"/>
+<line class="route-strip" x1="78.97" y1="66" x2="78.97" y2="192.61" stroke="#6f6659" stroke-width="3" stroke-dasharray="0 6" stroke-linecap="round"/>
+<line class="route-strip" x1="78.97" y1="232.2" x2="78.97" y2="261.89" stroke="#6f6659" stroke-width="3" stroke-dasharray="0 6" stroke-linecap="round"/>
+<line class="route-strip" x1="78.97" y1="463.19" x2="78.97" y2="540.31" stroke="#6f6659" stroke-width="3" stroke-dasharray="0 6" stroke-linecap="round"/>
+<line class="route-strip" x1="540.97" y1="66" x2="540.97" y2="103.54" stroke="#6f6659" stroke-width="3" stroke-dasharray="0 6" stroke-linecap="round"/>
+<line class="route-strip" x1="540.97" y1="205.97" x2="540.97" y2="283.09" stroke="#6f6659" stroke-width="3" stroke-dasharray="0 6" stroke-linecap="round"/>
+<rect class="route-strip" x="70.97" y="192.61" width="16" height="39.59" rx="8" fill="#1d5fa8"/>
+<rect class="route-strip" x="70.97" y="270.2" width="16" height="192.99" rx="8" fill="#1d5fa8"/>
+<rect class="route-strip" x="532.97" y="107" width="16" height="98.97" rx="8" fill="#1d5fa8"/>
+<circle class="route-strip" cx="78.97" cy="59" r="7" fill="#ffffff" stroke="#22201b" stroke-width="3"/>
+<circle class="route-strip" cx="78.97" cy="547.31" r="7" fill="#ffffff" stroke="#22201b" stroke-width="3"/>
+<circle class="route-strip" cx="540.97" cy="59" r="7" fill="#ffffff" stroke="#22201b" stroke-width="3"/>
+<circle class="route-strip" cx="540.97" cy="290.09" r="7" fill="#ffffff" stroke="#22201b" stroke-width="3"/>
+<text x="20" y="35.75" font-size="15" font-weight="700" fill="#22201b">行き</text>
+<text x="58" y="35.4" font-size="14" fill="#6f6659">海沿いの道</text>
+<text x="54.97" y="63.9" text-anchor="end" font-size="14" fill="#6f6659">9:10</text>
+<text x="94.97" y="63.9" font-size="14" font-weight="700" fill="#22201b">駅前</text>
+<text x="94.97" y="130.7" font-size="14" fill="#6f6659">車 2時間15分</text>
+<text x="54.97" y="197.51" text-anchor="end" font-size="14" fill="#6f6659">11:25</text>
+<text x="94.97" y="197.51" font-size="14" font-weight="700" fill="#22201b">展望台</text>
+<text x="94.97" y="217.51" font-size="14" fill="#6f6659">40分：散歩</text>
+<text x="94.97" y="251.1" font-size="14" fill="#6f6659">車 30分</text>
+<text x="54.97" y="275.1" text-anchor="end" font-size="14" fill="#6f6659">12:35</text>
+<text x="94.97" y="275.1" font-size="14" font-weight="700" fill="#22201b">植物園</text>
+<text x="94.97" y="295.1" font-size="14" fill="#6f6659">3時間15分：昼食</text>
+<text x="94.97" y="505.15" font-size="14" fill="#6f6659">車 1時間25分</text>
+<text x="54.97" y="552.21" text-anchor="end" font-size="14" fill="#6f6659">17:15</text>
+<text x="94.97" y="552.21" font-size="14" font-weight="700" fill="#22201b">宿</text>
+<text x="482" y="35.75" font-size="15" font-weight="700" fill="#22201b">帰り</text>
+<text x="516.97" y="63.9" text-anchor="end" font-size="14" fill="#6f6659">9:20</text>
+<text x="556.97" y="63.9" font-size="14" font-weight="700" fill="#22201b">宿</text>
+<text x="556.97" y="87.9" font-size="14" fill="#6f6659">車 45分</text>
+<text x="516.97" y="111.9" text-anchor="end" font-size="14" fill="#6f6659">10:05</text>
+<text x="556.97" y="111.9" font-size="14" font-weight="700" fill="#22201b">湖畔の公園</text>
+<text x="556.97" y="131.9" font-size="14" fill="#6f6659">1時間40分：ボート</text>
+<text x="556.97" y="247.93" font-size="14" fill="#6f6659">車 1時間25分</text>
+<text x="516.97" y="294.99" text-anchor="end" font-size="14" fill="#6f6659">13:10</text>
+<text x="556.97" y="294.99" font-size="14" font-weight="700" fill="#22201b">駅前</text>
+<text x="20" y="580.21" font-size="14" fill="#6f6659">縦の長さは時間に比例。太い帯=滞在、点線=移動。細い線は文字のための余白で、時間を表さない</text>
+</svg>

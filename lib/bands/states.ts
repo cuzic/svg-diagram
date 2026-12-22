@@ -3,6 +3,7 @@ import {must} from '../must.ts';
 import {edgeBendFindings} from '../verify-edge-bends.ts';
 import {densityRestorationFindings} from '../verify-density.ts';
 import {flowchartFindings} from '../verify-flowchart.ts';
+import {statesOuterFindings} from '../verify-states-outer.ts';
 import {textsAndLabels} from '../band-text-sizes.ts';
 import {band} from '../band-def.ts';
 import type {BandDef, WithBandDef} from '../band-def.ts';
@@ -36,7 +37,7 @@ export const statesDefinition: BandDef<StatesBand, LaidOutStates> = {
     ...layoutFitVerification,
     diagramFindings: [densityRestorationFindings, edgeBendFindings],
     rects: laid => anchorRects(laid),
-    layoutFindings: laid => [...layoutFitFindings(laid), ...flowchartFindings(laid)],
+    layoutFindings: laid => [...layoutFitFindings(laid), ...flowchartFindings(laid), ...statesOuterFindings(laid)],
     check: laid => statesProblems(laid).map(message => ({rule: 'states', severity: 'problem', message})),
   },
 };

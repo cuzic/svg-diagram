@@ -212,7 +212,8 @@ for (const f of files) {
   // (box({icon}) draws a line / colour icon as one <g transform> around the set's own shapes: that group is the icon)
   // (math() draws a formula as outlines inside nested transformed groups: they are the formula's own, not shapes an author placed)
   // (chat() draws a speaker's face in its own head-local frame inside a nested <svg data-avatar-face viewBox>: its features are the face's, not placed shapes)
-  const shapes = src.replace(/<g data-math=""[\s\S]*?<\/g><!--\/math-->/g, '').replace(/<svg data-avatar-face\b[\s\S]*?<\/svg>/g, '');
+  // (routeStrip() draws its marks and lines at y proportional to time: off the 4px grid by design, so they are not authored placements)
+  const shapes = src.replace(/<g data-math=""[\s\S]*?<\/g><!--\/math-->/g, '').replace(/<svg data-avatar-face\b[\s\S]*?<\/svg>/g, '').replace(/<(?:rect|circle|line) class="route-strip"[^>]*>/g, '');
   if (/<g(?![^>]*\bdata-icon=)[^>]*\btransform\s*=/.test(shapes)) {
     advisoryFindings.push({file: f, check: 'group-transform', detail: '<g transform="..."> wrapping children — bake the offset into each child\'s own coordinates instead'});
   }

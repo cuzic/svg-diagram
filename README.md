@@ -134,6 +134,7 @@ CI で「SVG が最新か」だけ見るなら `svg-diagram check --drift diagra
 - `nodes` は `kind` で決まる平らなオブジェクト。`box`(既定。`title`・`body`・`lines`・`tone`・`stamp`)、`group`(`title`・`tone`・`dashed`・`valign`・`children`、中を名前の領域で置くなら `areas`・`cols`・`gap`・`rowGap`)、`caption`(`text`・`bold`・`tone`)。ほかの種類の項目を書くと `parts[0].nodes[1].text` のように場所つきで断る。
 - `areas` は `areas()` のテンプレートを 1 行 1 文字列で書いたもの。最上位の node の `id` が領域の名前になる(ASCII の英字で始まる英数字・`_`・`-`)。省略すると、書いた順に 1 行に並べる(13 個以上なら `areas` が要る。文書の幅では、短い箱でも 1 行に並ぶのは 8 個ほどで、領域が 96px より細くなると「`areas` で行を分ける」と知らせる)。`areas` のある group の children も `id` が要る。`areas` のない group は children を縦に積む。group の中の group は 1 段まで(board → group → group → box)。
 - `links` は同じ board の box か group だけをつなぐ(caption とほかの部品の id は誤り)。`fromSide` / `toSide` を省くと、テンプレートの位置から辺を決める: 両端を含むいちばん内側の容れ物で、左右に並ぶなら右 → 左、上下に並ぶなら下 → 上、縦に積む group では先に書いた方が上。斜めに並ぶときと、group とその中の箱をつなぐときは、辺を書く(書かないと `links[i].fromSide` で知らせる)。`via`(`from` / `to` / `both`)は `connect({via})` と同じく、端を group の枠で止める。枠で止まる端に書いた辺が相手を向いていなければ、配置の前に `links[i].fromSide` で知らせる。同じ link を 2 度書くと誤り。配置で出る `connect(a:… -> b:…)` の誤りは、その link(`parts[0].links[i]`)の場所で返る。
+- 矢印の両端が同じ側なら、group とその中の箱を結ぶ場合を除き、配置に合う `loop-*` を使うか、両端を別の側にする。
 - 矢印を箱の外へ回すには、下端の行が同じ箱に `route: "loop-under"`、左端か右端の列が同じ箱に `route: "loop-side"` を使う。両端は board の直下か同じ group の直下に置き、回り込む方向の範囲が離れていること(`loop-under` は列、`loop-side` は行)。前者は両端が `bottom`、後者は同じ `left` / `right`(既定は `right`)。片方の辺だけ書けば両端に使う。端は相手の方へずれ、入れ子の矢印は自動で外側の段へ回る。`via` は併用できない。
   PPTX では、回り込む矢印の端をずらした位置に保つため、箱への接続を外す。箱を動かすときは矢印も個別に動かす。
 - 右端や左端で回り込む余地が足りなければ、`areas` のその側に空の列(`.`)を足す。隣の列に当たるときは `gap`、次の行に当たるときは `rowGap` を広げる。同じ board の矢印が長く重なるときや、線が回り込む矢印のラベルを通るときは、該当の `links[i].route` / `links[i].label` に誤りが出る。
@@ -197,7 +198,7 @@ if (verdict.ok && !xml.length) document.body.innerHTML = svg;
 
 ### 使う帯だけをバンドルする
 
-`svg-diagram/core` の `renderBands` は、配列に渡した帯を縦に並べて SVG に描きます。帯ごとの入口は現在 `svg-diagram/bands/box`、`bands/gantt`、`bands/row`、`bands/grid`、`bands/connect`、`bands/caption`、`bands/spacer`、`bands/group`、`bands/group-row`、`bands/areas`、`bands/banner`、`bands/raw`、`bands/curve`、`bands/pyramid`、`bands/chevron`、`bands/funnel`、`bands/cycle`、`bands/venn`、`bands/concentric`、`bands/emblem`、`bands/value-chain`、`bands/people`、`bands/dots`、`bands/timeline`、`bands/status`、`bands/wordart`、`bands/legend`、`bands/quadrant`、`bands/plane`、`bands/bars`、`bands/sequence`、`bands/table`、`bands/wireframe`、`bands/screens`、`bands/fta`、`bands/bowtie`、`bands/cloud`、`bands/classes`、`bands/bpmn`、`bands/states`、`bands/tree`、`bands/cause`、`bands/swimlane`、`bands/radar`、`bands/waterfall`、`bands/sankey`、`bands/heatmap`、`bands/stacked`（`stackedBars` と `mekko`）、`bands/treemap`、`bands/tornado`、`bands/forest`、`bands/butterfly`、`bands/bubble`、`bands/harvey`、`bands/catplot`、`bands/distplot`、`bands/multiplot`、`bands/regplot`、`bands/clustermap`、`bands/combo`、`bands/compare`、`bands/pert`、`bands/causal`、`bands/dependency`、`bands/image`、`bands/comic`、`bands/chat` にあります。使う帯だけを import すると、esbuild や Vite は使わない帯の実装をバンドルから除外できます。
+`svg-diagram/core` の `renderBands` は、配列に渡した帯を縦に並べて SVG に描きます。帯ごとの入口は現在 `svg-diagram/bands/box`、`bands/gantt`、`bands/row`、`bands/grid`、`bands/connect`、`bands/caption`、`bands/spacer`、`bands/group`、`bands/group-row`、`bands/areas`、`bands/banner`、`bands/raw`、`bands/curve`、`bands/pyramid`、`bands/chevron`、`bands/funnel`、`bands/cycle`、`bands/venn`、`bands/concentric`、`bands/emblem`、`bands/value-chain`、`bands/people`、`bands/dots`、`bands/timeline`、`bands/status`、`bands/wordart`、`bands/legend`、`bands/quadrant`、`bands/plane`、`bands/bars`、`bands/sequence`、`bands/table`、`bands/wireframe`、`bands/screens`、`bands/fta`、`bands/bowtie`、`bands/cloud`、`bands/classes`、`bands/bpmn`、`bands/states`、`bands/tree`、`bands/cause`、`bands/swimlane`、`bands/radar`、`bands/waterfall`、`bands/sankey`、`bands/heatmap`、`bands/stacked`（`stackedBars` と `mekko`）、`bands/treemap`、`bands/tornado`、`bands/forest`、`bands/butterfly`、`bands/bubble`、`bands/harvey`、`bands/catplot`、`bands/distplot`、`bands/multiplot`、`bands/regplot`、`bands/clustermap`、`bands/combo`、`bands/compare`、`bands/pert`、`bands/causal`、`bands/dependency`、`bands/image`、`bands/comic`、`bands/chat`、`bands/route-strip` にあります。使う帯だけを import すると、esbuild や Vite は使わない帯の実装をバンドルから除外できます。
 
 本文の表示幅、縦長の図、文節折り返し、表示できない可能性がある絵記号、文字量や箱の数を選択描画で検査するには、`svg-diagram/verify/document` の `documentFindings` と `documentAcceptHint` を `renderBands(bands, {measure, maxWidth, diagramFindings: documentFindings, diagramAcceptHint: documentAcceptHint})` に渡します。デッキ用の `prepareSpecLayout` では自動で検査し、プロジェクトの `terms` に基づく用語の検査も行います。
 
@@ -409,6 +410,7 @@ export default function define() {
 | 組織や分類の階層 | [`tree`](#組織図階層図tree) |
 | 日付の軸に置く出来事や期限 | [`timeline`](#時間軸と期限timeline) |
 | 日程に沿った作業の期間と依存関係 | [`gantt`](#ガントチャートgantt) |
+| 1 日の道のり(滞在と移動の長さを時間に比例させる) | [`routeStrip`](#道のり図routestrip) |
 | 2 つの軸で分けた分類 | [`quadrant`](#象限図分類マトリクスquadrant) |
 | 項目ごとの数値を棒の長さで比較 | [`bars`](#大きな数値と棒グラフ) |
 | 列と行にそろえた文字や数値 | [`table`](#部品) |
@@ -442,6 +444,7 @@ export default function define() {
 | causeTree(nodes, links, {dir, maxNodeW, id}) | TOC（制約理論）の因果の図: 現状ツリー・未来現実ツリー・前提条件ツリー・移行ツリー。実体 `{id, label, role?}` と `{from, to}`（`from` を配列にすると AND）を書くだけで、下が原因・上が結果に自動配置する。詳細は下の「TOC の思考プロセス」 `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
 | cloud({a, b, c, d, d2}, {assumptions, conflictLabel, id}) | TOC のクラウド（対立解消図）。共通目的 A・必要条件 B/C・対立する要望 D/D' の 5 つの箱と、前提の番号付き一覧。詳細は下の「TOC の思考プロセス」 |
 | gantt(rows, {from, to, today, actual, id}) | ガントチャート。行は、タスク `{label, start, end｜days, id?, progress?, after?, tone?, milestone?, actual?}` と、見出し `{section}`。日付は `'YYYY-MM-DD'`（`end` はその日を含む。`'2026-10'` のような略記は止まる）。軸・目盛り・今日の線・依存の矢印・進捗は自動。詳細は下の「ガントチャート（`gantt`）」 |
+| routeStrip(strips, {height, legend, lang, id}) | 道のり図。1 日の道のりを、時間に比例した長さの縦の線で描く。滞在(`until` のある場所)は太い帯、移動は点線、移動の時間は前後の時刻から計算する。1〜3 本を同じ縮尺で、横に並べるか縦に積む。詳細は下の「道のり図（`routeStrip`）」 |
 | classDiagram(classes, relations, {dir, id}) | UML クラス図。クラス `{id, name?, stereotype?, abstract?, attrs?, methods?, tone?}` と関係 `{from, to, kind?, label?, fromMult?, toMult?}`。親が上になる層に自動配置し、矢印の端の記号は `kind` で決まる。詳細は下の「クラス図（`classDiagram`）」 `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
 | bpmn(lanes, nodes, flows, {id, fit, dir}) | （非推奨の別名。v1.0 で削除）`swimlane` の `cols: 'auto'` と同じ業務フローを描く。レーン（担当）に、タスク・開始/終了イベント・ゲートウェイ（排他 `xor`・並行 `and`・包括 `or`）を置き、矢印で結ぶ。列は流れから、行はレーンから決まる。破線は、レーンをまたぐメッセージ。新しく書く図は `swimlane` に書く。詳細は下の「業務フロー」 `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
 | faultTree(top, {id, maxNodeW, cutSets, quant, quantPeriod}) | 故障の木（FTA）。頂上事象から、ゲート（`and` / `or` / `vote`（`k`）/ `inhibit`（`condition`））で原因をたどり、基本事象（円）・未展開（ひし形）・家（`state`）で終わる。`inhibit` の `condition` は楕円（条件事象）。事象の文は矩形、記号はその下。同じ基本事象は `{ref: id}` で描き直す（線は飛ばさない）。線に矢じりは無い（下へ読む）。幅が足りないとき `maxNodeW` を省略すると縮めて警告、`'auto'` なら注、数値なら縮めず止まる。`ref` は葉の事象だけ。`cutSets: true` は単独で頂上を起こす事象（大きさ 1 の最小カットセット）に太枠とバッジ（基本事象は「単一故障点」、未展開は「未展開・単独で頂上へ」）。カットセットが多すぎる木（途中 5000 超）は止まる。`quant: true` は各葉の `p`（0〜1、ある期間の確率。家形以外の葉はすべて必須。ゲートのある事象と家形には書けない）から頂上の確率を求め、注に書く（`quantPeriod: '1 年間'` で期間も）。独立を仮定し、`ref` で共有した事象は場合分けで厳密に、共有が 12 個を超えると min-cut upper bound の上限（概算）。頻度（/年）は扱わない。`diagram({legend: 'auto'})` は使った事象と**ゲートの記号**の凡例を足す（`legend([{ftaEvent: 'basic', label}, {ftaGate: 'and', label}])` も可）。例は `examples/fta.ts` |
@@ -651,10 +654,20 @@ stateDiagram(
 
 - 座標は書かない。状態を、遷移の向きに沿って層に分け（循環は、戻る遷移として逆向きに扱う）、交差が減るように並べる。`dir: 'right'`（既定）は左から右、`'down'` は上から下。
 - `initial` は、黒い点と、そこから入る矢印。`final: true` の状態は二重の枠。`tone` は箱と同じ（`danger` のほか、主役の `'solid'` と異常の `'solid-danger'` は、塗りつぶして白い文字になる）。戻る遷移は同じ層の間で別の帯を通り、絡まない。
-- 幅を超えるとき、`dir` を省略するか `dir: 'auto'` にすると、状態を狭め、`right` ⇄ `down` を替えて収める（書いた `dir` / `maxNodeW` は変えない。「幅に収まらない自動配置の図」）。層を 2 つ以上飛ぶ戻りの遷移は、`returns: 'outer'`（既定 `'inline'`）で状態の外側のレーンに回せる（`dir: 'down'` で自己ループがあると、レーンと重なることがある）。
+- 幅を超えるとき、`dir` を省略するか `dir: 'auto'` にすると、状態を狭め、`right` ⇄ `down` を替えて収める（書いた `dir` / `maxNodeW` は変えない。「幅に収まらない自動配置の図」）。層を 2 つ以上飛ぶ戻りの遷移は、`returns: 'outer'`（既定 `'inline'`）で状態の外側のレーンに回せる（`dir: 'down'` で自己ループがあると、レーンと重なることがある。`route` を書いた帯では重ならない）。1 本ずつ回すのは遷移の `route: 'outer'`（下）。
 - 遷移は、直角に折れる矢印で、層を飛ばすものは間の状態を避けて迂回する。同じ 2 状態の間の行き来や、同じ側に出入りする矢印は、位置をずらして重ならないようにする（1 つから出る矢印は遠い行き先ほど先に、1 つへ入る矢印は近い尾ほど先に曲がり、互いに交差しない）。自己ループは、`dir: 'right'` では状態の上、`'down'` では右に出る。
 - ラベルは、矢印の直線部分の脇に置く。矢印の先や、状態・ほかのラベルに重なるときは、矢印に沿って場所を探し、それでも入らなければ矢印の脇に動かす。それも無理なら `check` / `build` が、どのラベルが何に重なるかを書いて止まる。矢印が無関係の状態を貫くときも止まる。ラベルが長いと層の間隔が広がるので、図の幅を超えたら、幅と直し方（`dir: 'down'`、`maxNodeW`、ラベルを短く）を書いて止まる。
 - 矢じりはマーカーではなく図形で描く（resvg は、左向きの終端マーカーを回さないため）。状態の `id` は `connect()` の端点で、`t.anchors.<id>` でも取れる。例は `examples/state-diagram.ts`。
+- **1 本ずつ外側を回す（`route: 'outer'`。ADR 0123）**: 遷移に `route: 'outer'` と書くと、その矢印は状態の外側のレーンを回る。飛ばす層の数と向きは問わない（1 層の戻り、隣の層への前向きでもよい）。回る側は矢印の向きで決まり、**前向き（頭が後ろの層）は上（`dir: 'down'` で左）、戻り（頭が前の層。循環は、`initial` から、なければ書いた順の深さ優先で切った向きで決まる）は下（右）**。前向きと戻りが反対側に分かれるので、近道と戻りのレーンは交わらない。矢印は状態のレーンを向いた辺から出て、レーンを進み、頭のレーンを向いた辺へ入る（折れ 2）。その辺とレーンの間に別の状態か矢印があると、その端は横の辺から出て、隣の層の間で曲がる。同じ側のレーンは、層をまたぐ数の少ないものほど内側（同じなら書いた順）で、ラベルはレーンの直線の中央の外側に置く（段の間隔はラベルの厚みの分だけ広がる）。範囲が互い違いの 2 本を同じ側に回すと 1 回交わる。横の辺から出る端は、隣の層の間で曲がるので、そこを通るほかの矢印（同じ状態からレーンの側へ向かう中の矢印など）と交わることがある。外側の矢印がひし形の角に付くときは、外側の矢印が角を取り、そのひし形の答えの矢印は角に寄せない（辺から出る）。`route` を 1 本でも書いた帯では、`returns: 'outer'` で外に出る戻りも下（右）に固定し、同じ形で引く。`'inline'` は `returns: 'outer'` の帯でその戻りだけ中に残す。自己ループには書けない（いつも外側に出る）。隣の層どうしの矢印で、両端ともレーンを向いた辺から出せない（別の状態か矢印がある、その側にラベルのある自己ループがある、円・ひし形の辺が埋まっている）ときは、`route` を外すか `dir` を替えるよう言って止まる。書かない図は変わらない。
+  ```ts
+  stateDiagram([{id: 'a', label: '予約受付'}, {id: 'b', label: '取り置き'}, {id: 'c', label: '貸出中'}], [
+    {from: 'a', to: 'b', label: '在庫あり'}, {from: 'b', to: 'c', label: '来館'},
+    {from: 'a', to: 'c', label: '窓口で即貸出', route: 'outer'},   // 上を回る
+    {from: 'c', to: 'b', label: '延長申請', route: 'outer'},       // 下を回る（内側）
+    {from: 'c', to: 'a', label: '返却後に再予約', route: 'outer'}, // 下を回る（外側）
+  ])  // 3 状態が横一列、交差 0・折れ 6（route なしでは交差 2・同じ線上の重なり 1・折れ 12）
+  ```
+- **交差を減らすヒント（`states-outer-hint`、warn）**: 状態遷移図の矢印が交差するか、同じ線上（4px 未満で 4px を超えて並ぶ）に重なるとき、そこに関わる矢印のうち `route` を書いておらず、層を飛ぶ前向きか戻りの矢印を `route: 'outer'` にして、同じ向き・同じ状態の幅で 1 回だけ試しに配置し直す。交差 + 重なりが厳密に減り、`check` の問題が増えないときだけ、名前と試した結果を言う（例: `a → c・c → b・c → a に route: 'outer' を書くと、交差 0 箇所・重なり 0 組になる`）。描く図は変わらない。`flowchart`・`decisionLadder`・`arrowDiagram` には出ない。`accept: {'states-outer-hint': '理由'}` で許容できる。今 `check --strict` を通っているもつれた状態遷移図が、これで新たに止まることがある。
 
 ### 判断のある流れ図（`flowchart`）
 
@@ -981,6 +994,27 @@ gantt([
 - 行のラベルは図の幅の 4 割までの 1 行（超えると、短くするよう書いて止まる）。`id` を付けたタスクは `connect()` の端点で、`g.anchors.<id>` でも取れる。例は `examples/gantt.ts`。
 - **予定と実績**: `gantt(rows, {actual: true, today})` で、どのタスクも上の段に予定（薄い塗り）、下の段に実績（塗りつぶし）を描き、図の下に凡例を置く。実績はタスクごとに `actual: {start, end｜days}`。終わりを書かない実績は進行中で、今日の線まで伸び、端が薄くなる。マイルストーンの実績は `{start}` だけ。実績の日付は今日より後にできず（`today` があるとき）、`actual: true` のガントでは `progress` は使えない（どちらも止まる）。依存の矢印は予定のバーどうしを結ぶ。例は `examples/gantt-actual.ts`（ADR 0090）。
 
+### 道のり図（`routeStrip`）
+
+```ts
+routeStrip([
+  {title: '行き', sub: '海沿いの道', leg: '車', stops: [
+    {at: '9:10', label: '駅前'},
+    {at: '11:25', until: '12:05', label: '展望台', note: '散歩'},
+    {at: '12:35', until: '15:50', label: '植物園', note: '昼食'},
+    {at: '17:15', label: '宿'},
+  ]},
+  {title: '帰り', leg: '車', stops: [{at: '9:20', label: '宿'}, {at: '10:05', until: '11:45', label: '湖畔の公園', note: 'ボート'}, {at: '13:10', label: '駅前'}]},
+])
+```
+
+- 縦の線の長さが時間に比例する(ADR 0125)。`until` のある場所は滞在で、角の丸い太い帯(`tone`: `accent` 既定 / `muted` / `danger`)。`until` の無い場所は通過の点で、最初と最後は輪。移動は点線で、その右に「車 2時間15分」のように手段(`leg`、本の既定を場所ごとに上書きできる)と、前後の時刻から計算した所要時間を書く。滞在の一言は「40分：散歩」。
+- 時刻は `'H:MM'`(0:00〜47:59)。24 時を超える値は翌日(`'25:10'` は翌 1 時 10 分)。時刻の逆転・形の誤り・`until` が `at` より早い・最後の場所の `leg`・通過の点の `tone` は、`strips[0].stops[2].at` のような場所つきで止まる。0 分の移動は誤りにしない。
+- 2 本・3 本は同じ縮尺。1 本あたり 300px の幅が取れれば横に並べ(既定の幅 940 で 2 本)、取れなければ縦に積む(幅 440、または 3 本)。横に並べるときは出発を上端にそろえる。比例の部分の長さは、所要時間が最も長い本で、横に並べると 480px、積むと 360px(`height` で 120〜2000 に変える)。canvas の図では、残りの高さに収まるように縮める(1/4 まで)。
+- 短すぎて文字が入らない区間は、太い帯と点線を時間に比例したまま描き、その下に時間を表さない細い線(余白)を足す。図の下の注記(`legend: false` で消す)が、細い線の意味を言う。余白が線の 40% を超えると `route-strip-distorted`、名前の欄が 180px(canvas では geometryScale 倍)より狭いと `route-strip-narrow`、細い線があるのに注記を消すと `route-strip-unexplained`(どれも警告)。
+- `lang: 'en'` で、所要時間(「2 h 15 min」)・注記・`desc` の文が英語になる。PowerPoint では編集できる図形(帯・輪・点と、それにつながる線)になる。
+- 使い分け: 時間を表さない順序だけなら `steps`、何本もの作業の期間なら `gantt`、軸と行が要るなら `timeline`。例は `examples/route-strip.ts`(幅 940、横に並ぶ)と `examples/route-strip-narrow.ts`(幅 440、積む)。
+
 ### クラス図（`classDiagram`）
 
 ```ts
@@ -1073,7 +1107,7 @@ swimlane(
 - **戻りの矢印が他の線を横切る箇所の見せ方（`hop: true`。`causeTree` / `relationDiagram` / `pdpc`。ADR 0028）**: 並びの探索で直らない交差（外周のレーンを走る戻りが図を横切る箇所など）は、`hop: true` を書くと、戻りの線が**層の流れに逆らう側へ小さな弧を描いて、他の線を飛び越す**（判定はレイアウトで一度だけ。経路の点は変えない）。付けない箇所: 戻り自身や相手の折れ・矢じり・`blocks` のバーの近く、別の交点が近い箇所、AND の弧の近く、帯や箱の外へ弧が出る箇所、弧の隣に平行な線がある箇所、破線・点線の戻り。`blocks` は対象外。`hop: 'all'` にすると、戻りでない矢印の「層を横切る区間」も、流れに沿って走る線を飛び越す（折れ・矢じり・AND の弧・別の交点が近い交差には弧が付かない。例は `examples/toc-hop-all.ts`）。既定は off（書かない図の SVG は変わらない）。例は `examples/toc-hop.ts`。
 - `straighten: false`（`causeTree` / `relationDiagram` / `pdpc` / `stateDiagram` / `arrowDiagram` / `classDiagram` / `pert` / `dependencyNetwork` / `causalLoop`）は、従来の座標のままにする（過去の SVG を動かしたくないとき。既定は `true`。ほかの値は throw）。`returns` とは独立（`straighten: false` でも戻り辺の外周は変わる）。
 - **高さの重なる箱への矢印は 1 本の直線にする**: 隣り合う層の 2 つの箱が高さ（`dir: 'right'` なら縦、`'down'` なら横）で重なるとき、端点を同じ高さにそろえて折れずに引く。条件は、箱の辺から 6px 内側、同じ辺のほかの矢印と間隔を保つ、（交差, 折れ）が増えない、ほかの矢印の線と 1 本に見えない。円（`shape: 'circle'`）・六角形（`obstacle` / `risk`）の端と AND の矢印は動かさない。満たせないときは従来どおり肘。
-- 層を 2 つ以上飛ぶ戻りの矢印は `returns: 'outer'` で外周の専用レーンに回せる（`causeTree` / `relationDiagram` / `pdpc` / `stateDiagram`。既定は部品ごとに違う。上の「TOC の思考プロセス」）。層を 1 つだけ戻る矢印は、今までどおり同じ層の間で別の帯を通る。
+- 層を 2 つ以上飛ぶ戻りの矢印は `returns: 'outer'` で外周の専用レーンに回せる（`causeTree` / `relationDiagram` / `pdpc` / `stateDiagram`。既定は部品ごとに違う。上の「TOC の思考プロセス」）。層を 1 つだけ戻る矢印は、今までどおり同じ層の間で別の帯を通る。`stateDiagram` は遷移ごとに `route: 'outer'` も書ける（向きと層の数によらず外側を回る。前向きは上、戻りは下。上の「状態遷移図」）。矢印がもつれた状態遷移図には、`route` を書く遷移を `states-outer-hint`（warn）が勧める。
 - `check` の `edge-bends`（info）が、折れの多い図を知らせる。条件は、1 本の矢印が 5 回以上折れる、または帯ごとの「折れの合計 ÷ 矢印の数」が 3 を超える（閾値は原則から固定で、図に合わせて動かさない）。数える対象は上の層状の帯と `bpmn`（`causalLoop` の `layout: 'ring'` は曲線なので数えない）。`connect()` の線・自己ループ・曲線は数えない。`check --verbose` で出て、`diagram({layoutCheck: 'strict'})` の図だけ warn になる。`accept: {'edge-bends': '理由'}` で許容できる。直し方は、層を飛ぶ矢印・戻る矢印を減らす（節の分け方・辺の向きを見直す）。SVG は変わらない。
 - `check` の `edge-parallel`（info、ADR 0070 D2）は、`causeTree` の図で、別の矢印どうしの同じ向きの線がレーンの間隔（14px、`density: 'compact'` で 11px。canvas の図は文字の倍率を掛けた値で、`minText: 18` なら 18px）より近くで 4px を超えて並ぶ所の長さの合計が、レーンの間隔の 2 倍を超えると出る。端を共有する矢印どうしも数える。`pdpc`・`relationDiagram`・`whyWhyTree` と、`states`・`classes` などほかの図は対象外。`diagram({layoutCheck: 'strict'})` で warn、`accept: {'edge-parallel': '理由'}` で許容できる。SVG は変わらない。
 
@@ -1830,7 +1864,7 @@ math(String.raw`\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}`, {role: 'stat
 「見た目は変わらない。再生成してよい」か「見た目が変わる。再生成して、目で確かめる」かが分かる。`<metadata>` に残した `today`（`gantt` の `today: 'auto'`）と `noSourceLine`（`build --no-source-line`）も読んで、同じ条件で作り直す。`pnpm golden` は、`examples/out/` の SVG が、今のコードの再生成と一致するかを調べる。
 
 ## 日本語の折り返し（`diagram({wrap})`）
-ラベルは文節に近い単位で折り返す（既定 `wrap: 'phrase'`）。**カタカナの連続**と**漢字の連続**は 1 語として扱い、「アプリ」が「ア / プ / リ」に割れない。英数字の連続は以前から割らない。禁則（行頭に句読点・小書きかな、行末に開き括弧を置かない）はそのまま。語が 1 行より長いときだけ、その語を 1 文字ずつ折る。従来どおり 1 文字ごとに折るなら `diagram({wrap: 'char'})`。外部の分かち書きライブラリは使わず、文字種で決める簡易な方式（ひらがなの中の助詞では切らない）。`'phrase'` と `'char'` は辞書を持たず、`'bunsetsu'` も形態素解析（`Intl.Segmenter`）は使わない（ICU の版で切れ目が変わり、出力が環境で変わるため）。
+ラベルは文節に近い単位で折り返す（既定 `wrap: 'phrase'`）。**カタカナの連続**と**漢字の連続**は 1 語として扱い、「アプリ」が「ア / プ / リ」に割れない。英数字の連続は以前から割らない。折り返したあと、行末が「・」で次の行が英数字の語で始まるときは、「・」の前の語（と開き括弧）を次の行へ移す（「JDK・ / Python」が「JDK・Python」になる）。次の行に入りきるときだけ移すので、行がはみ出すことも、行が増えることもない。書いた改行はまたがない。禁則（行頭に句読点・小書きかな、行末に開き括弧を置かない）はそのまま。語が 1 行より長いときだけ、その語を 1 文字ずつ折る。従来どおり 1 文字ごとに折るなら `diagram({wrap: 'char'})`。外部の分かち書きライブラリは使わず、文字種で決める簡易な方式（ひらがなの中の助詞では切らない）。`'phrase'` と `'char'` は辞書を持たず、`'bunsetsu'` も形態素解析（`Intl.Segmenter`）は使わない（ICU の版で切れ目が変わり、出力が環境で変わるため）。
 
 日本語の長い文を**文節で**折るなら `diagram({wrap: 'bunsetsu'})`。ひらがなは直前の文字（漢字・カタカナ・英数字・ひらがな）に付き、折るのは「ひらがなの直後で、次がひらがな以外（漢字・カタカナ・英数字・記号）」のときと、`、` `。` の後だけ（「評価されるため / 仕掛りが」）。禁則・1 文字だけの最終行の直し・単位が 1 行より長いときの文字ごとの折り返しは `'phrase'` と同じ。`tree` / `mindmap` / `causeTree` / `stateDiagram` などの箱は、最も長い単位に合わせて広がる（`maxNodeW` の 1.5 倍まで。`maxNodeW` は語を割らない範囲での目安になる）。`wrap` は図全体の指定で、帯ごとには変えられない。既定は `'phrase'` のまま。
 
@@ -2038,6 +2072,10 @@ MIT
 型検査は `pnpm typecheck`（`tsc -p .`）、`strict: true`。図・画面の型は `lib/types.ts` にまとまっている（`Band`、`WfNode`、`LaidOutDiagram` など）。図のソースを `.ts` で書くと `import {diagram, box} from 'svg-diagram'` にも型が付く（`tsconfig` の `paths` で `lib/dsl.ts` を指す）。
 
 `LaidOutDiagram.inventory.items` には、配置後の内容の目録が入る。箱とキャプションの文字は余白をつけた行ごとの矩形で記録する。コネクタは折れ線・矢じり・ラベルの矩形を持ち、`row()` や `steps()` の箱を結ぶ矢印も目録に入る。タグの矩形は描画時の格子に合わせる。個別の目録に未対応の帯は、帯全体を表す `whole` として記録する。段階表示で隠れる内容も含む（ADR 0078 D3）。
+
+**枠の中の字の検査（ADR 0120 D3・D5・D7）**: 枠に収まるべき字を宣言する部品は、目録に `framed-text` の項目を足す（`{kind: 'framed-text', owner, size, lines, frame, ruled}`。`lines` は描く行ごとの基線の位置・寄せ・太さごとの文字、`frame` は枠の線のインクの内側の辺、`ruled` は線のある辺）。`check` と `build` は、この行を描く文字列のまま、描く太さで測り直し、線のある辺について判定する。字が線のインクに重なる・越えると problem（`[text-crosses-rule]`、不合格）。左右の線に 2px 未満まで近いと警告 `text-near-rule`。上下は越えたときだけ（密な表の上下の余白は 4px なので、近さは出さない）。上下の字の範囲は build の lint と同じ、基線から字の大きさの 0.88 倍上・0.25 倍下。表は今までの `whole` を残したまま、セルごとに `framed-text` を足す（`InventoryItem` の種類が 1 つ増えた）。
+- 検査が効く部品: `box`・`banner`・`grid` / `row` / `group-row` / `areas` の中の箱（`steps()` を含む）・`table` のセル（`test/framed-text.test.ts` の D7 の一覧）。枠の無い箱（`frame: false`）、表の題の帯は対象外。
+- この検査がまだ効かない部品: 上に無いすべての部品（sequence・swimlane・flowchart・表の形のグラフ・canvas の枠など。ADR 0120 の U3 以降で足す）。長い語を折らない折り返し（`breakLong: false`）を使う部品: グラフの文字（`lib/charts-base.ts`）・コマ漫画の予約（`lib/comic/reserve.ts`）。
 
 ### 外部プラグインの型（ADR 0080）
 
