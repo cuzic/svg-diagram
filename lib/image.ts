@@ -144,8 +144,8 @@ export function linkBoxes(a: Box, b: Box): Seg {
 
 type Placing = {box: Box; line: Seg; clash?: string; cost: number};
 const ZOOMED = 'a zoomed region';
-/** An outline a line to `own` may pass: one round a note's mark; for a zoom, any that meets the region it enlarges (its line ends on that region's edge). */
-const ownsLine = (m: Box, own: Box & {what?: string}): boolean => own.what === ZOOMED ? area(m, own) > 0 : holds(m, own);
+/** An outline a line to `own` may pass: one round a note's mark; for a zoom, one round or inside the region it enlarges (its line ends on that region's edge). */
+const ownsLine = (m: Box, own: Box & {what?: string}): boolean => holds(m, own) || (own.what === ZOOMED && holds(own, m));
 type Obstacle = Box & {what: string; soft?: boolean; /** a mark's own label: the mark's line may pass it */ of?: Box};
 /**
  * Where a note / zoom of size bw x bh goes over the picture `pic`, next to its target `r`: the nearest place (sides in `order`, gaps from 16px)
@@ -392,13 +392,15 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
     const crosses = (l: Seg, r: Box) => rects.some(m => m !== r && !ownsLine(m, rects.includes(r) ? r : {...r, what: ZOOMED}) && segHits(l, m, 8)); // 8: clear of the outline's stroke, not just of the check's 4
     const aim = (r: Box): number => {
       const mid = r.y + r.h / 2, cx = band.notes === 'left' ? colX + col : colX, ex = band.notes === 'left' ? r.x : r.x + r.w;
-      for (let d = 0; d <= r.h / 2 - 6; d += 4) for (const at of [mid - d, mid + d]) if (!crosses([cx, at, ex, at], r)) return at; // 6px off the corners
+      const tries = [];
+      for (let d = 0; d <= r.h / 2 - 6; d += 4) tries.push(mid - d, mid + d);
+      for (const at of [...tries, r.y + 6, r.y + r.h - 6]) if (!crosses([cx, at, ex, at], r)) return at; // 6px off the corners
       return mid;
     };
-    // the order stays that of the targets' middles; only the height each item aims at moves
-    const order = column.map((c, k) => ({c, k, a: aim(c.target), want: c.target.y + c.target.h / 2 - c.h / 2})).sort((a, b) => a.want - b.want || a.k - b.k);
+    // in the order of the heights they aim at, so the lines do not cross one another
+    const order = column.map((c, k) => { const a = aim(c.target); return {c, k, a, want: a - c.h / 2}; }).sort((a, b) => a.want - b.want || a.k - b.k);
     let next = y;
-    const tops = order.map(o => { const t = Math.max(Math.round(o.a - o.c.h / 2), next); next = t + o.c.h + GAP; return t; });
+    const tops = order.map(o => { const t = Math.max(Math.round(o.want), next); next = t + o.c.h + GAP; return t; });
     // pull the stack back up when it runs past the picture's foot and there is room above
     let over = next - GAP - (y + h);
     for (let j = tops.length - 1; j >= 0 && over > 0; j--) {
@@ -410,14 +412,8 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
     order.forEach((o, j) => {
       const t = must(tops[j]), bx = band.notes === 'left' ? colX + col - o.c.w : colX, box = {x: bx, y: t, w: o.c.w, h: o.c.h}, r = o.c.target;
       // a level line where the item and its target share a height, else from the item's side to the nearest point of the target's side
-      const lineAt = (ly: number, ty: number): Seg => band.notes === 'left' ? [bx + o.c.w, ly, r.x, ty] : [bx, ly, r.x + r.w, ty];
-      const ly0 = clamp(o.a, t + 6, t + o.c.h - 6);
-      let line = lineAt(ly0, clamp(ly0, r.y, r.y + r.h));
-      // the item sits off its aim (the stack pushed it): move the target's end along its side, the item's end following as far as it reaches
-      if (crosses(line, r)) for (let d = 4; d <= r.h; d += 4) {
-        const next = [o.a - d, o.a + d].filter(ty => ty >= r.y + 6 && ty <= r.y + r.h - 6).map(ty => lineAt(clamp(ty, t + 6, t + o.c.h - 6), ty)).find(l => !crosses(l, r));
-        if (next) { line = next; break; }
-      }
+      const ly = clamp(o.a, t + 6, t + o.c.h - 6), ty = clamp(ly, r.y, r.y + r.h);
+      const line: Seg = band.notes === 'left' ? [bx + o.c.w, ly, r.x, ty] : [bx, ly, r.x + r.w, ty];
       o.c.put(box, line);
       bottom = Math.max(bottom, t + o.c.h);
     });

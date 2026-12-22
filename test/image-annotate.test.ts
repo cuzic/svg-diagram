@@ -247,8 +247,15 @@ test('a badge placed by hand on the picture\'s text: the warning names the free 
   const mark = {rect: [0.5, 0.4, 0.1, 0.2] as const, label: '1'};
   const warn = async (badge: 'outside-left' | 'auto') => (await checkDiagram(diagram({theme: 'blue', title: 't'}).add(image(page, {alt: 'x', width: 320, marks: [{...mark, badge}]})))).verdict.findings.filter(f => f.rule === 'image-note-covers-content').map(f => f.message);
   const [msg] = await warn('outside-left');
-  assert.match(msg!, /outside-top is free: badge: 'auto' on that mark puts it there/);
+  assert.match(msg!, /outside-top is free: badge: 'auto' on that mark alone puts it there/);
   assert.deepEqual(await warn('auto'), [], 'and auto does put it where it hides nothing');
+  // another mark's plate (placed by hand) already sits there, before or after this one: that place is not offered
+  const above = {rect: [0.5, 0.05, 0.1, 0.1] as const, label: '2', badge: 'outside-bottom' as const};
+  for (const ms of [[{...mark, badge: 'outside-left' as const}, above], [above, {...mark, badge: 'outside-left' as const}]]) {
+    const r = await checkDiagram(diagram({theme: 'blue', title: 't'}).add(image(page, {alt: 'x', width: 320, marks: ms})));
+    const m = r.verdict.findings.find(f => f.rule === 'image-note-covers-content' && f.message.includes('"1"'))!.message;
+    assert.doesNotMatch(m, /outside-top is free/);
+  }
   // nowhere free: the old advice
   const busy = path.join(dir, 'busy2.png');
   fs.writeFileSync(busy, makePng(320, 160, (x, y) => ((y % 4 < 2) && x % 3 < 2 ? [0, 0, 0] : [255, 255, 255])));
@@ -281,4 +288,7 @@ test('a zoom of a region inside a mark: its line ends in that mark, which is not
       assert.deepEqual(inner.verdict.findings.filter(f => f.rule === 'image-note-covers').map(f => f.message), [], `${notes} ${pad}`);
     }
   }
+  // a mark that only overlaps the region, and that the line runs through, is still another outline
+  const {verdict} = await laid({alt: 'x', width: 600, notes: 'right', marks: [{rect: [0.3, 0.1, 0.4, 0.8]}], zooms: [{rect: [0.1, 0.4, 0.25, 0.1]}]});
+  assert.ok(verdict.findings.some(f => f.rule === 'image-note-covers'));
 });

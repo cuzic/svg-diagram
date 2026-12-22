@@ -3,7 +3,7 @@ import {largeImageWarning, plateStyle, segHits} from './image.ts';
 import {colorOf, luminance as lightLuminance, paintOf} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {ImageBand, LaidOutImage} from './types/image.ts';
-import type {Appearance, Theme} from './types/core.ts';
+import type {Appearance, Rect, Theme} from './types/core.ts';
 import {CONTRAST_THRESHOLD, dxdy, eachOverlap, outsideBox} from './verify-base.ts';
 
 const overlapOf = (a: {x: number; y: number; w: number; h: number}, b: {x: number; y: number; w: number; h: number}): {dx: number; dy: number} | null => {
@@ -61,15 +61,15 @@ export function imageLayoutFindings(band: LaidOutImage): Finding[] {
   else if (band.minScale !== undefined && band.scale < band.minScale - 0.005) out.push({...at(band), rule: 'image-text-small', severity: 'warn', message: `image: the picture is drawn at ${pct}% of its pixels (under minScale ${Math.round(band.minScale * 100)}%), so its text comes out smaller than on the screen. Crop it (crop), make it wider, or enlarge the part to read (zooms)`});
   for (const n of band.notes) if (n.clash) out.push({...at(band), rule: 'image-note-covers', severity: 'warn', message: `image: the note "${n.lines.join('').slice(0, 20)}" found no free place in the picture and covers ${n.clash} (give it a side or at, shorten it, or put the notes beside the picture: notes: 'right')`});
   for (const n of band.notes) if (n.covers !== undefined) out.push({...at(band), rule: 'image-note-covers-content', severity: 'warn', message: `image: the note "${n.lines.join('').slice(0, 20)}" covers the picture's own text or lines (${Math.round(n.covers * 100)}% of it; read from the pixels) — give it a side or at, keep it off with avoid, or put the notes beside the picture: notes: 'right'`});
-  for (const t of band.badgesCover ?? []) out.push({...at(band), rule: 'image-note-covers-content', severity: 'warn', message: `image: the label "${t.text}" covers the picture's own text or a button (read from the pixels) — ${t.free ? `${t.free} is free: badge: 'auto' on that mark puts it there` : "choose its place for that mark alone with marks[].badge ('outside-left', 'outside-top', ...), or widen the mark's rect"}`});
+  for (const t of band.badgesCover ?? []) out.push({...at(band), rule: 'image-note-covers-content', severity: 'warn', message: `image: the label "${t.text}" covers the picture's own text or a button (read from the pixels) — ${t.free ? `${t.free} is free: badge: 'auto' on that mark alone puts it there` : "choose its place for that mark alone with marks[].badge ('outside-left', 'outside-top', ...), or widen the mark's rect"}`});
   for (const w of band.clamped ?? []) out.push({...at(band), rule: 'image-mark-clamped', severity: 'warn', message: `image: ${w} reaches past the picture's edge and was cut to it (clamp: true)`});
   // a leader line through another outline reads as pointing at it
   for (const n of [...band.notes, ...band.zooms]) {
     if (n.clash) continue; // already said, with what it covers
-    // the line ends on a note's own mark (an outline round it is not another one) or on the region a zoom enlarges (nor is one that meets it)
-    const own = 'mark' in n ? band.marks[n.mark] : undefined;
+    // the line ends on a note's own mark or on the region a zoom enlarges: an outline round it (or, for a zoom, inside it) is not another one
+    const own = 'mark' in n ? band.marks[n.mark] : n.src, holds = (a: Rect, b: Rect) => a.x <= b.x && a.y <= b.y && a.x + a.w >= b.x + b.w && a.y + a.h >= b.y + b.h;
     for (const [k, m] of band.marks.entries()) {
-      if (own ? m === own || (m.x <= own.x && m.y <= own.y && m.x + m.w >= own.x + own.w && m.y + m.h >= own.y + own.h) : 'src' in n && overlapOf(m, n.src)) continue;
+      if (m === own || (own && (holds(m, own) || (!('mark' in n) && holds(own, m))))) continue;
       if (segHits(n.line, m, 4)) { out.push({...at(band), rule: 'image-note-covers', severity: 'warn', message: `image: the line of ${'lines' in n ? `the note "${n.lines.join('').slice(0, 20)}"` : 'a zoom'} crosses mark ${k + 1} — ${n.x >= band.x + band.w || n.x + n.w <= band.x ? `give that note a side or at (it then goes over the picture instead of the column)` : `give the note a side or at, or put the notes beside the picture: notes: 'right'`}`}); break; }
     }
   }
