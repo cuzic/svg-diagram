@@ -392,9 +392,9 @@ test('compare(): a spec with transpose draws the same SVG as the DSL, and its li
   const dsl = diagram({theme: 'blue', title: 't'}).add(compare(rows, opts, rows.map(() => opts.map(() => ['○', 'ok'] as const)), {transpose: true}));
   assert.equal(await svgOf(specToDiagram(spec)), await svgOf(dsl));
   const msgs = (part: object) => validateSpec({version: 1, title: 't', parts: [{type: 'compare', ...part}]}).map(i => `${i.path}: ${i.message}`);
-  assert.deepEqual(msgs({rows, cols: opts, cells}), ['parts[0].cols: has 8 options; at most 6 (set transpose when there are at most 6 criteria)']);
+  assert.deepEqual(msgs({rows, cols: opts, cells}), ['parts[0].cols: has 8 options; at most 6: set transpose (the options as rows), or split into two figures']);
   const r7 = ['1', '2', '3', '4', '5', '6', '7'];
-  assert.deepEqual(msgs({rows: r7, cols: ['X'], cells: r7.map(() => [{mark: '○', note: 'ok'}]), transpose: true}), ['parts[0].rows: has 7 criteria; transposed they are the columns, at most 6 (or drop transpose)']);
+  assert.deepEqual(msgs({rows: r7, cols: ['X'], cells: r7.map(() => [{mark: '○', note: 'ok'}]), transpose: true}), ['parts[0].rows: has 7 criteria; transposed they are the columns, at most 6: drop transpose, or split into two figures']);
   assert.deepEqual(msgs({rows: ['a'], cols: ['X'], cells: [[{mark: '○', note: 'ok'}]], transpose: true, highlight: ['X']}), ['parts[0].highlight: marks a column, so it cannot be used with transpose']);
 });
 
@@ -429,7 +429,8 @@ test('compare(): the messages point at what to change: transpose for too many op
   const msgs = (part: object) => validateSpec({version: 1, title: 't', parts: [{type: 'compare', ...part}]}).map(i => `${i.path}: ${i.message}`);
   assert.deepEqual(msgs({rows: ['a'], cols: ['X'], cells: [[{mark: '○', note: 'ok'}]], transpose: true, highlightLabel: 'おすすめ'}), ['parts[0].highlightLabel: needs highlight, which cannot be used with transpose (drop highlightLabel)']);
   const r7 = ['1', '2', '3', '4', '5', '6', '7'], c7 = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
-  assert.deepEqual(msgs({rows: r7, cols: c7, cells: r7.map(() => c7.map(() => ({mark: '-'}))), transpose: true}).filter(m => m.startsWith('parts[0].rows')), ['parts[0].rows: has 7 criteria; transposed they are the columns, at most 6'], 'no advice to drop transpose when the options would not fit either');
+  assert.deepEqual(msgs({rows: r7, cols: c7, cells: r7.map(() => c7.map(() => ({mark: '-'}))), transpose: true}).filter(m => m.startsWith('parts[0].rows')), ['parts[0].rows: has 7 criteria; transposed they are the columns, at most 6: split into two figures'], 'no advice to drop transpose when the options would not fit either');
+  assert.deepEqual(msgs({rows: r7, cols: c7, cells: r7.map(() => c7.map(() => ({mark: '-'})))}).filter(m => m.startsWith('parts[0].cols')), ['parts[0].cols: has 7 options; at most 6: split into two figures'], 'no advice to transpose when the criteria would not fit either');
   const crit = ['a', 'b', 'c', 'd', 'e', 'f'];
   await assert.rejects(chartOf(compare(crit, ['X'], crit.map(() => [['○', 'ok'] as const]), {transpose: true}), 300), /6 columns do not fit in \d+px \(raise width, or use fewer criteria, or drop transpose\)/);
   await assert.rejects(chartOf(compare(['r'], crit, [crit.map(() => ['○', 'ok'] as const)]), 300), /use fewer columns\)/);

@@ -472,7 +472,7 @@ U8 は、列が多すぎる比較表に「選択肢を行に、比較軸を列�
 3. **`highlight` とは併用できない**。推奨の印（D5）は列の枠と見出しの下の札で、行に描く作りがない。行の強調は配置と PowerPoint の表の両方に手が要るので作らず、併用はエラーにした。`highlightLabel` だけを書いたときも、`highlight` を足すよう案内せず `highlightLabel` を外すよう言う。
 4. **`corner` は入れ替えた後の左上**。入れ替えると選択肢の列の上に載るので、説明を「行が何か（比較軸）、`transpose` では選択肢が何か（案）」にした。
 5. **幅に収まらないときの案内**。`layoutRatingTable` は「N columns do not fit … use fewer columns」と言うが、入れ替えた表の列は比較軸なので、`fewer` で「fewer criteria, or drop transpose」に差し替える（`RatingTable.fewer`。harvey は今までどおり）。
-6. **予算は不変**（Q11）。上限の判定と spec の組み立てを向きの変数でまとめ、`./browser` は 1,140,221（上限 1,140,224）に収まった。上げた上限はない。
+6. **大きさ**（Q11）。上限の判定と spec の組み立てを向きの変数でまとめた。バンドルの大きさの上限は main でなくなった（ce7014ac）ので、測った値だけを書く: main（d61d14f6）を取り込んだあとの `./browser` は main より +487 バイト（1,223,368 → 1,223,855）。
 7. **golden は変わらない**。`transpose` を書かない表は前と同じ SVG になる（既存のテストと `examples/out/` はそのまま）。
 
 ## 実装との差（U9）

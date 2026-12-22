@@ -34,9 +34,9 @@ export function defineComparePart<Result>(builder: (rows: never, cols: never, ce
       });
       items(part, 'highlight').forEach((h, i) => { if (!cols.includes(h)) issues.push({path: `${at}.highlight[${i}]`, message: `${JSON.stringify(h)} is not a column (known: ${cols.join(', ')})`}); });
       if (part['transpose'] === true) {
-        if (rows.length > 6) issues.push({path: `${at}.rows`, message: `has ${rows.length} criteria; transposed they are the columns, at most 6${cols.length <= 6 ? ' (or drop transpose)' : ''}`});
+        if (rows.length > 6) issues.push({path: `${at}.rows`, message: `has ${rows.length} criteria; transposed they are the columns, at most 6: ${cols.length <= 6 ? 'drop transpose, or ' : ''}split into two figures`});
         if (items(part, 'highlight').length) issues.push({path: `${at}.highlight`, message: 'marks a column, so it cannot be used with transpose'});
-      } else if (cols.length > 6) issues.push({path: `${at}.cols`, message: `has ${cols.length} options; at most 6 (set transpose when there are at most 6 criteria)`});
+      } else if (cols.length > 6) issues.push({path: `${at}.cols`, message: `has ${cols.length} options; at most 6: ${rows.length <= 6 ? 'set transpose (the options as rows), or ' : ''}split into two figures`});
       if (part['highlightLabel'] !== undefined && items(part, 'highlight').length === 0) issues.push({path: `${at}.highlightLabel`, message: part['transpose'] === true ? 'needs highlight, which cannot be used with transpose (drop highlightLabel)' : 'needs highlight (name a recommended column)'});
     },
     build(part) {
