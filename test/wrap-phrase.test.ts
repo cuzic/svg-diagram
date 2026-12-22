@@ -54,4 +54,7 @@ test('a line that ends with 「・」 before a Latin word gives it the word befo
   assert.deepEqual(wrapText('対象（P1・P2）', opts(70)), ['対象', '（P1・P2）'], 'an opening bracket goes with the word');
   assert.deepEqual(wrapText('対象は保守・\nLinux', opts(80)), ['対象は保守・', 'Linux'], 'not across a written line break');
   assert.deepEqual(wrapText('アプリ・サーバー', opts(60)), ['アプリ・サー', 'バー'], 'a katakana word after 「・」: as before');
+  for (const [text, width] of [['JDK・データ・Go', 80], ['（P1・データ・P2）', 80], ['あいうー・Python を', 100], ['あいう・・Python を', 100], ['JDK・ Python', 50]] as const)
+    for (const line of wrapText(text, opts(width)).slice(1)) assert.doesNotMatch(line, /^[・ー]/, `${text} ${width}`);
+  assert.deepEqual(wrapText('JDK・データ・Go', opts(80)), ['JDK・', 'データ・Go'], 'back to the 「・」 before, not past it');
 });

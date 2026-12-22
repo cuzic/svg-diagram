@@ -267,17 +267,16 @@ function keepDotWithWord<A extends {text: string}>(lines: A[][], atoms: readonly
     const line = must(lines[k]), next = must(lines[k + 1]);
     const first = next[0], dot = line.length - 1;
     if (!first || line[dot]?.text !== '・' || kind(first.text) !== 'latin') continue;
-    let at = atoms.indexOf(first) - 1;
-    while (at >= 0 && must(atoms[at]).text !== '\n' && isWhitespace(must(atoms[at]).text)) at--;
-    if (at >= 0 && must(atoms[at]).text === '\n') continue;
+    const at = atoms.indexOf(first) - 1;
+    if (at < 0 || must(atoms[at]).text !== '・') continue; // 「・」 right before the next line (not a written break, not 「・ Python」)
     const word = kind(line[dot - 1]?.text ?? '');
     if (word === '') continue;
     let from = dot;
-    while (from > 0 && kind(must(line[from - 1]).text) === word) from--;
+    while (from > 0 && line[from - 1]?.text !== '・' && kind(must(line[from - 1]).text) === word) from--; // (back to the 「・」 before, not past it)
     while (from > 0 && CANNOT_END_LINE.has(must(line[from - 1]).text)) from--; // 「（P1・」: its opening bracket goes with it
     let keep = from;
     while (keep > 0 && isWhitespace(must(line[keep - 1]).text)) keep--;
-    if (keep === 0 || widthOf(line.slice(from)) + widthOf(next) > maxWidth) continue;
+    if (keep === 0 || CANNOT_START_LINE.has(must(line[from]).text) || CANNOT_END_LINE.has(must(line[keep - 1]).text) || widthOf(line.slice(from)) + widthOf(next) > maxWidth) continue;
     next.unshift(...line.slice(from));
     line.length = keep;
   }
