@@ -12,5 +12,5 @@ export function statesOuterFindings(b: LaidOutStates): Finding[] {
 }
 
 export const statesOuterRules = /* @__PURE__ */ Object.freeze({
-  'states-outer-hint': {doc: "状態遷移図の矢印が交差するか同じ線上に重なり、名前を挙げた遷移に route: 'outer' を書くと減る(試した結果。前向きは上、戻りは下を回る)", scope: 'band'},
+  'states-outer-hint': {doc: "状態遷移図の矢印が交差するか同じ線上に重なり、名前を挙げた遷移に route: 'outer' を書くと減る（試した結果。前向きは上、戻りは下を回る）", scope: 'band'},
 } as const);

@@ -337,3 +337,13 @@ test('ADR 0123 D2: a return that returns: \'outer\' alone takes above goes below
   assert.equal((await sides(ts))[0], 'above', 'returns: outer alone picks the side above for this figure');
   assert.deepEqual(await sides(ts.map(x => x.from === 'b' && x.to === 'd' ? {...x, ...O} : x)), ['below', 'above']);
 });
+
+test('ADR 0123 D3.2 (review round 3 M3-1): a side-form turn does not lie along the turn of a long arrow in its gap', async () => {
+  const st = [S('s0', '状態0'), S('s1', '状態1'), S('s2', '状態2'), S('s3', '状態3', {shape: 'pill'})];
+  const ts: Transition[] = [{from: 's0', to: 's1', label: '進む0'}, {from: 's1', to: 's2', label: '進む1', ...O}, {from: 's2', to: 's3'}, {from: 's0', to: 's2'}, {from: 's1', to: 's1', label: '再'}, {from: 's2', to: 's0', label: '戻る2'}, {from: 's2', to: 's1', ...O}];
+  for (const width of [undefined, 1200]) {
+    const {t, verdict} = await laid(stateDiagram(st, ts, {dir: 'right'}), width ? {width} : {});
+    assert.deepEqual(verdict.problems, []);
+    assert.equal(runs(t), 0, `width ${width}`);
+  }
+});

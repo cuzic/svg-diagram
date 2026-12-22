@@ -536,8 +536,9 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
   // past the lanes of the direct arrows there (a tail counts from the gap's right side, a head from its left side)
   const gapBack = new Map<number, number>(), gapFwd = new Map<number, number>(), tailAt = new Map<number, number>(), headAt = new Map<number, number>();
   const outerTurns = new Map<number, {tail: number; head: number}>();
+  const faceGaps = new Map<string, {lo: number; hi: number; dir: 1 | -1; step: number}>(); // `${edge}:${end}` of a side-form face turn: its gap and the way away from its box
   const turnOuter = (): void => {
-  tailAt.clear(); headAt.clear(); gapBack.clear(); gapFwd.clear();
+  tailAt.clear(); headAt.clear(); gapBack.clear(); gapFwd.clear(); faceGaps.clear();
   lay.edges.forEach((e, i) => { // the direct arrows that have a lane there now (counted again whenever the lanes are laid again)
     if (e.self || e.points.length !== 2 || level(i)) return;
     const l1 = layerOf(e.from), l2 = layerOf(e.to), g = Math.min(l1, l2), m = l1 < l2 ? gapFwd : gapBack;
@@ -583,6 +584,30 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
       const x = t.fromLeft ? gl + room + ((gapFwd.get(t.g) ?? 0) + k) * step : gr - room - ((gapBack.get(t.g) ?? 0) + k) * step;
       const x2 = Math.min(gr - STUB, Math.max(gl + STUB, x)), turns = must(outerTurns.get(t.i));
       if (t.end === 0) turns.tail = x2; else turns.head = x2;
+      faceGaps.set(`${t.i}:${t.end}`, {lo: gl + STUB, hi: gr - STUB, dir: t.fromLeft ? 1 : -1, step});
+    }
+  }
+  /**
+   * ADR 0123 (review round 3 M3-1): a side-form face turn is counted past the direct arrows' lanes only; a long arrow's turn in the same gap can sit on the
+   * same x. Such a turn moves one step on, away from its box, until its run out to the lane lies along no other arrow's run (it stays in its gap).
+   */
+  function unstack(out: Map<number, Pt[]>): void {
+    const runs = (skip: number): {x: number; a: number; b: number}[] => [...out].flatMap(([j, r]) => j === skip ? [] : r.slice(1).flatMap((q, k) => {
+      const p = must(r[k]);
+      return Math.abs(p.x - q.x) < 0.5 && Math.abs(p.y - q.y) > 0.5 ? [{x: p.x, a: Math.min(p.y, q.y), b: Math.max(p.y, q.y)}] : [];
+    }));
+    for (const [key, g] of faceGaps) {
+      const [i, end] = key.split(':').map(Number) as [number, number], r = out.get(i);
+      if (!r || r.length < 4) continue;
+      // the run out to the lane: the second segment from that end
+      const k = end === 0 ? 1 : r.length - 3, p = must(r[k]), q = must(r[k + 1]);
+      if (Math.abs(p.x - q.x) > 0.5) continue;
+      const a = Math.min(p.y, q.y), b = Math.max(p.y, q.y), others = runs(i);
+      const along = (x: number): boolean => others.some(o => Math.abs(o.x - x) < 4 && Math.min(b, o.b) - Math.max(a, o.a) > 0.5);
+      let x = p.x;
+      while (along(x) && x + g.dir * g.step >= g.lo - 0.01 && x + g.dir * g.step <= g.hi + 0.01) x += g.dir * g.step;
+      if (x === p.x || along(x)) continue;
+      out.set(i, r.map((v, m) => m === k || m === k + 1 ? {x, y: v.y} : v));
     }
   }
   turnOuter();
@@ -955,6 +980,7 @@ function routeOnce(lay: LayeredLayout, place: (p: Pt) => Pt, portStep = 14, grou
       const routeOf = placeTracks(pending, out);
       for (const o of pending) out.set(o.i, routeOf(o));
     }
+    if (face) unstack(out);
     return out;
   };
 
