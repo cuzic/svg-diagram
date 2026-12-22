@@ -142,7 +142,7 @@ export function writeSection(id: string, parts: Part[], bg: string | undefined, 
     const b = must(bucketBox.get(band)), pad = 8;
     const vb = {x: Math.floor(b.x0 - pad), y: Math.floor(b.y0 - pad), w: Math.ceil(b.x1 - b.x0 + 2 * pad), h: Math.ceil(b.y1 - b.y0 + 2 * pad)};
     const body = items.map(it => `<path d="${it.d}" fill="${it.fill && it.paint?.fill ? it.paint.fill : 'none'}"${it.paint?.fillAlpha !== undefined && it.fill ? ` fill-opacity="${it.paint.fillAlpha}"` : ''} stroke="${it.paint?.stroke ?? 'none'}" stroke-width="${f1(S(it.paint?.strokeW ?? 0))}"${it.paint?.dash ? ' stroke-dasharray="6 4"' : ''} stroke-linejoin="round"/>`).join('');
-    html = html.replace(`<!--svg:${band}-->`, `<svg aria-label="${esc(band.replace(/(#\d+)+$/, '').replace(/^annot /, ''))}" style="position:absolute;left:${vb.x}px;top:${vb.y}px" width="${vb.w}" height="${vb.h}" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}">${body}</svg>`);
+    html = html.replace(`<!--svg:${band}-->`, `<svg aria-label="${esc(band.replace(/#\d+$/, '').replace(/^annot#\d+ /, ''))}" style="position:absolute;left:${vb.x}px;top:${vb.y}px" width="${vb.w}" height="${vb.h}" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}">${body}</svg>`);
   }
   const style = [bg ? `background:${bg}` : '', extras.style ?? ''].filter(Boolean).join(';');
   const notes = extras.notes ? `\n<aside>${esc(extras.notes)}</aside>` : '';

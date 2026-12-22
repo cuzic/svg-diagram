@@ -183,13 +183,31 @@ test('an annotation line is a picture named by its words (D2); a connect label s
 
 test('annotations without words are named by their kind, each a picture of its own; a "--" stays readable; a connect label is in the connects band (D2)', async () => {
   const r = row([box({title: 'A'}), box({title: 'B'}), box({title: 'C'}), box({title: 'D'})], {id: 'r', arrows: 'between'});
-  const d = diagram({theme: 'blue', title: 't'}).add(r, bracket(r.col(1).left, r.col(1).right), bracket(r.col(3).left, r.col(4).right), callout(r.col(2).bottom, {text: 'a--b-', side: 'below'}));
+  const d = diagram({theme: 'blue', title: 't'}).add(r, bracket(r.col(1).left, r.col(1).right), bracket(r.col(3).left, r.col(4).right), callout(r.col(2).bottom, {text: 'a--b-', side: 'below'}), callout(r.col(3).bottom, {text: 'issue #12', side: 'below'}));
   const plan = planMarked(await laid(d));
   assert.doesNotMatch(plan.xml.replace(/<!--\/?band[^>]*?-->|<!--lost-->/g, m => m.replace(/^<!--|-->$/g, '')), /<!--[^>]*--[^>]*-->/);
   const {parts} = readSlide(plan.xml, plan.pictures, {});
   const w = writeSection('figure', parts, undefined, {k: 1, ox: 0, oy: 0}, {}, () => '');
   assert.equal((w.html.match(/<svg aria-label="括弧"/g) ?? []).length, 2, 'two brackets, two pictures');
   assert.match(w.html, /<svg aria-label="注記: a‐-b‐"/, "no -- and no final - in the comment");
+  assert.match(w.html, /<svg aria-label="注記: issue #12"/, 'a label that ends with #12 keeps it');
   const labelled = planMarked(await laid(diagram({theme: 'blue', title: 't'}).add(row([box({id: 'a', title: 'A'}), box({id: 'b', title: 'B'})], {gap: 120}), connect('a', 'b', {label: 'ラベル'}))));
   assert.match(labelled.xml, /<!--band:connects-->(?:(?!<!--\/band-->).)*ラベル/s, 'the label is marked with the connects');
+});
+
+test('a deck written over an earlier export leaves none of its slides; the figure\'s text stays <p>, only the slide\'s title is an <h2>', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slides-redo-')), out = path.join(dir, 'o');
+  const run = (input: string) => spawnSync(process.execPath, [path.join(ROOT, 'slides-diagram.ts'), input, '--out', out, '--created-at', AT], {encoding: 'utf8', cwd: ROOT});
+  fs.writeFileSync(path.join(dir, 'deck.json'), JSON.stringify({slides: [{title: '一'}, {title: '二'}, {title: '三'}]}));
+  assert.equal(run(path.join(dir, 'deck.json')).status, 0);
+  fs.writeFileSync(path.join(dir, 'deck.json'), JSON.stringify({slides: [{title: '一'}]}));
+  assert.equal(run(path.join(dir, 'deck.json')).status, 0);
+  assert.deepEqual(fs.readdirSync(path.join(out, 'project/slides')), ['s01.html']);
+  fs.writeFileSync(path.join(dir, 'fig.ts'), "import {box, diagram} from 'svg-diagram';\nexport default function define() { return diagram({theme: 'blue'}).add(box({id: 'title', title: '箱'})); }\n");
+  fs.writeFileSync(path.join(dir, 'deck.json'), JSON.stringify({slides: [{title: '見出し', figure: 'fig.ts'}]}));
+  const r = run(path.join(dir, 'deck.json'));
+  assert.equal(r.status, 0, r.stderr);
+  const html = fs.readFileSync(path.join(out, 'project/slides/s01.html'), 'utf8');
+  assert.equal((html.match(/<h2 /g) ?? []).length, 1);
+  assert.match(html, /<h2 [^>]*>見出し<\/h2>/);
 });

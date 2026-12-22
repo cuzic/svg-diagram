@@ -40,9 +40,9 @@ const annotLabel = (label: string | undefined, kind: 'bracket' | 'callout'): str
 export function planMarked(ld: LaidOutDiagram, fonts: Fonts = fontsOf()) {
   const title = ld.medium === 'doc' ? diagramTitle(ld) : '';
   const marked: typeof bandXml = (band, ctx, index) => `<!--band:${band.type}-->${bandXml(band, ctx, index)}<!--/band-->`;
-  let annots = 0; // each annotation is a picture of its own (D2): its band name ends #n, which the picture's name leaves out
+  let annots = 0; // each annotation is a picture of its own (D2): its band name starts annot#n, which the picture's name leaves out
   const markConnect = (c: LaidOutDiagram['connects'][number], xml: string): string =>
-    /<p:(?:cxnSp|sp)>/.test(xml) ? `<!--band:${c.annot ? `annot ${annotLabel(c.label, c.annot.kind)}#${annots++}` : 'connects'}-->${xml}<!--/band-->` : `<!--lost-->${xml}`;
+    /<p:(?:cxnSp|sp)>/.test(xml) ? `<!--band:${c.annot ? `annot#${annots++} ${annotLabel(c.label, c.annot.kind)}` : 'connects'}-->${xml}<!--/band-->` : `<!--lost-->${xml}`;
   return planSlideWith(ld, fonts, marked, {title, desc: title ? diagramDesc(ld) : '', spans: {group: groupSpan, swimlane: swimlaneSpan},
     overlay: {picture: (band, index) => bandPicture(ld, band, index), shapes: svgShapesXml}, markConnect, markLabel: xml => `<!--band:connects-->${xml}<!--/band-->`});
 }
