@@ -26,12 +26,11 @@ export function defineComparePart<Result>(builder: (rows: never, cols: never, ce
       uniqueTexts(rows, `${at}.rows`, 'row', issues);
       uniqueTexts(cols, `${at}.cols`, 'column', issues);
       if (cells.length !== rows.length) issues.push({path: `${at}.cells`, message: `has ${cells.length} rows; there are ${rows.length} rows`});
-      cells.forEach((r, i) => {
-        lengthIs(r, cols.length, `${at}.cells[${i}]`, 'columns', issues);
-        (r as Json[]).forEach((c, j) => {
-          if (c['mark'] !== '-' && !c['note']) issues.push({path: `${at}.cells[${i}][${j}].note`, message: 'is required: every rating says why'});
-        });
-      });
+      cells.forEach((r, i) => lengthIs(r, cols.length, `${at}.cells[${i}]`, 'columns', issues));
+      // every rating says why; a table of marks alone is matrix, so with no reason anywhere say that once (ADR 0127)
+      const bare = cells.flatMap((r, i) => (r as Json[]).flatMap((c, j) => c['mark'] !== '-' && !c['note'] ? [[i, j]] : []));
+      if (bare.length && !cells.some(r => (r as Json[]).some(c => c['note']))) issues.push({path: `${at}.cells`, message: "has no reasons: every rating in compare says why (note). For marks alone use matrix (the same rows, cols and marks; '' for '-')"});
+      else for (const [i, j] of bare) issues.push({path: `${at}.cells[${i}][${j}].note`, message: 'is required: every rating says why (for marks alone, use matrix)'});
       items(part, 'highlight').forEach((h, i) => { if (!cols.includes(h)) issues.push({path: `${at}.highlight[${i}]`, message: `${JSON.stringify(h)} is not a column (known: ${cols.join(', ')})`}); });
       if (part['transpose'] === true) {
         if (rows.length > 6) issues.push({path: `${at}.rows`, message: `has ${rows.length} criteria; transposed they are the columns, at most 6: ${cols.length <= 6 ? 'drop transpose, or ' : ''}split into two figures`});

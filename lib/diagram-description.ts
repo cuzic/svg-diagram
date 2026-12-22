@@ -17,7 +17,7 @@ export function hiddenBarsDescription(b: BarsBand, stage?: number): string {
 export type BandDescription = readonly [section: 'structure' | 'box' | 'image' | 'math' | 'values' | 'chart', text: string];
 
 export const describeTable = (band: TableBand): string =>
-  `表${band.title ? `「${oneLine(band.title)}」` : ''}: 列 ${band.columns.map(column => oneLine(column.label)).join('、')}`;
+  `表${band.title ? `「${oneLine(band.title)}」` : ''}: 列 ${band.columns.map(column => oneLine(column.label)).filter(Boolean).join('、')}`;
 export const describeSequence = (band: SequenceBand): string =>
   `参加者: ${band.actors.map(actor => oneLine(actor.label)).join('、')}`;
 export function describeSwimlane(band: SwimlaneTimedBand, stage?: number): string {
