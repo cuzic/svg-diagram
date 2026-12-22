@@ -1,56 +1,56 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="724" viewBox="0 0 940 724" role="img" aria-labelledby="svg-title">
   <title id="svg-title">標準化を定着させる前提条件ツリー</title>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/toc-prt.ts","sourceSha256":"97d587b497de6c0d0faf2292b81f833f12b3c90cb0d922b52f03d56ba4ec7bcd"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/toc-prt.ts","sourceSha256":"97d587b497de6c0d0faf2292b81f833f12b3c90cb0d922b52f03d56ba4ec7bcd","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
   </style>
   <rect x="0" y="0" width="940" height="724" fill="#ffffff"/>
 
-  <path d="M244,448 L244,368" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M244,356 L249,368 L239,368 z" fill="#22201b"/>
-  <path d="M280,320 L280,252" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M280,240 L285,252 L275,252 z" fill="#22201b"/>
-  <path d="M680,436 L680,368" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M680,356 L685,368 L675,368 z" fill="#22201b"/>
-  <path d="M620,320 L620,240" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M620,232 L625,244 L615,244 z" fill="#22201b"/>
-  <path d="M464,572 L464,492" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M464,484 L469,496 L459,496 z" fill="#22201b"/>
-  <path d="M464,448 L464,368" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M464,356 L469,368 L459,368 z" fill="#22201b"/>
-  <path d="M372,184 L372,116" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M372,104 L377,116 L367,116 z" fill="#22201b"/>
-  <path d="M492,196 L492,116" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M492,104 L497,116 L487,116 z" fill="#22201b"/>
-  <path d="M500,320 L500,240" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M500,232 L505,244 L495,244 z" fill="#22201b"/>
-  <rect x="336" y="20" width="180" height="84" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
-  <rect x="340" y="24" width="172" height="76" rx="5" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
-  <rect x="220" y="184" width="196" height="56" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
-  <rect x="444" y="196" width="180" height="36" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
-  <rect x="372" y="320" width="180" height="36" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
-  <polygon points="192,448 300,448 316,464 300,484 192,484 176,464" fill="#ffffff" stroke="#22201b" stroke-width="2" stroke-linejoin="round"/>
-  <polygon points="604,436 756,436 772,464 756,492 604,492 588,464" fill="#ffffff" stroke="#22201b" stroke-width="2" stroke-linejoin="round"/>
-  <rect x="164" y="320" width="164" height="36" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
-  <rect x="580" y="320" width="196" height="36" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
-  <rect x="364" y="572" width="196" height="56" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
-  <rect x="384" y="448" width="156" height="36" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
-  <text x="426" y="46" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">標準手順が全拠点で使わ</text>
-  <text x="426" y="66" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">れる</text>
+  <path d="M252,448 L252,368" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M252,356 L257,368 L247,368 z" fill="#22201b"/>
+  <path d="M288,320 L288,252" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M288,240 L293,252 L283,252 z" fill="#22201b"/>
+  <path d="M672,436 L672,368" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M672,356 L677,368 L667,368 z" fill="#22201b"/>
+  <path d="M612,320 L612,240" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M612,232 L617,244 L607,244 z" fill="#22201b"/>
+  <path d="M456,572 L456,492" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M456,484 L461,496 L451,496 z" fill="#22201b"/>
+  <path d="M456,448 L456,368" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M456,356 L461,368 L451,368 z" fill="#22201b"/>
+  <path d="M376,184 L376,116" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M376,104 L381,116 L371,116 z" fill="#22201b"/>
+  <path d="M488,196 L488,116" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M488,104 L493,116 L483,116 z" fill="#22201b"/>
+  <path d="M492,320 L492,240" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M492,232 L497,244 L487,244 z" fill="#22201b"/>
+  <rect x="348" y="20" width="156" height="84" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="352" y="24" width="148" height="76" rx="5" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="240" y="184" width="168" height="56" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="436" y="196" width="184" height="36" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="364" y="320" width="184" height="36" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <polygon points="200,448 308,448 324,464 308,484 200,484 184,464" fill="#ffffff" stroke="#22201b" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="604,436 740,436 756,464 740,492 604,492 588,464" fill="#ffffff" stroke="#22201b" stroke-width="2" stroke-linejoin="round"/>
+  <rect x="168" y="320" width="168" height="36" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="576" y="320" width="196" height="36" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="364" y="572" width="184" height="56" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="380" y="448" width="152" height="36" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <text x="426" y="46" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">標準手順が全拠点で</text>
+  <text x="426" y="66" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">使われる</text>
   <text x="426" y="86" text-anchor="middle" font-size="14" fill="#22201b">【ゴール】</text>
-  <text x="318" y="206" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">手順書が現場で読める形に</text>
-  <text x="318" y="226" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">なる</text>
-  <text x="535" y="216" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">拠点長が運用を支持する</text>
-  <text x="463" y="342" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">手順の改善提案が集まる</text>
-  <text x="246" y="468" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">手順書が長すぎる</text>
-  <text x="680" y="458" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">拠点長に手間の負担が見</text>
-  <text x="680" y="478" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">える</text>
-  <text x="246" y="342" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">1 枚に絞った版を作る</text>
-  <text x="680" y="342" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">負担の少ない運用例を示す</text>
-  <text x="463" y="594" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">提案の窓口と締め切りを決</text>
-  <text x="463" y="614" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">める</text>
-  <text x="463" y="468" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">提案の様式が決まる</text>
+  <text x="325" y="206" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">手順書が現場で読める</text>
+  <text x="325" y="226" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">形になる</text>
+  <text x="528" y="216" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">拠点長が運用を支持する</text>
+  <text x="456" y="342" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">手順の改善提案が集まる</text>
+  <text x="253" y="468" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">手順書が長すぎる</text>
+  <text x="673" y="458" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">拠点長に手間の負担が</text>
+  <text x="673" y="478" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">見える</text>
+  <text x="253" y="342" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">1 枚に絞った版を作る</text>
+  <text x="673" y="342" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">負担の少ない運用例を示す</text>
+  <text x="456" y="594" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">提案の窓口と締め切りを</text>
+  <text x="456" y="614" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">決める</text>
+  <text x="456" y="468" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">提案の様式が決まる</text>
 
   <rect x="324" y="648" width="28" height="16" rx="4" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
   <text x="364" y="661" font-size="14" fill="#22201b">中間目標</text>

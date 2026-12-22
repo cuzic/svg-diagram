@@ -1,55 +1,55 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="864" viewBox="0 0 940 864" role="img" aria-labelledby="svg-title">
   <title id="svg-title">新製品の立ち上げ計画（PDPC）</title>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/qc-pdpc.ts","sourceSha256":"2ad7dfe4cf91653b8e9e831a42bffb8c3a8f0e01a3f4e7516508e4f30ca5438c"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/qc-pdpc.ts","sourceSha256":"2ad7dfe4cf91653b8e9e831a42bffb8c3a8f0e01a3f4e7516508e4f30ca5438c","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
   </style>
   <rect x="0" y="0" width="940" height="864" fill="#ffffff"/>
 
-  <path d="M480,64 L480,136" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M480,144 L475,132 L485,132 z" fill="#22201b"/>
+  <path d="M476,64 L476,136" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M476,144 L471,132 L481,132 z" fill="#22201b"/>
   <path d="M468,180 L468,252" fill="none" stroke="#22201b" stroke-width="2"/>
   <path d="M468,260 L463,248 L473,248 z" fill="#22201b"/>
-  <path d="M444,296 L444,368" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M444,376 L439,364 L449,364 z" fill="#22201b"/>
-  <path d="M412,412 L412,468 L448,468 L448,740 L424,740 L424,756" fill="none" stroke="#22201b" stroke-width="2"/>
-  <path d="M424,764 L419,752 L429,752 z" fill="#22201b"/>
-  <path d="M492,296 L492,316 L576,316 L576,368" fill="none" stroke="#22201b" stroke-width="2" stroke-dasharray="6,4"/>
-  <path d="M576,376 L571,364 L581,364 z" fill="#22201b"/>
-  <path d="M576,412 L576,484" fill="none" stroke="#22201b" stroke-width="2" stroke-dasharray="6,4"/>
-  <path d="M576,492 L571,480 L581,480 z" fill="#22201b"/>
-  <path d="M596,492 L596,476 L656,476 L656,204 L492,204 L492,192" fill="none" stroke="#22201b" stroke-width="2" stroke-dasharray="6,4"/>
-  <path d="M492,180 L497,192 L487,192 z" fill="#22201b"/>
-  <path d="M388,412 L388,432 L352,432 L352,484" fill="none" stroke="#22201b" stroke-width="2" stroke-dasharray="6,4"/>
+  <path d="M440,296 L440,368" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M440,376 L435,364 L445,364 z" fill="#22201b"/>
+  <path d="M408,412 L408,468 L444,468 L444,740 L420,740 L420,756" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M420,764 L415,752 L425,752 z" fill="#22201b"/>
+  <path d="M488,296 L488,316 L568,316 L568,368" fill="none" stroke="#22201b" stroke-width="2" stroke-dasharray="6,4"/>
+  <path d="M568,376 L563,364 L573,364 z" fill="#22201b"/>
+  <path d="M568,412 L568,484" fill="none" stroke="#22201b" stroke-width="2" stroke-dasharray="6,4"/>
+  <path d="M568,492 L563,480 L573,480 z" fill="#22201b"/>
+  <path d="M592,492 L592,476 L648,476 L648,204 L488,204 L488,192" fill="none" stroke="#22201b" stroke-width="2" stroke-dasharray="6,4"/>
+  <path d="M488,180 L493,192 L483,192 z" fill="#22201b"/>
+  <path d="M384,412 L384,432 L352,432 L352,484" fill="none" stroke="#22201b" stroke-width="2" stroke-dasharray="6,4"/>
   <path d="M352,492 L347,480 L357,480 z" fill="#22201b"/>
   <path d="M352,548 L352,620" fill="none" stroke="#22201b" stroke-width="2" stroke-dasharray="6,4"/>
   <path d="M352,628 L347,616 L357,616 z" fill="#22201b"/>
   <path d="M376,684 L376,756" fill="none" stroke="#22201b" stroke-width="2" stroke-dasharray="6,4"/>
   <path d="M376,764 L371,752 L381,752 z" fill="#22201b"/>
-  <rect x="432" y="20" width="96" height="44" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
-  <rect x="436" y="24" width="88" height="36" rx="5" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
-  <rect x="436" y="144" width="88" height="36" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <rect x="436" y="260" width="88" height="36" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <rect x="332" y="376" width="140" height="36" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
-  <rect x="356" y="764" width="88" height="44" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
-  <rect x="360" y="768" width="80" height="36" rx="5" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
-  <polygon points="528,376 624,376 640,396 624,412 528,412 512,396" fill="#ffffff" stroke="#b91c1c" stroke-width="2" stroke-dasharray="6,4" stroke-linejoin="round"/>
-  <rect x="512" y="492" width="128" height="56" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
-  <polygon points="304,492 400,492 416,520 400,548 304,548 288,520" fill="#ffffff" stroke="#b91c1c" stroke-width="2" stroke-dasharray="6,4" stroke-linejoin="round"/>
-  <rect x="280" y="628" width="140" height="56" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
-  <text x="481" y="46" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">設計に着手</text>
-  <text x="481" y="166" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">試作する</text>
-  <text x="481" y="282" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">評価試験</text>
-  <text x="400" y="398" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">量産ラインを準備</text>
-  <text x="400" y="790" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">量産開始</text>
-  <text x="576" y="398" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">強度が足りない</text>
-  <text x="576" y="514" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">材質を変更して</text>
-  <text x="576" y="534" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">再試作</text>
-  <text x="351" y="514" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">部品の納期が遅</text>
-  <text x="351" y="534" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">れる</text>
-  <text x="351" y="650" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">代替の仕入先に切</text>
-  <text x="351" y="670" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">り替える</text>
+  <rect x="428" y="20" width="100" height="44" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="432" y="24" width="92" height="36" rx="5" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="432" y="144" width="88" height="36" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="432" y="260" width="88" height="36" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="328" y="376" width="140" height="36" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <rect x="352" y="764" width="88" height="44" rx="8" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <rect x="356" y="768" width="80" height="36" rx="5" fill="#dce9f7" stroke="#1d5fa8" stroke-width="2.5"/>
+  <polygon points="520,376 616,376 632,396 616,412 520,412 504,396" fill="#ffffff" stroke="#b91c1c" stroke-width="2" stroke-dasharray="6,4" stroke-linejoin="round"/>
+  <rect x="504" y="492" width="128" height="56" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
+  <polygon points="312,492 392,492 408,520 392,548 312,548 296,520" fill="#ffffff" stroke="#b91c1c" stroke-width="2" stroke-dasharray="6,4" stroke-linejoin="round"/>
+  <rect x="288" y="628" width="128" height="56" rx="8" fill="#ffffff" stroke="#1d5fa8" stroke-width="2.5"/>
+  <text x="477" y="46" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">設計に着手</text>
+  <text x="477" y="166" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">試作する</text>
+  <text x="477" y="282" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">評価試験</text>
+  <text x="397" y="398" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">量産ラインを準備</text>
+  <text x="397" y="790" text-anchor="middle" font-size="14" font-weight="700" fill="#1d5fa8">量産開始</text>
+  <text x="569" y="398" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">強度が足りない</text>
+  <text x="569" y="514" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">材質を変更して</text>
+  <text x="569" y="534" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">再試作</text>
+  <text x="351" y="514" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">部品の納期が</text>
+  <text x="351" y="534" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">遅れる</text>
+  <text x="351" y="650" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">代替の仕入先に</text>
+  <text x="351" y="670" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">切り替える</text>
 
   <text x="20" y="838" font-size="14" font-weight="400" fill="#6f6659">出典: 説明用の例</text>
 </svg>

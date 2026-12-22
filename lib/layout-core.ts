@@ -63,12 +63,13 @@ export function createLayoutWith(services: LayoutServices) {
       const place = (lines?: LayoutCtx['lines']) => layoutBands(services, data, roles, widthOf, mode, routing, lines);
       return services.fitLineScale?.(data, place, maxHeight) ?? place();
     };
-    const setting = data.wrap ?? 'phrase';
+    const setting = data.wrap ?? 'bunsetsu-soft';
     let out: LayoutResult;
     if (setting === 'bunsetsu-soft') {
-      // A figure that does not fit with bunsetsu wrapping is retried with phrase wrapping.
+      // A figure that does not fit with bunsetsu wrapping is retried with phrase wrapping (the default, without saying so: wrap-fell-back
+      // is for a figure whose author asked for bunsetsu-soft).
       // A real mistake of the author (a bad id ...) fails again in the second layout, with its own message.
-      try { out = lay('bunsetsu'); } catch { out = {...lay('phrase'), wrapFellBack: true}; }
+      try { out = lay('bunsetsu'); } catch { out = {...lay('phrase'), ...(data.wrap === undefined ? {} : {wrapFellBack: true})}; }
     } else out = lay(setting);
     // Inventory errors propagate after layout has selected its final geometry.
     return {...out, inventory: services.buildInventory(out.laidOut, out.connects, widthOf, roles.connectLabel)};
