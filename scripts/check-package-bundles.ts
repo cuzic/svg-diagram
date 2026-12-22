@@ -211,6 +211,17 @@ try {
       'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js',
       ...(!browserMeasure ? ['web-measure.js'] : [])],
   }));
+  const routeStripDrawCases = [{
+    name: 'Route strip',
+    source: `
+      import {renderBands} from 'svg-diagram/core';
+      import {routeStrip} from 'svg-diagram/bands/route-strip';
+      export const draw = (measure = ${measure}) => renderBands([routeStrip([{title: 'Review', stops: [{at: '9:10', label: 'Start'}, {at: '9:55', label: 'Done'}]}])], {width: 480, measure});
+    `,
+    include: 'bands/route-strip.js', draw: true,
+    exclude: [...legacy, 'full-definitions.js', 'dsl-pure.js', 'layout-measure.js', 'layout-connect.js', 'reveal-handlers.js', 'band-ids.js',
+      'emit-html.js', 'emit-figures.js', 'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js', 'web-measure.js'],
+  }];
   const browserDrawCases = [
     {name: './browser', source: `
       import {box, diagram, renderInBrowser} from 'svg-diagram/browser';
@@ -290,6 +301,7 @@ try {
     ...browserDrawCases,
     ...comicDrawCases,
     ...chatDrawCases,
+    ...routeStripDrawCases,
     ...specCases,
     {name: 'HTML box adapter', source: "export {boxHtml} from 'svg-diagram/html/bands/box';",
       include: 'box-style.js',

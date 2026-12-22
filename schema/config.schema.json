@@ -591,6 +591,26 @@
           "minLength": 1,
           "description": "forest(): 一部の行だけに weight がある。weight の無い行は 10px の四角で描く。全部の行に weight を付けるか、全部外す（許容する理由を書く）"
         },
+        "route-strip-padded": {
+          "type": "string",
+          "minLength": 1,
+          "description": "routeStrip(): 文字が入らない短い区間に、時間を表さない余白(細い線)を足した。太い帯と点線は時間に比例したまま。図の下の注記が細い線の意味を言う（許容する理由を書く）"
+        },
+        "route-strip-distorted": {
+          "type": "string",
+          "minLength": 1,
+          "description": "routeStrip(): 1 本の線の 40% より多くが、時間を表さない余白。height を大きくするか、短い立ち寄りをまとめるか、時間を表さないなら steps を使う（許容する理由を書く）"
+        },
+        "route-strip-narrow": {
+          "type": "string",
+          "minLength": 1,
+          "description": "routeStrip(): 場所の名前の欄が 180px(canvas では geometryScale 倍)より狭い。図を広くするか、名前を短くする（許容する理由を書く）"
+        },
+        "route-strip-unexplained": {
+          "type": "string",
+          "minLength": 1,
+          "description": "routeStrip(): 余白の細い線があるのに legend: false で注記を消した。細い線の意味が図に無い。legend を消さないか、本文で説明して accept する（許容する理由を書く）"
+        },
         "auto-fit-applied": {
           "type": "string",
           "minLength": 1,

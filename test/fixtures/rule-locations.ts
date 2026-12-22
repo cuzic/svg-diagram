@@ -4,7 +4,7 @@ import {
   faultTree, flowchart, funnel, isIsNot, isIsNotTests, legend, quadrant, raci, row, stat,
   stateDiagram, stateMatrix, steps, swimlane, table, wf, whyWhyTree, wireframe,
 } from '../../lib/dsl-pure.ts';
-import {curve, decisionLadder, forest, image, node} from '../../lib/dsl.ts';
+import {curve, decisionLadder, forest, image, node, routeStrip} from '../../lib/dsl.ts';
 import {canvasFindings} from '../../lib/canvas-findings.ts';
 import {wrapFallbackFindings} from '../../lib/document-findings.ts';
 import {analysisFindings} from '../../lib/finding-rules.ts';
@@ -157,6 +157,9 @@ export function ruleLocationFixtures(): Case[] {
   add(['forest-clipped', 'forest-weight-partial'], [forest([
     {label: '甲', estimate: 1.5, low: 0.9, high: 12, weight: 10}, {label: '乙', estimate: 1.3, low: 1, high: 1.7},
   ], {domain: [0.5, 4]})], {});
+  add(['route-strip-padded', 'route-strip-distorted', 'route-strip-narrow', 'route-strip-unexplained'], [routeStrip([{title: '巡回', stops: [
+    {at: '9:00', label: '倉庫'}, {at: '9:02', label: '一番'}, {at: '9:04', label: '二番'}, {at: '9:06', label: '三番'}, {at: '17:00', label: '倉庫'},
+  ]}], {height: 120, legend: false})], {width: 280});
   add(['flowchart-decision-edges'], [flowchart([{id: 'a', label: '確認', kind: 'decision'}, {id: 'b', label: '次'}],
     [{from: 'a', to: 'b'}])], {});
   add(['concentric-label-crossing'], [concentric(['Adopt', 'Trial', 'Assess', 'Hold'].map(label => ({label})), {
