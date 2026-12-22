@@ -246,8 +246,10 @@ test('a board same-side link offers a loop and side changes only when the areas 
   };
   check(['a b'], {fromSide: 'top', toSide: 'top', route: 'elbow'}, /use loop-under and omit fromSide and toSide$/);
   check(['a b'], {fromSide: 'left'}, /use loop-under and omit fromSide and toSide$/);
-  check(['a a', 'b .'], {fromSide: 'right', toSide: 'right'}, /use loop-side and omit fromSide and toSide, then set fromSide to left$/);
+  check(['a a', 'b .'], {fromSide: 'right', toSide: 'right'}, /use loop-side with both ends on left$/);
   check(['a a a', '. b .'], {fromSide: 'right', toSide: 'right'}, /omit fromSide and toSide, or choose different sides$/);
+  check(['a .', '. b'], {fromSide: 'right', toSide: 'right'}, /same side \(right\): choose different sides that face each other$/);
+  check(['a', 'b'], {fromSide: 'left', toSide: 'left', route: 'elbow'}, /use loop-side$/);
 });
 
 test('a same-side board link may join a group and a box it contains', () => {

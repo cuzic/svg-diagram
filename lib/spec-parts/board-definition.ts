@@ -284,10 +284,11 @@ function groupLoops(loops: Loop[], at: string, issues: SpecIssue[]): void {
 function sameSideFix(side: Side, a: Node, b: Node, containers: Map<Node | null, Container>): string {
   const spanAt = loopSpans(a, b, containers);
   const loopSide = side !== 'top' && spanAt?.(side) ? side : LOOP_SIDES.find(s => spanAt?.(s));
-  if (loopSide === undefined) return 'omit fromSide and toSide, or choose different sides';
+  // diagonal ends: left out, their sides are an error of their own (m1)
+  if (loopSide === undefined) return typeof sidesOf(a, b, containers) === 'string' ? 'choose different sides that face each other' : 'omit fromSide and toSide, or choose different sides';
   const route = loopSide === 'bottom' ? 'loop-under' : 'loop-side';
   if (loopSide === side) return `use ${route}`;
-  return `use ${route} and omit fromSide and toSide${loopSide === 'left' ? ', then set fromSide to left' : ''}`;
+  return loopSide === 'left' ? `use ${route} with both ends on left` : `use ${route} and omit fromSide and toSide`;
 }
 
 function checkVia(l: Json, a: Node, b: Node, containers: Map<Node | null, Container>, path: string, issues: SpecIssue[]): void {
