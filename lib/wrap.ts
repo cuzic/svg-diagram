@@ -41,11 +41,6 @@ function runGlueOf(atoms: {text: string}[], mode: WrapMode): boolean[] {
   return atoms.map((a, i) => {
     if (!phrase || i === 0) return false;
     const prev = must(atoms[i - 1]).text;
-    // 「JDK・Python」「保守・Linux」: a Latin word after 「・」 stays with it, and 「・」 with a Latin word before it when a Latin word follows (after a kanji or
-    // katakana word the line-start rule keeps 「・」 off a line's start, and the word is not made part of a longer unit that may be broken
-    // letter by letter); a katakana or kanji word after 「・」 may start the next line
-    if (a.text === '・' && /[A-Za-z0-9]$/.test(prev) && /^[A-Za-z0-9]/.test(atoms[i + 1]?.text ?? '')) return true;
-    if (prev === '・') return /^[A-Za-z0-9]/.test(a.text) || (mode === 'bunsetsu' && isHiragana(a.text));
     if (scriptRun(a.text) !== '' && scriptRun(a.text) === scriptRun(prev)) return true;
     return mode === 'bunsetsu' && isHiragana(a.text) && !isWhitespace(prev) && prev !== '\n' && !CLAUSE_END.has(prev);
   });
@@ -84,9 +79,6 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
   const startsLine = new Set<A>();
   const atoms = breakLong ? breakOverlongUnits(input, atomWidth, maxWidth, startsLine) : input;
   const widthOfAll = (as: readonly A[]): number => as.reduce((s, a) => s + atomWidth(a), 0);
-  /** The opening brackets that end `line` (they go to the next line with the unit after them), and the marks no line starts with after atom `j`. */
-  const openedWidth = (line: readonly A[]): number => { let w = 0; for (let k = line.length - 1; k >= 0 && CANNOT_END_LINE.has(must(line[k]).text); k--) w += atomWidth(must(line[k])); return w; };
-  const closingWidth = (j: number): number => { let w = 0; for (let k = j + 1; k < atoms.length && CANNOT_START_LINE.has(must(atoms[k]).text); k++) w += atomWidth(must(atoms[k])); return w; };
   const lines: A[][] = [];
   let cur: A[] = [];
   let starts: number[] = []; // where in `cur` each unit begins
@@ -97,7 +89,6 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
   let lastLineStart = 0; // index in `atoms` of the first atom of the line being built (the orphan fix needs what stood just before it)
   // phrase mode: atom i continues atom i-1 when both sit in one katakana / kanji run (until such a unit is wider than a line: then it breaks per character)
   const runGlue = runGlueOf(atoms, mode);
-  atoms.forEach((a, k) => { if (startsLine.has(a)) runGlue[k] = false; }); // a broken overlong word starts its own line: nothing glues it to a 「・」
 
   for (let i = 0; i < atoms.length; i++) {
     const atom = must(atoms[i]);
@@ -114,20 +105,6 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
     let j = i;
     while (j + 1 < atoms.length && (must(atoms[j + 1]).glue || runGlue[j + 1])) unit.push(must(atoms[++j]));
     let w = unit.reduce((s, a) => s + atomWidth(a), 0);
-    // A unit held together after a 「・」 (「JDK・Python」) that does not fit a line with the opening brackets before it and the marks after
-    // it (which go where it goes) is let go after each 「・」, when its head (up to the first 「・」) fits with those brackets: else it would
-    // leave an opening bracket alone on a line (「（P1・P2）」), or fall back to its characters below (「あいデータ・JDK」 keeps データ whole)
-    const afterDot = (k: number): boolean => runGlue[k] === true && must(atoms[k - 1]).text === '・';
-    let head = i;
-    while (head < j && !afterDot(head + 1)) head++;
-    const headW = atoms.slice(i, head + 1).reduce((s, a) => s + atomWidth(a), 0), opened = openedWidth(cur);
-    if (head < j && w + opened + closingWidth(j) > maxWidth && headW + opened <= maxWidth) {
-      for (let k = i + 1; k <= j; k++) if (afterDot(k)) runGlue[k] = false;
-      j = i;
-      unit = [atom];
-      while (j + 1 < atoms.length && (must(atoms[j + 1]).glue || runGlue[j + 1])) unit.push(must(atoms[++j]));
-      w = unit.reduce((s, a) => s + atomWidth(a), 0);
-    }
     if (w > maxWidth && j > i) {
       // too long for any line: fall back to the characters (span-glued pieces still stay together)
       for (let k = i + 1; k <= j; k++) runGlue[k] = false;
@@ -276,7 +253,34 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
   }
 
   for (const line of lines) while (line.length && isWhitespace(must(line[line.length - 1]).text)) line.pop();
+  if (mode !== 'char') keepDotWithWord(lines, atoms, atomWidth, maxWidth);
   return lines;
+}
+
+/** 「JDK・ / Python を」: a line that ends with 「・」 before a line that starts with a Latin word gives the word before 「・」 (and the 「・」)
+ *  to the next line, when the next line still fits and this line keeps something; never across a written line break. Done after the wrap,
+ *  so it only ever joins what fits: no line grows past `maxWidth` and the line count stays. */
+function keepDotWithWord<A extends {text: string}>(lines: A[][], atoms: readonly A[], atomWidth: (atom: A) => number, maxWidth: number): void {
+  const kind = (t: string): string => /^[A-Za-z0-9]/.test(t) ? 'latin' : scriptRun(t);
+  const widthOf = (as: readonly A[]): number => as.reduce((w, a) => w + atomWidth(a), 0);
+  for (let k = 0; k + 1 < lines.length; k++) {
+    const line = must(lines[k]), next = must(lines[k + 1]);
+    const first = next[0], dot = line.length - 1;
+    if (!first || line[dot]?.text !== '・' || kind(first.text) !== 'latin') continue;
+    let at = atoms.indexOf(first) - 1;
+    while (at >= 0 && must(atoms[at]).text !== '\n' && isWhitespace(must(atoms[at]).text)) at--;
+    if (at >= 0 && must(atoms[at]).text === '\n') continue;
+    const word = kind(line[dot - 1]?.text ?? '');
+    if (word === '') continue;
+    let from = dot;
+    while (from > 0 && kind(must(line[from - 1]).text) === word) from--;
+    while (from > 0 && CANNOT_END_LINE.has(must(line[from - 1]).text)) from--; // 「（P1・」: its opening bracket goes with it
+    let keep = from;
+    while (keep > 0 && isWhitespace(must(line[keep - 1]).text)) keep--;
+    if (keep === 0 || widthOf(line.slice(from)) + widthOf(next) > maxWidth) continue;
+    next.unshift(...line.slice(from));
+    line.length = keep;
+  }
 }
 
 /** `atoms` with each unit (an atom and the atoms glued to it) wider than `maxWidth` cut into pieces: after each BREAK_AFTER mark, and a piece
