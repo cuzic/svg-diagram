@@ -6,7 +6,8 @@ import type {PartDef} from '../spec-kit.ts';
 import {EN_MARK, english, withoutMarks} from './r3-common.ts';
 
 // The part schema language has no `pattern`: check() reads the times, and lib/schema-files.ts adds the pattern for the editor.
-const CLOCK = (what: string) => ({type: 'string', minLength: 4, maxLength: 5, description: `${what}: 'H:MM' or 'HH:MM', 0:00 to 47:59 (past 24 is the next day: '25:10' is 1:10 the next morning).`}) as const;
+// minLength 1 / maxLength 16: a wrong form such as '08:30:00' reaches check() and reads as in the DSL (D3)
+const CLOCK_FIELD = (what: string) => ({type: 'string', minLength: 1, maxLength: 16, description: `${what}: 'H:MM' or 'HH:MM', 0:00 to 47:59 (past 24 is the next day: '25:10' is 1:10 the next morning).`}) as const;
 
 export function defineRouteStripPart<Result>(builder: (strips: never, opts: never) => Result): PartDef<Result> {
   return {
@@ -19,8 +20,8 @@ export function defineRouteStripPart<Result>(builder: (strips: never, opts: neve
         sub: text('A small word beside the heading ("海沿いの道").', 30),
         leg: text('How the route goes between its places by default ("車", "徒歩").', 10),
         stops: list(object({
-          at: CLOCK('Arrival'),
-          until: CLOCK('Departure: written, the place is a stay (a thick bar); left out, the route passes the place (a point)'),
+          at: CLOCK_FIELD('Arrival'),
+          until: CLOCK_FIELD('Departure: written, the place is a stay (a thick bar); left out, the route passes the place (a point)'),
           label: text('The place.', 30),
           note: text('A word under the place ("散歩"); a stay\'s length is written before it.', 30),
           leg: text('How the route goes from here to the next place: overrides the strip\'s leg. Not on the last place.', 10),

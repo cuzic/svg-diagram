@@ -49,7 +49,7 @@
   "lib/spec-parts/r1.ts": {"count": 6, "reason": "Builds schema fragments for chart parts."},
   "lib/spec-parts/r2.ts": {"count": 7, "reason": "Builds schema fragments for chart and strategy parts."},
   "lib/spec-parts/r3-common.ts": {"count": 1, "reason": "Builds shared schema fragments for these parts."},
-  "lib/spec-parts/r3.ts": {"count": 7, "reason": "Builds schema fragments for timeline, network and tree parts."},
+  "lib/spec-parts/r3.ts": {"count": 7, "reason": "Builds schema fragments for timeline, route strip, network and tree parts."},
   "lib/spec-parts/r4-common.ts": {"count": 2, "reason": "Builds shared schema fragments for these parts."},
   "lib/spec-parts/r4.ts": {"count": 9, "reason": "Builds schema fragments for quality and cause-analysis parts."},
   "lib/spec-parts/r5.ts": {"count": 10, "reason": "Builds schema fragments for comparison and project chart parts."},

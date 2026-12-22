@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {closeMeasurer, diagram, renderDiagram, routeStrip} from '../lib/dsl.ts';
+import {parseClock} from '../lib/clock.ts';
 import {routeStripIssues} from '../lib/dsl/route-strip.ts';
 import {defineRouteStripPart} from '../lib/spec-parts/route-strip.ts';
 import {partCatalog, specToDiagram, validateSpec} from '../lib/spec.ts';
@@ -23,12 +24,16 @@ test('a routeStrip spec draws the same SVG as routeStrip()', async () => {
 });
 
 test('a spec reports the same time and order mistakes as the DSL, at its place in the spec', () => {
-  const bad = [{title: '夜', stops: [{at: '21:50', label: '駅'}, {at: '0:20', label: '宿'}]}, {stops: [{at: '6:4', label: '港'}, {at: '7:05', until: '7:00', label: '島'}, {at: '7:30', label: '港', leg: '船'}]}];
+  const bad = [
+    {title: '夜', stops: [{at: '21:50', label: '駅'}, {at: '0:20', label: '宿'}]},
+    {stops: [{at: '6:4', label: '港'}, {at: '7:05', until: '7:00', label: '島'}, {at: '7:10', label: '岬', tone: 'danger'}, {at: '7:30', label: '港', leg: '船'}]},
+    {stops: [{at: '08:30:00', label: '門'}, {at: '9:40', label: '庭'}]},
+  ];
   const dsl = routeStripIssues({strips: bad});
-  assert.ok(dsl.length >= 3, JSON.stringify(dsl));
-  const issues = validateSpec(spec({type: 'routeStrip', strips: bad}));
-  for (const {path, message} of dsl) assert.ok(issues.some(i => i.path === `parts[0].${path}` && i.message === message), `${path}: ${message} in ${JSON.stringify(issues)}`);
-  assert.ok(issues.some(i => /24 を足して/.test(i.message)), 'the overnight hint reaches the spec');
+  assert.ok(dsl.length >= 6, JSON.stringify(dsl));
+  // the same issues both ways: nothing only the spec reports (a long wrong time reaches the check, not a length limit)
+  assert.deepEqual(validateSpec(spec({type: 'routeStrip', strips: bad})), dsl.map(i => ({path: `parts[0].${i.path}`, message: i.message})));
+  assert.ok(dsl.some(i => /24 を足して/.test(i.message)), 'the overnight hint reaches the spec');
   assert.throws(() => routeStrip(bad as never), (e: Error) => e.message.startsWith(`routeStrip(): ${dsl[0]!.path}: ${dsl[0]!.message}`));
 });
 
@@ -40,7 +45,14 @@ test('the schema bounds the counts, the lengths and the numbers', () => {
   assert.ok(paths({strips: [1, 2, 3, 4].map(() => ({stops: one}))}).includes('parts[0].strips'));
   assert.ok(paths({strips: [{stops: [stop('9:05')]}]}).includes('parts[0].strips[0].stops'));
   assert.ok(paths({strips: [{stops: Array.from({length: 13}, (_, i) => stop(`9:${String(10 + i).padStart(2, '0')}`))}]}).includes('parts[0].strips[0].stops'));
-  assert.ok(paths({strips: [{stops: [{...stop('9:05'), label: 'あ'.repeat(31)}, stop('9:45')]}]}).includes('parts[0].strips[0].stops[0].label'));
+  for (const [field, limit] of [['title', 20], ['sub', 30], ['leg', 10]] as const) {
+    assert.deepEqual(paths({strips: [{stops: one, [field]: 'あ'.repeat(limit)}]}), [], `${field} ${limit}`);
+    assert.ok(paths({strips: [{stops: one, [field]: 'あ'.repeat(limit + 1)}]}).includes(`parts[0].strips[0].${field}`), `${field} ${limit + 1}`);
+  }
+  for (const [field, limit] of [['label', 30], ['note', 30], ['leg', 10]] as const) {
+    assert.ok(paths({strips: [{stops: [{...stop('9:05'), [field]: 'あ'.repeat(limit + 1)}, stop('9:45')]}]}).includes(`parts[0].strips[0].stops[0].${field}`), `stop ${field}`);
+  }
+  assert.ok(paths({strips: [{stops: [{at: 830, label: '所'}, stop('9:45')]}]}).includes('parts[0].strips[0].stops[0].at'), 'a time as a number');
   assert.ok(paths({strips: [{stops: [{label: '所'}, stop('9:45')]}]}).some(p => p.startsWith('parts[0].strips[0].stops[0]')));
   assert.ok(paths({strips: [{stops: one}], height: 100}).includes('parts[0].height'));
   assert.ok(paths({strips: [{stops: one}], legend: 'no'}).includes('parts[0].legend'));
@@ -60,9 +72,12 @@ test('the editor schema checks the form of a time (the part check is what refuse
   const schema = JSON.parse(await readFile(new URL('../schema/spec.schema.json', import.meta.url), 'utf8'));
   const stop = schema.definitions['part.routeStrip'].properties.strips.items.properties.stops.items.properties;
   const re = new RegExp(stop.at.pattern);
-  for (const ok of ['0:00', '9:05', '23:59', '47:59']) assert.ok(re.test(ok), ok);
-  for (const bad of ['48:00', '9:5', '9:60', '09:05:00', '']) assert.ok(!re.test(bad), bad);
+  // the pattern accepts exactly what parseClock reads
+  const forms = [];
+  for (let h = 0; h < 100; h++) for (let m = 0; m < 100; m++) forms.push(`${h}:${String(m).padStart(2, '0')}`, `${String(h).padStart(2, '0')}:${m}`, `${h}:${m}`);
+  for (const t of [...forms, '', '9:05 ', '09:05:00']) assert.equal(re.test(t), parseClock(t) !== undefined, t);
   assert.equal(stop.until.pattern, stop.at.pattern);
+  assert.equal(stop.until.type, 'string');
 });
 
 test('defineRouteStripPart hands the builder the strips and the options, with lang from the spec mark', () => {

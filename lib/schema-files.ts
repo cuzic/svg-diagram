@@ -40,13 +40,16 @@ function oneLine(node: unknown): unknown {
 }
 
 /** A routeStrip time, for the editor only: the part's check (routeStripIssues) is what refuses one (ADR 0125 D11). */
-const CLOCK = {pattern: '^([0-9]|[0-3][0-9]|4[0-7]):[0-5][0-9]$', patternErrorMessage: "Write a time as H:MM, such as '9:05' (0:00 to 47:59; past 24 is the next day)."};
-/** `b` with CLOCK on its stops' `at` and `until` when it is the routeStrip part (the part schema language has no `pattern`). */
+const CLOCK_PATTERN = {pattern: '^([0-9]|[0-3][0-9]|4[0-7]):[0-5][0-9]$', patternErrorMessage: "Write a time as H:MM, such as '9:05' (0:00 to 47:59; past 24 is the next day)."};
+/** `b` with CLOCK_PATTERN on its stops' `at` and `until` when it is the routeStrip part (the part schema language has no `pattern`). */
 function clockTimes(b: JsonSchema): JsonSchema {
   if (b.properties?.['type']?.const !== 'routeStrip') return b;
   type Node = {properties: {strips: Node; stops: Node; at: Node; until: Node}; items: Node};
   const strips = (b as unknown as Node).properties.strips, stops = strips.items.properties.stops, stop = stops.items;
-  const times = {...stop.properties, at: {...stop.properties.at, ...CLOCK}, until: {...stop.properties.until, ...CLOCK}};
+  if ((stop.properties.at as {type?: unknown}).type !== 'string' || (stop.properties.until as {type?: unknown}).type !== 'string') {
+    throw new Error('clockTimes: the routeStrip stop schema changed (at / until are no longer strings)');
+  }
+  const times = {...stop.properties, at: {...stop.properties.at, ...CLOCK_PATTERN}, until: {...stop.properties.until, ...CLOCK_PATTERN}};
   const items = {...strips.items, properties: {...strips.items.properties, stops: {...stops, items: {...stop, properties: times}}}};
   return {...b, properties: {...b.properties, strips: {...strips, items}}} as JsonSchema;
 }
