@@ -175,9 +175,11 @@ export function layoutRouteStrip(data: RouteStripBand, env: PublicEnv): {laid: L
       let prop = seg.kind === 'stay' ? Math.max(2, k * seg.t) : k * seg.t, pad = len - prop;
       if (pad < 2) { prop = len; pad = 0; }
       // lines end on a ring's or a dot's outline, not its centre (D10)
-      const top = y + edge(seg.stop), end = y + len - (seg.stop < last ? edge(seg.stop + 1) : 0);
-      // a travel that takes time shows at least one dot, even where k·t is inside the mark it leaves
-      const dotsTo = seg.kind === 'stay' ? y + prop : Math.min(Math.max(y + prop, seg.t > 0 ? top + 2 * gs : top), end);
+      // a stay is followed by its own departure, with no mark: only a travel stops short of the next place's mark
+      const top = y + edge(seg.stop), end = y + len - (seg.kind === 'travel' ? edge(seg.stop + 1) : 0);
+      // a travel that takes time shows at least one dot, even where k·t is inside the mark it leaves; 3px is past TOUCH (2.5) in
+      // lib/pptx/svg-shapes.ts, so in PowerPoint the thin line under it does not glue to that mark
+      const dotsTo = seg.kind === 'stay' ? y + prop : Math.min(Math.max(y + prop, seg.t > 0 ? top + Math.max(3, 2 * gs) : top), end);
       // a thin line that would be hidden inside the next mark is not drawn: the bar or the dots go on to it instead
       if (pad && end - dotsTo < 2) { prop = len; pad = 0; }
       const out: RouteStripSegment = {kind: seg.kind, minutes: seg.t, y, len, min: seg.m, prop, pad};

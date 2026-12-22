@@ -326,7 +326,7 @@ test('a travel that takes time always shows dots, and no thin line starts at a r
     assert.deepEqual(verdict.problems, []);
     const marks = [...band.rings, ...band.dots];
     for (const seg of band.strips[0]!.segments.filter(s => s.kind === 'travel' && s.minutes > 0)) {
-      assert.ok(band.travels.some(t => t.y1 >= seg.y && t.y2 <= seg.y + seg.len && t.y2 > t.y1), `${strip.title}: dots for the travel at ${seg.y}`);
+      assert.ok(band.travels.some(t => t.y1 >= seg.y && t.y2 <= seg.y + seg.len && t.y2 - t.y1 >= 3 - 1e-9), `${strip.title}: dots for the travel at ${seg.y}`);
     }
     for (const p of band.pads) {
       assert.ok(p.y2 - p.y1 >= 2, `${strip.title}: a thin line ${p.y1}..${p.y2}`);
@@ -335,7 +335,23 @@ test('a travel that takes time always shows dots, and no thin line starts at a r
     if (band.pads.length === 0) assert.deepEqual(band.notes.filter(n => n.rule === 'route-strip-padded'), []);
   }
   assert.ok((await run([night])).band.k < 0.36);
+  // PowerPoint: the thin line under the first travel glues only at its lower end, the dots only to the ring above (D10)
+  const xml = unzipEntry(Buffer.from(emitPptx((await run([night])).laidOut, {rasterFonts: []})), 'ppt/slides/slide1.xml').toString();
+  const cxn = [...xml.matchAll(/<p:cxnSp>([\s\S]*?)<\/p:cxnSp>/g)].map(m => `${m[1]!.includes('sysDot') ? 'dot' : 'thin'}:${m[1]!.includes('<a:stCxn') ? 'S' : '-'}${m[1]!.includes('<a:endCxn') ? 'E' : '-'}`);
+  assert.equal(cxn[0], 'thin:-E', cxn.join(' '));
+  assert.ok(cxn.includes('dot:S-'), cxn.join(' '));
   assert.deepEqual((await run([hidden])).band.pads, [], 'the hidden thin line is not drawn and not reported');
+});
+
+test('a short stay before a point keeps its bar to scale, with its thin line (#675 review round 2 M1)', async () => {
+  // 29 and 31 minutes (33 would leave under 2px of thin line, which D4 5 lets the bar take)
+  for (const until of ['8:59', '9:01']) {
+    const strip: RouteStripInput = {title: '寄り道', stops: [{at: '8:00', label: 'A'}, {at: '8:30', until, label: 'B'}, {at: '9:30', label: 'C'}, {at: '16:10', label: 'D'}]};
+    const {band} = await run([strip]);
+    const t = (parseClock(until)! - parseClock('8:30')!);
+    assert.ok(Math.abs(band.bars[0]!.h - band.k * t) < 0.01, `${until}: bar ${band.bars[0]!.h} vs ${band.k * t}`);
+    assert.ok(band.pads.some(p => Math.abs(p.y1 - (band.bars[0]!.y + band.bars[0]!.h)) < 0.01), `${until}: the thin line under the bar`);
+  }
 });
 
 test('a strip may start and end with a stay; stay colours follow tone, light and dark', async () => {
@@ -346,13 +362,13 @@ test('a strip may start and end with a stay; stay colours follow tone, light and
   assert.equal(band.bars.length, 3);
   assert.equal(band.strips[0]!.stops[0]!.y, band.bars[0]!.y, 'the first stay starts where the strip starts');
   assert.deepEqual([...band.tones].sort(), ['accent', 'danger', 'muted']);
-  for (const [look, pal] of [[{}, {danger: '#b91c1c', muted: '#6f6659', accent: null}], [{appearance: 'dark' as const}, {danger: '#f05252', muted: '#a79e8e', accent: '#7ab2ee'}]] as const) {
+  for (const [look, pal] of [[{}, {danger: '#b91c1c', muted: '#6f6659', accent: '#1d5fa8'}], [{appearance: 'dark' as const}, {danger: '#f05252', muted: '#a79e8e', accent: '#7ab2ee'}]] as const) {
     const {svg} = await renderDiagram(diagram({theme: 'blue', title: '工房', ...look}).add(routeStrip([strip])), {name: 'route', budget: 'cacheOnly'});
     const fills = [...svg.matchAll(/<rect class="route-strip"[^>]* fill="([^"]+)"/g)].map(m => m[1]!.toLowerCase());
     assert.equal(fills.length, 3);
     assert.equal(fills[0], pal.muted);
     assert.equal(fills[1], pal.danger);
-    if (pal.accent) assert.equal(fills[2], pal.accent);
+    assert.equal(fills[2], pal.accent);
   }
 });
 
