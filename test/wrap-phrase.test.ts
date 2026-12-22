@@ -60,4 +60,6 @@ test('「・」 stays with the word before it, and a Latin word after it stays w
   assert.deepEqual(wrapText('対応OS・Windows', opts(60)), ['対応OS・', 'Windo', 'ws'], 'a broken word starts its own line');
   assert.deepEqual(wrapText('「アプリ・データ」', opts(30)), ['「アプ', 'リ・', 'デー', 'タ」'], 'a katakana unit wider than a line falls back to its characters');
   assert.deepEqual(wrapText('あ「サーバー・API」', opts(40)), ['あ「サー', 'バー・', 'API」']);
+  assert.deepEqual(wrapText('あいデータ・JDK', opts(40)), ['あい', 'データ・', 'JDK'], 'a unit wider than a line is let go after its 「・」 first');
+  assert.deepEqual(wrapText('（P1・P2）', opts(30)), ['（P', '1・', 'P2）'], 'no line of an opening bracket alone');
 });

@@ -118,6 +118,18 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
     // where it goes) is let go at its 「・」 first, so no line is left with an opening bracket alone (one wider than a line by itself falls
     // back to its characters below, as before)
     const atDot = (k: number): boolean => runGlue[k] === true && (must(atoms[k - 1]).text === '・' || must(atoms[k]).text === '・');
+    // a unit wider than a line whose head (up to its first 「・」) fits with the opening brackets before it: let go after each 「・」 rather
+    // than fall back to its characters below (「あいデータ・JDK」 keeps データ whole)
+    const afterDot = (k: number): boolean => runGlue[k] === true && must(atoms[k - 1]).text === '・';
+    let head = i; while (head < j && !afterDot(head + 1)) head++;
+    const headW = atoms.slice(i, head + 1).reduce((s, a) => s + atomWidth(a), 0);
+    if (j > i && w > maxWidth && head < j && headW + openedWidth(cur) <= maxWidth) {
+      for (let k = i + 1; k <= j; k++) if (afterDot(k)) runGlue[k] = false;
+      j = i;
+      unit = [atom];
+      while (j + 1 < atoms.length && (must(atoms[j + 1]).glue || runGlue[j + 1])) unit.push(must(atoms[++j]));
+      w = unit.reduce((s, a) => s + atomWidth(a), 0);
+    }
     if (j > i && w <= maxWidth && unit.some((_, n) => atDot(i + n)) && w + openedWidth(cur) + closingWidth(j) > maxWidth) {
       for (let k = i + 1; k <= j; k++) if (atDot(k)) runGlue[k] = false;
       j = i;
