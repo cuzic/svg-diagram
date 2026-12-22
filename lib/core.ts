@@ -33,6 +33,7 @@ import type {BrandPaletteInput, PaletteMaker} from './brand-palette.ts';
 import type {Appearance, FontFamily, Measured, MeasureRequest, DiagramData, DiagramOpts, RevealOpts, SlideCanvas, Theme, WidthOf} from './types/core.ts';
 import type {Band, LaidOutBand, LaidOutDiagram} from './types/index.ts';
 import type {Finding, Issue} from './types/verdicts.ts';
+import {framedTextFindings, framedTextRequests} from './framed-text.ts';
 import {xmlProblems} from './xml-check.ts';
 
 export type {BandDef} from './band-def.ts';
@@ -305,6 +306,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
       return {items: links ? items.concat(links) : items};
     },
   });
+  const measuredOnce = new Map<string, Measured>();
   async function prepareLayoutAt(scale: number): Promise<() => LaidOutDiagram> {
     const roles = rolesAt(!!canvas, scale);
     const requests = new Map<string, Required<MeasureRequest>>();
@@ -321,6 +323,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
       await Promise.all([...requests].map(async ([key, request]) => [key, await opts.measure(request)] as const)),
     );
     for (const {w} of measured.values()) size('measured width', w, 0);
+    for (const [key, m] of measured) measuredOnce.set(key, m); // the check's second measurement (ADR 0120 D3) asks only for what is new
     const widthOf: WidthOf = (text, size, weight, font) => {
       const m = measured.get(keyOf(text, size, weight, font));
       if (m) return m.w;
@@ -399,6 +402,19 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     const def = placedDefinition(laid);
     bandFindings.push(...(def?.verify?.layoutFindings?.(laid as never, ctx) ?? []));
   }
+  // ADR 0120 D3: the declared framed text measured again as drawn (whole lines, in their drawn weight), held against its frame's ink
+  const framedRequests = new Map(framedTextRequests(placed.inventory?.items ?? []).map(r => [keyOf(r.text, r.size, r.weight, r.font), r] as const).filter(([key]) => !measuredOnce.has(key)));
+  const framedMeasured: ReadonlyMap<string, Measured> = !framedRequests.size ? new Map() : 'measureBatch' in opts ? await opts.measureBatch(framedRequests)
+    : new Map(await Promise.all([...framedRequests].map(async ([key, request]) => [key, await opts.measure(request)] as const)));
+  const framedVerdict = framedTextFindings(placed.inventory?.items ?? [], (t, s, w, f) => framedMeasured.get(keyOf(t, s, w, f)) ?? measuredOnce.get(keyOf(t, s, w, f)));
+  const ownerBand = new Map<string, object>(); // the inventory's owners (inventory-core.ts, childBoxes) back to their bands, for the finding's place
+  placed.laidOut.forEach((band, i) => {
+    const owner = ('id' in band ? band.id : undefined) ?? `${band.type}[${i}]`;
+    ownerBand.set(owner, band);
+    if ('children' in band && Array.isArray(band.children)) (band.children as {id?: string}[]).forEach((child, k) => ownerBand.set(child.id ?? `${owner}/${k}`, child));
+  });
+  const atOwner = (owner: string) => { const band = ownerBand.get(owner) ?? ownerBand.get(owner.replace(/\/\d+,\d+$/, '')); return band ? at(band as never) : {}; };
+  bandFindings.push(...framedVerdict.warns.map(({owner, ...f}) => ({...f, ...atOwner(owner)})));
   const textSizesOf = (laid: LaidOutBand) => placedDefinition(laid)?.textSizes?.(laid as never) ?? [];
   const fit = (fitter?.analyzeFit ?? analyzeDocumentFit)(placed, textSizesOf);
   if (canvas) {
@@ -425,7 +441,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     mergeFindingSides: light => [...light],
     hasMutedBox: figure => walkDefinedBands(figure.bands).some(band => band.type === 'box' && band.tone === 'muted'),
     checkFigures: figure => {
-      const issues: Issue[] = [], warnings: string[] = [];
+      const issues: Issue[] = framedVerdict.problems.map(({owner, message}) => ({...atOwner(owner), message})), warnings: string[] = [];
       for (const band of leaves(figure)) {
         for (const finding of placedDefinition(band)?.verify?.check?.(band, ctx) ?? []) {
           if (finding.severity === 'problem') issues.push({...at(band), message: finding.message});

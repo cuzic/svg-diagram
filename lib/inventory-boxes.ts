@@ -8,7 +8,7 @@ import {lineWidth} from './layout-text.ts';
 import {must} from './must.ts';
 import type {LaidOutGroup, LaidOutRow} from './types/containers.ts';
 import type {Align} from './types/core.ts';
-import type {InventoryItem} from './types/inventory.ts';
+import type {FramedLine, InventoryItem} from './types/inventory.ts';
 import type {LaidOutBanner, LaidOutBox, LaidOutCaption, WrappedRun} from './types/text-bands.ts';
 
 export const INK_ASCENT = 1.0;
@@ -48,7 +48,23 @@ function boxChrome(band: LaidOutBox | LaidOutBanner | LaidOutGroup, owner: strin
 }
 
 export function boxItems(band: LaidOutBox | LaidOutBanner, ctx: InventoryContext): InventoryItem[] {
-  return [...boxChrome(band, ctx.owner), ...wrappedText(band.wrappedRuns, boxTextPlacement(band), ctx)];
+  return [...boxChrome(band, ctx.owner), ...wrappedText(band.wrappedRuns, boxTextPlacement(band), ctx), ...framedBoxText(band, ctx.owner)];
+}
+
+/** The frame's stroke (renderBoxRect): its ink reaches this far inside the drawn rectangle. */
+const BOX_STROKE_HALF = 1.25;
+
+/** ADR 0120 D5: a framed box's lines as they are drawn (renderTextRuns), inside its frame's ink. */
+function framedBoxText(band: LaidOutBox | LaidOutBanner, owner: string): InventoryItem[] {
+  if (('frame' in band && band.frame === false) || !band.wrappedRuns.some(r => r.lines.length)) return []; // (a banner has no frame option: always framed)
+  const placement = boxTextPlacement(band), f = frameGeometry(band), k = BOX_STROKE_HALF;
+  const lines = band.wrappedRuns.flatMap(run => {
+    const {lx, anchor} = runLineOrigin(run, placement), font = run.mono ? 'mono' as const : 'sans' as const;
+    return run.lines.map((line, i): FramedLine => ({x: lx, y: placement.originY + must(run.lineYs[i]), anchor, size: run.size,
+      runs: run.lineSpans ? must(run.lineSpans[i]).map(sp => ({text: sp.text, weight: sp.bold ? 700 : run.weight, font})) : [{text: line, weight: run.weight, font}]}));
+  });
+  return [{kind: 'framed-text', owner, size: Math.max(...lines.map(l => l.size)), lines, frame: {x: f.x + k, y: f.y + k, w: f.w - 2 * k, h: f.h - 2 * k},
+    ruled: {left: true, right: true, top: true, bottom: true}}];
 }
 
 export function childBoxes({children}: {children: LaidOutBox[]}, {owner, widthOf}: InventoryContext): InventoryItem[] {

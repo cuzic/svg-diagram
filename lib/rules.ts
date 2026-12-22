@@ -13,6 +13,7 @@ import {rcaRules} from './rca-rules.ts';
 import {shrinkRules} from './verify-shrink.ts';
 import {axisRules} from './axis-comparison.ts';
 import {flowchartRules} from './verify-flowchart.ts';
+import {statesOuterRules} from './verify-states-outer.ts';
 import {concentricRules} from './verify-concentric.ts';
 import {gridRules} from './verify-grid.ts';
 import {boxLikeRules} from './verify-box-like.ts';
@@ -52,6 +53,7 @@ export const RULE_DOCS = {
   'legend-incomplete': '凡例に載っていない記法がある（diagram({legend: "auto"}) で補える。凡例が要らない図は diagram({legend: false})）',
   'legend-swatch-identical': '意味の違う 2 つの凡例の見本が同じ見た目（片方のトーンを替えるか、tones（diagram({tones}) か .svg-diagram.json の "tones"）で色を替える。同じトーン由来の組は別の role にするか accept）',
   'swimlane-lane-order': swimlaneRules['swimlane-lane-order'].doc,
+  'text-near-rule': "枠の中の字が枠の線まで 2px 未満(ADR 0120)。越えると problem(text-crosses-rule)。余白・幅を広げるか、文言を短くする",
   'text-mid-word-break': "レイアウトが、カタカナの語(「コンテキス/ト」)や英数字の語の途中で行を割っている。箱や列が最長の語より狭いときに起きる。diagram({keepWords: true}) で、箱を最長のカタカナの語より狭くしない(causeTree / tree / mindmap / faultTree / states / swimlane（cols: 'auto'）・bpmn の task。cloud・chevron・cycle・swimlane（明示列）には効かない)。ほかに、箱の幅を広げる・向き(dir)や maxNodeW を変える・文言を短くする・語の前後で改行を書く。漢字どうしの途中の改行は対象外。スペースの無い複合語の境目(「キャプチャ/ステージ」)は辞書なしでは見分けられず、誤検出になりうる(accept で許容する)",
   'glyph-missing': "図の文字に、絵文字として扱われない絵記号(✅ ❌ など。EMOJI_RE の外)がある。通常の文字のフォントで描かれ、字形が無いと空白になる(resvg のプレビューで確認できる)。icon.emoji() か SVG アイコン(box({icon}))を使うか、✓ ✗ などの字に置き換える",
   'connect-label-covers-arrow': connectorRules['connect-label-covers-arrow'].doc,
@@ -143,6 +145,7 @@ export const RULE_DOCS = {
   'doc-width': '文書の図の幅が本文の表示幅（約 930px）を超え、文字が縮む（canvas の図と slide + fill の図は対象外。デッキが描くときは出さないが、同じファイルの check / build は出す。diagram({maxWidth}) で図ごとに閾値を変える。幅そのものは diagram({width})）',
   'flowchart-decision-edges': flowchartRules['flowchart-decision-edges'].doc,
   'ladder-height-bound': flowchartRules['ladder-height-bound'].doc,
+  'states-outer-hint': statesOuterRules['states-outer-hint'].doc,
   'forest-clipped': forestRules['forest-clipped'].doc,
   'forest-weight-partial': forestRules['forest-weight-partial'].doc,
   'auto-fit-applied': layoutFitRules['auto-fit-applied'].doc,
@@ -202,6 +205,7 @@ export const RULE_LOCATION = {
   'legend-swatch-identical': 'band',
   'swimlane-lane-order': swimlaneRules['swimlane-lane-order'].scope,
   'text-mid-word-break': 'band-grouped',
+  'text-near-rule': 'band',
   'glyph-missing': 'band-grouped',
   'connect-label-covers-arrow': connectorRules['connect-label-covers-arrow'].scope,
   'chart-axis-mismatch': axisRules['chart-axis-mismatch'].scope,
@@ -292,6 +296,7 @@ export const RULE_LOCATION = {
   'doc-width': 'diagram',
   'flowchart-decision-edges': flowchartRules['flowchart-decision-edges'].scope,
   'ladder-height-bound': flowchartRules['ladder-height-bound'].scope,
+  'states-outer-hint': statesOuterRules['states-outer-hint'].scope,
   'forest-clipped': forestRules['forest-clipped'].scope,
   'forest-weight-partial': forestRules['forest-weight-partial'].scope,
   'auto-fit-applied': layoutFitRules['auto-fit-applied'].scope,

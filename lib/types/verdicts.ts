@@ -7,7 +7,7 @@ import type {LaidOutBand, LaidOutDiagram} from './index.ts';
 export type Severity = 'warn' | 'info';
 /** One rule result (rules.ts). `rule` is a key of RULE_DOCS. */
 /** What a machine reads about a finding (`check --format json`): the measured number against the threshold it was judged by, and how to fix it. */
-export interface FindingData {band?: string; measured: number; threshold: number; fix?: string}
+export interface FindingData {band?: string; measured: number; threshold: number; fix?: string; /** ADR 0123 D5 (`states-outer-hint`): the measure after the fix was tried, and the transitions it names (by their index). */ after?: number; edges?: {index: number; from: string; to: string}[]}
 export interface Finding extends Issue {
   rule: string;
   severity: Severity;

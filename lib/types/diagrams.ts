@@ -114,6 +114,11 @@ export interface Transition {
   strong?: boolean;
   /** Internal (flowchart() edges' `approval`, ADR 0096 D4): the approval chip the arrow carries in place of a label. */
   approval?: ApprovalChip;
+  /**
+   * ADR 0123: 'outer' runs this arrow in a lane outside the states, from face to face: a forward arrow above them (dir 'down': to their left), a return below
+   * (to their right), whatever layers it skips. 'inline' keeps a return inside even with `returns: 'outer'`. Not on a loop to the same state. Default: as `returns` says.
+   */
+  route?: 'inline' | 'outer';
 }
 /** What a flowchart() node is: a step (rounded box, the default), a decision (a diamond that holds the question) or a start / end (a pill). */
 export type FlowKind = 'process' | 'decision' | 'terminator';
@@ -134,7 +139,7 @@ export interface FlowNode {
 }
 /** An arrow of a flowchart: the same as a state diagram's transition (`label` is Yes / No on an arrow that leaves a decision). */
 /** An arrow of a flowchart: a transition that may carry an approval chip ("a person checks here", ADR 0096 D4) in place of its label. */
-export type FlowEdge = Omit<Transition, 'approval'> & {approval?: Approval};
+export type FlowEdge = Omit<Transition, 'approval' | 'route'> & {approval?: Approval};
 export interface FlowchartOpts extends Omit<StatesOpts, 'initial'> {
   /** Who does the work (2 to 4, ADR 0096 D4): a node names its owner with `by` and takes the owner's tone; legend: 'auto' lists them. `focus` wins over an owner's tone. */
   owners?: readonly Owner[];
@@ -196,6 +201,8 @@ export interface StatesBand extends Omit<StatesOpts, 'focus'> {
   numbered?: true;
   /** Internal: decisionLadder({justify: 'stretch'}). */
   stretch?: true;
+  /** Internal (arrowDiagram, ADR 0123 D5): false = no `states-outer-hint` (the author writes no transitions, so cannot write `route`). */
+  hint?: false;
   /** Internal (discussionMap, ADR 0115 D3): the outer width of these nodes (the text wraps to it; wider when the text cannot), so a column of the graph takes the figure's spare width. */
   nodeW?: Readonly<Record<string, number>>;
   states: StateItem[];
@@ -528,7 +535,9 @@ export interface LaidOutStates extends Rect, Dimmed {
   badges?: {cx: number; cy: number; r: number; size: number; label: string}[];
   initial?: {x: number; y: number; r: number};
   /** Orthogonal polylines from the tail state's box edge to the head's; the arrowhead is at the last point. */
-  edges: {from: string; to: string; points: {x: number; y: number}[]; line: 'solid' | 'dashed' | 'dotted'; tone?: 'danger' | 'accent' | 'muted'; strong?: boolean}[];
+  edges: {from: string; to: string; points: {x: number; y: number}[]; line: 'solid' | 'dashed' | 'dotted'; tone?: 'danger' | 'accent' | 'muted'; strong?: boolean; /** ADR 0123: an arrow in an outer lane of a band with `route: 'outer'` (its label must stay inside the band) */ outer?: true}[];
+  /** ADR 0123 D5: a tangled state diagram that `route: 'outer'` on these transitions untangles (measured: crossings + runs on one line, now and after). Not drawn. */
+  outerHint?: {crossings: number; runs: number; after: {crossings: number; runs: number}; edges: {index: number; from: string; to: string}[]};
   texts: TreeNodeText[];
   /** The icons of the states that have one (24px, above the label); `node` indexes `nodes`. */
   icons: {node: number; name: string; glyph: IconGlyph; x: number; y: number; size: number}[];
