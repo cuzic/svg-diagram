@@ -45,3 +45,11 @@ test('the orphan fix does not split a katakana run', () => {
 test('row({cols: 12}) with one unplaced child spans the grid', () => {
   assert.deepEqual(row([box({title: 'a'})], {cols: 12}).children.map(c => c.span), [12]);
 });
+
+test('「・」 stays with the word before it, and a Latin word after it stays with it; the line breaks after 「・」 only when the three do not fit', () => {
+  assert.deepEqual(wrapText('言語は JDK・Python を使う', opts(160)), ['言語は JDK・Python を', '使う']);
+  assert.deepEqual(wrapText('言語は JDK・Python を使う', opts(120)), ['言語は', 'JDK・Python を', '使う']);
+  assert.deepEqual(wrapText('言語は JDK・Python を使う', opts(80)), ['言語は JDK・', 'Python を', '使う']);
+  assert.deepEqual(wrapText('保守・Linux サーバー', opts(100)), ['保守・Linux', 'サーバー']);
+  assert.deepEqual(wrapText('アプリ・サーバー', opts(60)), ['アプリ・', 'サーバー'], 'a katakana word after it may go to the next line');
+});
