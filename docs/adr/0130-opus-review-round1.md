@@ -1,6 +1,6 @@
-# ADR 0127 review (Opus, round 1)
+# ADR 0130 review (Opus, round 1)
 
-Target: docs/adr-calendar @ e6b69e8c (`docs/adr/0127-calendar.md`, base `origin/main` b8980c67)
+Target: docs/adr-calendar @ e6b69e8c (`docs/adr/0130-calendar.md`, base `origin/main` b8980c67)
 
 ## Method
 
