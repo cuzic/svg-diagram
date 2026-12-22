@@ -147,7 +147,7 @@ export function layoutTreeBand(band: TreeBand, x: number, y: number, w: number, 
         lines.set(n, m);
         return {id: must(key.get(n)), size: {w: m.w, h: m.h}, ...(n.children?.length ? {children: n.children.map(build)} : {})};
       }
-      const m = measureNode(n.label, n.sub, maxW, widthOf, roles, env.wrap, floor, n.tags ? {tags: normalizeTags(n.tags)} : {});
+      const m = measureNode(n.label, n.sub, maxW, widthOf, roles, env.nodeWrap ?? env.wrap, floor, n.tags ? {tags: normalizeTags(n.tags)} : {});
       lines.set(n, m);
       return {id: must(key.get(n)), size: {w: m.w, h: m.h}, ...(n.children?.length ? {children: n.children.map(build)} : {})};
     };

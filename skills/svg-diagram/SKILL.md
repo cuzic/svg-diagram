@@ -103,7 +103,7 @@ bars([                                     // 1 本を目立たせる: tone
 
 - 12 列の行: `row([a, b], {cols: [6, 6]})`（`col:` を手で数えない）。`row([a, b, c], {cols: 12})` のように子に `span` を書かなければ、12/n 列ずつの等分（3 個なら 4+4+4）。
 - `row()` の子は `box()` / `group()` のほか `caption()` / `banner()` なども可（枠なし `group()` に自動で包まれる）。`versus()` の `children` は配列（縦積み）、`direction: 'row'` で横並び。共通部への接続線は垂直（矢頭なしは `connectArrow: 'none'`）。
-- 折り返しは文節単位（既定 `wrap: 'phrase'`）: カタカナ・漢字の連続は割れない。1 文字ずつ折りたいときだけ `diagram({wrap: 'char'})`。別の行の N 列目への矢印は、`row({id: 'top'})` の `top.col(5).top`。
+- 折り返し: `wrap` を書かないと、文章の箱（box・表・グラフなど）は `'bunsetsu-soft'`（ひらがなを前の語に付けて文節で折る）、木の図・フロー図の箱は `'phrase'`。どちらもカタカナ・漢字の連続は割れない。1 文字ずつ折りたいときだけ `diagram({wrap: 'char'})`。別の行の N 列目への矢印は、`row({id: 'top'})` の `top.col(5).top`。
 - 枠付きの `group` を `row` に並べて高さがそろうと、低いほうの中身は余りの中で縦中央に寄る。`group({valign: 'top'})` で上詰め、`'stretch'` で箱 1 つが余りを埋める（余りが 16px 未満なら動かない）。枠なしの `group({frame: false})` は既定が上詰めで、`valign` を書いたときだけ動く。
 - 接続線: `diagram({connectDefaults: {chip: true, route: 'elbow'}})` と `d.connect(from, to, {label})`。
 - 部品の組み合わせ: `styled(box, {tone: 'muted'})`（コンストラクタの既定。options が最後の帯は `styled(group, {tone: 'accent'}, {at: 1})`）、`diagram({transform: when(isType('box'), {tone: 'accent'})})`（条件で見た目だけ書き換え。`within('group')` で入れ子も指定）。

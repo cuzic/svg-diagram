@@ -33,9 +33,9 @@ export function layoutLadder(band: StatesBand, x: number, y: number, w: number, 
   const badge = stepBadgeGeom(roles), lead = band.numbered ? LEAD_PAD + 2 * badge.r : 0, numberedAt = (i: number): boolean => !!band.numbered && i % 2 === 0 && i < 2 * n;
   const measure = (i: number, max: number): NodeLines => {
     const s = state(i);
-    if (s.shape === 'diamond') return diamondLines(s.label, s.sub, max, 0, widthOf, roles, env.wrap, env.keepWords);
-    if (!numberedAt(i)) return measureNode(s.label, s.sub, max, widthOf, roles, env.wrap, env.keepWords);
-    const l = measureNode(s.label, s.sub, Math.max(MIN_BOX - lead, max - lead), widthOf, roles, env.wrap, env.keepWords);
+    if (s.shape === 'diamond') return diamondLines(s.label, s.sub, max, 0, widthOf, roles, env.nodeWrap ?? env.wrap, env.keepWords);
+    if (!numberedAt(i)) return measureNode(s.label, s.sub, max, widthOf, roles, env.nodeWrap ?? env.wrap, env.keepWords);
+    const l = measureNode(s.label, s.sub, Math.max(MIN_BOX - lead, max - lead), widthOf, roles, env.nodeWrap ?? env.wrap, env.keepWords);
     return {...l, w: l.w + lead};
   };
   const column = (ids: number[], max: number): Col => { const lines = ids.map(i => measure(i, max)), wd = Math.max(...lines.map(l => l.w)); return {lines, w: Math.max(Math.ceil(wd), Math.min(grid4(wd), max))}; };

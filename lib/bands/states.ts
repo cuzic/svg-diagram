@@ -18,6 +18,7 @@ import {anchorRects} from '../verify-rects.ts';
 
 export const statesDefinition: BandDef<StatesBand, LaidOutStates> = {
   type: 'states',
+  nodeBoxes: true,
   selfDimming: true,
   textSizes: textsAndLabels,
   ids: data => data.states.map(item => item.id),

@@ -120,6 +120,10 @@ interface BandHooks<D, L extends object> {
   readonly [EXTERNAL]?: true;
   emit(laid: L, env: EmitEnv): string;
   /** The emitter draws its own dim state. */
+  /** Its boxes are a tree-like or flow figure's (measureNode): with no `wrap` on the diagram they wrap 'phrase', as they did before the
+   *  default became 'bunsetsu-soft' for text (WrapEnv.nodeWrap). Read by lib/core.ts for a band laid out through `layout`; an internal
+   *  band (its layout takes the LayoutCtx) reads `ctx.nodeWrap` itself. */
+  nodeBoxes?: true;
   selfDimming?: true;
   spotlight?: SpotlightHooks<D, L>;
   svgDefs?(laid: L): SvgBandDefs;

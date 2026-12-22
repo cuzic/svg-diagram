@@ -14,6 +14,7 @@ import {anchorRects} from '../verify-rects.ts';
 
 const definition = {
   type: 'classes',
+  nodeBoxes: true,
   selfDimming: true,
   textSizes: textsAndLabels,
   ids: data => data.classes.map(item => item.id),

@@ -37,23 +37,24 @@
   <text x="668" y="117.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">1</text>
   </g>
   <text x="692" y="118" font-size="14" font-weight="700" fill="#22201b">検索と絞り込み</text>
-  <text x="692" y="137" font-size="14" font-weight="400" fill="#6f6659">品名・倉庫で絞る。最初に目が行</text>
-  <text x="692" y="157" font-size="14" font-weight="400" fill="#6f6659">く場所。</text>
+  <text x="692" y="137" font-size="14" font-weight="400" fill="#6f6659">品名・倉庫で絞る。最初に目が</text>
+  <text x="692" y="157" font-size="14" font-weight="400" fill="#6f6659">行く場所。</text>
   <g role="img" aria-label="注釈 2" data-badge="">
   <circle cx="668" cy="188" r="11" fill="#1d5fa8" stroke="#ffffff" stroke-width="2"/>
   <text x="668" y="193.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">2</text>
   </g>
   <text x="692" y="194" font-size="14" font-weight="700" fill="#22201b">検索結果</text>
-  <text x="692" y="214" font-size="14" font-weight="400" fill="#6f6659">絞り込んだ在庫の一覧。0 件のと</text>
-  <text x="692" y="234" font-size="14" font-weight="400" fill="#6f6659">きは空の状態（下の一覧表）。</text>
+  <text x="692" y="214" font-size="14" font-weight="400" fill="#6f6659">絞り込んだ在庫の一覧。0</text>
+  <text x="692" y="234" font-size="14" font-weight="400" fill="#6f6659">件のときは空の状態（下の</text>
+  <text x="692" y="253" font-size="14" font-weight="400" fill="#6f6659">一覧表）。</text>
   <g role="img" aria-label="注釈 3" data-badge="">
-  <circle cx="668" cy="264" r="11" fill="#1d5fa8" stroke="#ffffff" stroke-width="2"/>
-  <text x="668" y="269.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">3</text>
+  <circle cx="668" cy="284" r="11" fill="#1d5fa8" stroke="#ffffff" stroke-width="2"/>
+  <text x="668" y="289.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">3</text>
   </g>
-  <text x="692" y="271" font-size="14" font-weight="700" fill="#22201b">詳細</text>
-  <text x="692" y="291" font-size="14" font-weight="400" fill="#6f6659">選んだ在庫の数と棚。詳細は、次</text>
-  <text x="692" y="310" font-size="14" font-weight="400" fill="#6f6659">の「在庫インサイト」の構成を</text>
-  <text x="692" y="330" font-size="14" font-weight="400" fill="#6f6659">参照。</text>
+  <text x="692" y="291" font-size="14" font-weight="700" fill="#22201b">詳細</text>
+  <text x="692" y="310" font-size="14" font-weight="400" fill="#6f6659">選んだ在庫の数と棚。詳細は、</text>
+  <text x="692" y="330" font-size="14" font-weight="400" fill="#6f6659">次の「在庫インサイト」の構成を</text>
+  <text x="692" y="350" font-size="14" font-weight="400" fill="#6f6659">参照。</text>
 
   <text x="470" y="422" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6659">2 在庫インサイトの構成</text>
 
@@ -103,8 +104,8 @@
   <text x="668" y="617.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">3</text>
   </g>
   <text x="692" y="620" font-size="14" font-weight="700" fill="#22201b">根拠</text>
-  <text x="692" y="639" font-size="14" font-weight="400" fill="#6f6659">根拠の種類と取得時刻は必須。欠</text>
-  <text x="692" y="659" font-size="14" font-weight="400" fill="#6f6659">けた所見は作れない。</text>
+  <text x="692" y="639" font-size="14" font-weight="400" fill="#6f6659">根拠の種類と取得時刻は必須。</text>
+  <text x="692" y="659" font-size="14" font-weight="400" fill="#6f6659">欠けた所見は作れない。</text>
   <g role="img" aria-label="注釈 4" data-badge="">
   <circle cx="668" cy="692" r="11" fill="#1d5fa8" stroke="#ffffff" stroke-width="2"/>
   <text x="668" y="697.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">4</text>
