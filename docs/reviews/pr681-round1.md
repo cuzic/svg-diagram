@@ -1,6 +1,6 @@
 # PR #681 レビュー 1 巡目(Opus)
 
-対象: d1de4d8b(ADR 0128 の実装)。Blocker なし。PNG・JPEG・GIF で元の画素が残る道は見つからなかった(zoom・blur の `<use>`、段階表示、pptx は作り直した `href` を使う。`content` は配置にだけ使い出力しない。矩形の外向きの丸めと `cut` の位置は一致。`redact` の無い写真は今までと同じ道を通る。`lib/image.ts` は純粋のまま)。
+対象: d1de4d8b(ADR 0129 の実装)。Blocker なし。PNG・JPEG・GIF で元の画素が残る道は見つからなかった(zoom・blur の `<use>`、段階表示、pptx は作り直した `href` を使う。`content` は配置にだけ使い出力しない。矩形の外向きの丸めと `cut` の位置は一致。`redact` の無い写真は今までと同じ道を通る。`lib/image.ts` は純粋のまま)。
 
 | ID | 指摘 | 対応 |
 | --- | --- | --- |

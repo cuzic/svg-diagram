@@ -60,7 +60,7 @@ export interface ImageZoom {
   reveal?: number;
   until?: number;
 }
-/** A region covered on the picture: 'fill' paints it opaque, 'blur' blurs it, 'pixelate' turns it into coarse squares. Baked into the embedded picture when it is read (ADR 0128): the covered pixels are in no output. A file that cannot be baked (WebP) keeps them (warning `image-redact-embedded`). */
+/** A region covered on the picture: 'fill' paints it opaque, 'blur' blurs it, 'pixelate' turns it into coarse squares. Baked into the embedded picture when it is read (ADR 0129): the covered pixels are in no output. A file that cannot be baked (WebP) keeps them (warning `image-redact-embedded`). */
 export interface ImageRedact {
   rect: ImageRect;
   /** Default 'fill'. */
@@ -171,7 +171,7 @@ export interface ImageBand {
   clamp?: boolean;
   /** Set when the file was cut to `crop` when it was read: the cut's top-left corner in the original file's pixels, and the original's size. */
   cut?: {x: number; y: number; fileW: number; fileH: number};
-  /** Set when `redact` was baked into `href` when the file was read: the covered pixels are gone from it (ADR 0128). */
+  /** Set when `redact` was baked into `href` when the file was read: the covered pixels are gone from it (ADR 0129). */
   baked?: true;
   /** Where the picture has content (text, lines, edges), read from its pixels when the file is read: cells of `cell` x `cell` px of the
    *  shown region, row by row, each the share (0 to 1) of its pixels on a sharp edge. Notes, zooms and badges keep off such cells. */
@@ -206,7 +206,7 @@ export interface LaidOutImage extends Rect, Dimmed {
   zooms: LaidOutImageZoom[];
   redact: LaidOutImageRedact[];
   clicks: LaidOutImageClick[];
-  /** `redact` is baked into `href` (ADR 0128). */
+  /** `redact` is baked into `href` (ADR 0129). */
   baked?: true;
   /** With crop: where the whole file is drawn (px), so that only the picture's rectangle of it shows. */
   file?: Rect;

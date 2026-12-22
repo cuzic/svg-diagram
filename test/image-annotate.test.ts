@@ -146,7 +146,7 @@ test('a zoom draws the region enlarged in a window tied to it by a line; its id 
   void laidOut;
 });
 
-test('redact is baked into the picture: a fill keeps its tone over it, a blur needs no filter, and nothing warns (ADR 0128)', async () => {
+test('redact is baked into the picture: a fill keeps its tone over it, a blur needs no filter, and nothing warns (ADR 0129)', async () => {
   const r = await renderDiagram(diagram({theme: 'blue', title: 't'}).add(image(kitchen, {alt: 'x', width: 480, redact: [{rect: [0, 0, 0.3, 0.2]}, {rect: [0.5, 0.5, 0.2, 0.2], style: 'blur'}]})), {name: 'r.svg', budget: 'cacheOnly'});
   assert.ok(!r.verdict.findings.some(f => f.rule === 'image-redact-embedded'));
   assert.doesNotMatch(r.svg, /<feGaussianBlur/);

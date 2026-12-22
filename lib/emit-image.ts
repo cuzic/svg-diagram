@@ -26,7 +26,7 @@ export function renderImage(b: LaidOutImage, day: Theme, tones: ToneEnv, stage?:
     out.push(`<clipPath id="${picId}-crop"><rect x="${pic.x}" y="${pic.y}" width="${pic.w}" height="${pic.h}"/></clipPath>`);
     out.push(`<image${needsId ? ` id="${picId}"` : ''} x="${n(b.file.x)}" y="${n(b.file.y)}" width="${n(b.file.w)}" height="${n(b.file.h)}" href="${b.href}" preserveAspectRatio="none" clip-path="url(#${picId}-crop)"${aria}/>`);
   } else out.push(`<image${needsId ? ` id="${picId}"` : ''} x="${pic.x}" y="${pic.y}" width="${pic.w}" height="${pic.h}" href="${b.href}" preserveAspectRatio="none"${aria}/>`);
-  // redaction: baked into the picture when it was read (ADR 0128), so only a fill's tone is drawn over it; else covers (the pixels stay underneath)
+  // redaction: baked into the picture when it was read (ADR 0129), so only a fill's tone is drawn over it; else covers (the pixels stay underneath)
   b.redact.forEach((r0, i) => {
     const r = {...r0, ...r4(r0)};
     if (b.baked && r.style !== 'fill') return;

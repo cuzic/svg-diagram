@@ -1,4 +1,4 @@
-// image({redact}) is baked into the embedded picture when it is read (ADR 0128): the covered pixels are in no output.
+// image({redact}) is baked into the embedded picture when it is read (ADR 0129): the covered pixels are in no output.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

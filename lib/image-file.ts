@@ -82,7 +82,7 @@ export function prepareImage(band: ImageBand): void {
   for (let i = 3; i < px.length; i += 4) if (px[i]) { any = true; break; }
   if (!any) return;
   band.content = contentMap(px, r.w, r.h);
-  // redact: the shown region drawn again without the covered pixels, so they are in no output (ADR 0128); larger or not
+  // redact: the shown region drawn again without the covered pixels, so they are in no output (ADR 0129); larger or not
   const baked = band.redact?.length ? bakeRedact(lib, svg, px, r, band) : null;
   if (baked || band.crop) {
     const png = baked ?? Buffer.from(drawn.asPng());
@@ -98,7 +98,7 @@ export function prepareImage(band: ImageBand): void {
 type Box = {x: number; y: number; w: number; h: number};
 /**
  * The shown region `r` (drawn by `svg` as `px`, premultiplied RGBA) as a PNG with each redact rect rebuilt: the picture is drawn
- * through a mask with the rects cut out, so no covered pixel is drawn, and each rect gets its own content (ADR 0128 D1, D4).
+ * through a mask with the rects cut out, so no covered pixel is drawn, and each rect gets its own content (ADR 0129 D1, D4).
  * A blur or pixelate rect reads the picture without the fill rects, so what a fill hides does not reach its neighbours.
  */
 function bakeRedact(lib: Resvg, svg: string, px: Uint8Array | Buffer, r: Box, band: ImageBand): Buffer | null {
@@ -117,7 +117,7 @@ function bakeRedact(lib: Resvg, svg: string, px: Uint8Array | Buffer, r: Box, ba
       // over the page colour: the blur fades to transparent at the picture's edge
       body.push(`<g clip-path="url(#c${i})">${rectEl(b, PALETTE.bg)}<g filter="url(#f${i})"><g mask="url(#nofill)">${pic}</g></g></g>`);
     } else if (b.style === 'pixelate') {
-      // about one text line per square: a line of text becomes one row of squares (ADR 0128 D4)
+      // about one text line per square: a line of text becomes one row of squares (ADR 0129 D4)
       const cell = Math.min(32, Math.max(12, Math.min(b.w, b.h)));
       for (let cy = b.y; cy < b.y + b.h; cy += cell) for (let cx = b.x; cx < b.x + b.w; cx += cell) {
         const cw = Math.min(cell, b.x + b.w - cx), ch = Math.min(cell, b.y + b.h - cy);

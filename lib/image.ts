@@ -48,7 +48,7 @@ export function sourceOf(band: ImageBand): Box {
   if (r.x < -0.5 || r.y < -0.5 || r.x + r.w > W + 0.5 || r.y + r.h > H + 0.5) throw new Error(`image(${band.src}): crop ${JSON.stringify(band.crop)} is not inside the file (${W}x${H}px)`);
   return r;
 }
-/** The redact rects in pixels of the shown region `r` (`r.x`, `r.y`: its corner in the file), widened to whole pixels so no covered pixel is half kept, and cut to the region (ADR 0128). */
+/** The redact rects in pixels of the shown region `r` (`r.x`, `r.y`: its corner in the file), widened to whole pixels so no covered pixel is half kept, and cut to the region (ADR 0129). */
 export function redactPixels(band: ImageBand, r: Box): (Box & {style: 'fill' | 'blur' | 'pixelate'})[] {
   return (band.redact ?? []).flatMap(rd => {
     const [a = 0, b = 0, c = 0, d = 0] = rd.rect;
