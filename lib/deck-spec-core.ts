@@ -295,6 +295,8 @@ export function autoRowIssues(slide: Json, i: number, figure: (k: number) => boo
  * and the rest of the figure is checked without it, so a bad canvas does not hide its other mistakes.
  */
 function checkFigure<T>(figure: unknown, at: FigureLocation, issues: (SpecIssue | T)[], validateFigure: (figure: unknown, at: FigureLocation) => T): void {
+  // ADR 0124: a deck file's reader takes video figures out before the check; one left here was given where there are no files (the Worker, MCP)
+  if (typeof figure === 'object' && figure !== null && !Array.isArray(figure) && Object.hasOwn(figure, 'video')) { issues.push({path: at('video'), message: 'a video is read from a file next to the deck: show the deck with `serve` or `site`, or draw it with `pptx-deck`, from a deck file'}); return; }
   const canvas = typeof figure === 'object' && figure !== null && !Array.isArray(figure) && Object.hasOwn(figure, 'canvas');
   if (canvas) issues.push({path: at('canvas'), message: 'is for a figure drawn alone: a deck slide sizes its figure to the room left on the slide (leave canvas out)'});
   const {canvas: _refused, ...rest} = canvas ? figure as Json : {};

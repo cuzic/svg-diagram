@@ -78,6 +78,13 @@ const FIGURE_DESCRIPTION = 'A figure: the same JSON spec as a single diagram, wi
 
 const FIGURE_PATH = {type: 'string', pattern: '\\.(ts|json)$', patternErrorMessage: 'A figure path ends in .ts or .json (relative to this deck); or write the spec itself.', description: 'The path of a diagram source (.ts) or of a figure file (.json), relative to this deck file.'};
 
+/** ADR 0124 D1: a video in a figure's place (only in a deck file: the paths are read next to it). */
+const FIGURE_VIDEO = {type: 'object', properties: {
+  video: {type: 'string', pattern: '\\.([Mm][Pp]4|[Ww][Ee][Bb][Mm])$', patternErrorMessage: 'A video is a .mp4 or .webm file (relative to this deck, inside its folder).', description: 'The video file (.mp4 or .webm), relative to this deck file and inside its folder. serve and site play it on the slide.'},
+  poster: {type: 'string', pattern: '\\.([Pp][Nn][Gg]|[Jj][Pp][Ee]?[Gg])$', patternErrorMessage: 'A poster is a .png, .jpg or .jpeg file (relative to this deck, inside its folder).', description: 'The still picture (PNG or JPEG) shown before it plays, and in the PNG, PDF and PowerPoint. Without one: a grey plate with the file name.'},
+  title: {type: 'string', minLength: 1, maxLength: 80, ...ONE_LINE, description: 'What the video is, in a few words (read out, and the alternative text). Default: the file name.'},
+}, required: ['video'], additionalProperties: false, description: 'A video (ADR 0124): played on the slide by serve and site; a picture of its poster with a "▶ 動画" mark elsewhere.'};
+
 /** deckSchema with every figure the figure (written once) or the path of a figure file, as lib/deck-load.ts reads them. */
 function deckFile(): SchemaNode {
   const props = deckSchema.properties as Record<string, JsonSchema>;
@@ -88,7 +95,7 @@ function deckFile(): SchemaNode {
   const column = columns.items as JsonSchema;
   const columnProps = column.properties as Record<string, JsonSchema>;
   const cells = slideProps['cells'] as JsonSchema, cell = cells.items as JsonSchema, cellProps = cell.properties as Record<string, JsonSchema>;
-  const figure = (description: string | undefined): SchemaNode => ({anyOf: [FIGURE_PATH, {$ref: '#/definitions/figure'}], ...(description ? {description} : {})});
+  const figure = (description: string | undefined): SchemaNode => ({anyOf: [FIGURE_PATH, FIGURE_VIDEO, {$ref: '#/definitions/figure'}], ...(description ? {description} : {})});
   // notes and a column's (or a cell's, ADR 0096 D1) text may hold line breaks (lib/deck-spec.ts takes them out before checking): not one-line texts
   const deck = oneLine(deckSchema) as {properties: {slides: {items: {properties: Record<string, {items: {properties: Record<string, unknown>}}>}}}};
   const oneLineSlide = deck.properties.slides.items.properties;

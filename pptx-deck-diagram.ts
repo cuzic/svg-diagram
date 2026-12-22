@@ -11,9 +11,10 @@ import {chooseColumns, columnWidths, figureRooms, maxScale, type FigureFit} from
 import {closeMeasurer, configureMeasure, measureAll, splitAtoms, textWidth} from './lib/measure.ts';
 import {autoColumns, cellPaths, columnFigurePath, figurePath, figureProblemErrors, fitOf, sharedColumns, withAreaColumns} from './lib/deck-spec-core.ts';
 import {figureKey} from './lib/deck-file.ts';
+import {withVideoNotes} from './lib/deck-video.ts';
 import {deckFindings, figureAccept} from './lib/deck-rules.ts';
 import {loadDeckSelective} from './lib/deck-load-selective.ts';
-import {drawColumnFigure, fillWidthWarning, growColumnFigure, renderDeckFigure} from './lib/deck-render-figure.ts';
+import {drawColumnFigure, fillWidthWarning, growColumnFigure, renderDeckFigure, seedVideos} from './lib/deck-render-figure.ts';
 import {figureMinPt} from './lib/pptx/deck-figure.ts';
 import {figurePartTypes, deckEntries, deckTexts, planDeckSlide, slideIssues, type DeckFigure, type TextWidth} from './lib/pptx/deck.ts';
 import {planSlide, fontsOf} from './lib/pptx/slide.ts';
@@ -44,7 +45,7 @@ const fail = (lines: string[]): never => { for (const l of lines) console.error(
 try {
   const got = await loadDeckSelective(deckFile);
   if (!got.ok) fail(got.errors);
-  const {deck: written, sources} = (got as Extract<typeof got, {ok: true}>).loaded, deck = withAreaColumns(written);
+  const {deck: written, sources, videos} = (got as Extract<typeof got, {ok: true}>).loaded, deck = withVideoNotes(withAreaColumns(written), videos);
   const placed = cellPaths(written).line; // ADR 0096 D1: messages about cells placed back on them
   const project = loadConfig(dir);
   // ADR 0095 C6: the deck's accept over the project's, its figure rules handed to every figure (a .ts one has no spec to hold them)
@@ -52,7 +53,7 @@ try {
   configureMeasure(cfg);
   const fonts = fontsOf(font), rasterFonts = fontFilesOf(cfg.fonts);
   const errors: string[] = [];
-  const read = new Map<string, Promise<Diagram>>(); // ADR 0106 D1: each .ts figure read once in this render
+  const read = seedVideos(new Map<string, Promise<Diagram>>(), videos, cfg); // ADR 0106 D1, ADR 0124: each .ts figure read once in this render
   // the slide's own text is measured as the figures are: in one batch, by atoms (lib/atoms.ts); first, as it decides each figure's room
   const requests = new Map<string, MeasureRequest>();
   const key = (atom: string, size: number, weight: number) => `${size}|${weight}|${atom}`;

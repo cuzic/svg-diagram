@@ -2,10 +2,10 @@
 // with the same measuring, everything placed by lib/deck-layout.ts and outlined with the project's font files (lib/font-metrics.ts).
 import {deckFindings, figureAccept} from '../deck-rules.ts';
 import {createHash} from 'node:crypto';
-import {chooseColumns, columnWidths, deckTexts, figurePartTypes, figureRooms, maxScale, planDeckLayout, roomMessage, smallTextWarning, type FigureFit, type TextWidth} from '../deck-layout.ts';
+import {chooseColumns, columnWidths, SLIDE_H, SLIDE_W, deckTexts, figurePartTypes, figureRooms, maxScale, planDeckLayout, roomMessage, smallTextWarning, type FigureFit, type TextWidth} from '../deck-layout.ts';
 import {autoColumns, cellPaths, columnFigurePath, figurePath, figureProblemErrors, fitOf, sharedColumns, withAreaColumns} from '../deck-spec-core.ts';
 import {figureKey, hasSource, type LoadedDeck} from '../deck-file.ts';
-import {drawColumnFigure, fillWidthWarning, growColumnFigure, renderDeckFigure} from '../deck-render-figure.ts';
+import {drawColumnFigure, fillWidthWarning, growColumnFigure, renderDeckFigure, seedVideos} from '../deck-render-figure.ts';
 import {figureMinPt} from '../pptx/deck-figure.ts';
 import {measureAll, splitAtoms, textWidth} from '../measure.ts';
 import {outlineFontFromFiles, textBox} from '../font-metrics.ts';
@@ -15,6 +15,7 @@ import type {Diagram, MeasureRequest} from '../types/core.ts';
 import type {LaidOutDiagram} from '../types/index.ts';
 import type {Config} from '../types/project.ts';
 import {slideSvg, slideText} from './slide-svg.ts';
+import {videoOnSlide, type SlideVideo} from '../deck-video.ts';
 import {checkSlideSvg} from './svg-allow.ts';
 
 export interface RenderedSlide {
@@ -23,6 +24,8 @@ export interface RenderedSlide {
   hash: string;
   /** What the slide says, for <img alt>. */
   text: string;
+  /** ADR 0124: the videos laid over the slide's pictures of them, where it has any. */
+  videos?: SlideVideo[];
   title: string;
   notes: string;
 }
@@ -61,7 +64,7 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
   const accept = {...project.accept, ...loaded.deck.accept}, cfg: Config = {...project, accept: figureAccept(accept)};
   const {sources} = loaded, deck = withAreaColumns(loaded.deck), paths = cellPaths(loaded.deck); // ADR 0096 D1: cells drawn as placed columns
   const errors: string[] = [], warnings: string[] = [];
-  const read = new Map<string, Promise<Diagram>>(); // ADR 0106 D1: each .ts figure read once in this render
+  const read = seedVideos(new Map<string, Promise<Diagram>>(), loaded.videos, cfg); // ADR 0106 D1: each .ts figure read once in this render
   const cache = opts.cache, settings = JSON.stringify([cfg, opts.fontStamp ?? '']);
   const keys = deck.slides.map((s, i) => {
     if (!cache || hasSource(sources, i)) return null;
@@ -155,7 +158,12 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
     if (out.missing.length || out.unsupported.length || !allowed.ok) return null;
     for (const w of said) warnings.push(`${here}${w.at}: ${w.text}`);
     const firstTitle = f?.title ?? cols.find(c => c)?.title;
-    const slide = {svg: out.svg, hash: sha256(out.svg), text: slideText(s, f?.title, cols.map(c => c?.title)), title: s.title ?? firstTitle ?? ''};
+    const video = (k: string, d: DrawnFigure | null | undefined, place: {x: number; y: number; k: number} | null | undefined) => {
+      const v = loaded.videos?.get(k);
+      return v && d && place ? [videoOnSlide(v, d.laidOut, place, {w: SLIDE_W, h: SLIDE_H})] : [];
+    };
+    const videos = [...video(figureKey(i), f, layout.figure), ...layout.columns.flatMap((c, j) => video(figureKey(i, j), cols[j], c.figure))];
+    const slide = {svg: out.svg, hash: sha256(out.svg), text: slideText(s, f?.title, cols.map(c => c?.title)), title: s.title ?? firstTitle ?? '', ...(videos.length ? {videos} : {})};
     const k = keys[i];
     if (k && cache) cache.set(k, {slide, warnings: said});
     return {...slide, notes: s.notes ?? ''};
