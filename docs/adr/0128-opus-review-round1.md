@@ -1,6 +1,6 @@
-# ADR 0127 Opus レビュー 1 巡目
+# ADR 0128 Opus レビュー 1 巡目
 
-対象: `0127-image-redact-bake.md`(最初の版)。レビューは Opus(読むだけ)。指摘 2 Blocker・5 Major・5 Minor・3 Nit。
+対象: `0128-image-redact-bake.md`(最初の版)。レビューは Opus(読むだけ)。指摘 2 Blocker・5 Major・5 Minor・3 Nit。
 
 ## 指摘(要約)
 
