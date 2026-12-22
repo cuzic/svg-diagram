@@ -19,6 +19,7 @@ import {cloudDefinition} from './bands/cloud.ts';
 import {clustermapDefinition} from './bands/clustermap.ts';
 import {comboDefinition} from './bands/combo.ts';
 import {chatDefinition} from './bands/chat.ts';
+import {routeStripDefinition} from './bands/route-strip.ts';
 import {comicDefinition} from './bands/comic.ts';
 import {compareDefinition} from './bands/compare.ts';
 import {concentricDefinition} from './bands/concentric.ts';
@@ -121,6 +122,7 @@ export const FULL_DEFINITIONS: FullDefinitions = {
   classes: classesDefinition,
   cloud: cloudDefinition,
   chat: chatDefinition,
+  routeStrip: routeStripDefinition,
   comic: comicDefinition,
   concentric: concentricDefinition,
   connect: connectDefinition,

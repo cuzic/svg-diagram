@@ -44,6 +44,9 @@ const internalExports = {
     detachData: 'copies diagram data for the renderer',
     layoutFitted: 'lays out a diagram for the renderer',
   },
+  './dsl/route-strip.ts': {
+    routeStripIssues: 'checks a route strip input for the DSL and the spec part (ADR 0125 D3)',
+  },
   './finding-rules.ts': {
     analysisFindings: 'turns band analysis into findings',
     applyFindingAcceptance: 'applies the acceptance settings during verification',
