@@ -155,6 +155,7 @@ try {
         ...(!bands.includes('fta.js') ? ['fta-rules.js'] : []),
         ...(!bands.includes('forest.js') ? ['forest-rules.js'] : []),
         ...(!bands.includes('route-strip.js') ? ['route-strip-rules.js', 'emit-route-strip.js', 'clock.js'] : []),
+        ...(!bands.includes('geo-map.js') ? ['geo-map-rules.js', 'emit-geo-map.js', 'geo.js'] : []),
         ...(!bands.includes('table.js') ? ['table-rules.js', 'table-number-rules.js'] : []),
         ...(!bands.includes('swimlane.js') ? ['swimlane-rules.js'] : []),
         ...(!bands.some(band => ['box.js', 'group.js', 'grid.js', 'row.js', 'quadrant.js'].includes(band)) ? ['layout-metrics.js'] : [])],
@@ -228,7 +229,7 @@ try {
     source: `
       import {renderBands} from 'svg-diagram/core';
       import {geoMap} from 'svg-diagram/bands/geo-map';
-      export const draw = (measure = ${measure}) => renderBands([geoMap({places: [{id: 'a', lat: 35.1, lon: 138.2, label: 'Station'}, {id: 'b', lat: 35.3, lon: 138.3, label: 'View'}], routes: [{through: ['a', 'b']}]})], {width: 480, measure});
+      export const draw = (measure = ${measure}) => renderBands([geoMap({places: [{id: 'a', lat: 35.1, lon: 138.2, label: 'Review'}, {id: 'b', lat: 35.3, lon: 138.3, label: 'View'}], routes: [{through: ['a', 'b']}]})], {width: 480, measure});
     `,
     include: 'bands/geo-map.js', draw: true,
     exclude: [...legacy, 'full-definitions.js', 'dsl-pure.js', 'layout-measure.js', 'layout-connect.js', 'reveal-handlers.js', 'band-ids.js',
