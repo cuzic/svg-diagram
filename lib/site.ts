@@ -167,29 +167,40 @@ const KEPT = ['id', 'section', 'item', 'breadcrumb'] as const;
 export function failedSlides(errors: readonly string[], sources: ReadonlyMap<string, string>): Map<number, string> | null {
   const got = new Map<number, string>();
   for (const e of errors) {
-    const at = /^[^A-Za-z]*slides\[(\d+)\]/.exec(e)?.[1] ?? [...sources].find(([, f]) => e.includes(f))?.[0].split(':')[0];
+    // a .ts figure's problem begins with its file (formatBuildError): another file named in the message is not where it is
+    const head = e.replace(/^[✗\s]+/, '');
+    const at = /^[^A-Za-z]*slides\[(\d+)\]/.exec(e)?.[1] ?? [...sources].find(([, f]) => head.startsWith(`${f}:`))?.[0].split(':')[0];
     if (at === undefined) return null;
     if (!got.has(Number(at))) got.set(Number(at), e);
   }
   return got;
 }
 
-/** A problem as a placeholder shows it to everyone who opens the site: one line, no folders (only a file's own name), at most 100 characters. */
-export function shortReason(error: string): string {
-  const line = (error.split('\n')[0] ?? '').replace(/^[✗\s]+/, '')
+/**
+ * A problem as a placeholder shows it to everyone who opens the site: one line, no folders (only a file's own name), at most 100 characters.
+ * `folders` (absolute: the home, the working and the deck's folder) are cut first with everything after them up to the file's name, so a
+ * folder with a space in its name goes too; any other absolute path is cut to its last name.
+ */
+export function shortReason(error: string, folders: readonly string[] = []): string {
+  let line = (error.split('\n')[0] ?? '').replace(/^[✗\s]+/, '');
+  for (const f of [...folders].filter(Boolean).sort((a, b) => b.length - a.length)) {
+    const forms = [`file://${f.replace(/\\/g, '/')}`, f, f.replace(/\\/g, '/')].map(x => x.replace(/[\\/]+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    line = line.replace(new RegExp(`(?:${forms.join('|')})(?:[\\\\/][^\\\\/:\\n]*(?=[\\\\/]))*[\\\\/]?`, 'g'), '');
+  }
+  line = line
     .replace(/(?<![\w.~-])(?:file:\/\/)?(?:[A-Za-z]:)?[\\/](?:[^\s\\/]+[\\/])+([^\s\\/:'"」）)]+)/g, '$1').replace(/\{/g, '｛').replace(/\}/g, '｝').trim(); // a {ref:…} in the message is not a reference in the placeholder
   return line.length > 100 ? `${line.slice(0, 99)}…` : line;
 }
 
-/** The deck (as read from its file) with each slide in `failed` (index → problem) replaced by a placeholder that says why. */
-export function withPlaceholders(deck: unknown, failed: ReadonlyMap<number, string>): unknown {
+/** The deck (as read from its file) with each slide in `failed` (index → problem) replaced by a placeholder that says why; one in `bare` keeps no field (a kept one may be what is wrong). */
+export function withPlaceholders(deck: unknown, failed: ReadonlyMap<number, string>, folders: readonly string[] = [], bare: ReadonlySet<number> = new Set()): unknown {
   const slides = isObject(deck) && Array.isArray(deck['slides']) ? deck['slides'] : null;
   if (!slides) return deck;
   return {...(deck as Record<string, unknown>), slides: slides.map((s: unknown, i) => {
     const why = failed.get(i);
     if (why === undefined) return s;
-    const kept = isObject(s) ? Object.fromEntries(KEPT.filter(k => s[k] !== undefined).map(k => [k, s[k]])) : {};
-    return {...kept, title: PLACEHOLDER_TITLE, lead: `理由: ${shortReason(why)}`};
+    const kept = isObject(s) && !bare.has(i) ? Object.fromEntries(KEPT.filter(k => s[k] !== undefined).map(k => [k, s[k]])) : {};
+    return {...kept, title: PLACEHOLDER_TITLE, lead: `理由: ${shortReason(why, folders)}`};
   })};
 }
 

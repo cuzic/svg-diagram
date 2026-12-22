@@ -95,7 +95,7 @@ CI で「SVG が最新か」だけ見るなら `svg-diagram check --drift diagra
 **複数のデッキをサイトにする（`svg-diagram site`）**: `svg-diagram site site.json --out dist`（またはデッキを並べて `svg-diagram site a/deck.json b/deck.json --out dist`）は、デッキを静的なサイトに書き出す（ADR 0067）。一覧のページと、デッキごとに `serve` の聴き手と同じ画面（発表者なし）・印刷のページ・スライドの SVG を作る。ノートは書き出さない。ネットワークには触れないので、置くのは自分で行う（Cloudflare なら `npx wrangler deploy`。手順は `docs/deck-site-deploy.md`）。 `--png PNGDIR [--scale N]` を足すと、同じ 1 回の実行で全部のスライドを `PNGDIR/<slug>/001.png`… の PNG にも書き出す（既定 2 倍。`--out` なしなら PNG だけ。前の回の番号の PNG は消し、ほかのファイルには触れない。ADR 0100）。
 
 - 中のリンクはすべて相対なので、サイトの根でも `/slides/` の下でも動く。ページの CSP は `<meta>` に、スライドの CSP と長いキャッシュは `_headers`（Cloudflare・Netlify が読む）に入る。
-- どれか 1 枚でも描けなければ何も書かない。`--keep-going` を足すと、描けないスライドを「このスライドは描けませんでした」と理由（1 行、フォルダの名前は除く）の代わりのスライドにして、残りを書く（読めないデッキは丸ごと外す）。標準エラーの最後に描けなかったスライドを並べ、終了コードは 1 のまま。`slides.json` の代わりのスライドには `"failed": true`、`manifest.json` のデッキには `failed`（1 からのスライドの番号）が付く（ADR 0127）。`dist/` は丸ごと置き換えるが、`site` が書いていないファイルがあれば止まる（足したいファイルは `site.json` の `extra`）。
+- どれか 1 枚でも描けなければ何も書かない。`--keep-going` を足すと、描けないスライドを「このスライドは描けませんでした」と理由（1 行、フォルダの名前は除く）の代わりのスライドにして、残りを書く（デッキ全体が読めないときは今までどおり何も書かない）。標準エラーの最後に描けなかったスライドを並べ、終了コードは 1 のまま。`slides.json` の代わりのスライドには `"failed": true`、`manifest.json` のデッキには `failed`（1 からのスライドの番号）が付く（ADR 0127）。`dist/` は丸ごと置き換えるが、`site` が書いていないファイルがあれば止まる（足したいファイルは `site.json` の `extra`）。
 - 同じ入力からは同じバイト列ができる。スライドの名前は中身のハッシュなので、デプロイでは変わったものだけが送られる。
 
 **Markdown から使う**: 図のソースを画像として書く（`![流れ図](./diagrams/flow.diagram.ts)`。パスは Markdown ファイルからの相対）。

@@ -74,6 +74,8 @@ test('manifest.json and slides.json: sorted files, no notes, the page\'s field n
 
 test('--keep-going (ADR 0127): problems placed on slides, reasons without folders, placeholders keep the references', () => {
   const sources = new Map([['3', '/w/deck/fig.ts'], ['5:1', '/w/deck/col.ts']]);
+  assert.deepEqual(failedSlides(['✗ /w/deck/fig.ts: Cannot find module x imported from /w/deck/col.ts'], sources), new Map([[3, '✗ /w/deck/fig.ts: Cannot find module x imported from /w/deck/col.ts']]));
+  assert.equal(failedSlides(['Error: x\n    at /w/deck/fig.ts:1:1'], sources), null); // only where the line begins
   assert.deepEqual(failedSlides(['slides[1].figure: a', '✗ slides[1].lead: b', '✗ /w/deck/fig.ts: c', '✗ /w/deck/col.ts: d'], sources), new Map([[1, 'slides[1].figure: a'], [3, '✗ /w/deck/fig.ts: c'], [5, '✗ /w/deck/col.ts: d']]));
   assert.equal(failedSlides(['deck.json: Unexpected end of JSON input'], sources), null);
   assert.equal(shortReason('✗ /home/u/deck/fig.ts: cannot read /home/u/data/x.csv\n    at f (file:///home/u/deck/fig.ts:1:7)'), 'fig.ts: cannot read x.csv');
@@ -81,7 +83,10 @@ test('--keep-going (ADR 0127): problems placed on slides, reasons without folder
   assert.equal(shortReason('C:\\Users\\u\\deck\\fig.ts: x'), 'fig.ts: x');
   assert.equal(shortReason('slides[0].lead: {ref: x} names no slide'), 'slides[0].lead: ｛ref: x｝ names no slide');
   assert.equal(shortReason('x'.repeat(200)).length, 100);
+  assert.equal(shortReason('✗ /home/Jo Ann/deck/fig.ts: cannot read /home/Jo Ann/My Data/x.csv (file:///home/Jo Ann/deck/fig.ts:1:7)', ['/home/Jo Ann']), 'fig.ts: cannot read x.csv (fig.ts:1:7)');
+  assert.equal(shortReason('C:\\Users\\Jo Ann\\OneDrive - Acme\\fig.ts: x', ['C:\\Users\\Jo Ann']), 'fig.ts: x');
   const deck = {title: 'T', slides: [{title: 'a'}, {id: 'b', section: 's', layout: 'cover', title: 'b', figure: 'f.ts'}]};
+  assert.deepEqual((withPlaceholders(deck, new Map([[1, 'x']]), [], new Set([1])) as {slides: unknown[]}).slides[1], {title: PLACEHOLDER_TITLE, lead: '理由: x'});
   assert.deepEqual(withPlaceholders(deck, new Map([[1, '✗ /w/f.ts: boom']])), {title: 'T', slides: [{title: 'a'}, {id: 'b', section: 's', title: PLACEHOLDER_TITLE, lead: '理由: f.ts: boom'}]});
   assert.equal(JSON.parse(slidesJson('T', [{hash: 'h', title: 't', text: 'x', failed: true}])).slides[0].failed, true);
 });

@@ -3,9 +3,10 @@
 // Several decks as a static site (ADR 0067): an index, and for each deck the viewer of `serve` (without a presenter), a print page and the
 // slides as outlined SVGs with hashed names. Plain files only: deploying them (wrangler, CI, any static host) is not this command's job.
 // Nothing is written unless every slide of every deck is drawn (with --keep-going, ADR 0127: a slide that cannot be drawn is written as a
-// placeholder that says why, a deck that cannot be drawn at all is left out, and the exit code is still 1); DIR is replaced only when `site` wrote it and nobody added to it since.
+// placeholder that says why, the rest is written, and the exit code is still 1; a deck that cannot be drawn at all still writes nothing); DIR is replaced only when `site` wrote it and nobody added to it since.
 import {createHash, randomBytes} from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {installResolveHook, recordResolved} from './lib/resolve-hook.ts';
@@ -22,7 +23,7 @@ import {mediaFiles, mediaName, mediaReport, pageVideos} from './lib/deck-video.t
 import {assignSlugs, extraClash, failedSlides, headersFile, isInside, manifestJson, onlyOsFiles, parseSite, slidesJson, strangers, withPlaceholders, writtenBefore, type ManifestDeck, type SiteDeck, type SitePlan} from './lib/site.ts';
 
 installResolveHook();
-const USAGE = 'Usage: svg-diagram site <deck.json>... --out DIR [--png PNGDIR [--scale N]] [--keep-going]\n       svg-diagram site <site.json> --out DIR [--png PNGDIR [--scale N]] [--keep-going]\n       svg-diagram site <deck.json>... --png PNGDIR [--scale N]   (only the PNGs: PNGDIR/<slug>/001.png, ...)\n  --keep-going   a slide that cannot be drawn is written as a placeholder that says why (and a deck that cannot be drawn is left out);\n                 the rest is written, and the exit code is still 1';
+const USAGE = 'Usage: svg-diagram site <deck.json>... --out DIR [--png PNGDIR [--scale N]] [--keep-going]\n       svg-diagram site <site.json> --out DIR [--png PNGDIR [--scale N]] [--keep-going]\n       svg-diagram site <deck.json>... --png PNGDIR [--scale N]   (only the PNGs: PNGDIR/<slug>/001.png, ...)\n  --keep-going   a slide that cannot be drawn is written as a placeholder that says why, the rest is written,\n                 and the exit code is still 1 (a deck that cannot be drawn at all still writes nothing)';
 const args = process.argv.slice(2);
 const usage = (message?: string): never => { console.error(message ? `✗ ${message}\n${USAGE}` : USAGE); process.exit(2); };
 const VALUED = ['--out', '--png', '--scale'];
@@ -149,11 +150,11 @@ for (const [i, d] of plan.decks.entries()) {
   if (currentMeasure().backend === 'chromium') chromium = true;
   // ADR 0127: with --keep-going, each slide a problem is about is replaced by a placeholder and the deck read and drawn again, until it is
   // drawn or a problem is about no single slide (or about a placeholder: the deck is left out)
-  const failed = new Map<number, string>(), said: string[] = [];
+  const failed = new Map<number, string>(), bare = new Set<number>(), said: string[] = [], folders = [os.homedir(), process.cwd(), dir, os.tmpdir()];
   const t0 = Date.now();
   let json: unknown, got: Awaited<ReturnType<typeof loadDeckSelective>>, r: Awaited<ReturnType<typeof renderDeck>> | null = null, problems: string[] = [];
   for (;;) {
-    got = await loadDeckSelective(d.deck, failed.size ? withPlaceholders(json, failed) : undefined);
+    got = await loadDeckSelective(d.deck, failed.size ? withPlaceholders(json, failed, folders, bare) : undefined);
     if (got.ok) {
       for (const f of got.loaded.files) reads.add(f);
       for (const f of got.loaded.sources.values()) reads.add(f);
@@ -162,13 +163,16 @@ for (const [i, d] of plan.decks.entries()) {
       problems = r.errors.map(e => `${shown}: ${e}`);
     } else problems = got.errors;
     const more = keepGoing ? failedSlides(got.ok ? r?.errors ?? [] : got.errors, got.ok ? got.loaded.sources : new Map()) : null;
-    if (!more || !more.size || [...more.keys()].some(k => failed.has(k))) { r = null; break; }
+    // a placeholder that fails again is tried once more without the fields it kept (one of them may be what is wrong)
+    const again = more ? [...more.keys()].filter(k => failed.has(k)) : [];
+    if (!more || !more.size || again.some(k => bare.has(k))) { r = null; break; }
+    for (const k of again) bare.add(k);
     if (!failed.size) { try { json = JSON.parse(fs.readFileSync(d.deck, 'utf8')); } catch { r = null; break; } }
-    for (const [k, e] of more) failed.set(k, e);
+    for (const [k, e] of more) if (!failed.has(k)) failed.set(k, e);
     said.push(...problems);
   }
-  if (!r) { errors.push(...said, ...problems); continue; }
-  for (const e of said) console.error(e.startsWith('✗') ? e : `✗ ${e}`);
+  if (!r) { errors.push(...new Set([...said, ...problems])); continue; }
+  for (const e of new Set(said)) console.error(e.startsWith('✗') ? e : `✗ ${e}`);
   for (const k of [...failed.keys()].sort((a, b) => a - b)) placeholders.push(`${slug}/ slide ${k + 1}`);
   for (const w of r.warnings) console.error(`⚠ ${shown}: ${w}`);
   const slides = r.slides as RenderedSlide[];
@@ -180,14 +184,12 @@ recordResolved(null);
 recordImageReads(null);
 await closeMeasurer();
 if (chromium) console.error('⚠ a project measures text with Chromium: the result depends on its version, and the outlines come from the font files');
-if (errors.length && !(keepGoing && drawn.length)) fail([...errors, keepGoing ? 'nothing was written (no deck could be drawn)' : 'nothing was written (the site is written only when every slide is drawn; --keep-going writes the rest)']);
-for (const e of errors) console.error(e.startsWith('✗') ? e : `✗ ${e}`);
-/** ADR 0127: what --keep-going could not draw, said last; the exit code is 1 when there is any. */
-const leftOut = plan.decks.filter(d => !drawn.some(x => x.deck === d)).map(d => path.relative(process.cwd(), d.deck) || d.deck);
+// ADR 0127 D4: a deck that cannot be drawn even with placeholders writes nothing, with --keep-going too (leaving it out would delete it from the site)
+if (errors.length) fail([...errors, keepGoing ? 'nothing was written (a problem above is about a deck as a whole, not one slide: --keep-going cannot replace it)' : 'nothing was written (the site is written only when every slide is drawn; --keep-going writes the rest)']);
+/** ADR 0127: the placeholders, said last; the exit code is 1 when there is any. */
 const keptGoing = (): number => {
   if (placeholders.length) console.error(`✗ ${placeholders.length} slide(s) could not be drawn and are placeholders: ${placeholders.join(', ')}`);
-  if (leftOut.length) console.error(`✗ ${leftOut.length} deck(s) could not be drawn and are left out: ${leftOut.join(', ')}`);
-  return placeholders.length || leftOut.length ? 1 : 0;
+  return placeholders.length ? 1 : 0;
 };
 
 // nothing read may be inside DIR: replacing DIR would delete it (D10)
