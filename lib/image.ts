@@ -298,26 +298,29 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
   const labelPlates = (band.labels ?? []).map((l, i) => { const [lx, ly] = point(l.at, `label ${i + 1} at`), {plateH} = plateBox(l.text, l.role); return plate(l.text, lx, ly - plateH / 2, l.anchor ?? 'start', l.tone, lifeOf(band, l), l.role); });
   // a mark's label: a tab on its top-left corner inside it, or outside one of its sides (badge)
   const markPlates: LaidOutImagePlate[] = [];
+  const G = 4;
+  const sides = (r: Box, pw: number, plateH: number): Record<Exclude<ImageBadge, 'auto'>, [number, number]> => ({
+    inside: [r.x, r.y], 'outside-left': [r.x - pw - G, r.y], 'outside-top': [r.x, r.y - plateH - G], 'outside-right': [r.x + r.w + G, r.y], 'outside-bottom': [r.x, r.y + r.h + G],
+  });
+  /** badge 'auto': outside the outline at each corner, in this order; the free one that hides least of the picture's content (text, buttons). */
+  const autoSpot = (i: number, pw: number, plateH: number, plates: readonly LaidOutImagePlate[]): {p: [number, number]; name: string} | undefined => {
+    const r = must(rects[i]), at = sides(r, pw, plateH);
+    const tries: [[number, number], string][] = [[at['outside-left'], 'outside-left'], [at['outside-top'], 'outside-top'], [[r.x - pw - G, r.y + r.h - plateH], 'outside-left (at the bottom)'], [[r.x + r.w - pw, r.y - plateH - G], 'outside-top (at the right)'],
+      [at['outside-right'], 'outside-right'], [[r.x + r.w + G, r.y + r.h - plateH], 'outside-right (at the bottom)'], [at['outside-bottom'], 'outside-bottom'], [[r.x + r.w - pw, r.y + r.h + G], 'outside-bottom (at the right)']];
+    let best: {p: [number, number]; name: string; cost: number} | undefined;
+    tries.forEach(([p, name], rank) => {
+      const b = {x: p[0], y: p[1], w: pw, h: plateH};
+      if (!within(b, pic) || rects.some((o, k) => k !== i && !holds(o, r) && hits(b, o, 2)) || plates.some(q => hits(b, q, 2))) return;
+      const cost = content(b) * 100 + rank;
+      if (!best || cost < best.cost) best = {p, name, cost};
+    });
+    return best;
+  };
   marks.forEach((m, i) => {
     if (!m.label) return;
-    const r = must(rects[i]), life = lifeOf(band, m), {plateH, pw} = plateBox(m.label, m.role), G = 4;
-    const at: Record<Exclude<ImageBadge, 'auto'>, [number, number]> = {
-      inside: [r.x, r.y], 'outside-left': [r.x - pw - G, r.y], 'outside-top': [r.x, r.y - plateH - G], 'outside-right': [r.x + r.w + G, r.y], 'outside-bottom': [r.x, r.y + r.h + G],
-    };
+    const r = must(rects[i]), life = lifeOf(band, m), {plateH, pw} = plateBox(m.label, m.role);
     const mode = m.badge ?? band.badge ?? 'inside';
-    let spot = mode === 'auto' ? undefined : at[mode];
-    if (!spot) {
-      // outside the outline at each corner, in this order; the free one that hides least of the picture's content (text, buttons)
-      const tries: [number, number][] = [at['outside-left'], at['outside-top'], [r.x - pw - G, r.y + r.h - plateH], [r.x + r.w - pw, r.y - plateH - G], at['outside-right'], [r.x + r.w + G, r.y + r.h - plateH], at['outside-bottom'], [r.x + r.w - pw, r.y + r.h + G]];
-      let best: {p: [number, number]; cost: number} | undefined;
-      tries.forEach((p, rank) => {
-        const b = {x: p[0], y: p[1], w: pw, h: plateH};
-        if (!within(b, pic) || rects.some((o, k) => k !== i && !holds(o, r) && hits(b, o, 2)) || [...markPlates, ...labelPlates].some(q => hits(b, q, 2))) return;
-        const cost = content(b) * 100 + rank;
-        if (!best || cost < best.cost) best = {p, cost};
-      });
-      spot = best?.p ?? at.inside;
-    }
+    const spot = mode === 'auto' ? autoSpot(i, pw, plateH, [...markPlates, ...labelPlates])?.p ?? sides(r, pw, plateH).inside : sides(r, pw, plateH)[mode];
     markPlates.push(plate(m.label, spot[0], spot[1], 'start', m.tone ?? 'accent', life, m.role, i));
   });
   out.plates.push(...markPlates, ...labelPlates);
@@ -381,7 +384,15 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
   // the column first: its lines are fixed, and the notes over the picture keep their plates off them
   if (column.length) {
     const GAP = 8;
-    const order = column.map((c, k) => ({c, k, want: c.target.y + c.target.h / 2 - c.h / 2})).sort((a, b) => a.want - b.want || a.k - b.k);
+    // a line through another outline reads as pointing at it (the check sees it so): aim at the target's middle, else at the nearest
+    // height of it whose level line to the column passes no other outline
+    const crosses = (l: Seg, r: Box) => rects.some(m => m !== r && !holds(m, r) && segHits(l, m, 8)); // 8: clear of the outline's stroke, not just of the check's 4
+    const aim = (r: Box): number => {
+      const mid = r.y + r.h / 2, cx = band.notes === 'left' ? colX + col : colX, ex = band.notes === 'left' ? r.x : r.x + r.w;
+      for (let d = 0; d <= r.h / 2; d += 4) for (const at of [mid - d, mid + d]) if (!crosses([cx, at, ex, at], r)) return at;
+      return mid;
+    };
+    const order = column.map((c, k) => { const a = aim(c.target); return {c, k, a, want: a - c.h / 2}; }).sort((a, b) => a.want - b.want || a.k - b.k);
     let next = y;
     const tops = order.map(o => { const t = Math.max(Math.round(o.want), next); next = t + o.c.h + GAP; return t; });
     // pull the stack back up when it runs past the picture's foot and there is room above
@@ -395,8 +406,14 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
     order.forEach((o, j) => {
       const t = must(tops[j]), bx = band.notes === 'left' ? colX + col - o.c.w : colX, box = {x: bx, y: t, w: o.c.w, h: o.c.h}, r = o.c.target;
       // a level line where the item and its target share a height, else from the item's side to the nearest point of the target's side
-      const ly = clamp(r.y + r.h / 2, t + 6, t + o.c.h - 6), ty = clamp(ly, r.y, r.y + r.h);
-      const line: Seg = band.notes === 'left' ? [bx + o.c.w, ly, r.x, ty] : [bx, ly, r.x + r.w, ty];
+      const lineAt = (ly: number, ty: number): Seg => band.notes === 'left' ? [bx + o.c.w, ly, r.x, ty] : [bx, ly, r.x + r.w, ty];
+      const ly0 = clamp(o.a, t + 6, t + o.c.h - 6);
+      let line = lineAt(ly0, clamp(ly0, r.y, r.y + r.h));
+      // the item sits off its aim (the stack pushed it): move the target's end along its side, the item's end following as far as it reaches
+      if (crosses(line, r)) for (let d = 4; d <= r.h; d += 4) {
+        const next = [o.a - d, o.a + d].filter(ty => ty >= r.y && ty <= r.y + r.h).map(ty => lineAt(clamp(ty, t + 6, t + o.c.h - 6), ty)).find(l => !crosses(l, r));
+        if (next) { line = next; break; }
+      }
       o.c.put(box, line);
       bottom = Math.max(bottom, t + o.c.h);
     });
@@ -420,7 +437,13 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
   if (clamped.length) out.clamped = clamped;
   // a badge that hides content (the picture's own text or a button)
   // only labels placed for the reader (badge 'auto' or outside): the default tab inside the outline sits on what it marks by design
-  const hidden = out.plates.filter(p => p.mark !== undefined && (marks[p.mark]?.badge ?? band.badge ?? 'inside') !== 'inside' && content(p, true) >= COVERS_WARN).map(p => p.text);
+  const hidden = out.plates.flatMap(p => {
+    const mode = p.mark === undefined ? 'inside' : marks[p.mark]?.badge ?? band.badge ?? 'inside';
+    if (mode === 'inside' || content(p, true) < COVERS_WARN) return [];
+    // a badge placed by hand: where 'auto' would find room for it, the other plates staying where they are
+    const free = mode === 'auto' ? undefined : autoSpot(must(p.mark), p.w, p.h, out.plates.filter(q => q !== p));
+    return [{text: p.text, ...(free && content({x: free.p[0], y: free.p[1], w: p.w, h: p.h}, true) < COVERS_WARN ? {free: free.name} : {})}];
+  });
   if (hidden.length) out.badgesCover = hidden;
   if (col || bottom > y + h) out.outer = {x: x0, y, w: total, h: Math.round(bottom - y)};
   return out;

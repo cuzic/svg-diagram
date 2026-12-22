@@ -32,8 +32,9 @@ export interface ImageMark {
   rect: ImageRect;
   /** The outline's colour (and the label plate's tone). Default 'accent'. */
   tone?: EmphasisTone;
-  /** A word on a plate at the outline's top-left corner. */
-  label?: string;
+  /** A word on a plate at the outline's top-left corner. With the picture's `numbers`: this text instead of the next number (it takes none),
+   *  or `false` for no plate at all. */
+  label?: string | false;
   /** The label's text size (a role: 'note' 14px, 'banner' 16px, 'stat' 34px). Default: the picture's `labelRole`. The plate grows with it. */
   role?: LabelRole;
   /** Where the label sits (default: the picture's `badge`, else 'inside'). */
@@ -107,6 +108,9 @@ export interface ImageOpts extends RevealOpts, ScopeOpts {
   labels?: readonly ImageLabel[];
   /** Where each mark's label sits, unless the mark says (see ImageMark.badge). Default 'inside'. */
   badge?: ImageBadge;
+  /** Number the marks: each mark without a `label` gets the next number, in the order written, from 1 (`true`) or from `start`
+   *  (an integer >= 0, e.g. 5 for the figure of step 5). A mark's own `label` text ('5-1', 'A') or `label: false` takes no number. */
+  numbers?: true | {start: number};
   /** Where the marks' notes go: 'over' the picture (default: in free space next to their marks), or a column to its 'right' / 'left' (the picture narrows to make room). Zooms follow. */
   notes?: 'over' | 'right' | 'left';
   /** The column's width with notes: 'right' | 'left' (default: 30% of the content width, 160 to 280px). */
@@ -212,8 +216,8 @@ export interface LaidOutImage extends Rect, Dimmed {
   minScale?: number;
   /** Rects cut to the picture (clamp: true). */
   clamped?: string[];
-  /** Mark labels (badges) that cover the picture's own content. */
-  badgesCover?: string[];
+  /** Mark labels (badges) that cover the picture's own content; `free`: for one placed by hand, the place badge 'auto' finds that hides nothing. */
+  badgesCover?: {text: string; free?: string}[];
   /** The whole part's extent: the picture and the notes' column. */
   outer?: Rect;
   anchors: Anchor[];

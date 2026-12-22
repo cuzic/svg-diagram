@@ -225,3 +225,47 @@ test('the default label inside the outline is not reported as covering the pictu
   const r = await checkDiagram(diagram({theme: 'blue', title: 't'}).add(image(page, {alt: 'x', width: 320, marks: [{rect: [0.3, 0.3, 0.3, 0.3], label: '1'}]})));
   assert.ok(!r.verdict.findings.some(f => f.rule === 'image-note-covers-content'));
 });
+
+test('numbers (ADR 0127 D1): marks without a label are numbered from start; a label of their own or label: false takes no number', async () => {
+  const at = (k: number) => [0.05 + k * 0.22, 0.4, 0.15, 0.2] as const;
+  const {img} = await laid({alt: 'x', width: 600, numbers: {start: 5}, marks: [{rect: at(0)}, {rect: at(1), label: 'A'}, {rect: at(2), label: false}, {rect: at(3)}]});
+  assert.deepEqual(img.plates.map(p => [p.text, p.mark]), [['5', 0], ['A', 1], ['6', 3]]);
+  const one = await laid({alt: 'x', width: 600, numbers: true, marks: [{rect: at(0)}, {rect: at(1)}]});
+  assert.deepEqual(one.img.plates.map(p => p.text), ['1', '2']);
+  const none = await laid({alt: 'x', width: 600, marks: [{rect: at(0)}, {rect: at(1), label: false}, {rect: at(2), label: '2'}]});
+  assert.deepEqual(none.img.plates.map(p => p.text), ['2'], 'without numbers, nothing is numbered');
+  for (const bad of [{start: -1}, {start: 1.5}, {start: '5'}, false, {}]) assert.throws(() => image(kitchen, {alt: 'x', numbers: bad as never}), /numbers must be true or \{start: n\}/);
+  assert.throws(() => image(kitchen, {alt: 'x', marks: [{rect: at(0), label: ''}]}), /label must be text or false/);
+  assert.throws(() => image(kitchen, {alt: 'x', marks: [{rect: at(0), label: true as never}]}), /label must be text or false/);
+});
+
+test('a badge placed by hand on the picture\'s text: the warning names the free place badge: \'auto\' finds (ADR 0127 D2)', async () => {
+  // text (stripes) on the left half; the mark's left side is on it, its right side is blank
+  const page = path.join(dir, 'half.png');
+  fs.writeFileSync(page, makePng(320, 160, (x, y) => (x < 150 && (y % 6 < 2) && x % 4 < 3 ? [0, 0, 0] : [255, 255, 255])));
+  const mark = {rect: [0.5, 0.4, 0.1, 0.2] as const, label: '1'};
+  const warn = async (badge: 'outside-left' | 'auto') => (await checkDiagram(diagram({theme: 'blue', title: 't'}).add(image(page, {alt: 'x', width: 320, marks: [{...mark, badge}]})))).verdict.findings.filter(f => f.rule === 'image-note-covers-content').map(f => f.message);
+  const [msg] = await warn('outside-left');
+  assert.match(msg!, /outside-top is free: badge: 'auto' on that mark puts it there/);
+  assert.deepEqual(await warn('auto'), [], 'and auto does put it where it hides nothing');
+  // nowhere free: the old advice
+  const busy = path.join(dir, 'busy2.png');
+  fs.writeFileSync(busy, makePng(320, 160, (x, y) => ((y % 4 < 2) && x % 3 < 2 ? [0, 0, 0] : [255, 255, 255])));
+  const r = await checkDiagram(diagram({theme: 'blue', title: 't'}).add(image(busy, {alt: 'x', width: 320, marks: [{...mark, badge: 'outside-left'}]})));
+  assert.match(r.verdict.findings.find(f => f.rule === 'image-note-covers-content')!.message, /choose its place for that mark alone/);
+});
+
+test('a note in the column whose line would cross another outline aims at a clear height of its mark (ADR 0127 D3)', async () => {
+  const marks = [{rect: [0.05, 0.4, 0.2, 0.2], note: '左の枠'}, {rect: [0.5, 0.35, 0.2, 0.2]}] as const;
+  for (const notes of ['right', 'left'] as const) {
+    const ms = notes === 'right' ? marks : [{rect: [0.75, 0.4, 0.2, 0.2], note: '右の枠'}, marks[1]] as const;
+    const {img, verdict} = await laid({alt: 'x', width: 600, notes, marks: [...ms]});
+    const n = img.notes[0]!, own = img.marks[0]!, [, y1, , y2] = n.line;
+    assert.ok(!segHits(n.line, img.marks[1]!, 4), `${notes}: the line passes the other outline`);
+    assert.ok(y2 >= own.y && y2 <= own.y + own.h && y1 >= n.y && y1 <= n.y + n.h, 'and still runs from the note to its own mark');
+    assert.ok(!verdict.findings.some(f => f.rule === 'image-note-covers'), 'no warning');
+  }
+  // the other outline spans the mark's whole height: no clear height, so the line and the warning stay
+  const {verdict} = await laid({alt: 'x', width: 600, notes: 'right', marks: [{rect: [0.05, 0.4, 0.2, 0.2], note: '左の枠'}, {rect: [0.5, 0.3, 0.2, 0.4]}]});
+  assert.ok(verdict.findings.some(f => f.rule === 'image-note-covers'));
+});
