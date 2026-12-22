@@ -1,6 +1,6 @@
-# ADR 0128: 写真の `redact` を画素に焼き込み、元の画素を出力に残さない
+# ADR 0129: 写真の `redact` を画素に焼き込み、元の画素を出力に残さない
 
-- 状態: 提案。Opus のレビュー 1 巡目(`0128-opus-review-round1.md`)の指摘は直した。2 巡目(`0128-opus-review-round2.md`)の指摘も直した
+- 状態: 提案。Opus のレビュー 1 巡目(`0129-opus-review-round1.md`)の指摘は直した。2 巡目(`0129-opus-review-round2.md`)の指摘も直した
 - 日付: 2026-12-22
 - 基点: `origin/main`(b8980c67)
 - 関連: ADR 0031(純粋な core と I/O の置き場所)、ADR 0093(写真の注釈。`redact` を入れた ADR)
