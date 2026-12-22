@@ -1,0 +1,59 @@
+{
+  "title": "簡易地図の例(作り話の旅)",
+  "slides": [
+    {
+      "title": "行きは展望台に寄り、帰りは湖畔で休む",
+      "lead": "地図で位置と距離、道のり図で時間を見せる。",
+      "columns": [
+        {
+          "caption": "位置",
+          "figure": {
+            "version": 1,
+            "title": "旅の地図",
+            "parts": [
+              {
+                "type": "geoMap",
+                "places": [
+                  {"id": "st", "lat": 36.212, "lon": 138.452, "label": "駅前"},
+                  {"id": "vw", "lat": 36.318, "lon": 138.561, "label": "展望台"},
+                  {"id": "pk", "lat": 36.261, "lon": 138.378, "label": "湖畔の公園"},
+                  {"id": "in", "lat": 36.365, "lon": 138.470, "label": "宿", "tone": "accent"}
+                ],
+                "routes": [
+                  {"through": ["st", "vw", "in"], "label": "行き"},
+                  {"through": ["in", "pk", "st"], "label": "帰り"}
+                ],
+                "source": "説明用の作り話の地点"
+              }
+            ]
+          }
+        },
+        {
+          "caption": "時間",
+          "figure": {
+            "version": 1,
+            "title": "旅の道のり",
+            "parts": [
+              {
+                "type": "routeStrip",
+                "height": 200,
+                "strips": [
+                  {"title": "行き", "leg": "車", "stops": [
+                    {"at": "9:10", "label": "駅前"},
+                    {"at": "10:05", "until": "11:00", "label": "展望台", "note": "散歩"},
+                    {"at": "11:40", "label": "宿"}
+                  ]},
+                  {"title": "帰り", "leg": "車", "stops": [
+                    {"at": "9:20", "label": "宿"},
+                    {"at": "9:55", "until": "11:30", "label": "湖畔の公園", "note": "ボート"},
+                    {"at": "12:05", "label": "駅前"}
+                  ]}
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
