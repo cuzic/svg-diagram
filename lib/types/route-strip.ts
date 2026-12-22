@@ -52,7 +52,8 @@ export interface RouteStripText {x: number; y: number; text: string; size: numbe
 /** A finding the layout noticed (D8). */
 export interface RouteStripNote {rule: 'route-strip-padded' | 'route-strip-distorted' | 'route-strip-narrow' | 'route-strip-unexplained'; severity: 'info' | 'warn'; message: string}
 
-/** A segment of a strip's line: a stay (`at` to `until`) or a travel. `prop` is the part drawn to scale, `pad` the thin line under it. */
+/** A segment of a strip's line: a stay (`at` to `until`) or a travel. `prop` is the part drawn to scale, `pad` the thin line under it,
+ * both measured from the place's centre (what is drawn of a travel starts and stops at the marks' outlines). */
 export interface RouteStripSegment {kind: 'stay' | 'travel'; minutes: number; y: number; len: number; min: number; prop: number; pad: number; /** A travel's words (D4 1): the box of their lines. */ legBox?: Rect}
 
 export interface LaidOutRouteStrip extends Rect, Dimmed {
