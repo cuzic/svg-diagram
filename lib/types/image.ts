@@ -109,8 +109,8 @@ export interface ImageOpts extends RevealOpts, ScopeOpts {
   /** Where each mark's label sits, unless the mark says (see ImageMark.badge). Default 'inside'. */
   badge?: ImageBadge;
   /** Number the marks: each mark without a `label` gets the next number, in the order written, from 1 (`true`) or from `start`
-   *  (an integer >= 0, e.g. 5 for the figure of step 5). A mark's own `label` text ('5-1', 'A') or `label: false` takes no number. */
-  numbers?: true | {start: number};
+   *  (an integer >= 0, e.g. 5 for the figure of step 5); `false` numbers none (as when left out). A mark's own `label` text ('5-1', 'A') or `label: false` takes no number. */
+  numbers?: boolean | {start: number};
   /** Where the marks' notes go: 'over' the picture (default: in free space next to their marks), or a column to its 'right' / 'left' (the picture narrows to make room). Zooms follow. */
   notes?: 'over' | 'right' | 'left';
   /** The column's width with notes: 'right' | 'left' (default: 30% of the content width, 160 to 280px). */

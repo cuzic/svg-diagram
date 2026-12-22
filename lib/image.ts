@@ -143,13 +143,16 @@ export function linkBoxes(a: Box, b: Box): Seg {
 }
 
 type Placing = {box: Box; line: Seg; clash?: string; cost: number};
+const ZOOMED = 'a zoomed region';
+/** An outline a line to `own` may pass: one round a note's mark; for a zoom, any that meets the region it enlarges (its line ends on that region's edge). */
+const ownsLine = (m: Box, own: Box & {what?: string}): boolean => own.what === ZOOMED ? area(m, own) > 0 : holds(m, own);
 type Obstacle = Box & {what: string; soft?: boolean; /** a mark's own label: the mark's line may pass it */ of?: Box};
 /**
  * Where a note / zoom of size bw x bh goes over the picture `pic`, next to its target `r`: the nearest place (sides in `order`, gaps from 16px)
  * inside the picture, clear of every obstacle, whose leader line passes through no obstacle but its own target and crosses no other line.
  * When there is none, the place that hides least (`clash` says what it covers).
  */
-function placeNear(r: Box, bw: number, bh: number, pic: Box, side: ImageSide, obstacles: readonly Obstacle[], lines: readonly Seg[], own: Box, content: (b: Box) => number, along: (l: Seg, target: Box) => number = () => 0): Placing {
+function placeNear(r: Box, bw: number, bh: number, pic: Box, side: ImageSide, obstacles: readonly Obstacle[], lines: readonly Seg[], own: Obstacle, content: (b: Box) => number, along: (l: Seg, target: Box) => number = () => 0): Placing {
   if (side !== 'auto') {
     // the side asked for first; when it has no clear room (a clash, or the plate on the picture's text), the best of every side
     const asked = placeNearOn(r, bw, bh, pic, side, obstacles, lines, own, content, along);
@@ -160,7 +163,7 @@ function placeNear(r: Box, bw: number, bh: number, pic: Box, side: ImageSide, ob
   return placeNearOn(r, bw, bh, pic, side, obstacles, lines, own, content, along);
 }
 
-function placeNearOn(r: Box, bw: number, bh: number, pic: Box, side: ImageSide, obstacles: readonly Obstacle[], lines: readonly Seg[], own: Box, content: (b: Box) => number, along: (l: Seg, target: Box) => number): Placing {
+function placeNearOn(r: Box, bw: number, bh: number, pic: Box, side: ImageSide, obstacles: readonly Obstacle[], lines: readonly Seg[], own: Obstacle, content: (b: Box) => number, along: (l: Seg, target: Box) => number): Placing {
   const order = side === 'auto' ? ['right', 'left', 'below', 'above'] as const : [side] as const;
   const M = 4, cx = r.x + r.w / 2, cy = r.y + r.h / 2;
   let best: {cost: number; p: Placing} | undefined;
@@ -177,7 +180,7 @@ function placeNearOn(r: Box, bw: number, bh: number, pic: Box, side: ImageSide, 
       if (o === own) continue;
       const a = area(box, {x: o.x - 2, y: o.y - 2, w: o.w + 4, h: o.h + 4});
       if (a > 0) { cost += (o.soft ? 4000 : 100000) + a; clash ??= o.what; }
-      else if (o.of !== r && !holds(o, own) && segHits(line, o, 8)) { cost += o.soft ? 3000 : 50000; clash ??= `${o.what} (its line)`; }
+      else if (o.of !== r && !ownsLine(o, own) && segHits(line, o, 8)) { cost += o.soft ? 3000 : 50000; clash ??= `${o.what} (its line)`; }
     }
     cost += 3000 * content(box) + 800 * along(line, r); // the picture's own text and lines, read from its pixels, under the plate and the line
     for (const l of lines) {
@@ -340,7 +343,7 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
   // the column beside the picture: items take turns down it, each as near its target's height as the ones above allow
   const column: {target: Box; w: number; h: number; put: (box: Box, line: Seg) => void}[] = [];
   const zoomTargets = (band.zooms ?? []).map((z, i) => where(z.rect, `zoom ${i + 1} rect`));
-  zoomTargets.forEach(r => obstacles.push({...r, what: 'a zoomed region'}));
+  zoomTargets.forEach(r => obstacles.push({...r, what: ZOOMED}));
   (band.zooms ?? []).forEach((z, i) => {
     const r = must(zoomTargets[i]), k = z.scale ?? 2;
     let zw = Math.round(r.w * k), zh = Math.round(r.h * k);
@@ -386,15 +389,16 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
     const GAP = 8;
     // a line through another outline reads as pointing at it (the check sees it so): aim at the target's middle, else at the nearest
     // height of it whose level line to the column passes no other outline
-    const crosses = (l: Seg, r: Box) => rects.some(m => m !== r && !holds(m, r) && segHits(l, m, 8)); // 8: clear of the outline's stroke, not just of the check's 4
+    const crosses = (l: Seg, r: Box) => rects.some(m => m !== r && !ownsLine(m, rects.includes(r) ? r : {...r, what: ZOOMED}) && segHits(l, m, 8)); // 8: clear of the outline's stroke, not just of the check's 4
     const aim = (r: Box): number => {
       const mid = r.y + r.h / 2, cx = band.notes === 'left' ? colX + col : colX, ex = band.notes === 'left' ? r.x : r.x + r.w;
       for (let d = 0; d <= r.h / 2 - 6; d += 4) for (const at of [mid - d, mid + d]) if (!crosses([cx, at, ex, at], r)) return at; // 6px off the corners
       return mid;
     };
-    const order = column.map((c, k) => { const a = aim(c.target); return {c, k, a, want: a - c.h / 2}; }).sort((a, b) => a.want - b.want || a.k - b.k);
+    // the order stays that of the targets' middles; only the height each item aims at moves
+    const order = column.map((c, k) => ({c, k, a: aim(c.target), want: c.target.y + c.target.h / 2 - c.h / 2})).sort((a, b) => a.want - b.want || a.k - b.k);
     let next = y;
-    const tops = order.map(o => { const t = Math.max(Math.round(o.want), next); next = t + o.c.h + GAP; return t; });
+    const tops = order.map(o => { const t = Math.max(Math.round(o.a - o.c.h / 2), next); next = t + o.c.h + GAP; return t; });
     // pull the stack back up when it runs past the picture's foot and there is room above
     let over = next - GAP - (y + h);
     for (let j = tops.length - 1; j >= 0 && over > 0; j--) {

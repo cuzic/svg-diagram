@@ -226,7 +226,7 @@ test('the default label inside the outline is not reported as covering the pictu
   assert.ok(!r.verdict.findings.some(f => f.rule === 'image-note-covers-content'));
 });
 
-test('numbers (ADR 0127 D1): marks without a label are numbered from start; a label of their own or label: false takes no number', async () => {
+test('numbers (ADR 0136 D1): marks without a label are numbered from start; a label of their own or label: false takes no number', async () => {
   const at = (k: number) => [0.05 + k * 0.22, 0.4, 0.15, 0.2] as const;
   const {img} = await laid({alt: 'x', width: 600, numbers: {start: 5}, marks: [{rect: at(0)}, {rect: at(1), label: 'A'}, {rect: at(2), label: false}, {rect: at(3)}]});
   assert.deepEqual(img.plates.map(p => [p.text, p.mark]), [['5', 0], ['A', 1], ['6', 3]]);
@@ -234,12 +234,13 @@ test('numbers (ADR 0127 D1): marks without a label are numbered from start; a la
   assert.deepEqual(one.img.plates.map(p => p.text), ['1', '2']);
   const none = await laid({alt: 'x', width: 600, marks: [{rect: at(0)}, {rect: at(1), label: false}, {rect: at(2), label: '2'}]});
   assert.deepEqual(none.img.plates.map(p => p.text), ['2'], 'without numbers, nothing is numbered');
-  for (const bad of [{start: -1}, {start: 1.5}, {start: '5'}, false, {}]) assert.throws(() => image(kitchen, {alt: 'x', numbers: bad as never}), /numbers must be true or \{start: n\}/);
+  assert.deepEqual((await laid({alt: 'x', width: 600, numbers: false, marks: [{rect: at(0)}]})).img.plates, [], 'numbers: false is as when left out');
+  for (const bad of [{start: -1}, {start: 1.5}, {start: '5'}, {start: 2 ** 60}, 'yes', {}]) assert.throws(() => image(kitchen, {alt: 'x', numbers: bad as never}), /numbers must be true, false or \{start: n\}/);
   assert.throws(() => image(kitchen, {alt: 'x', marks: [{rect: at(0), label: ''}]}), /label must be text or false/);
   assert.throws(() => image(kitchen, {alt: 'x', marks: [{rect: at(0), label: true as never}]}), /label must be text or false/);
 });
 
-test('a badge placed by hand on the picture\'s text: the warning names the free place badge: \'auto\' finds (ADR 0127 D2)', async () => {
+test('a badge placed by hand on the picture\'s text: the warning names the free place badge: \'auto\' finds (ADR 0136 D2)', async () => {
   // text (stripes) on the left half; the mark's left side is on it, its right side is blank
   const page = path.join(dir, 'half.png');
   fs.writeFileSync(page, makePng(320, 160, (x, y) => (x < 150 && (y % 6 < 2) && x % 4 < 3 ? [0, 0, 0] : [255, 255, 255])));
@@ -255,7 +256,7 @@ test('a badge placed by hand on the picture\'s text: the warning names the free 
   assert.match(r.verdict.findings.find(f => f.rule === 'image-note-covers-content')!.message, /choose its place for that mark alone/);
 });
 
-test('a note in the column whose line would cross another outline aims at a clear height of its mark (ADR 0127 D3)', async () => {
+test('a note in the column whose line would cross another outline aims at a clear height of its mark (ADR 0136 D3)', async () => {
   const marks = [{rect: [0.05, 0.4, 0.2, 0.2], note: '左の枠'}, {rect: [0.5, 0.35, 0.2, 0.2]}] as const;
   for (const notes of ['right', 'left'] as const) {
     const ms = notes === 'right' ? marks : [{rect: [0.75, 0.4, 0.2, 0.2], note: '右の枠'}, marks[1]] as const;
@@ -270,9 +271,14 @@ test('a note in the column whose line would cross another outline aims at a clea
   assert.ok(verdict.findings.some(f => f.rule === 'image-note-covers'));
 });
 
-test('a zoom of a region inside a mark: its line ends in that mark, which is not "another outline" (ADR 0127 D3)', async () => {
+test('a zoom of a region inside a mark: its line ends in that mark, which is not "another outline" (ADR 0136 D3)', async () => {
   for (const notes of ['over', 'right'] as const) {
     const {verdict} = await laid({alt: 'x', width: 600, notes, marks: [{rect: [0.1, 0.1, 0.5, 0.5]}], zooms: [{rect: [0.15, 0.15, 0.1, 0.1]}]});
     assert.ok(!verdict.findings.some(f => f.rule === 'image-note-covers'), notes);
+    // a zoom a little larger than the mark it shows: that mark is inside the region, not in the line's way
+    for (const pad of [0.005, 0.015]) {
+      const inner = await laid({alt: 'x', width: 600, notes, marks: [{rect: [0.2, 0.2, 0.1, 0.1]}], zooms: [{rect: [0.2 - pad, 0.2 - pad, 0.1 + 2 * pad, 0.1 + 2 * pad]}]});
+      assert.deepEqual(inner.verdict.findings.filter(f => f.rule === 'image-note-covers').map(f => f.message), [], `${notes} ${pad}`);
+    }
   }
 });

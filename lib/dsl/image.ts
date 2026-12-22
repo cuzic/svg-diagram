@@ -44,8 +44,8 @@ export function image(src: string | URL, opts: ImageOpts = {}): ImageBand {
   const BADGES = ['inside', 'auto', 'outside-left', 'outside-top', 'outside-right', 'outside-bottom'], SIDES = ['auto', 'right', 'left', 'below', 'above'];
   if (opts.crop !== undefined) rectOk(opts.crop, 'crop');
   oneOf(opts.badge, BADGES, 'badge');
-  const start = opts.numbers === true ? 1 : opts.numbers?.start;
-  if (opts.numbers !== undefined && !(typeof start === 'number' && Number.isInteger(start) && start >= 0)) throw new Error(`image(): numbers must be true or {start: n} with an integer n >= 0 (got ${JSON.stringify(opts.numbers)})`);
+  const start = opts.numbers === true ? 1 : opts.numbers === false ? undefined : opts.numbers?.start;
+  if (opts.numbers !== undefined && opts.numbers !== false && !(typeof start === 'number' && Number.isSafeInteger(start) && start >= 0)) throw new Error(`image(): numbers must be true, false or {start: n} with an integer n >= 0 (got ${JSON.stringify(opts.numbers)})`);
   oneOf(opts.notes, ['over', 'right', 'left'], 'notes');
   if (opts.notesWidth !== undefined && !(opts.notesWidth >= 80 && Number.isFinite(opts.notesWidth))) throw new Error(`image(): notesWidth must be a number >= 80 (got ${opts.notesWidth})`);
   if (opts.notesWidth !== undefined && opts.notes !== 'right' && opts.notes !== 'left') throw new Error("image(): notesWidth is the width of the notes' column — give notes: 'right' or 'left' too");
