@@ -1,4 +1,4 @@
-// ADR 0127: a table's blank top-left heading (rowHeader) and blank cells pass; a compare with no reasons at all points to matrix.
+// ADR 0128: a table's blank top-left heading (rowHeader) and blank cells pass; a compare with no reasons at all points to matrix.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

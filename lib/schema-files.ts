@@ -31,7 +31,7 @@ const withSchemaField = (schema: SchemaNode, file: string): SchemaNode => ({...s
 const ONE_LINE = {pattern: '^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$', patternErrorMessage: 'Write plain text on one line: not blank, no line break or other control character.'};
 /** What the CLI refuses in deck notes and a column's text, which may hold line breaks and tabs: blank, or another control character. */
 const MULTI_LINE = {pattern: '^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]*$', patternErrorMessage: 'Write text: not blank, and no control character other than a line break or a tab.'};
-/** ONE_LINE that lets a text be blank: a string with minLength 0 (a blank table cell, ADR 0127). */
+/** ONE_LINE that lets a text be blank: a string with minLength 0 (a blank table cell, ADR 0128). */
 const ONE_LINE_OR_BLANK = {pattern: '^[^\\u0000-\\u001f\\u007f-\\u009f]*$', patternErrorMessage: 'Write plain text on one line: no line break or other control character.'};
 /** `node` with ONE_LINE on every text in it (a string with minLength, which the CLI reads as "not blank"; minLength 0 may be blank). */
 function oneLine(node: unknown): unknown {

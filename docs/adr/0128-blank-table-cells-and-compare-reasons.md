@@ -1,4 +1,4 @@
-# ADR 0127: JSON spec の表の空の見出し・空のセルと、理由の無い比較表の案内
+# ADR 0128: JSON spec の表の空の見出し・空のセルと、理由の無い比較表の案内
 
 - 状態: 提案(推奨どおりで実装済み。「オーナーに決めてほしいこと」の 1〜3 はオーナーの決定待ち)
 - 日付: 2026-12-22
@@ -23,7 +23,7 @@ main で確かめたこと:
 ### D1: 表の左上の見出しと、空のセル
 
 - JSON spec の `table` で、`rows` のセルに `""` を書ける(空のセル。何も描かない)。警告も出さない(`""` と書くこと自体が「空にする」という明示)。空白だけの `"  "` も同じく空のセルになる。改行などの制御文字は今までどおり誤り(エディタの JSON Schema でも、空を許す形の pattern で止める)。
-- `columns[0].label` は、`rowHeader: true` のときだけ `""` にできる(左上の角)。それ以外の空の見出しは今までどおり誤りで、文が直し方を言う(「a blank top-left heading needs rowHeader: true」「only the top-left heading can be blank, with rowHeader: true」)。
+- `columns[0].label` は、`rowHeader: true` のときだけ `""` にできる(左上の角)。それ以外の空の見出しは今までどおり誤りで(止めるのは `check()`。エディタの JSON Schema はどの見出しの `""` も通す。ADR 0125 D11 と同じ分担)、文が直し方を言う(「a blank top-left heading needs rowHeader: true」「only the top-left heading can be blank, with rowHeader: true」)。
 - 描き方は TS の DSL と同じ: 空のセルは空白のまま(ダッシュを自動では描かない)。
 - 読み上げ: `<desc>` の列の一覧から空の見出しを除く。HTML では、空の見出しのセル(左上の角、`rowHeader` の列の空のセル)を `<th>` でなく `<td>` にする(札だけのセルは見出しのまま)。
 - TS の DSL は変えない(もともと受けている。空の見出しを誤りにすると、今の図と部品の内部が壊れる)。
@@ -55,5 +55,5 @@ main で確かめたこと:
 
 - 表の左上を空にした図、空のセルのある図が、spec・デッキ・`site` で通る(`site` は書く)。
 - 理由の無い比較表は 40 個の誤りでなく 1 つになり、何で書けばよいかを言う。
-- `schema/spec.schema.json` の table の見出しとセルの `minLength` が無くなる(左上以外の空の見出しは `check()` が止める)。
+- `schema/spec.schema.json` の table の見出しとセルは `minLength: 0` と、空を許す 1 行の pattern になる(左上以外の空の見出しは `check()` が止める)。
 - `examples/` の golden は変わらない(Docker で確かめた)。変わるのは空の見出しのある表の `<desc>` と HTML の角のセルだけで、TS で `''` を書いた表のほか、`corner` を省いた `matrix()`・`checkSheet()` など(`lib/qc-table.ts:43,104` の既定が `''`)も「列 、A」が「列 A」に、HTML の角が `<td>` になる。真ん中の空の見出しも `<desc>` から落ちる(空の見出しは読み上げる語が無いため)。

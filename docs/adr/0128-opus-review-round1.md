@@ -1,6 +1,6 @@
-# ADR 0127 review (Opus, round 1)
+# ADR 0128 review (Opus, round 1)
 
-Target: fix/spec-empty-cells @ 7d7cf1d4 (ADR 0127 and its implementation, base `origin/main` b8980c67)
+Target: fix/spec-empty-cells @ 7d7cf1d4 (ADR 0128 and its implementation, base `origin/main` b8980c67)
 
 Method: read the diff and AGENTS.md; traced spec-validation, spec-kit, schema-files, layout-table, html-table, emit-table, qc-table, semantic-table, matrix and compare; probed 13 specs through validateSpec, renderDiagram (SVG and HTML), checkDiagram and emitPptx. Blank tables render in SVG, HTML and PPTX and pass `check`; no golden changes.
 
