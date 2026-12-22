@@ -5,7 +5,7 @@ import {fitOrThrow, isNoFit, type NoFit, planFit} from './fit-width.ts';
 import {statesProblems} from './verify-base.ts';
 import {faceEnds, gapFor, laneStepOf, layeredAttempt, stubOf} from './layered-route.ts';
 import type {Faces} from './layered-route.ts';
-import type {Pt} from './graph-layout.ts';
+import type {LayeredLayout, Pt} from './graph-layout.ts';
 import {crossingsOf, parallelRuns} from './polyline-metrics.ts';
 import {measureNode, nodeRuns} from './tree.ts';
 import {diamondLines, ontoDiamond, pillLines, vertexDrops} from './flow-nodes.ts';
@@ -31,6 +31,20 @@ export function statesTexts(band: StatesBand, roles: Roles): [string, number, nu
 }
 
 const swap = (p: Pt): Pt => ({x: p.y, y: p.x});
+type Box = {x: number; y: number; w: number; h: number};
+/** The arrows that leave a diamond straight and start at its corners instead (`vertexDrops`), by edge index: their new points. `routed` (ADR 0123 D3.5): an outer arrow is not one of them (it keeps its face). */
+function diamondDrops(dir: 'right' | 'down', lay: LayeredLayout, routes: ReadonlyMap<number, Pt[]>, rects: ReadonlyMap<string, Box>, diamonds: ReadonlyMap<string, Box>, routed: boolean): Map<number, Pt[]> {
+  const drops = new Map<number, Pt[]>();
+  for (const [id, dr] of diamonds) {
+    const idxs = lay.edges.flatMap((e, i) => e.from === id && e.to !== id && routes.get(i) && rects.get(e.to) && !(routed && e.outer) ? [i] : []);
+    if (!idxs.length) continue;
+    const flip = dir === 'right', sw = (p: Pt): Pt => flip ? {x: p.y, y: p.x} : p, swR = (r: Box) => flip ? {x: r.y, y: r.x, w: r.h, h: r.w} : r;
+    const original = idxs.map(i => must(routes.get(i)).map(sw));
+    const res = vertexDrops(idxs.map((i, k) => ({pts: must(original[k]), target: swR(must(rects.get(must(lay.edges[i]).to)))})), swR(dr), [...rects].filter(([k]) => k !== id).map(([, r]) => swR(r)));
+    idxs.forEach((i, k) => { if (res[k] !== original[k]) drops.set(i, must(res[k]).map(sw)); });
+  }
+  return drops;
+}
 /** ADR 0123 D3.7: an outer arrow's run along its lane, and the outer side of it (-1: above / to the left, 1: below / to the right). */
 type Lane = {p: Pt; q: Pt; out: -1 | 1};
 
@@ -127,13 +141,26 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
   const labeled = (t: {label?: string; approval?: ApprovalChip}): boolean => !!(t.label || t.approval);
   // One whole attempt: the text wrapped at maxW, laid out running `dir`. Everything that depends on either is in here.
   // `lanesOutside`: (ADR 0123 D3.6) the lanes are on the loops' side, so the loops' room is taken inside the first lane and not again above (right) / beside (down)
-  const build = (dir: 'right' | 'down', maxW: number, floor: boolean, lanesOutside = false): ReturnType<typeof attempt> => {
-    const a = attempt(dir, maxW, floor, lanesOutside);
+  // `taken` (ADR 0123 D3.5): the diamonds whose answers leave from the corners their outer arrows met; laid out again with those arrows on their sides
+  const build = (dir: 'right' | 'down', maxW: number, floor: boolean, lanesOutside = false, taken?: ReadonlySet<string>): ReturnType<typeof attempt> => {
+    const a = attempt(dir, maxW, floor, lanesOutside, taken);
     const lowOf = (e: {points: Pt[]; from: string}): boolean => must(e.points[1]).y < must(a.run.lay.nodes.get(e.from)).y;
-    if (routed && loops.length && !lanesOutside && a.run.lay.edges.some(e => e.outer && lowOf(e) === (dir === 'right'))) return build(dir, maxW, floor, true);
-    return a;
+    if (routed && loops.length && !lanesOutside && a.run.lay.edges.some(e => e.outer && lowOf(e) === (dir === 'right'))) return build(dir, maxW, floor, true, taken);
+    if (!routed || taken || !band.states.some(st => st.shape === 'diamond')) return a;
+    // D3.5: a corner an answer already leaves from stays the answer's: an outer arrow that met it leaves (or comes in) from the side instead
+    const dx = x + (w - a.size.w - a.reserve) / 2, dy = y + a.top, rects = new Map<string, Box>(), diamonds = new Map<string, Box>();
+    for (const st of band.states) { const p = a.at(st.id), r = {x: p.x + dx, y: p.y + dy, w: p.w, h: p.h}; rects.set(st.id, r); if (st.shape === 'diamond') diamonds.set(st.id, r); }
+    const drops = diamondDrops(dir, a.run.lay, a.routes, rects, diamonds, true), clash = new Set<string>();
+    a.run.lay.edges.forEach((e, i) => {
+      if (!e.outer) return;
+      const r = a.routes.get(i);
+      for (const [id, end] of [[e.from, r?.[0]], [e.to, r?.at(-1)]] as const) {
+        if (end && diamonds.has(id) && [...drops].some(([k, q]) => a.run.lay.edges[k]?.from === id && Math.hypot(must(q[0]).x - end.x, must(q[0]).y - end.y) < 1)) clash.add(id);
+      }
+    });
+    return clash.size ? build(dir, maxW, floor, lanesOutside, clash) : a;
   };
-  const attempt = (dir: 'right' | 'down', maxW: number, floor: boolean, lanesOutside: boolean) => {
+  const attempt = (dir: 'right' | 'down', maxW: number, floor: boolean, lanesOutside: boolean, taken?: ReadonlySet<string>) => {
     // a round node is as wide as its text needs and as tall as it is wide
     const lines = new Map<string, NodeLines>(band.states.map(s => {
       const iconH = s.icon ? ICON_H : 0;
@@ -163,8 +190,7 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
         return {clear: Math.max(LOOP_W, along / 2) + 14, turn: Math.max(stubOf(env.space), (along - len) / 2 + 14)};
       },
       round: id => { const sh = band.states.find(st => st.id === id)?.shape; return sh === 'circle' || sh === 'diamond' || sh === 'pill'; },
-      // D3.5: a diamond with two or three answers inside may start them at its corners (vertexDrops), which are its outer faces' middles in either dir: the inside arrows keep them
-      taken: id => { const inner = band.transitions.filter((t, i) => t.from === id && t.to !== id && !picked.has(i)).length; return band.states.find(st => st.id === id)?.shape === 'diamond' && inner >= 2 && inner <= 3; },
+      taken: id => !!taken?.has(id),
     };
     const thick = (t: {label?: string; approval?: ApprovalChip}): number => dir === 'right' ? chipOf(t)?.h ?? chipH(S) : edgeW(t) + 6;
     const tOf = (i: number) => band.transitions[i];
@@ -305,15 +331,7 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
     return best;
   };
   // the arrows that drop straight from a diamond start at its corners (one answer each) instead of at spots on its lower sides
-  const drops = new Map<number, Pt[]>();
-  for (const [id, dr] of diamonds) {
-    const idxs = lay.edges.flatMap((e, i) => e.from === id && e.to !== id && routes.get(i) && rects.get(e.to) && !(routed && e.outer) ? [i] : []); // ADR 0123 D3.5: an outer arrow keeps its face
-    if (!idxs.length) continue;
-    const flip = dir === 'right', sw = (p: Pt): Pt => flip ? {x: p.y, y: p.x} : p, swR = (r: {x: number; y: number; w: number; h: number}) => flip ? {x: r.y, y: r.x, w: r.h, h: r.w} : r;
-    const original = idxs.map(i => must(routes.get(i)).map(sw));
-    const res = vertexDrops(idxs.map((i, k) => ({pts: must(original[k]), target: swR(must(rects.get(must(lay.edges[i]).to)))})), swR(dr), [...rects].filter(([k]) => k !== id).map(([, r]) => swR(r)));
-    idxs.forEach((i, k) => { if (res[k] !== original[k]) drops.set(i, must(res[k]).map(sw)); });
-  }
+  const drops = diamondDrops(dir, lay, routes, rects, diamonds, routed);
   // a corner an answer leaves from is not where an arrow coming in from that side ends too: that one comes in a little above it
   // (dir 'right': the corners are the top and bottom vertices and the return comes in vertically, so it ends a little to the left of it)
   const cornerUsed = (id: string, side: 'left' | 'right'): boolean => {

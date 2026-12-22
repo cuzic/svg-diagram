@@ -286,13 +286,26 @@ test('ADR 0123 D3.2 (review M1): side ends of two states of one layer turn in la
   assert.equal(crossingsOf([edge(t, 'p', 'z').points, edge(t, 'q', 'y').points], {margin: 2, tol: 0.5}), 0);
 });
 
-test('ADR 0123 D3.5 (review M2): a diamond whose answers may leave from its corners keeps them; its outer arrow leaves from a side', async () => {
+test('ADR 0123 D3.5 (review M2): a diamond whose answer leaves from the corner its outer arrow met keeps it; the outer arrow leaves from a side', async () => {
   const st = [S('s', '開始'), S('d', '判断', {shape: 'diamond'}), S('y', 'はい側'), S('n', 'いいえ側'), S('e', '終わり')];
   const base: Transition[] = [{from: 's', to: 'd'}, {from: 'd', to: 'y', label: 'はい'}, {from: 'd', to: 'n', label: 'いいえ'}, {from: 'y', to: 'e'}, {from: 'n', to: 'e'}];
   for (const extra of [{from: 'd', to: 'e', label: '直行', ...O}, {from: 'e', to: 'd', label: '戻す', ...O}] as Transition[]) {
     const {t, verdict} = await laid(stateDiagram(st, [...base, extra], {dir: 'right'}));
     assert.deepEqual(verdict.problems, []);
     const outer = edge(t, extra.from, extra.to).points, at = extra.from === 'd' ? outer[0]! : outer.at(-1)!;
+    const d = node(t, 'd');
+    assert.ok(Math.abs(at.y - (d.y + d.h / 2)) > 1 && Math.abs(at.x - (d.x + d.w / 2)) > 1, 'not on a corner: from a side');
     for (const e of t.edges.filter(x => x.from === 'd' && !x.outer)) assert.ok(Math.hypot(e.points[0]!.x - at.x, e.points[0]!.y - at.y) > 1, `${extra.from} -> ${extra.to} shares a corner with d -> ${e.to}`);
+  }
+});
+
+test('ADR 0123 D3.5 (review round 2 M2-3): a diamond whose answers do not leave from its corners lets its outer arrow take the corner (it builds)', async () => {
+  const st = [S('s', '開始'), S('d', '判断', {shape: 'diamond'}), S('y', 'はい側'), S('n', 'いいえ側'), S('m', '保留中'), S('e', '終わり')];
+  const base: Transition[] = [{from: 's', to: 'd'}, {from: 'd', to: 'y', label: 'はい'}, {from: 'd', to: 'n', label: 'いいえ'}, {from: 'y', to: 'e'}, {from: 'n', to: 'e'}, {from: 'm', to: 'm', label: '再確認を待つ'}, {from: 'm', to: 'e'}];
+  for (const [extra, dir] of [[{from: 'd', to: 'm', label: '保留', ...O}, 'right'], [{from: 'd', to: 'm', label: '保留', ...O}, 'down'], [{from: 'm', to: 'd', label: '戻る', ...O}, 'right']] as const) {
+    const {t, verdict} = await laid(stateDiagram(st, [...base, extra], {dir}));
+    assert.deepEqual(verdict.problems, [], `${extra.from} -> ${extra.to} ${dir}`);
+    const d = node(t, 'd'), end = extra.from === 'd' ? edge(t, 'd', 'm').points[0]! : edge(t, 'm', 'd').points.at(-1)!;
+    assert.ok(dir === 'right' ? Math.abs(end.x - (d.x + d.w / 2)) < 0.5 : Math.abs(end.y - (d.y + d.h / 2)) < 0.5, 'on the corner of d');
   }
 });
