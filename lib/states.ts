@@ -3,8 +3,10 @@
 import {chipH, textWidth} from './atoms.ts';
 import {fitOrThrow, isNoFit, type NoFit, planFit} from './fit-width.ts';
 import {statesProblems} from './verify-base.ts';
-import {gapFor, layeredAttempt, stubOf} from './layered-route.ts';
+import {faceEnds, gapFor, laneStepOf, layeredAttempt, stubOf} from './layered-route.ts';
+import type {Faces} from './layered-route.ts';
 import type {Pt} from './graph-layout.ts';
+import {crossingsOf, parallelRuns} from './polyline-metrics.ts';
 import {measureNode, nodeRuns} from './tree.ts';
 import {diamondLines, ontoDiamond, pillLines, vertexDrops} from './flow-nodes.ts';
 import {statesWords} from './states-words.ts';
@@ -29,6 +31,8 @@ export function statesTexts(band: StatesBand, roles: Roles): [string, number, nu
 }
 
 const swap = (p: Pt): Pt => ({x: p.y, y: p.x});
+/** ADR 0123 D3.7: an outer arrow's run along its lane, and the outer side of it (-1: above / to the left, 1: below / to the right). */
+type Lane = {p: Pt; q: Pt; out: -1 | 1};
 
 /** The point a fraction t of the way along a polyline's length. */
 function pointAt(pts: Pt[], t: number): Pt {
@@ -42,18 +46,51 @@ function pointAt(pts: Pt[], t: number): Pt {
 }
 
 export function layoutStatesBand(band: StatesBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, heightBudget?: number): LaidOutStates {
-  const out = fitOrThrow(layoutStatesBandAt(band, x, y, w, widthOf, roles, env, heightBudget));
-  if (env.space === undefined || env.space === 1) return out;
+  const seeds = new Map<LaidOutStates, HintSeed>(), note = (out: LaidOutStates, seed: HintSeed): void => { seeds.set(out, seed); };
+  const hinted = (out: LaidOutStates, env: WrapEnv): LaidOutStates => withOuterHint(band, out, seeds.get(out), x, y, w, widthOf, roles, env, heightBudget);
+  const out = fitOrThrow(layoutStatesBandAt(band, x, y, w, widthOf, roles, env, heightBudget, note));
+  if (env.space === undefined || env.space === 1) return hinted(out, env);
   // `density: 'compact'` must not make the check find more wrong in a state diagram (a label on another label or arrow, an arrow through a state): then it is drawn at the normal gaps
   const bad = statesProblems(out).length;
-  if (bad === 0) return out;
-  const normal = layoutStatesBandAt(band, x, y, w, widthOf, roles, {...env, space: 1}, heightBudget);
-  if (isNoFit(normal) || statesProblems(normal).length >= bad) return out;
+  if (bad === 0) return hinted(out, env);
+  const normal = layoutStatesBandAt(band, x, y, w, widthOf, roles, {...env, space: 1}, heightBudget, note);
+  if (isNoFit(normal) || statesProblems(normal).length >= bad) return hinted(out, env);
   normal.densityRestored = true;
-  return normal;
+  return hinted(normal, {...env, space: 1});
 }
 
-function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, heightBudget?: number): LaidOutStates | NoFit {
+/** ADR 0123 D5: what the trial of `withOuterHint` starts from, noted by the layout (its direction and node width, the arrows it would take outside, the tangle now). */
+type HintSeed = {dir: 'right' | 'down'; maxNodeW?: number; cands: number[]; crossings: number; runs: number};
+/** The crossings and the pairs of arrows on one line (`parallelRuns` at 4px) among the arrows that are not self-loops, and the arrows (by their index in `routes`) that take part. */
+function tangle(routes: readonly Pt[][]): {crossings: number; runs: number; involved: Set<number>} {
+  const involved = new Set<number>();
+  let crossings = 0;
+  for (let i = 0; i < routes.length; i++) for (let j = i + 1; j < routes.length; j++) {
+    const n = crossingsOf([must(routes[i]), must(routes[j])], {margin: 2, tol: 0.5});
+    if (n) { crossings += n; involved.add(i).add(j); }
+  }
+  const pairs = new Set(parallelRuns(routes, 4).map(r => { involved.add(r.a).add(r.b); return `${r.a}:${r.b}`; }));
+  return {crossings, runs: pairs.size, involved};
+}
+/**
+ * ADR 0123 D5: a state diagram whose arrows cross or run on one line is laid out once more with route: 'outer' on the arrows that take part in that (and have no
+ * route, and skip a layer forward or go back), in the same direction and node width. When that has strictly fewer crossings + runs and no more problems, the band
+ * notes it (`outerHint`, read by `states-outer-hint`). Nothing is drawn differently.
+ */
+function withOuterHint(band: StatesBand, out: LaidOutStates, from: HintSeed | undefined, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, heightBudget?: number): LaidOutStates {
+  if (!from) return out;
+  const pick = new Set(from.cands);
+  const trialBand: StatesBand = {...band, dir: from.dir, ...(from.maxNodeW === undefined ? {} : {maxNodeW: from.maxNodeW}), transitions: band.transitions.map((t, i) => pick.has(i) ? {...t, route: 'outer' as const} : t)};
+  let trial: LaidOutStates | NoFit;
+  try { trial = layoutStatesBandAt(trialBand, x, y, w, widthOf, roles, env, heightBudget); } catch { return out; }
+  if (isNoFit(trial)) return out;
+  const after = tangle(trial.edges.filter(e => e.from !== e.to).map(e => e.points));
+  if (after.crossings + after.runs >= from.crossings + from.runs || statesProblems(trial).length > statesProblems(out).length) return out;
+  out.outerHint = {crossings: from.crossings, runs: from.runs, after: {crossings: after.crossings, runs: after.runs}, edges: from.cands.map(i => ({index: i, from: must(band.transitions[i]).from, to: must(band.transitions[i]).to}))};
+  return out;
+}
+
+function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, heightBudget?: number, note?: (out: LaidOutStates, seed: HintSeed) => void): LaidOutStates | NoFit {
   const S = roles.note, words = statesWords(band.flavor, band.arrange);
   // a state's icon grows with the text on a canvas
   const icon = Math.round(STATE_ICON * (env.geometryScale ?? 1)), ICON_H = Math.round(ICON_ROOM * (env.geometryScale ?? 1));
@@ -83,8 +120,20 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
   if (band.initial) edges.push({from: INIT, to: band.initial});
   const swapSize = (s: {w: number; h: number}): {w: number; h: number} => ({w: s.h, h: s.w});
   const loopLabelH = loops.some(t => t.label || t.approval) ? Math.max(loops.some(t => t.label) ? S + 10 : 0, ...loops.map(t => (chipOf(t)?.h ?? 0) + 2)) : 0;
+  // ADR 0123: the transitions written route: 'outer' (a loop has none: it is always outside) and route: 'inline'; a band with one routes its outer arrows face to face
+  const picked = new Set<number>(), kept = new Set<number>();
+  band.transitions.forEach((t, i) => { if (t.route === 'outer' && t.from !== t.to) picked.add(i); else if (t.route === 'inline') kept.add(i); });
+  const routed = picked.size > 0;
+  const labeled = (t: {label?: string; approval?: ApprovalChip}): boolean => !!(t.label || t.approval);
   // One whole attempt: the text wrapped at maxW, laid out running `dir`. Everything that depends on either is in here.
-  const build = (dir: 'right' | 'down', maxW: number, floor: boolean) => {
+  // `lanesOutside`: (ADR 0123 D3.6) the lanes are on the loops' side, so the loops' room is taken inside the first lane and not again above (right) / beside (down)
+  const build = (dir: 'right' | 'down', maxW: number, floor: boolean, lanesOutside = false): ReturnType<typeof attempt> => {
+    const a = attempt(dir, maxW, floor, lanesOutside);
+    const lowOf = (e: {points: Pt[]; from: string}): boolean => must(e.points[1]).y < must(a.run.lay.nodes.get(e.from)).y;
+    if (routed && loops.length && !lanesOutside && a.run.lay.edges.some(e => e.outer && lowOf(e) === (dir === 'right'))) return build(dir, maxW, floor, true);
+    return a;
+  };
+  const attempt = (dir: 'right' | 'down', maxW: number, floor: boolean, lanesOutside: boolean) => {
     // a round node is as wide as its text needs and as tall as it is wide
     const lines = new Map<string, NodeLines>(band.states.map(s => {
       const iconH = s.icon ? ICON_H : 0;
@@ -100,28 +149,55 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
     const nodes = band.states.map(s => { const m = must(lines.get(s.id)); return {id: s.id, size: {w: m.w, h: m.h}}; });
     if (band.initial) nodes.unshift({id: INIT, size: {w: 2 * DOT, h: 2 * DOT}});
     // layered layout runs on a 'right' axis; a 'down' diagram is the same layout transposed
-    const reserve = dir === 'down' && loops.length ? LOOP + 4 + Math.max(...loops.map(edgeW)) : 0;
-    const top = loops.length && dir === 'right' ? LOOP + loopLabelH + 6 : 0;
+    const reserve = dir === 'down' && loops.length && !lanesOutside ? LOOP + 4 + Math.max(...loops.map(edgeW)) : 0;
+    const top = loops.length && dir === 'right' && !lanesOutside ? LOOP + loopLabelH + 6 : 0;
+    // ADR 0123 D3: the faces the outer arrows meet (a state's self-loop keeps the middle of its face), the room of each lane (its label, D3.4) and past the last one
+    const space = env.space ?? 1;
+    const faces: Faces = {
+      loopSide: dir === 'right' ? 'low' : 'high',
+      loop: id => {
+        const own = loops.filter(t => t.from === id), m = lines.get(id);
+        if (!own.length || !m) return undefined;
+        // the loop's label along the face: its width (right: the face is the top), its height (down: the right side)
+        const along = Math.max(0, ...own.map(t => labeled(t) ? (dir === 'right' ? edgeW(t) : chipOf(t)?.h ?? chipH(S)) : 0)), len = dir === 'right' ? m.w : m.h;
+        return {clear: Math.max(LOOP_W, along / 2) + 14, turn: Math.max(stubOf(env.space), (along - len) / 2 + 14)};
+      },
+      round: id => { const sh = band.states.find(st => st.id === id)?.shape; return sh === 'circle' || sh === 'diamond' || sh === 'pill'; },
+    };
+    const thick = (t: {label?: string; approval?: ApprovalChip}): number => dir === 'right' ? chipOf(t)?.h ?? chipH(S) : edgeW(t) + 6;
+    const tOf = (i: number) => band.transitions[i];
+    const route = routed ? {
+      pick: picked, faces,
+      stepAfter: (i: number) => { const t = tOf(i); return t && labeled(t) ? Math.max(laneStepOf(space), thick(t) + 3 + 9) : laneStepOf(space); },
+      roomAfter: (i: number) => { const t = tOf(i); return t && labeled(t) ? thick(t) + (dir === 'right' ? 3 : 0) + 2 : 2; },
+      ...(loops.length ? {extraGap: dir === 'right' ? {low: LOOP + loopLabelH + 6} : {high: LOOP + Math.max(...loops.map(edgeW)) + 6}} : {}),
+    } : undefined;
+    // D3.6: a turn beside a state whose loop label sticks out keeps clear of it; the gap between the layers makes room for it
+    const loopTurn = routed ? Math.max(0, ...band.states.map(st => faces.loop?.(st.id)?.turn ?? 0)) : 0;
     const placeIn = (total: {w: number; h: number}) => (p: Pt): Pt => { const q = dir === 'down' ? swap(p) : p; return {x: q.x + x + (w - total.w - reserve) / 2, y: q.y + y + top}; };
     const run = layeredAttempt(dir === 'down' ? nodes.map(n => ({id: n.id, size: swapSize(n.size)})) : nodes, edges, {
       // a loop needs room beside its state (down) or between rows (right), so states do not crowd it
       dir: 'right', gap: loops.length ? GAP + LOOP + (dir === 'down' ? Math.max(...loops.map(edgeW)) : 0) : Math.round(GAP * (env.space ?? 1)),
       // dir down: the layers are 72 apart, more when an approval chip (taller than a label) must fit between them with the arrow's ends
-      levelGap: Math.max(dir === 'down' ? Math.max(Math.round(72 * (env.space ?? 1)), tallChip ? tallChip + stubOf(env.space) + ARROW + 8 : 0) : widest ? widest + stubOf(env.space) + ARROW + 8 : Math.round(64 * (env.space ?? 1)), gapFor(degree, 0, env.space)), ...(band.initial ? {start: [INIT]} : {}),
-    }, {transpose: dir === 'down', maxAcross: w + 0.5 - reserve, place: placeIn, tighten: true, round: id => circles.has(id), ...(env.space === undefined || env.space === 1 ? {} : {space: env.space}), ...(band.straighten === false ? {straighten: false} : {}), ...(band.returns === 'outer' ? {returns: 'all' as const} : {})});
+      levelGap: Math.max(dir === 'down' ? Math.max(Math.round(72 * (env.space ?? 1)), tallChip ? tallChip + stubOf(env.space) + ARROW + 8 : 0) : widest ? widest + stubOf(env.space) + ARROW + 8 : Math.round(64 * (env.space ?? 1)), gapFor(degree, 0, env.space), loopTurn ? loopTurn + stubOf(env.space) + ARROW + 8 : 0), ...(band.initial ? {start: [INIT]} : {}),
+    }, {transpose: dir === 'down', maxAcross: w + 0.5 - reserve, place: placeIn, tighten: true, round: id => circles.has(id), ...(env.space === undefined || env.space === 1 ? {} : {space: env.space}), ...(band.straighten === false ? {straighten: false} : {}), ...(band.returns === 'outer' ? {returns: 'all' as const} : {}), ...(route ? {route} : {}), ...(kept.size ? {keep: kept} : {})});
     const at = (id: string) => { const p = must(run.lay.nodes.get(id)); return dir === 'down' ? {x: p.y, y: p.x, w: p.h, h: p.w} : p; };
-    return {...run, dir, lines, reserve, top, at};
+    return {...run, run, dir, lines, reserve, top, at, faces};
   };
 
   const explicitDir = band.dir !== undefined && band.dir !== 'auto';
   const start: 'right' | 'down' = band.dir === 'down' || (band.dir === undefined && band.defaultDir === 'down') ? 'down' : 'right';
   const fitted = planFit({
     who: words.who, w, start, keepWords: env.keepWords, alt: start === 'right' ? 'down' : 'right', explicitDir, mode: band.dir === 'auto' ? 'auto' : 'omitted',
-    ...(band.maxNodeW === undefined ? {} : {maxNodeW: band.maxNodeW}), build, widthOf: r => r.size.w + r.reserve, best: band.dir === 'auto', ...(heightBudget === undefined ? {} : {heightBudget}),
+    ...(band.maxNodeW === undefined ? {} : {maxNodeW: band.maxNodeW}), build: (d: 'right' | 'down', m: number, f: boolean) => build(d, m, f), widthOf: r => r.size.w + r.reserve, best: band.dir === 'auto', ...(heightBudget === undefined ? {} : {heightBudget}),
     ...(band.returns === 'outer' ? {notTried: ["returns: 'inline' (returns is written: 'outer')"]} : {}),
   });
   if (!fitted.ok) return {noFit: true, failure: fitted.failure};
-  const {dir, lines, reserve, top, at, lay, routes, size: total} = fitted.result, fitApplied = fitted.applied;
+  const {dir, lines, reserve, top, at, lay, routes, size: total, faces} = fitted.result, fitApplied = fitted.applied;
+  if (routed) { // ADR 0123 D3.2: an arrow between neighbouring layers neither end of which reaches its lane from its outer face would go out and back in one gap
+    const [i] = faceEnds(lay, faces).blocked, e = i === undefined ? undefined : lay.edges[i];
+    if (e) throw new Error(`${words.who}: ${words.edge} ${e.from} -> ${e.to}: route: 'outer' cannot go outside here (neither end can reach the lane from its outer side: another ${words.node} or arrow is in the way, a self-loop with its label is on that side, or a round / diamond ${words.node}'s outer side is taken; remove route, or change dir)`);
+  }
 
 
 
@@ -159,7 +235,7 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
   };
   const hit = (a: {x: number; y: number; w: number; h: number}, b: {x: number; y: number; w: number; h: number}): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   // a label sits on its arrow, in a chip: the middle of the arrow if free, else the nearest spot along it that clears the states and the other chips
-  const addLabel = (own: number, text: string, at: (t: number) => Pt, on: Pt[] = [], approval?: ApprovalChip): void => {
+  const addLabel = (own: number, text: string, at: (t: number) => Pt, on: Pt[] = [], approval?: ApprovalChip, lane?: Lane): void => {
     const chip = approval ? approvalSize(approval.label, roles, widthOf) : undefined, lw = chip?.w ?? labelW(text), lh = chip?.h ?? chipH(S);
     const boxAt = (c: Pt) => ({x: c.x - lw / 2, y: c.y - lh / 2, w: lw, h: lh});
     const tip = on.length ? {x: must(on[on.length - 1]).x - ARROW, y: must(on[on.length - 1]).y - ARROW, w: 2 * ARROW, h: 2 * ARROW} : null; // the arrowhead
@@ -168,7 +244,9 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
       const p = must(e.points[m]);
       return hit(b, {x: Math.min(p.x, q.x) - 1, y: Math.min(p.y, q.y) - 1, w: Math.abs(p.x - q.x) + 2, h: Math.abs(p.y - q.y) + 2});
     }));
-    const free = (b: ReturnType<typeof boxAt>): boolean => !out.labels.some(o => hit(b, o)) && !out.nodes.some(n => hit(b, n)) && !(tip && hit(b, tip)) && !onOther(b);
+    // ADR 0123 D3.7: an outer arrow's label stays inside the band on all four sides (its lane's room is in the band)
+    const outside = (b: ReturnType<typeof boxAt>): boolean => !!lane && (b.x < out.x - 0.5 || b.x + b.w > out.x + out.w + 0.5 || b.y < out.y - 0.5 || b.y + b.h > out.y + out.h + 0.5);
+    const free = (b: ReturnType<typeof boxAt>): boolean => !out.labels.some(o => hit(b, o)) && !out.nodes.some(n => hit(b, n)) && !(tip && hit(b, tip)) && !onOther(b) && !outside(b);
     // first choice: beside the arrow's straight runs, last run first (above a horizontal one, to the right of a vertical one)
     const runs: Pt[] = [];
     for (let k = on.length - 2; k >= 0; k--) {
@@ -190,22 +268,44 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
     }
     // candidates, nearest to the arrow first: its straight runs, then points along it, then spots beside those (right / left / above / below)
     const offs: [number, number][] = [[0, 0], [lw / 2 + 8, 0], [-(lw / 2 + 8), 0], [0, lh + 2], [0, -(lh + 2)], [lw / 2 + 8, lh + 2], [-(lw / 2 + 8), lh + 2], [lw / 2 + 8, -(lh + 2)], [-(lw / 2 + 8), -(lh + 2)], [0, 2 * (lh + 2)], [0, -2 * (lh + 2)], [lw + 12, 0], [-(lw + 12), 0]];
+    // ADR 0123 D3.7: an outer arrow's label goes beside the middle of its lane's run, on the outer side (D3.4 left room there), else along that run
+    if (lane) {
+      const level = lane.p.y === lane.q.y, len = Math.abs(lane.q.x - lane.p.x) + Math.abs(lane.q.y - lane.p.y), size = level ? lw : lh;
+      const side = level ? {x: 0, y: lane.out * (3 + lh / 2)} : {x: lane.out * (6 + lw / 2), y: 0};
+      const spots: Pt[] = [];
+      for (let k = 0; k <= 20; k++) for (const f of k ? [0.5 - k * 0.025, 0.5 + k * 0.025] : [0.5]) {
+        if (f * len < size / 2 || (1 - f) * len < size / 2) continue; // the chip stays beside the run
+        spots.push({x: lane.p.x + (lane.q.x - lane.p.x) * f + side.x, y: lane.p.y + (lane.q.y - lane.p.y) * f + side.y});
+      }
+      runs.unshift(...spots);
+    }
     const cands: {p: Pt; cost: number}[] = runs.map(p => ({p, cost: -1}));
     for (let f = 0.05; f < 0.96; f += 0.05) for (const [ox, oy] of offs) { const q = at(f); cands.push({p: {x: q.x + ox, y: q.y + oy}, cost: Math.hypot(ox, oy) + Math.abs(f - 0.5) * 30}); }
     cands.sort((u, v) => u.cost - v.cost);
     // none is clear (a crowded figure): the least bad one, a chip on another chip counting most, so two labels are never stacked while a spot beside a node or an arrow is left
-    const crowd = (k: {p: Pt}): number => { const bx = boxAt(k.p); return out.labels.filter(o => hit(bx, o)).length * 4 + out.nodes.filter(n => hit(bx, n)).length * 2 + (tip && hit(bx, tip) ? 2 : 0) + (onOther(bx) ? 1 : 0) + (bx.x < out.x || bx.x + bx.w > out.x + out.w ? 5 : 0); };
+    const crowd = (k: {p: Pt}): number => { const bx = boxAt(k.p); return out.labels.filter(o => hit(bx, o)).length * 4 + out.nodes.filter(n => hit(bx, n)).length * 2 + (tip && hit(bx, tip) ? 2 : 0) + (onOther(bx) ? 1 : 0) + (bx.x < out.x || bx.x + bx.w > out.x + out.w ? 5 : 0) + (outside(bx) ? 100 : 0); };
     const c = must(cands.find(k => free(boxAt(k.p))) ?? cands.reduce((a, k) => (crowd(k) < crowd(a) ? k : a), must(cands[0]))).p;
     const b = boxAt(c);
     out.labels.push({text, ...b, tx: c.x, ty: b.y + S + 2, size: S, edge: own, ...(approval ? {approval} : {})});
     out.labelBoxes.push({label: text, ...b});
   };
   // every arrow is routed first, then the labels are placed (a chip must know where the other arrows run)
-  const pending: {edge: number; text: string; at: (t: number) => Pt; on?: Pt[]; approval?: ApprovalChip}[] = [];
+  const pending: {edge: number; text: string; at: (t: number) => Pt; on?: Pt[]; approval?: ApprovalChip; lane?: Lane}[] = [];
+  // ADR 0123 D3.7: an outer arrow's run along its lane (the longest run outside the states, the way the layers run) and which way is outward
+  const lo = Math.min(...out.nodes.map(n => dir === 'right' ? n.y : n.x)), hi = Math.max(...out.nodes.map(n => dir === 'right' ? n.y + n.h : n.x + n.w));
+  const laneRun = (pts: Pt[]): Lane | undefined => {
+    let best: Lane | undefined, len = 0;
+    for (let k = 1; k < pts.length; k++) {
+      const p = must(pts[k - 1]), q = must(pts[k]), along = dir === 'right' ? p.y === q.y : p.x === q.x, c = dir === 'right' ? p.y : p.x;
+      const d = Math.abs(q.x - p.x) + Math.abs(q.y - p.y);
+      if (along && (c < lo || c > hi) && d > len) { best = {p, q, out: c < lo ? -1 : 1}; len = d; }
+    }
+    return best;
+  };
   // the arrows that drop straight from a diamond start at its corners (one answer each) instead of at spots on its lower sides
   const drops = new Map<number, Pt[]>();
   for (const [id, dr] of diamonds) {
-    const idxs = lay.edges.flatMap((e, i) => e.from === id && e.to !== id && routes.get(i) && rects.get(e.to) ? [i] : []);
+    const idxs = lay.edges.flatMap((e, i) => e.from === id && e.to !== id && routes.get(i) && rects.get(e.to) && !(routed && e.outer) ? [i] : []); // ADR 0123 D3.5: an outer arrow keeps its face
     if (!idxs.length) continue;
     const flip = dir === 'right', sw = (p: Pt): Pt => flip ? {x: p.y, y: p.x} : p, swR = (r: {x: number; y: number; w: number; h: number}) => flip ? {x: r.y, y: r.x, w: r.h, h: r.w} : r;
     const original = idxs.map(i => must(routes.get(i)).map(sw));
@@ -221,7 +321,8 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
     return [...drops].some(([i, p]) => lay.edges[i]?.from === id && Math.abs(must(p[0])[dir === 'right' ? 'y' : 'x'] - (side === 'left' ? lo : hi)) < 1);
   };
   for (const [i, e] of lay.edges.entries()) {
-    const t = e.from === INIT ? undefined : pickTransition(e.from, e.to);
+    // a band with route: the transition by its index (two transitions between the same states may differ in route)
+    const t = e.from === INIT ? undefined : routed ? band.transitions[e.index] : pickTransition(e.from, e.to);
     if (e.self) {
       const a = must(rects.get(e.from)), cx = a.x + a.w / 2, cy = a.y + a.h / 2;
       if (dir === 'down') {
@@ -248,10 +349,22 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
       pts[pts.length - 1] = {x: last.x + left, y: last.y}; pts[pts.length - 2] = {x: before.x + left, y: before.y};
     }
     if (dTo && pts.length > 1) pts[pts.length - 1] = ontoDiamond(must(pts[pts.length - 1]), must(pts[pts.length - 2]), dTo);
-    out.edges.push({from: e.from, to: e.to, points: pts, line: t?.line ?? 'solid', ...(t?.tone ? {tone: t.tone} : e.from === INIT && band.initialTone ? {tone: band.initialTone} : {}), ...(t?.strong ? {strong: true} : {})});
-    if (t?.label) pending.push({edge: out.edges.length - 1, text: t.label, at: f => pointAt(pts, f), on: pts});
-    else if (t?.approval) pending.push({edge: out.edges.length - 1, text: t.approval.label, at: f => pointAt(pts, f), on: pts, approval: t.approval});
+    const outer = routed && e.outer;
+    out.edges.push({from: e.from, to: e.to, points: pts, line: t?.line ?? 'solid', ...(t?.tone ? {tone: t.tone} : e.from === INIT && band.initialTone ? {tone: band.initialTone} : {}), ...(t?.strong ? {strong: true} : {}), ...(outer ? {outer: true as const} : {})});
+    const lane = outer ? laneRun(pts) : undefined;
+    if (t?.label) pending.push({edge: out.edges.length - 1, text: t.label, at: f => pointAt(pts, f), on: pts, ...(lane ? {lane} : {})});
+    else if (t?.approval) pending.push({edge: out.edges.length - 1, text: t.approval.label, at: f => pointAt(pts, f), on: pts, approval: t.approval, ...(lane ? {lane} : {})});
   }
-  for (const p of pending) addLabel(p.edge, p.text, p.at, p.on, p.approval);
+  for (const p of pending) addLabel(p.edge, p.text, p.at, p.on, p.approval, p.lane);
+  // ADR 0123 D5: a tangled state diagram notes what a trial with route: 'outer' starts from (withOuterHint)
+  if (note && !band.flavor && !band.arrange && band.hint !== false) {
+    const arrows = lay.edges.flatMap((e, k) => e.self ? [] : [{e, pts: must(out.edges[k]).points}]), now = tangle(arrows.map(a => a.pts));
+    if (now.crossings + now.runs > 0) {
+      const layerOf = (id: string): number => must(lay.layers.get(id));
+      const cands = [...now.involved].map(k => must(arrows[k]).e).filter(e => e.from !== INIT && band.transitions[e.index]?.route === undefined && (e.reversed || layerOf(e.to) - layerOf(e.from) >= 2)).map(e => e.index).sort((p, q) => p - q);
+      const node = fitApplied.find(f => f.what === 'maxNodeW')?.to;
+      if (cands.length) note(out, {dir, ...(typeof node === 'number' ? {maxNodeW: node} : band.maxNodeW === undefined ? {} : {maxNodeW: band.maxNodeW}), cands, crossings: now.crossings, runs: now.runs});
+    }
+  }
   return out;
 }

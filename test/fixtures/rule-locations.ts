@@ -2,7 +2,7 @@
 import {
   bars, bowtie, box, bpmn, canvas, comic, caption, causeTree, concentric, connect, diagram, em,
   faultTree, flowchart, funnel, isIsNot, isIsNotTests, legend, quadrant, raci, row, stat,
-  stateMatrix, steps, swimlane, table, wf, whyWhyTree, wireframe,
+  stateDiagram, stateMatrix, steps, swimlane, table, wf, whyWhyTree, wireframe,
 } from '../../lib/dsl-pure.ts';
 import {curve, decisionLadder, forest, image, node} from '../../lib/dsl.ts';
 import {canvasFindings} from '../../lib/canvas-findings.ts';
@@ -148,6 +148,10 @@ export function ruleLocationFixtures(): Case[] {
     ]}),
   ], {});
   add(['ladder-height-bound'], [decisionLadder([1, 2, 3, 4].map(i => ({q: `問い ${i}`, yes: `答え ${i}`})), '最後'), ], {width: 320});
+  add(['states-outer-hint'], [stateDiagram([{id: 'a', label: '予約受付'}, {id: 'b', label: '取り置き'}, {id: 'c', label: '貸出中'}], [
+    {from: 'a', to: 'b', label: '在庫あり'}, {from: 'b', to: 'c', label: '来館'}, {from: 'a', to: 'c', label: '窓口で即貸出'},
+    {from: 'c', to: 'b', label: '延長申請'}, {from: 'c', to: 'a', label: '返却後に再予約'},
+  ])], {});
   add(['curve-plot-size'], [curve([{y: 0.2}, {y: 0.9}], {height: 30})], {});
   add(['forest-clipped', 'forest-weight-partial'], [forest([
     {label: '甲', estimate: 1.5, low: 0.9, high: 12, weight: 10}, {label: '乙', estimate: 1.3, low: 1, high: 1.7},

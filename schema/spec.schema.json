@@ -6341,6 +6341,13 @@
                   "accent",
                   "muted"
                 ]
+              },
+              "route": {
+                "type": "string",
+                "enum": [
+                  "outer"
+                ],
+                "description": "'outer': runs outside the states. A forward arrow goes above them (dir down: to their left), a return below (to their right)."
               }
             },
             "required": [

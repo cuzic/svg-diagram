@@ -46,6 +46,13 @@ function statesBandOf(states: readonly StateItem[], transitions: readonly Transi
   for (const s of states) if ((s.shape === 'diamond' || s.shape === 'pill') && s.final) throw new Error(`${w.who}: ${w.node} "${s.id}" is a ${s.shape} and final: the double outline is a rectangle's (use a box)`);
   for (const t of transitions) { const s = states.find(x => x.id === t.from); if (t.from === t.to && (s?.shape === 'diamond' || s?.shape === 'pill')) throw new Error(`${w.who}: a ${s.shape} cannot loop to itself ("${t.from}": the loop leaves from the side of a rectangle)`); }
   for (const t of transitions) if (t.tone !== undefined && !['danger', 'accent', 'muted'].includes(t.tone)) throw new Error(`${w.who}: ${w.edge} ${t.from} -> ${t.to} has tone ${String(t.tone)} (use danger, accent or muted)`);
+  // ADR 0123 D1/D4: route is a state diagram's (a flowchart already takes its returns outside), 'inline' or 'outer', and not on a loop (always drawn outside)
+  for (const t of transitions) {
+    if (t.route === undefined) continue;
+    if (flavor === 'flowchart') throw new Error(`${w.who}: edge ${t.from} -> ${t.to} has route: route is for stateDiagram() (a flowchart already takes its returns outside: returns: 'outer')`);
+    if (t.route !== 'inline' && t.route !== 'outer') throw new Error(`${w.who}: ${w.edge} ${t.from} -> ${t.to}: route must be 'inline' or 'outer' (got ${String(t.route)})`);
+    if (t.from === t.to) throw new Error(`${w.who}: ${w.edge} ${t.from} -> ${t.to}: route does not apply to a loop to the same state (it is always drawn outside; remove route)`);
+  }
   if (opts.focus !== undefined) ({states, transitions} = focusGraph(states, transitions, opts.focus, w.who));
   const band: StatesBand = {type: 'states', ...(flavor ? {flavor} : {}), states: states.map(s => s.icon === undefined ? s : {...s, iconGlyph: s.iconGlyph ?? resolveIcon(s.icon, w.who + ' ' + w.node + ' "' + s.id + '" icon')}), transitions: [...transitions], ...(opts.dir === undefined ? {} : {dir: opts.dir}), ...(opts.initial === undefined ? {} : {initial: opts.initial}), ...(opts.maxNodeW === undefined ? {} : {maxNodeW: opts.maxNodeW}), ...(returns === undefined ? {} : {returns}), ...(flavor === 'flowchart' && opts.dir === undefined && !arrange ? {defaultDir: 'down' as const} : {}), ...(arrange ? {arrange} : {}), ...(numbered ? {numbered: true as const} : {}), ...(opts.straighten === undefined ? {} : {straighten: opts.straighten}), ...(opts.id === undefined ? {} : {id: opts.id}), ...scopeOpt(opts, w.who), ...revealOf(opts)};
   if (opts.focus !== undefined && band.initial !== undefined) band.initialTone = resolveFocus(opts.focus, states.map(x => x.id), w.who).has(states.findIndex(x => x.id === band.initial)) ? 'accent' : 'muted';
