@@ -41,10 +41,10 @@ function runGlueOf(atoms: {text: string}[], mode: WrapMode): boolean[] {
   return atoms.map((a, i) => {
     if (!phrase || i === 0) return false;
     const prev = must(atoms[i - 1]).text;
-    // 「JDK・Python」「保守・Linux」: a Latin word after 「・」 stays with it, and 「・」 with a Latin word before it (after a kanji or
+    // 「JDK・Python」「保守・Linux」: a Latin word after 「・」 stays with it, and 「・」 with a Latin word before it when a Latin word follows (after a kanji or
     // katakana word the line-start rule keeps 「・」 off a line's start, and the word is not made part of a longer unit that may be broken
     // letter by letter); a katakana or kanji word after 「・」 may start the next line
-    if (a.text === '・' && /[A-Za-z0-9]$/.test(prev)) return true;
+    if (a.text === '・' && /[A-Za-z0-9]$/.test(prev) && /^[A-Za-z0-9]/.test(atoms[i + 1]?.text ?? '')) return true;
     if (prev === '・') return /^[A-Za-z0-9]/.test(a.text) || (mode === 'bunsetsu' && isHiragana(a.text));
     if (scriptRun(a.text) !== '' && scriptRun(a.text) === scriptRun(prev)) return true;
     return mode === 'bunsetsu' && isHiragana(a.text) && !isWhitespace(prev) && prev !== '\n' && !CLAUSE_END.has(prev);
@@ -114,24 +114,15 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
     let j = i;
     while (j + 1 < atoms.length && (must(atoms[j + 1]).glue || runGlue[j + 1])) unit.push(must(atoms[++j]));
     let w = unit.reduce((s, a) => s + atomWidth(a), 0);
-    // 「（P1・P2）」: a unit held together at a 「・」 that does not fit with the opening brackets before it and the marks after it (which go
-    // where it goes) is let go at its 「・」 first, so no line is left with an opening bracket alone (one wider than a line by itself falls
-    // back to its characters below, as before)
-    const atDot = (k: number): boolean => runGlue[k] === true && (must(atoms[k - 1]).text === '・' || must(atoms[k]).text === '・');
-    // a unit wider than a line whose head (up to its first 「・」) fits with the opening brackets before it: let go after each 「・」 rather
-    // than fall back to its characters below (「あいデータ・JDK」 keeps データ whole)
+    // A unit held together after a 「・」 (「JDK・Python」) that does not fit a line with the opening brackets before it and the marks after
+    // it (which go where it goes) is let go after each 「・」, when its head (up to the first 「・」) fits with those brackets: else it would
+    // leave an opening bracket alone on a line (「（P1・P2）」), or fall back to its characters below (「あいデータ・JDK」 keeps データ whole)
     const afterDot = (k: number): boolean => runGlue[k] === true && must(atoms[k - 1]).text === '・';
-    let head = i; while (head < j && !afterDot(head + 1)) head++;
-    const headW = atoms.slice(i, head + 1).reduce((s, a) => s + atomWidth(a), 0);
-    if (j > i && w > maxWidth && head < j && headW + openedWidth(cur) <= maxWidth) {
+    let head = i;
+    while (head < j && !afterDot(head + 1)) head++;
+    const headW = atoms.slice(i, head + 1).reduce((s, a) => s + atomWidth(a), 0), opened = openedWidth(cur);
+    if (head < j && w + opened + closingWidth(j) > maxWidth && headW + opened <= maxWidth) {
       for (let k = i + 1; k <= j; k++) if (afterDot(k)) runGlue[k] = false;
-      j = i;
-      unit = [atom];
-      while (j + 1 < atoms.length && (must(atoms[j + 1]).glue || runGlue[j + 1])) unit.push(must(atoms[++j]));
-      w = unit.reduce((s, a) => s + atomWidth(a), 0);
-    }
-    if (j > i && w <= maxWidth && unit.some((_, n) => atDot(i + n)) && w + openedWidth(cur) + closingWidth(j) > maxWidth) {
-      for (let k = i + 1; k <= j; k++) if (atDot(k)) runGlue[k] = false;
       j = i;
       unit = [atom];
       while (j + 1 < atoms.length && (must(atoms[j + 1]).glue || runGlue[j + 1])) unit.push(must(atoms[++j]));

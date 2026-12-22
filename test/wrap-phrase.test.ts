@@ -62,4 +62,6 @@ test('「・」 stays with the word before it, and a Latin word after it stays w
   assert.deepEqual(wrapText('あ「サーバー・API」', opts(40)), ['あ「サー', 'バー・', 'API」']);
   assert.deepEqual(wrapText('あいデータ・JDK', opts(40)), ['あい', 'データ・', 'JDK'], 'a unit wider than a line is let go after its 「・」 first');
   assert.deepEqual(wrapText('（P1・P2）', opts(30)), ['（P', '1・', 'P2）'], 'no line of an opening bracket alone');
+  for (const [text, width] of [['「（データ・）」', 50], ['（「サーバー・クライアント」）', 60], ['「「サーバー・、', 60], ['（「API・」）', 40]] as const)
+    for (const line of wrapText(text, opts(width))) assert.ok([...line].length * 10 <= width || /^[^ぁ-んァ-ヶ一-龠A-Za-z0-9]$/.test([...line].at(-1) ?? '') && ([...line].length - 1) * 10 <= width, `${text} ${width}: ${line}`);
 });
