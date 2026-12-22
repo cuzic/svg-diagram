@@ -183,7 +183,7 @@ test('an annotation line is a picture named by its words (D2); a connect label s
 
 test('annotations without words are named by their kind, each a picture of its own; a "--" stays readable; a connect label is in the connects band (D2)', async () => {
   const r = row([box({title: 'A'}), box({title: 'B'}), box({title: 'C'}), box({title: 'D'})], {id: 'r', arrows: 'between'});
-  const d = diagram({theme: 'blue', title: 't'}).add(r, bracket(r.col(1).left, r.col(1).right), bracket(r.col(3).left, r.col(4).right), callout(r.col(2).bottom, {text: 'a--b-', side: 'below'}), callout(r.col(3).bottom, {text: 'issue #12', side: 'below'}));
+  const d = diagram({theme: 'blue', title: 't'}).add(r, bracket(r.col(1).left, r.col(1).right), bracket(r.col(3).left, r.col(4).right), callout(r.col(2).bottom, {text: 'a--b-', side: 'below'}), callout(r.col(3).bottom, {text: 'issue #12', side: 'below'}), callout(r.col(4).bottom, {text: "a$'b $& US$$1", side: 'below'}));
   const plan = planMarked(await laid(d));
   assert.doesNotMatch(plan.xml.replace(/<!--\/?band[^>]*?-->|<!--lost-->/g, m => m.replace(/^<!--|-->$/g, '')), /<!--[^>]*--[^>]*-->/);
   const {parts} = readSlide(plan.xml, plan.pictures, {});
@@ -191,6 +191,7 @@ test('annotations without words are named by their kind, each a picture of its o
   assert.equal((w.html.match(/<svg aria-label="括弧"/g) ?? []).length, 2, 'two brackets, two pictures');
   assert.match(w.html, /<svg aria-label="注記: a‐-b‐"/, "no -- and no final - in the comment");
   assert.match(w.html, /<svg aria-label="注記: issue #12"/, 'a label that ends with #12 keeps it');
+  assert.ok(w.html.includes("<svg aria-label=\"注記: a$'b $&amp; US$$1\"") && !w.html.includes('<!--svg:'), 'a $ in a label is not a replacement pattern');
   const labelled = planMarked(await laid(diagram({theme: 'blue', title: 't'}).add(row([box({id: 'a', title: 'A'}), box({id: 'b', title: 'B'})], {gap: 120}), connect('a', 'b', {label: 'ラベル'}))));
   assert.match(labelled.xml, /<!--band:connects-->(?:(?!<!--\/band-->).)*ラベル/s, 'the label is marked with the connects');
 });
