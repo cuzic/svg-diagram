@@ -1,11 +1,12 @@
 import {textWidth} from './atoms.ts';
 import type {LayoutCtx, Placed} from './layout-ctx.ts';
 import {layoutBoxContent, lineWidth} from './layout-text.ts';
-import {BOX_PAD_X, BOX_PAD_Y, hangRoom, ICON_H, STAMP_GAP, TAG_H, TAG_PAD_X, TOP_ICON_GAP, TOP_ICON_SIZE, fitStamp, snapGrid, topIcon} from './layout-util.ts';
+import {BOX_PAD_X, BOX_PAD_Y, ICON_H, STAMP_GAP, TAG_H, TAG_PAD_X, TOP_ICON_GAP, TOP_ICON_SIZE, fitStamp, snapGrid, topIcon} from './layout-util.ts';
 import {must} from './must.ts';
 import {TAG_SIZE} from './tokens.ts';
 import type {Roles, WidthOf, WrapMode} from './types/core.ts';
 import type {BannerBand, BoxBand, BoxChrome, CaptionBand, LaidOutBox} from './types/text-bands.ts';
+import {hangRoom} from './emit-box-text.ts';
 
 export function layoutBoxLike<B extends CaptionBand | BoxBand | BannerBand>(
   band: B, x: number, y0: number, w: number, isBoxLike: boolean, widthOf: WidthOf, roles: Roles, wrap: WrapMode,

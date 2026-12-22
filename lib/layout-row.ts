@@ -1,6 +1,6 @@
 import type {LayoutCtx, RowLike} from './layout-ctx.ts';
 import {layoutBoxContent} from './layout-text.ts';
-import {BOX_PAD_X, ICON_SIZE, hangRoom, TOP_ICON_GAP, gridColumns, rowChildGeometry, snapGrid, stepBadgeGeom, topIcon} from './layout-util.ts';
+import {BOX_PAD_X, ICON_SIZE, TOP_ICON_GAP, gridColumns, rowChildGeometry, snapGrid, stepBadgeGeom, topIcon} from './layout-util.ts';
 import {must} from './must.ts';
 import {approvalAt, approvalSize} from './approval.ts';
 import {TooWideError} from './too-wide.ts';
@@ -8,6 +8,7 @@ import {narrowRun} from './narrow-wrap-findings.ts';
 import type {RowArrow, RowBand} from './types/containers.ts';
 import type {Rect} from './types/core.ts';
 import type {BoxBand} from './types/text-bands.ts';
+import {hangRoom} from './emit-box-text.ts';
 
 // row({id}): the row itself is an anchor, and so is each of its columns (`id#5`, `id#5-6`; the n-th child on a row without `cols`).
 export function registerRowSlots(ctx: Pick<LayoutCtx, 'anchors' | 'areaIds' | 'claimed'>, id: string | undefined, band: RowLike, rowTop: number, rowHeight: number, padX: number, cw: number, gap: number, placed: Rect[]): void {

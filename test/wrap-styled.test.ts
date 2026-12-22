@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {splitAtoms} from '../lib/measure.ts';
 import {wrapAtoms, wrapStyledAtoms} from '../lib/wrap.ts';
-import {hangRoom} from '../lib/layout-util.ts';
+import {hangRoom} from '../lib/emit-box-text.ts';
 
 const CANNOT_START_LINE = new Set('、。，．・：；！？」』）〕】〉》ゝゞーぁぃぅぇぉっゃゅょァィゥェォッャュョ'.split(''));
 const CANNOT_END_LINE = new Set('「『（〔【〈《'.split(''));
