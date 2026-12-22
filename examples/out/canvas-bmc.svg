@@ -34,15 +34,15 @@
   <text x="404" y="119" font-size="14" font-weight="400" fill="#22201b">・20 分で作れる夕食</text>
   <text x="404" y="146.6" font-size="14" font-weight="400" fill="#22201b">・食材の買い物と</text>
   <text x="404" y="166.2" font-size="14" font-weight="400" fill="#22201b">献立決めが要らない</text>
-  <text x="404" y="193.79999999999998" font-size="14" font-weight="400" fill="#22201b">・余らせず、捨てず</text>
-  <text x="404" y="213.39999999999998" font-size="14" font-weight="400" fill="#22201b">に済む</text>
+  <text x="404" y="193.79999999999998" font-size="14" font-weight="400" fill="#22201b">・余らせず、</text>
+  <text x="404" y="213.39999999999998" font-size="14" font-weight="400" fill="#22201b">捨てずに済む</text>
   <rect x="500" y="48" width="44" height="24" rx="12" fill="#1d5fa8"/>
   <text x="522" y="65.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">重点</text>
 
   <rect x="568" y="60" width="168" height="148" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="588" y="91" font-size="15" font-weight="700" fill="#22201b">顧客との関係</text>
-  <text x="588" y="119" font-size="14" font-weight="400" fill="#22201b">・アプリで献立を選</text>
-  <text x="588" y="138.6" font-size="14" font-weight="400" fill="#22201b">べる</text>
+  <text x="588" y="119" font-size="14" font-weight="400" fill="#22201b">・アプリで献立を</text>
+  <text x="588" y="138.6" font-size="14" font-weight="400" fill="#22201b">選べる</text>
   <text x="588" y="166.2" font-size="14" font-weight="400" fill="#22201b">・休止・変更がいつ</text>
   <text x="588" y="185.8" font-size="14" font-weight="400" fill="#22201b">でもできる</text>
 
@@ -56,8 +56,9 @@
   <text x="768" y="91" font-size="15" font-weight="700" fill="#22201b">顧客セグメント</text>
   <text x="768" y="119" font-size="14" font-weight="400" fill="#22201b">・共働きの子育て</text>
   <text x="768" y="138.6" font-size="14" font-weight="400" fill="#22201b">世帯</text>
-  <text x="768" y="166.2" font-size="14" font-weight="400" fill="#22201b">・平日に料理の時間</text>
-  <text x="768" y="185.8" font-size="14" font-weight="400" fill="#22201b">が取れない単身者</text>
+  <text x="768" y="166.2" font-size="14" font-weight="400" fill="#22201b">・平日に料理の</text>
+  <text x="768" y="185.8" font-size="14" font-weight="400" fill="#22201b">時間が取れない</text>
+  <text x="768" y="205.39999999999998" font-size="14" font-weight="400" fill="#22201b">単身者</text>
 
   <rect x="20" y="388" width="444" height="168" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="40" y="419" font-size="15" font-weight="700" fill="#22201b">コスト構造</text>

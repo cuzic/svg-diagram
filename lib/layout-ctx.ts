@@ -22,7 +22,7 @@ export type AnchorSource = Rect & {type?: string; icon?: string; iconAt?: string
 /** What row / grouprow need to know about their children when sharing gaps and column slots. */
 export type RowLike = {gap: number; cols?: number; justify?: string; children: (Band & {span?: number; col?: number})[]};
 
-/** `wrap` / `keepWords` (WrapEnv): diagram({wrap}) (default 'phrase') and diagram({keepWords}), resolved by layoutWith (ADR 0031 §2). */
+/** `wrap` / `keepWords` (WrapEnv): diagram({wrap}) (unset: 'bunsetsu-soft', its tree-like boxes 'phrase' as `nodeWrap`) and diagram({keepWords}), resolved by layoutWith (ADR 0031 §2). */
 export interface LayoutCtx extends WrapEnv {
   readonly d: DiagramData;
   readonly roles: Roles;

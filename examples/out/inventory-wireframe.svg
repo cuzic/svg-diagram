@@ -97,8 +97,8 @@
   <text x="668" y="125.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">2</text>
   </g>
   <text x="692" y="127" font-size="14" font-weight="700" fill="#22201b">在庫表</text>
-  <text x="692" y="147" font-size="14" font-weight="400" fill="#6f6659">少ない・欠品の行は強調して表示</text>
-  <text x="692" y="166" font-size="14" font-weight="400" fill="#6f6659">する。</text>
+  <text x="692" y="147" font-size="14" font-weight="400" fill="#6f6659">少ない・欠品の行は強調して</text>
+  <text x="692" y="166" font-size="14" font-weight="400" fill="#6f6659">表示する。</text>
   <g role="img" aria-label="注釈 3" data-badge="">
   <circle cx="668" cy="196" r="11" fill="#1d5fa8" stroke="#ffffff" stroke-width="2"/>
   <text x="668" y="201.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">3</text>
@@ -152,8 +152,8 @@
   <rect x="136" y="624" width="380" height="152" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="150" y="655" font-size="15" font-weight="700" fill="#22201b">「スペーサー」を削除しますか？</text>
   <rect x="144" y="664" width="364" height="56" fill="#ffffff"/>
-  <text x="150" y="686" font-size="14" font-weight="400" fill="#22201b">在庫が 0 の品目です。削除すると発注履歴は残ります</text>
-  <text x="150" y="706" font-size="14" font-weight="400" fill="#22201b">が、一覧から消えます。</text>
+  <text x="150" y="686" font-size="14" font-weight="400" fill="#22201b">在庫が 0 の品目です。削除すると発注履歴は</text>
+  <text x="150" y="706" font-size="14" font-weight="400" fill="#22201b">残りますが、一覧から消えます。</text>
   <rect x="416" y="728" width="84" height="32" rx="6" fill="#b91c1c"/>
   <text x="456" y="749" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">削除する</text>
   <rect x="308" y="728" width="100" height="32" rx="6" fill="#ffffff" stroke="#22201b" stroke-width="2"/>
