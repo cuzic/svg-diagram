@@ -36,7 +36,7 @@ const annotLabel = (label: string | undefined, kind: 'bracket' | 'callout'): str
 
 /** planSlide, with each band's XML marked by comments so that every part knows its band. */
 /** The slide as the PPTX writer plans it, each band's shapes between `<!--band:TYPE-->` and `<!--/band-->` (D1), and each connect's in
- *  `connects` or, for an annotation's line (drawn as a picture, D2), `annot <its words>` (the picture's alt text); a connect drawn as no shape at all is marked `<!--lost-->`. */
+ *  `connects` or, for an annotation's line (drawn as a picture, D2), `annot#n <its words>` (the words are the picture's alt text); a connect drawn as no shape at all is marked `<!--lost-->`. */
 export function planMarked(ld: LaidOutDiagram, fonts: Fonts = fontsOf()) {
   const title = ld.medium === 'doc' ? diagramTitle(ld) : '';
   const marked: typeof bandXml = (band, ctx, index) => `<!--band:${band.type}-->${bandXml(band, ctx, index)}<!--/band-->`;
