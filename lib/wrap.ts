@@ -84,6 +84,9 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
   const startsLine = new Set<A>();
   const atoms = breakLong ? breakOverlongUnits(input, atomWidth, maxWidth, startsLine) : input;
   const widthOfAll = (as: readonly A[]): number => as.reduce((s, a) => s + atomWidth(a), 0);
+  /** The opening brackets that end `line` (they go to the next line with the unit after them), and the marks no line starts with after atom `j`. */
+  const openedWidth = (line: readonly A[]): number => { let w = 0; for (let k = line.length - 1; k >= 0 && CANNOT_END_LINE.has(must(line[k]).text); k--) w += atomWidth(must(line[k])); return w; };
+  const closingWidth = (j: number): number => { let w = 0; for (let k = j + 1; k < atoms.length && CANNOT_START_LINE.has(must(atoms[k]).text); k++) w += atomWidth(must(atoms[k])); return w; };
   const lines: A[][] = [];
   let cur: A[] = [];
   let starts: number[] = []; // where in `cur` each unit begins
@@ -94,6 +97,7 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
   let lastLineStart = 0; // index in `atoms` of the first atom of the line being built (the orphan fix needs what stood just before it)
   // phrase mode: atom i continues atom i-1 when both sit in one katakana / kanji run (until such a unit is wider than a line: then it breaks per character)
   const runGlue = runGlueOf(atoms, mode);
+  atoms.forEach((a, k) => { if (startsLine.has(a)) runGlue[k] = false; }); // a broken overlong word starts its own line: nothing glues it to a 「・」
 
   for (let i = 0; i < atoms.length; i++) {
     const atom = must(atoms[i]);
@@ -110,6 +114,16 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
     let j = i;
     while (j + 1 < atoms.length && (must(atoms[j + 1]).glue || runGlue[j + 1])) unit.push(must(atoms[++j]));
     let w = unit.reduce((s, a) => s + atomWidth(a), 0);
+    // 「（P1・P2）」: a unit held together at a 「・」 that does not fit with the opening brackets before it and the marks after it (which go
+    // where it goes) is let go at its 「・」 first, so no line is left with an opening bracket alone
+    const atDot = (k: number): boolean => runGlue[k] === true && (must(atoms[k - 1]).text === '・' || must(atoms[k]).text === '・');
+    if (j > i && unit.some((_, n) => atDot(i + n)) && w + openedWidth(cur) + closingWidth(j) > maxWidth) {
+      for (let k = i + 1; k <= j; k++) if (atDot(k)) runGlue[k] = false;
+      j = i;
+      unit = [atom];
+      while (j + 1 < atoms.length && (must(atoms[j + 1]).glue || runGlue[j + 1])) unit.push(must(atoms[++j]));
+      w = unit.reduce((s, a) => s + atomWidth(a), 0);
+    }
     if (w > maxWidth && j > i) {
       // too long for any line: fall back to the characters (span-glued pieces still stay together)
       for (let k = i + 1; k <= j; k++) runGlue[k] = false;

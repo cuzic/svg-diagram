@@ -55,4 +55,7 @@ test('「・」 stays with the word before it, and a Latin word after it stays w
   assert.deepEqual(wrapText('データ基盤・ETL', opts(40)), ['データ', '基盤・', 'ETL'], 'a word before it is not broken');
   assert.deepEqual(wrapText('設定の管理画面・API', opts(60)), ['設定の', '管理画面・', 'API']);
   assert.deepEqual(wrapText('東京・おおさか', opts(50, 'bunsetsu')), ['東京・', 'おおさか']);
+  assert.deepEqual(wrapText('（P1・P2）', opts(50)), ['（P1・', 'P2）'], 'no line of an opening bracket alone');
+  assert.deepEqual(wrapText('（P1・P2 共通）', opts(50)), ['（P1・', 'P2', '共通）']);
+  assert.deepEqual(wrapText('対応OS・Windows', opts(60)), ['対応OS・', 'Windo', 'ws'], 'a broken word starts its own line');
 });
