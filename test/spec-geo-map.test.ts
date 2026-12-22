@@ -11,15 +11,15 @@ test.after(() => closeMeasurer());
 
 const svgOf = async (d: unknown) => (await renderDiagram(d as Diagram, {name: 'x.svg', budget: 'cacheOnly'})).svg;
 const spec = (part: Record<string, unknown>, lang?: string) => ({version: 1, title: '例', ...(lang ? {lang} : {}), parts: [part]});
-// fictional places
+// fictional places, in the open sea
 const PLACES = [
-  {id: 'p', lat: 42.31, lon: 141.02, label: '港'},
-  {id: 'h', lat: 42.42, lon: 141.15, label: '丘の上', tone: 'accent'},
-  {id: 'f', lat: 42.37, lon: 140.93, label: '牧場'},
+  {id: 'p', lat: 40.31, lon: 159.02, label: '港'},
+  {id: 'h', lat: 40.42, lon: 159.15, label: '丘の上', tone: 'accent'},
+  {id: 'f', lat: 40.37, lon: 158.93, label: '牧場'},
 ];
 
 test('a geoMap spec draws the same SVG as geoMap()', async () => {
-  const opts = {places: PLACES, routes: [{through: ['p', 'h', 'f'], label: '巡回'}], outlines: [[[140.85, 42.29], [141.05, 42.30], [141.25, 42.28]]], units: 'both', source: '架空の線'};
+  const opts = {places: PLACES, routes: [{through: ['p', 'h', 'f'], label: '巡回'}], outlines: [[[158.85, 40.29], [159.05, 40.30], [159.25, 40.28]]], units: 'both', source: '架空の線'};
   const part = {type: 'geoMap', ...opts};
   assert.deepEqual(validateSpec(spec(part)), []);
   assert.equal(await svgOf(specToDiagram(spec(part))), await svgOf(diagram({theme: 'blue', title: '例'}).add(geoMap(opts as never))));
@@ -27,9 +27,9 @@ test('a geoMap spec draws the same SVG as geoMap()', async () => {
 
 test('a spec reports the same mistakes as the DSL, at its place in the spec', () => {
   const bad = {
-    places: [{id: 'p', lat: 142.3, lon: 41.0, label: '港'}, {id: 'p', lat: 42.4, lon: 141.1, label: '丘'}],
+    places: [{id: 'p', lat: 140.3, lon: 40.0, label: '港'}, {id: 'p', lat: 40.4, lon: 159.1, label: '丘'}],
     routes: [{through: ['p', 'x']}],
-    outlines: [[[141.0, 42.3], [42.31, 141.1]]],
+    outlines: [[[159.0, 40.3], [40.31, 159.1]]],
   };
   const dsl = geoMapIssues(bad);
   assert.ok(dsl.length >= 3, JSON.stringify(dsl));
@@ -40,13 +40,13 @@ test('a spec reports the same mistakes as the DSL, at its place in the spec', ()
 
 test('the schema bounds the types and the counts', () => {
   const paths = (part: Record<string, unknown>) => validateSpec(spec({type: 'geoMap', ...part})).map(i => i.path);
-  const one = [{lat: 42.3, lon: 141.0, label: '港'}];
+  const one = [{lat: 40.3, lon: 159.0, label: '港'}];
   assert.ok(paths({places: []}).includes('parts[0].places'));
-  assert.ok(paths({places: Array.from({length: 31}, (_, i) => ({lat: 42 + i / 100, lon: 141, label: `${i}`}))}).includes('parts[0].places'));
-  assert.ok(paths({places: [{lat: '42', lon: 141, label: '港'}]}).includes('parts[0].places[0].lat'));
+  assert.ok(paths({places: Array.from({length: 31}, (_, i) => ({lat: 40 + i / 100, lon: 159, label: `${i}`}))}).includes('parts[0].places'));
+  assert.ok(paths({places: [{lat: '40', lon: 159, label: '港'}]}).includes('parts[0].places[0].lat'));
   assert.ok(paths({places: [{...one[0], label: 'あ'.repeat(21)}]}).includes('parts[0].places[0].label'));
   assert.ok(paths({places: one, routes: [1, 2, 3, 4].map(() => ({through: ['a', 'b']}))}).includes('parts[0].routes'));
-  assert.ok(paths({places: one, outlines: [[[141, 42, 1, 2]]]}).some(p => p.startsWith('parts[0].outlines[0][0]')), 'a point holds 2 or 3 numbers');
+  assert.ok(paths({places: one, outlines: [[[159, 40, 1, 2]]]}).some(p => p.startsWith('parts[0].outlines[0][0]')), 'a point holds 2 or 3 numbers');
   assert.ok(paths({places: one, units: 'ft'}).includes('parts[0].units'));
   assert.ok(paths({places: one, extra: 1}).length > 0);
   assert.ok(partCatalog().some(p => p.type === 'geoMap' && /routeStrip/.test(p.description) && /\[longitude, latitude\]/.test(p.description)), 'the catalog says the order and when to use another part');

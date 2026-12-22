@@ -14,10 +14,10 @@
               {
                 "type": "geoMap",
                 "places": [
-                  {"id": "st", "lat": 36.212, "lon": 138.452, "label": "駅前"},
-                  {"id": "vw", "lat": 36.318, "lon": 138.561, "label": "展望台"},
-                  {"id": "pk", "lat": 36.261, "lon": 138.378, "label": "湖畔の公園"},
-                  {"id": "in", "lat": 36.365, "lon": 138.470, "label": "宿", "tone": "accent"}
+                  {"id": "st", "lat": 28.212, "lon": 146.452, "label": "駅前"},
+                  {"id": "vw", "lat": 28.318, "lon": 146.561, "label": "展望台"},
+                  {"id": "pk", "lat": 28.261, "lon": 146.378, "label": "湖畔の公園"},
+                  {"id": "in", "lat": 28.365, "lon": 146.470, "label": "宿", "tone": "accent"}
                 ],
                 "routes": [
                   {"through": ["st", "vw", "in"], "label": "行き"},
