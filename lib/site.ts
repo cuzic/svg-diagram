@@ -140,7 +140,7 @@ export function headersFile(): string {
   ].join('\n');
 }
 
-export interface ManifestDeck {slug: string; title: string; slides: number; cover: string}
+export interface ManifestDeck {slug: string; title: string; slides: number; cover: string; /** ADR 0127: the slides (from 1) drawn as placeholders by `--keep-going`. */ failed?: number[]}
 export interface Manifest {version: number; generator: string; title: string; files: string[]; decks: ManifestDeck[]}
 
 /** manifest.json (D6): `files` sorted, every path relative to DIR with "/". */
@@ -150,8 +150,47 @@ export function manifestJson(title: string, files: readonly string[], decks: rea
 }
 
 /** A deck's slides.json (D4): the fields the page reads, as `serve` sends them; the URLs relative to slides.json. No notes (D9). */
-export function slidesJson(title: string, slides: readonly {hash: string; title: string; text: string; /** ADR 0124: as the page reads them, the URLs relative to slides.json. */ videos?: readonly object[]}[]): string {
-  return `${JSON.stringify({version: 1, title, slides: slides.map(s => ({url: `s/${s.hash}.svg`, title: s.title, text: s.text, ...(s.videos?.length ? {videos: s.videos} : {})}))})}\n`;
+export function slidesJson(title: string, slides: readonly {hash: string; title: string; text: string; /** ADR 0124: as the page reads them, the URLs relative to slides.json. */ videos?: readonly object[]; /** ADR 0127: a placeholder. */ failed?: boolean}[]): string {
+  return `${JSON.stringify({version: 1, title, slides: slides.map(s => ({url: `s/${s.hash}.svg`, title: s.title, text: s.text, ...(s.videos?.length ? {videos: s.videos} : {}), ...(s.failed ? {failed: true} : {})}))})}\n`;
+}
+
+// --- `--keep-going` (ADR 0127): a slide that cannot be drawn becomes a placeholder slide -----------------------------------------------
+
+export const PLACEHOLDER_TITLE = 'このスライドは描けませんでした';
+/** The fields a placeholder keeps from the slide it stands for: the deck's references, sections and agenda still find it. */
+const KEPT = ['id', 'section', 'item', 'breadcrumb'] as const;
+
+/**
+ * The slide each problem is about (its index), from its place (`slides[3]…`) or from the .ts figure it names (`sources`: figureKey → path);
+ * null when one is about no single slide (the deck as a whole), so the deck cannot be drawn even with placeholders.
+ */
+export function failedSlides(errors: readonly string[], sources: ReadonlyMap<string, string>): Map<number, string> | null {
+  const got = new Map<number, string>();
+  for (const e of errors) {
+    const at = /^[^A-Za-z]*slides\[(\d+)\]/.exec(e)?.[1] ?? [...sources].find(([, f]) => e.includes(f))?.[0].split(':')[0];
+    if (at === undefined) return null;
+    if (!got.has(Number(at))) got.set(Number(at), e);
+  }
+  return got;
+}
+
+/** A problem as a placeholder shows it to everyone who opens the site: one line, no folders (only a file's own name), at most 100 characters. */
+export function shortReason(error: string): string {
+  const line = (error.split('\n')[0] ?? '').replace(/^[✗\s]+/, '')
+    .replace(/(?<![\w.~-])(?:file:\/\/)?(?:[A-Za-z]:)?[\\/](?:[^\s\\/]+[\\/])+([^\s\\/:'"」）)]+)/g, '$1').replace(/\{/g, '｛').replace(/\}/g, '｝').trim(); // a {ref:…} in the message is not a reference in the placeholder
+  return line.length > 100 ? `${line.slice(0, 99)}…` : line;
+}
+
+/** The deck (as read from its file) with each slide in `failed` (index → problem) replaced by a placeholder that says why. */
+export function withPlaceholders(deck: unknown, failed: ReadonlyMap<number, string>): unknown {
+  const slides = isObject(deck) && Array.isArray(deck['slides']) ? deck['slides'] : null;
+  if (!slides) return deck;
+  return {...(deck as Record<string, unknown>), slides: slides.map((s: unknown, i) => {
+    const why = failed.get(i);
+    if (why === undefined) return s;
+    const kept = isObject(s) ? Object.fromEntries(KEPT.filter(k => s[k] !== undefined).map(k => [k, s[k]])) : {};
+    return {...kept, title: PLACEHOLDER_TITLE, lead: `理由: ${shortReason(why)}`};
+  })};
 }
 
 /** What `site` wrote before, read from DIR/manifest.json; null when it is not (no manifest, or another generator's). */
