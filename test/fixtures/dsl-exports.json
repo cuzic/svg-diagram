@@ -103,6 +103,7 @@
  "renderDiagram",
  "residplot",
  "rewrite",
+ "routeStrip",
  "row",
  "rugplot",
  "sankey",

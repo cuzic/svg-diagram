@@ -1,6 +1,7 @@
 // The rule catalog shared by check --explain, configuration and the schema.
 import {barsRules} from './verify-bars.ts';
 import {forestRules} from './forest-rules.ts';
+import {routeStripRules} from './route-strip-rules.ts';
 import {imageRules} from './verify-image.ts';
 import {swimlaneRules} from './swimlane-rules.ts';
 import {edgeBendRules} from './verify-edge-bends.ts';
@@ -147,6 +148,10 @@ export const RULE_DOCS = {
   'states-outer-hint': statesOuterRules['states-outer-hint'].doc,
   'forest-clipped': forestRules['forest-clipped'].doc,
   'forest-weight-partial': forestRules['forest-weight-partial'].doc,
+  'route-strip-padded': routeStripRules['route-strip-padded'].doc,
+  'route-strip-distorted': routeStripRules['route-strip-distorted'].doc,
+  'route-strip-narrow': routeStripRules['route-strip-narrow'].doc,
+  'route-strip-unexplained': routeStripRules['route-strip-unexplained'].doc,
   'auto-fit-applied': layoutFitRules['auto-fit-applied'].doc,
   'cause-line-scale-dropped': densityRules['cause-line-scale-dropped'].doc,
   'density-compact-restored': densityRules['density-compact-restored'].doc,
@@ -297,6 +302,10 @@ export const RULE_LOCATION = {
   'states-outer-hint': statesOuterRules['states-outer-hint'].scope,
   'forest-clipped': forestRules['forest-clipped'].scope,
   'forest-weight-partial': forestRules['forest-weight-partial'].scope,
+  'route-strip-padded': routeStripRules['route-strip-padded'].scope,
+  'route-strip-distorted': routeStripRules['route-strip-distorted'].scope,
+  'route-strip-narrow': routeStripRules['route-strip-narrow'].scope,
+  'route-strip-unexplained': routeStripRules['route-strip-unexplained'].scope,
   'auto-fit-applied': layoutFitRules['auto-fit-applied'].scope,
   'cause-line-scale-dropped': densityRules['cause-line-scale-dropped'].scope,
   'density-compact-restored': densityRules['density-compact-restored'].scope,

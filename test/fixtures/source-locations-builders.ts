@@ -115,6 +115,7 @@ export const calls = {
   whyWhyTree: () => dsl.whyWhyTree('A', [{why: 'B'}]),
   bowtie: () => dsl.bowtie({top: 'A', threats: [item], consequences: [item]}),
   comic: () => dsl.comic({version: 1, title: 'A', layout: '1x2', cast: {}, panels: []}),
+  routeStrip: () => dsl.routeStrip([{stops: [{at: '9:10', label: 'A'}, {at: '9:40', label: 'B'}]}]),
   chat: () => dsl.chat({version: 1, title: 'A', cast: {}, dialogue: []}),
   arrowDiagram: () => dsl.arrowDiagram([{from: 1, to: 2, name: 'A', days: 1}]),
   affinity: () => dsl.affinity([{title: 'A', cards: ['A']}]),
