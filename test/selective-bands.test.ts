@@ -71,7 +71,7 @@ import {areas} from '../lib/bands/areas.ts';
 import {groupRow} from '../lib/bands/group-row.ts';
 import {group} from '../lib/bands/group.ts';
 import {spacer} from '../lib/bands/spacer.ts';
-import {box} from '../lib/bands/box.ts';
+import {box, node} from '../lib/bands/box.ts';
 import {connect, connectDefinition} from '../lib/bands/connect.ts';
 import {row} from '../lib/bands/row.ts';
 import {grid} from '../lib/bands/grid.ts';
@@ -1832,7 +1832,8 @@ test('selective entry: a title-crossing connect switches, a written straight kee
   const bands = () => [
     groupRow([
       box({id: 'b', title: 'Packer'}),
-      group([group([group([box({id: 'c', title: 'Worker'})], {title: 'Cluster'})], {title: 'Private subnet'})], {title: 'VPC'}),
+      // c is a node: the line runs to its icon, through the Private subnet and Cluster titles (a box's left edge sits left of both)
+      group([group([group([node({id: 'c', icon: 'monitor', label: 'Worker'})], {title: 'Cluster'})], {title: 'Private subnet'})], {title: 'VPC'}),
     ]),
   ];
   const switched = await renderBands([...bands(), connect('b:right@0.1', 'c:left')], {measure, width: 'fit'});

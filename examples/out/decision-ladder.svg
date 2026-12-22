@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="444" viewBox="0 0 640 444" role="img" aria-labelledby="svg-title">
   <title id="svg-title">来館者の受け付け</title>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/decision-ladder.ts","sourceSha256":"0e08435f19777ac44d796cf69eb785b497704a9080e553f6b8b720c0e784f120"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/decision-ladder.ts","sourceSha256":"0e08435f19777ac44d796cf69eb785b497704a9080e553f6b8b720c0e784f120","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
@@ -50,26 +50,16 @@
   <text x="449" y="293" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">入荷の連絡を登録する</text>
   <text x="449" y="313" text-anchor="middle" font-size="14" fill="#6f6659">7 日間有効</text>
   <text x="199" y="374" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">後日の来館をお願いする</text>
-  <rect x="308" y="20" width="40" height="22" fill="#ffffff"/>
   <text x="328" y="36" text-anchor="middle" font-size="14" fill="#22201b">はい</text>
-  <rect x="204" y="64" width="56" height="22" fill="#ffffff"/>
-  <text x="232" y="80" text-anchor="middle" font-size="14" fill="#22201b">いいえ</text>
-  <rect x="308" y="80" width="40" height="22" fill="#ffffff"/>
-  <text x="328" y="96" text-anchor="middle" font-size="14" fill="#22201b">はい</text>
-  <rect x="204" y="128" width="56" height="22" fill="#ffffff"/>
-  <text x="232" y="144" text-anchor="middle" font-size="14" fill="#22201b">いいえ</text>
-  <rect x="308" y="144" width="40" height="22" fill="#ffffff"/>
-  <text x="328" y="160" text-anchor="middle" font-size="14" fill="#22201b">はい</text>
-  <rect x="204" y="188" width="56" height="22" fill="#ffffff"/>
-  <text x="232" y="204" text-anchor="middle" font-size="14" fill="#22201b">いいえ</text>
-  <rect x="308" y="204" width="40" height="22" fill="#ffffff"/>
-  <text x="328" y="220" text-anchor="middle" font-size="14" fill="#22201b">はい</text>
-  <rect x="204" y="248" width="56" height="22" fill="#ffffff"/>
+  <text x="232" y="81" text-anchor="middle" font-size="14" fill="#22201b">いいえ</text>
+  <text x="328" y="97" text-anchor="middle" font-size="14" fill="#22201b">はい</text>
+  <text x="232" y="142" text-anchor="middle" font-size="14" fill="#22201b">いいえ</text>
+  <text x="328" y="158" text-anchor="middle" font-size="14" fill="#22201b">はい</text>
+  <text x="232" y="203" text-anchor="middle" font-size="14" fill="#22201b">いいえ</text>
+  <text x="328" y="219" text-anchor="middle" font-size="14" fill="#22201b">はい</text>
   <text x="232" y="264" text-anchor="middle" font-size="14" fill="#22201b">いいえ</text>
-  <rect x="308" y="276" width="40" height="22" fill="#ffffff"/>
-  <text x="328" y="292" text-anchor="middle" font-size="14" fill="#22201b">はい</text>
-  <rect x="204" y="328" width="56" height="22" fill="#ffffff"/>
-  <text x="232" y="344" text-anchor="middle" font-size="14" fill="#22201b">いいえ</text>
+  <text x="328" y="290" text-anchor="middle" font-size="14" fill="#22201b">はい</text>
+  <text x="232" y="345" text-anchor="middle" font-size="14" fill="#22201b">いいえ</text>
 
   <text x="20" y="418" font-size="14" font-weight="400" fill="#6f6659">出典: 図書室の運用メモ(例)</text>
 </svg>

@@ -1,5 +1,6 @@
 // `svg-diagram icons ...` — the effects: asking Iconify (https://iconify.design — one API over the open icon sets), reading
 // .svg files, and writing the project's svg-diagram.icons.json. The pure parts are in icon-store.ts.
+import {isBundledIcon} from './icons-bundled.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import {emptyManifest, glyphFromBody, glyphFromSvg, MANIFEST_FILE, parseManifest, parseSpec, PERMISSIVE} from './icon-store.ts';
@@ -152,6 +153,8 @@ export async function addIcons(args: string[], opts: InstallOpts & {keepExisting
   // only the sets something was installed from: a set whose names were all skipped (--skip-missing) neither becomes the main set nor warns
   const sets = [...new Set(specs.flatMap(sp => (sp.kind === 'iconify' && resolved.has(sp.name) ? [sp.prefix] : [])))];
   if (!m.mainSet && sets.length) m.mainSet = sets[0];
+  // ADR 0096 D2: a project icon of a bundled name is drawn in its place in the TypeScript DSL (a spec's icon stays the bundled one)
+  for (const n of Object.keys(got)) if (isBundledIcon(n)) warnings.push(`${n} は svg-diagram が同梱するアイコンの名前。TS の図ではこのプロジェクトの ${n} が同梱のものの代わりに描かれる（JSON spec の icon は同梱のまま）`);
   for (const p of sets) if (m.mainSet && p !== m.mainSet) warnings.push(`主セットは ${m.mainSet}。${p} のアイコンは線の太さや絵柄が揃わないことがある（主セットを変えるなら: svg-diagram icons main ${p}）`);
   Object.assign(m.icons, got);
   writeManifest(file, m);

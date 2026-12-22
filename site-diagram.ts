@@ -15,21 +15,41 @@ import {closeMeasurer, configureMeasure, currentMeasure} from './lib/measure.ts'
 import {loadDeckSelective} from './lib/deck-load-selective.ts';
 import {renderDeck, type RenderedSlide} from './lib/present/render-deck.ts';
 import {PAGE_CSP_META, PRESENT_CSS, PRESENT_JS, printPage, SITE_CSS, siteIndexPage, viewerPage, type PageConfig} from './lib/present/ui.ts';
+import {rasterize} from './lib/raster.ts';
+import {hashFile} from './lib/deck-file.ts';
+import {mediaFiles, mediaName, mediaReport, pageVideos} from './lib/deck-video.ts';
 import {assignSlugs, extraClash, headersFile, isInside, manifestJson, onlyOsFiles, parseSite, slidesJson, strangers, writtenBefore, type ManifestDeck, type SiteDeck, type SitePlan} from './lib/site.ts';
 
 installResolveHook();
-const USAGE = 'Usage: svg-diagram site <deck.json>... --out DIR\n       svg-diagram site <site.json> --out DIR';
+const USAGE = 'Usage: svg-diagram site <deck.json>... --out DIR [--png PNGDIR [--scale N]]\n       svg-diagram site <site.json> --out DIR [--png PNGDIR [--scale N]]\n       svg-diagram site <deck.json>... --png PNGDIR [--scale N]   (only the PNGs: PNGDIR/<slug>/001.png, ...)';
 const args = process.argv.slice(2);
 const usage = (message?: string): never => { console.error(message ? `✗ ${message}\n${USAGE}` : USAGE); process.exit(2); };
+const VALUED = ['--out', '--png', '--scale'];
 for (const [i, arg] of args.entries()) {
   if (arg === '--help' || arg === '-h') { console.log(USAGE); process.exit(0); }
-  if (arg.startsWith('--') && arg !== '--out') usage(`unknown option ${arg}`);
-  if (arg === '--out' && (args[i + 1] === undefined || args[i + 1]?.startsWith('--'))) usage('--out needs a folder');
+  if (arg.startsWith('--') && !VALUED.includes(arg)) usage(`unknown option ${arg}`);
+  if (VALUED.includes(arg) && (args[i + 1] === undefined || args[i + 1]?.startsWith('--'))) usage(`${arg} needs a value`);
 }
-const outAt = args.indexOf('--out');
-if (outAt < 0) usage('--out DIR is needed: the folder the site is written to');
-const out = path.resolve(args[outAt + 1] as string);
-const inputs = args.filter((_a, i) => i !== outAt && i !== outAt + 1);
+for (const name of VALUED) if (args.filter(a => a === name).length > 1) usage(`${name} is given twice`);
+const optionOf = (name: string): string | undefined => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1]; };
+const outArg = optionOf('--out'), pngArg = optionOf('--png'), scaleArg = optionOf('--scale');
+if (outArg === undefined && pngArg === undefined) usage('--out DIR is needed: the folder the site is written to (or --png PNGDIR for the slides as PNGs only)');
+if (scaleArg !== undefined && pngArg === undefined) usage('--scale is for --png');
+const pngScale = scaleArg === undefined ? 2 : Number(scaleArg);
+if (!(Number.isFinite(pngScale) && pngScale >= 0.25 && pngScale <= 4)) usage(`--scale needs a number from 0.25 to 4 (got ${scaleArg})`);
+/** The site's folder, or null when only the PNGs are asked for (ADR 0100). */
+const siteOut = outArg === undefined ? null : path.resolve(outArg);
+const out = siteOut ?? path.resolve(pngArg as string);
+const pngOut = pngArg === undefined ? null : path.resolve(pngArg);
+/** The path with its links followed as far as it exists: a link must not hide that one folder is inside the other. */
+const real = (p: string): string => {
+  let at = p, rest = '';
+  while (!fs.existsSync(at) && path.dirname(at) !== at) { rest = path.join(path.basename(at), rest); at = path.dirname(at); }
+  try { return path.join(fs.realpathSync(at), rest); } catch { return p; }
+};
+if (siteOut && pngOut && isInside(real(pngOut), real(siteOut))) usage(`--png ${pngOut} is inside --out ${siteOut}: the site's folder is replaced at each run, so put the PNGs elsewhere`);
+if (siteOut && pngOut && isInside(real(siteOut), real(pngOut))) usage(`--out ${siteOut} is inside --png ${pngOut}: give them folders apart`);
+const inputs = args.filter((_a, i) => !VALUED.includes(args[i] as string) && !VALUED.includes(args[i - 1] ?? ''));
 if (!inputs.length) usage('name the decks (deck.json files), or one site.json');
 const failNow = (lines: readonly string[]): never => { for (const l of lines) console.error(l.startsWith('✗') ? l : `✗ ${l}`); process.exit(1); };
 const fail = failNow;
@@ -105,13 +125,13 @@ function checkOut(again = false, cleanUp?: () => void): void {
     ? `⚠ ${path.join(parent, n)} is the site before an earlier run that stopped half-way${st ? '' : `: to get it back, rename it to ${out}`}; delete it when it is not needed`
     : `⚠ ${path.join(parent, n)} is what an earlier run left half-written: delete it`);
 }
-checkOut();
+if (siteOut) checkOut();
 
 // --- drawing, one deck after another (D11: a project's settings are the whole process's) --------------------------------------------
 const reads = new Set<string>();
 recordResolved(url => { if (url.startsWith('file:')) reads.add(fileURLToPath(url)); });
 recordImageReads(f => reads.add(path.resolve(f)));
-interface Drawn {deck: SiteDeck; slug: string; title: string; slides: RenderedSlide[]}
+interface Drawn {deck: SiteDeck; slug: string; title: string; slides: RenderedSlide[]; /** The project's fonts: the emoji left as text are drawn with them in the PNGs. */ fonts: ReturnType<typeof loadConfig>['fonts']}
 const drawn: Drawn[] = [], errors: string[] = [];
 let chromium = false;
 for (const [i, d] of plan.decks.entries()) {
@@ -136,7 +156,7 @@ for (const [i, d] of plan.decks.entries()) {
   if (r.errors.length || r.slides.some(s => s === null)) { errors.push(...r.errors.map(e => `${shown}: ${e}`)); continue; }
   const slides = r.slides as RenderedSlide[];
   const title = d.title || r.title || slides[0]?.title || path.basename(d.deck, '.json');
-  drawn.push({deck: d, slug, title, slides});
+  drawn.push({deck: d, slug, title, slides, fonts: cfg.fonts});
   console.log(`✓ ${slug}/: ${slides.length} slides (${Date.now() - t0} ms)  ${shown}`);
 }
 recordResolved(null);
@@ -146,8 +166,38 @@ if (chromium) console.error('⚠ a project measures text with Chromium: the resu
 if (errors.length) fail([...errors, 'nothing was written (the site is written only when every slide is drawn)']);
 
 // nothing read may be inside DIR: replacing DIR would delete it (D10)
-const inside = [...reads, ...(siteFile ? [siteFile] : []), ...plan.extra.map(x => x.from)].filter(f => isInside(f, out));
-if (inside.length) fail([`--out ${out} holds files the site is made from, which replacing it would delete: ${[...new Set(inside)].slice(0, 5).join(', ')}: write the site elsewhere`]);
+const used = [...reads, ...(siteFile ? [siteFile] : []), ...plan.extra.map(x => x.from)];
+if (siteOut) {
+  const inside = used.filter(f => isInside(real(f), real(siteOut)));
+  if (inside.length) fail([`--out ${siteOut} holds files the site is made from, which replacing it would delete: ${[...new Set(inside)].slice(0, 5).join(', ')}: write the site elsewhere`]);
+}
+// --png removes only the numbered PNGs of each deck's folder: only a file read from among those is in the way
+const numbered = (f: string): boolean => pngOut !== null && drawn.some(d => isInside(real(f), real(path.join(pngOut, d.slug)))) && /^\d{3,}\.png$/.test(path.basename(f));
+const clash = used.filter(numbered);
+if (clash.length) fail([`--png ${pngOut} would replace files the slides are made from: ${[...new Set(clash)].slice(0, 5).join(', ')}: put the PNGs elsewhere`]);
+
+// --- the slides as PNGs (ADR 0100): PNGDIR/<slug>/001.png, ... in the order of the deck, drawn in this one process -------------------
+if (pngOut) {
+  const t0 = Date.now(), problems: string[] = [];
+  let n = 0;
+  for (const d of drawn) {
+    const dir = path.join(pngOut, d.slug), width = Math.max(3, String(d.slides.length).length);
+    // every slide is drawn first; only then do the numbered PNGs of an earlier run go (a deck that got shorter leaves none behind,
+    // nothing else in the folder is touched), so a failed run leaves the earlier PNGs as they were
+    const pngs: Uint8Array[] = [];
+    for (const [k, s] of d.slides.entries()) {
+      try { pngs.push((await rasterize(s.svg, {scale: pngScale, png: true, engine: 'resvg', ...(d.fonts ? {fonts: d.fonts} : {})})).png as Uint8Array); }
+      catch (e) { problems.push(`${d.slug} slide ${k + 1}: ${e instanceof Error ? e.message : String(e)}`); }
+    }
+    if (pngs.length !== d.slides.length) continue;
+    fs.mkdirSync(dir, {recursive: true});
+    for (const f of fs.readdirSync(dir)) if (/^\d{3,}\.png$/.test(f)) fs.rmSync(path.join(dir, f));
+    for (const [k, png] of pngs.entries()) { fs.writeFileSync(path.join(dir, `${String(k + 1).padStart(width, '0')}.png`), png); n++; }
+  }
+  if (problems.length) fail([...problems, `the PNGs of the decks drawn whole are in ${pngOut}; the others were left as they were`]);
+  console.log(`✓ ${pngOut}: ${n} PNGs at ${pngScale}x (${Date.now() - t0} ms)`);
+  if (!siteOut) process.exit(0);
+}
 
 // --- the files (D2) ---------------------------------------------------------------------------------------------------------------
 const hash = (s: string | Buffer): string => createHash('sha256').update(s).digest('hex').slice(0, 16);
@@ -157,10 +207,17 @@ files.set(js, PRESENT_JS); files.set(css, PRESENT_CSS); files.set(siteCss, SITE_
 const deckAssets = {js: `../${js}`, css: `../${css}`, csp: PAGE_CSP_META};
 const viewerCfg: PageConfig = {role: 'viewer', transport: 'static', events: '', slides: 'slides.json', print: 'print.html'};
 const manifestDecks: ManifestDeck[] = [];
+// ADR 0124 D5: the videos and posters are copied, not read into memory: where each goes, and where it comes from
+const copies = new Map<string, string>();
 for (const d of drawn) {
+  const urls = new Map(mediaFiles(d.slides).map(f => [f, mediaName(f, hashFile(f))]));
+  for (const [f, name] of urls) copies.set(`${d.slug}/${name}`, f);
+  const said = mediaReport([...urls.keys()].map(f => ({file: path.relative(process.cwd(), f), bytes: fs.statSync(f).size})));
+  for (const l of said.lines) console.log(l);
+  for (const w of said.warnings) console.error(`⚠ ${w}`);
   files.set(`${d.slug}/index.html`, viewerPage(d.title, viewerCfg, deckAssets));
   files.set(`${d.slug}/print.html`, printPage(d.title, d.slides.map(s => ({url: `s/${s.hash}.svg`, text: s.text})), deckAssets));
-  files.set(`${d.slug}/slides.json`, slidesJson(d.title, d.slides));
+  files.set(`${d.slug}/slides.json`, slidesJson(d.title, d.slides.map(s => ({...s, ...pageVideos(s.videos, f => urls.get(f) ?? '')}))));
   for (const s of d.slides) files.set(`${d.slug}/s/${s.hash}.svg`, s.svg);
   manifestDecks.push({slug: d.slug, title: d.title, slides: d.slides.length, cover: `${d.slug}/s/${(d.slides[0] as RenderedSlide).hash}.svg`});
 }
@@ -168,7 +225,7 @@ const siteTitle = plan.title || (drawn.length === 1 ? (drawn[0] as Drawn).title 
 files.set('index.html', siteIndexPage(siteTitle, manifestDecks.map(m => ({href: `${m.slug}/`, title: m.title, slides: m.slides, cover: m.cover})), {css: siteCss, csp: PAGE_CSP_META}));
 files.set('_headers', headersFile());
 for (const x of plan.extra) files.set(x.to, fs.readFileSync(x.from));
-files.set('manifest.json', manifestJson(siteTitle, [...files.keys(), 'manifest.json'], manifestDecks));
+files.set('manifest.json', manifestJson(siteTitle, [...files.keys(), ...copies.keys(), 'manifest.json'], manifestDecks));
 
 // --- written beside DIR, then put in its place (D10) -----------------------------------------------------------------------------
 fs.mkdirSync(parent, {recursive: true});
@@ -178,6 +235,13 @@ try {
     const f = path.join(tmp, ...rel.split('/'));
     fs.mkdirSync(path.dirname(f), {recursive: true});
     fs.writeFileSync(f, body);
+  }
+  for (const [rel, from] of copies) {
+    const f = path.join(tmp, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(f), {recursive: true});
+    fs.copyFileSync(from, f);
+    // named by its content when the slides were drawn: a copy that no longer matches would sit under another content's name
+    if (hashFile(f).slice(0, 16) !== path.basename(rel).replace(/\..*$/, '')) throw new Error(`${from} changed while the site was written: run site again`);
   }
 } catch (e) {
   fs.rmSync(tmp, {recursive: true, force: true});
@@ -204,6 +268,7 @@ if (old) { try { fs.rmSync(old, {recursive: true, force: true}); } catch (e) { c
 // --- what was written (D11: the host's limits are the host's; the largest file and the count are told) ----------------------------------
 let largest = {rel: '', size: 0};
 for (const [rel, body] of files) { const n = Buffer.byteLength(body); if (n > largest.size) largest = {rel, size: n}; }
+for (const [rel, from] of copies) { const n = fs.statSync(from).size; if (n > largest.size) largest = {rel, size: n}; }
 const mib = (n: number) => `${(n / 1048576).toFixed(n < 1048576 ? 2 : 1)} MiB`;
-console.log(`\n✓ ${out}: ${drawn.length} decks, ${files.size} files (largest: ${largest.rel}, ${mib(largest.size)})`);
+console.log(`\n✓ ${out}: ${drawn.length} decks, ${files.size + copies.size} files (largest: ${largest.rel}, ${mib(largest.size)})`);
 console.log('  deploy it, for example to Cloudflare (Workers static assets): npx wrangler deploy   (see docs/deck-site-deploy.md)');

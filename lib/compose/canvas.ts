@@ -1,6 +1,7 @@
 // canvas(): a fixed-region canvas (Business Model Canvas, SWOT, 7S, five forces ...) from a named template. A canvas is a grid() whose
 // boxes sit in the cells of the template (columns / rows they span), so every region is an ordinary box: it can be an anchor,
 // be revealed, spotlighted, linted and checked like one. This file holds the templates and validation.
+import {EMPHASIS_TONES} from '../tokens.ts';
 import type {CanvasLayout, GridBand} from '../types/containers.ts';
 import type {EmphasisTone} from '../types/core.ts';
 import type {BoxBand} from '../types/text-bands.ts';
@@ -180,7 +181,7 @@ const item = (s: unknown, where: string): string => {
 // a mark the author already put in front of a bullet: ・ / • stand alone, - and * only with a space after them (so "-5%" and "*注" keep
 // their sign and star)
 const BULLET = /^(?:[・･•]\s*|[-*]\s+)/;
-const TONES: readonly string[] = ['plain', 'accent', 'danger', 'muted', 'new', 'changed', 'removed', 'solid', 'solid-danger'];
+const TONES: readonly string[] = EMPHASIS_TONES;
 const OPT_KEYS: readonly string[] = ['title', 'titles', 'tone', 'emphasis', 'stamp', 'h', 'fit', 'gap', 'requireAll', 'pestle', 'reveal', 'id'];
 
 /** CanvasOpts with the region ids as plain strings: what canvasBand() validates. */
@@ -230,6 +231,7 @@ export function canvasBand(template: string, content: Record<string, string | re
     const single = typeof raw === 'string';
     const box: BoxBand = {
       type: 'box', title: title?.trim() ?? r.title,
+      ...(title === undefined ? {templateText: 'title'} : {}),
       ...(single ? {body: items[0]} : items.length ? {lines: items.map((s, i) => {
         const bare = s.replace(BULLET, '');
         if (!bare.trim() || /^[-*]$/.test(s)) throw new Error(`canvas(): ${r.id}[${i}] is only a bullet mark (${JSON.stringify(s)}): write the point after it`);
@@ -249,7 +251,8 @@ export function canvasBand(template: string, content: Record<string, string | re
   // the label cells (a header that names a side, no content)
   for (const l of t.labels ?? []) {
     if (!l.title) continue;
-    children.push({type: 'box', title: l.title, tone: l.tone ?? 'muted', ...(l.tag ? {tag: l.tag, tagTone: 'muted' as const} : {})});
+    const label: BoxBand & {templateText: 'title'} = {type: 'box', title: l.title, templateText: 'title', tone: l.tone ?? 'muted', ...(l.tag ? {tag: l.tag, tagTone: 'muted' as const} : {})};
+    children.push(label);
     worded.push(!!l.tag);
     floor.push(false);
     place.push({col: l.col, row: l.row, cs: l.cs ?? 1, rs: l.rs ?? 1});

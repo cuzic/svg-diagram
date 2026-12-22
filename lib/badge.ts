@@ -18,8 +18,14 @@ export interface BadgeBox {x: number; y: number; w: number; h: number}
 export const BADGE_R = 11;       // base radius: fits 1-2 digits or one letter at the wireframe's 14px
 const BADGE_PAD = 6;             // room each side of a label wider than the base shape
 /** Where the middle of a glyph's ink sits above its baseline, in em. Measured on the sans stack's fonts for digits, capitals, kana and
- *  kanji (0.38 on Yu Gothic, 0.36-0.37 on Noto Sans JP): the label is centred by its ink, not by the font's line box. */
-export const INK_MID = 0.38;
+ *  kanji (0.38 on Yu Gothic, 0.366-0.370 on Noto Sans JP): the label is centred by its ink, not by the font's line box (ADR 0118 D1). */
+export const INK_MID = 0.375;
+
+/** The baseline that puts the middle of a label's ink on `cy`, on the quarter-pixel grid (ADR 0118 D2): a badge's number, a pill's word. */
+export function inkBaseline(cy: number, size: number): number {
+  return Math.round((cy + size * INK_MID) * 4) / 4;
+}
+const hundredth = (n: number): number => Math.round(n * 100) / 100;
 const APEX = 3;                  // a triangle's apex rises this far above the circle of the same r
 
 /** Width/height of a badge for a label of measured width `textW`; `r` is the base radius. */
@@ -39,7 +45,8 @@ export interface BadgeSvgOpts {
   label: string; aria: string; size: number; weight?: number;
   /** Resolved colours (#rrggbb). `text` is picked from `fill` when omitted. */
   fill: string; stroke?: string | null; sw?: number; text?: string;
-  /** Explicit text baseline (box({step}) sits on its title's baseline); else centred on cy. */
+  /** Explicit text baseline (box({step}) sits on its title's baseline): the shape is centred on the number's ink instead (ADR 0118 D3), so
+   *  cy is not used up and down. Else the number is centred on cy. */
   baseline?: number;
   snap: (n: number) => number; esc: (s: string) => string;
 }
@@ -50,6 +57,8 @@ export function badgeSvg(o: BadgeSvgOpts): string {
   // The centre is decided ONCE, from the shape as it is drawn, and the label uses the same point: the shape snaps to the grid and
   // the text used to be rounded on its own, so they disagreed by up to 2px.
   let shape: string, cx: number, cy: number;
+  // a given baseline: the number stays on it (on the quarter-pixel grid), and the shape's centre follows the number's ink (off the grid)
+  const given = o.baseline === undefined ? undefined : Math.round(o.baseline * 4) / 4, fixedCy = given === undefined ? undefined : hundredth(given - o.size * INK_MID);
   if (o.shape === 'triangle') {
     const hw = w / 2, p = (x: number, y: number) => `${Math.round(x)},${Math.round(y)}`;
     cx = Math.round(o.cx); const top = Math.round(o.cy) - r - APEX, bottom = Math.round(o.cy) + r;
@@ -58,16 +67,16 @@ export function badgeSvg(o: BadgeSvgOpts): string {
     cy = bottom - inradius;
     shape = `<path d="M${p(cx, top)} L${p(cx + hw, bottom)} L${p(cx - hw, bottom)} Z" fill="${o.fill}"${st} stroke-linejoin="round"/>`;
   } else if (o.shape === 'square' || w > 2 * r) { // a square, or a wide label: the circle becomes a pill
-    const x0 = snap(o.cx - w / 2), x1 = snap(o.cx + w / 2), y0 = snap(o.cy - r), y1 = snap(o.cy + r);
+    const x0 = snap(o.cx - w / 2), x1 = snap(o.cx + w / 2), y0 = fixedCy === undefined ? snap(o.cy - r) : hundredth(fixedCy - r), y1 = fixedCy === undefined ? snap(o.cy + r) : hundredth(fixedCy + r);
     cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
-    shape = `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="${o.shape === 'square' ? 3 : r}" fill="${o.fill}"${st}/>`;
+    shape = `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${hundredth(y1 - y0)}" rx="${o.shape === 'square' ? 3 : r}" fill="${o.fill}"${st}/>`;
   } else {
-    cx = snap(o.cx); cy = snap(o.cy);
+    cx = snap(o.cx); cy = fixedCy ?? snap(o.cy);
     shape = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${o.fill}"${st}/>`;
   }
-  const base = o.baseline ?? cy + o.size * INK_MID;
+  const base = given ?? inkBaseline(cy, o.size);
   const fill = o.text ?? PALETTE[badgeTextKey(o.fill)];
-  const text = o.label === '' ? '' : `\n  <text x="${cx}" y="${Math.round(base)}" text-anchor="middle" font-size="${o.size}" font-weight="${o.weight ?? 700}" fill="${fill}">${o.esc(o.label)}</text>`;
+  const text = o.label === '' ? '' : `\n  <text x="${cx}" y="${base}" text-anchor="middle" font-size="${o.size}" font-weight="${o.weight ?? 700}" fill="${fill}">${o.esc(o.label)}</text>`;
   return `<g role="img" aria-label="${o.esc(o.aria).replace(/"/g, '&quot;')}" data-badge="">\n  ${shape}${text}\n  </g>`;
 }
 
@@ -80,15 +89,14 @@ export interface PillSvgOpts {
   fill: string; stroke?: string | null; sw?: number;
   /** stroke-dasharray of the outline (the status badge's dashed frame); none by default. */
   dash?: string;
-  /** Text: its centre x, baseline, colour, size / weight, and the markup (already escaped / emoji-spanned). */
-  cx: number; baseline: number; text: string; size: number; weight?: number; labelHtml: string;
-  /** The pill's y before the caller snapped it. The baseline was worked out against that y, so it moves with the snapped rect: the text keeps its place in the pill. */
-  rawY?: number;
+  /** Text: its centre x, colour, size / weight, and the markup (already escaped / emoji-spanned). Its baseline is not given: the word's ink
+   *  is centred on the rect as drawn (ADR 0118 D4). */
+  cx: number; text: string; size: number; weight?: number; labelHtml: string;
 }
 
 export function pillSvg(o: PillSvgOpts): string {
   const st = o.stroke ? ` stroke="${o.stroke}" stroke-width="${o.sw ?? 2}"${o.dash ? ` stroke-dasharray="${o.dash}"` : ''}` : '';
-  return `<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="${o.h / 2}" fill="${o.fill}"${st}/>\n  <text x="${Math.round(o.cx)}" y="${Math.round(o.baseline + (o.rawY === undefined ? 0 : o.y - o.rawY))}" text-anchor="middle" font-size="${o.size}"${(o.weight ?? 700) === 400 ? '' : ` font-weight="${o.weight ?? 700}"`} fill="${o.text}">${o.labelHtml}</text>`;
+  return `<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="${o.h / 2}" fill="${o.fill}"${st}/>\n  <text x="${Math.round(o.cx)}" y="${inkBaseline(o.y + o.h / 2, o.size)}" text-anchor="middle" font-size="${o.size}"${(o.weight ?? 700) === 400 ? '' : ` font-weight="${o.weight ?? 700}"`} fill="${o.text}">${o.labelHtml}</text>`;
 }
 
 export type { ColorKey };

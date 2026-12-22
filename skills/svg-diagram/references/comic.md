@@ -21,7 +21,22 @@ diagram({title: '例', width: 480, legend: false}).add(comic({
 - しっぽは話し手の口へ向く。同じ話し手のふきだしが 2 個あるときは下の 1 個だけに付く。別の話し手のふきだしの後ろを通る(`comic-tail-crosses-bubble`)ときは、話す順か立ち位置を変える。
 - 台詞の言い換えで直す: `comic-bubble-zone` / `comic-text-budget`(積みきれない)、`comic-orphan-line`(最後の行が 2 字以下)、`comic-follower-split`(穴の後ろの短いひらがなが切れる)。
 - `bubble()` はバブルチャートの名前なので、台詞 1 つの検査は `speechBubble()`。
-- 人物は `cast` に書く。内蔵の顔は `face: {hue, hair?}` で指定する。`hue` は 0〜359 の整数、`hair` は `short`(既定)か `long`。`face` を省くと `cast` の順に色が決まる。表情は `neutral` `smile` `laugh` `surprise` `worry` `angry` `think` `sad`。
+- 人物は `cast` に書く。表情は `neutral` `smile` `laugh` `surprise` `worry` `angry` `think` `sad`。`face` も `preset` も省くと、`cast` の順に色が決まる。
+- 名前で呼べる内蔵の人物: `preset: 'person1'`〜`'person6'`(`{name: '私', preset: 'person2'}`)。6 人は髪型と眼鏡の組がどれも違うので、白黒でも見分けられる。`preset: 'robot'`(または `face: {kind: 'robot', hue?}`。既定の色相 210)はロボット。どれも素材やライセンスは要らない。例は `examples/comic-cast.ts`。
+
+  | プリセット | 髪型 | 眼鏡 | 髪の色 | 肌 | 服 |
+  |---|---|---|---|---|---|
+  | `person1` | `short` | `none` | `black` | `light` | `navy` |
+  | `person2` | `long` | `none` | `brown` | `fair` | `orange` |
+  | `person3` | `bob` | `round` | `chestnut` | `medium` | `teal` |
+  | `person4` | `none` | `square` | `gray` | `tan` | `gray` |
+  | `person5` | `short` | `round` | `black` | `brown` | `green` |
+  | `person6` | `long` | `square` | `blond` | `light` | `purple` |
+
+- 内蔵の顔の項目 `face: {hue?, hair?, hairColor?, skin?, glasses?, top?}`(どれも任意): `hue` は 0〜359 の整数、`hair` は `short`(既定)/ `long` / `bob` / `none`、`glasses` は `none`(既定)/ `round` / `square`。色は名前だけ(`#rrggbb` は誤り): `hairColor` は `black` `brown` `chestnut` `blond` `gray` `navy`、`skin` は `fair`(既定) `light` `medium` `tan` `brown` `dark`、`top`(服)は `navy` `blue` `teal` `green` `yellow` `orange` `red` `purple` `gray`。髪の色と服は、書けばその色、書かずに `hue` があれば `hue` から、どちらも無ければ髪 `brown`・服 `gray`。
+- `preset` と `face` を一緒に書くと、`face` に書いた項目がプリセットに勝つ(`{preset: 'person2', face: {glasses: 'round'}}`)。プリセットは髪の色と服を名前で持つので、`hue` だけでは色は変わらない(`hairColor` か `top` を書く)。誤り(止まる): `preset` と `asset` を一緒に書く、知らないプリセット、知らない項目や値、ロボットに `hue` 以外の項目。
+- ロボットの頭・アンテナは人物の頭の円に収まるので、ふきだしの避け方・しっぽ・チャットの丸いアバターは人物と同じ。顔は画面の上の明るい線で、8 つの表情がある。
+- `comic-cast-similar`(助言): `cast` の 2 人の内蔵の顔が全項目で同じ(同じ色相のロボット 2 体も)。どちらかの `hair`・`glasses`・`top` などを変える。比べるのは、マンガでは舞台に立つ人、チャットでは顔が出る話し手(右の `self` 以外)だけ。
 - 絵師の素材は `cast` の `asset: id` で参照し、`comic(sheet, {characters: {[id]: manifest}})` で渡す。manifest は `{id, name, box, anchors: {head, mouth, hand?, top?}, bubbleSides?, expressions: {neutral: '…', …}, license: {spdx, author, url}}`。
 - 素材の `box` の幅と高さは 0 より大きく 4096 以下にする。`anchors.head` の円は `box` に収め、半径は短辺の 1/50 以上、半分以下にする。
 - 頭の円より上に絵がある素材では、全表情を通して絵が最も上に達する y を素材の座標で `anchors.top` に指定する。`box[1]` 以上、`head.cy - head.r` 以下の値を指定する。省略時は頭の円の上端を使う。確かめる範囲は、コマに写した絵の上端から頭の円の上端まで、箱の幅いっぱい。絵が箱より狭いと横のふきだしでも `comic-bubble-zone` が出るので、箱を絵に合わせて切る。

@@ -6,6 +6,8 @@ import type {Align, Arrow, DiagramStatus, ArrowWeight, Bend, Dimmed, EmphasisTon
 import type {CauseRole} from './diagrams.ts';
 import type {Band} from './index.ts';
 import type {BoxBand, BoxTone, CaptionTitleIcon, LaidOutBox, RichSpans, RichText} from './text-bands.ts';
+import type {Owner} from '../owners.ts';
+import type {ApprovalChip, LaidOutApproval} from '../approval.ts';
 
 /** A group frame's outline colour: one #rrggbb, or a light/dark pair (ADR 0088 D1). */
 export type GroupStroke = string | {light: string; dark: string};
@@ -116,6 +118,8 @@ export interface LegendItem {
   ftaEvent?: 'basic' | 'undeveloped' | 'house' | 'condition';
   /** A fault-tree gate symbol sample. */
   ftaGate?: 'and' | 'or' | 'vote' | 'inhibit';
+  /** An owner's row (ADR 0096 D4): the id of the owner it stands for, drawn as a box of its `tone`. legend: 'auto' writes these. */
+  owner?: string;
 }
 export interface LegendOpts {align?: 'left' | 'center'}
 export interface LegendBand {
@@ -177,6 +181,10 @@ export interface RowOpts {
 }
 export interface RowBand {
   type: 'row';
+  /** The owners whose tones colour its boxes (steps({owners}), ADR 0096 D4): legend: 'auto' lists them. */
+  owners?: readonly Owner[];
+  /** Approval chips on the arrows between its boxes (steps({approvals}), ADR 0096 D4): `after` is the 1-based box the arrow leaves. Only the gap with a chip widens to fit it. */
+  approvals?: readonly (ApprovalChip & {after: number})[];
   loopBack?: LoopBack | readonly LoopBack[];
   id?: string;
   cols?: number;
@@ -282,6 +290,8 @@ export interface ConnectBand {
   type: 'connect';
   /** @internal The board spec link and its template placement. */
   boardLink?: BoardLink;
+  /** Set by swimlane() (ADR 0096 D4): the approval chip drawn in the place of the label's chip; the label holds APPROVAL_ROOM before the chip's text, the room of its icon. */
+  approval?: ApprovalChip;
   /** Set by swimlane(): a way back under the boxes of a row (its number among the swimlane's ways back, from 1). Its depth and label place come from the swimlane's layout (resolveConnect throws without them), and it reserves no space of its own. */
   under?: number;
   /** Set by the loopBack pass: this is the arrow back of a row of steps, not an edge of a graph (graph-orphan-node / graph-disconnected leave it out). */
@@ -320,12 +330,12 @@ export interface LaidOutGroup extends Rect, Dimmed {type: 'group'; tone: BoxTone
 export interface LaidOutLegendItem extends LegendItem {textW: number; w: number; x: number; y: number; /** a `role` item's box, resolved by layout */ swatch?: {tone: EmphasisTone; double?: boolean; hex?: boolean; dashed?: boolean}}
 export interface LaidOutLegend extends Rect {type: 'legend'; items: LaidOutLegendItem[]}
 export interface RowArrow {x1: number; y1: number; x2: number; y2: number}
-export interface LaidOutRow extends Rect, Dimmed {type: 'row'; id?: string; children: LaidOutBox[]; arrows: RowArrow[]}
+export interface LaidOutRow extends Rect, Dimmed {type: 'row'; id?: string; children: LaidOutBox[]; arrows: RowArrow[]; /** The approval chips on its arrows (ADR 0096 D4), each centred on the arrow after box `after`. */ approvals?: (LaidOutApproval & {after: number})[]}
 /** Grids have no `h` of their own (children carry the geometry). */
 export interface LaidOutGrid extends Dimmed {type: 'grid'; x: number; y: number; w: number; children: LaidOutBox[]}
 export interface LaidOutRaw extends RawBand, Rect {}
 /** The strip across the top: the badge (`pill`, at the right end) and its text size. */
-export interface LaidOutStatus extends StatusBand, Rect {pill: Rect; size: number; textY: number}
+export interface LaidOutStatus extends StatusBand, Rect {pill: Rect; size: number}
 /** A connect() once its endpoints are known. `from` / `to` are resolved points; the original refs live in fromLabel / toLabel. */
 export interface LaidOutConnect extends Omit<ConnectBand, 'from' | 'to'> {
   dim?: boolean;

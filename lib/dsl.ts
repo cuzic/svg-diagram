@@ -11,7 +11,13 @@
 // are pure (no fs / child_process; test/core-purity.test.ts); lib/dsl-pure.ts is the part of this entry that a web page can bundle. lib/dsl/render.ts holds renderDiagram() / checkDiagram()
 // and lib/dsl/io.ts the pieces that touch the disk (build(), image()). shared / defaults / wireframe-numbering are internal and not re-exported.
 
+import {setIconFallback} from './icon-registry.ts';
+import {bundledGlyph} from './icons-bundled.ts';
+
 export * from './dsl-pure.ts';
 export * from './dsl/io.ts';
 export {checkDiagram, renderDiagram} from './dsl/render.ts';
 export {closeMeasurer} from './measure.ts';
+
+// ADR 0096 D2: in Node, a name the project has not installed is taken from the icons svg-diagram ships (a project's icon of the same name wins)
+setIconFallback(bundledGlyph);

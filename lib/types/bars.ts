@@ -1,18 +1,25 @@
 // Types: bars.
+import type {ColourTone} from '../tokens.ts';
 import type {Anchor, ColorKey, Dimmed, LabelRole, Rect, RevealOpts, ScopeOpts} from './core.ts';
 
 export type BarSeries = 'a' | 'b' | 'c';
-export type BarTone = 'accent' | 'danger' | 'muted';
+/** accent / danger / muted, or a colour tone c1..c6 with no meaning (ADR 0113: drawn as a box of the tone, its fill and outline). */
+export type BarTone = 'accent' | 'danger' | 'muted' | ColourTone;
 export interface BarDatum extends RevealOpts {
   label: string;
   /** The bar's value: it stands on the baseline and runs to this. Exactly one of `value` and `range`. */
   value?: number;
   /** A floating bar from `lo` up to `hi` (a minimum and a maximum, a confidence interval): `range: [lo, hi]` with 0 <= lo < hi. Its value text reads `lo〜hi`. Not with `stack`, `cumulative`, `hideZero` or `replaces`. Exactly one of `value` and `range`. */
   range?: readonly [lo: number, hi: number];
+  /** Repeated measurements of the same thing (ADR 0104): 2 to 20 values, 0 or more. The bar stands at `value`, else at their median; a line
+   *  from the least to the greatest crosses it, with a dot per run in the order given. Not with `range`, `stack`, `cumulative`, `replaces` or `reveal`. */
+  runs?: readonly number[];
   /** a: accent (blue), b: dark text colour, c: muted. */
   series?: BarSeries;
-  /** The bar's colour by tone (accent / danger / muted); `danger` is the red. Not together with `series`. */
+  /** The bar's colour by tone (accent / danger / muted, or c1..c6 with no meaning); `danger` is the red. Not together with `series` or `group`. */
   tone?: BarTone;
+  /** The group (an id of `groups`) the bar belongs to: drawn in the group's tone, and legend: 'auto' lists the group (ADR 0113). Not with `tone` or `series`. */
+  group?: string;
   id?: string;
   /** The id of an earlier bar of this band to take the place of: this bar sits in that bar's row / column, which vanishes (`until`) when this one appears (`reveal`, required). Not with `stack`. */
   replaces?: string;
@@ -56,7 +63,11 @@ export interface BarsOpts extends RevealOpts, ScopeOpts {
   edges?: string[];
   /** What joins the two ends of a range bar's value text (default '〜'). */
   rangeMark?: string;
+  /** Groups of bars (1 to 6, ADR 0113): a bar names its group with `group` and takes the group's tone (c1..c6, one each); legend: 'auto' lists each group a bar uses under its label. */
+  groups?: readonly BarGroup[];
 }
+/** One group of bars(): `label` is what the legend says. */
+export interface BarGroup {id: string; label: string; tone: ColourTone}
 export type BarsTone = 'accent' | 'danger' | 'muted' | 'text';
 export interface BarsLine {at: number; label?: string; tone?: BarsTone; /** Default true. */ dashed?: boolean}
 export interface BarsBand extends BarsOpts {
@@ -69,7 +80,7 @@ export interface BarsBand extends BarsOpts {
   reveal?: number;
   until?: number;
 }
-export interface BarRect extends Rect, Dimmed {fill: ColorKey; id?: string; reveal?: number; until?: number; /** ADR 0054: its part (the bar, its value and its category) */ part?: string}
+export interface BarRect extends Rect, Dimmed {fill: ColorKey; /** A c1..c6 bar's outline (ADR 0113). */ stroke?: ColorKey; id?: string; reveal?: number; until?: number; /** ADR 0054: its part (the bar, its value and its category) */ part?: string}
 /** `bar`: index into `bars` of the bar the label belongs to (none for tick labels), so spotlight can dim it with its bar. */
 export interface BarText extends Dimmed {text: string; x: number; y: number; anchor: 'start' | 'middle' | 'end'; fill: ColorKey; size: number; bold?: boolean; reveal?: number; until?: number; bar?: number; /** ADR 0054: the part of a text that is no bar's (an axis, the cumulative line) */ part?: string}
 export interface BarsInk {
@@ -92,6 +103,6 @@ export interface LaidOutBars extends Rect, Dimmed {
   bars: BarRect[];
   ticks: {x1: number; y1: number; x2: number; y2: number}[];
   texts: BarText[];
-  labelBoxes: (Rect & {label: string; background?: ColorKey; bar?: number})[];
+  labelBoxes: (Rect & {label: string; background?: ColorKey; /** The label's colour on its background when it is not white (a c1..c6 bar, ADR 0113). */ foreground?: ColorKey; bar?: number})[];
   anchors: Anchor[];
 }

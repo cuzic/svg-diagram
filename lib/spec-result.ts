@@ -1,6 +1,6 @@
 import {sourceOf} from './source-ref.ts';
 import type {SourceRef} from './source-ref.ts';
-import {MAX_ISSUES, items} from './spec-kit.ts';
+import {MAX_ISSUES, SPEC_WIDTH, items} from './spec-kit.ts';
 import type {Json, SpecIssue} from './spec-kit.ts';
 import {join} from './spec-validation.ts';
 import type {RenderChecks} from './svg-lint.ts';
@@ -54,6 +54,8 @@ export interface LocatedMessage {
   rule?: string;
   severity?: 'problem' | 'warn' | 'info';
   fix?: string;
+  /** Reason the finding was accepted. */
+  accepted?: string;
 }
 
 /** The field a message names, searching within its source part when marked. */
@@ -104,7 +106,17 @@ const WIDEN_DIAGRAM = /widen the diagram \(diagram\(\{width: \d+\}\) or more\), 
 /** An area of a board too narrow: a spec gives no diagram({width}) to widen it, but areas can take more rows. */
 const AREA_TOO_NARROW = /^(areas: area "[^"]*" is only \d+px wide \(at least \d+px\)): .*$/s;
 const AREA_ADVICE = 'Put the nodes in more rows (areas), give this column a larger share (cols), or use a smaller gap.';
-function inSpecTerms(message: string): {message: string; fix?: string} {
+/** A figure too wide for the diagram (lib/fit-width.ts): a spec's width is `width`, at most SPEC_WIDTH.max, and a deck chooses the width itself. */
+const NEEDS_DIAGRAM_WIDTH = /, the width inside the margins \(diagram width \d+ − margins \d+\): the narrowest attempt needs diagram width (\d+) or more/;
+const WIDEN_TO = /widen the figure \(diagram\(\{width: (\d+)\}\)\)/;
+function inSpecWidth(message: string): string {
+  const need = Number(NEEDS_DIAGRAM_WIDTH.exec(message)?.[1] ?? 0), max = SPEC_WIDTH.max;
+  return message
+    .replace(NEEDS_DIAGRAM_WIDTH, need > max ? `: the narrowest attempt needs a width of ${need} or more, past the widest a spec allows (${max})` : `: the narrowest attempt needs width ${need} or more`)
+    .replace(WIDEN_TO, (_, w: string) => Number(w) > max ? `split the figure in two (it does not fit width ${max})` : `widen the figure (width: ${w})`);
+}
+function inSpecTerms(raw: string): {message: string; fix?: string} {
+  const message = inSpecWidth(raw);
   if (AREA_TOO_NARROW.test(message)) return {message: message.replace(AREA_TOO_NARROW, '$1'), fix: AREA_ADVICE};
   if (WIDEN_DIAGRAM.test(message)) return {message: message.replace(WIDEN_DIAGRAM, '')};
   if (LABEL_HAS_NO_ROOM.test(message)) return {message: message.replace(LABEL_HAS_NO_ROOM, ''), fix: LABEL_ADVICE};
@@ -136,8 +148,20 @@ export function locateVerdict(spec: unknown, verdict: Verdict): {problems: Locat
   const issues: Issue[] = verdict.issues ?? verdict.problems.map(message => ({message}));
   return {
     problems: issues.map(({message, loc}) => ({path: locateMessage(spec, message, loc), ...inSpecTerms(message), severity: 'problem' as const})),
-    findings: verdict.findings.map(f => ({path: locateMessageWithSources(spec, f.message, f.loc, f.related), message: f.message, rule: f.rule, severity: f.severity, ...(f.data?.fix ? {fix: f.data.fix} : {})})),
+    findings: verdict.findings.map(f => ({
+      path: locateMessageWithSources(spec, f.message, f.loc, f.related), message: f.message, rule: f.rule, severity: f.severity,
+      ...(f.data?.fix ? {fix: f.data.fix} : {}), ...(f.accepted === undefined ? {} : {accepted: f.accepted}),
+    })),
   };
+}
+
+function overflowMessage(o: NonNullable<RenderChecks['overflow']>): string {
+  // only the sides it runs past; the fix for the top (a box's tag above the first row) is to keep the top margin
+  const sides = [
+    ...(o.dx > 2 ? [`${o.dx}px past the right edge`] : []), ...(o.dy > 2 ? [`${o.dy}px past the bottom edge`] : []),
+    ...(o.left === undefined ? [] : [`${o.left}px past the left edge (raise pad.x)`]), ...(o.top === undefined ? [] : [`${o.top}px past the top edge (raise pad.y; pad: {x: 0} keeps the top margin)`]),
+  ];
+  return o.left === undefined && o.top === undefined ? `content runs past the canvas by ${o.dx}px horizontally and ${o.dy}px vertically` : `content runs past the canvas: ${sides.join(', ')}`;
 }
 
 /** What the checks found, as lines a model or a person can act on: `errors` fail `svg-diagram lint`, `advisories` are heuristics it only reports. */
@@ -145,7 +169,7 @@ export function lintMessages(c: RenderChecks): {errors: string[]; advisories: st
   return {
     errors: [
       ...c.contrast.map(x => `low contrast: "${x.txt}" (${x.fg} on ${x.bg})`),
-      ...(c.overflow ? [`content runs past the canvas by ${c.overflow.dx}px horizontally and ${c.overflow.dy}px vertically`] : []),
+      ...(c.overflow ? [overflowMessage(c.overflow)] : []),
       ...c.textOverlap.map(x => `text over text: "${x.a}" and "${x.b}"`),
     ],
     advisories: [

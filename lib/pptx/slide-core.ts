@@ -6,11 +6,13 @@ import type {LaidOutConnect} from '../types/containers.ts';
 import {fitConnector, siteIndex} from './geom.ts';
 import {attr, emu, hex, type Fonts} from './xml.ts';
 import {boxXml, plainBox} from './shapes.ts';
+import {approvalDrawable, approvalXml} from './approval.ts';
+import {CONNECT_LABEL_SIZE} from '../tokens.ts';
 import {connectorXml, freeformXml, type Glue} from './connectors.ts';
 import type {BandXml, Ctx, PlanSpan, PptxSpans} from './adapter.ts';
 import type {LaidOutBand} from '../types/index.ts';
 import type {SlidePlan} from './package.ts';
-import {PALETTE, mapOf, paintOf, toneEnv} from '../tokens.ts';
+import {PALETTE, isDarkAppearance, mapOf, paintOf, toneEnv} from '../tokens.ts';
 import {strokeEnvDefOf} from '../band-def.ts';
 
 // The font measured by the project and written here must match (ADR 0027); BIZ UDPGothic is the PPTX default.
@@ -43,8 +45,11 @@ function connectXml(c: LaidOutConnect, ctx: Ctx): string {
 function labelXml(c: LaidOutConnect, ctx: Ctx): string {
   const r = c.labelBox ?? (c.labelX !== undefined && c.labelY !== undefined ? {x: c.labelX - 60, y: c.labelY - 12, w: 120, h: 24} : undefined);
   if (!c.label || !r) return '';
-  const size = ctx.ld.roles.label;
-  return boxXml(ctx.next(), namedAs('label', c.label), plainBox(r, c.label, {size, weight: 400, tone: undefined, frame: false, padX: 0, padY: 0}), ctx.ld.day, ctx.tones, ctx.fonts);
+  // an approval chip (a swimlane flow's, ADR 0096 D4) in the chip's place, as shapes
+  // (an icon no shapes can draw: the chip's text alone, as the plain label below)
+  if (c.approval && c.chipBox && approvalDrawable({...c.approval, ...c.chipBox, size: ctx.ld.roles.connectLabel ?? CONNECT_LABEL_SIZE})) return approvalXml({...c.approval, ...c.chipBox, size: ctx.ld.roles.connectLabel ?? CONNECT_LABEL_SIZE}, ctx, c.dim);
+  const size = ctx.ld.roles.label, text = c.approval?.label ?? c.label;
+  return boxXml(ctx.next(), namedAs('label', text), plainBox(r, text, {size, weight: 400, tone: undefined, frame: false, padX: 0, padY: 0}), ctx.ld.day, ctx.tones, ctx.fonts);
 }
 
 function validateSpan(count: number, available: number): void {
@@ -76,18 +81,19 @@ function bandsXml(ctx: Ctx, from: number, to: number, bandXml: BandXml<LaidOutBa
   return out;
 }
 
-export function planSlideWith(ld: LaidOutDiagram, fonts: Fonts, bandXml: BandXml<LaidOutBand>, {title = '', desc = '', stage, spans = {}, overlay}: {title?: string; desc?: string; stage?: number; spans?: PptxSpans; overlay?: Ctx['overlay']} = {}): SlidePlan {
+export function planSlideWith(ld: LaidOutDiagram, fonts: Fonts, bandXml: BandXml<LaidOutBand>, {title = '', desc = '', stage, spans = {}, overlay, markConnect, markLabel}: {title?: string; desc?: string; stage?: number; spans?: PptxSpans; overlay?: Ctx['overlay']; /** Wraps each connect's shapes (ADR 0122 D1: marks them for the Slides reader). */ markConnect?: (c: LaidOutDiagram['connects'][number], xml: string) => string; /** Wraps each connect's label (the same, for its words and chips). */ markLabel?: (xml: string) => string} = {}): SlidePlan {
   let last = 1;
   // the tone overrides are resolved here, from the diagram itself: the native shapes draw them as the svg does (ADR 0031 §2)
-  const ctx: Ctx = {ld, tones: strokeEnvDefOf(ld.bands)?.strokeEnv?.(ld.tones, ld.bands) ?? toneEnv(ld.tones), fonts, stage, next: () => ++last, glue: new Map(), pictures: [], count: new Map(), overlay};
+  const {bands, tones, palette, appearance} = ld;
+  const ctx: Ctx = {ld, tones: strokeEnvDefOf(bands)?.strokeEnv?.(tones, bands, palette) ?? toneEnv(tones, palette), fonts, stage, next: () => ++last, glue: new Map(), pictures: [], count: new Map(), overlay};
   const shapes = bandsXml(ctx, 0, ld.laidOut.length, bandXml, spans);
-  const lines = ld.connects.map(c => connectXml(c, ctx)); // after the shapes, so they sit on top as in the svg
-  const labels = ld.connects.map(c => labelXml(c, ctx));
-  // a dark figure: every colour the shapes were given is a light token, recoloured here as the svg is (tokens.ts recolor), on a dark background
-  const dark = mapOf(ctx.tones, ld.appearance) !== null, paint = paintOf(ctx.tones, ld.appearance);
+  const lines = ld.connects.map(c => markConnect ? markConnect(c, connectXml(c, ctx)) : connectXml(c, ctx)); // after the shapes, so they sit on top as in the svg
+  const labels = ld.connects.map(c => { const x = labelXml(c, ctx); return markLabel && x ? markLabel(x) : x; });
+  // Recolour native shapes from the same table as the SVG. A transparent dark figure still needs a panel on the slide.
+  const recoloured = mapOf(ctx.tones, appearance) !== null, paint = paintOf(ctx.tones, appearance);
   let body = [...shapes, ...lines, ...labels].join('');
-  if (dark) body = body.replace(/<a:srgbClr val="([0-9A-Fa-f]{6})"/g, (_m, h: string) => `<a:srgbClr val="${hex(paint(`#${h.toLowerCase()}`))}"`);
-  const bg = dark ? `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${hex(paint(PALETTE.bg))}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>` : '';
+  if (recoloured) body = body.replace(/<a:srgbClr val="([0-9A-Fa-f]{6})"/g, (_m, h: string) => `<a:srgbClr val="${hex(paint(`#${h.toLowerCase()}`))}"`);
+  const bg = recoloured && (!ld.transparent || isDarkAppearance(appearance)) ? `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${hex(paint(PALETTE.bg))}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>` : '';
   const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sld ${NS}><p:cSld${title ? ` name="${attr(title)}"` : ''}>${bg}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${body}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
   return {xml, cx: emu(Math.max(96, ld.width)), cy: emu(Math.max(96, ld.canvasHeight)), pictures: ctx.pictures, ...(title ? {title} : {}), ...(desc ? {desc} : {})};
 }

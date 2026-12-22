@@ -14,6 +14,8 @@ import type {BoxBand} from '../types/text-bands.ts';
 export const rowDefinition: BandDef<RowBand, LaidOutRow> = {
   ...rowOutputDefinition,
   layout: layoutRow,
+  // the labels of its approval chips (ADR 0096 D4), bold at the note size
+  measure(data, {atoms, roles}) { for (const a of data.approvals ?? []) atoms(a.label, roles.note, 700); },
   loopBackSource: rowLoopBack,
 };
 

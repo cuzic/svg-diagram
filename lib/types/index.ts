@@ -24,6 +24,7 @@ export * from './math.ts';
 export * from './bars.ts';
 export * from './timeline.ts';
 export * from './diagrams.ts';
+export * from './discussion.ts';
 export * from './comic.ts';
 export * from './chat.ts';
 export * from './image.ts';
@@ -43,6 +44,7 @@ import type {DiagramData, Dimmed, Roles} from './core.ts';
 import type {ComicBand, LaidOutComic} from './comic.ts';
 import type {ChatBand, LaidOutChat} from './chat.ts';
 import type {BowtieBand, LaidOutBowtie, BpmnBand, FtaBand, LaidOutFta, CauseBand, ClassesBand, CloudBand, LaidOutBpmn, LaidOutCause, LaidOutClasses, LaidOutCloud, LaidOutStates, LaidOutTree, StatesBand, TreeBand} from './diagrams.ts';
+import type {DiscussionBand} from './discussion.ts';
 import type {CurveBand, LaidOutCurve, LaidOutPlane, LaidOutPyramid, PlaneBand, PyramidBand} from './figures.ts';
 import type {ImageBand, LaidOutImage} from './image.ts';
 import type {ContentInventory} from './inventory.ts';
@@ -58,7 +60,7 @@ export type Band =
   | ChartBand
   | CaptionBand | BoxBand | BannerBand | GroupBand | LegendBand | SpacerBand | RawBand | StatusBand
   | RowBand | GroupRowBand | GridBand | AreasBand | ConnectBand | PyramidBand | CurveBand | PlaneBand | BarsBand | PeopleBand | DotsBand | MathBand | TimelineBand | NumericTimelineBand | TreeBand | StatesBand | CauseBand | CloudBand | GanttBand | ClassesBand | BpmnBand | FtaBand | BowtieBand | ComicBand | ChatBand | ImageBand | QuadrantBand | FlowShapeBand | WordArtBand
-  | SequenceBand | TableBand | SwimlaneBand | WireframeBand | ScreensBand;
+  | SequenceBand | TableBand | SwimlaneBand | WireframeBand | ScreensBand | DiscussionBand;
 export type LaidOutBand = (
   | LaidOutChart
   | LaidOutCaption | LaidOutBox | LaidOutBanner | LaidOutGroup | LaidOutLegend | LaidOutRow | LaidOutGrid

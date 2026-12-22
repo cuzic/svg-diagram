@@ -1,4 +1,4 @@
-import {PALETTE, colorOf, toneStyle, isSolidTone} from './tokens.ts';
+import {PALETTE, colorOf, toneStyle, isSolidTone, ownsFillText} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {Theme} from './types/core.ts';
 import type {LaidOutStates} from './types/diagrams.ts';
@@ -9,6 +9,7 @@ import {badgeSvg} from './badge.ts';
 import {DOUBLE_INSET} from './cause-roles.ts';
 
 import {must} from './must.ts';
+import {renderApproval} from './emit-approval.ts';
 
 export function renderStates(b: LaidOutStates, day: Theme, tones: ToneEnv): string {
   const out: string[] = [];
@@ -49,7 +50,7 @@ export function renderStates(b: LaidOutStates, day: Theme, tones: ToneEnv): stri
   const ink = (t: LaidOutStates['texts'][number]): string => {
     if (b.dim) return PALETTE.muted;
     const n = b.nodes.find(r => t.x >= r.x && t.x <= r.x + r.w && t.y > r.y && t.y <= r.y + r.h);
-    if (n && isSolidTone(n.tone)) return colorOf(toneStyle(tones, n.tone).text, day); // white on the fill, the sub line too
+    if (n && ownsFillText(n.tone)) return colorOf(toneStyle(tones, n.tone).text, day); // the fill's own text colour (white on solid), the sub line too
     if (t.muted) return n && toneStyle(tones, n.tone).fill === 'soft' ? PALETTE.text : PALETTE.muted; // muted on a soft fill is 4.48:1, under 4.5
     return colorOf(toneStyle(tones, n?.tone).text, day);
   };
@@ -57,8 +58,12 @@ export function renderStates(b: LaidOutStates, day: Theme, tones: ToneEnv): stri
   for (const t of b.texts) out.push(`<text x="${Math.round(t.x)}" y="${Math.round(t.y)}" text-anchor="middle" font-size="${t.size}"${t.bold ? ' font-weight="700"' : ''} fill="${ink(t)}">${emojiSpan(t.text)}</text>`);
   for (const ic of b.icons) out.push(iconSvg({glyph: ic.glyph, name: ic.name, x: ic.x, y: ic.y, size: ic.size, color: b.dim ? PALETTE.muted : colorOf(toneStyle(tones, must(b.nodes[ic.node]).tone).text, day), dim: b.dim, labelled: true}));
   for (const l of b.labels) {
-    out.push(`<rect x="${snap4(l.x)}" y="${snap4(l.y)}" width="${snap4(l.w)}" height="${l.h}" fill="${PALETTE.bg}"/>`);
-    out.push(`<text x="${Math.round(l.tx)}" y="${Math.round(l.ty + snap4(l.y) - l.y)}" text-anchor="middle" font-size="${l.size}" fill="${stroke}">${emojiSpan(l.text)}</text>`);
+    if (l.approval) { out.push(renderApproval({...l.approval, x: snap4(l.x), y: snap4(l.y), w: l.w, h: l.h, size: l.size}, day, tones, b.dim)); continue; } // ADR 0096 D4
+    // a ladder's words sit beside their arrows, not on them: a backing would hide no line, only cover a box edge once snapped (and show white under `transparent`)
+    // (and its text stays where the layout put it, as the pptx draws it; a backing's text moves with the snapped rect)
+    const ladder = b.arrange === 'ladder';
+    if (!ladder) out.push(`<rect x="${snap4(l.x)}" y="${snap4(l.y)}" width="${snap4(l.w)}" height="${l.h}" fill="${PALETTE.bg}"/>`);
+    out.push(`<text x="${Math.round(l.tx)}" y="${Math.round(ladder ? l.ty : l.ty + snap4(l.y) - l.y)}" text-anchor="middle" font-size="${l.size}" fill="${stroke}">${emojiSpan(l.text)}</text>`);
   }
   return out.join('\n  ');
 }

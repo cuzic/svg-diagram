@@ -20,14 +20,26 @@ export function parseRef(ref: string): ConnectRef {
 export const connectLabelWidth = (label: string, roles: Roles, widthOf: WidthOf): number => textWidth(widthOf, label, roles.connectLabel ?? CONNECT_LABEL_SIZE, 400);
 
 /**
- * The rectangle a connect's label takes, its text baseline at (labelX, labelY): the text itself, or, for a chip, the 24px-high pill 16px
- * wider than the text (then `labelBox` is the chip too). One formula for the layout and for labelRoom() (lib/connect-rules.ts, ADR 0069 D1).
+ * The rectangle a connect's label takes, its text baseline at (labelX, labelY): the text itself, or, for a chip, the pill (24px high at 14px, taller for a larger text so a
+ * descender stays 3px inside; centred on the line: labelY is the line + 5) and 16px wider than the text (then `labelBox` is the chip too). One formula for the layout and for labelRoom() (lib/connect-rules.ts, ADR 0069 D1).
  */
 export function labelRects(labelWidth: number, roles: Roles, chip: boolean, labelX = 0, labelY = 0): {labelBox: Rect; chipBox?: Rect} {
   const size = roles.connectLabel ?? CONNECT_LABEL_SIZE;
-  if (chip) { const chipBox = {x: labelX - (labelWidth + 16) / 2, y: labelY - 17, w: labelWidth + 16, h: 24}; return {labelBox: chipBox, chipBox}; }
+  if (chip) { const h = Math.max(24, 2 * Math.ceil(0.625 * size + 3)), chipBox = {x: labelX - (labelWidth + 16) / 2, y: labelY - 5 - h / 2, w: labelWidth + 16, h}; return {labelBox: chipBox, chipBox}; }
   return {labelBox: {x: labelX - labelWidth / 2, y: labelY - size, w: labelWidth, h: size + 4}};
 }
+
+/**
+ * How far (px) a connect label's box keeps in from the canvas's left and right edges. The width is estimated from the font
+ * files, and a browser draws it a little wider: a 10-character 32px label estimated at 316px draws 320px, 2px past each end
+ * of its centred box, so a label flush with the edge by the estimate is cut off by 2px. Top and bottom need nothing: the box
+ * is already 4px taller than the text.
+ */
+export const LABEL_EDGE = 2;
+
+/** A connect label box that leaves the canvas: past any edge, with the 0.5px slack of the other canvas checks, and LABEL_EDGE in from the sides. */
+export const labelOffCanvas = (r: Rect, width: number, height: number): boolean =>
+  r.x < LABEL_EDGE - 0.5 || r.y < -0.5 || r.x + r.w > width - LABEL_EDGE + 0.5 || r.y + r.h > height + 0.5;
 
 const CONNECT_STROKE_PAD = 3; // half-thickness allowance so a perfectly horizontal/vertical path segment still has a non-zero-area bbox to check
 
@@ -146,7 +158,7 @@ export function placeElbowLabel(chip: boolean, points: readonly Point[], labelWi
   let labelX = Math.round((p.x + q.x) / 2), labelY = Math.round(p.y + dy);
   // A chip sits on the longest leg, at the first spot along it where the pill touches neither endpoint box.
   if (chip && points.length >= 3) {
-    const cw2 = labelWidth + 16;
+    const cw2 = labelWidth + 16, ch = must(labelRects(labelWidth, {connectLabel: size} as Roles, true).chipBox).h; // the pill labelRects draws: taller than 24 for a large text
     const legs: {p0: Point; p1: Point; len: number}[] = [];
     for (let i = 0; i < points.length - 1; i++) {
       const p0 = must(points[i]), p1 = must(points[i + 1]);
@@ -157,10 +169,10 @@ export function placeElbowLabel(chip: boolean, points: readonly Point[], labelWi
     // positions along a leg to try for a chip, nearest the middle first (built per call: a module-level Array.from would run at import time)
     const chipTs = Array.from({length: 41}, (_, i) => 0.1 + i * 0.02).sort((a, b) => Math.abs(a - 0.5) - Math.abs(b - 0.5));
     for (const l of legs) {
-      if (l.len < 24) continue;
+      if (l.len < ch) continue;
       for (const t of chipTs) {
         const mx = l.p0.x + (l.p1.x - l.p0.x) * t, my = l.p0.y + (l.p1.y - l.p0.y) * t;
-        const bx = {x: mx - cw2 / 2, y: my - 12, w: cw2, h: 24};
+        const bx = {x: mx - cw2 / 2, y: my - ch / 2, w: cw2, h: ch};
         if (!hit(ends.from, bx) && !hit(ends.to, bx)) { pick = {mx, my}; break; }
       }
       if (pick) break;
@@ -190,12 +202,19 @@ export function isOwnConnectEnd(c: Pick<LaidOutConnect, 'fromId' | 'toId' | 'fro
 }
 
 /**
- * Shared by checkConnects and the retouch pass (ADR 0088 D2/M1): the overlap of path segment seg with rect r,
- * unless r is one of c's own ends. The 0.5px tolerance comes from rectOverlap (and from within() above).
+ * Shared by checkConnects and the retouch pass (ADR 0088 D2/M1): the overlap of c's i-th path segment with
+ * rect r, unless r is one of c's own ends. The 0.5px tolerance comes from rectOverlap (and from within() above).
+ * A slanted leg's bounding rect also takes in the empty corners beside the line, so a box is a hit only when the
+ * leg itself (from c.points) comes within the stroke reach of it; for a level or upright leg that is exactly its rect.
  */
-export function connectSegmentHits(c: Pick<LaidOutConnect, 'fromId' | 'toId' | 'fromArea' | 'toArea' | 'fromVia' | 'toVia'>, seg: Rect, r: CheckRect): {dx: number; dy: number} | null {
+export function connectSegmentHits(c: Pick<LaidOutConnect, 'fromId' | 'toId' | 'fromArea' | 'toArea' | 'fromVia' | 'toVia' | 'points' | 'pathSegments'>, i: number, r: CheckRect): {dx: number; dy: number} | null {
   if (isOwnConnectEnd(c, r)) return null;
-  return rectOverlap(seg, r);
+  // The bounding-rect overlap settles the x and y axes; the line's normal is the last separating axis: a miss when
+  // r's centre is further from the line than r's half-extent across it, grown by the stroke reach (2.5px: CONNECT_STROKE_PAD
+  // less rectOverlap's 0.5px tolerance). Both sides are doubled and scaled by the leg's length. pathSegments(points) made
+  // the segments, so leg i always has both points.
+  const a = c.points[i] as Point, b = c.points[i + 1] as Point, dx = b.x - a.x, dy = b.y - a.y;
+  return Math.abs(dx * (2 * (r.y - a.y) + r.h) - dy * (2 * (r.x - a.x) + r.w)) < Math.abs(dx) * (r.h + 5) + Math.abs(dy) * (r.w + 5) ? rectOverlap(c.pathSegments[i] as Rect, r) : null;
 }
 
 /**

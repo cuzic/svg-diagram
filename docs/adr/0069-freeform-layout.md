@@ -1,6 +1,6 @@
 # ADR 0069: 自由な図の配置 — ラベルの間隔、`via`、`areas`、spec の `board`
 
-- 状態: 実装済み(2026-11-20。前提の小さな直し #377、PR 1(D1、ラベルの間隔)#381、PR 2(D3、`areas`)#383、PR 3(D2、`via`)#386、PR 4(D4、spec の `board`)#387。どの PR も Opus のレビューで Blocker と Major がなくなってから入れた。nov27 の 8 枚は `areas` で書き直し、研修のフォルダに入れた。プラグインは svg-diagram-mcp-plugin #35 で core を取り込み、2026-11-20 に本番へデプロイした。PowerPoint の golden は #389 の workflow で CI のフォントから作り直した(#390))
+- 状態: 実装済み(2026-11-20。前提の小さな直し #377、PR 1(D1、ラベルの間隔)#381、PR 2(D3、`areas`)#383、PR 3(D2、`via`)#386、PR 4(D4、spec の `board`)#387。どの PR も Opus のレビューで Blocker と Major がなくなってから入れた。nov27 の 8 枚は `areas` で書き直し、研修のフォルダに入れた。プラグインは svg-diagram-mcp-plugin #35 で core を取り込み、2026-11-20 に本番へデプロイした。PowerPoint の golden は #389 の workflow で CI のフォントから作り直した(#390)。追補 2026-12-20: D1 の自動の間隔を、下の段へ扇形に出す `branch()`(真下の直線のラベルと、折れた線の横の脚のラベル。広げるのは 160px まで。`fanRoom()`)にも広げた。owner の承認による)
 - 日付: 2026-11-20
 - 基点: `main`(7a95096e、ADR 0067 まで)。D1 と D2 は PR #377(`fix/freeform-small`)の上に作る。
 - 関連: ADR 0012(id のスコープ)、ADR 0014(そろえと余白、`group({valign})`)、ADR 0016(矢印の端のそろえ)、ADR 0027(PowerPoint 書き出し、接続の判定)、ADR 0050(組み合わせられる帯)、ADR 0054(PowerPoint のグループ)、ADR 0055(デッキ)、ADR 0057(spec の `canvas`)、ADR 0061(段の幅の自動)
@@ -397,3 +397,12 @@ nov27 の研修のデッキで `versus` を使いすぎていたため、利用�
   - 辺の省略: 左右・上下・group の中の box・同じ group の中(`areas` あり・なし)の場合に、DSL で辺を書いたものと同じ SVG になること。
   - 同じ図を DSL(`areas` + `connect`)と spec(`board`)で書き、SVG がバイト単位で同じこと。
   - デッキ(`validateDeck`)の図に `board` を書けること。
+
+## 追記(2026-12-20): `board` を選ばれやすくする
+
+- 背景: MCP の `render_diagram` の説明は型のある部品だけを並べ、`board` の名前を出していなかった。`board` の説明は「型のある部品が合えばそちら」と書き、カタログの例も 1 つだけだった。モデルは説明と例から部品を選ぶので、自由な図を描くべき場面でも `versus` などを曲げて使いやすい(この ADR の背景 7 と同じ偏り)。
+- 決定:
+  - `board` の説明を判断の基準にする: 型のある部品を本来と違う形に曲げるくらいなら `board`(`versus` は 2 者の対比だけ)。形の名前が付く部品(比較表は `compare`、手順は `flowchart` / `steps`、2x2 は `quadrant`)があればそちら。
+  - `PartDef` に任意の `examples`(追加の完成例)を足し、`partCatalog()` が出す。`board` には 3 つ置く: 土台の上の 3 本の柱、問題と結果の間の打ち手、システムの層。どれも `check` の指摘なしで描ける(カタログの全例のテストが `examples` も描く)。
+  - プラグインの `render_diagram` の説明に `board` を使う場面を 1 文足す(svg-diagram-mcp-plugin 側)。
+- 結果: カタログの `board` の項目は約 13,700 字になる(例で約 1,600 字増えた)。大きさのテストの上限を 12,000 から 14,000 にした。

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="567" viewBox="0 0 940 567" role="img" aria-labelledby="svg-title svg-desc">
   <title id="svg-title">小さな制約の解消</title>
   <desc id="svg-desc">表: 列 層、役割</desc>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/small-constraints.ts","sourceSha256":"da070e2ae27813194fa4c55b1284d4b04b981c821229c0ee6a62c99f70a8938e"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/small-constraints.ts","sourceSha256":"da070e2ae27813194fa4c55b1284d4b04b981c821229c0ee6a62c99f70a8938e","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
@@ -34,11 +34,11 @@
   <text x="500" y="87" font-size="15" font-weight="700" fill="#22201b">画面の例</text>
   <text x="500" y="115" font-size="14" font-weight="400" fill="#22201b">実際の画面ではない</text>
   <rect x="844" y="204" width="68" height="24" rx="4" fill="#ffffff" stroke="#e0d6c5" stroke-width="1"/>
-  <text x="880" y="221" font-size="14" text-anchor="middle" fill="#6f6659">架空の例</text>
+  <text x="880" y="221.25" font-size="14" text-anchor="middle" fill="#6f6659">架空の例</text>
 
   <rect x="20" y="248" width="900" height="172" rx="8" fill="#f6f8fa" stroke="#6f6659" stroke-width="2.5"/>
   <rect x="844" y="388" width="68" height="24" rx="4" fill="#ffffff" stroke="#e0d6c5" stroke-width="1"/>
-  <text x="880" y="405" font-size="14" text-anchor="middle" fill="#6f6659">イメージ</text>
+  <text x="880" y="405.25" font-size="14" text-anchor="middle" fill="#6f6659">イメージ</text>
 
   <text x="36" y="279" font-size="15" font-weight="700" fill="#22201b">社内</text>
 
@@ -50,5 +50,5 @@
   <text x="470" y="468" text-anchor="middle" font-size="16" font-weight="700" fill="#22201b">要点</text>
   <text x="470" y="496.4" text-anchor="middle" font-size="14" font-weight="400" fill="#6f6659">数字は例</text>
   <rect x="860" y="520" width="56" height="24" rx="4" fill="#ffffff" stroke="#e0d6c5" stroke-width="1"/>
-  <text x="884" y="537" font-size="14" text-anchor="middle" fill="#6f6659">要確認</text>
+  <text x="884" y="537.25" font-size="14" text-anchor="middle" fill="#6f6659">要確認</text>
 </svg>

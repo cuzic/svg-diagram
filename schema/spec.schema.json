@@ -78,12 +78,53 @@
       "maximum": 940,
       "description": "Layout width in px (320 to 940, default 940): narrower widths (e.g. a slide column) wrap box and table text instead of shrinking the figure later. Text sizes stay the same."
     },
+    "pad": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40,
+          "description": "The margin left and right of the figure in px (default 20). 0 lines the figure up with the text beside it (a frame line keeps 4px)."
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40,
+          "description": "The margin above and below the figure in px (default 20). Keep it for a box with a tag, which runs above the box."
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "description": "The margins around the figure. On a canvas they grow with minText, like the text."
+    },
     "legend": {
       "enum": [
         "auto",
         false
       ],
       "description": "'auto' lists the notation used; false shows no legend."
+    },
+    "accept": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "Why the finding is fine here.",
+        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+      },
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+      },
+      "maxProperties": 60,
+      "description": "Findings kept on purpose: rule id → why. They stay, as information with the reason."
     },
     "canvas": {
       "type": "object",
@@ -219,7 +260,7 @@
               "A Gantt chart: tasks as bars on a calendar, grouped by sections, with milestones, progress and arrows from the tasks a task waits for. Dates are YYYY-MM-DD; give `today` to draw the line of today. With `actual: true`, each task's `actual` dates are drawn under its plan (plan and actual rows).",
               "A Venn diagram of two or three sets: what each has, and what they share. Overlaps are named by the names of their sets.",
               "A funnel: stages that narrow, such as visits to orders. With values, the widths follow them and the rate between stages can be written.",
-              "A table: columns with headings and rows of text or numbers, such as a comparison of options. A row can be an object with a tone to stand out.",
+              "A table: columns with headings and rows of text or numbers, such as a comparison of options. A row can be an object with a tone to stand out; a cell can be a status badge {badge, tone}.",
               "A customer journey map: the stages across the top, and rows (lanes) such as actions, touchpoints, feelings and issues. The lane with id 'emotion' holds a number from -2 (bad) to 2 (good) per stage and is drawn as a curve of feelings.",
               "A RACI chart: who is Responsible, Accountable, Consulted and Informed for each task. Each task has exactly one A and at least one R. A cell can hold several letters, such as A/R.",
               "A why-why analysis (5 whys): the problem at the top, each answer to \"why?\" below the one it explains, root causes in a double frame, and what is done about each. Each answer should be a fact, not a person.",
@@ -262,7 +303,7 @@
               "A burnup chart: the work done by the end of each day climbing towards the scope, which can be one number or grow day by day. Days count from 0 (the start); give done values only for the days reached so far.",
               "A Mekko (Marimekko) chart: the width of a column is its total and the height of a part its share, so each area is its share of the whole, such as market size by segment and the share of each company in it.",
               "A butterfly chart: two groups compared row by row, bars running left and right from a shared middle column of labels, such as men and women by age or us and a competitor by criterion.",
-              "A combination chart: bars and lines over the same categories, the bars on the left axis and the lines on a right axis of their own, such as sales (bars) and profit margin in % (line). At most 3 bar and 3 line series.",
+              "A combination chart: bars, lines and filled areas over the same categories, with up to 3 series of each type. A series can use either value axis.",
               "A histogram (QC): the raw measurements are sorted into classes of a round width and drawn as touching bars. Give the specification limits (lsl, usl) to draw them and turn the classes outside red; the mean is drawn by default, the normal curve with normal: true.",
               "A scatter diagram (QC): one point per pair of values, to see whether two things move together. Points with a group get a colour and a shape per group (at most 4 groups). regression: true draws the least-squares line and writes the correlation coefficient r.",
               "A control chart (QC): the values in time order, the centre line and the 3-sigma limits worked out from the data; points outside the limits and runs of 7 are marked red. chart: x / mr / c take values; xbar / r take subgroups (2-10 measurements each); p / np / u take samples ({n inspected, d defective or defects}).",
@@ -271,7 +312,7 @@
               "A box plot: the spread of the raw values of each group, the box from the first to the third quartile with the median, whiskers to 1.5 IQR and the values beyond as rings. Compares groups such as branches, lines or months.",
               "A quality function deployment (QFD, house of quality without the roof): customer demands as rows, each with its importance, against quality characteristics as columns, with ◎ (strong, 9), ○ (3) or △ (1) where a characteristic serves a demand. Each column gets a score, Σ importance x value, and its share in percent; the top characteristic is marked.",
               "A why-why analysis as a table: the problem in the first column, then each chain of answers to \"why?\" across a row (why 1, why 2, ...), its root cause and what is done about it. Use it when the chains do not branch much; whyWhyTree draws the same analysis as a tree. A cause two chains share is written in each row.",
-              "A free layout: boxes and framed groups placed by named areas, joined by arrows. Use it when the figure is a few blocks and the arrows between them, and no typed part names that shape (a memo that feeds several conversations, a trace across stages, layers with what slips through). Prefer a typed part when one fits: a comparison is compare or versus, a process is flowchart or steps. Each node is a box (default), a group (a named frame round up to 8 children, stacked, or placed by the group's own areas) or a caption; a group in a group holds no further group. `areas` places the top-level nodes by their ids, one string per row like CSS grid-template-areas (left out: all in one row, in the order written; about 8 short boxes fit in one row of a document figure, so write areas for more); `cols` gives the column ratios. A node inside a group needs an id only when a link names it, or when its group has areas. A link joins two boxes or groups of this board; its sides follow from where the nodes sit, so write fromSide / toSide only for nodes that sit diagonally or one inside the other. `via` stops an end on a group frame. Use loop-under below a row or loop-side beside a column of siblings, with matching edges and no via. Use a loop route for matching sides unless one end contains the other. At most 24 nodes (nested ones included) and 40 links."
+              "A free layout: boxes and framed groups placed by named areas, joined by arrows. Use it when the figure is a few blocks and the arrows between them, and no typed part names that shape (a memo that feeds several conversations, a trace across stages, layers with what slips through). Use it rather than bend a typed part to a shape it is not for (versus is for two sides compared, not for a before, a lever and an after); when a typed part names the shape (a comparison table is compare, a process is flowchart or steps, a 2x2 is quadrant), use that part. The examples show pillars on a foundation, a lever between two states and layers of a system. Each node is a box (default), a group (a named frame round up to 8 children, stacked, or placed by the group's own areas) or a caption; a group in a group holds no further group. `areas` places the top-level nodes by their ids, one string per row like CSS grid-template-areas (left out: all in one row, in the order written; about 8 short boxes fit in one row of a document figure, so write areas for more); `cols` gives the column ratios. A node inside a group needs an id only when a link names it, or when its group has areas. A link joins two boxes or groups of this board; its sides follow from where the nodes sit, so write fromSide / toSide only for nodes that sit diagonally or one inside the other. `via` stops an end on a group frame. Use loop-under below a row or loop-side beside a column of siblings, with matching edges and no via. At most 24 nodes (nested ones included) and 40 links."
             ],
             "description": "The kind of part: its fields follow from it."
           }
@@ -1723,7 +1764,7 @@
           },
           {
             "label": "table",
-            "description": "A table: columns with headings and rows of text or numbers, such as a comparison of options. A row can be an object with a tone to stand out.",
+            "description": "A table: columns with headings and rows of text or numbers, such as a comparison of options. A row can be an object with a tone to stand out; a cell can be a status badge {badge, tone}.",
             "body": {
               "type": "table",
               "title": "プランの比較",
@@ -3270,7 +3311,7 @@
           },
           {
             "label": "combo",
-            "description": "A combination chart: bars and lines over the same categories, the bars on the left axis and the lines on a right axis of their own, such as sales (bars) and profit margin in % (line). At most 3 bar and 3 line series.",
+            "description": "A combination chart: bars, lines and filled areas over the same categories, with up to 3 series of each type. A series can use either value axis.",
             "body": {
               "type": "combo",
               "categories": [
@@ -3577,7 +3618,7 @@
           },
           {
             "label": "board",
-            "description": "A free layout: boxes and framed groups placed by named areas, joined by arrows. Use it when the figure is a few blocks and the arrows between them, and no typed part names that shape (a memo that feeds several conversations, a trace across stages, layers with what slips through). Prefer a typed part when one fits: a comparison is compare or versus, a process is flowchart or steps. Each node is a box (default), a group (a named frame round up to 8 children, stacked, or placed by the group's own areas) or a caption; a group in a group holds no further group. `areas` places the top-level nodes by their ids, one string per row like CSS grid-template-areas (left out: all in one row, in the order written; about 8 short boxes fit in one row of a document figure, so write areas for more); `cols` gives the column ratios. A node inside a group needs an id only when a link names it, or when its group has areas. A link joins two boxes or groups of this board; its sides follow from where the nodes sit, so write fromSide / toSide only for nodes that sit diagonally or one inside the other. `via` stops an end on a group frame. Use loop-under below a row or loop-side beside a column of siblings, with matching edges and no via. Use a loop route for matching sides unless one end contains the other. At most 24 nodes (nested ones included) and 40 links.",
+            "description": "A free layout: boxes and framed groups placed by named areas, joined by arrows. Use it when the figure is a few blocks and the arrows between them, and no typed part names that shape (a memo that feeds several conversations, a trace across stages, layers with what slips through). Use it rather than bend a typed part to a shape it is not for (versus is for two sides compared, not for a before, a lever and an after); when a typed part names the shape (a comparison table is compare, a process is flowchart or steps, a 2x2 is quadrant), use that part. The examples show pillars on a foundation, a lever between two states and layers of a system. Each node is a box (default), a group (a named frame round up to 8 children, stacked, or placed by the group's own areas) or a caption; a group in a group holds no further group. `areas` places the top-level nodes by their ids, one string per row like CSS grid-template-areas (left out: all in one row, in the order written; about 8 short boxes fit in one row of a document figure, so write areas for more); `cols` gives the column ratios. A node inside a group needs an id only when a link names it, or when its group has areas. A link joins two boxes or groups of this board; its sides follow from where the nodes sit, so write fromSide / toSide only for nodes that sit diagonally or one inside the other. `via` stops an end on a group frame. Use loop-under below a row or loop-side beside a column of siblings, with matching edges and no via. At most 24 nodes (nested ones included) and 40 links.",
             "body": {
               "type": "board",
               "areas": [
@@ -3713,8 +3754,42 @@
                   "muted",
                   "danger",
                   "solid",
-                  "solid-danger"
+                  "solid-danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ]
+              },
+              "icon": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "robot",
+                  "monitor",
+                  "browser",
+                  "mail",
+                  "calendar",
+                  "folder",
+                  "file",
+                  "clock",
+                  "note",
+                  "pin",
+                  "key",
+                  "gate",
+                  "dial"
+                ],
+                "description": "A small line icon above the label of a process node (not on a decision or a start / end pill), drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
+              },
+              "by": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner (an id of the part's `owners`) who does this: drawn in that owner's tone.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
               }
             },
             "required": [
@@ -3725,6 +3800,56 @@
           },
           "minItems": 1,
           "maxItems": 40
+        },
+        "owners": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner's id, for `by` (no ':').",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "What the legend says for this owner, such as \"AI の作業\".",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "accent",
+                  "new",
+                  "changed",
+                  "removed",
+                  "muted",
+                  "danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "tone"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 2,
+          "maxItems": 4,
+          "description": "Who does the work (2 to 4 owners, each its own tone): nodes with `by` take the owner's tone (their own `tone` wins), and legend: 'auto' lists each owner under its label."
         },
         "edges": {
           "type": "array",
@@ -3774,6 +3899,70 @@
               "strong": {
                 "type": "boolean",
                 "description": "A thick arrow."
+              },
+              "approval": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16,
+                    "description": "What the chip says, one line, such as \"人が確認\".",
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                    "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                  },
+                  "icon": {
+                    "type": "string",
+                    "enum": [
+                      "person",
+                      "robot",
+                      "monitor",
+                      "browser",
+                      "mail",
+                      "calendar",
+                      "folder",
+                      "file",
+                      "clock",
+                      "note",
+                      "pin",
+                      "key",
+                      "gate",
+                      "dial"
+                    ],
+                    "description": "A small line icon before the label (default gate), drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
+                  },
+                  "by": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "The owner (an id of the part's `owners`) who does this: drawn in that owner's tone.",
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                    "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                  },
+                  "tone": {
+                    "type": "string",
+                    "enum": [
+                      "plain",
+                      "accent",
+                      "new",
+                      "changed",
+                      "removed",
+                      "muted",
+                      "danger",
+                      "c1",
+                      "c2",
+                      "c3",
+                      "c4",
+                      "c5",
+                      "c6"
+                    ]
+                  }
+                },
+                "required": [
+                  "label"
+                ],
+                "additionalProperties": false,
+                "description": "An approval chip (\"a person checks here\", ADR 0096 D4) on the arrow, in place of its label: a gate icon and one short line."
               }
             },
             "required": [
@@ -3846,7 +4035,13 @@
                   "muted",
                   "danger",
                   "solid",
-                  "solid-danger"
+                  "solid-danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ]
               },
               "yesLabel": {
@@ -3906,7 +4101,13 @@
                     "muted",
                     "danger",
                     "solid",
-                    "solid-danger"
+                    "solid-danger",
+                    "c1",
+                    "c2",
+                    "c3",
+                    "c4",
+                    "c5",
+                    "c6"
                   ]
                 }
               },
@@ -3939,6 +4140,14 @@
         "numbered": {
           "type": "boolean",
           "description": "true numbers the questions 1..N with the step badge of a box at the left of each (answers and the final box are not numbered). Not with question: 'diamond'. Default false."
+        },
+        "justify": {
+          "type": "string",
+          "enum": [
+            "center",
+            "stretch"
+          ],
+          "description": "'center' (default): the two columns as wide as their text, in the middle of the figure. 'stretch': the boxes widen to fill the figure's width (a question may then take one line where it took two; the figure is never taller)."
         }
       },
       "required": [
@@ -4014,7 +4223,13 @@
                   "muted",
                   "danger",
                   "solid",
-                  "solid-danger"
+                  "solid-danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ]
               }
             },
@@ -4184,7 +4399,13 @@
                     "changed",
                     "removed",
                     "muted",
-                    "danger"
+                    "danger",
+                    "c1",
+                    "c2",
+                    "c3",
+                    "c4",
+                    "c5",
+                    "c6"
                   ]
                 },
                 "dashed": {
@@ -4272,7 +4493,13 @@
                     "changed",
                     "removed",
                     "muted",
-                    "danger"
+                    "danger",
+                    "c1",
+                    "c2",
+                    "c3",
+                    "c4",
+                    "c5",
+                    "c6"
                   ]
                 },
                 "dashed": {
@@ -4360,7 +4587,13 @@
                     "changed",
                     "removed",
                     "muted",
-                    "danger"
+                    "danger",
+                    "c1",
+                    "c2",
+                    "c3",
+                    "c4",
+                    "c5",
+                    "c6"
                   ]
                 },
                 "dashed": {
@@ -4448,7 +4681,13 @@
                     "changed",
                     "removed",
                     "muted",
-                    "danger"
+                    "danger",
+                    "c1",
+                    "c2",
+                    "c3",
+                    "c4",
+                    "c5",
+                    "c6"
                   ]
                 },
                 "dashed": {
@@ -4536,7 +4775,13 @@
                     "changed",
                     "removed",
                     "muted",
-                    "danger"
+                    "danger",
+                    "c1",
+                    "c2",
+                    "c3",
+                    "c4",
+                    "c5",
+                    "c6"
                   ]
                 },
                 "dashed": {
@@ -4750,7 +4995,13 @@
                   "muted",
                   "danger",
                   "solid",
-                  "solid-danger"
+                  "solid-danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ]
               }
             },
@@ -4794,7 +5045,13 @@
                   "muted",
                   "danger",
                   "solid",
-                  "solid-danger"
+                  "solid-danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ]
               }
             },
@@ -4883,7 +5140,13 @@
                 "muted",
                 "danger",
                 "solid",
-                "solid-danger"
+                "solid-danger",
+                "c1",
+                "c2",
+                "c3",
+                "c4",
+                "c5",
+                "c6"
               ]
             },
             "tags": {
@@ -4958,7 +5221,13 @@
                       "muted",
                       "danger",
                       "solid",
-                      "solid-danger"
+                      "solid-danger",
+                      "c1",
+                      "c2",
+                      "c3",
+                      "c4",
+                      "c5",
+                      "c6"
                     ]
                   },
                   "edge": {
@@ -5061,7 +5330,13 @@
                             "muted",
                             "danger",
                             "solid",
-                            "solid-danger"
+                            "solid-danger",
+                            "c1",
+                            "c2",
+                            "c3",
+                            "c4",
+                            "c5",
+                            "c6"
                           ]
                         },
                         "edge": {
@@ -5159,7 +5434,13 @@
                                   "muted",
                                   "danger",
                                   "solid",
-                                  "solid-danger"
+                                  "solid-danger",
+                                  "c1",
+                                  "c2",
+                                  "c3",
+                                  "c4",
+                                  "c5",
+                                  "c6"
                                 ]
                               },
                               "edge": {
@@ -5257,7 +5538,13 @@
                                         "muted",
                                         "danger",
                                         "solid",
-                                        "solid-danger"
+                                        "solid-danger",
+                                        "c1",
+                                        "c2",
+                                        "c3",
+                                        "c4",
+                                        "c5",
+                                        "c6"
                                       ]
                                     },
                                     "edge": {
@@ -5689,7 +5976,13 @@
                   "muted",
                   "danger",
                   "solid",
-                  "solid-danger"
+                  "solid-danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ]
               }
             },
@@ -5782,7 +6075,13 @@
                   "muted",
                   "danger",
                   "solid",
-                  "solid-danger"
+                  "solid-danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ]
               }
             },
@@ -5975,7 +6274,13 @@
                   "muted",
                   "danger",
                   "solid",
-                  "solid-danger"
+                  "solid-danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ]
               },
               "final": {
@@ -6426,7 +6731,13 @@
                   "muted",
                   "danger",
                   "solid",
-                  "solid-danger"
+                  "solid-danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ]
               }
             },
@@ -6512,6 +6823,42 @@
                       "type": "number",
                       "minimum": -1000000000000,
                       "maximum": 1000000000000
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "badge": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 12,
+                          "description": "A short status, such as 承認済: drawn as a small rounded box of the tone.",
+                          "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                          "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                        },
+                        "tone": {
+                          "type": "string",
+                          "enum": [
+                            "plain",
+                            "accent",
+                            "new",
+                            "changed",
+                            "removed",
+                            "muted",
+                            "danger",
+                            "c1",
+                            "c2",
+                            "c3",
+                            "c4",
+                            "c5",
+                            "c6"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "badge"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A status badge, alone in its cell."
                     }
                   ]
                 },
@@ -6538,6 +6885,42 @@
                           "type": "number",
                           "minimum": -1000000000000,
                           "maximum": 1000000000000
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "badge": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 12,
+                              "description": "A short status, such as 承認済: drawn as a small rounded box of the tone.",
+                              "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                              "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                            },
+                            "tone": {
+                              "type": "string",
+                              "enum": [
+                                "plain",
+                                "accent",
+                                "new",
+                                "changed",
+                                "removed",
+                                "muted",
+                                "danger",
+                                "c1",
+                                "c2",
+                                "c3",
+                                "c4",
+                                "c5",
+                                "c6"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "badge"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A status badge, alone in its cell."
                         }
                       ]
                     },
@@ -6553,7 +6936,13 @@
                       "changed",
                       "removed",
                       "muted",
-                      "danger"
+                      "danger",
+                      "c1",
+                      "c2",
+                      "c3",
+                      "c4",
+                      "c5",
+                      "c6"
                     ]
                   }
                 },
@@ -6590,7 +6979,7 @@
         "rows"
       ],
       "additionalProperties": false,
-      "description": "A table: columns with headings and rows of text or numbers, such as a comparison of options. A row can be an object with a tone to stand out."
+      "description": "A table: columns with headings and rows of text or numbers, such as a comparison of options. A row can be an object with a tone to stand out; a cell can be a status badge {badge, tone}."
     },
     "part.journeyMap": {
       "type": "object",
@@ -7098,8 +7487,22 @@
                   "changed",
                   "removed",
                   "muted",
-                  "danger"
+                  "danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ]
+              },
+              "by": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner (an id of the part's `owners`) who does this: drawn in that owner's tone.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
               },
               "col": {
                 "type": "integer",
@@ -7118,6 +7521,26 @@
                 "minimum": 1,
                 "maximum": 8,
                 "description": "Stacks overlapping work in one lane, from 1."
+              },
+              "icon": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "robot",
+                  "monitor",
+                  "browser",
+                  "mail",
+                  "calendar",
+                  "folder",
+                  "file",
+                  "clock",
+                  "note",
+                  "pin",
+                  "key",
+                  "gate",
+                  "dial"
+                ],
+                "description": "A small line icon in a task (not on an event or a gateway), drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
               }
             },
             "required": [
@@ -7182,6 +7605,70 @@
                   "muted",
                   "danger"
                 ]
+              },
+              "approval": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16,
+                    "description": "What the chip says, one line, such as \"人が確認\".",
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                    "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                  },
+                  "icon": {
+                    "type": "string",
+                    "enum": [
+                      "person",
+                      "robot",
+                      "monitor",
+                      "browser",
+                      "mail",
+                      "calendar",
+                      "folder",
+                      "file",
+                      "clock",
+                      "note",
+                      "pin",
+                      "key",
+                      "gate",
+                      "dial"
+                    ],
+                    "description": "A small line icon before the label (default gate), drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
+                  },
+                  "by": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "The owner (an id of the part's `owners`) who does this: drawn in that owner's tone.",
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                    "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                  },
+                  "tone": {
+                    "type": "string",
+                    "enum": [
+                      "plain",
+                      "accent",
+                      "new",
+                      "changed",
+                      "removed",
+                      "muted",
+                      "danger",
+                      "c1",
+                      "c2",
+                      "c3",
+                      "c4",
+                      "c5",
+                      "c6"
+                    ]
+                  }
+                },
+                "required": [
+                  "label"
+                ],
+                "additionalProperties": false,
+                "description": "An approval chip (\"a person checks here\", ADR 0096 D4) on the arrow, in place of its label: a gate icon and one short line."
               }
             },
             "required": [
@@ -7307,6 +7794,56 @@
           ],
           "description": "'auto': the columns follow the flows (a business process: steps with kind, flows in the band). Without it the columns are explicit time."
         },
+        "owners": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner's id, for `by` (no ':').",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "What the legend says for this owner, such as \"AI の作業\".",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "accent",
+                  "new",
+                  "changed",
+                  "removed",
+                  "muted",
+                  "danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "tone"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 2,
+          "maxItems": 4,
+          "description": "Who does the work (2 to 4 owners, each its own tone): steps with `by` take the owner's tone (their own `tone` wins), and legend: 'auto' lists each owner under its label."
+        },
         "dir": {
           "type": "string",
           "enum": [
@@ -7367,8 +7904,42 @@
                   "changed",
                   "removed",
                   "muted",
-                  "danger"
+                  "danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ]
+              },
+              "icon": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "robot",
+                  "monitor",
+                  "browser",
+                  "mail",
+                  "calendar",
+                  "folder",
+                  "file",
+                  "clock",
+                  "note",
+                  "pin",
+                  "key",
+                  "gate",
+                  "dial"
+                ],
+                "description": "A small line icon above the name in the header, drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
+              },
+              "by": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner (an id of the part's `owners`) who does this: drawn in that owner's tone.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
               }
             },
             "required": [
@@ -7379,6 +7950,56 @@
           },
           "minItems": 1,
           "maxItems": 12
+        },
+        "owners": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner's id, for `by` (no ':').",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "What the legend says for this owner, such as \"AI の作業\".",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "accent",
+                  "new",
+                  "changed",
+                  "removed",
+                  "muted",
+                  "danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "tone"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 2,
+          "maxItems": 4,
+          "description": "Who does the work (2 to 4 owners, each its own tone): participants (`actors`) with `by` take the owner's tone (their own `tone` wins), and legend: 'auto' lists each owner under its label."
         },
         "steps": {
           "type": "array",
@@ -7407,7 +8028,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120,
-                    "description": "The message.",
+                    "description": "The message (leave it out when approval says it).",
                     "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
                     "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
                   },
@@ -7436,12 +8057,75 @@
                       "muted",
                       "danger"
                     ]
+                  },
+                  "approval": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 16,
+                        "description": "What the chip says, one line, such as \"人が確認\".",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      "icon": {
+                        "type": "string",
+                        "enum": [
+                          "person",
+                          "robot",
+                          "monitor",
+                          "browser",
+                          "mail",
+                          "calendar",
+                          "folder",
+                          "file",
+                          "clock",
+                          "note",
+                          "pin",
+                          "key",
+                          "gate",
+                          "dial"
+                        ],
+                        "description": "A small line icon before the label (default gate), drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
+                      },
+                      "by": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "The owner (an id of the part's `owners`) who does this: drawn in that owner's tone.",
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                        "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      "tone": {
+                        "type": "string",
+                        "enum": [
+                          "plain",
+                          "accent",
+                          "new",
+                          "changed",
+                          "removed",
+                          "muted",
+                          "danger",
+                          "c1",
+                          "c2",
+                          "c3",
+                          "c4",
+                          "c5",
+                          "c6"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "label"
+                    ],
+                    "additionalProperties": false,
+                    "description": "An approval chip (\"a person checks here\", ADR 0096 D4) on the arrow, in place of its label: a gate icon and one short line."
                   }
                 },
                 "required": [
                   "from",
-                  "to",
-                  "label"
+                  "to"
                 ],
                 "additionalProperties": false
               },
@@ -7521,7 +8205,13 @@
                       "changed",
                       "removed",
                       "muted",
-                      "danger"
+                      "danger",
+                      "c1",
+                      "c2",
+                      "c3",
+                      "c4",
+                      "c5",
+                      "c6"
                     ]
                   }
                 },
@@ -7589,26 +8279,95 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 1000000000000,
-                "description": "The value, 0 or more."
+                "description": "The value, 0 or more. With runs, where the bar stands (default: the median of the runs)."
+              },
+              "runs": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000000000,
+                  "description": "One run, 0 or more."
+                },
+                "minItems": 2,
+                "maxItems": 20,
+                "description": "The same thing measured again and again (2 to 20 values): the bar stands at their median, a line runs from the least to the greatest, a dot per run. Then value may be left out."
               },
               "tone": {
                 "type": "string",
                 "enum": [
                   "accent",
                   "danger",
-                  "muted"
+                  "muted",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ],
-                "description": "A colour to single the bar out (danger is red)."
+                "description": "A colour to single the bar out (danger is red; c1 to c6 are colours with no meaning). Not with group."
+              },
+              "group": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The group (an id of `groups`) the bar belongs to: drawn in the group's tone. Not with tone.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
               }
             },
             "required": [
-              "label",
-              "value"
+              "label"
             ],
             "additionalProperties": false
           },
           "minItems": 1,
           "maxItems": 30
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The group's id, for a bar's `group` (no ':').",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "What the legend says for this group, such as \"クラウド型\".",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "tone"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 6,
+          "description": "Groups of bars (1 to 6, each its own tone c1 to c6): bars with `group` take the group's tone, and legend: 'auto' lists each group a bar uses under its label."
         },
         "unit": {
           "type": "string",
@@ -7721,10 +8480,17 @@
               "values": {
                 "type": "array",
                 "items": {
-                  "type": "number",
-                  "minimum": -1000000000000,
-                  "maximum": 1000000000000,
-                  "description": "One value per category."
+                  "oneOf": [
+                    {
+                      "type": "number",
+                      "minimum": -1000000000000,
+                      "maximum": 1000000000000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "One value per category (null is a gap)."
                 },
                 "minItems": 2,
                 "maxItems": 24
@@ -7802,6 +8568,20 @@
         "markers": {
           "type": "boolean",
           "description": "false: no marker at every point (only the ends)."
+        },
+        "stack": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string",
+              "enum": [
+                "percent"
+              ]
+            }
+          ],
+          "description": "true: cumulative lines (a null adds 0). percent: cumulative shares on a 0–100 scale. yMin/yMax bound the stacked values."
         }
       },
       "required": [
@@ -9080,7 +9860,13 @@
                   "muted",
                   "danger",
                   "solid",
-                  "solid-danger"
+                  "solid-danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ]
               }
             },
@@ -9226,7 +10012,13 @@
                   "muted",
                   "danger",
                   "solid",
-                  "solid-danger"
+                  "solid-danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ]
               }
             },
@@ -9738,7 +10530,13 @@
                 "muted",
                 "danger",
                 "solid",
-                "solid-danger"
+                "solid-danger",
+                "c1",
+                "c2",
+                "c3",
+                "c4",
+                "c5",
+                "c6"
               ]
             },
             "children": {
@@ -9773,7 +10571,13 @@
                       "muted",
                       "danger",
                       "solid",
-                      "solid-danger"
+                      "solid-danger",
+                      "c1",
+                      "c2",
+                      "c3",
+                      "c4",
+                      "c5",
+                      "c6"
                     ]
                   },
                   "children": {
@@ -9808,7 +10612,13 @@
                             "muted",
                             "danger",
                             "solid",
-                            "solid-danger"
+                            "solid-danger",
+                            "c1",
+                            "c2",
+                            "c3",
+                            "c4",
+                            "c5",
+                            "c6"
                           ]
                         },
                         "children": {
@@ -9843,7 +10653,13 @@
                                   "muted",
                                   "danger",
                                   "solid",
-                                  "solid-danger"
+                                  "solid-danger",
+                                  "c1",
+                                  "c2",
+                                  "c3",
+                                  "c4",
+                                  "c5",
+                                  "c6"
                                 ]
                               },
                               "children": {
@@ -9878,7 +10694,13 @@
                                         "muted",
                                         "danger",
                                         "solid",
-                                        "solid-danger"
+                                        "solid-danger",
+                                        "c1",
+                                        "c2",
+                                        "c3",
+                                        "c4",
+                                        "c5",
+                                        "c6"
                                       ]
                                     }
                                   },
@@ -11486,7 +12308,13 @@
                   "muted",
                   "danger",
                   "solid",
-                  "solid-danger"
+                  "solid-danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ]
               }
             },
@@ -12049,8 +12877,42 @@
                   "changed",
                   "removed",
                   "muted",
-                  "danger"
+                  "danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ]
+              },
+              "icon": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "robot",
+                  "monitor",
+                  "browser",
+                  "mail",
+                  "calendar",
+                  "folder",
+                  "file",
+                  "clock",
+                  "note",
+                  "pin",
+                  "key",
+                  "gate",
+                  "dial"
+                ],
+                "description": "A small line icon before the title, drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
+              },
+              "by": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner (an id of the part's `owners`) who does this: drawn in that owner's tone.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
               }
             },
             "required": [
@@ -12060,6 +12922,56 @@
           },
           "minItems": 2,
           "maxItems": 6
+        },
+        "owners": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner's id, for `by` (no ':').",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "What the legend says for this owner, such as \"AI の作業\".",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "accent",
+                  "new",
+                  "changed",
+                  "removed",
+                  "muted",
+                  "danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "tone"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 2,
+          "maxItems": 4,
+          "description": "Who does the work (2 to 4 owners, each its own tone): steps with `by` take the owner's tone (their own `tone` wins), and legend: 'auto' lists each owner under its label."
         },
         "numbered": {
           "type": "boolean",
@@ -12077,6 +12989,91 @@
             "danger",
             "accent"
           ]
+        },
+        "approvals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "after": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5,
+                "description": "The step the arrow leaves, from 1: the chip sits on the arrow to the next step."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "What the chip says, one line, such as \"人が確認\".",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "icon": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "robot",
+                  "monitor",
+                  "browser",
+                  "mail",
+                  "calendar",
+                  "folder",
+                  "file",
+                  "clock",
+                  "note",
+                  "pin",
+                  "key",
+                  "gate",
+                  "dial"
+                ],
+                "description": "A small line icon before the label (default gate), drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
+              },
+              "by": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The owner (an id of the part's `owners`) who does this: drawn in that owner's tone.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "accent",
+                  "new",
+                  "changed",
+                  "removed",
+                  "muted",
+                  "danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
+                ]
+              }
+            },
+            "required": [
+              "after",
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 5,
+          "description": "Approval chips (\"a person checks here\", ADR 0096 D4): a gate icon and one short line on the arrow after a step. Only the gap with a chip widens to fit it; the other gaps keep theirs."
+        },
+        "iconPosition": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "left",
+            "top"
+          ],
+          "description": "Where the items' icons go: 'left' of the text, 'top' (above the title), or 'auto' (default): above the titles when beside the icons a title would break into 1 or 2 characters a line."
         },
         "loopBack": {
           "type": "array",
@@ -12155,7 +13152,11 @@
                 "changed",
                 "removed",
                 "muted",
-                "danger"
+                "danger",
+                "c1",
+                "c2",
+                "c3",
+                "c4"
               ]
             },
             "items": {
@@ -12188,7 +13189,13 @@
                       "changed",
                       "removed",
                       "muted",
-                      "danger"
+                      "danger",
+                      "c1",
+                      "c2",
+                      "c3",
+                      "c4",
+                      "c5",
+                      "c6"
                     ]
                   }
                 },
@@ -12229,7 +13236,11 @@
                 "changed",
                 "removed",
                 "muted",
-                "danger"
+                "danger",
+                "c1",
+                "c2",
+                "c3",
+                "c4"
               ]
             },
             "items": {
@@ -12262,7 +13273,13 @@
                       "changed",
                       "removed",
                       "muted",
-                      "danger"
+                      "danger",
+                      "c1",
+                      "c2",
+                      "c3",
+                      "c4",
+                      "c5",
+                      "c6"
                     ]
                   }
                 },
@@ -12303,7 +13320,11 @@
                 "changed",
                 "removed",
                 "muted",
-                "danger"
+                "danger",
+                "c1",
+                "c2",
+                "c3",
+                "c4"
               ]
             },
             "items": {
@@ -12336,7 +13357,13 @@
                       "changed",
                       "removed",
                       "muted",
-                      "danger"
+                      "danger",
+                      "c1",
+                      "c2",
+                      "c3",
+                      "c4",
+                      "c5",
+                      "c6"
                     ]
                   }
                 },
@@ -13251,19 +14278,27 @@
                 "type": "string",
                 "enum": [
                   "bar",
-                  "line"
+                  "line",
+                  "area"
                 ]
               },
               "values": {
                 "type": "array",
                 "items": {
-                  "type": "number",
-                  "minimum": -1000000000000,
-                  "maximum": 1000000000000
+                  "oneOf": [
+                    {
+                      "type": "number",
+                      "minimum": -1000000000000,
+                      "maximum": 1000000000000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "minItems": 2,
                 "maxItems": 16,
-                "description": "One per category."
+                "description": "One per category (null is a gap)."
               },
               "axis": {
                 "type": "string",
@@ -13271,7 +14306,7 @@
                   "left",
                   "right"
                 ],
-                "description": "A line only: the axis it reads on (default right)."
+                "description": "Defaults to left, except lines default to right when there are bars on the left."
               },
               "tone": {
                 "type": "string",
@@ -13291,7 +14326,7 @@
             "additionalProperties": false
           },
           "minItems": 1,
-          "maxItems": 6
+          "maxItems": 9
         },
         "y": {
           "type": "object",
@@ -13325,7 +14360,7 @@
           },
           "required": [],
           "additionalProperties": false,
-          "description": "The left axis (the bars)."
+          "description": "The left axis."
         },
         "y2": {
           "type": "object",
@@ -13359,7 +14394,7 @@
           },
           "required": [],
           "additionalProperties": false,
-          "description": "The right axis (the lines)."
+          "description": "The right axis."
         },
         "values": {
           "type": "boolean",
@@ -13367,7 +14402,11 @@
         },
         "stack": {
           "type": "boolean",
-          "description": "true: stack the bar series in one column per category (values >= 0)."
+          "description": "true: stack the bars per category and axis (values >= 0)."
+        },
+        "stackAreas": {
+          "type": "boolean",
+          "description": "true: stack the filled areas per axis (values >= 0)."
         }
       },
       "required": [
@@ -13376,7 +14415,7 @@
         "series"
       ],
       "additionalProperties": false,
-      "description": "A combination chart: bars and lines over the same categories, the bars on the left axis and the lines on a right axis of their own, such as sales (bars) and profit margin in % (line). At most 3 bar and 3 line series."
+      "description": "A combination chart: bars, lines and filled areas over the same categories, with up to 3 series of each type. A series can use either value axis."
     },
     "part.histogram": {
       "type": "object",
@@ -13804,7 +14843,13 @@
                 "enum": [
                   "accent",
                   "danger",
-                  "muted"
+                  "muted",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
                 ]
               }
             },
@@ -14216,6 +15261,12 @@
                   "danger",
                   "solid",
                   "solid-danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6",
                   "text"
                 ],
                 "description": "box: plain, accent, new, changed, removed, muted, danger, solid or solid-danger. group: the same without solid and solid-danger (default muted). caption: text, accent, muted (default) or danger."
@@ -14227,6 +15278,26 @@
                 "description": "box: a short tag on the corner.",
                 "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
                 "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "icon": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "robot",
+                  "monitor",
+                  "browser",
+                  "mail",
+                  "calendar",
+                  "folder",
+                  "file",
+                  "clock",
+                  "note",
+                  "pin",
+                  "key",
+                  "gate",
+                  "dial"
+                ],
+                "description": "A small line icon box: beside the title, drawn in the colour of what holds it: person, robot, monitor, browser, mail, calendar, folder, file, clock, note, pin, key, gate, dial."
               },
               "dashed": {
                 "type": "boolean",
@@ -14301,6 +15372,12 @@
                         "danger",
                         "solid",
                         "solid-danger",
+                        "c1",
+                        "c2",
+                        "c3",
+                        "c4",
+                        "c5",
+                        "c6",
                         "text"
                       ]
                     },
@@ -14310,6 +15387,25 @@
                       "maxLength": 20,
                       "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
                       "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                    },
+                    "icon": {
+                      "type": "string",
+                      "enum": [
+                        "person",
+                        "robot",
+                        "monitor",
+                        "browser",
+                        "mail",
+                        "calendar",
+                        "folder",
+                        "file",
+                        "clock",
+                        "note",
+                        "pin",
+                        "key",
+                        "gate",
+                        "dial"
+                      ]
                     },
                     "dashed": {
                       "type": "boolean"
@@ -14381,6 +15477,12 @@
                               "danger",
                               "solid",
                               "solid-danger",
+                              "c1",
+                              "c2",
+                              "c3",
+                              "c4",
+                              "c5",
+                              "c6",
                               "text"
                             ]
                           },
@@ -14390,6 +15492,25 @@
                             "maxLength": 20,
                             "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
                             "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          },
+                          "icon": {
+                            "type": "string",
+                            "enum": [
+                              "person",
+                              "robot",
+                              "monitor",
+                              "browser",
+                              "mail",
+                              "calendar",
+                              "folder",
+                              "file",
+                              "clock",
+                              "note",
+                              "pin",
+                              "key",
+                              "gate",
+                              "dial"
+                            ]
                           },
                           "text": {
                             "type": "string",
@@ -14636,7 +15757,7 @@
         "nodes"
       ],
       "additionalProperties": false,
-      "description": "A free layout: boxes and framed groups placed by named areas, joined by arrows. Use it when the figure is a few blocks and the arrows between them, and no typed part names that shape (a memo that feeds several conversations, a trace across stages, layers with what slips through). Prefer a typed part when one fits: a comparison is compare or versus, a process is flowchart or steps. Each node is a box (default), a group (a named frame round up to 8 children, stacked, or placed by the group's own areas) or a caption; a group in a group holds no further group. `areas` places the top-level nodes by their ids, one string per row like CSS grid-template-areas (left out: all in one row, in the order written; about 8 short boxes fit in one row of a document figure, so write areas for more); `cols` gives the column ratios. A node inside a group needs an id only when a link names it, or when its group has areas. A link joins two boxes or groups of this board; its sides follow from where the nodes sit, so write fromSide / toSide only for nodes that sit diagonally or one inside the other. `via` stops an end on a group frame. Use loop-under below a row or loop-side beside a column of siblings, with matching edges and no via. Use a loop route for matching sides unless one end contains the other. At most 24 nodes (nested ones included) and 40 links."
+      "description": "A free layout: boxes and framed groups placed by named areas, joined by arrows. Use it when the figure is a few blocks and the arrows between them, and no typed part names that shape (a memo that feeds several conversations, a trace across stages, layers with what slips through). Use it rather than bend a typed part to a shape it is not for (versus is for two sides compared, not for a before, a lever and an after); when a typed part names the shape (a comparison table is compare, a process is flowchart or steps, a 2x2 is quadrant), use that part. The examples show pillars on a foundation, a lever between two states and layers of a system. Each node is a box (default), a group (a named frame round up to 8 children, stacked, or placed by the group's own areas) or a caption; a group in a group holds no further group. `areas` places the top-level nodes by their ids, one string per row like CSS grid-template-areas (left out: all in one row, in the order written; about 8 short boxes fit in one row of a document figure, so write areas for more); `cols` gives the column ratios. A node inside a group needs an id only when a link names it, or when its group has areas. A link joins two boxes or groups of this board; its sides follow from where the nodes sit, so write fromSide / toSide only for nodes that sit diagonally or one inside the other. `via` stops an end on a group frame. Use loop-under below a row or loop-side beside a column of siblings, with matching edges and no via. At most 24 nodes (nested ones included) and 40 links."
     }
   }
 }

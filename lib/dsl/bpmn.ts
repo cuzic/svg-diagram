@@ -4,7 +4,7 @@ import {must} from '../must.ts';
 import type {AnchorsOf, Declares, HandleOf} from '../strict.ts';
 import type {BpmnOpts, BpmnLane, BpmnNode, BpmnFlow} from '../types/diagrams.ts';
 import type {SwimlaneAutoBand} from '../types/sequence-table-swimlane.ts';
-import {assertBoxTone, revealOf, scopeOpt, TREE_TONES, withAnchors, withHandle} from './shared.ts';
+import {assertFrameTone, revealOf, scopeOpt, TREE_TONES, withAnchors, withHandle} from './shared.ts';
 
 type BpmnIds<N extends readonly BpmnNode[]> = Extract<N[number]['id'], string>;
 /**
@@ -19,7 +19,7 @@ export function bpmn<const N extends readonly BpmnNode[], const Id extends strin
 export function bpmn(lanes: readonly BpmnLane[], nodes: readonly BpmnNode[], flows: readonly BpmnFlow[], opts: BpmnOpts = {}): SwimlaneAutoBand {
   if (!Array.isArray(lanes) || lanes.length === 0) throw new Error('bpmn(lanes, nodes, flows) needs at least one lane');
   if (!Array.isArray(nodes) || nodes.length === 0) throw new Error('bpmn(lanes, nodes, flows) needs at least one node');
-  for (const l of lanes) if (l.tone !== undefined) assertBoxTone(l.tone, `bpmn() lane "${l.id}"`);
+  for (const l of lanes) if (l.tone !== undefined) assertFrameTone(l.tone, `bpmn() lane "${l.id}"`, true);
   for (const n of nodes) if (n.tone !== undefined && !TREE_TONES.includes(n.tone)) throw new Error(`bpmn(): node "${n.id}" has tone ${String(n.tone)} (use ${TREE_TONES.join(', ')})`);
   // an icon is resolved here (the shell) and carried on the node, so layout and emit stay free of I/O
   const placedNodes = nodes.map(n => n.icon === undefined ? n : {...n, iconGlyph: resolveIcon(n.icon, `bpmn() task "${n.id}" icon`)});

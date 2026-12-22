@@ -3,12 +3,13 @@
 // same font files the layout is measured with, so no browser is started. lib/lint-browser.ts is the same five checks in Chromium, kept as
 // `lint --engine browser` and as the reference this is tested against (test/svg-lint.test.ts).
 import {apply, closest, colourGroups, computeStyles, elements, IDENTITY, multiply, parseColor, parseTransform, parseXml, textOf, type El, type Matrix, type RGBA, type Style} from './svg-dom.ts';
-import {boxOf, isShape, outlineOf, sampleAlong, textBoxOf, transformBox, unionBox, type Box, type Outline, type TextBoxFn} from './svg-geom.ts';
+import {boxOf, isShape, outlineOf, placeRuns, sampleAlong, textBoxOf, transformBox, unionBox, type Box, type Outline, type TextBoxFn} from './svg-geom.ts';
 
 import {must} from './must.ts';
 export interface RenderChecks {
   contrast: {txt: string; delta: number; fg: string; bg: string}[];
-  overflow: {dx: number; dy: number} | null;
+  /** dx / dy: how far the drawing reaches past the right / bottom edge (negative when inside); left / top: past the left / top edge, only when it does. */
+  overflow: {dx: number; dy: number; left?: number; top?: number} | null;
   textOverlap: {a: string; b: string; ratio: number}[];
   containerOverflow: {txt: string; over: number}[];
   covered: {txt: string; by: string; how: 'covers' | 'crosses'}[];
@@ -24,6 +25,36 @@ const over = (fg: RGBA, bg: RGBA): RGBA => ({r: fg.r * fg.a + bg.r * (1 - fg.a),
 /** A colour the way a browser prints a computed one. */
 const css = (c: RGBA) => c.a === 1 ? `rgb(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)})` : `rgba(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)}, ${+c.a.toFixed(3)})`;
 const fixed = (n: number, d: number) => Number(n.toFixed(d));
+// A line of text is judged in a box by where its letters reach (INK_TOP above the baseline, INK_BOTTOM below it: a descender of g y p), not by
+// its line box: the line box adds the font's ascent and descent (about 1.45em in Noto Sans JP), most of it empty above the letters, so a chip
+// whose letters sit 4px inside its edges read as spilling out. More than one line keeps the whole box. (lib/lint-browser.ts does the same.)
+const INK_TOP = 0.88, INK_BOTTOM = 0.25;
+const inkBox = (bb: Box, em: number, base: number | null): Box => base === null ? bb : {x: bb.x, y: base - INK_TOP * em, w: bb.w, h: (INK_TOP + INK_BOTTOM) * em};
+
+const NOWHERE: Box = {x: 0, y: 0, w: -1, h: -1}; // a clip that shows nothing
+const intersect = (b: Box, c: Box | null): Box | null => {
+  if (!c) return b;
+  const x = Math.max(b.x, c.x), y = Math.max(b.y, c.y), w = Math.min(b.x + b.w, c.x + c.w) - x, h = Math.min(b.y + b.h, c.y + c.h) - y;
+  return w < 0 || h < 0 ? null : {x, y, w, h};
+};
+/** A nested <svg>'s viewport (in its parent's space) and the map from its viewBox into it (preserveAspectRatio as written, default xMidYMid meet).
+ *  shortcut: a nested <svg> without a numeric width and height (a percentage, or left out) is only moved to its x / y (box.w -1: not clipped,
+ *  its viewBox not applied; a browser clips it at 100% of its parent's viewport); size it from the parent's viewport when one is drawn.
+ *  shortcut: a <g clip-path> is not cut to its clip (only an <image>'s one-rect crop is); no emitter here draws past such a clip. */
+function nestedViewport(el: El): {box: Box; m: Matrix} {
+  const n = (k: string) => parseFloat(el.attrs[k] ?? ''), x = n('x') || 0, y = n('y') || 0, w = n('width'), h = n('height');
+  if (!(w > 0 && h > 0) || /%/.test(`${el.attrs['width']}${el.attrs['height']}`)) return {box: {x, y, w: -1, h: -1}, m: [1, 0, 0, 1, x, y]};
+  const v = (el.attrs['viewBox'] ?? '').trim().split(/[\s,]+/).map(Number);
+  if (v.length !== 4 || !v.every(Number.isFinite) || !(must(v[2]) > 0 && must(v[3]) > 0)) return {box: {x, y, w, h}, m: [1, 0, 0, 1, x, y]};
+  const [vx, vy, vw, vh] = v as [number, number, number, number], par = el.attrs['preserveAspectRatio'] ?? '';
+  let sx = w / vw, sy = h / vh, tx = 0, ty = 0;
+  if (!/^\s*none\b/.test(par)) {
+    const s = /\bslice\b/.test(par) ? Math.max(sx, sy) : Math.min(sx, sy), a = /x(Min|Mid|Max)Y(Min|Mid|Max)/.exec(par);
+    const f = (k: string | undefined) => k === 'Min' ? 0 : k === 'Max' ? 1 : 0.5;
+    tx = (w - vw * s) * f(a?.[1]); ty = (h - vh * s) * f(a?.[2]); sx = sy = s;
+  }
+  return {box: {x, y, w, h}, m: [sx, 0, 0, sy, x + tx - vx * sx, y + ty - vy * sy]};
+}
 
 /** null when there is no <svg>; throws (with the reason) for XML it cannot read, and when a font file for the text boxes cannot be found. */
 export function lintGeometry(src: string, measure: TextBoxFn): RenderChecks | null {
@@ -43,23 +74,44 @@ export function lintGeometry(src: string, measure: TextBoxFn): RenderChecks | nu
   }
   const vp = {w: W, h: H};
 
+  // an <image> cropped by a clip-path to one rect (image({crop})) is drawn only inside that rect
+  const byId = new Map<string, El>();
+  const index = (el: El) => { const id = el.attrs['id']; if (id) byId.set(id, el); for (const c of el.children) if (typeof c !== 'string') index(c); };
+  index(root);
+  const clipped = (el: El, box: Box): Box => {
+    const id = /^url\(#([^)]+)\)$/.exec(el.attrs['clip-path'] ?? '')?.[1], clip = id ? byId.get(id) : undefined;
+    const kids = clip?.children.filter((c): c is El => typeof c !== 'string') ?? [];
+    const r = kids.length === 1 && kids[0]?.tag === 'rect' ? kids[0] : undefined;
+    if (!r) return box;
+    const n = (k: string) => parseFloat(r.attrs[k] ?? '0') || 0, x = Math.max(box.x, n('x')), y = Math.max(box.y, n('y'));
+    return {x, y, w: Math.max(0, Math.min(box.x + box.w, n('x') + n('width')) - x), h: Math.max(0, Math.min(box.y + box.h, n('y') + n('height')) - y)};
+  };
   const items: Item[] = [];
-  const walk = (el: El, ctm: Matrix, drawn: boolean) => {
+  const walk = (el: El, ctm: Matrix, drawn: boolean, clip: Box | null) => {
     const hidden = !drawn || NOT_DRAWN.has(el.tag) || el.attrs['display'] === 'none' || /display\s*:\s*none/.test(el.attrs['style'] ?? '');
-    const m = el === root ? ctm : multiply(ctm, parseTransform(el.attrs['transform']));
+    let m = el === root ? ctm : multiply(ctm, parseTransform(el.attrs['transform']));
+    // a nested <svg> (a chat avatar's face): its children are in its own viewBox, placed at its x / y, and cut to its viewport unless overflow is visible
+    const port = el === root || el.tag !== 'svg' ? null : nestedViewport(el);
+    if (port) {
+      // the style property wins over the attribute. shortcut: a stylesheet rule for overflow is not read; read it if an emitter writes one
+      const overflow = [...(el.attrs['style'] ?? '').matchAll(/(?:^|;)\s*overflow\s*:\s*(\w+)/g)].at(-1)?.[1] ?? el.attrs['overflow'] ?? '';
+      if (port.box.w >= 0 && !/^(visible|auto)$/.test(overflow)) clip = intersect(transformBox(port.box, m), clip) ?? NOWHERE;
+      m = multiply(m, port.m);
+    }
     if (!hidden && SIZED.has(el.tag)) {
       const style = must(styles.get(el));
       const toScreen = multiply(view, m);
       let outline: Outline | null = null, local: Box | null;
       if (el.tag === 'text') local = textBoxOf(el, styles, measure);
-      else if (el.tag === 'image') { const n = (k: string) => parseFloat(el.attrs[k] ?? '0') || 0; local = n('width') && n('height') ? {x: n('x'), y: n('y'), w: n('width'), h: n('height')} : null; }
+      else if (el.tag === 'image') { const n = (k: string) => parseFloat(el.attrs[k] ?? '0') || 0; local = n('width') && n('height') ? clipped(el, {x: n('x'), y: n('y'), w: n('width'), h: n('height')}) : null; }
       else { outline = isShape(el) ? outlineOf(el, vp) : null; local = outline?.box ?? null; }
       // a transformed element's box is the box of its own box's corners (as a browser reports it), not of its outline's points
-      items.push({el, tag: el.tag, style, outline, user: local && transformBox(local, m), screen: local && transformBox(local, toScreen), toScreen});
+      const user = local && intersect(transformBox(local, m), clip);
+      items.push({el, tag: el.tag, style, outline, user, screen: user && transformBox(user, view), toScreen});
     }
-    for (const c of el.children) if (typeof c !== 'string') walk(c, m, !hidden);
+    for (const c of el.children) if (typeof c !== 'string') walk(c, m, !hidden, clip);
   };
-  walk(root, IDENTITY, true);
+  walk(root, IDENTITY, true, null);
 
   const result: RenderChecks = {contrast: [], overflow: null, textOverlap: [], containerOverflow: [], covered: []};
   // a copy of a text drawn for decoration (the shadow / outer outlines of a wordart) is marked data-decor: it is not a label, so it is not
@@ -108,13 +160,23 @@ export function lintGeometry(src: string, measure: TextBoxFn): RenderChecks | nu
     }
   }
 
-  // 2. content past the canvas (the box of everything drawn, without strokes)
-  const all = unionBox(items.map(i => i.user));
-  if (all && (all.y + all.h > H + 2 || all.x + all.w > W + 2)) result.overflow = {dx: fixed(all.x + all.w - W, 0), dy: fixed(all.y + all.h - H, 0)};
+  // 2. content past the canvas on any side (the box of everything drawn, without strokes), from the viewBox's origin
+  const all = unionBox(items.map(i => i.user)), ox = vb?.x ?? 0, oy = vb?.y ?? 0;
+  if (all) {
+    const left = all.x < ox - 2, top = all.y < oy - 2;
+    if (left || top || all.y + all.h > oy + H + 2 || all.x + all.w > ox + W + 2) {
+      result.overflow = {dx: fixed(all.x + all.w - ox - W, 0), dy: fixed(all.y + all.h - oy - H, 0), ...(left ? {left: fixed(ox - all.x, 0)} : {}), ...(top ? {top: fixed(oy - all.y, 0)} : {})};
+    }
+  }
 
+  // the baseline (on the screen) of a text of one line, and its largest font size there (a larger tspan reaches higher); null for more lines, or a turned text
+  const lineOf = (el: El, m: Matrix, size: number): {em: number; base: number | null} => {
+    const runs = placeRuns(el, styles, measure), y = runs[0]?.y;
+    return {em: Math.max(size, ...runs.map(r => r.style.fontSize)) * m[3], base: y !== undefined && runs.every(r => r.y === y) && !m[1] && !m[2] ? m[3] * y + m[5] : null};
+  };
   // 3. text over text
   const labelled = items.flatMap(i => i.tag === 'text' && i.screen && i.screen.w && i.screen.h && textOf(i.el).trim() && !decorative(i.el)
-    ? [{txt: textOf(i.el).trim().slice(0, 30), bb: i.screen}] : []);
+    ? [{txt: textOf(i.el).trim().slice(0, 30), bb: i.screen, ...lineOf(i.el, i.toScreen, i.style.fontSize)}] : []);
   for (let i = 0; i < labelled.length; i++) for (let j = i + 1; j < labelled.length; j++) {
     const a = must(labelled[i]).bb, b = must(labelled[j]).bb;
     const ix = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), iy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
@@ -135,7 +197,7 @@ export function lintGeometry(src: string, measure: TextBoxFn): RenderChecks | nu
   for (const i of items) if (i.tag === 'rect' && i.screen && i.screen.w && i.screen.h && !(i.style.fill === 'none' && i.style.stroke === 'none')) containers.push(i.screen);
   const PAD = 4;
   for (const t of labelled) {
-    const bb = t.bb, cx = bb.x + bb.w / 2, cy = bb.y + bb.h / 2;
+    const bb = inkBox(t.bb, t.em, t.base), cx = bb.x + bb.w / 2, cy = bb.y + bb.h / 2;
     let best: Box | null = null;
     for (const r of containers) {
       if (cx < r.x || cx > r.x + r.w || cy < r.y || cy > r.y + r.h) continue;

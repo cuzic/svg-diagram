@@ -6,21 +6,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {installResolveHook} from './lib/resolve-hook.ts';
-import {loadConfig} from './lib/config.ts';
-import {chooseColumns, columnWidths, figureRooms, maxScale, type FigureFit} from './lib/deck-layout.ts';
-import {closeMeasurer, configureMeasure, measureAll, splitAtoms, textWidth} from './lib/measure.ts';
-import {autoColumns, columnFigurePath, figurePath, figureProblemErrors, fitOf, sharedColumns} from './lib/deck-spec-core.ts';
-import {figureKey} from './lib/deck-file.ts';
-import {loadDeckSelective} from './lib/deck-load-selective.ts';
-import {drawColumnFigure, growColumnFigure, renderDeckFigure} from './lib/deck-render-figure.ts';
-import {figureMinPt} from './lib/pptx/deck-figure.ts';
-import {figurePartTypes, deckEntries, deckTexts, planDeckSlide, slideIssues, type DeckFigure, type TextWidth} from './lib/pptx/deck.ts';
-import {planSlide, fontsOf} from './lib/pptx/slide.ts';
+import {closeMeasurer} from './lib/measure.ts';
+import {deckEntries} from './lib/pptx/deck.ts';
+import {planSlide} from './lib/pptx/slide.ts';
 import {fontFilesOf, rasterize} from './lib/pptx/emit.ts';
 import {zipStore} from './lib/pptx/zip-node.ts';
-import type {MeasureRequest} from './lib/types/core.ts';
-import type {RenderResult} from './lib/types/verdicts.ts';
-
+import {planDeckFile} from './lib/deck-plan-node.ts';
 installResolveHook();
 const USAGE = 'Usage: svg-diagram pptx-deck <deck.json> [--out FILE] [--png-scale N] [--font NAME]';
 const args = process.argv.slice(2), values = ['--out', '--png-scale', '--font'];
@@ -40,74 +31,10 @@ const deckFile = path.resolve(files[0] as string), dir = path.dirname(deckFile);
 const fail = (lines: string[]): never => { for (const l of lines) console.error(`✗ ${l}`); process.exit(1); };
 
 try {
-  const got = await loadDeckSelective(deckFile);
+  const got = await planDeckFile(deckFile, {...(font ? {font} : {}), plan: planSlide, warn: line => console.error(`⚠ ${line}`)});
   if (!got.ok) fail(got.errors);
-  const {deck, sources} = (got as Extract<typeof got, {ok: true}>).loaded;
-  const cfg = loadConfig(dir);
-  configureMeasure(cfg);
-  const fonts = fontsOf(font), rasterFonts = fontFilesOf(cfg.fonts);
-  const errors: string[] = [];
-  // the slide's own text is measured as the figures are: in one batch, by atoms (lib/atoms.ts); first, as it decides each figure's room
-  const requests = new Map<string, MeasureRequest>();
-  const key = (atom: string, size: number, weight: number) => `${size}|${weight}|${atom}`;
-  for (const s of deck.slides) for (const t of deckTexts(s)) for (const atom of splitAtoms(t.text)) requests.set(key(atom, t.size, t.bold ? 700 : 400), {text: atom, size: t.size, weight: t.bold ? 700 : 400});
-  const measured = await measureAll(requests);
-  const widthOf = (atom: string, size: number, weight: number): number => measured.get(key(atom, size, weight))?.w ?? atom.length * size;
-  const width: TextWidth = (text, size, bold) => textWidth(widthOf, text, size, bold ? 700 : 400);
-  /** A figure drawn and planned as PowerPoint shapes: slide i's own, or its column j's (ADR 0058), fitted to its room (ADR 0059, 0060). */
-  const drawFigure = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number): Promise<DeckFigure | undefined> => {
-    const source = sources.get(figureKey(i, j));
-    if (spec === undefined && !source) return undefined;
-    const r = await renderDeckFigure(i, spec, source, cfg, {column: j, ...(fit === 'fill' && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {})});
-    if (!r.ok) { errors.push(...r.errors); return undefined; }
-    const place = j === undefined ? figurePath(i, '') : columnFigurePath(i, j, '');
-    if (r.result.verdict.problems.length) { errors.push(...figureProblemErrors(j === undefined ? figurePath(i, null) : columnFigurePath(i, j, null), r.result.verdict.problems)); return undefined; }
-    for (const warning of [...(r.fallback ? [r.fallback] : []), ...r.result.verdict.warnings]) console.error(`⚠ ${place}: ${warning}`);
-    return {plan: planSlide(r.result.laidOut, fonts), w: Math.max(96, r.result.laidOut.width), h: Math.max(96, r.result.laidOut.canvasHeight)};
-  };
-  const figures: (DeckFigure | undefined)[] = [], columnFigures: (DeckFigure | undefined)[][] = [], shares: (number[] | undefined)[] = [];
-  const asDeckFigure = (r: RenderResult): DeckFigure => ({plan: planSlide(r.laidOut, fonts), w: Math.max(96, r.laidOut.width), h: Math.max(96, r.laidOut.canvasHeight)});
-  for (const [i, s] of deck.slides.entries()) {
-    const fit = fitOf(deck, s);
-    if (s.columns && autoColumns(deck, s)) {
-      // the columns' shares chosen from what they hold (ADR 0061)
-      const columns = s.columns, failures: string[][] = [];
-      const chosen = await chooseColumns({...s, columns}, width, maxScale(fit), async (j, w) => {
-        const c = columns[j];
-        const d = await drawColumnFigure(i, j, c?.figure, sources.get(figureKey(i, j)), cfg, w, figureMinPt);
-        if (!d.ok && w === null && d.errors) failures[j] = d.errors;
-        return d;
-      });
-      if (!chosen.ok) { errors.push(...failures.flat(), ...(failures.length ? [] : [`slides[${i}].columns: ${chosen.why}`])); figures.push(undefined); columnFigures.push([]); shares.push(undefined); continue; }
-      const bad = chosen.figures.flatMap((f, j) => f ? figureProblemErrors(columnFigurePath(i, j, null), f.value.verdict.problems) : []);
-      if (bad.length) { errors.push(...bad); figures.push(undefined); columnFigures.push([]); shares.push(undefined); continue; }
-      figures.push(undefined);
-      // ADR 0085 D2: each column's figure drawn again with larger labels where its room (now the shares are chosen) makes that worthwhile
-      const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
-      const results = await Promise.all(chosen.figures.map((f, j) => f ? growColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, room.columns[j] ?? null, maxScale(fit)) : undefined));
-      results.forEach((r, j) => { if (r) for (const warning of r.verdict.warnings) console.error(`⚠ ${columnFigurePath(i, j, '')}: ${warning}`); });
-      columnFigures.push(results.map(r => r ? asDeckFigure(r) : undefined));
-      shares.push(chosen.shares);
-      continue;
-    }
-    const cols0 = s.columns ? sharedColumns(s.columns) : undefined, rooms = figureRooms({...s, columns: cols0}, width);
-    figures.push(await drawFigure(i, s.figure, fit, rooms.figure));
-    const cols: (DeckFigure | undefined)[] = [];
-    const px = columnWidths(cols0 ?? []);
-    for (const [j, c] of (s.columns ?? []).entries()) cols.push(c.text === undefined ? await drawFigure(i, c.figure, fit, rooms.columns[j] ?? null, j, px[j]) : undefined);
-    columnFigures.push(cols);
-    shares.push(undefined);
-  }
-  if (errors.length) fail(errors);
-  const planned = deck.slides.map(({figure: _f, columns, ...s}, i) => {
-    const f = figures[i];
-    const cols = columns && sharedColumns(columns, shares[i]).map((c, j) => ({caption: c.caption, text: c.text, width: c.width, figure: columnFigures[i]?.[j]}));
-    return planDeckSlide({...s, fit: fitOf(deck, deck.slides[i] ?? {}), ...(f ? {figure: f} : {}), ...(cols ? {columns: cols} : {})}, fonts, width);
-  });
-  const reports = planned.map((p, i) => slideIssues(p, i, figures[i] !== undefined, (deck.slides[i]?.columns ?? []).map(c => c.text === undefined ? 'figure' : 'text'), {figure: figurePartTypes(deck.slides[i]?.figure), columns: (deck.slides[i]?.columns ?? []).map(c => figurePartTypes(c.figure))}));
-  const noRoom = reports.flatMap(r => r.errors.map(e => `${e.path}: ${e.message}`));
-  if (noRoom.length) fail(noRoom);
-  for (const r of reports) for (const w of r.warnings) console.error(`⚠ ${w.path}: ${w.message}`);
+  const {planned, deck, cfg} = got as Extract<typeof got, {ok: true}>;
+  const rasterFonts = fontFilesOf(cfg.fonts);
   const pngs = planned.map(p => p.pictures.map(pic => rasterize(pic.pngSvg, rasterFonts, pngScale)));
   const out = value('--out') ?? path.join(dir, path.basename(deckFile, '.json') + '.pptx');
   fs.mkdirSync(path.dirname(path.resolve(out)), {recursive: true});

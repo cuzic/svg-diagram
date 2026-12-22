@@ -28,7 +28,7 @@ type HtmlOptions = {reveal?: number; id?: string; fontBox: FontBox; /** The defi
 
 /** A self-contained HTML fragment (a <div> and a <style>) for the diagram. `id` scopes the CSS (default: a hash of the content, so the same figure always gets the same id and two figures do not share one). */
 export function emitHtml(d: LaidOutDiagram, opts: HtmlOptions): string {
-  return emitHtmlWith(d, toneEnvWithGroups(d.tones, d.bands), opts);
+  return emitHtmlWith(d, toneEnvWithGroups(d.tones, d.bands, d.palette), opts);
 }
 // the inner emitSvg calls share d.tones and d.bands, so they resolve the same colours again
 function emitHtmlWith(d: LaidOutDiagram, tones: ToneEnv, opts: HtmlOptions): string {

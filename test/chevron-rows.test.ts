@@ -141,7 +141,7 @@ test('loopBack with a chevron that may wrap throws; with one that cannot, it doe
 const rowCount = (f: LaidOutFlowShape) => new Set(f.anchors.map(x => x.y)).size;
 
 test("'auto': a narrow width wraps 7 steps with an 8-character sub onto 2 rows (4 + 3); a wide one stays on one row, byte-identical to no option", async () => {
-  const sub = '八文字の説明です。';
+  const sub = '八文字の説明です'; // (no 。 at its end: a closing mark no longer hangs past the arrow, ADR 0120 D2)
   assert.equal(rowCount(figure(steps(7, sub), {rows: 'auto'}, 500)), 2);
   assert.equal(figure(steps(7, sub), {rows: 'auto'}, 500).anchors.filter(a => a.y === 24).length, 4);
   assert.equal(rowCount(figure(steps(7, sub), {rows: 'auto'}, 892)), 1);
@@ -204,8 +204,8 @@ test("'auto' (real widths): stage 2 takes the first count whose subs wrap by one
   assert.deepEqual(await real(st.map(x => ({...x, label: `${x.label}\n`})), {width: 1300}), [4, 3]);
 });
 
-test("'auto' (real widths): stage 3 falls back to the fewest lines; equal lines take the smaller row count", async () => {
-  assert.deepEqual(await real(many(12, text(40)), {width: 1000}), [4, 4, 4]);
+test("'auto' (real widths): stage 3 falls back to the fewest lines", async () => {
+  assert.deepEqual(await real(many(12, text(40)), {width: 1000}), [3, 3, 3, 3], 'four rows: the 。 at a line end takes a character along (ADR 0120 D2), so three rows have more lines');
 });
 
 test("'auto': an explicit newline is not an extra line, and a trailing newline is not a negative one (6 or more steps)", async () => {
@@ -219,4 +219,9 @@ test("'auto': an explicit newline is not an extra line, and a trailing newline i
 
 test("'auto' with loopBack throws", () => {
   assert.throws(() => chevronBand(steps(4), {rows: 'auto', loopBack: {from: 3, to: 1}}), /loopBack/);
+});
+
+test('a long kanji label is wrapped per character, not taken for a word wider than the chevron (ADR 0120 D1, review round 1 M2)', async () => {
+  const st: FlowStep[] = [{id: 'a', label: '情報処理推進機構申請手続審査'}, {id: 'b', label: '確認'}];
+  for (const o of [{perRow: 2}, {rows: 1}] as ChevronOpts[]) assert.ok((await svgOf(chevron(st, o))).includes('<svg'));
 });

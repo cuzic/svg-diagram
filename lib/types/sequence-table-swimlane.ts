@@ -1,13 +1,17 @@
 // Types: sequence, table and swimlane.
 import type {IconGlyph} from '../icon-store.ts';
+import type {Approval, ApprovalChip, LaidOutApproval} from '../approval.ts';
 import type {IconName} from '../icons.ts';
 import type {Align, Arrow, Bend, Dimmed, LineStyle, Rect, RevealOpts, RcaInfo, ScopeOpts, TextTone, FocusOpts} from './core.ts';
 import type {BpmnFlow, BpmnNode} from './diagrams.ts';
 import type {BoxBand, BoxOpts, BoxTone, LaidOutBox} from './text-bands.ts';
+import type {Owner} from '../owners.ts';
 
 export interface SequenceActor {
   id: string; label: string; tone?: BoxTone;
-  /** An installed SVG icon (see `icon`) above the label in the header, 20px, in `iconTone` (default: the label's text colour). The label carries the meaning, so the icon is `aria-hidden`. */
+  /** The owner (an id of `owners`) this participant is: its header takes the owner's tone unless it has its own (ADR 0096 D4). */
+  by?: string;
+  /** An installed SVG icon (see `icon`) above the label in the header, 20px (on a canvas, scaled with the text), in `iconTone` (default: the label's text colour). The label carries the meaning, so the icon is `aria-hidden`. */
   icon?: IconName;
   iconTone?: TextTone;
   /** Internal: the installed path of `icon`, resolved by sequence(). */
@@ -17,7 +21,12 @@ export interface SequenceActor {
 export interface SeqMessage {
   from: string;
   to: string;
-  label: string;
+  /** The message (it may be left out when `approval` says it). */
+  label?: string;
+  /** An approval chip ("a person checks here", ADR 0096 D4) on the arrow, in place of its label; its number goes before the chip's text. Not with `label`. */
+  approval?: Approval;
+  /** Internal: the checked approval chip (sequence() fills it in). */
+  chip?: ApprovalChip;
   line?: LineStyle;
   arrow?: Arrow;
   tone?: TextTone;
@@ -51,9 +60,13 @@ export interface SequenceOpts extends RevealOpts {
   /** false: do not auto-number messages. */
   numbered?: boolean;
   id?: string;
+  /** Who the participants are (2 to 4, ADR 0096 D4): a participant names its owner with `by` and takes the owner's tone; legend: 'auto' lists them. */
+  owners?: readonly Owner[];
 }
 export interface SequenceBand {
   type: 'sequence';
+  /** The owners whose tones colour its participants (ADR 0096 D4): legend: 'auto' lists them. */
+  owners?: readonly Owner[];
   actors: SequenceActor[];
   steps: SequenceStep[];
   numbered?: boolean;
@@ -90,7 +103,16 @@ export interface TableCellSpec {
   /** Internal: the installed path of `icon`, resolved by table(). */
   iconGlyph?: IconGlyph;
 }
-export type TableCell = string | number | TableCellSpec;
+/** A status badge (ADR 0114): a short word in a small rounded box of a box tone, alone in its cell: `{badge: '承認済', tone: 'new'}`. */
+export interface TableBadgeCell {
+  badge: string;
+  /** A box tone (default plain); the badge is drawn as a box of it (fill, outline, text colour). */
+  tone?: BoxTone;
+  align?: Align;
+  /** Vertical alignment in a fixed-height row. The default is center. */
+  vAlign?: 'top' | 'center';
+}
+export type TableCell = string | number | TableCellSpec | TableBadgeCell;
 /** `h`: this row's fixed height (wins over `cellH`; text centred vertically; throws when a cell needs more). */
 export type TableRow = readonly TableCell[] | {cells: readonly TableCell[]; tone?: BoxTone; h?: number};
 export interface TableOpts extends RevealOpts {
@@ -134,7 +156,7 @@ export interface TableBand {
   rowCurve?: {row: number; values: readonly number[]; min: number; max: number};
 }
 /** cellOf(): a cell with column defaults applied. */
-export interface ResolvedCell {text: string; tone?: TextTone; bold: boolean; mono: boolean; align: Align; vAlign?: 'top' | 'center'; icon?: CellIcon}
+export interface ResolvedCell {text: string; tone?: TextTone; bold: boolean; mono: boolean; align: Align; vAlign?: 'top' | 'center'; icon?: CellIcon; /** A badge cell (ADR 0114): `text` is the badge's word, drawn in the badge, not as lines. */ badge?: {tone: BoxTone}}
 /** The icon of a table cell: what to draw and in which tone. */
 export interface CellIcon {name: string; glyph: IconGlyph; tone?: TextTone}
 export interface SwimlaneLane {
@@ -151,6 +173,8 @@ type SwimlaneMarkLabel = 'below' | 'above' | 'left' | 'right' | 'above-right' | 
 /** A step: any box() field, plus the lane it sits in. Columns are time; `row` stacks overlapping work of one lane. */
 export interface SwimlaneStep extends BoxOpts {
   lane: string;
+  /** The owner (an id of `owners`) who does this step: it takes the owner's tone unless it has its own (ADR 0096 D4). */
+  by?: string;
   row?: number;
   /** 'task' (default) draws the step as a box. A start / end event or a gateway (any other kind) is drawn as a circle / diamond in its cell, on explicit columns too (ADR 0089); it takes `id` / `lane` / `kind` / `title` / `col` / `row` / `tone` / `reveal` / `until` only. */
   kind?: SwimlaneStepKind;
@@ -167,6 +191,8 @@ export interface SwimlaneFlow {
   bendOffset?: number;
   labelAt?: number;
   tone?: TextTone;
+  /** An approval chip ("a person checks here", ADR 0096 D4) on the flow, in place of its label. Not with `label` or `chip`. */
+  approval?: Approval;
 }
 /** A heavy dashed line across the boundary after lane `after`, or between two lanes that must be next to each other (`between`: it throws when a lane was added or moved between them), optionally named in a chip on the label column (a service blueprint's line of interaction / visibility). */
 export type SwimlaneBoundary = {label?: string} & ({after: string; between?: undefined} | {between: readonly [string, string]; after?: undefined});
@@ -174,6 +200,8 @@ export type SwimlaneBoundary = {label?: string} & ({after: string; between?: und
 export interface SwimlanePhase {label: string; from: number; to: number}
 export interface SwimlaneOpts extends RevealOpts, ScopeOpts, FocusOpts {
   flows?: SwimlaneFlow[];
+  /** Who does the work (2 to 4, ADR 0096 D4): a step names its owner with `by` and takes the owner's tone; legend: 'auto' lists them. `focus` wins over an owner's tone. */
+  owners?: readonly Owner[];
   phases?: SwimlanePhase[];
   /** Lines across lane boundaries. With `laneOrder` only `between` can be used (the lanes move). */
   boundaries?: SwimlaneBoundary[];
@@ -203,6 +231,8 @@ export interface SwimlaneStepBand extends BoxBand {
 }
 export interface SwimlaneTimedBand {
   type: 'swimlane';
+  /** The owners whose tones colour its steps (ADR 0096 D4): legend: 'auto' lists them. */
+  owners?: readonly Owner[];
   arrange?: undefined;
   /** ADR 0089: the sides of an event / gateway ('id:side') that two or more arrows still share (set by swimlane(); the check warns). */
   sharedEnds?: string[];
@@ -232,6 +262,8 @@ export type SwimlaneAutoFlow = BpmnFlow;
 /** A swimlane figure whose columns follow the flow (`cols: 'auto'`): the auto engine lays it out and the placed figure keeps the `bpmn` laid-out shape. It holds `nodes`, not `steps`, so the walkers that follow nested bands skip its content like a bpmn figure's. */
 export interface SwimlaneAutoBand extends RevealOpts, ScopeOpts {
   type: 'swimlane';
+  /** The owners whose tones colour its steps (ADR 0096 D4): legend: 'auto' lists them. */
+  owners?: readonly Owner[];
   arrange: 'auto';
   lanes: SwimlaneLane[];
   nodes: SwimlaneAutoNode[];
@@ -282,7 +314,7 @@ export interface LaidOutSeqHead extends Rect {
   textDy: number;
   icon?: {name: string; glyph: IconGlyph; x: number; y: number; size: number; tone?: TextTone};
 }
-export interface LaidOutSeqMsg {kind: 'msg'; x1: number; x2: number; y: number; lines: string[]; labelTop: number; lx: number; line: LineStyle; arrow: Arrow; tone?: TextTone}
+export interface LaidOutSeqMsg {kind: 'msg'; x1: number; x2: number; y: number; lines: string[]; labelTop: number; lx: number; line: LineStyle; arrow: Arrow; tone?: TextTone; /** The approval chip over the arrow in place of the label (ADR 0096 D4); its label holds the number. */ approval?: LaidOutApproval}
 export interface LaidOutSeqSelf {kind: 'self'; cx: number; y: number; loopH: number; lines: string[]; lx: number; side: 'left' | 'right'; labelTop: number; line: LineStyle; tone?: TextTone}
 export interface LaidOutSeqNote extends Rect {kind: 'note'; lines: string[]; tone: BoxTone}
 export interface LaidOutSeqDivider {kind: 'divider'; y: number; x1: number; x2: number; cx: number; chipW: number; text: string}
@@ -296,8 +328,18 @@ export interface LaidOutSequence extends Rect {
   steps: LaidOutSeqStep[];
   lifeTop: number;
   lifeBottom: number;
+  /** The participant names' and the steps' text sizes (what it was laid out with), for the slide-fit and canvas checks. */
+  titleSize: number;
+  size: number;
 }
-export interface LaidOutTableCell {text: string; tone?: TextTone; bold: boolean; mono: boolean; align: Align; vAlign?: 'top' | 'center'; lines: string[]; x: number; w: number; top: number; icon?: CellIcon; /** With an icon and centred / right-aligned text: the first line's width (the icon goes just before it). */ lineW?: number}
+export interface LaidOutTableCell {text: string; tone?: TextTone; bold: boolean; mono: boolean; align: Align; vAlign?: 'top' | 'center'; lines: string[]; x: number; w: number; top: number; icon?: CellIcon; /** A badge cell (ADR 0114): its rounded box and the baseline of its word. */ badge?: TableBadgeBox; /** With an icon and centred / right-aligned text: the first line's width (the icon goes just before it). */ lineW?: number}
+/** Where a table cell's badge is drawn (ADR 0114). */
+export interface TableBadgeBox extends Rect {
+  tone: BoxTone; /** Its word, wrapped when the column is narrower than it; drawn at the cell's `top`, as a cell's text. */ lines: string[]; size: number;
+  /** The cell's `top` (its lines' first baseline is `top + size`, rounded as drawn), and the highest the box's top may go (1px below the
+   *  row's rule, its outline included): what `tableBadgeRect` places the drawn box from (ADR 0118 D4). */
+  top: number; minY: number;
+}
 export interface LaidOutTableRow {y: number; h: number; cells: LaidOutTableCell[]; header?: boolean; tone?: BoxTone}
 export interface LaidOutTable extends Rect, Dimmed {
   type: 'table';

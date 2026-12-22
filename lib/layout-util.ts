@@ -2,6 +2,7 @@
 // box padding, icon / step-badge sizes, the row() / grid() width distribution and the group title caption. No text metrics, no state.
 
 import {textWidth} from './atoms.ts';
+import {INK_MID} from './badge.ts';
 import {wrapAtoms, wrapText} from './wrap.ts';
 import type {GroupBand, RowBand, GridBand} from './types/containers.ts';
 import type {Roles, TextTone, WidthOf, Rect} from './types/core.ts';
@@ -14,13 +15,10 @@ export const BOX_PAD_X = 20;
 export const BOX_PAD_Y = 16;
 export const BOX_INNER_GAP = 8;      // vertical gap between title/body/note runs within one box
 
-// box({step}) badge geometry — a solid-fill numbered circle sitting on the
-// title's own baseline (cy = titleBaselineY - STEP_BADGE_BASELINE_OFFSET,
-// matching the offset every hand-authored "① foo" box in this deck already
-// used between its badge circle and its own number glyph's baseline).
+// box({step}) badge geometry — a solid-fill numbered circle whose number sits on the title's own baseline; the circle is centred on the
+// number's ink (cy = titleBaselineY - size * INK_MID: 6 for the 16px number, ADR 0118 D3).
 export const STEP_BADGE_R = 15;
 export const STEP_BADGE_GAP = 10;
-export const STEP_BADGE_BASELINE_OFFSET = 6;
 export const STEP_INDENT = 2 * STEP_BADGE_R + STEP_BADGE_GAP; // how far the title's first line is pushed right to clear the badge
 /** How much a canvas diagram scales the step badge with its text (the canvas sets `roles.tag`; a document figure: 1, so its output is unchanged). */
 export const stepBadgeScale = (roles: Roles): number => (roles.tag ?? STEP_TAG_BASE) / STEP_TAG_BASE;
@@ -29,13 +27,13 @@ const STEP_TAG_BASE = 14; // TAG_SIZE (tokens.ts): the tag text a canvas scales 
  *  further than its line: the box's gaps do not scale, so a badge scaled whole would reach into the body line under the title. */
 export function stepBadgeGeom(roles: Roles): {r: number; offset: number; indent: number; size: number} {
   const k = stepBadgeScale(roles);
-  if (k === 1) return {r: STEP_BADGE_R, offset: STEP_BADGE_BASELINE_OFFSET, indent: STEP_INDENT, size: 16};
+  if (k === 1) return {r: STEP_BADGE_R, offset: 16 * INK_MID, indent: STEP_INDENT, size: 16};
   // never below the document badge (a canvas with a small minText keeps it, so no text drops under the floor and nothing jumps at k = 1);
   // the number is the canvas's tag size (its text floor) when the circle holds it
   const round1 = (v: number) => Math.round(v * 10) / 10;
   const r = round1(Math.max(STEP_BADGE_R, Math.min(STEP_BADGE_R * k, 0.75 * roles.title)));
   const size = round1(Math.max(16, Math.min(roles.tag ?? 16, 1.3 * r)));
-  return {r, offset: round1(Math.max(STEP_BADGE_BASELINE_OFFSET, 0.35 * roles.title)), indent: round1(Math.max(STEP_INDENT, 2 * r + STEP_BADGE_GAP * k)), size};
+  return {r, offset: size * INK_MID, indent: round1(Math.max(STEP_INDENT, 2 * r + STEP_BADGE_GAP * k)), size};
 }
 /** The title indent that clears the badge, at the diagram's scale. */
 export const stepIndent = (roles: Roles): number => stepBadgeGeom(roles).indent;
@@ -50,9 +48,11 @@ export const ICON_H = ICON_SIZE; // the icon is at least this tall, so a one-lin
 export const TOP_ICON_SIZE = 48;
 export const TOP_ICON_GAP = 8;
 export const topIcon = (band: {icon?: string; iconAt?: string}): boolean => band.icon !== undefined && band.iconAt === 'top';
-/** What connect() joins to: the box — but for a node (icon above its text) the icon, so an arrow meets the picture, not its label. */
-export function anchorRect(c: Rect & {type?: string; icon?: string; iconAt?: string; iconSize?: number; padY?: number}, h: number = c.h): Rect {
-  if (c.type !== 'box' || !topIcon(c)) return {x: c.x, y: c.y, w: c.w, h};
+/** A frameless box with its icon on top (node()): connect() joins it at the icon. A framed one is joined at its frame, like any box. Only boxes take iconAt. */
+export const iconAnchored = (band: {icon?: string; iconAt?: string; frame?: false}): boolean => band.frame === false && topIcon(band);
+/** What connect() joins to: the box — but for a frameless node (icon above its text) the icon, so an arrow meets the picture, not its label. */
+export function anchorRect(c: Rect & {type?: string; icon?: string; iconAt?: string; iconSize?: number; padY?: number; frame?: false}, h: number = c.h): Rect {
+  if (!iconAnchored(c)) return {x: c.x, y: c.y, w: c.w, h};
   const size = c.iconSize ?? TOP_ICON_SIZE;
   return {x: c.x + c.w / 2 - size / 2 - 4, y: c.y + (c.padY ?? BOX_PAD_Y), w: size + 8, h: size};
 }
@@ -241,4 +241,6 @@ export function gridChildGeometry(band: GridBand, contentWidth: number) {
 /** decisionLadder() (ADR 0083 U4): the figure room of a 16:9 slide is about 0.47 to 0.5 of its width, so a figure whose diagram (the band and its 40px margins) is taller than that is drawn by its height:
  *  a wider figure does not give larger text. The ladder packs its row gaps toward a floor until it is not, and the `ladder-height-bound` finding names what is left. */
 export const LADDER_SLIDE_ASPECT = 0.47;
-export const tooTall = (bandH: number, bandW: number): boolean => bandH + 40 > LADDER_SLIDE_ASPECT * (bandW + 40);
+/** `margins`: the diagram's left + right (x, 2 * padX) and top + bottom (y, 2 * padY) margins around the band; 40 each for the default pad. */
+export const tooTall = (bandH: number, bandW: number, margins = {x: 40, y: 40}): boolean => bandH + margins.y > LADDER_SLIDE_ASPECT * (bandW + margins.x);
+

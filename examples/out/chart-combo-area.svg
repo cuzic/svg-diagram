@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="812" viewBox="0 0 940 812" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">地域別売上と注文件数</title>
+  <desc id="svg-desc">コンボチャート: 面 国内売上（2022 620億円、2023 660億円、2024 700億円、2025 740億円）、面 海外売上（2022 180億円、2023 260億円、2024 340億円、2025 430億円）、棒 注文件数（2022 3.1万件、2023 3.6万件、2024 4.2万件、2025 4.9万件）</desc>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/chart-combo-area.ts","sourceSha256":"35881f948b36860263e439560b2035afa99d2941e96ba0bdc10f0ba5ffca294a","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="940" height="812" fill="#ffffff"/>
+
+  <path d="M68.97200000000001,38 l5,-9 l4,3 l5,-7 v13 Z" fill="#1d5fa8" fill-opacity="0.3"/>
+  <path d="M68.97200000000001,38 l5,-9 l4,3 l5,-7" fill="none" stroke="#1d5fa8" stroke-width="2" stroke-linejoin="round"/>
+  <text x="89" y="36" font-size="14" fill="#22201b">国内売上</text>
+  <path d="M166.972,38 l5,-9 l4,3 l5,-7 v13 Z" fill="#22201b" fill-opacity="0.3"/>
+  <path d="M166.972,38 l5,-9 l4,3 l5,-7" fill="none" stroke="#22201b" stroke-width="2" stroke-linejoin="round"/>
+  <text x="187" y="36" font-size="14" fill="#22201b">海外売上</text>
+  <path d="M264.97,24 H278.97 V38 H264.97 Z" fill="#ffffff"/>
+  <path d="M264.97,24 H278.97 V38 H264.97 Z" fill="#6f6659" fill-opacity="0.4" stroke="#6f6659" stroke-width="1"/>
+  <text x="285" y="36" font-size="14" fill="#22201b">注文件数</text>
+  <path d="M63,364 L896.5,364" fill="none" stroke="#22201b" stroke-width="2" stroke-linejoin="round"/>
+  <text x="59" y="369" text-anchor="end" font-size="14" fill="#6f6659">0</text>
+  <path d="M63,317.5 L896.5,317.5" fill="none" stroke="#e0d6c5" stroke-width="2" stroke-linejoin="round"/>
+  <text x="59" y="323" text-anchor="end" font-size="14" fill="#6f6659">200</text>
+  <path d="M63,271 L896.5,271" fill="none" stroke="#e0d6c5" stroke-width="2" stroke-linejoin="round"/>
+  <text x="59" y="276" text-anchor="end" font-size="14" fill="#6f6659">400</text>
+  <path d="M63,224.5 L896.5,224.5" fill="none" stroke="#e0d6c5" stroke-width="2" stroke-linejoin="round"/>
+  <text x="59" y="230" text-anchor="end" font-size="14" fill="#6f6659">600</text>
+  <path d="M63,178 L896.5,178" fill="none" stroke="#e0d6c5" stroke-width="2" stroke-linejoin="round"/>
+  <text x="59" y="183" text-anchor="end" font-size="14" fill="#6f6659">800</text>
+  <path d="M63,131.5 L896.5,131.5" fill="none" stroke="#e0d6c5" stroke-width="2" stroke-linejoin="round"/>
+  <text x="59" y="137" text-anchor="end" font-size="14" fill="#6f6659">1,000</text>
+  <path d="M63,85 L896.5,85" fill="none" stroke="#e0d6c5" stroke-width="2" stroke-linejoin="round"/>
+  <text x="59" y="90" text-anchor="end" font-size="14" fill="#6f6659">1,200</text>
+  <path d="M890.5,364 L896.5,364" fill="none" stroke="#e0d6c5" stroke-width="2" stroke-linejoin="round"/>
+  <text x="900" y="369" font-size="14" fill="#6f6659">0</text>
+  <path d="M890.5,308.2 L896.5,308.2" fill="none" stroke="#e0d6c5" stroke-width="2" stroke-linejoin="round"/>
+  <text x="900" y="313" font-size="14" fill="#6f6659">2</text>
+  <path d="M890.5,252.4 L896.5,252.4" fill="none" stroke="#e0d6c5" stroke-width="2" stroke-linejoin="round"/>
+  <text x="900" y="257" font-size="14" fill="#6f6659">4</text>
+  <path d="M890.5,196.6 L896.5,196.6" fill="none" stroke="#e0d6c5" stroke-width="2" stroke-linejoin="round"/>
+  <text x="900" y="202" font-size="14" fill="#6f6659">6</text>
+  <path d="M890.5,140.8 L896.5,140.8" fill="none" stroke="#e0d6c5" stroke-width="2" stroke-linejoin="round"/>
+  <text x="900" y="146" font-size="14" fill="#6f6659">8</text>
+  <path d="M890.5,85 L896.5,85" fill="none" stroke="#e0d6c5" stroke-width="2" stroke-linejoin="round"/>
+  <text x="900" y="90" font-size="14" fill="#6f6659">10</text>
+  <text x="20" y="68" font-size="14" font-weight="700" fill="#22201b">億円</text>
+  <text x="920" y="68" text-anchor="end" font-size="14" font-weight="700" fill="#22201b">万件</text>
+  <path d="M171.7,219.9 L377,210.6 L582.4,201.3 L787.8,192 L787.8,364 L582.4,364 L377,364 L171.7,364 Z" fill="#1d5fa8" fill-opacity="0.3"/>
+  <path d="M171.7,219.9 L377,210.6 L582.4,201.3 L787.8,192" fill="none" stroke="#1d5fa8" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M171.7,178 L377,150.1 L582.4,122.2 L787.8,92 L787.8,192 L582.4,201.3 L377,210.6 L171.7,219.9 Z" fill="#22201b" fill-opacity="0.3"/>
+  <path d="M171.7,178 L377,150.1 L582.4,122.2 L787.8,92" fill="none" stroke="#22201b" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M143.7,277.5 H199.7 V364 H143.7 Z" fill="#ffffff"/>
+  <path d="M143.7,277.5 H199.7 V364 H143.7 Z" fill="#6f6659" fill-opacity="0.4" stroke="#6f6659" stroke-width="1"/>
+  <path d="M349,263.6 H405 V364 H349 Z" fill="#ffffff"/>
+  <path d="M349,263.6 H405 V364 H349 Z" fill="#6f6659" fill-opacity="0.4" stroke="#6f6659" stroke-width="1"/>
+  <path d="M554.4,246.8 H610.4 V364 H554.4 Z" fill="#ffffff"/>
+  <path d="M554.4,246.8 H610.4 V364 H554.4 Z" fill="#6f6659" fill-opacity="0.4" stroke="#6f6659" stroke-width="1"/>
+  <path d="M759.8,227.3 H815.8 V364 H759.8 Z" fill="#ffffff"/>
+  <path d="M759.8,227.3 H815.8 V364 H759.8 Z" fill="#6f6659" fill-opacity="0.4" stroke="#6f6659" stroke-width="1"/>
+  <text x="172" y="392" text-anchor="middle" font-size="14" fill="#22201b">2022</text>
+  <text x="377" y="392" text-anchor="middle" font-size="14" fill="#22201b">2023</text>
+  <text x="582" y="392" text-anchor="middle" font-size="14" fill="#22201b">2024</text>
+  <text x="788" y="392" text-anchor="middle" font-size="14" fill="#22201b">2025</text>
+
+  <path d="M176,450 L176,716 M383,450 L383,716 M590,450 L590,716 M797,450 L797,716 M72,716 L900,716 M72,672 L900,672 M72,627 L900,627 M72,583 L900,583 M72,539 L900,539 M72,494 L900,494 M72,450 L900,450" fill="none" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M72,716 L900,716 M72,716 L72,450" fill="none" stroke="#22201b" stroke-width="2"/>
+  <polygon points="900,716 890,721 890,711" fill="#22201b"/>
+  <polygon points="72,450 77,460 67,460" fill="#22201b"/>
+  <path d="M176,716 L176,722 M383,716 L383,722 M590,716 L590,722 M797,716 L797,722 M72,716 L66,716 M72,672 L66,672 M72,627 L66,627 M72,583 L66,583 M72,539 L66,539 M72,494 L66,494 M72,450 L66,450" fill="none" stroke="#22201b" stroke-width="2"/>
+  <path d="M176,579 L383,570 L590,561 L797,552" fill="none" stroke="#1d5fa8" stroke-width="2"/>
+  <path d="M176,539 L383,512 L590,485 L797,457" fill="none" stroke="#22201b" stroke-width="2" stroke-dasharray="6,4"/>
+  <path d="M170,579 a6,6 0 1 0 12,0 a6,6 0 1 0 -12,0 Z" fill="#1d5fa8"/>
+  <path d="M377,570 a6,6 0 1 0 12,0 a6,6 0 1 0 -12,0 Z" fill="#1d5fa8"/>
+  <path d="M584,561 a6,6 0 1 0 12,0 a6,6 0 1 0 -12,0 Z" fill="#1d5fa8"/>
+  <path d="M791,552 a6,6 0 1 0 12,0 a6,6 0 1 0 -12,0 Z" fill="#1d5fa8"/>
+  <path d="M170,533 H182 V545 H170 Z" fill="#22201b"/>
+  <path d="M377,506 H389 V518 H377 Z" fill="#22201b"/>
+  <path d="M584,479 H596 V491 H584 Z" fill="#22201b"/>
+  <path d="M791,451 H803 V463 H791 Z" fill="#22201b"/>
+  <text x="176" y="738" text-anchor="middle" font-size="14" fill="#6f6659">2022</text>
+  <text x="383" y="738" text-anchor="middle" font-size="14" fill="#6f6659">2023</text>
+  <text x="590" y="738" text-anchor="middle" font-size="14" fill="#6f6659">2024</text>
+  <text x="797" y="738" text-anchor="middle" font-size="14" fill="#6f6659">2025</text>
+  <text x="60" y="721" text-anchor="end" font-size="14" fill="#6f6659">0</text>
+  <text x="60" y="677" text-anchor="end" font-size="14" fill="#6f6659">200</text>
+  <text x="60" y="632" text-anchor="end" font-size="14" fill="#6f6659">400</text>
+  <text x="60" y="588" text-anchor="end" font-size="14" fill="#6f6659">600</text>
+  <text x="60" y="544" text-anchor="end" font-size="14" fill="#6f6659">800</text>
+  <text x="60" y="499" text-anchor="end" font-size="14" fill="#6f6659">1000</text>
+  <text x="60" y="455" text-anchor="end" font-size="14" fill="#6f6659">1200</text>
+  <text x="68" y="436" font-size="14" font-weight="700" fill="#6f6659">売上の累計（億円）</text>
+  <text x="809" y="557" font-size="14" font-weight="700" fill="#1d5fa8">国内</text>
+  <text x="809" y="462" font-size="14" font-weight="700" fill="#22201b">海外</text>
+
+  <text x="20" y="786" font-size="14" font-weight="400" fill="#6f6659">出典: 説明用の例</text>
+</svg>

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="604" viewBox="0 0 940 604" role="img" aria-labelledby="svg-title svg-desc">
   <title id="svg-title">新人看護師の共感マップ</title>
   <desc id="svg-desc">要素: 考えていること（Thinks）、言っていること（Says）、新人看護師（対象）、していること（Does）、感じていること（Feels）、ペイン（痛み・不安）、ゲイン（望み・期待）</desc>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/canvas-empathy.ts","sourceSha256":"3db03fb430bded23080367372e38be077bf2f3d998882df37268021f21c83e71"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/canvas-empathy.ts","sourceSha256":"3db03fb430bded23080367372e38be077bf2f3d998882df37268021f21c83e71","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
@@ -24,7 +24,7 @@
   <text x="344" y="211" font-size="15" font-weight="700" fill="#22201b">新人看護師（対象）</text>
   <text x="344" y="239" font-size="14" font-weight="400" fill="#22201b">入職 3 か月の看護師。夜勤が始まった</text>
   <rect x="560" y="168" width="44" height="24" rx="12" fill="#6f6659"/>
-  <text x="582" y="185" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">中心</text>
+  <text x="582" y="185.25" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">中心</text>
 
   <rect x="628" y="180" width="292" height="112" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="648" y="211" font-size="15" font-weight="700" fill="#22201b">していること（Does）</text>

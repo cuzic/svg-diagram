@@ -181,6 +181,8 @@ export interface LaidOutCurve extends Rect {
   axisX: number; axisRight: number; axisTop: number; axisBottom: number;
   points: LaidOutCurvePoint[];
   yTopLabel?: string; yBottomLabel?: string; xLabel?: string;
+  /** The axis labels' text size (the note role) and their gap from the axis (8px at 14px text). */
+  labelSize: number; labelGap: number;
 }
 /** Text the plane draws: a baseline position, an anchor and a tone. */
 export interface PlaneText {s: string; x: number; y: number; anchor: 'start' | 'middle' | 'end'; tone: PlaneTone; bold: boolean; reveal?: number; /** ADR 0054: the part it is grouped in (PlanePoint.part). */ part?: string}

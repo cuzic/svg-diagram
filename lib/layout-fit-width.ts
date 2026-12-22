@@ -6,12 +6,12 @@ import type {LaidOutBand, LaidOutDiagram} from './types/index.ts';
 export async function layoutFitted(d: DiagramData, layout: () => LaidOutDiagram | Promise<LaidOutDiagram>): Promise<LaidOutDiagram> {
   let laidOut = await layout();
   for (let i = 0; d.fitWidth && i < 3; i++) {
-    const next = fitWidthOf(laidOut.laidOut, d.pad);
+    const next = fitWidthOf(laidOut.laidOut, laidOut.padX);
     if (next === undefined || next >= d.width) break;
     const before = d.width;
     d.width = next;
     const again = await layout();
-    const need = fitWidthOf(again.laidOut, d.pad);
+    const need = fitWidthOf(again.laidOut, again.padX);
     if (need !== undefined && need > next) { d.width = before; break; }
     laidOut = again;
   }

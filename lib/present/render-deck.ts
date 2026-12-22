@@ -1,19 +1,21 @@
 // A deck's slides as outlined SVGs, for `serve` (ADR 0056 D2, D5): the figures drawn as `pptx-deck` draws them, the slide's text wrapped
 // with the same measuring, everything placed by lib/deck-layout.ts and outlined with the project's font files (lib/font-metrics.ts).
+import {deckFindings, figureAccept} from '../deck-rules.ts';
 import {createHash} from 'node:crypto';
-import {chooseColumns, columnWidths, deckTexts, figurePartTypes, figureRooms, maxScale, planDeckLayout, roomMessage, smallTextWarning, type FigureFit, type TextWidth} from '../deck-layout.ts';
-import {autoColumns, columnFigurePath, figurePath, figureProblemErrors, fitOf, sharedColumns} from '../deck-spec-core.ts';
+import {chooseColumns, columnWidths, SLIDE_H, SLIDE_W, deckTexts, figurePartTypes, figureRooms, maxScale, planDeckLayout, roomMessage, smallTextWarning, type FigureFit, type TextWidth} from '../deck-layout.ts';
+import {autoColumns, cellPaths, columnFigurePath, figurePath, figureProblemErrors, fitOf, sharedColumns, withAreaColumns} from '../deck-spec-core.ts';
 import {figureKey, hasSource, type LoadedDeck} from '../deck-file.ts';
-import {drawColumnFigure, growColumnFigure, renderDeckFigure} from '../deck-render-figure.ts';
+import {drawColumnFigure, fillWidthWarning, growColumnFigure, renderDeckFigure, seedVideos} from '../deck-render-figure.ts';
 import {figureMinPt} from '../pptx/deck-figure.ts';
 import {measureAll, splitAtoms, textWidth} from '../measure.ts';
 import {outlineFontFromFiles, textBox} from '../font-metrics.ts';
-import {minTextPt, placeShapes} from '../pptx/deck.ts';
+import {minTextPt, minTextRun, placeShapes} from '../pptx/deck.ts';
 import {fontsOf, planSlide} from '../pptx/slide.ts';
-import type {MeasureRequest} from '../types/core.ts';
+import type {Diagram, MeasureRequest} from '../types/core.ts';
 import type {LaidOutDiagram} from '../types/index.ts';
 import type {Config} from '../types/project.ts';
 import {slideSvg, slideText} from './slide-svg.ts';
+import {videoOnSlide, type SlideVideo} from '../deck-video.ts';
 import {checkSlideSvg} from './svg-allow.ts';
 
 export interface RenderedSlide {
@@ -22,6 +24,8 @@ export interface RenderedSlide {
   hash: string;
   /** What the slide says, for <img alt>. */
   text: string;
+  /** ADR 0124: the videos laid over the slide's pictures of them, where it has any. */
+  videos?: SlideVideo[];
   title: string;
   notes: string;
 }
@@ -55,9 +59,12 @@ const WORDART_HINT: Readonly<Record<string, string>> = {
   rotate: ' (a WordArt with `arc` is one: all WordArt presets work on slides, but not `arc`)',
 };
 
-export async function renderDeck(loaded: LoadedDeck, cfg: Config, opts: {fresh?: boolean; cache?: SlideCache; fontStamp?: string} = {}): Promise<RenderedDeck> {
-  const {deck, sources} = loaded;
+export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fresh?: boolean; cache?: SlideCache; fontStamp?: string} = {}): Promise<RenderedDeck> {
+  // ADR 0095 C6: the deck's accept over the project's, its figure rules handed to every figure (a .ts one has no spec to hold them)
+  const accept = {...project.accept, ...loaded.deck.accept}, cfg: Config = {...project, accept: figureAccept(accept)};
+  const {sources} = loaded, deck = withAreaColumns(loaded.deck), paths = cellPaths(loaded.deck); // ADR 0096 D1: cells drawn as placed columns
   const errors: string[] = [], warnings: string[] = [];
+  const read = seedVideos(new Map<string, Promise<Diagram>>(), loaded.videos, cfg); // ADR 0106 D1: each .ts figure read once in this render
   const cache = opts.cache, settings = JSON.stringify([cfg, opts.fontStamp ?? '']);
   const keys = deck.slides.map((s, i) => {
     if (!cache || hasSource(sources, i)) return null;
@@ -75,11 +82,11 @@ export async function renderDeck(loaded: LoadedDeck, cfg: Config, opts: {fresh?:
   const draw = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number): Promise<DrawnFigure | undefined | null> => {
     const source = sources.get(figureKey(i, j));
     if (spec === undefined && !source) return undefined;
-    const r = await renderDeckFigure(i, spec, source, cfg, {fresh: opts.fresh, column: j, ...(fit === 'fill' && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {})});
+    const r = await renderDeckFigure(i, spec, source, cfg, {fresh: opts.fresh, loaded: read, column: j, ...(fit === 'fill' && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {})});
     if (!r.ok) { errors.push(...r.errors); return null; }
     if (r.result.verdict.problems.length) { errors.push(...figureProblemErrors(j === undefined ? figurePath(i, null) : columnFigurePath(i, j, null), r.result.verdict.problems)); return null; }
     const lo = r.result.laidOut;
-    return {svg: r.result.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: [...(r.fallback ? [r.fallback] : []), ...r.result.verdict.warnings]};
+    return {svg: r.result.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: [...(r.fallback ? [r.fallback] : []), ...(r.fillWidth ? [r.fillWidth] : []), ...r.result.verdict.warnings]};
   };
   // the columns' shares chosen from what they hold where they are left to choice (ADR 0061)
   const shares: (number[] | undefined)[] = deck.slides.map(() => undefined);
@@ -87,7 +94,7 @@ export async function renderDeck(loaded: LoadedDeck, cfg: Config, opts: {fresh?:
     if (hit[i] || !s.columns || !autoColumns(deck, s)) return undefined;
     const columns = s.columns, failures: string[][] = [];
     const chosen = await chooseColumns({...s, columns}, width, maxScale(fitOf(deck, s)), async (j, w) => {
-      const d = await drawColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, w, figureMinPt, opts.fresh);
+      const d = await drawColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, w, figureMinPt, opts.fresh, read);
       if (!d.ok && w === null && d.errors) failures[j] = d.errors;
       return d;
     });
@@ -98,10 +105,12 @@ export async function renderDeck(loaded: LoadedDeck, cfg: Config, opts: {fresh?:
     // ADR 0085 D2: each column's figure drawn again with larger labels where its room (now the shares are chosen) makes that worthwhile
     const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
     const results = await Promise.all(chosen.figures.map((f, j) => f ? growColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, room.columns[j] ?? null, maxScale(fitOf(deck, s)), opts.fresh) : undefined));
-    return results.map(r => {
+    // ADR 0106 D5: a column figure that keeps the width it gives, in the room its chosen share leaves
+    const said = await Promise.all(chosen.figures.map((f, j) => { const box = room.columns[j]; return f && box ? fillWidthWarning(i, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, {box, cap: maxScale(fitOf(deck, s))}, {fresh: opts.fresh, column: j, loaded: read}) : undefined; }));
+    return results.map((r, j) => {
       if (!r) return undefined;
-      const lo = r.laidOut;
-      return {svg: r.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: r.verdict.warnings};
+      const lo = r.laidOut, note = said[j];
+      return {svg: r.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: [...(note ? [note] : []), ...r.verdict.warnings]};
     });
   }));
   const shared = deck.slides.map((s, i) => ({...s, columns: s.columns && sharedColumns(s.columns, shares[i])}));
@@ -111,15 +120,16 @@ export async function renderDeck(loaded: LoadedDeck, cfg: Config, opts: {fresh?:
     const chosen = chosenFigures[i];
     if (chosen === null) return [null];
     if (chosen) return chosen;
-    return hit[i] ? [] : Promise.all((s.columns ?? []).map((c, j, all) => c.text === undefined ? draw(i, c.figure, fitOf(deck, s), rooms[i]?.columns[j] ?? null, j, columnWidths(all)[j]) : undefined));
+    return hit[i] ? [] : Promise.all((s.columns ?? []).map((c, j, all) => c.text === undefined ? draw(i, c.figure, fitOf(deck, s), rooms[i]?.columns[j] ?? null, j, columnWidths(all, s.grid)[j]) : undefined));
   }));
   const font = outlineFontFromFiles(cfg.fonts);
   const box = (t: string, family: Parameters<typeof textBox>[1], size: number, weight: number) => textBox(t, family, size, weight, cfg.fonts);
   const pptxFonts = fontsOf(undefined);
   /** The smallest text of a figure scaled by k, counted as the .pptx counts it (ADR 0056 D2: the same warning on both). */
-  const smallText = (f: DrawnFigure, k: number, sourceLines: number, spec: unknown, column = false): string | null => {
+  const smallText = (f: DrawnFigure, k: number, sourceLines: number, spec: unknown, column = false, same = false): string | null => {
     const plan = planSlide(f.laidOut, pptxFonts), inner = /<\/p:grpSpPr>([\s\S]*)<\/p:spTree>/.exec(plan.xml)?.[1] ?? '';
-    return smallTextWarning({scale: k, minTextPt: minTextPt(placeShapes(inner, k, 0, 0)), sourceLines, parts: figurePartTypes(spec), column});
+    const placed = placeShapes(inner, k, 0, 0), run = minTextRun(placed)?.text;
+    return smallTextWarning({scale: k, minTextPt: minTextPt(placed), ...(run ? {minText: run} : {}), sourceLines, parts: figurePartTypes(spec), column, same});
   };
   const slides = shared.map((s, i): RenderedSlide | null => {
     const here = `slides[${i}]`;
@@ -129,15 +139,16 @@ export async function renderDeck(loaded: LoadedDeck, cfg: Config, opts: {fresh?:
     if (f === null || cols.some(c => c === null)) return null;
     const said: {at: string; text: string}[] = [...(f?.warnings ?? []).map(text => ({at: '.figure', text})),
       ...cols.flatMap((c, j) => (c?.warnings ?? []).map(text => ({at: `.columns[${j}].figure`, text})))];
-    const layout = planDeckLayout(s, f, width, s.columns?.map((c, j) => ({caption: c.caption, text: c.text, width: c.width, figure: cols[j] ?? undefined})), s.columnScale, fitOf(deck, s));
+    const layout = planDeckLayout(s, f, width, s.columns?.map((c, j) => ({caption: c.caption, text: c.text, width: c.width, figure: cols[j] ?? undefined, ...(c.cell ? {cell: c.cell} : {})})), s.columnScale, fitOf(deck, s));
     if (layout.sourceError) { errors.push(`${here}.source: ${layout.sourceError}`); return null; }
+    if (layout.gridError) { errors.push(`${here}.rows: ${layout.gridError}`); return null; }
     if (layout.noRoom) { errors.push(`${here}: ${roomMessage(f !== undefined || cols.some(Boolean), s.layout === 'cover')}`); return null; }
     const crowded = layout.columns.flatMap((c, j) => c.noRoom ? [s.columns?.[j]?.text !== undefined
       ? `${here}.columns[${j}].text: the text does not fit the column: shorten it, or give the column a larger width`
       : `${here}.columns[${j}]: the heading, lead, callouts and source leave the column's figure no room: shorten them, or split the slide`] : []);
     if (crowded.length) { errors.push(...crowded); return null; }
     if (f && layout.figure) { const w = smallText(f, layout.figure.k, layout.sourceLines, s.figure); if (w) said.push({at: '.figure', text: w}); }
-    layout.columns.forEach((c, j) => { const cf = cols[j]; if (cf && c.figure) { const w = smallText(cf, c.figure.k, layout.sourceLines, s.columns?.[j]?.figure, true); if (w) said.push({at: `.columns[${j}].figure`, text: w}); } });
+    layout.columns.forEach((c, j) => { const cf = cols[j]; if (cf && c.figure) { const w = smallText(cf, c.figure.k, layout.sourceLines, s.columns?.[j]?.figure, true, s.columnScale === 'same'); if (w) said.push({at: `.columns[${j}].figure`, text: w}); } });
     const out = slideSvg(layout, f ? {svg: f.svg} : undefined, font, box, cols.map(c => c ? {svg: c.svg} : undefined));
     for (const m of out.missing) errors.push(`${here}: no font has a glyph for 「${m.char}」 (in 「${m.text}」): name a font that has it in .svg-diagram.json "fonts"`);
     for (const u of out.unsupported) errors.push(`${here}: text drawn with ${u} cannot be outlined, so the slide would lose it: take it out of the figure${WORDART_HINT[u] ?? ''}`);
@@ -147,11 +158,17 @@ export async function renderDeck(loaded: LoadedDeck, cfg: Config, opts: {fresh?:
     if (out.missing.length || out.unsupported.length || !allowed.ok) return null;
     for (const w of said) warnings.push(`${here}${w.at}: ${w.text}`);
     const firstTitle = f?.title ?? cols.find(c => c)?.title;
-    const slide = {svg: out.svg, hash: sha256(out.svg), text: slideText(s, f?.title, cols.map(c => c?.title)), title: s.title ?? firstTitle ?? ''};
+    const video = (k: string, d: DrawnFigure | null | undefined, place: {x: number; y: number; k: number} | null | undefined) => {
+      const v = loaded.videos?.get(k);
+      return v && d && place ? [videoOnSlide(v, d.laidOut, place, {w: SLIDE_W, h: SLIDE_H})] : [];
+    };
+    const videos = [...video(figureKey(i), f, layout.figure), ...layout.columns.flatMap((c, j) => video(figureKey(i, j), cols[j], c.figure))];
+    const slide = {svg: out.svg, hash: sha256(out.svg), text: slideText(s, f?.title, cols.map(c => c?.title)), title: s.title ?? firstTitle ?? '', ...(videos.length ? {videos} : {})};
     const k = keys[i];
     if (k && cache) cache.set(k, {slide, warnings: said});
     return {...slide, notes: s.notes ?? ''};
   });
   if (cache) { const live = new Set(keys.filter((k): k is string => k !== null)); for (const k of cache.keys()) if (!live.has(k)) cache.delete(k); }
-  return {title: deck.title ?? '', slides, errors, warnings};
+  for (const f of deckFindings(loaded.deck, accept, loaded.written)) warnings.push(`[${f.rule}] ${f.path}: ${f.message}`);
+  return {title: deck.title ?? '', slides, errors: errors.map(paths.line), warnings: warnings.map(paths.line)};
 }

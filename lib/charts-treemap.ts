@@ -184,7 +184,7 @@ export function layoutTreemap(s: TreemapSpec, g: ChartGeom): LaidOutChartPart {
     if (q.k === 'leaf') {
       const id = n.id, key = id ?? `#${leafNo++}`, solidTone = n.tone, op = solidTone ? undefined : shadeOf(q.gi);
       const host = c.rect(q.x, q.y, q.w, q.h, {fill: solidTone ?? 'accent', ...(op === undefined ? {} : {op}), id, of: key, solid: id ?? `cell "${n.label}"`});
-      const ink = solidTone ? 'bg' as const : inkOnShade(must(op));
+      const ink = solidTone ? 'bg' as const : inkOnShade(must(op), g.shadeColors);
       if (!label(q, host, ink, {fill: solidTone ?? 'accent', ...(op === undefined ? {} : {op}), ink}, key)) small.push(`${n.label} ${valueText(n.value ?? 0, s)}`);
       return;
     }

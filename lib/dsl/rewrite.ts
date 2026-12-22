@@ -3,7 +3,7 @@ import {assertSolidText} from '../rich.ts';
 import type {ConnectBand} from '../types/containers.ts';
 import type {Band} from '../types/index.ts';
 import type {TreeItem} from '../types/diagrams.ts';
-import {ALIGNS, assertBoxTone, assertOneOf, cloneBand, EMPHASIS_TONES, TEXT_TONES} from './shared.ts';
+import {ALIGNS, assertFrameTone, assertOneOf, cloneBand, EMPHASIS_TONES, TEXT_TONES} from './shared.ts';
 import {SHELLED} from './wireframe-numbering.ts';
 
 /** The look of a band: the only things a rewrite may change. Not text, icon, id, children or a connector's ends. */
@@ -31,7 +31,7 @@ const KEYS: Record<string, readonly string[]> = {
 };
 const textTone = (k: string) => (v: unknown, what: string) => assertOneOf(v as string, TEXT_TONES, `${what} ${k}`);
 const CHECKS: Record<string, (band: Band, v: unknown, what: string) => void> = {
-  tone: (b, v, what) => { assertOneOf(v as string, b.type === 'caption' ? TEXT_TONES : EMPHASIS_TONES, `${what} tone`); if (b.type === 'group') assertBoxTone(v as string, what); },
+  tone: (b, v, what) => { assertOneOf(v as string, b.type === 'caption' ? TEXT_TONES : EMPHASIS_TONES, `${what} tone`); if (b.type === 'group') assertFrameTone(v as string, what); },
   titleTone: (_b, v, w) => textTone('titleTone')(v, w), bodyTone: (_b, v, w) => textTone('bodyTone')(v, w),
   noteTone: (_b, v, w) => textTone('noteTone')(v, w), iconTone: (_b, v, w) => textTone('iconTone')(v, w),
   align: (_b, v, w) => assertOneOf(v as string, ALIGNS, `${w} align`),

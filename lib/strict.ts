@@ -157,8 +157,8 @@ type IntsBelow<N extends number, Acc extends number[] = []> = Acc['length'] exte
 /** Allowed `size:` px values: every integer from MIN_FONT_SIZE (14) up to 72. Sub-14px text is a type error. */
 export type FontSize = Exclude<IntsBelow<73>, IntsBelow<typeof MIN_FONT_SIZE>>;
 
-/** diagram({theme}) or diagram({day}); at least one is required. */
-type ThemeRule = {theme: Theme; day?: 1 | 2} | {day: 1 | 2; theme?: Theme};
+/** A palette replaces the theme or legacy day. */
+type ThemeRule = {theme: Theme} | {day: 1 | 2} | {palette: Exclude<DiagramOpts['palette'], false | undefined>};
 /** fill: true needs `slide` (the slot to fill). */
 type FillRule = {fill?: false; slide?: SlideRef} | {fill: true; slide: SlideRef};
 export type DiagramInput = DiagramOpts & ThemeRule & FillRule;

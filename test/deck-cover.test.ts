@@ -95,16 +95,16 @@ test('a long title steps down to 48 px, then 40 px; a cover that does not fit is
   const p = planDeckSlide({layout: 'cover', title: 'あ'.repeat(120), lead: 'い'.repeat(300), event: 'う'.repeat(80), presenter: 'え'.repeat(120), source: 'お'.repeat(300)}, fontsOf(), fixed);
   assert.deepEqual(slideIssues(p, 0, false).errors, [{path: 'slides[0]', message: roomMessage(false, true)}]);
   assert.match(roomMessage(false, true), /cover/);
-  // a run with no place to break stays one line: wider than the column, it is no room too (it would leave the slide)
+  // a run wider than the column is broken (after a symbol, then between letters: ADR 0120 D1), so it does not leave the slide and has room
   const url = planDeckLayout({layout: 'cover', title: '題', presenter: 'https://example.com/' + 'a'.repeat(95)}, undefined, (t, size) => t.length * size * 0.6);
-  assert.equal(url.noRoom, true);
+  assert.equal(url.noRoom, false);
 });
 
-test('a slide that is not a cover is planned as before: the .pptx XML of ordinary slides is the same bytes as on main (960d16b8), except the source box is wrap="none" (PR #491)', () => {
+test('a slide that is not a cover is planned as before: the .pptx XML of ordinary slides is the same bytes as on main (960d16b8), except the source box is wrap="none" (PR #491) and a box that wraps is WRAP_SLACK_PX wider', () => {
   const w: TextWidth = (t, size, bold) => [...t].length * size * (bold ? 1.05 : 1);
   const xml = [planDeckSlide({title: '見出しの文', lead: 'リードの文。'.repeat(8), callouts: [{label: '足す一文：', text: '強調の文'}], source: '出典: 例', notes: 'n'}, fontsOf(), w).xml,
     planDeckSlide({title: 'T', columns: [{caption: '左', text: '・一\n・二'}, {text: '右の文'}]}, fontsOf(), w).xml].join('\n');
-  assert.equal(createHash('sha256').update(xml).digest('hex'), '4e134f94f70392157ccac6645f69654db90878b80362f298528201ac7896797d');
+  assert.equal(createHash('sha256').update(xml).digest('hex'), '0aa1787f78bb19b0a9d5b9e861cb2eb29159758dd9c3ad4d9c030ac86f488bf6');
 });
 
 test('deckTexts lists every text a cover measures, at every size and weight it is measured at', () => {

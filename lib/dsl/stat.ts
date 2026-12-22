@@ -1,4 +1,5 @@
 import {richField} from '../rich.ts';
+import {isColourTone} from '../tokens.ts';
 import type {TextTone} from '../types/core.ts';
 import type {BoxBand, RichText, StatConfidence, StatOpts} from '../types/text-bands.ts';
 import type {Declares, HandleOf} from '../strict.ts';
@@ -20,8 +21,9 @@ export function stat(value: string | number, label: RichText, opts: StatOpts = {
   for (const [k, v] of Object.entries(opts.confidenceLabels ?? {})) if (!(k in CONFIDENCE_LABEL) || typeof v !== 'string' || !v.trim() || /[\r\n]/.test(v)) throw new Error(`stat(): confidenceLabels takes primary / secondary / unverified, each a non-empty one-line text (got ${JSON.stringify({[k]: v})})`);
   if (opts.source === undefined && opts.confidence !== undefined) throw new Error(`stat(${JSON.stringify(text)}): confidence needs a source (where the number comes from; write the source, or drop the number)`);
   if (opts.source !== undefined && (typeof opts.source !== 'string' || !opts.source.trim() || /[\r\n]/.test(opts.source))) throw new Error(`stat(${JSON.stringify(text)}): source must be a non-empty one-line string`);
-  // 'solid' / 'solid-danger' fill the box (white text, so no tone of its own on the value or the label); any other tone colours the value
-  const solid = opts.tone === 'solid' || opts.tone === 'solid-danger' ? opts.tone : undefined;
+  // 'solid' / 'solid-danger' fill the box (white text, so no tone of its own on the value or the label), and so do c1..c6 (ADR 0109 D4:
+  // the fill's own text colour); any other tone colours the value
+  const solid = opts.tone === 'solid' || opts.tone === 'solid-danger' || isColourTone(opts.tone) ? opts.tone : undefined;
   // 'accent' also fills the card with the accent tone's fill (and outline), as a box of that tone does; the value stays accent text, the label is the normal text colour (muted is too faint on the fill)
   const accent = opts.tone === 'accent' ? 'accent' : undefined;
   const rich = richField(label, {field: 'stat() label', bold: false, tone: solid || accent ? undefined : 'muted'});
@@ -31,6 +33,6 @@ export function stat(value: string | number, label: RichText, opts: StatOpts = {
       {text, role: opts.size ?? 'stat', bold: true, tone: solid ? undefined : opts.tone as TextTone | undefined},
       {text: rich.text ?? '', ...(solid || accent ? {} : {tone: 'muted' as const}), ...(rich.spans ? {spans: rich.spans} : {})},
       ...(opts.source !== undefined ? [{text: `出典: ${opts.source}${opts.confidence ? `  ${confidenceText(opts.confidence, opts)}` : ''}`, role: 'note' as const, ...(solid || accent ? {} : {tone: 'muted' as const})}] : []),
-    ], statValue: text, ...(opts.source !== undefined ? {evidence: {source: opts.source, ...(opts.confidence ? {confidence: opts.confidence} : {})}} : {}),
+    ], statValue: text, ...(opts.tone === undefined ? {} : {statTone: String(opts.tone)}), ...(opts.source !== undefined ? {evidence: {source: opts.source, ...(opts.confidence ? {confidence: opts.confidence} : {})}} : {}),
   }, opts.id);
 }

@@ -20,9 +20,10 @@ export function renderCurve(band: LaidOutCurve, day: Theme, tones: ToneEnv): str
     parts.push(`<circle cx="${snap4(p.x)}" cy="${snap4(p.y)}" r="${r}" fill="${color}"/>`);
   });
 
-  if (band.yTopLabel) parts.push(`<text x="${Math.round(band.axisX - 8)}" y="${Math.round(band.axisTop + 4)}" text-anchor="end" font-size="14" fill="${PALETTE.muted}">${escapeXml(band.yTopLabel)}</text>`);
-  if (band.yBottomLabel) parts.push(`<text x="${Math.round(band.axisX - 8)}" y="${Math.round(band.axisBottom)}" text-anchor="end" font-size="14" fill="${PALETTE.muted}">${escapeXml(band.yBottomLabel)}</text>`);
-  if (band.xLabel) parts.push(`<text x="${Math.round(band.axisX)}" y="${Math.round(band.axisBottom + 24)}" font-size="14" fill="${PALETTE.muted}">${escapeXml(band.xLabel)}</text>`);
+  const fs = band.labelSize, gap = band.labelGap, at = (x: number, y: number, anchor: string, text: string) => `<text x="${Math.round(x)}" y="${Math.round(y)}"${anchor} font-size="${fs}" fill="${PALETTE.muted}">${escapeXml(text)}</text>`;
+  if (band.yTopLabel) parts.push(at(band.axisX - gap, band.axisTop + gap / 2, ' text-anchor="end"', band.yTopLabel));
+  if (band.yBottomLabel) parts.push(at(band.axisX - gap, band.axisBottom, ' text-anchor="end"', band.yBottomLabel));
+  if (band.xLabel) parts.push(at(band.axisX, band.axisBottom + 10 + fs, '', band.xLabel));
 
   return parts.join('\n  ');
 }

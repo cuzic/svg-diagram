@@ -4,7 +4,7 @@ import {assertNoReveal} from './shared.ts';
 
 // Key for line styles / tones used in the diagram. items:
 //   {line: 'solid'|'dashed'|'dotted'|'double', arrow?: 'end'|'both'|'none', weight?: 'strong', label}
-//   {tone: 'accent'|'muted'|'plain'|'danger'|'new'|'changed'|'removed', label}
+//   {tone: EmphasisTone (c1..c6 too: a colour with no meaning gets one only from its legend item), label}
 export function legend(items: LegendItem[], opts: LegendOpts = {}): LegendBand {
   assertNoReveal(opts, 'legend()');
   for (const it of items) if (it.weight && it.line === 'double') throw new Error(`legend(): weight '${it.weight}' cannot go with line 'double' ("${it.label}")`);

@@ -183,7 +183,7 @@ test('check: .svg-diagram.json accept (found by walking up) turns the warning in
   fs.writeFileSync(src, WIDE_TS);
   const r = node(path.join(sub, 'deep', 'er'), CHECK, '--strict', '--verbose', 'wide.ts');
   assert.equal(r.status, 0, out(r));
-  assert.match(r.stdout, /ℹ wide\.ts:5:13: \[doc-width\].*許容: 幅は承知/);
+  assert.match(r.stdout, /^ {3}◦ \[doc-width\] 受け入れ済み: 幅は承知$/m);
 });
 
 test('check: a layout error (unknown anchor) exits 1 and names the id; a bad config file is an error too', () => {
@@ -578,6 +578,7 @@ test('build: a lint failure after writing leaves the NEW svg on disk, exits 1, a
   const r = spawnSync(process.execPath, [BUILD, 'src/flow.ts'], {cwd: p.root, encoding: 'utf8', env: {...process.env, NODE_OPTIONS: `--import ${stub}`}});
   assert.equal(r.status, 1);
   assert.match(r.stderr, /lint-svg\.ts --strict が通らない/);
+  assert.doesNotMatch(r.stderr, /advisory の指摘で失敗/, 'a lint error is not called an advisory failure');
   assert.match(p.read('svg/flow.svg'), /別の題/, 'the new SVG was written and stays');
   assert.doesNotMatch(r.stderr, /⚠ 前回/);
 });
@@ -920,4 +921,20 @@ test('check --docs: a source behind a figure that also is an argument is one bui
   const only = node(p, CHECK, '--docs', 'A.md', '--src-dir', 'src');
   assert.match(only.stderr, /1 件中 1 件が検査できなかった/);
   fs.rmSync(p, {recursive: true});
+});
+
+test('bin --help / -h: a command without its own help prints its usage line and exits 0 (it once read --help as a file name)', () => {
+  for (const [cmd, flag] of [['build', '--help'], ['pptx-deck', '--help'], ['deck', '-h']] as const) {
+    const r = spawnSync('bash', [BIN, cmd, flag], {encoding: 'utf8'});
+    assert.equal(r.status, 0, out(r));
+    assert.match(r.stdout, new RegExp(`^svg-diagram ${cmd} `));
+  }
+  // a typo is not a command: the list of commands, exit 2 (as without --help)
+  const typo = spawnSync('bash', [BIN, 'buid', '--help'], {encoding: 'utf8'});
+  assert.equal(typo.status, 2, out(typo));
+  assert.match(typo.stdout, /svg-diagram build /);
+  // check keeps its own, longer help
+  const check = spawnSync('bash', [BIN, 'check', '--help'], {encoding: 'utf8'});
+  assert.equal(check.status, 0, out(check));
+  assert.match(check.stdout, /--format/);
 });

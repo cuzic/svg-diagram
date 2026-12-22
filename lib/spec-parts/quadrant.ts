@@ -1,4 +1,4 @@
-import {BOX_TONE, QUADRANT_GRID, axis, items, list, object, oneOf, pair, text, withoutType} from '../spec-kit.ts';
+import {MEANING_TONE, QUADRANT_GRID, axis, items, list, object, oneOf, pair, text, withoutType} from '../spec-kit.ts';
 import type {PartDef} from '../spec-kit.ts';
 import {quadrantDefaults} from '../quadrant.ts';
 
@@ -12,7 +12,7 @@ export function defineQuadrantPart<Result>(builder: (opts: never) => Result): Pa
       x: axis('The horizontal axis.'),
       y: axis('The vertical axis.'),
       grid: pair({type: 'integer', minimum: 1, maximum: QUADRANT_GRID}, 'Columns and rows (default 2 x 2, or the preset).'),
-      cells: list(list(object({title: text('The caption of the cell.', 30), note: text('A note under it.', 60), tone: BOX_TONE}, []), QUADRANT_GRID), QUADRANT_GRID),
+      cells: list(list(object({title: text('The caption of the cell.', 30), note: text('A note under it.', 60), tone: MEANING_TONE}, []), QUADRANT_GRID), QUADRANT_GRID),
       items: list(object({
         label: text('The item.', 40),
         cell: pair({type: 'integer', minimum: 0, maximum: QUADRANT_GRID - 1}, '[column, row] from the top-left as drawn.'),

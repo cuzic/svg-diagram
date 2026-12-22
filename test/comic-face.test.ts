@@ -10,7 +10,7 @@ import {comic} from '../lib/dsl-pure.ts';
 import {PALETTE, wcagRatio} from '../lib/tokens.ts';
 import type {ComicExpression, ComicWorksheet} from '../lib/types/comic.ts';
 
-const fig = (expression: ComicExpression, hue = 210, hair: 'short' | 'long' = 'short') => faceSvg({cx: 100, cy: 200, expression}, hue, hair, 276, 'ch-p1-me');
+const fig = (expression: ComicExpression, hue = 210, hair: 'short' | 'long' = 'short') => faceSvg({cx: 100, cy: 200, expression}, {kind: 'face', hue, hair}, 276, 'ch-p1-me');
 const hash = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 12);
 
 test('8 expressions are drawn, each different, and the same input is the same SVG', () => {
@@ -128,7 +128,7 @@ test('adjacent default hues and the first six cast members are at least 30 degre
     const s = sheet(cast);
     s.panels[0]!.stage = [{who, at: 'left', expression: 'neutral'}];
     const look = lay(s).panels[0]!.heads[0]!.look;
-    assert.equal(look.kind, 'face');
+    assert.ok(look.kind === 'face' && look.hue !== undefined);
     return look.hue;
   });
   const distance = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
@@ -138,10 +138,10 @@ test('adjacent default hues and the first six cast members are at least 30 degre
   }
 });
 
-test('comic() checks the face: hue is a whole number from 0 to 359, hair is short or long', () => {
+test('comic() checks the face: hue is a whole number from 0 to 359, hair is one of the four styles', () => {
   for (const hue of [-1, 360, 1.5, Number.NaN]) assert.throws(() => comic(sheet({a: {name: 'A', face: {hue}}, b: {name: 'B'}, c: {name: 'C'}})), /face\.hue/);
-  assert.throws(() => comic(sheet({a: {name: 'A', face: null as never}, b: {name: 'B'}, c: {name: 'C'}})), /face\.hue/);
-  assert.throws(() => comic(sheet({a: {name: 'A', face: {hue: 1, hair: 'bob' as 'short'}}, b: {name: 'B'}, c: {name: 'C'}})), /face\.hair/);
+  assert.throws(() => comic(sheet({a: {name: 'A', face: null as never}, b: {name: 'B'}, c: {name: 'C'}})), /face is \{/);
+  assert.throws(() => comic(sheet({a: {name: 'A', face: {hue: 1, hair: 'curly' as 'short'}}, b: {name: 'B'}, c: {name: 'C'}})), /face\.hair/);
   assert.doesNotThrow(() => comic(sheet({a: {name: 'A', face: {hue: 359, hair: 'long'}}, b: {name: 'B'}, c: {name: 'C'}})));
 });
 

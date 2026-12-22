@@ -159,7 +159,7 @@
 
 ## 追補 A1(2026-12-10): 配色を作る部分を、帯を直接渡す入口では別に読み込む。グラフの文字色も選ぶ
 
-- 状態: 決定(Accepted、2026-12-10。A1-1 の方向はオーナーの決定 4。レビューは round 4 で収束)
+- 状態: 決定(Accepted、2026-12-10。A1-1 の方向はオーナーの決定 4。レビューは round 4 で収束)。U2a の実装は PR #546。spec と設定の配色は U2b
 - 基点: `origin/main`(0e067213)と PR #546(U2a、`feat/palette-u2a`)
 - レビュー: `0091-a1-opus-review-round1.md`〜`round4.md`
 - 根拠の測定: PR #546 のブランチの `docs/reviews/pr546-round1.md`「Bundle facts」と `pr546-round2.md`。下の数字は、断りが無ければ round 2 の head(367e97f9)のもの

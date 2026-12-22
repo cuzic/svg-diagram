@@ -1,4 +1,4 @@
-import {isSolidTone, toneStyle, type ToneEnv} from '../tokens.ts';
+import {ownsFillText, toneStyle, type ToneEnv} from '../tokens.ts';
 import type {TextTone} from '../types/core.ts';
 import type {LaidOutTree, TreeNodeText} from '../types/diagrams.ts';
 import type {WrappedRun} from '../types/text-bands.ts';
@@ -14,7 +14,7 @@ const inside = (r: Rect, t: TreeNodeText): boolean => t.x >= r.x && t.x <= r.x +
 
 /** A node's lines as runs: consecutive lines of the same size, weight and colour are one run, at the baselines the layout gave. */
 export function nodeRunsOf(n: Rect & {tone: LaidOutTree['nodes'][number]['tone']}, texts: readonly TreeNodeText[], tones: ToneEnv): WrappedRun[] {
-  const solid = isSolidTone(n.tone), soft = toneStyle(tones, n.tone).fill === 'soft';
+  const solid = ownsFillText(n.tone), soft = toneStyle(tones, n.tone).fill === 'soft';
   const runs: WrappedRun[] = [];
   for (const t of texts.filter(t => inside(n, t))) {
     // as the svg: white on a solid fill (the second line too); the muted second line takes the plain colour on a soft fill; other

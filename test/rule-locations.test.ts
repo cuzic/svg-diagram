@@ -44,7 +44,7 @@ test('check findings keep their messages and severities without capture', async 
     row([box({title: 'A', size: 24}), box({title: 'B'})]));
   const {verdict} = await checkDiagram(d);
   const expected = [
-    {rule: 'box-size-ignored', severity: 'info', message: "box({size}) は効果がない(1 個の箱)。大きい文字は役割を使う: stat() / stat({size: 'display'})・caption({role: 'display'})・banner({headlineRole})・bars / plane({labelRole})。次の版で throw する（許容: 既存の設定）"},
+    {rule: 'box-size-ignored', severity: 'info', message: "box({size}) は効果がない(1 個の箱)。大きい文字は役割を使う: stat() / stat({size: 'display'})・caption({role: 'display'})・banner({headlineRole})・bars / plane({labelRole})。次の版で throw する（許容: 既存の設定）", accepted: '既存の設定'},
     {rule: 'cjk-line-long', severity: 'warn', message: '見出しの 1 行が全角 48 字ぶんで、40 字の目安（title。本文幅 600px に収まる字数）を超える: 「見出し見出し見出し見出し見出し見…」。短くするか、改行して分ける'},
   ];
   for (const finding of expected) assert.deepEqual(verdict.findings.find(f => f.rule === finding.rule), finding);
@@ -233,6 +233,7 @@ const OUTSIDE_FIGURE = {
   'doc-orphan-png': DOC_LOCATION,
   'doc-svg-no-source': DOC_LOCATION,
   'doc-orphan-svg': DOC_LOCATION,
+  'deck-fill-width': 'a deck warning (ADR 0106 D5): reported at slides[i].figure by the deck, not by checkDiagram',
 } satisfies Partial<Record<RuleId, string>>;
 
 // This table pins the location contract independently of the rule producers.
@@ -245,6 +246,11 @@ const EXPECTED_SCOPE = {
   'bars-values-hidden': 'diagram',
   'bars-thin-bar': 'band',
   'image-large': 'band',
+  'image-text-small': 'band',
+  'image-note-covers': 'band',
+  'image-redact-embedded': 'band',
+  'image-note-covers-content': 'band',
+  'image-mark-clamped': 'band',
   'cjk-line-long': 'band',
   'draft-status': 'diagram',
   'source-wraps': 'diagram',
@@ -309,6 +315,7 @@ const EXPECTED_SCOPE = {
   'comic-value-invalid': 'band',
   'comic-values-unknown': 'band',
   'slot-overflow': 'band',
+  'comic-cast-similar': 'band',
   'fta-single-point': 'band',
   'toc-source-has-cause': 'band',
   'toc-chain-only': 'band',
@@ -318,6 +325,9 @@ const EXPECTED_SCOPE = {
   'graph-disconnected': 'band-grouped',
   'term-variant': 'band-grouped',
   'term-avoid': 'band-grouped',
+  'text-stock-phrase': 'band-grouped',
+  'accept-unknown-rule': 'diagram',
+  'text-placeholder': 'band-grouped',
   'table-sum-mismatch': 'band',
   'table-share-not-100': 'band',
   'arrow-labels': 'diagram',
@@ -327,9 +337,13 @@ const EXPECTED_SCOPE = {
   'font-floor-lowered': 'diagram',
   'box-size-ignored': 'band-grouped',
   'stat-no-source': 'band',
+  'stat-tone-unused': 'band',
   'stat-fit-shrunk': 'band',
+  'steps-icon-dropped': 'band',
   'text-narrow-wrap': 'band',
   'slide-canvas-overflow': 'diagram',
+  'deck-fill-width': 'diagram',
+  'ref-in-figure': 'diagram',
   'aspect-tall': 'diagram',
   'doc-width': 'diagram',
   'flowchart-decision-edges': 'band',
@@ -341,6 +355,7 @@ const EXPECTED_SCOPE = {
   'density-compact-restored': 'band-grouped',
   'density': 'diagram',
   'concentric-label-crossing': 'band',
+  'curve-plot-size': 'band',
   'wf-callout-no-note': 'band',
   'wf-note-no-callout': 'band',
   'wf-callout-gap': 'band',

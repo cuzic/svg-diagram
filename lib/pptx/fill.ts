@@ -4,7 +4,7 @@
 // keeps its texts only if boxTextXml can place every line at its anchor without wrapping it; otherwise they stay text boxes too.
 import type {PathStep} from './free-line.ts';
 import type {Pt} from './geom.ts';
-import {boxTextWidth, boxTextXml, geomShapeXml, nameOf, outlineGeomXml, textLineXml, type Paint, type TextLine} from './prims.ts';
+import {boxTextWidth, boxTextXml, estimatedWidth, geomShapeXml, nameOf, outlineGeomXml, textLineXml, type Paint, type TextLine} from './prims.ts';
 import type {Fonts, Rect} from './xml.ts';
 import {assembleParts, type Geo, type Piece} from './parts-group.ts';
 
@@ -14,8 +14,7 @@ export interface Holder {rect: Rect; hit: (p: Pt) => boolean; texts: TextLine[]}
 /** A line of text, and its width (px) when the layout measured it; `part`: the part it is grouped in (ADR 0054). */
 export interface Placed {t: TextLine; w?: number; part?: string}
 
-/** The width a line takes, estimated: a full-width character one size, any other a little over half. */
-export const estimatedWidth = (t: TextLine): number => [...t.text].reduce((s, c) => s + ((c.codePointAt(0) ?? 0) >= 0x2e80 ? 1 : 0.55), 0) * t.size;
+export {estimatedWidth};
 
 /** Whether p is inside the polygon (even-odd, so a notched chevron counts). */
 export function inPolygon(p: Pt, pts: readonly Pt[]): boolean {

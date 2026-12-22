@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import {bubblePath, renderChatBand} from '../lib/chat/emit.ts';
 import {bubbleRadius, layoutChat} from '../lib/chat/layout.ts';
 import {chatMeasure} from '../lib/chat/measure.ts';
-import {defaultHue} from '../lib/comic/face.ts';
+import {defaultHue} from '../lib/comic/cast.ts';
 import {checkDialogueSlots, slotInfo} from '../lib/comic/slot-check.ts';
 import {slotSvg} from '../lib/comic/slot-svg.ts';
 import {dialogueValueFindings} from '../lib/comic/slot-values.ts';

@@ -4,6 +4,7 @@
 //
 // A node is one flat object with a `kind` (box by default) rather than a oneOf per kind: validateOneOf picks an object branch by a
 // const or required field, and a box leaves its kind out. check() turns away the fields that do not belong to the kind, at their place.
+import {EMPHASIS_TONES, GROUP_TONES} from '../tokens.ts';
 import {headAt, loopSpan, otherSide} from '../board-link.ts';
 import type {BoardLink, BoardLoop, LoopRoute, LoopSide, LoopSpan} from '../board-link.ts';
 import type {Arrow} from '../types/core.ts';
@@ -13,6 +14,10 @@ import {ARROW, LINE, TEXT_TONE, id, items, list, object, oneOf, text} from '../s
 import type {Json, JsonSchema, PartDef, SpecIssue} from '../spec-kit.ts';
 import type {TrackPlace} from '../types/containers.ts';
 import {checkBoardLinks} from '../verify-board-links.ts';
+import {iconField, withIconGlyphs} from '../spec-icon.ts';
+
+/** A box's fields with the glyph of its bundled icon beside the name (ADR 0096 D2). */
+const withIcon = (box: Json): Json => (withIconGlyphs([box]) as Json[])[0] as Json;
 
 /** Nodes of a board, the nested ones included. */
 export const BOARD_MAX_NODES = 24;
@@ -26,14 +31,14 @@ const NAME = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
 type Kind = 'box' | 'group' | 'caption';
 const FIELDS: Record<Kind, readonly string[]> = {
-  box: ['id', 'kind', 'title', 'body', 'lines', 'tone', 'stamp'],
+  box: ['id', 'kind', 'title', 'body', 'lines', 'tone', 'stamp', 'icon'],
   group: ['id', 'kind', 'title', 'tone', 'dashed', 'valign', 'children', 'areas', 'cols', 'gap', 'rowGap'],
   caption: ['id', 'kind', 'text', 'bold', 'tone'],
 };
 const REQUIRED: Record<Kind, string> = {box: 'title', group: 'children', caption: 'text'};
 const TONES: Record<Kind, readonly string[]> = {
-  box: ['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger', 'solid', 'solid-danger'],
-  group: ['plain', 'accent', 'new', 'changed', 'removed', 'muted', 'danger'],
+  box: EMPHASIS_TONES,
+  group: GROUP_TONES.filter(t => t !== 'c5' && t !== 'c6'), // a frame's title and captions are dark (ADR 0109)
   caption: ['text', 'accent', 'muted', 'danger'],
 };
 const SIDE = oneOf('left', 'right', 'top', 'bottom');
@@ -64,6 +69,7 @@ function nodeSchema(depth: number): JsonSchema {
     lines: d({...list(text('One line.', 60), 8, 1), description: 'box: lines under the title, drawn as a list.'}),
     tone: d({...oneOf(...new Set([...TONES.box, ...TONES.caption])), description: 'box: plain, accent, new, changed, removed, muted, danger, solid or solid-danger. group: the same without solid and solid-danger (default muted). caption: text, accent, muted (default) or danger.'}),
     stamp: d(text('box: a short tag on the corner.', 20)),
+    icon: d(iconField('box: beside the title')),
     ...(nests ? {
       dashed: d({type: 'boolean', description: 'group: a dashed frame.'}),
       valign: d({...oneOf('top', 'center', 'stretch'), description: 'group: where the children sit when the frame is taller than they are (default center).'}),
@@ -389,7 +395,7 @@ export function defineBoardPart<Result extends object>({areas, box, caption, con
   /** The band a node builds; a caption in a stack keeps no id (only an area names it). */
   function build(n: Json): Result {
     const kind = kindOf(n);
-    if (kind === 'box') return box(pick(n, ['id', 'title', 'body', 'lines', 'tone', 'stamp']) as never);
+    if (kind === 'box') return box(withIcon(pick(n, ['id', 'title', 'body', 'lines', 'tone', 'stamp', 'icon'])) as never);
     if (kind === 'caption') return caption(n['text'] as string, pick(n, ['bold', 'tone']) as never);
     const kids = items(n, 'children'), tpl = n['areas'] as string[] | undefined;
     const inner = tpl === undefined ? kids.map(build) : [areas(tpl, cellsOf(kids) as never, areasOpts(n) as never)];
@@ -400,7 +406,7 @@ export function defineBoardPart<Result extends object>({areas, box, caption, con
   return {
     type: 'board',
     anchors: boardIds,
-    description: `A free layout: boxes and framed groups placed by named areas, joined by arrows. Use it when the figure is a few blocks and the arrows between them, and no typed part names that shape (a memo that feeds several conversations, a trace across stages, layers with what slips through). Prefer a typed part when one fits: a comparison is compare or versus, a process is flowchart or steps. Each node is a box (default), a group (a named frame round up to ${BOARD_MAX_CHILDREN} children, stacked, or placed by the group's own areas) or a caption; a group in a group holds no further group. \`areas\` places the top-level nodes by their ids, one string per row like CSS grid-template-areas (left out: all in one row, in the order written; about 8 short boxes fit in one row of a document figure, so write areas for more); \`cols\` gives the column ratios. A node inside a group needs an id only when a link names it, or when its group has areas. A link joins two boxes or groups of this board; its sides follow from where the nodes sit, so write fromSide / toSide only for nodes that sit diagonally or one inside the other. \`via\` stops an end on a group frame. Use loop-under below a row or loop-side beside a column of siblings, with matching edges and no via. Use a loop route for matching sides unless one end contains the other. At most ${BOARD_MAX_NODES} nodes (nested ones included) and ${BOARD_MAX_LINKS} links.`,
+    description: `A free layout: boxes and framed groups placed by named areas, joined by arrows. Use it when the figure is a few blocks and the arrows between them, and no typed part names that shape (a memo that feeds several conversations, a trace across stages, layers with what slips through). Use it rather than bend a typed part to a shape it is not for (versus is for two sides compared, not for a before, a lever and an after); when a typed part names the shape (a comparison table is compare, a process is flowchart or steps, a 2x2 is quadrant), use that part. The examples show pillars on a foundation, a lever between two states and layers of a system. Each node is a box (default), a group (a named frame round up to ${BOARD_MAX_CHILDREN} children, stacked, or placed by the group's own areas) or a caption; a group in a group holds no further group. \`areas\` places the top-level nodes by their ids, one string per row like CSS grid-template-areas (left out: all in one row, in the order written; about 8 short boxes fit in one row of a document figure, so write areas for more); \`cols\` gives the column ratios. A node inside a group needs an id only when a link names it, or when its group has areas. A link joins two boxes or groups of this board; its sides follow from where the nodes sit, so write fromSide / toSide only for nodes that sit diagonally or one inside the other. \`via\` stops an end on a group frame. Use loop-under below a row or loop-side beside a column of siblings, with matching edges and no via. Use a loop route for matching sides unless one end contains the other. At most ${BOARD_MAX_NODES} nodes (nested ones included) and ${BOARD_MAX_LINKS} links.`,
     schema: object({
       type: {const: 'board'},
       areas: AREAS('the top-level nodes'),
@@ -420,6 +426,14 @@ export function defineBoardPart<Result extends object>({areas, box, caption, con
       ],
       links: [{from: 'head', to: 'memo'}, {from: 'doc', to: 'c1', via: 'to'}],
     },
+    examples: [
+      // pillars on a foundation: the goal, three pillars and what they all stand on
+      {type: 'board', areas: ['goal goal goal', 'p1 p2 p3', 'base base base'], rowGap: 24, nodes: [{id: 'goal', title: '3年で解約率を半分にする', tone: 'solid'}, {id: 'p1', kind: 'group', title: '柱1 早く気づく', children: [{title: '利用の落ち込みを毎週見る'}, {title: '担当者が先に連絡する'}]}, {id: 'p2', kind: 'group', title: '柱2 使い続けたくなる', children: [{title: '初月の設定を代行する'}, {title: 'よく使う機能を案内する'}]}, {id: 'p3', kind: 'group', title: '柱3 やめにくくする', children: [{title: '年契約に割引を付ける'}, {title: 'データを持ち出しやすくする'}]}, {id: 'base', title: '土台: 顧客ごとの利用データを1か所に集める', tone: 'muted'}], links: []},
+      // a lever between two states: the problem, the measure and the result
+      {type: 'board', areas: ['now lever after'], cols: [4, 3, 4], gap: 72, nodes: [{id: 'now', kind: 'group', title: 'いま', tone: 'danger', children: [{title: '承認に平均5日'}, {title: '差し戻しが3割'}]}, {id: 'lever', kind: 'group', title: '打ち手', children: [{id: 'check', title: '申請前チェックリスト', body: 'よくある不備を先に潰す', tone: 'solid'}]}, {id: 'after', kind: 'group', title: '狙う姿', tone: 'accent', children: [{title: '承認は2日以内'}, {title: '差し戻しは1割未満'}]}], links: [{from: 'now', to: 'check', via: 'to', label: '手を打つ', chip: true}, {from: 'check', to: 'after', via: 'from', label: '変わる', chip: true}]},
+      // layers of a system: who uses it, the front and what it calls
+      {type: 'board', areas: ['. user .', '. app .', 'svc svc svc'], rowGap: 40, nodes: [{id: 'user', title: '利用者', icon: 'person'}, {id: 'app', title: '受付アプリ', body: '申し込みを受けて振り分ける', tone: 'solid', icon: 'browser'}, {id: 'svc', kind: 'group', title: '社内のシステム', areas: ['crm billing mail'], children: [{id: 'crm', title: '顧客管理'}, {id: 'billing', title: '請求'}, {id: 'mail', title: '通知', icon: 'mail'}]}], links: [{from: 'user', to: 'app'}, {from: 'app', to: 'svc'}], cols: [1, 2, 1]},
+    ],
     check(part, at, issues) {
       const {byId, containers} = walk(part, at, issues);
       checkLinks(part, at, byId, containers, issues);

@@ -1,10 +1,12 @@
 // swimlane({cols: 'auto', dir: 'v'}): the same business flow with the lanes as columns and the flow running down (ADR 0042). A node's row is its layer
 // along the flow; its column is its lane. A flow is routed by trying many orthogonal paths (out of the bottom or a side, into the top or
 // a side, along a channel between the rows) and taking the shortest that touches no node or text and runs on no other flow.
-import {textWidth} from './atoms.ts';
+import {approvalSize} from './approval.ts';
+import type {ApprovalChip} from './approval.ts';
+import {chipH, textWidth} from './atoms.ts';
 import {layoutLayered} from './graph-layout.ts';
 import type {Pt} from './graph-layout.ts';
-import {checkSwimlaneAutoInput, isEvent, isGate, lineH, measureSwimlaneAutoNodes, nodePart} from './layout-swimlane-auto.ts';
+import {autoSizes, checkSwimlaneAutoInput, isEvent, isGate, lineH, measureSwimlaneAutoNodes, nodePart} from './layout-swimlane-auto.ts';
 import type {SwimlaneAutoMeasure} from './layout-swimlane-auto.ts';
 import {must} from './must.ts';
 import {partStep} from './parts.ts';
@@ -14,7 +16,7 @@ import type {Roles, WidthOf, WrapEnv} from './types/core.ts';
 import type {LaidOutBpmn} from './types/diagrams.ts';
 import type {SwimlaneAutoBand} from './types/sequence-table-swimlane.ts';
 
-const COL_MAX = 240, TASK_MAX = 168, TASK_MIN = 80, HEAD_PAD = 10, TOP_PAD = 26, ROW_GAP = 44, CHIP_PAD = 5, ICON_H = 24, TASK_ICON = 20, EDGE = 6;
+const COL_MAX = 240, TASK_MAX = 168, TASK_MIN = 80, HEAD_PAD = 10, TOP_PAD = 26, ROW_GAP = 44, CHIP_PAD = 5, EDGE = 6;
 
 interface Box {x: number; y: number; w: number; h: number}
 interface Seg {x1: number; x2: number; y1: number; y2: number}
@@ -41,7 +43,7 @@ const overlap = (a: Box, b: Box, pad = 0): boolean => a.x < b.x + b.w + pad && a
 
 export function layoutSwimlaneAutoVertical(band: SwimlaneAutoBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv): LaidOutBpmn {
   const who = band.via === 'bpmn' ? "bpmn({dir: 'v'})" : "swimlane({dir: 'v'})"; // the checks say the words of the one that was called
-  const B = roles.body, S = roles.note, space = env.space ?? 1;
+  const B = roles.body, S = roles.note, space = env.space ?? 1, z = autoSizes(env.geometryScale);
   const {laneIdx, kindOf} = checkSwimlaneAutoInput(band);
   const L = band.lanes.length, colW = Math.min(COL_MAX, Math.floor(w / L / 4) * 4), taskMax = Math.min(TASK_MAX, colW - 28); // colW: a multiple of 4, the lane borders are drawn on a 4px grid
   // no fixed number of lanes: the column width comes from the figure's width, so the most lanes is floor(w / (TASK_MIN + 28))
@@ -128,8 +130,8 @@ export function layoutSwimlaneAutoVertical(band: SwimlaneAutoBand, x: number, y:
     const nb = {label: n.label ?? n.id, ...r};
     out.labelBoxes.push(nb);
     obstacles.push({...r, node: n.id, text: false});
-    const iconH = n.icon ? ICON_H : 0;
-    if (n.icon) out.icons.push({node: out.nodes.length - 1, name: n.icon, glyph: must(n.iconGlyph), x: r.x + (r.w - TASK_ICON) / 2, y: r.y + 8, size: TASK_ICON, ...(n.iconTone ? {tone: n.iconTone} : {})});
+    const iconH = n.icon ? z.iconH : 0;
+    if (n.icon) out.icons.push({node: out.nodes.length - 1, name: n.icon, glyph: must(n.iconGlyph), x: r.x + (r.w - z.icon) / 2, y: r.y + 8, size: z.icon, ...(n.iconTone ? {tone: n.iconTone} : {})});
     if (m.lines) { out.texts.push(...nodeRuns({...r, y: r.y + iconH}, m.lines, roles).map(t => ({...t, anchor: 'middle' as const, part}))); continue; }
     const nm = named.get(n.id);
     if (!nm) continue;
@@ -239,8 +241,10 @@ export function layoutSwimlaneAutoVertical(band: SwimlaneAutoBand, x: number, y:
     + placed.filter(g => hits(g, b, 1)).length;
   /** The best spot for a flow's condition beside `pts` (and at `extra`: an edge the chip sits above (d −1) or below (d 1), moved
    *  sideways inside the figure), and what it runs into there. */
-  const chipSpot = (label: string, pts: Pt[], extra: Extra[] = []): {b: Box; at: Pt; n: number} => {
-    const lw = Math.ceil(textWidth(widthOf, label, S, 400)) + 2 * CHIP_PAD, lh = S + 8, spots: Pt[] = [];
+  const chipSpot = (label: string, pts: Pt[], extra: Extra[] = [], approval?: ApprovalChip): {b: Box; at: Pt; n: number} => {
+    // an approval chip (ADR 0096 D4) is placed like a condition's, at its own size
+    const size = approval ? approvalSize(approval.label, roles, widthOf) : undefined;
+    const lw = size?.w ?? Math.ceil(textWidth(widthOf, label, S, 400)) + 2 * CHIP_PAD, lh = size?.h ?? chipH(S), spots: Pt[] = [];
     pts.slice(1).forEach((q, k) => {
       const a = must(pts[k]);
       if (a.y === q.y) { const d = q.x > a.x ? 1 : -1, near = a.x + d * (6 + lw / 2), mid = (a.x + q.x) / 2; for (const sx of k ? [mid] : [near, mid]) spots.push({x: sx, y: a.y - lh / 2 - 3}, {x: sx, y: a.y + lh / 2 + 3}); }
@@ -256,11 +260,12 @@ export function layoutSwimlaneAutoVertical(band: SwimlaneAutoBand, x: number, y:
     for (const p of spots) { const n = clash(box(p)); if (n < least) { at = p; least = n; } if (n === 0) break; }
     return {b: box(at), at, n: least};
   };
-  const placeChip = (f: {label?: string}, i: number, pts: Pt[], extra: Extra[] = []): void => {
-    if (!f.label) return;
-    const {b, at} = chipSpot(f.label, pts, extra);
-    out.labels.push({text: f.label, ...b, tx: at.x, ty: b.y + S + 2, size: S, edge: i});
-    out.labelBoxes.push({label: f.label, ...b});
+  const placeChip = (f: {label?: string; approval?: ApprovalChip}, i: number, pts: Pt[], extra: Extra[] = []): void => {
+    const word = f.label ?? f.approval?.label;
+    if (!word) return;
+    const {b, at} = chipSpot(word, pts, extra, f.approval);
+    out.labels.push({text: word, ...b, tx: at.x, ty: b.y + S + 2, size: S, edge: i, ...(f.approval ? {approval: f.approval} : {})});
+    out.labelBoxes.push({label: word, ...b});
     obstacles.push({...b, node: '', text: true});
   };
   const routed = new Map<number, Pt[]>();

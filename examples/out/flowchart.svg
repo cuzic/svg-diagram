@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="824" viewBox="0 0 940 824" role="img" aria-labelledby="svg-title">
   <title id="svg-title">相談を受けたときの判断フロー</title>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/flowchart.ts","sourceSha256":"148b9f6f9e63ad3b9ddf7be27c68c168f8be67a6261e2fbe79bfd4d278d2dba3"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/flowchart.ts","sourceSha256":"148b9f6f9e63ad3b9ddf7be27c68c168f8be67a6261e2fbe79bfd4d278d2dba3","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
@@ -32,8 +32,8 @@
   <rect x="372" y="712" width="124" height="56" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <rect x="524" y="712" width="196" height="56" rx="8" fill="#ffffff" stroke="#b91c1c" stroke-width="2.5" stroke-dasharray="6,4"/>
   <text x="360" y="42" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">新人からの相談</text>
-  <text x="360" y="186" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">自分で答</text>
-  <text x="360" y="206" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">えられる？</text>
+  <text x="360" y="186" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">自分で答え</text>
+  <text x="360" y="206" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">られる？</text>
   <text x="284" y="384" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">回答する</text>
   <text x="436" y="374" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">調べれば</text>
   <text x="436" y="394" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">わかる？</text>

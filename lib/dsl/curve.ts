@@ -16,6 +16,7 @@ export function curve(points: CurveBand['points'], opts: CurveOpts = {}): CurveB
   for (const p of points) {
     if (typeof p.y !== 'number') throw new Error('curve(): every point needs a numeric y (0 = axis bottom, 1 = axis top)');
   }
+  if (opts.height !== undefined && !(opts.height > 0 && Number.isFinite(opts.height))) throw new Error(`curve(): height must be a positive number (got ${opts.height})`);
   return {
     type: 'curve', points,
     height: opts.height ?? 220,

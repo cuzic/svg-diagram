@@ -316,6 +316,7 @@ test('layout problems keep their messages without source capture', async () => {
     `connect(a:bottom -> b:top) label "Label" overlaps its own end "Second" by 51x21px (widen the gap between the boxes, shorten the label, or label a longer leg with route: 'elbow')`,
     'callout(b) line runs outside the 400x297 canvas (put the bubble on another side, or leave room with spacer())',
     'callout(b) label "Right" runs outside the 400x297 canvas (put the bubble on another side, or leave room with spacer())',
+    'connect(a:bottom -> b:top) label "Label" runs outside the 400x297 canvas and would be cut off: shorten the label, use chip: true (the label then sits on the line), or leave more room beside the line',
     `connect(b:left -> a:left) runs outside the 400x297 canvas: the boxes leave no room beside them for route: 'loop-side' (narrow them: row([box({id, width: 700})], {justify: 'center'}) per step, or give dip a smaller value)`,
     'stat: value "88888888888888888888888888888888" does not fit its box even at the smallest size (24px: needs 384px, the box has 320px).\n'
       + '  fix: widen the box (span / flex / width), shorten the value, or put the unit in the label.',

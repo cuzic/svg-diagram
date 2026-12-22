@@ -10,5 +10,6 @@ export function imageFillTextSize(data: Pick<ImageBand, 'labelRole' | 'marks' | 
   let size = fillTextSize(roles, data.labelRole);
   for (const mark of data.marks ?? []) size = Math.max(size, fillTextSize(roles, mark.role));
   for (const label of data.labels ?? []) size = Math.max(size, fillTextSize(roles, label.role));
+  for (const mark of data.marks ?? []) if (mark.note && typeof mark.note === 'object') size = Math.max(size, fillTextSize(roles, mark.note.role));
   return size;
 }

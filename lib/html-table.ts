@@ -1,14 +1,28 @@
 import {resolveBoxStyle} from './box-style.ts';
 import {escapeHtmlText as esc, px, type FontBox, type HtmlBandAdapter} from './html-adapter.ts';
 import {must} from './must.ts';
-import {PALETTE, textColorOf, type ToneEnv} from './tokens.ts';
+import {PALETTE, runColorOf, type ToneEnv} from './tokens.ts';
 import type {Align, Roles, Theme} from './types/core.ts';
-import type {LaidOutTable} from './types/sequence-table-swimlane.ts';
+import type {LaidOutTable, TableBadgeBox} from './types/sequence-table-swimlane.ts';
+import {inkBaseline} from './badge.ts';
+import {tableBadgeColors, tableBadgeRect} from './table-badge.ts';
 
 // One line of text at an absolute spot: `baseline` is where the glyphs sit (as the SVG <text> y would be), relative to the parent.
 function lineDiv(o: {fb: FontBox; left: number; baseline: number; width: number; align: Align; size: number; weight: number; mono: boolean; color: string; html: string}): string {
   const {ascent, descent} = o.fb(o.size, o.weight, o.mono);
   return `<div class="sd-t${o.mono ? ' sd-m' : ''}" style="left:${px(o.left)};top:${px(o.baseline - ascent)};width:${px(o.width)};text-align:${o.align};font-size:${o.size}px;font-weight:${o.weight};line-height:${ascent + descent}px;color:${o.color}">${o.html}</div>`;
+}
+
+// A table cell's badge (ADR 0114) as a box over its cell: (x0, y0) is the cell's content origin, as for its lines. The box's border is
+// inside it (box-sizing). One line: the padding puts the word's baseline where the SVG's pill puts it (its ink on the box's middle, ADR
+// 0118 D4; the baseline of a CSS line box is half its leading plus the font's ascent below its top). Wrapped: half the box's room above
+// its lines, one line box (LH) each.
+function badgeDiv(b: TableBadgeBox, x0: number, y0: number, c: {fill: string; stroke: string | null; dashed: boolean; text: string}, fb: FontBox): string {
+  const r = tableBadgeRect(b), lh = b.size * 1.4, edge = c.stroke ? 2 : 0;
+  const {ascent, descent} = fb(b.size, 700, false);
+  const top = b.lines.length === 1 ? inkBaseline(r.y + r.h / 2, b.size) - r.y - (lh - ascent - descent) / 2 - ascent : (b.h - b.lines.length * lh) / 2;
+  const border = `${c.stroke ? `border:2px ${c.dashed ? 'dashed' : 'solid'} ${c.stroke};` : ''}padding-top:${px(top - edge)};`;
+  return `<div class="sd-t" style="left:${px(r.x - x0)};top:${px(r.y - y0)};width:${px(r.w)};height:${px(r.h)};box-sizing:border-box;white-space:${b.lines.length === 1 ? 'nowrap' : 'normal'};${border}border-radius:${px(b.lines.length === 1 ? b.h / 2 : 10)};background:${c.fill};text-align:center;font-size:${b.size}px;font-weight:700;line-height:${px(b.size * 1.4)};color:${c.text}">${b.lines.map(esc).join('<br>')}</div>`;
 }
 
 // A real <table> (header cells are <th>, so assistive technology reads rows and columns) with fixed column widths and row heights;
@@ -37,10 +51,12 @@ function tablePlain(b: LaidOutTable, day: Theme, tones: ToneEnv, fb: FontBox, ro
       // a collapsed border takes half its width out of the cell on each side it has: shift the text back by that much
       const edge = j === 1 && b.rowHeader && i >= firstBody && firstBody >= 0 ? 3 : j > 0 ? 2 : 0;
       const topRule = i > 0 || b.titleBar ? 2 : 0;
-      const lines = c.lines.map((l, k) => lineDiv({fb, left: left - edge / 2, baseline: c.top - row.y - topRule / 2 + b.bodySize + k * b.bodySize * LH, width: c.w - left - right, align: c.align, size: b.bodySize, weight: c.bold ? 700 : 400, mono: c.mono, color: textColorOf(tones, c.tone, day), html: esc(l)})).join('');
+      const lines = c.lines.map((l, k) => lineDiv({fb, left: left - edge / 2, baseline: c.top - row.y - topRule / 2 + b.bodySize + k * b.bodySize * LH, width: c.w - left - right, align: c.align, size: b.bodySize, weight: c.bold ? 700 : 400, mono: c.mono, color: runColorOf(tones, c.tone, heading ? undefined : row.tone, day), html: esc(l)})).join('');
+      // a badge (ADR 0114): its word in a rounded box of its tone, at the place the SVG draws it
+      const badge = c.badge ? badgeDiv(c.badge, c.x + edge / 2, row.y + topRule / 2, tableBadgeColors(c.badge.tone, day, tones), fb) : '';
       const style = heading ? `background:${PALETTE[day].soft};` : '';
       const borderL = edge === 3 ? `border-left:3px solid ${PALETTE.text};` : edge ? `border-left:${rule};` : '';
-      return `<${tag}${scope} style="${style}${borderL}">${lines}</${tag}>`;
+      return `<${tag}${scope} style="${style}${borderL}">${lines}${badge}</${tag}>`;
     }).join('');
     return `<tr style="height:${px(row.h)};background:${bg};${i > 0 || b.titleBar ? `border-top:${rule};` : ''}">${cells}</tr>`;
   }).join('');
