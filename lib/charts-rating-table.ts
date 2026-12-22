@@ -16,6 +16,8 @@ export interface RatingTable<T> {
   highlight?: string[];
   /** A badge under highlighted column heads (compare() only): one more header line with a pill per highlighted column. */
   badge?: string;
+  /** How to make room when the columns do not fit (default: fewer columns). A transposed compare() says to drop criteria or transpose. */
+  fewer?: string;
   /** Tinted header, lines between the columns, and each cell split into its rating and its note. */
   ruled: boolean;
 }
@@ -47,7 +49,7 @@ export function layoutRatingTable<T>(t: RatingTable<T>, look: RatingLook<T>, g: 
   const floorW = Math.max(...t.rows.map(r => atomW(r, true)), t.corner ? atomW(t.corner, false) : 0) + 16;
   const rowW = Math.max(floorW, Math.min(Math.max(...t.rows.map(r => c.tw(r, true)), t.corner ? c.tw(t.corner) : 0) + 16, g.w * (t.ruled ? 0.24 : 0.38)));
   const colW = (g.w - rowW) / t.cols.length, noteW = colW - ratingW - 16;
-  if (t.ruled ? noteW < S * 4 : colW < ratingW) fail(who, `${t.cols.length} columns do not fit in ${Math.round(g.w)}px (raise width, or use fewer columns)`);
+  if (t.ruled ? noteW < S * 4 : colW < ratingW) fail(who, `${t.cols.length} columns do not fit in ${Math.round(g.w)}px (raise width, or use ${t.fewer ?? 'fewer columns'})`);
   const heads = t.cols.map(k => (t.ruled ? tryFit(k, colW - 16, colW - 16, true) : null) ?? fit(k, colW - 8, colW - 4, boldHead(k), `the column name "${k}"`));
   const names = t.rows.map(r => fit(r, rowW - 16, rowW - 16, true, `the row name "${r}"`));
   const corner = t.corner ? fit(t.corner, rowW - 16, rowW - 16, false, 'the corner text') : [];

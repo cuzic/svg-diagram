@@ -13,20 +13,25 @@ import type {CellMark} from './types/sequence-table-swimlane.ts';
 /** One cell: the rating and why, `['-', note]` for a note with no rating (ADR 0088 D4), or null for a cell that is not rated (drawn as a dash). */
 export type CompareCell = readonly [mark: Exclude<MatrixMark, '' | undefined>, note: string] | readonly ['-', string] | null;
 export interface CompareOpts extends ChartOpts {
-  /** The text in the top left corner (what the rows are: 比較軸). */
+  /** The text in the top left corner: what the rows are (比較軸), or with transpose what the options are (案). */
   corner?: string;
   /** Recommended columns, by name: they get harvey's tint and frame plus a badge (ADR 0088 D5). */
   highlight?: readonly string[];
   /** The badge under a recommended column head (default 推奨, 6 characters or fewer). Needs highlight. */
   highlightLabel?: string;
+  /** Draw the table the other way round: the options (cols) down the side and the criteria (rows) across the top. The cells are still
+   *  written one row per criterion; only the drawing turns. The column limit of 6 then counts the criteria. Not with highlight. */
+  transpose?: boolean;
 }
-export interface CompareSpec {rows: string[]; cols: string[]; cells: ({mark: CellMark | null; note: string} | null)[][]; corner: string; highlight: string[]; badge?: string}
+export interface CompareSpec {rows: string[]; cols: string[]; cells: ({mark: CellMark | null; note: string} | null)[][]; corner: string; highlight: string[]; badge?: string; transposed?: true}
 
 export function resolveCompare(rows: readonly string[], cols: readonly string[], cells: readonly (readonly CompareCell[])[], opts: CompareOpts = {}): CompareSpec {
   if (!Array.isArray(rows) || rows.length === 0) fail('compare', 'needs at least one row');
   if (!Array.isArray(cols) || cols.length === 0) fail('compare', 'needs at least one column');
-  if (cols.length > 6) fail('compare', `${cols.length} columns is over the limit of 6 (every cell holds a sentence): ${rows.length <= 6 && cols.length <= 20 ? 'put the options as rows and the criteria as columns (transpose), or split into two figures' : 'split into two figures'}`);
-  if (rows.length > 20) fail('compare', `${rows.length} rows is over the limit of 20 (every cell holds a sentence): split into two figures`);
+  // The limits count the table as drawn: transposed, the criteria are its columns and the options its rows.
+  const tr = !!opts.transpose, across = tr ? rows : cols, down = tr ? cols : rows, as = tr ? ' when transposed' : '';
+  if (across.length > 6) fail('compare', `${across.length} ${tr ? 'criteria are over the limit of 6 columns' : 'columns is over the limit of 6'}${as} (every cell holds a sentence): ${down.length <= 6 && across.length <= 20 ? `${tr ? 'drop transpose' : 'transpose: true (the options as rows and the criteria as columns)'}, or ` : ''}split into two figures`);
+  if (down.length > 20) fail('compare', `${down.length} ${tr ? 'options are over the limit of 20 rows' : 'rows is over the limit of 20'}${as} (every cell holds a sentence): split into two figures`);
   rows.forEach((r, i) => checkText('compare', `row ${i + 1}`, r));
   cols.forEach((k, j) => checkText('compare', `column ${j + 1}`, k));
   if (new Set(rows).size !== rows.length || new Set(cols).size !== cols.length) fail('compare', 'row names and column names must each be unique');
@@ -46,8 +51,9 @@ export function resolveCompare(rows: readonly string[], cols: readonly string[],
     });
   });
   const highlight = [...(opts.highlight ?? [])];
+  if (tr && highlight.length) fail('compare', 'highlight marks a column, so it cannot be used with transpose (drop one of them)');
   for (const h of highlight) if (!cols.includes(h)) fail('compare', `highlight "${h}" is not a column name`);
-  if (opts.highlightLabel !== undefined && highlight.length === 0) fail('compare', `highlightLabel "${opts.highlightLabel}" needs highlight (name a recommended column)`);
+  if (opts.highlightLabel !== undefined && highlight.length === 0) fail('compare', `highlightLabel "${opts.highlightLabel}" needs highlight (${tr ? 'which cannot be used with transpose: drop highlightLabel' : 'name a recommended column'})`);
   let badge: string | undefined;
   if (highlight.length) {
     const label = checkText('compare', 'highlightLabel', opts.highlightLabel ?? '推奨');
@@ -55,7 +61,7 @@ export function resolveCompare(rows: readonly string[], cols: readonly string[],
     if (n > 6) fail('compare', `highlightLabel "${label}" is ${n} characters (6 or fewer)`);
     badge = label;
   }
-  return {rows: [...rows], cols: [...cols], cells: grid, corner: opts.corner ?? '', highlight, badge};
+  return {rows: [...down], cols: [...across], cells: tr ? cols.map((_k, j) => grid.map(r => r[j] ?? null)) : grid, corner: opts.corner ?? '', highlight, badge, ...(tr ? {transposed: true as const} : {})};
 }
 function markIn(m: MatrixMark | null, where: string): CellMark {
   // Marks that mean "no mark" get the note-only form; anything else keeps markOf's message.
@@ -88,7 +94,7 @@ export function compareTexts(s: CompareSpec): [string, number][] {
 
 export function layoutCompare(s: CompareSpec, g: ChartGeom): LaidOutChartPart {
   const cells = s.cells.map(r => r.map(c => c ? {rating: c.mark, note: c.note} : null));
-  return layoutRatingTable({rows: s.rows, cols: s.cols, cells, corner: s.corner, highlight: s.highlight, badge: s.badge, ruled: true}, {
+  return layoutRatingTable({rows: s.rows, cols: s.cols, cells, corner: s.corner, highlight: s.highlight, badge: s.badge, ruled: true, ...(s.transposed ? {fewer: 'fewer criteria, or drop transpose'} : {})}, {
     who: 'compare', ratingW: Math.max(36, Math.ceil(g.size * 2.6)), ratingH: Math.round(g.size * 1.25) + 16,
     // A cell with no mark never reaches draw (the table writes its note across the whole cell).
     draw: (c, cx, cy, mark, of) => { const m = CELL_MARKS[mark as CellMark]; c.text(m.glyph, cx, c.mid(cy), 'middle', m.tone, {bold: m.bold, of}); },
