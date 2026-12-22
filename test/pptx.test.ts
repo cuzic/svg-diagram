@@ -587,3 +587,22 @@ test('putAt marks only the items its draw adds', () => {
   putAt(c, 'under', () => { items.push({k: 'rect'}, {k: 'text'}); });
   assert.deepEqual(items.map(i => i.at), [undefined, 'under', 'under']);
 });
+
+test('a line broken at a space keeps the space at its end, in a box and a table cell; a word broken in two gets none', async () => {
+  const {breakSpaces} = await import('../lib/pptx/text.ts');
+  assert.deepEqual(breakSpaces('git revert で戻す', ['git', 'revert で戻す']), ['git ', 'revert で戻す']);
+  assert.deepEqual(breakSpaces('abcdefgh', ['abcd', 'efgh']), ['abcd', 'efgh'], 'a word broken in two');
+  assert.deepEqual(breakSpaces('a\nb', ['a', 'b']), ['a', 'b'], 'a written line break');
+  assert.deepEqual(breakSpaces('長い文です', ['長い…']), ['長い…'], 'lines that are not the text in order');
+  assert.deepEqual(breakSpaces('大阪府\u3000名古屋市', ['大阪府', '名古屋市']), ['大阪府\u3000', '名古屋市'], 'the space the text had');
+  const {table, box, em} = await import('../lib/dsl.ts');
+  const {planSlide, fontsOf} = await import('../lib/pptx/slide.ts');
+  const d = diagram({theme: 'blue', width: 360}).add(box({title: 'Use git revert to undo the merge commit safely'}), box({body: ['Undo it with ', em.b('git'), ' revert, then push the new commit']}), box({title: 'Centred git revert words wrap here too', align: 'center'}), box({body: ['東京都\u3000', em.b('大阪府'), '\u3000名古屋市\u3000福岡市\u3000札幌市\u3000仙台市\u3000広島市']}),
+    table([{label: 'Command'}, {label: 'Note', flex: 3}], [['git revert', 'Creates a new commit that undoes an earlier commit safely']]));
+  const {laidOut} = await renderDiagram(d, {name: 'w.svg', budget: 'cacheOnly'});
+  const texts = [...planSlide(laidOut, fontsOf()).xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m => m[1]);
+  assert.ok(texts.join('').includes('Undo it with git revert, then push the new commit'), 'a line with spans: the space in its last span');
+  assert.ok(!texts.some(t => /[^ -~]+ $/.test(t ?? '') && /市|府/.test(t ?? '')), 'an ideographic space stays one in a line with spans');
+  assert.ok(!texts.some(t => t?.endsWith(' ') && /Centred|wrap here/.test(t)), 'a centred line gets no space');
+  assert.ok(texts.length > 6 && texts.join('').includes('Use git revert to undo the merge commit safely') && texts.join('').includes('Creates a new commit that undoes an earlier commit safely'), JSON.stringify(texts));
+});
