@@ -143,7 +143,7 @@
 - [ ] `screens`（画面遷移。個別入口からの SVG と依存除外は検証済み。状態マトリクスの描画と未設計の所見を個別入口で検証済み。画面遷移と状態マトリクスの入力ビルダー・配置処理を分離し、片方を import した際に他方の処理が入らないことを検証。画面遷移と状態マトリクスでウィジェット・装飾を個別に登録可能。片方だけ選ぶと他方の配置処理・入力ビルダー・文字測定処理を依存から除外）
 - [ ] `comic`
 - [ ] `chat`（個別入口 `svg-diagram/bands/chat` からの SVG と依存除外、`comic` の配置・描画が入らないことは検証済み）
-- [ ] `routeStrip`（道のり図。個別入口 `svg-diagram/bands/route-strip` からの SVG と依存除外は検証済み。spec の部品は ADR 0125 U2）
+- [x] `routeStrip`（道のり図。個別入口 `svg-diagram/bands/route-strip` からの SVG と依存除外、spec の部品 `svg-diagram/spec/parts/route-strip` も検証済み）
 
 ## グラフ・図式
 

@@ -39,6 +39,23 @@ function oneLine(node: unknown): unknown {
   return o['type'] === 'string' && o['minLength'] !== undefined && o['pattern'] === undefined && o['enum'] === undefined ? {...o, ...ONE_LINE} : o;
 }
 
+/** A routeStrip time, for the editor only: the part's check (routeStripIssues) is what refuses one (ADR 0125 D11). */
+const CLOCK_PATTERN = {pattern: '^([0-9]|[0-3][0-9]|4[0-7]):[0-5][0-9]$', patternErrorMessage: "Write a time as H:MM, such as '9:05' (0:00 to 47:59; past 24 is the next day)."};
+/** The routeStrip part `b` with CLOCK_PATTERN on its stops' `at` and `until` (the part schema language has no `pattern`). */
+function clockTimes(b: JsonSchema): JsonSchema {
+  type Node = {properties: {strips: Node; stops: Node; at: Node; until: Node}; items: Node};
+  const strips = (b as unknown as Node).properties.strips, stops = strips.items.properties.stops, stop = stops.items;
+  if ([stop.properties.at, stop.properties.until].some(f => (f as {type?: unknown})['type'] !== 'string')) {
+    throw new Error('clockTimes: the routeStrip stop schema changed (at / until are no longer strings)');
+  }
+  const times = {...stop.properties, at: {...stop.properties.at, ...CLOCK_PATTERN}, until: {...stop.properties.until, ...CLOCK_PATTERN}};
+  const items = {...strips.items, properties: {...strips.items.properties, stops: {...stops, items: {...stop, properties: times}}}};
+  return {...b, properties: {...b.properties, strips: {...strips, items}}} as JsonSchema;
+}
+
+/** Part schemas the editor gets more of than the CLIs check with, by part type. */
+const EDITOR_ONLY: Partial<Record<string, (b: JsonSchema) => JsonSchema>> = {routeStrip: clockTimes};
+
 const typeOf = (b: JsonSchema): string => {
   const t = b.properties?.['type']?.const;
   if (typeof t !== 'string') throw new Error(`a part schema without a "type" const: ${JSON.stringify(b).slice(0, 80)}`);
@@ -65,7 +82,7 @@ function partsDefinitions(): Record<string, SchemaNode> {
   };
   return {
     parts: oneLine({...parts, items}) as SchemaNode,
-    ...Object.fromEntries(branches.map(b => [`part.${typeOf(b)}`, oneLine({...b, description: about(b)}) as SchemaNode])),
+    ...Object.fromEntries(branches.map(b => [`part.${typeOf(b)}`, oneLine({...(EDITOR_ONLY[typeOf(b)]?.(b) ?? b), description: about(b)}) as SchemaNode])),
   };
 }
 

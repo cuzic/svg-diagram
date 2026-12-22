@@ -113,7 +113,7 @@ try {
   };
   const standaloneSpecBands = [
     'bowtie', 'bubble', 'butterfly', 'chevron', 'cloud', 'combo', 'compare', 'concentric', 'cycle',
-    'forest', 'funnel', 'gantt', 'harvey', 'heatmap', 'pert', 'pyramid', 'quadrant', 'radar', 'sankey', 'sequence',
+    'forest', 'funnel', 'gantt', 'harvey', 'heatmap', 'pert', 'pyramid', 'quadrant', 'radar', 'route-strip', 'sankey', 'sequence',
     'timeline', 'tornado', 'treemap', 'value-chain', 'venn', 'waterfall',
   ];
   const specBandEntries = [
@@ -129,7 +129,7 @@ try {
     'check-sheet', 'chevron', 'class-diagram', 'cloud', 'combo', 'compare', 'concentric', 'control-chart', 'cycle', 'decision-ladder',
     'dependency-network', 'fault-tree', 'flowchart', 'fmea', 'funnel', 'gantt', 'harvey', 'heatmap', 'histogram', 'is-is-not',
     'journey-map', 'lines', 'matrix', 'mekko', 'mindmap', 'pareto', 'pdpc', 'pert', 'pyramid', 'qfd', 'quadrant', 'raci', 'radar',
-    'range-bars', 'relation-diagram', 'sankey', 'scatter', 'sequence', 'stacked-bars', 'state-diagram', 'steps', 'strategy-canvas',
+    'range-bars', 'relation-diagram', 'route-strip', 'sankey', 'scatter', 'sequence', 'stacked-bars', 'state-diagram', 'steps', 'strategy-canvas',
     'swimlane', 'table', 'timeline', 'forest', 'tornado', 'tree', 'treemap', 'value-chain', 'venn', 'versus', 'waterfall', 'why-why-table',
     'why-why-tree',
   ];
@@ -154,6 +154,7 @@ try {
         ...(!bands.some(band => /^(?:cause|states|classes|tree|fta|bowtie)\.js$/.test(band)) ? ['verify-layout-fit.js'] : []),
         ...(!bands.includes('fta.js') ? ['fta-rules.js'] : []),
         ...(!bands.includes('forest.js') ? ['forest-rules.js'] : []),
+        ...(!bands.includes('route-strip.js') ? ['route-strip-rules.js', 'emit-route-strip.js', 'clock.js'] : []),
         ...(!bands.includes('table.js') ? ['table-rules.js', 'table-number-rules.js'] : []),
         ...(!bands.includes('swimlane.js') ? ['swimlane-rules.js'] : []),
         ...(!bands.some(band => ['box.js', 'group.js', 'grid.js', 'row.js', 'quadrant.js'].includes(band)) ? ['layout-metrics.js'] : [])],

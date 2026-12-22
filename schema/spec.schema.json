@@ -214,6 +214,7 @@
               "classDiagram",
               "pert",
               "timeline",
+              "routeStrip",
               "tree",
               "dependencyNetwork",
               "faultTree",
@@ -283,6 +284,7 @@
               "A UML class diagram: classes with attributes and methods, and relations. inherit and implement run from the child to the parent (triangle at the parent); compose and aggregate put the diamond on `from`, the whole; arrow is a directed association, depend a dashed dependency, assoc a plain line. Parents are placed above.",
               "A PERT network (activity on node): tasks with a duration and the tasks that must finish first. The earliest and latest start and finish, the slack and the critical path (zero slack, drawn in red) are worked out. No task may depend on itself, directly or round a circle.",
               "A time axis, in one of two forms. Date form: dates are 'YYYY', 'YYYY-MM' or 'YYYY-MM-DD'. Give any of now (today, always written out), the deadline the figure is about and marks (other dates); with both now and deadline the time left between them is written ('あと 1 年 3 か月'). from and to may be left out: the axis then runs from the first to the last date with a little padding. Number form: unit ('ms', '日' ...), from and to as numbers, lanes (rows), events (dots) and spans (bars, or a dimension line with dim).",
+              "A day's route as one vertical line whose length is proportional to time: a stay (a place with until) is a thick bar, a travel a dotted line with its means and its time worked out from the times ('車 2時間20分'). One to three strips on one scale, side by side when each gets 300px, else stacked. Where the words need more room than the time gives, a thin line that is not time is added under the part drawn to scale, and the note under the figure says so. Use steps when the order matters but not the time, gantt for the spans of several tasks, timeline when an axis and rows are needed.",
               "A tree of boxes joined by lines, such as an organization, a breakdown of work (WBS) or a category hierarchy: the root at the top (or the left with dir right), each node with its children below it.",
               "A dependency network: things (services, modules, teams) and typed arrows between them: depends, uses, blocks or relates. A node kind and each arrow type are named in a legend; a weight thickens the arrow.",
               "A fault tree (FTA): the top event (the failure to prevent) at the top, a logic gate under each event (and, or, vote, inhibit) and its inputs below, down to basic events (circles) and undeveloped events (diamonds). An event with no gate needs a kind. `{ref: id}` repeats a basic event that feeds two gates. cutSets marks the events that alone cause the top event; quant works out its probability from every basic event's p.",
@@ -874,6 +876,21 @@
             },
             "then": {
               "$ref": "#/definitions/part.timeline"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "routeStrip"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "$ref": "#/definitions/part.routeStrip"
             }
           },
           {
@@ -2649,6 +2666,61 @@
                 {
                   "at": "2027-01",
                   "label": "移行開始"
+                }
+              ]
+            }
+          },
+          {
+            "label": "routeStrip",
+            "description": "A day's route as one vertical line whose length is proportional to time: a stay (a place with until) is a thick bar, a travel a dotted line with its means and its time worked out from the times ('車 2時間20分'). One to three strips on one scale, side by side when each gets 300px, else stacked. Where the words need more room than the time gives, a thin line that is not time is added under the part drawn to scale, and the note under the figure says so. Use steps when the order matters but not the time, gantt for the spans of several tasks, timeline when an axis and rows are needed.",
+            "body": {
+              "type": "routeStrip",
+              "strips": [
+                {
+                  "title": "行き",
+                  "leg": "車",
+                  "stops": [
+                    {
+                      "at": "9:10",
+                      "label": "駅前"
+                    },
+                    {
+                      "at": "11:25",
+                      "until": "12:05",
+                      "label": "展望台",
+                      "note": "散歩"
+                    },
+                    {
+                      "at": "12:35",
+                      "until": "15:50",
+                      "label": "植物園",
+                      "note": "昼食"
+                    },
+                    {
+                      "at": "17:15",
+                      "label": "宿"
+                    }
+                  ]
+                },
+                {
+                  "title": "帰り",
+                  "leg": "車",
+                  "stops": [
+                    {
+                      "at": "9:20",
+                      "label": "宿"
+                    },
+                    {
+                      "at": "10:05",
+                      "until": "11:45",
+                      "label": "湖畔の公園",
+                      "note": "ボート"
+                    },
+                    {
+                      "at": "13:10",
+                      "label": "駅前"
+                    }
+                  ]
                 }
               ]
             }
@@ -10500,6 +10572,132 @@
       ],
       "additionalProperties": false,
       "description": "A time axis, in one of two forms. Date form: dates are 'YYYY', 'YYYY-MM' or 'YYYY-MM-DD'. Give any of now (today, always written out), the deadline the figure is about and marks (other dates); with both now and deadline the time left between them is written ('あと 1 年 3 か月'). from and to may be left out: the axis then runs from the first to the last date with a little padding. Number form: unit ('ms', '日' ...), from and to as numbers, lanes (rows), events (dots) and spans (bars, or a dimension line with dim)."
+    },
+    "part.routeStrip": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "routeStrip"
+        },
+        "strips": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20,
+                "description": "The strip's heading (\"行き\").",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "sub": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 30,
+                "description": "A small word beside the heading (\"海沿いの道\").",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "leg": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 10,
+                "description": "How the route goes between its places by default (\"車\", \"徒歩\").",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "stops": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 16,
+                      "description": "Arrival: 'H:MM' or 'HH:MM', 0:00 to 47:59 (past 24 is the next day: '25:10' is 1:10 the next morning).",
+                      "pattern": "^([0-9]|[0-3][0-9]|4[0-7]):[0-5][0-9]$",
+                      "patternErrorMessage": "Write a time as H:MM, such as '9:05' (0:00 to 47:59; past 24 is the next day)."
+                    },
+                    "until": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 16,
+                      "description": "Departure: written, the place is a stay (a thick bar); left out, the route passes the place (a point): 'H:MM' or 'HH:MM', 0:00 to 47:59 (past 24 is the next day: '25:10' is 1:10 the next morning).",
+                      "pattern": "^([0-9]|[0-3][0-9]|4[0-7]):[0-5][0-9]$",
+                      "patternErrorMessage": "Write a time as H:MM, such as '9:05' (0:00 to 47:59; past 24 is the next day)."
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 30,
+                      "description": "The place.",
+                      "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                      "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                    },
+                    "note": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 30,
+                      "description": "A word under the place (\"散歩\"); a stay's length is written before it.",
+                      "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                      "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                    },
+                    "leg": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 10,
+                      "description": "How the route goes from here to the next place: overrides the strip's leg. Not on the last place.",
+                      "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                      "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                    },
+                    "tone": {
+                      "type": "string",
+                      "enum": [
+                        "accent",
+                        "muted",
+                        "danger"
+                      ],
+                      "description": "The colour of the stay's bar (default accent). Only on a stay; say what a colour means in the note."
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 2,
+                "maxItems": 12
+              }
+            },
+            "required": [
+              "stops"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 3
+        },
+        "height": {
+          "type": "number",
+          "minimum": 120,
+          "maximum": 2000,
+          "description": "The length (px) of the part drawn to scale of the longest strip (default 480 side by side, 360 stacked)."
+        },
+        "legend": {
+          "type": "boolean",
+          "description": "false: no note under the figure (then say in the text what the thin lines are)."
+        }
+      },
+      "required": [
+        "type",
+        "strips"
+      ],
+      "additionalProperties": false,
+      "description": "A day's route as one vertical line whose length is proportional to time: a stay (a place with until) is a thick bar, a travel a dotted line with its means and its time worked out from the times ('車 2時間20分'). One to three strips on one scale, side by side when each gets 300px, else stacked. Where the words need more room than the time gives, a thin line that is not time is added under the part drawn to scale, and the note under the figure says so. Use steps when the order matters but not the time, gantt for the spans of several tasks, timeline when an axis and rows are needed."
     },
     "part.tree": {
       "type": "object",
