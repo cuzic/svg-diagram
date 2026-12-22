@@ -137,6 +137,7 @@ export function layoutRouteStrip(data: RouteStripBand, env: PublicEnv): {laid: L
     list.forEach((t, i) => laid.texts.push({x, y: top + i * lh + lh / 2 + 0.35 * size, text: t, size, weight, anchor, tone}));
   const box = (label: string, x: number, y: number, w: number, h: number) => { if (h > 0) laid.boxes.push({label, x, y, w, h}); };
   const widest = (list: string[], size: number, weight: number) => Math.max(0, ...list.map(t => width(t, size, weight)));
+  // the findings are Japanese whatever lang the figure has (D8)
   const fmt = (m: number) => formatDuration(m, 'ja') || '0分';
 
   let cursor = y0, bottom = y0;
@@ -173,6 +174,12 @@ export function layoutRouteStrip(data: RouteStripBand, env: PublicEnv): {laid: L
       const len = Math.max(k * seg.t, seg.m);
       let prop = seg.kind === 'stay' ? Math.max(2, k * seg.t) : k * seg.t, pad = len - prop;
       if (pad < 2) { prop = len; pad = 0; }
+      // lines end on a ring's or a dot's outline, not its centre (D10)
+      const top = y + edge(seg.stop), end = y + len - (seg.stop < last ? edge(seg.stop + 1) : 0);
+      // a travel that takes time shows at least one dot, even where k·t is inside the mark it leaves
+      const dotsTo = seg.kind === 'stay' ? y + prop : Math.min(Math.max(y + prop, seg.t > 0 ? top + 2 * gs : top), end);
+      // a thin line that would be hidden inside the next mark is not drawn: the bar or the dots go on to it instead
+      if (pad && end - dotsTo < 2) { prop = len; pad = 0; }
       const out: RouteStripSegment = {kind: seg.kind, minutes: seg.t, y, len, min: seg.m, prop, pad};
       if (seg.kind === 'stay') {
         const tone = stop.tone ?? 'accent';
@@ -180,11 +187,9 @@ export function layoutRouteStrip(data: RouteStripBand, env: PublicEnv): {laid: L
         if (!laid.tones.includes(tone)) laid.tones.push(tone);
         if (pad) laid.pads.push({x: lineX, y1: y + prop, y2: y + len});
       } else {
-        // lines end on a ring's or a dot's outline, not its centre (D10)
-        const top = y + edge(seg.stop), end = y + len - edge(seg.stop + 1);
-        const dotsTo = pad ? Math.min(y + prop, end) : end;
-        if (dotsTo - top > 0.5) laid.travels.push({x: lineX, y1: top, y2: dotsTo});
-        if (pad) laid.pads.push({x: lineX, y1: Math.max(y + prop, top), y2: end});
+        const to = pad ? dotsTo : end;
+        if (to - top > 0.5) laid.travels.push({x: lineX, y1: top, y2: to});
+        if (pad) laid.pads.push({x: lineX, y1: Math.max(to, top), y2: end});
         if (seg.hLeg) {
           // the travel's words sit in the middle of the room between the place above and the next place's name (D4 1)
           const a = y + seg.s + g, b = y + len - l / 2 - g, legTop = (a + b) / 2 - seg.hLeg / 2, w = widest(seg.leg, N, 400);
@@ -222,6 +227,5 @@ export function layoutRouteStrip(data: RouteStripBand, env: PublicEnv): {laid: L
   if (textW < 180 * gs) laid.notes.push({rule: 'route-strip-narrow', severity: 'warn', message: `routeStrip: 名前の欄が ${Math.round(textW)}px しかない。図を広くするか、名前を短くする`});
   if (padded && !legendOn) laid.notes.push({rule: 'route-strip-unexplained', severity: 'warn', message: 'routeStrip: 細い線(時間を表さない余白)の説明が図に無い。legend を消さないか、本文で説明して accept する'});
   laid.h = bottom - y0;
-  const texts: TextItem[] = laid.texts.map(t => ({x: t.x, y: t.y, text: t.text, size: t.size, weight: t.weight, anchor: t.anchor, tone: t.tone}));
-  return {laid, h: laid.h, texts};
+  return {laid, h: laid.h, texts: laid.texts};
 }

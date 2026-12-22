@@ -59,7 +59,7 @@ export function routeStripIssues(input: {strips: unknown; height?: unknown; lege
       const a = parseClock(stop.at);
       if (a === undefined) add(`${sp}.at`, notClock(stop.at));
       else if (depart && a < depart.minutes) {
-        const night = depart.minutes >= 20 * 60 && a < 6 * 60 ? `。夜をまたぐなら '${clockOf(a + 24 * 60)}' のように 24 を足して書く` : '';
+        const night = depart.minutes >= 20 * 60 && a < 6 * 60 && a + 24 * 60 >= depart.minutes ? `。夜をまたぐなら '${clockOf(a + 24 * 60)}' のように 24 を足して書く` : '';
         add(`${sp}.at`, `'${stop.at}' が前の場所の発った時刻 '${depart.text}' より早い。時刻を見直すか、場所の順を入れ替える${night}`);
       }
       let u: number | undefined;

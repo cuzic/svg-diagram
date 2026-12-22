@@ -604,7 +604,7 @@
         "route-strip-narrow": {
           "type": "string",
           "minLength": 1,
-          "description": "routeStrip(): 場所の名前の欄が 180px より狭い。図を広くするか、名前を短くする（許容する理由を書く）"
+          "description": "routeStrip(): 場所の名前の欄が 180px(canvas では geometryScale 倍)より狭い。図を広くするか、名前を短くする（許容する理由を書く）"
         },
         "route-strip-unexplained": {
           "type": "string",
