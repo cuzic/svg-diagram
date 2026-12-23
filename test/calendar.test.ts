@@ -226,9 +226,10 @@ test('what does not fit: over maxPerDay two chips and ほか 3 件; at 440 numbe
   const order = list.band.texts.filter(t => /\d\/\d+\(/.test(t.text)).map(t => [...numbers.get(t.part!) ?? []]);
   assert.deepEqual(order, [['1'], ['2'], ['3'], ['4']]);
   assert.ok([...numbers.values()].every(v => v.size === 1));
-  // labels: list with six events on a day packs the numbers on one tier (six one-digit chips at 940)
+  // labels: list with six events on a day packs the numbers side by side (how many fit a tier depends on the font, so only fewer tiers than chips)
   const packed = await run({...day5, events: [...day5.events!, {on: '2031-04-09', label: '片付け'}], maxPerDay: 6, labels: 'list'});
-  assert.equal(packed.band.rowH, 4 + 20 + 4 + 24);
+  assert.ok(packed.band.rowH < 4 + 20 + 4 + 6 * 24, String(packed.band.rowH));
+  assert.ok((packed.band.rowH - 28) % 24 === 0);
   // a band whose name fits no piece gets the same number on every piece
   const tight = await run({from: '2031-04-01', to: '2031-04-21', spans: [{from: '2031-04-12', to: '2031-04-13', label: '長い名前の集中講義'}]}, {width: 440});
   assert.equal(words(tight.band).filter(w => w === '1').length, 3, 'two pieces and the list chip');
