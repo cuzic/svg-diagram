@@ -23,9 +23,12 @@ export function locatedTexts(bands: readonly Band[], withHeadings = false, withC
       // a monospaced table column or cell (a cell's own mono first, as drawn) is code (a command, an ID): not prose to read for terms
       if (!withCode && k === 'rows' && 'columns' in v && Array.isArray(v.columns) && Array.isArray(x)) {
         const cols = v.columns as {mono?: boolean}[];
+        // inline code (ADR 0138) likewise: a cell or note row with spans is read for its prose pieces only
+        const prose = (o: unknown, whole: unknown): unknown => typeof o === 'object' && o !== null && 'spans' in o && Array.isArray(o.spans) ? (o.spans as {text: string; code?: true}[]).filter(sp => !sp.code).map(sp => sp.text) : whole;
         for (const row of x as unknown[]) {
           const cells: unknown = Array.isArray(row) ? row : typeof row === 'object' && row !== null && 'cells' in row ? row.cells : undefined;
-          if (Array.isArray(cells)) cells.forEach((c: unknown, j) => { if (!((typeof c === 'object' && c !== null && 'mono' in c ? c.mono : undefined) ?? cols[j]?.mono)) walk(c, true, sourceOf(row as object) ?? loc, k); });
+          if (Array.isArray(cells)) cells.forEach((c: unknown, j) => { if (!((typeof c === 'object' && c !== null && 'mono' in c ? c.mono : undefined) ?? cols[j]?.mono)) walk(prose(c, c), true, sourceOf(row as object) ?? loc, k); });
+          else if (typeof row === 'object' && row !== null && 'note' in row) walk(prose(row, row.note), true, sourceOf(row) ?? loc, k);
         }
         continue;
       }

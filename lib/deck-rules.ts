@@ -111,7 +111,7 @@ export function titleCount(title: string): number | undefined {
  * own fields (a table's rows, a fmea's cause, a why tree's whys) need no list here. An enum value (muted, accent) holds no 。 and spells
  * itself the same way each time, so D9 and D30 do not see it.
  */
-const NOT_TEXT: ReadonlySet<string> = new Set(['type', 'id', 'ids', 'from', 'to', 'ref', 'tone', 'kind', 'shape', 'color', 'colour', 'icon', 'layout', 'align', 'side', 'dir', 'direction', 'style', 'status', 'state', 'level', 'unit', 'format', 'src', 'href', 'url', 'parent', 'group', 'lane', 'current', 'symbol', 'marker']);
+const NOT_TEXT: ReadonlySet<string> = new Set(['type', 'id', 'ids', 'from', 'to', 'ref', 'tone', 'kind', 'shape', 'color', 'colour', 'icon', 'layout', 'align', 'side', 'dir', 'direction', 'style', 'status', 'state', 'level', 'unit', 'format', 'src', 'href', 'url', 'parent', 'group', 'lane', 'current', 'symbol', 'marker', 'code']);
 /** D9, D30: the texts of a figure written as a JSON spec, with their places (`parts[0].items[1].body`); a comic's balloons are left out (D9). */
 export function specTexts(figure: unknown): {text: string; at: string}[] {
   const out: {text: string; at: string}[] = [];
@@ -119,7 +119,21 @@ export function specTexts(figure: unknown): {text: string; at: string}[] {
     if (typeof v === 'string') { if (v.trim()) out.push({text: v, at}); return; }
     if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${at}[${i}]`)); return; }
     if (typeof v !== 'object' || v === null) return;
-    for (const [k, x] of Object.entries(v)) if (!NOT_TEXT.has(k)) walk(x, `${at}.${k}`);
+    // a table's monospace cells and columns are code, as the figure's term-variant reads them (ADR 0138; {code} pieces are NOT_TEXT)
+    const cols = 'columns' in v && Array.isArray(v.columns) ? v.columns as {mono?: unknown}[] : undefined;
+    for (const [k, x] of Object.entries(v)) {
+      if (NOT_TEXT.has(k)) continue;
+      if (cols && k === 'rows' && Array.isArray(x)) {
+        x.forEach((row: unknown, r) => {
+          const cells = Array.isArray(row) ? row : typeof row === 'object' && row !== null && 'cells' in row && Array.isArray(row.cells) ? row.cells as unknown[] : undefined;
+          if (!cells) { walk(row, `${at}.rows[${r}]`); return; }
+          const base = Array.isArray(row) ? `${at}.rows[${r}]` : `${at}.rows[${r}].cells`;
+          cells.forEach((c: unknown, j) => { if (((typeof c === 'object' && c !== null && 'mono' in c ? c.mono : undefined) ?? cols[j]?.mono) !== true) walk(c, `${base}[${j}]`); });
+        });
+        continue;
+      }
+      walk(x, `${at}.${k}`);
+    }
   };
   const parts = (figure as {parts?: unknown} | null)?.parts;
   if (Array.isArray(parts)) parts.forEach((p, i) => { if ((p as {type?: unknown} | null)?.type !== 'comic') walk(p, `parts[${i}]`); });

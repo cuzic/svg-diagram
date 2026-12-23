@@ -7,6 +7,8 @@ import type {LaidOutDiagram} from '../types/index.ts';
 import type {LaidOutTable} from '../types/sequence-table-swimlane.ts';
 import {emu, hex, solidFill, attr, type Fonts} from './xml.ts';
 import {breakSpaces, runXml} from './text.ts';
+import {DEFAULT_MONO_FONT} from './slide-core.ts';
+import type {Span} from '../types/text-bands.ts';
 
 /** How many grid columns a cell covers: the layout gives x/w only, so match them back against the column grid. */
 function spanOf(b: LaidOutTable, c: {x: number; w: number}): number {
@@ -28,7 +30,13 @@ export function tableXml(id: number, b: LaidOutTable, ld: LaidOutDiagram, tones:
   const ln = (tag: string, color: string, w: number) => `<a:${tag} w="${emu(w)}" cap="flat" cmpd="sng" algn="ctr">${solidFill(color)}<a:prstDash val="solid"/><a:round/><a:headEnd type="none" w="med" len="med"/><a:tailEnd type="none" w="med" len="med"/></a:${tag}>`;
   const OUTER: [string, number] = [PALETTE.text, 2.5], INNER: [string, number] = [PALETTE.border, 2], HEADING: [string, number] = [PALETTE.text, 3];
   const firstBody = b.rows.findIndex(r => !r.header);
-  const cell = (lines: readonly string[], o: {col: number; span: number; first: boolean; last: boolean; top: number; rowY: number; fill: string; color: string; bold: boolean; mono: boolean; align: 'l' | 'ctr' | 'r'; size: number; marL: number; body: boolean}): string => {
+  // inline code (ADR 0138): its own run in BIZ UDGothic (whatever the deck's font), on a plain cell highlighted with the code ground
+  // (highlight comes after the fill and before latin in a:rPr)
+  const codeRun = (text: string, o: {size: number; bold: boolean; color: string; ground: boolean}): string => {
+    const run = runXml(text, o.size, o.bold, true, hex(o.color), {...fonts, mono: DEFAULT_MONO_FONT});
+    return o.ground ? run.replace('<a:latin', `<a:highlight><a:srgbClr val="${hex(PALETTE.code)}"/></a:highlight><a:latin`) : run;
+  };
+  const cell = (lines: readonly string[], o: {lineSpans?: readonly (readonly Span[])[]; ground?: boolean; col: number; span: number; first: boolean; last: boolean; top: number; rowY: number; fill: string; color: string; bold: boolean; mono: boolean; align: 'l' | 'ctr' | 'r'; size: number; marL: number; body: boolean}): string => {
     const pitch = o.size * LINE_HEIGHT_EM;
     // the svg's first baseline is at top + size; PowerPoint puts it 0.8 of the line pitch below the text area's top
     const marT = Math.max(0, o.top + o.size - pitch * 0.8 - o.rowY);
@@ -36,7 +44,15 @@ export function tableXml(id: number, b: LaidOutTable, ld: LaidOutDiagram, tones:
     const heading = (edge: 'L' | 'R') => b.rowHeader && o.body && (edge === 'L' ? o.col === 1 : end === 1);
     const left = o.col === 0 ? OUTER : heading('L') ? HEADING : INNER, right = end === n ? OUTER : heading('R') ? HEADING : INNER;
     const top = o.first ? OUTER : INNER, bottom = o.last ? OUTER : INNER;
-    const runs = (lines.length ? lines : ['']).map((line, i) => `${i ? '<a:br/>' : ''}${runXml(line, o.size, o.bold, o.mono, hex(o.color), fonts)}`).join('');
+    const runOf = (line: string, i: number): string => {
+      const spans = o.lineSpans?.[i];
+      if (!spans) return runXml(line, o.size, o.bold, o.mono, hex(o.color), fonts);
+      const tail = line.slice(spans.map(sp => sp.text).join('').length); // the spaces breakSpaces put back at the line's end
+      const plain = (t: string): string => runXml(t, o.size, o.bold, o.mono, hex(o.color), fonts);
+      // the space put back at the line's end is plain text, never highlighted code
+      return spans.map(sp => sp.code ? codeRun(sp.text, {...o, ground: !!o.ground}) : plain(sp.text)).join('') + (tail ? plain(tail) : '');
+    };
+    const runs = (lines.length ? lines : ['']).map((line, i) => `${i ? '<a:br/>' : ''}${runOf(line, i)}`).join('');
     const span = o.span > 1 ? ` gridSpan="${o.span}"` : '';
     const merged = Array.from({length: o.span - 1}, () => '<a:tc hMerge="1"><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="ja-JP"/></a:p></a:txBody><a:tcPr/></a:tc>').join('');
     return `<a:tc${span}><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="${o.align}"><a:lnSpc><a:spcPts val="${Math.round(pitch * 75)}"/></a:lnSpc></a:pPr>${runs}</a:p></a:txBody><a:tcPr marL="${emu(o.marL)}" marR="${emu(12)}" marT="${emu(marT)}" marB="0">${ln('lnL', ...left)}${ln('lnR', ...right)}${ln('lnT', ...top)}${ln('lnB', ...bottom)}${solidFill(o.fill)}</a:tcPr></a:tc>${merged}`;
@@ -48,9 +64,11 @@ export function tableXml(id: number, b: LaidOutTable, ld: LaidOutDiagram, tones:
     const rowFill = row.header ? PALETTE[day].soft : row.tone ? resolveBoxStyle(tones, row.tone, day).fill : PALETTE.bg;
     const cells = row.cells.map(c => {
       const col = Math.max(0, b.colX.findIndex(x => Math.abs(x - c.x) < 1)), span = spanOf(b, c);
+      const heading = b.rowHeader && !row.header && !row.note && col === 0;
       return cell(c.align === 'left' ? breakSpaces(c.text, c.lines) : c.lines, {
+        ...(c.lineSpans ? {lineSpans: c.lineSpans, ground: !!c.codeGround} : {}),
         col, span, first: ri === 0 && !t, last: ri === b.rows.length - 1, top: c.top, rowY: row.y,
-        fill: b.rowHeader && !row.header && col === 0 ? PALETTE[day].soft : rowFill, color: runColorOf(tones, c.tone, b.rowHeader && !row.header && col === 0 ? undefined : row.tone, day),
+        fill: heading ? PALETTE[day].soft : rowFill, color: runColorOf(tones, c.tone, heading ? undefined : row.tone, day),
         bold: c.bold, mono: c.mono, align: c.align === 'center' ? 'ctr' : c.align === 'right' ? 'r' : 'l', size, marL: 12, body: ri >= firstBody && firstBody >= 0,
       });
     }).join('');

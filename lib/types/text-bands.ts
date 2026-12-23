@@ -7,7 +7,7 @@ import type {Align, Dimmed, EmphasisTone, FontWeight, HeadlineRole, Rect, Reveal
 /** Box fill/stroke tone (emit.ts resolveBoxStyle). 'plain' = white with a dark border (default for box). c1..c6: colours with no meaning (ADR 0109). */
 export type BoxTone = 'plain' | 'accent' | 'new' | 'changed' | 'removed' | 'muted' | 'danger' | 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6';
 /** One piece of a line in one style. Consecutive spans of a text concatenate to its plain text. */
-export interface Span {text: string; bold?: boolean; tone?: TextTone}
+export interface Span {text: string; bold?: boolean; tone?: TextTone; /** Inline code (ADR 0138): monospace on a `code` ground. Table cells only. */ code?: true}
 /** A bold / coloured piece, made by em.b() / em.danger() / ... (the brand keeps a BoxLine or any other object from passing for one). */
 export interface Styled {
   readonly [RICH]: true;
@@ -16,6 +16,10 @@ export interface Styled {
   readonly of: string | Styled;
 }
 export type RichPart = string | Styled;
+/** Inline code (ADR 0138), made by em.code(): a command or file name in a table cell, drawn monospace on a light ground and never broken between lines. */
+export interface CodePart {readonly [RICH]: true; readonly code: string}
+/** A table cell's text as written (ADR 0138): a string, or strings and em.code() parts. */
+export type CellText = string | readonly (string | CodePart)[];
 /** Text as written: a string is always exactly its characters; an array mixes strings and em.* parts. */
 export type RichText = string | readonly RichPart[];
 /** Where a band's spans sit (the plain text stays in the band's own field). Set by the DSL functions; layout reads it. */
