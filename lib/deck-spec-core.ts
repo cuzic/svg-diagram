@@ -239,6 +239,8 @@ function contentIssues(c: Json, at: string): SpecIssue[] {
     if (typeof x === 'object' && x !== null && !Array.isArray(x) && (x as Json)['head'] === undefined && (x as Json)['text'] === undefined) out.push({path: `${at}.list[${k}]`, message: 'has neither head nor text: write one of them'});
     // a string that is only its bullet would draw a bullet with nothing after it
     if (typeof x === 'string' && x.trim() !== '' && bare(x).trim() === '') out.push({path: `${at}.list[${k}]`, message: 'is only a bullet: write the row\'s text'});
+    const sub = typeof x === 'object' && x !== null && Array.isArray((x as Json)['sub']) ? (x as Json)['sub'] as unknown[] : [];
+    sub.forEach((t, m) => { if (typeof t === 'string' && t.trim() !== '' && bare(t).trim() === '') out.push({path: `${at}.list[${k}].sub[${m}]`, message: 'is only a bullet: write the row\'s text'}); });
   });
   return out;
 }

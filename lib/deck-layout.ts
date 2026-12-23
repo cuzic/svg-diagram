@@ -453,7 +453,8 @@ function captionBlock(caption: string | undefined, x: number, top: number, width
  * The cells of a slide's areas (ADR 0096 D1) in the room (top, height) the slide's text leaves: the column tracks share the width, an 'auto'
  * row is as tall as the tallest text (with its caption) of the cells in that row alone, and the other rows share what is left. Each cell is a
  * column of its own rectangle: its caption at its top, its figure fitted under it (at the top, centred across), or its text. `short`: what is
- * wrong when the 'auto' rows leave the other rows under 48px, or (every row 'auto') their text runs past the room; null when it fits.
+ * wrong when the 'auto' rows leave the other rows under 48px, or (every row 'auto') their text runs past the room and no row whose tallest cell
+ * is a list can give up the height (then that list says which item does not fit, ADR 0127 D5); null when it fits.
  */
 function planCells(columns: readonly ColumnIn[], grid: GridIn, top: number, height: number, w: TextWidth, scale: 'each' | 'same', cap: number): {places: ColumnPlace[]; short: string | null} {
   const colW = shareOut(grid.cols, SLIDE_W - 2 * MARGIN_X);

@@ -45,6 +45,7 @@ test('the input: a column or cell holds one of figure, text and list; numbered g
   assert.deepEqual(cols({list: [{head: 'a', sub: [{head: 'b'}]}]}).map(m => m.split(':')[0]), ['slides[0].columns[0].list[0].sub[0]'], 'no list in a list');
   assert.deepEqual(cols({list: Array.from({length: 17}, () => 'a')}), ['slides[0].columns[0].list: has 17 items; the limit is 16']);
   assert.deepEqual(cols({list: []}), ['slides[0].columns[0].list: needs at least 1 item(s)']);
+  assert.deepEqual(cols({list: [{head: 'a', sub: ['子', '・']}]}), ['slides[0].columns[0].list[0].sub[1]: is only a bullet: write the row\'s text']);
   assert.deepEqual(cols({list: ['・', '- ']}), ['slides[0].columns[0].list[0]: is only a bullet: write the row\'s text', 'slides[0].columns[0].list[1]: is only a bullet: write the row\'s text']);
   assert.deepEqual(cols({list: ['a\nb']}).map(m => m.split(':')[0]), ['slides[0].columns[0].list[0]'], 'no line breaks in a list');
   assert.deepEqual(at({slides: [{title: 't', areas: ['a'], cells: [{area: 'a', list: ['x'], text: 'y'}]}]}), ['slides[0].cells[0]: has both text and list: write one of them']);
@@ -157,6 +158,15 @@ test('a list that does not fit: said at the item, in serve and in the PowerPoint
     assert.match(r.errors.join(), /^slides\[0\]\.cells\[0\]\.list\[\d+\]: the text does not fit the cell: shorten the items/);
     const cell = planDeckLayout({title: 'T', grid: {cols: [1], rows: ['auto']}}, undefined, width, [{list, cell: {col: 0, row: 0, cs: 1, rs: 1}}]);
     assert.deepEqual([cell.gridError, cell.columns[0]?.noRoomItem], [undefined, item(cell.columns[0]?.box.h ?? 0)]);
+    // two 'auto' rows of lists: the last one gives up the height; a text cell taller than the list in its row keeps the rows error; more
+    // than a row can give up keeps it too
+    const at = (row: number, col = 0) => ({col, row, cs: 1, rs: 1});
+    const two = planDeckLayout({title: 'T', grid: {cols: [1, 1], rows: ['auto', 'auto']}}, undefined, width, [{list: list.slice(0, 6), cell: at(0)}, {list: list.slice(0, 8), cell: at(1)}]);
+    assert.deepEqual([two.gridError, two.columns.map(c => c.noRoom)], [undefined, [false, true]]);
+    const text = planDeckLayout({title: 'T', grid: {cols: [1, 1], rows: ['auto']}}, undefined, width, [{list: list.slice(0, 2), cell: at(0)}, {text: Array.from({length: 40}, (_, k) => `・行 ${k}`).join('\n'), cell: at(0, 1)}]);
+    assert.match(text.gridError ?? '', /^the text of the cells needs/);
+    const lots = planDeckLayout({title: 'T', grid: {cols: [1], rows: ['auto', 'auto']}}, undefined, width, [{list, cell: at(0)}, {list, cell: at(1)}]);
+    assert.match(lots.gridError ?? '', /^the text of the cells needs/);
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
 
