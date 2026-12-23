@@ -45,3 +45,20 @@ and the throw of a unit that fits no width (read as a failed width by the deck's
 - The frame's x is `snap4(x0)` while the content starts at `x0` — not changed: the band's x is on the 4px grid in every layout today.
 
 converged: no (one Major, fixed; round 2 below if needed)
+
+# Round 2
+
+Head 17b3f9ee. A fresh reviewer (Opus) ran 34 commands through `scanCommand` against real bash and `pwsh`, and checked the `descr` attribute
+(`p:cNvPr`, escaped). The round-1 fixes are right and break no other case (escaped operators, `#` inside a word, quotes and slots).
+
+Verdict: **Major 0, Minor 2, nits 3.**
+
+- m1. A stop inside `"…"` hid an unclosed quote (`echo "abc $(date) more`, bash refuses it) — **fixed**: after a stop inside the quotes, no `"`
+  at all after it is an unclosed quote. Tests for bash `$(`, a backtick and PowerShell.
+- m2. More places start a comment: PowerShell after `,` `{` `}` `)` and right after a quoted word (`'x'#b`); bash after `)` `<` `>` — **fixed**
+  (a word starts after `' ;&|(){},'` in PowerShell, `' ;&|()<>'` in bash, and in PowerShell right after a quote that opened a word). Tests.
+- n1. A branch for spaces after the last unit was dead — **removed**.
+- n2. The hints went to the copy targets and `descr` without `oneLine` — **fixed** (in the copy targets, which `descr` reads).
+- n3. Spaces at the end count in the last word's width — not changed (only a command written to break it meets it).
+
+converged: yes

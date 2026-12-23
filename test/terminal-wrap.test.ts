@@ -96,3 +96,12 @@ test('a command inside double quotes, a comment after an operator, an escaped sp
   // spaces at the end stay with the last word
   assert.deepEqual(lines(wrapCommand(units('aaaa bbbb   ').units, w, 10, 8, 8)), ['aaaa', 'bbbb   ']);
 });
+
+test('round 2: an unclosed quote after a stop inside it, and where PowerShell and bash start a comment', () => {
+  for (const [c, sh] of [['echo "abc $(date) more', 'bash'], ['echo "abc `date` more', 'bash'], ['echo "abc $(Get-Date) more', 'powershell']] as const) assert.match(units(c, sh).error ?? '', /引用符 " が閉じていない/, c);
+  assert.equal(units('echo "v: $(acme get "a b")"').error, undefined);
+  for (const c of ['Write-Output a,#b c', 'Write-Output "x"#b c', "Write-Output 'x'#b c", 'Write-Output @(1)#b c', 'echo {#b} c']) assert.match(units(c, 'powershell').error ?? '', /注釈/, c);
+  assert.match(units('(echo a)#b c').error ?? '', /注釈/);
+  for (const c of ['echo a#b', 'echo "x"#b', 'echo $#', 'echo ${#x}']) assert.equal(units(c).error, undefined, c);
+  assert.equal(units('echo a"x"#b', 'powershell').error, undefined, 'a quote inside a word does not end it');
+});
