@@ -147,9 +147,9 @@ button:focus-visible,.nav a:focus-visible{outline:2px solid #60a5fa;outline-offs
 .copies .copy::before,.copies .copy::after{content:'';position:absolute;width:8px;height:9px;border:1.5px solid #6f6659;border-radius:2px;background:#fff}
 .copies .copy::before{left:5px;top:5px}.copies .copy::after{left:9px;top:9px}
 .zbox:hover .copies .copy,.copies .copy:focus-visible{background:#fff;border-color:#1d5fa8}.zbox:hover .copies .copy::after,.copies .copy:focus-visible::after{border-color:#1d5fa8}
-@media (pointer:coarse){.copies .copy{width:44px;height:44px;margin:-22px 0 0 -22px;background:#fff}.copies .copy::before{left:13px;top:13px}.copies .copy::after{left:18px;top:18px}}
-.copies .said{position:absolute;transform:translate(16px,-50%);background:#22201b;color:#fff;font-size:13px;padding:3px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
-.copies .copyta{position:absolute;transform:translate(16px,-50%);width:min(60vw,480px);height:4.5em;pointer-events:auto;font:13px ui-monospace,monospace}
+@media (pointer:coarse){.copies .copy{width:44px;height:44px;margin:-22px 0 0 -22px;background:#fff;border-color:#1d5fa8}.copies .copy::before{left:13px;top:13px}.copies .copy::after{left:18px;top:18px}}
+.copies .said{position:absolute;transform:translateY(-50%);background:#22201b;color:#fff;font-size:13px;padding:3px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
+.copies .copyta{position:absolute;transform:translateY(-50%);width:min(90%,480px);height:4.5em;pointer-events:auto;font:13px ui-monospace,monospace}
 body.zoomed .zbox{cursor:grab}body.zoomed .stage .zbox{overflow:visible}body.zoomed.panning .zbox{cursor:grabbing}
 .zctl{display:inline-flex;gap:4px;margin-left:12px}.zctl button{font-size:15px;padding:6px 10px}
 img.fading{opacity:.15}
@@ -283,17 +283,19 @@ function showVideos(s) {
 }
 
 // ADR 0137 D6: each command's copy button over the slide (the slide's SVG is a picture: its text cannot be selected)
-var copyList = [];
+var copyList = [], closeBox = null;
 function showCopies(s) {
   var list = (s.copies || []).slice(0, 30), key = s.url + ' ' + JSON.stringify(list), layer = $('copies');
   if (!layer || layer.getAttribute('data-for') === key) return;
+  if (closeBox) closeBox(false);
   layer.textContent = ''; layer.setAttribute('data-for', key); copyList = list;
   list.forEach(function (c, k) {
     var b = document.createElement('button'), d = document.createElement('span');
     b.type = 'button'; b.className = 'copy';
     b.setAttribute('aria-label', c.n ? 'コマンド ' + String.fromCodePoint(0x2460 + c.n - 1) + ' をコピー' : 'コマンドをコピー');
     d.id = 'copyd' + k; d.className = 'sr'; d.textContent = c.text; b.setAttribute('aria-describedby', d.id);
-    b.onclick = function () { copyText(k, b); };
+    // pressed with the mouse or a finger (detail > 0), the button lets the focus go: Space and Enter turn the slides again
+    b.onclick = function (e) { copyText(k, b); if (e.detail > 0) b.blur(); };
     layer.appendChild(b); layer.appendChild(d);
   });
   placeCopies();
@@ -307,30 +309,44 @@ function placeCopies() {
     b.style.left = (tx + z * (c.x + c.w / 2) * w) + 'px'; b.style.top = (ty + z * (c.y + c.h / 2) * h) + 'px';
   });
 }
+/** The element beside the button, inside the slide: to its right, or to its left where the right has no room. */
+function beside(el, b) {
+  var w = $('copies').clientWidth, bx = parseFloat(b.style.left) || 0, half = b.offsetWidth / 2 + 4, ew = el.offsetWidth;
+  el.style.left = Math.max(0, bx + half + ew <= w ? bx + half : bx - half - ew) + 'px'; el.style.top = b.style.top;
+}
+/** Said in #copylive (emptied first, so a screen reader reads the same words again). */
+function say(text) { var l = $('copylive'); l.textContent = ''; setTimeout(function () { l.textContent = text; }, 30); }
 function copied(k, b) {
   var c = copyList[k], hint = c && c.slots && c.slots.length ? '置き換える所があります: ' + c.slots.join('、') : '';
-  $('copylive').textContent = 'コピーしました' + (hint ? '。' + hint : '');
+  say('コピーしました' + (hint ? '。' + hint : ''));
   if (!hint) return;
+  [].forEach.call($('copies').querySelectorAll('.said'), function (x) { x.parentNode.removeChild(x); });
   var said = document.createElement('div');
-  said.className = 'said'; said.textContent = hint; said.style.left = b.style.left; said.style.top = b.style.top;
-  $('copies').appendChild(said);
+  said.className = 'said'; said.textContent = hint;
+  $('copies').appendChild(said); beside(said, b);
   setTimeout(function () { if (said.parentNode) said.parentNode.removeChild(said); }, 4000);
 }
 function copyText(k, b) {
   var c = copyList[k]; if (!c) return;
   var fallback = function () {
     // no clipboard (http:// from another computer) or refused: the command selected in a box, copied by execCommand or by the viewer's own Ctrl+C
-    var old = document.querySelector('.copyta'); if (old) old.parentNode.removeChild(old);
-    var ta = document.createElement('textarea');
+    if (closeBox) closeBox(false);
+    var ta = document.createElement('textarea'), zbox = $('copies').parentNode;
     ta.className = 'copyta'; ta.readOnly = true; ta.value = c.text; ta.setAttribute('aria-label', 'コマンド (Ctrl+C で写す。Esc で閉じる)');
-    ta.style.left = b.style.left; ta.style.top = b.style.top;
-    var close = function () { if (ta.parentNode) ta.parentNode.removeChild(ta); document.removeEventListener('mousedown', outside, true); b.focus(); };
-    var outside = function (e) { if (e.target !== ta) close(); };
-    ta.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } });
-    $('copies').appendChild(ta); ta.focus(); ta.select();
+    var outside = function (e) { if (e.target !== ta) closeBox(false); };
+    closeBox = function (back) {
+      if (ta.parentNode) ta.parentNode.removeChild(ta);
+      document.removeEventListener('mousedown', outside, true); closeBox = null;
+      // the frame hides what overflows it, but a focus can still scroll it: the slide goes back where it was
+      zbox.scrollLeft = 0; zbox.scrollTop = 0;
+      if (back) b.focus({preventScroll: true});
+    };
+    ta.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeBox(true); } });
+    $('copies').appendChild(ta); beside(ta, b); ta.focus({preventScroll: true}); ta.select();
+    zbox.scrollLeft = 0; zbox.scrollTop = 0;
     document.addEventListener('mousedown', outside, true);
     var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
-    if (ok) copied(k, b); else $('copylive').textContent = 'コピーできませんでした。選んである文字を Ctrl+C で写す';
+    if (ok) copied(k, b); else say('コピーできませんでした。選んである文字を Ctrl+C で写す');
   };
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(c.text).then(function () { copied(k, b); }, fallback);
   else fallback();
@@ -538,7 +554,7 @@ wake();
 document.addEventListener('keydown', function (e) {
   if (e.altKey || e.ctrlKey || e.metaKey || (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) return;
   var k = e.key, o = $('overview'), hp = $('help');
-  // a copy button with the focus: Enter and Space press it (they do not turn the slide)
+  // a copy button with the focus: Enter and Space press it (they do not turn the slide); a click leaves it no focus (below)
   if ((k === 'Enter' || k === ' ') && e.target && e.target.closest && e.target.closest('.copy')) return;
   // a video with the focus keeps its keys (space: play / pause, arrows: seek and volume); a clicker's PageDown / PageUp still turn the slides, Esc gives the keys back to the page
   if (e.target && e.target.tagName === 'VIDEO') { if (k === 'Escape') { e.target.blur(); return; } if (k !== 'PageDown' && k !== 'PageUp') return; }
@@ -732,14 +748,15 @@ if (!presenter) window.addEventListener('hashchange', function () {
   if (n >= 1 && n <= total() && n - 1 !== pos) goto(n - 1);
 });
 /** ADR 0137 D6: the copy buttons of a slide in slides.json, the ones of the wrong shape dropped (an old or hand-edited file): 30 at most. */
-var BAD_TEXT = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]|\udb40[\udc00-\udc7f]/;
+// as terminal() refuses them (lib/terminal-wrap.ts): controls, format characters, line and paragraph separators, a space other than U+0020
+var BAD_TEXT = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|[^\P{Zs} ]/u;
 var unit = function (v) { return typeof v === 'number' && isFinite(v) && v >= 0 && v <= 1; };
 function copiesOf(list) {
   return (Array.isArray(list) ? list : []).filter(function (c) {
     return c && typeof c.text === 'string' && c.text.length > 0 && c.text.length <= 300 && !BAD_TEXT.test(c.text)
-      && Array.isArray(c.slots) && c.slots.length <= 10 && c.slots.every(function (t) { return typeof t === 'string' && t.length <= 60; })
-      && (c.n === undefined || (Number.isInteger(c.n) && c.n >= 1 && c.n <= 20)) && unit(c.x) && unit(c.y) && unit(c.w) && unit(c.h);
-  }).slice(0, 30).map(function (c) { return {text: c.text, slots: c.slots.slice(), n: c.n, x: c.x, y: c.y, w: c.w, h: c.h}; });
+      && Array.isArray(c.slots) && c.slots.every(function (t) { return typeof t === 'string' && t.length <= 60; })
+      && (c.n === undefined || (Number.isInteger(c.n) && c.n >= 1 && c.n <= 20)) && unit(c.x) && unit(c.y) && unit(c.w) && unit(c.h) && c.x + c.w <= 1 && c.y + c.h <= 1;
+  }).slice(0, 30).map(function (c) { return {text: c.text, slots: c.slots.slice(0, 10), n: c.n, x: c.x, y: c.y, w: c.w, h: c.h}; });
 }
 /** A static site (ADR 0067 D4): the slides from slides.json, no presenter to follow; the viewer starts at #n (1..total) or the first slide. */
 function loadStatic() {

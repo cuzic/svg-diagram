@@ -234,7 +234,7 @@ async function redraw(): Promise<void> {
 }
 
 // --- publishing to the presenter's own Worker (ADR 0056 D12) -----------------------------------------------------------------
-let limits: Limits | null = null, published = '';
+let limits: Limits | null = null, published = '', copyNoticeSaid = false;
 async function publish(t: PublishTarget, title: string, list: readonly RenderedSlide[]): Promise<void> {
   // what is sent: the slides' contents and what is said about them; the same again is not sent
   const digest = createHash('sha256').update(JSON.stringify([title, list.map(x => [x.hash, x.title, x.text, x.notes])])).digest('hex');
@@ -242,7 +242,7 @@ async function publish(t: PublishTarget, title: string, list: readonly RenderedS
   // ADR 0124 D4: the Worker has nowhere to keep a video; the slides are not sent rather than sent without it
   if (list.some(x => x.videos?.length)) { console.error('✗ 動画のあるデッキは --publish できない(Worker には動画を置けない): serve(手元)か site で見せる'); published = digest; return; }
   // ADR 0137 D6: the Worker's slides carry no copy buttons; the slides are sent all the same (a talk stands without them)
-  if (list.some(x => x.copies?.length)) console.log('ℹ コピーのボタンは公開のページには出ない(serve の手元のページと site には出る)');
+  if (!copyNoticeSaid && list.some(x => x.copies?.length)) { copyNoticeSaid = true; console.log('ℹ コピーのボタンは公開のページには出ない(serve の手元のページと site には出る)'); }
   try {
     limits ??= await workerLimits(t);
     const over = overLimits(list, limits);

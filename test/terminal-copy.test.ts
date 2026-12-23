@@ -107,9 +107,9 @@ const ONE = {text: CMD, slots: ['自分の名前'], n: 3, x: 0.6, y: 0.4, w: 0.0
 
 test('a click copies the command exactly (no prompt, no mark, no line break) and says what to replace; the button keeps its size when zoomed', async t => {
   if (!browser) { t.skip(why); return; }
-  const {page, errors} = await viewer('https://deck.test', [ONE, {...ONE, text: 'bad‮text'}, {...ONE, x: 2}]);
+  const {page, errors} = await viewer('https://deck.test', [ONE, {...ONE, text: 'bad\u202etext'}, {...ONE, x: 2}, {...ONE, text: 'a\u00a0b'}, {...ONE, text: 'a\u3000b'}, {...ONE, x: 0.99, w: 0.02}]);
   const buttons = page.locator('#copies .copy');
-  assert.equal(await buttons.count(), 1, 'a text with a bidi control and a place off the slide are dropped');
+  assert.equal(await buttons.count(), 1, 'a bidi control, a no-break or ideographic space, a place off the slide or past its edge: dropped');
   assert.equal(await buttons.first().getAttribute('aria-label'), 'コマンド ③ をコピー');
   assert.equal(await page.locator('#copyd0').textContent(), CMD);
   const before = await buttons.first().boundingBox();
@@ -121,6 +121,7 @@ test('a click copies the command exactly (no prompt, no mark, no line break) and
   assert.equal(await page.locator('#pos').textContent(), '1 / 1');
   // Enter on the focused button copies again and does not turn the slide
   await page.evaluate(() => navigator.clipboard.writeText(''));
+  await page.keyboard.press('Shift'); // from the keyboard now: the focus is visible
   await buttons.first().focus();
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => navigator.clipboard.readText().then(t => t !== ''));
@@ -134,12 +135,15 @@ test('a click copies the command exactly (no prompt, no mark, no line break) and
 
 test('with no clipboard (http:// from another computer): the command selected in a box, Esc closes it', async t => {
   if (!browser) { t.skip(why); return; }
-  const {page, errors} = await viewer('http://deck.test', [ONE]);
+  const {page, errors} = await viewer('http://deck.test', [{...ONE, x: 0.95}]);
   assert.equal(await page.evaluate(() => window.isSecureContext), false);
   await page.locator('#copies .copy').first().click();
   const ta = page.locator('#copies .copyta');
   assert.equal(await ta.inputValue(), CMD);
   assert.equal(await page.evaluate(() => { const a = document.activeElement as HTMLTextAreaElement; return a.value.slice(a.selectionStart, a.selectionEnd); }), CMD);
+  // the box stays inside the slide and the slide does not move (a focus scrolls a box that hides its overflow)
+  const frame = await page.evaluate(() => { const z = document.getElementById('copies')!.parentElement!, r = z.getBoundingClientRect(), t = document.querySelector('.copyta')!.getBoundingClientRect(); return {scroll: [z.scrollLeft, z.scrollTop], inside: t.left >= r.left - 0.5 && t.right <= r.right + 0.5}; });
+  assert.deepEqual(frame, {scroll: [0, 0], inside: true});
   await page.keyboard.press('Escape');
   assert.equal(await ta.count(), 0);
   assert.equal(await page.locator('#pos').textContent(), '1 / 1');
@@ -151,4 +155,23 @@ test('more than 30 copy buttons on a page: the first 30 are shown', async t => {
   const {page} = await viewer('https://deck.test', Array.from({length: 31}, (_, i) => ({...ONE, n: undefined, y: i / 40})));
   assert.equal(await page.locator('#copies .copy').count(), 30);
   assert.equal(await page.locator('#copies .copy').first().getAttribute('aria-label'), 'コマンドをコピー');
+});
+
+test('after a click, Space turns the slide as before (the button takes Enter and Space only while it has the focus, which a click does not leave)', async t => {
+  if (!browser) { t.skip(why); return; }
+  const context = await browser.newContext({viewport: {width: 1280, height: 800}});
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], {origin: 'https://deck.test'});
+  const page = await context.newPage();
+  const svg = fs.readFileSync(path.join(ROOT, 'examples/out/terminal.svg'), 'utf8');
+  const files: Record<string, [string, string]> = {
+    '/': ['text/html', viewerPage('題', {role: 'viewer', transport: 'static', events: '', slides: 'slides.json'}, {js: '/p.js', css: '/p.css'})],
+    '/p.js': ['text/javascript', PRESENT_JS], '/p.css': ['text/css', PRESENT_CSS],
+    '/slides.json': ['application/json', JSON.stringify({version: 1, title: '題', slides: [{url: 's/1.svg', title: '1', text: '', copies: [ONE]}, {url: 's/1.svg', title: '2', text: ''}]})],
+    '/s/1.svg': ['image/svg+xml', svg],
+  };
+  await page.route('https://deck.test/**', route => { const f = files[new URL(route.request().url()).pathname]; return f ? route.fulfill({contentType: f[0], body: f[1]}) : route.fulfill({status: 404, body: ''}); });
+  await page.goto('https://deck.test/');
+  await page.locator('#copies .copy').first().click();
+  await page.keyboard.press(' ');
+  await page.waitForFunction(() => document.getElementById('pos')!.textContent === '2 / 2');
 });
