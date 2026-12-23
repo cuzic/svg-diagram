@@ -59,7 +59,7 @@ export function emitSvgWith(services: SvgServices, laidOutDiagram: LaidOutDiagra
 
   const style = `
     text { font-family: ${FONT_STACKS.sans}; }${usesMono ? `
-    .mono { font-family: ${FONT_STACKS.mono}; }` : ''}
+    .mono { font-family: ${FONT_STACKS.mono}; font-variant-ligatures: none; }` : ''}
     .emoji { font-family: ${FONT_STACKS.emoji}; }`;
 
   const dimFill = spotlightDim(laidOutDiagram) === 'fill';

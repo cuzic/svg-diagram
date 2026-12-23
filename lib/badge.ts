@@ -49,10 +49,13 @@ export interface BadgeSvgOpts {
    *  cy is not used up and down. Else the number is centred on cy. */
   baseline?: number;
   snap: (n: number) => number; esc: (s: string) => string;
+  /** A class on the shape, written as its first attribute (lint-svg.ts reads it there to leave an off-grid shape out of its grid check). */
+  cls?: string;
 }
 
 export function badgeSvg(o: BadgeSvgOpts): string {
   const {r, w, snap} = o;
+  const cls = o.cls ? ` class="${o.cls}"` : '';
   const st = o.stroke ? ` stroke="${o.stroke}" stroke-width="${o.sw ?? 2}"` : '';
   // The centre is decided ONCE, from the shape as it is drawn, and the label uses the same point: the shape snaps to the grid and
   // the text used to be rounded on its own, so they disagreed by up to 2px.
@@ -65,14 +68,14 @@ export function badgeSvg(o: BadgeSvgOpts): string {
     // the label goes at the centre of the triangle's inscribed circle (where the most room is), not at its bounding box's middle
     const side = Math.hypot(hw, bottom - top), inradius = (w * (bottom - top) / 2) / ((w + 2 * side) / 2);
     cy = bottom - inradius;
-    shape = `<path d="M${p(cx, top)} L${p(cx + hw, bottom)} L${p(cx - hw, bottom)} Z" fill="${o.fill}"${st} stroke-linejoin="round"/>`;
+    shape = `<path${cls} d="M${p(cx, top)} L${p(cx + hw, bottom)} L${p(cx - hw, bottom)} Z" fill="${o.fill}"${st} stroke-linejoin="round"/>`;
   } else if (o.shape === 'square' || w > 2 * r) { // a square, or a wide label: the circle becomes a pill
     const x0 = snap(o.cx - w / 2), x1 = snap(o.cx + w / 2), y0 = fixedCy === undefined ? snap(o.cy - r) : hundredth(fixedCy - r), y1 = fixedCy === undefined ? snap(o.cy + r) : hundredth(fixedCy + r);
     cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
-    shape = `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${hundredth(y1 - y0)}" rx="${o.shape === 'square' ? 3 : r}" fill="${o.fill}"${st}/>`;
+    shape = `<rect${cls} x="${x0}" y="${y0}" width="${x1 - x0}" height="${hundredth(y1 - y0)}" rx="${o.shape === 'square' ? 3 : r}" fill="${o.fill}"${st}/>`;
   } else {
     cx = snap(o.cx); cy = fixedCy ?? snap(o.cy);
-    shape = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${o.fill}"${st}/>`;
+    shape = `<circle${cls} cx="${cx}" cy="${cy}" r="${r}" fill="${o.fill}"${st}/>`;
   }
   const base = given ?? inkBaseline(cy, o.size);
   const fill = o.text ?? PALETTE[badgeTextKey(o.fill)];

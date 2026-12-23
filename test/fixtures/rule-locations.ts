@@ -4,7 +4,7 @@ import {
   faultTree, flowchart, funnel, isIsNot, isIsNotTests, legend, quadrant, raci, row, stat,
   stateDiagram, stateMatrix, steps, swimlane, table, wf, whyWhyTree, wireframe,
 } from '../../lib/dsl-pure.ts';
-import {calendar, curve, decisionLadder, forest, geoMap, image, node, routeStrip} from '../../lib/dsl.ts';
+import {calendar, curve, decisionLadder, forest, geoMap, image, node, routeStrip, slot, terminal} from '../../lib/dsl.ts';
 import {canvasFindings} from '../../lib/canvas-findings.ts';
 import {wrapFallbackFindings} from '../../lib/document-findings.ts';
 import {analysisFindings} from '../../lib/finding-rules.ts';
@@ -169,6 +169,11 @@ export function ruleLocationFixtures(): Case[] {
     outlines: [zigzag, [[10, 10], [10.1, 10.1]]], legend: false,
   })], {});
   add(['geo-map-distorted'], [geoMap({places: [{lat: 35, lon: 138, label: '南'}, {lat: 44, lon: 138.1, label: '北'}]})], {});
+  add(['terminal-wrapped', 'terminal-long-command', 'terminal-too-many-lines', 'terminal-slot-like', 'terminal-slot-space', 'terminal-note-long'], [terminal({shell: 'bash', lines: [
+    {cmd: 'acme deploy --env staging --tag v2.1.0 --message first --wait --timeout 120 --retry 3 --region east --profile training --verbose', note: '本番の前に試しの環境へ入れて動きを確かめておく'},
+    {cmd: ['acme login --user ', slot('Taro Yamada')]}, {cmd: 'acme config set name <your-name>'},
+    ...Array.from({length: 12}, (_, i) => ({out: `line ${i}`})),
+  ]})], {width: 480});
   add(['flowchart-decision-edges'], [flowchart([{id: 'a', label: '確認', kind: 'decision'}, {id: 'b', label: '次'}],
     [{from: 'a', to: 'b'}])], {});
   add(['concentric-label-crossing'], [concentric(['Adopt', 'Trial', 'Assess', 'Hold'].map(label => ({label})), {

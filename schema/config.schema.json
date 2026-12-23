@@ -661,6 +661,36 @@
           "minLength": 1,
           "description": "geoMap(): 輪郭の線か道の座標があるのに source が無い。OpenStreetMap 由来なら出典の表示が要る（許容する理由を書く）"
         },
+        "terminal-long-command": {
+          "type": "string",
+          "minLength": 1,
+          "description": "terminal(): コマンドが 3 行以上に折れた。受講者が打ち間違えやすい。スクリプトにするか、手順を分ける（許容する理由を書く）"
+        },
+        "terminal-note-long": {
+          "type": "string",
+          "minLength": 1,
+          "description": "terminal(): 右の注が 20 字を超えた。注は一言にし、説明はスライドの lead かノートへ（許容する理由を書く）"
+        },
+        "terminal-slot-like": {
+          "type": "string",
+          "minLength": 1,
+          "description": "terminal(): コマンドの文字に、置き換える所に見える文字(<…>、YOUR_、xxx、○○)があり、slot(…) になっていない。slot で印を付ける（許容する理由を書く）"
+        },
+        "terminal-slot-space": {
+          "type": "string",
+          "minLength": 1,
+          "description": "terminal(): 引用符の外の置き換える所の見本に空白がある。空白を入れて写すと 2 つの引数になる。引用符で囲む（許容する理由を書く）"
+        },
+        "terminal-too-many-lines": {
+          "type": "string",
+          "minLength": 1,
+          "description": "terminal(): 枠の中の行(折った後)が 14 行を超えた。スライドで文字が小さくなる。手順を 2 つの図かスライドに分ける（許容する理由を書く）"
+        },
+        "terminal-wrapped": {
+          "type": "string",
+          "minLength": 1,
+          "description": "terminal(): コマンドが続きの記号で折れた。見たとおりに打っても 1 つのコマンドとして動く。width を広げるか、短いオプションにする(折れたままでよければこのまま)。check --format json の data.flag は、デッキの fill が幅を比べるときの印（許容する理由を書く）"
+        },
         "auto-fit-applied": {
           "type": "string",
           "minLength": 1,
