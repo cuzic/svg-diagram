@@ -103,9 +103,8 @@ test('a class diagram: each class is a group of its box, dividers and lines; eac
   for (const g of groups(treeOf(slide)).filter(g => g.name.startsWith('class: '))) assert.ok((g.kids?.length ?? 0) >= 2, g.name);
 });
 
-/** Parts whose conversion the part rule of D3 changes on purpose (the reason is in the test). calendar (ADR 0130 D11): the parts keep a
- * band's name in its rounded box where the band starts on a filled day off (test/calendar.test.ts). */
-const ALLOWED_DIFFERENT: ReadonlySet<string> = new Set(['combo', 'calendar']);
+/** Parts whose conversion the part rule of D3 changes on purpose (the reason is in the test). */
+const ALLOWED_DIFFERENT: ReadonlySet<string> = new Set(['combo']);
 
 test('with or without the parts, the converter puts the same texts in the same boxes and glues the same lines: only the groups differ (every catalog example)', async () => {
   const {specToDiagram} = await import('../lib/spec.ts');

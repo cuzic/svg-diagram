@@ -587,4 +587,5 @@ U2 の実装(PR #U2PR)で、上の決定から変えたこと・確かめたこ�
 |---|---|---|
 | D8・D12(空白だけの名前) | spec では、空白だけの名前は部品の `check` でなく、spec の 1 行の文字の検査(`must not be empty`)が先に断る。場所(`parts[0].events[2].label`)は同じ | spec の文字の欄は、どれも空白だけを断る共通の検査を持つ(`lib/schema-files.ts` の `ONE_LINE` と同じ考え)。DSL では `calendarIssues` の文のまま |
 | D12(エディタの補助) | 日付の欄(`from`・`to`、予定の `on`、帯と休みの `from`・`to`・`on`)に `pattern` と `patternErrorMessage` を足す。実在しない日付(`2031-04-31`)は形が合うので通し、部品の `check` が断る | `routeStrip` の時刻(`EDITOR_ONLY`)と同じ |
+| D10・D11(`test/pptx-groups.test.ts`) | `ALLOWED_DIFFERENT` に `calendar` を足さない | このテストは部品の表の例(`example`)だけを比べる。`calendar` の例には休みの日から始まる帯が無く、`data-part` があっても無くても図形が同じなので、足すとテストを弱めるだけになる(足さずに通ることを確かめた)。`data-part` で図形が変わる形は `test/calendar.test.ts` の PowerPoint のテストが見る。例を変えて休みの日から始まる帯を入れるときに足す |
 | U2(デッキの例) | `examples/calendar-deck.json` は `pptx-deck` で画像を使わずに描け、小さい文字の警告が出ないことを確かめた。`slides` の 24px の知らせは、道のり図のデッキの例と同じく出る(1.25 倍) | `slides` の 24px は `slides` だけの目安で、`MIN_TEXT_PT` の警告ではない |
