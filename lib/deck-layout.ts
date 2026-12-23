@@ -480,7 +480,8 @@ function columnList(list: readonly ListItem[], numbered: boolean, x: number, top
       while (first > 0 && kindOf(list[first - 1] as ListItem) === 'when') first--;
       while (last + 1 < list.length && kindOf(list[last + 1] as ListItem) === 'when') last++;
       const st = L.when, whenW = Math.max(...(list.slice(first, last + 1) as ListWhen[]).map(t => w(t.when, st.size, st.bold)));
-      tooWide(k, w(it.when, st.size, st.bold), width);
+      // the date, the gap and at least one character of what is beside it
+      tooWide(k, w(it.when, st.size, st.bold) + st.gap + w('あ', L.head.size, L.head.bold), width);
       const when = word('list when', it.when, st, x, y), bx = x + whenW + st.gap, bw = width - whenW - st.gap;
       blocks.push(when);
       let yy = y;
