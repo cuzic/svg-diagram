@@ -21,7 +21,7 @@ export function tableTexts(band: TableBand, roles: Roles): TextRequest[] {
     const c = cellOf(cell, band.columns[i]);
     const weight = c.bold || (band.rowHeader && i === 0) ? 700 : 400;
     out.push([c.text, roles.body, weight, c.mono ? 'mono' : 'sans']);
-    for (const sp of c.spans ?? []) if (sp.code) out.push([sp.text, roles.body, weight, 'mono']);
+    for (const sp of c.spans ?? []) out.push([sp.text, roles.body, weight, sp.code ? 'mono' : 'sans']);
     // and every piece of a badge's word (at most 12 letters): badgeBox checks each letter, and cutToFit measures the pieces it cuts
     // a Latin word into (a Latin word is one atom otherwise)
     const g = c.badge ? [...c.text] : [];

@@ -48,7 +48,9 @@ export function tableXml(id: number, b: LaidOutTable, ld: LaidOutDiagram, tones:
       const spans = o.lineSpans?.[i];
       if (!spans) return runXml(line, o.size, o.bold, o.mono, hex(o.color), fonts);
       const tail = line.slice(spans.map(sp => sp.text).join('').length); // the spaces breakSpaces put back at the line's end
-      return spans.map((sp, j) => { const t = sp.text + (j === spans.length - 1 ? tail : ''); return sp.code ? codeRun(t, {...o, ground: !!o.ground}) : runXml(t, o.size, o.bold, o.mono, hex(o.color), fonts); }).join('');
+      const plain = (t: string): string => runXml(t, o.size, o.bold, o.mono, hex(o.color), fonts);
+      // the space put back at the line's end is plain text, never highlighted code
+      return spans.map(sp => sp.code ? codeRun(sp.text, {...o, ground: !!o.ground}) : plain(sp.text)).join('') + (tail ? plain(tail) : '');
     };
     const runs = (lines.length ? lines : ['']).map((line, i) => `${i ? '<a:br/>' : ''}${runOf(line, i)}`).join('');
     const span = o.span > 1 ? ` gridSpan="${o.span}"` : '';

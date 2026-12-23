@@ -1,7 +1,7 @@
 // ADR 0138: inline code in table cells (em.code / {"code"}), spec `mono`, and note rows across every column ({note}).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkDiagram, closeMeasurer, diagram, em, renderDiagram, table} from '../lib/dsl.ts';
+import {box, checkDiagram, closeMeasurer, diagram, em, renderDiagram, table} from '../lib/dsl.ts';
 import {cell} from '../lib/dsl/table.ts';
 import {validateSpec, specToDiagram} from '../lib/spec.ts';
 import {renderPptxEdge} from '../lib/pptx-edge.ts';
@@ -32,14 +32,14 @@ test('inline code: the band keeps plain text and spans; SVG draws a monospace ts
   const {t, svg} = await laid(diagram({theme: 'blue'}).add(band));
   assert.deepEqual(t.rows[1]!.cells[1]!.lineSpans![0]!.map(s => s.text), ['acme --version', ' を打つ']);
   assert.match(svg, /\.mono \{ font-family:/, 'the .mono rule is written for a cell with code only');
-  assert.match(svg, new RegExp(`<path d="M[^"]*A3,3[^"]*" fill="${PALETTE.code}"/>\\n  <text [^>]*fill="${PALETTE.text}"><tspan class="mono">acme --version</tspan> を打つ</text>`));
+  assert.match(svg, new RegExp(`<path d="M[^"]*A3,3[^"]*" fill="${PALETTE.code}"/>\\n  <text [^>]*fill="${PALETTE.text}"><tspan x="[\\d.]+" class="mono">acme --version</tspan><tspan x="[\\d.]+"> を打つ</tspan></text>`));
   assert.equal(t.rows[1]!.cells[1]!.codeGround, true);
   assert.ok(wcagRatio(PALETTE.text, PALETTE.code) >= 4.5 && wcagRatio(DARK_PALETTE.text, DARK_PALETTE.code) >= 4.5, 'the fixed code pair reads, day and dark');
 });
 
 test('on a toned row (c5: white text; muted: a code fill) and a note row, code has no ground and keeps the row\'s text colour', async () => {
   const {t, svg} = await laid(diagram({theme: 'blue'}).add(table(cols, [{cells: ['a', {text: ['x ', em.code('acme')]}], tone: 'c5'}, {cells: ['b', {text: [em.code('y')]}], tone: 'muted'}, {note: ['z ', em.code('pwsh')]}])));
-  assert.match(svg, new RegExp(`fill="${PALETTE.bg}">x <tspan class="mono">acme</tspan>`));
+  assert.match(svg, new RegExp(`fill="${PALETTE.bg}"><tspan x="[\\d.]+">x </tspan><tspan x="[\\d.]+" class="mono">acme</tspan>`));
   assert.ok(t.rows.slice(1).every(r => r.cells.every(c => !c.codeGround)));
   assert.doesNotMatch(svg, /A3,3/);
 });
@@ -78,7 +78,7 @@ test('a note row spans every column: muted on the code fill, column rules cut ar
   assert.equal(note.cells[0]!.x, t.x);
   assert.equal(note.cells[0]!.w, t.w);
   assert.equal(note.cells[0]!.bold, false);
-  assert.match(svg, new RegExp(`fill="${PALETTE.muted}">ここから先は <tspan class="mono">`));
+  assert.match(svg, new RegExp(`fill="${PALETTE.muted}"><tspan x="[\\d.]+">ここから先は </tspan><tspan x="[\\d.]+" class="mono">`));
   // the column rule and the row heading's divider: above and below the note, not through it
   const x = Math.round(t.colX[1]!), top = Math.round(note.y), bottom = Math.round(note.y + note.h);
   assert.match(svg, new RegExp(`<path d="M${x},\\d+ V${top}" stroke="${PALETTE.border}"`));
@@ -110,7 +110,7 @@ test('spec: columns mono, {text, mono}, {text: [.., {code}]} and {note} validate
   assert.deepEqual(validateSpec(spec), []);
   const {svg} = await laid(specToDiagram(spec));
   assert.match(svg, /class="mono" font-size="14" font-weight="400" fill="#[0-9a-f]+">acme login</);
-  assert.match(svg, /<tspan class="mono">acme 2\.1\.0<\/tspan> が出る/);
+  assert.match(svg, /<tspan x="[\d.]+" class="mono">acme 2\.1\.0<\/tspan><tspan x="[\d.]+"> が出る/);
   const bad = {version: 1, title: 't', parts: [{type: 'table', columns: [{label: 'a'}, {label: 'b'}], rows: [{note: 'x'}, {note: ['y', {code: 'a  b'}]}]}]};
   assert.deepEqual(validateSpec(bad).map(p => p.path), ['parts[0].rows', 'parts[0].rows[1].note[1].code']);
   const em1 = {version: 1, title: 't', parts: [{type: 'table', columns: [{label: 'a'}, {label: 'b'}], rows: [['a', {text: [{b: 'x'}]}]]}]};
@@ -142,4 +142,27 @@ test('the helpers: codeProblem, cellTextOf and noteRowFindings', () => {
   assert.deepEqual(cellTextOf(['a', 'b'], 'c'), {text: 'ab'});
   assert.deepEqual(noteRowFindings(table(cols, [['a', 'b'], {note: 'x'}])), []);
   assert.equal(noteRowFindings(table(cols, [['a', 'b'], {note: 'x'}, {note: 'y'}]))[0]?.rule, 'table-note-rows');
+});
+
+test('each piece is placed at its own x (a viewer font of another width keeps code on its ground), also centred; dimmed: no ground', async () => {
+  const {t, svg} = await laid(diagram({theme: 'blue'}).add(table([{label: 'a'}, {label: 'b', align: 'center'}], [['x', {text: ['まず ', em.code('acme'), ' を打つ']}]])));
+  const c = t.rows[1]!.cells[1]!, w = c.lineWs![0]!, mid = c.x + c.w / 2, x0 = mid - w / 2;
+  const xs = [...svg.matchAll(/<tspan x="([\d.]+)"/g)].map(m => Number(m[1]));
+  assert.deepEqual(xs.map(Math.round), c.lineSpans![0]!.map(sp => Math.round(x0 + sp.x)));
+  const dimmed = diagram({theme: 'blue', spotlight: 'b'}).add(table(cols, [['x', {text: [em.code('acme')]}]]), box({title: 'b', id: 'b'}));
+  const {svg: d} = await renderDiagram(dimmed, {name: 't.svg', budget: 'cacheOnly'});
+  assert.match(d, /class="mono">acme/);
+  assert.doesNotMatch(d, /A3,3/);
+});
+
+test('review fixes: a bare em.code() cell throws, code in a spec mono cell / blank note is reported at its place, a PPTX line-end space is plain', async () => {
+  assert.throws(() => table(cols, [['x', em.code('acme') as never]]), /not a cell/);
+  assert.match(codeProblem('​') ?? '', /non-empty/);
+  const bad = {version: 1, title: 't', parts: [{type: 'table', columns: [{label: 'a'}, {label: 'b', mono: true}], rows: [['x', {text: [{code: 'acme'}]}], ['y', {text: [{code: 'z'}], mono: false}], {note: [' ', '']}]}]};
+  assert.deepEqual(validateSpec(bad).map(p => p.path), ['parts[0].rows[0][1].text', 'parts[0].rows[2].note']);
+  const spec = {version: 1, title: 't', width: 420, parts: [{type: 'table', columns: [{label: 'a'}, {label: 'b'}], rows: [['x', {text: [{code: 'acme deploy --region north --profile staging'}]}]]}]};
+  const r = await renderPptxEdge(spec as never, realEngine(), {rasterize: () => new Uint8Array([1])});
+  const xml = unzipEntry(Buffer.from(r.pptx!), 'ppt/slides/slide1.xml').toString();
+  assert.doesNotMatch(xml, /<a:highlight>(?:(?!<\/a:r>).)*<a:t>[^<]* <\/a:t>/, 'no highlighted run ends with a space');
+  assert.match(xml, /<a:t> <\/a:t>/);
 });

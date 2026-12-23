@@ -35,9 +35,20 @@ export function defineTablePart<Result>(builder: (columns: never, rows: never, o
       const codeAt = (t: unknown, path: string): void => { if (Array.isArray(t)) t.forEach((x, k) => { const c = typeof x === 'object' && x !== null ? (x as Json)['code'] : undefined; const bad = c === undefined ? undefined : codeProblem(c); if (bad) issues.push({path: `${path}[${k}].code`, message: bad}); }); };
       if (rows.length && rows.every(r => typeof r === 'object' && r !== null && 'note' in r)) issues.push({path: `${at}.rows`, message: 'are all notes: a table needs at least one row of cells (write the notes as a caption or a list)'});
       rows.forEach((r, i) => {
-        if (typeof r === 'object' && r !== null && !Array.isArray(r) && 'note' in r) { codeAt((r as Json)['note'], `${at}.rows[${i}].note`); return; }
+        if (typeof r === 'object' && r !== null && !Array.isArray(r) && 'note' in r) {
+          const note = (r as Json)['note'];
+          codeAt(note, `${at}.rows[${i}].note`);
+          if (Array.isArray(note) && !note.some(x => typeof x !== 'string' || x.trim())) issues.push({path: `${at}.rows[${i}].note`, message: 'is empty: write the note'});
+          return;
+        }
         const cells = Array.isArray(r) ? r : (r as Json)['cells'];
-        if (Array.isArray(cells)) cells.forEach((c, j) => { if (typeof c === 'object' && c !== null && 'text' in c) codeAt((c as Json)['text'], `${at}.rows[${i}]${Array.isArray(r) ? '' : '.cells'}[${j}].text`); });
+        if (Array.isArray(cells)) cells.forEach((c, j) => {
+          if (typeof c !== 'object' || c === null || !('text' in c)) return;
+          const t = (c as Json)['text'], path = `${at}.rows[${i}]${Array.isArray(r) ? '' : '.cells'}[${j}].text`;
+          codeAt(t, path);
+          const mono = (c as Json)['mono'] ?? (items(part, 'columns')[j] as Json | undefined)?.['mono'];
+          if (mono === true && Array.isArray(t) && t.some(x => typeof x === 'object' && x !== null)) issues.push({path, message: 'has {code} in a monospace cell (mono): it would not show — drop mono or write plain text'});
+        });
         if (Array.isArray(cells) && cells.length !== n) issues.push({path: `${at}.rows[${i}]`, message: `has ${cells.length} cells; the table has ${n} columns`});
         // a row heading is not a status (ADR 0114)
         const first: unknown = Array.isArray(cells) ? cells[0] : undefined;

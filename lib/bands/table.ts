@@ -31,7 +31,8 @@ export const tableDefinition: BandDef<TableBand, LaidOutTable> = {
   verify: {
     acceptHint: rule => Object.hasOwn(tableRules, rule) ? findingAcceptanceHint(rule) : undefined,
     findings: (data, {rcaCheck}) => [...analysisFindings(data, data.rca?.findings ?? [], rcaCheck === 'strict' ? 'warn' : 'info'), ...semanticTableFindings(data), ...tableNumberFindings(data), ...noteRowFindings(data)],
-    layoutTones: laid => laid.rows.flatMap(row => !row.header && row.tone ? [row.tone] : []),
+    // a note row's muted look is its default, not a tone the author chose (ADR 0138)
+    layoutTones: laid => laid.rows.flatMap(row => !row.header && row.tone && !(row.note && row.tone === 'muted') ? [row.tone] : []),
     layoutFindings: (laid, {tones}) => rowHeaderFindings(laid, tones),
   },
   svgDefs: laid => ({mono: laid.rows.some(row => row.cells.some(cell => (cell.mono && cell.lines.length) || cell.lineSpans?.some(l => l.some(sp => sp.code))))}),

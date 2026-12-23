@@ -5,7 +5,7 @@ import type {LaidOutTable, LaidOutTableCell, TableBadgeBox} from './types/sequen
 import {CODE_PAD, TBL} from './layout-table.ts';
 import {lineH} from './seq-table-text.ts';
 import {iconSvg} from './icon-svg.ts';
-import {LH_EM, emojiSpan, escapeXml, snap4, textLines, rrPath, resolveBoxStyle} from './emit-common.ts';
+import {LH_EM, emojiSpan, snap4, textLines, rrPath, resolveBoxStyle} from './emit-common.ts';
 import {pillSvg} from './badge.ts';
 import {tableBadgeColors, tableBadgeRect} from './table-badge.ts';
 import {must} from './must.ts';
@@ -21,17 +21,21 @@ function tableBadgeSvg(b: TableBadgeBox, top: number, day: Theme, tones: ToneEnv
   return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${c.fill}"${st}/>\n  ${textLines(b.lines, {x: x + w / 2, top, size: b.size, weight: 700, anchor: 'middle', fill: c.text})}`;
 }
 
-/** A cell's lines with inline code (ADR 0138): each code piece on a `code` ground (drawn first), its glyphs a monospace tspan. */
-function codeLines(c: LaidOutTableCell, x: number, anchor: 'start' | 'middle' | 'end', size: number, weight: number, fill: string): string {
+/**
+ * A cell's lines with inline code (ADR 0138): each piece a tspan at its own x from the layout (a viewer's fonts differ in width from the
+ * measuring ones, so the pieces and their grounds stay together only if each piece is placed, not run on), code ones monospace; on a
+ * plain cell each code piece sits on a `code` ground, all drawn before the text (not when dimmed: the ground would turn muted).
+ */
+function codeLines(c: LaidOutTableCell, x: number, anchor: 'start' | 'middle' | 'end', size: number, weight: number, fill: string, dim: boolean): string {
   const grounds: string[] = [], out: string[] = [];
   (c.lineSpans ?? []).forEach((spans, k) => {
     const y = Math.round(c.top + size + k * size * LH_EM), lw = c.lineWs?.[k] ?? 0;
     const x0 = anchor === 'middle' ? x - lw / 2 : anchor === 'end' ? x - lw : x;
     // the ground covers the glyphs' line box: from a text size above the baseline to 4px below it; drawn before any of the cell's text
     // (a path, as the table's other shapes: the ground follows the glyphs, off the 4px grid)
-    if (c.codeGround) for (const sp of spans) if (sp.code) grounds.push(`<path d="${rrPath(x0 + sp.x - CODE_PAD, y - size, sp.w + 2 * CODE_PAD, size + 4, {tl: 3, tr: 3, bl: 3, br: 3})}" fill="${PALETTE.code}"/>`);
-    const a = anchor === 'middle' ? ' text-anchor="middle"' : anchor === 'end' ? ' text-anchor="end"' : '';
-    out.push(`<text x="${Math.round(x)}" y="${y}"${a} font-size="${size}" font-weight="${weight}" fill="${fill}">${spans.map(sp => sp.code ? `<tspan class="mono">${escapeXml(sp.text)}</tspan>` : emojiSpan(sp.text)).join('')}</text>`);
+    if (c.codeGround && !dim) for (const sp of spans) if (sp.code) grounds.push(`<path d="${rrPath(x0 + sp.x - CODE_PAD, y - size, sp.w + 2 * CODE_PAD, size + 4, {tl: 3, tr: 3, bl: 3, br: 3})}" fill="${PALETTE.code}"/>`);
+    const at = (n: number): string => String(Math.round(n * 100) / 100);
+    out.push(`<text x="${at(x0)}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}">${spans.map(sp => `<tspan x="${at(x0 + sp.x)}"${sp.code ? ' class="mono"' : ''}>${emojiSpan(sp.text)}</tspan>`).join('')}</text>`);
   });
   return [...grounds, ...out].join('\n  ');
 }
@@ -87,7 +91,7 @@ export function renderTable(band: LaidOutTable, day: Theme, tones: ToneEnv, role
       const anchor = c.align === 'center' ? 'middle' : c.align === 'right' ? 'end' : 'start';
       const x = c.align === 'center' ? (left + right) / 2 : c.align === 'right' ? right : left;
       if (c.badge) parts.push(tableBadgeSvg(c.badge, c.top, day, tones));
-      if (c.lineSpans) parts.push(codeLines(c, x, anchor, roles.body, c.bold ? 700 : 400, runColorOf(tones, c.tone, onRow, day)));
+      if (c.lineSpans) parts.push(codeLines(c, x, anchor, roles.body, c.bold ? 700 : 400, runColorOf(tones, c.tone, onRow, day), !!band.dim));
       else if (c.lines.length) parts.push(textLines(c.lines, {x, top: c.top, size: roles.body, weight: c.bold ? 700 : 400, anchor, fill: runColorOf(tones, c.tone, onRow, day), mono: c.mono}));
       if (c.icon) {
         // beside left-aligned text: at the cell's left edge; beside centred / right-aligned text: just before its first line; alone: where the text would stand

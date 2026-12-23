@@ -55,7 +55,7 @@ function tablePlain(b: LaidOutTable, day: Theme, tones: ToneEnv, fb: FontBox, ro
       const edge = j === 1 && b.rowHeader && i >= firstBody && firstBody >= 0 ? 3 : j > 0 ? 2 : 0;
       const topRule = i > 0 || b.titleBar ? 2 : 0;
       // inline code (ADR 0138): <code> in the monospace face (on a plain cell, on the code ground: 2px past the glyphs, without moving them)
-      const html = (l: string, k: number): string => c.lineSpans ? (c.lineSpans[k] ?? []).map(sp => sp.code ? `<code class="sd-m" style="font-size:inherit${c.codeGround ? `;background:${PALETTE.code};box-shadow:0 0 0 ${CODE_PAD}px ${PALETTE.code};border-radius:3px` : ''}">${esc(sp.text)}</code>` : esc(sp.text)).join('') : esc(l);
+      const html = (l: string, k: number): string => c.lineSpans ? (c.lineSpans[k] ?? []).map(sp => sp.code ? `<code class="sd-m" style="font-size:inherit${c.codeGround && !b.dim ? `;background:${PALETTE.code};box-shadow:0 0 0 ${CODE_PAD}px ${PALETTE.code};border-radius:3px` : ''}">${esc(sp.text)}</code>` : esc(sp.text)).join('') : esc(l);
       const lines = c.lines.map((l, k) => lineDiv({fb, left: left - edge / 2, baseline: c.top - row.y - topRule / 2 + b.bodySize + k * b.bodySize * LH, width: c.w - left - right, align: c.align, size: b.bodySize, weight: c.bold ? 700 : 400, mono: c.mono, color: runColorOf(tones, c.tone, heading ? undefined : row.tone, day), html: html(l, k)})).join('');
       // a badge (ADR 0114): its word in a rounded box of its tone, at the place the SVG draws it
       const badge = c.badge ? badgeDiv(c.badge, c.x + edge / 2, row.y + topRule / 2, tableBadgeColors(c.badge.tone, day, tones), fb) : '';

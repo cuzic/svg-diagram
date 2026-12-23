@@ -1,6 +1,6 @@
 
 import {resolveIcon} from '../icon-registry.ts';
-import {cellTextOf} from '../rich.ts';
+import {RICH, cellTextOf} from '../rich.ts';
 import type {TableBand, TableCell, TableCellIn, TableCellSpec, TableCellSpecIn, TableColumn, TableOpts, TableRow, TableRowIn} from '../types/sequence-table-swimlane.ts';
 import type {CellText} from '../types/text-bands.ts';
 import type {Declares, HandleOf} from '../strict.ts';
@@ -51,6 +51,7 @@ function rowOf(r: TableRowIn, i: number, columns: readonly TableColumn[]): Table
     return {...rest, note: t.text, ...(t.spans ? {spans: t.spans} : {})};
   }
   const cellIn = (c: TableCellIn, j: number): TableCell => {
+    if (typeof c === 'object' && c !== null && RICH in c) throw new Error(`table() row ${i} cell ${j}: an em.* part is not a cell — write {text: [em.code('…'), ' …']}`);
     if (typeof c !== 'object' || c === null || 'badge' in c || typeof c.text === 'string' || c.text === undefined) return c as TableCell;
     const t = cellTextOf(c.text, `table() row ${i} cell ${j}`, c.mono ?? columns[j]?.mono ?? false);
     return {...c, text: t.text, ...(t.spans ? {spans: t.spans} : {})};

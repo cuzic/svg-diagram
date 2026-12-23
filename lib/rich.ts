@@ -40,7 +40,7 @@ export const em = {
  * (SVG collapses runs of white space, so anything else would be drawn narrower than it was measured).
  */
 export function codeProblem(code: unknown): string | undefined {
-  if (typeof code !== 'string' || !code.trim()) return 'the code must be a non-empty string';
+  if (typeof code !== 'string' || !/[^\s\u200b-\u200d\u2060\ufeff]/.test(code)) return 'the code must be a non-empty string';
   if (/[\n\r\t]/.test(code)) return 'inline code is one line: no line break or tab';
   if (code !== code.trim()) return 'no space at the start or end of inline code (put the space in the text around it)';
   if (/\s{2}/.test(code)) return 'no run of spaces inside inline code (one space between words)';
