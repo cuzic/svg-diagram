@@ -232,6 +232,7 @@ const OUTSIDE_FIGURE = {
   'doc-png-no-source': DOC_LOCATION,
   'doc-orphan-png': DOC_LOCATION,
   'doc-svg-no-source': DOC_LOCATION,
+  'layout-budget-reached': 'Edge の描画要求全体の所見。edge-work-budget.test.ts で path を検査する',
   'doc-orphan-svg': DOC_LOCATION,
   'deck-fill-width': 'a deck warning (ADR 0106 D5): reported at slides[i].figure by the deck, not by checkDiagram',
 } satisfies Partial<Record<RuleId, string>>;
@@ -368,6 +369,7 @@ const EXPECTED_SCOPE = {
   'geo-map-no-source': 'band',
   'auto-fit-applied': 'band',
   'cause-line-scale-dropped': 'band-grouped',
+  'layout-budget-reached': 'diagram',
   'density-compact-restored': 'band-grouped',
   'density': 'diagram',
   'concentric-label-crossing': 'band',

@@ -16,6 +16,11 @@
     "accept": {
       "type": "object",
       "properties": {
+        "layout-budget-reached": {
+          "type": "string",
+          "minLength": 1,
+          "description": "重い図なので、交差の少ない並びを探さずに描いた。図を分けると探せる（許容する理由を書く）"
+        },
         "a11y-text-contrast": {
           "type": "string",
           "minLength": 1,

@@ -13,7 +13,7 @@ export const RULE_IDS: ReadonlySet<string> = new Set([
   'geo-map-distorted', 'geo-map-listed', 'geo-map-markers-overlap', 'geo-map-no-source', 'geo-map-outline-outside', 'geo-map-routes-alike',
   'geo-map-simplified', 'geo-map-unexplained', 'glyph-missing', 'graph-disconnected', 'graph-orphan-node', 'gray-tone-collision', 'image-large',
   'image-mark-clamped', 'image-note-covers', 'image-note-covers-content', 'image-redact-embedded', 'image-text-small', 'isisnot-no-distinct-at-all',
-  'isisnot-no-hypothesis-stands', 'isisnot-no-isnot', 'ladder-height-bound', 'layout-align-mixed', 'layout-edge-misalign', 'layout-figure-narrow',
+  'isisnot-no-hypothesis-stands', 'isisnot-no-isnot', 'ladder-height-bound', 'layout-align-mixed', 'layout-budget-reached', 'layout-edge-misalign', 'layout-figure-narrow',
   'layout-figure-offset', 'layout-gutter-uneven', 'layout-sibling-size', 'layout-unused-space', 'legend-incomplete', 'legend-missing',
   'legend-swatch-identical', 'one-story', 'quadrant-empty-cell', 'quadrant-item-moved', 'quadrant-size-floor', 'quadrant-tone-only',
   'calendar-listed', 'calendar-narrow', 'ref-in-figure', 'route-strip-distorted', 'route-strip-narrow', 'route-strip-padded', 'route-strip-unexplained',
