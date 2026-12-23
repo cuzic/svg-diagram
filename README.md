@@ -198,7 +198,7 @@ if (verdict.ok && !xml.length) document.body.innerHTML = svg;
 
 ### 使う帯だけをバンドルする
 
-`svg-diagram/core` の `renderBands` は、配列に渡した帯を縦に並べて SVG に描きます。帯ごとの入口は現在 `svg-diagram/bands/box`、`bands/gantt`、`bands/row`、`bands/grid`、`bands/connect`、`bands/caption`、`bands/spacer`、`bands/group`、`bands/group-row`、`bands/areas`、`bands/banner`、`bands/raw`、`bands/curve`、`bands/pyramid`、`bands/chevron`、`bands/funnel`、`bands/cycle`、`bands/venn`、`bands/concentric`、`bands/emblem`、`bands/value-chain`、`bands/people`、`bands/dots`、`bands/timeline`、`bands/status`、`bands/wordart`、`bands/legend`、`bands/quadrant`、`bands/plane`、`bands/bars`、`bands/sequence`、`bands/table`、`bands/wireframe`、`bands/screens`、`bands/fta`、`bands/bowtie`、`bands/cloud`、`bands/classes`、`bands/bpmn`、`bands/states`、`bands/tree`、`bands/cause`、`bands/swimlane`、`bands/radar`、`bands/waterfall`、`bands/sankey`、`bands/heatmap`、`bands/stacked`（`stackedBars` と `mekko`）、`bands/treemap`、`bands/tornado`、`bands/forest`、`bands/butterfly`、`bands/bubble`、`bands/harvey`、`bands/catplot`、`bands/distplot`、`bands/multiplot`、`bands/regplot`、`bands/clustermap`、`bands/combo`、`bands/compare`、`bands/pert`、`bands/causal`、`bands/dependency`、`bands/image`、`bands/comic`、`bands/chat`、`bands/route-strip` にあります。使う帯だけを import すると、esbuild や Vite は使わない帯の実装をバンドルから除外できます。
+`svg-diagram/core` の `renderBands` は、配列に渡した帯を縦に並べて SVG に描きます。帯ごとの入口は現在 `svg-diagram/bands/box`、`bands/gantt`、`bands/row`、`bands/grid`、`bands/connect`、`bands/caption`、`bands/spacer`、`bands/group`、`bands/group-row`、`bands/areas`、`bands/banner`、`bands/raw`、`bands/curve`、`bands/pyramid`、`bands/chevron`、`bands/funnel`、`bands/cycle`、`bands/venn`、`bands/concentric`、`bands/emblem`、`bands/value-chain`、`bands/people`、`bands/dots`、`bands/timeline`、`bands/status`、`bands/wordart`、`bands/legend`、`bands/quadrant`、`bands/plane`、`bands/bars`、`bands/sequence`、`bands/table`、`bands/wireframe`、`bands/screens`、`bands/fta`、`bands/bowtie`、`bands/cloud`、`bands/classes`、`bands/bpmn`、`bands/states`、`bands/tree`、`bands/cause`、`bands/swimlane`、`bands/radar`、`bands/waterfall`、`bands/sankey`、`bands/heatmap`、`bands/stacked`（`stackedBars` と `mekko`）、`bands/treemap`、`bands/tornado`、`bands/forest`、`bands/butterfly`、`bands/bubble`、`bands/harvey`、`bands/catplot`、`bands/distplot`、`bands/multiplot`、`bands/regplot`、`bands/clustermap`、`bands/combo`、`bands/compare`、`bands/pert`、`bands/causal`、`bands/dependency`、`bands/image`、`bands/comic`、`bands/chat`、`bands/route-strip`、`bands/geo-map` にあります。使う帯だけを import すると、esbuild や Vite は使わない帯の実装をバンドルから除外できます。
 
 本文の表示幅、縦長の図、文節折り返し、表示できない可能性がある絵記号、文字量や箱の数を選択描画で検査するには、`svg-diagram/verify/document` の `documentFindings` と `documentAcceptHint` を `renderBands(bands, {measure, maxWidth, diagramFindings: documentFindings, diagramAcceptHint: documentAcceptHint})` に渡します。デッキ用の `prepareSpecLayout` では自動で検査し、プロジェクトの `terms` に基づく用語の検査も行います。
 
@@ -411,6 +411,7 @@ export default function define() {
 | 日付の軸に置く出来事や期限 | [`timeline`](#時間軸と期限timeline) |
 | 日程に沿った作業の期間と依存関係 | [`gantt`](#ガントチャートgantt) |
 | 1 日の道のり(滞在と移動の長さを時間に比例させる) | [`routeStrip`](#道のり図routestrip) |
+| 緯度・経度のある数か所の位置関係と大まかな距離 | [`geoMap`](#簡易地図geomap) |
 | 2 つの軸で分けた分類 | [`quadrant`](#象限図分類マトリクスquadrant) |
 | 項目ごとの数値を棒の長さで比較 | [`bars`](#大きな数値と棒グラフ) |
 | 列と行にそろえた文字や数値 | [`table`](#部品) |
@@ -445,6 +446,7 @@ export default function define() {
 | cloud({a, b, c, d, d2}, {assumptions, conflictLabel, id}) | TOC のクラウド（対立解消図）。共通目的 A・必要条件 B/C・対立する要望 D/D' の 5 つの箱と、前提の番号付き一覧。詳細は下の「TOC の思考プロセス」 |
 | gantt(rows, {from, to, today, actual, id}) | ガントチャート。行は、タスク `{label, start, end｜days, id?, progress?, after?, tone?, milestone?, actual?}` と、見出し `{section}`。日付は `'YYYY-MM-DD'`（`end` はその日を含む。`'2026-10'` のような略記は止まる）。軸・目盛り・今日の線・依存の矢印・進捗は自動。詳細は下の「ガントチャート（`gantt`）」 |
 | routeStrip(strips, {height, legend, lang, id}) | 道のり図。1 日の道のりを、時間に比例した長さの縦の線で描く。滞在(`until` のある場所)は太い帯、移動は点線、移動の時間は前後の時刻から計算する。1〜3 本を同じ縮尺で、横に並べるか縦に積む。詳細は下の「道のり図（`routeStrip`）」 |
+| geoMap({places, routes, outlines, bounds, units, labels, height, legend, source, lang, id}) | 簡易地図。緯度・経度から、北が上の地図に番号つきの印と名前、立ち寄る順の点線(道の座標列なら実線)、利用者が渡す輪郭の線、距離の目盛り、北の印を描く。詳細は下の「簡易地図（`geoMap`）」 |
 | classDiagram(classes, relations, {dir, id}) | UML クラス図。クラス `{id, name?, stereotype?, abstract?, attrs?, methods?, tone?}` と関係 `{from, to, kind?, label?, fromMult?, toMult?}`。親が上になる層に自動配置し、矢印の端の記号は `kind` で決まる。詳細は下の「クラス図（`classDiagram`）」 `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
 | bpmn(lanes, nodes, flows, {id, fit, dir}) | （非推奨の別名。v1.0 で削除）`swimlane` の `cols: 'auto'` と同じ業務フローを描く。レーン（担当）に、タスク・開始/終了イベント・ゲートウェイ（排他 `xor`・並行 `and`・包括 `or`）を置き、矢印で結ぶ。列は流れから、行はレーンから決まる。破線は、レーンをまたぐメッセージ。新しく書く図は `swimlane` に書く。詳細は下の「業務フロー」 `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
 | faultTree(top, {id, maxNodeW, cutSets, quant, quantPeriod}) | 故障の木（FTA）。頂上事象から、ゲート（`and` / `or` / `vote`（`k`）/ `inhibit`（`condition`））で原因をたどり、基本事象（円）・未展開（ひし形）・家（`state`）で終わる。`inhibit` の `condition` は楕円（条件事象）。事象の文は矩形、記号はその下。同じ基本事象は `{ref: id}` で描き直す（線は飛ばさない）。線に矢じりは無い（下へ読む）。幅が足りないとき `maxNodeW` を省略すると縮めて警告、`'auto'` なら注、数値なら縮めず止まる。`ref` は葉の事象だけ。`cutSets: true` は単独で頂上を起こす事象（大きさ 1 の最小カットセット）に太枠とバッジ（基本事象は「単一故障点」、未展開は「未展開・単独で頂上へ」）。カットセットが多すぎる木（途中 5000 超）は止まる。`quant: true` は各葉の `p`（0〜1、ある期間の確率。家形以外の葉はすべて必須。ゲートのある事象と家形には書けない）から頂上の確率を求め、注に書く（`quantPeriod: '1 年間'` で期間も）。独立を仮定し、`ref` で共有した事象は場合分けで厳密に、共有が 12 個を超えると min-cut upper bound の上限（概算）。頻度（/年）は扱わない。`diagram({legend: 'auto'})` は使った事象と**ゲートの記号**の凡例を足す（`legend([{ftaEvent: 'basic', label}, {ftaGate: 'and', label}])` も可）。例は `examples/fta.ts` |
@@ -1015,6 +1017,30 @@ routeStrip([
 - `lang: 'en'` で、所要時間(「2 h 15 min」)・注記・`desc` の文が英語になる。PowerPoint では編集できる図形(帯・輪・点と、それにつながる線)になる。
 - 使い分け: 時間を表さない順序だけなら `steps`、何本もの作業の期間なら `gantt`、軸と行が要るなら `timeline`。例は `examples/route-strip.ts`(幅 940、横に並ぶ)と `examples/route-strip-narrow.ts`(幅 440、積む)。
 - JSON spec(deck.json・MCP)では部品 `{"type": "routeStrip", "strips": [...], "height"?, "legend"?}` で同じ図になる。時刻と順序の誤りは DSL と同じ文が `parts[0].strips[0].stops[2].at` のような場所つきで返り、spec の `lang: "en"` で所要時間が英語になる。部品だけの入口は `svg-diagram/spec/parts/route-strip`。デッキの例は `examples/route-strip-deck.json`。
+
+### 簡易地図（`geoMap`）
+
+```ts
+geoMap({
+  places: [
+    {id: 'st', lat: 30.252, lon: 148.061, label: '駅前'},
+    {id: 'vw', lat: 30.388, lon: 148.193, label: '展望台'},
+    {id: 'in', lat: 30.464, lon: 148.088, label: '宿', tone: 'accent'},
+  ],
+  routes: [{through: ['st', 'vw', 'in'], label: '行き'}],
+  outlines: [[[147.90, 30.202], [148.05, 30.209], [148.21, 30.214]]],  // 任意。GeoJSON と同じ [経度, 緯度]
+  source: '輪郭: 例のための架空の線',
+})
+```
+
+- 緯度・経度から、位置関係と大まかな距離がひと目で分かる地図を描く(ADR 0126)。北はいつも上で、横の縮みは表示する範囲の中央の緯度の cos で直す(正距円筒図法)。距離の目盛り(`units`: `'km'` 既定 / `'mi'` / `'both'`)は南北にはどこでも、東西には中央の緯度で正しい。上端と下端で東西の縮尺が 5% を超えてずれる広さ(緯度 35 度で南北およそ 8 度)では `geo-map-distorted`(警告)。
+- 地点(1〜30)は書いた順に番号の付いた丸い印になり(`tone`: `accent` / `muted` / `danger`)、名前は印の周りの 8 か所(右・左・上・下・斜め)で空いた所に置く。どこにも置けない名前は、番号だけを地図に残し、図の下の一覧に送る(`geo-map-listed`、info)。`labels: 'list'` で全部を一覧にする。印は本当の位置から動かさない。印が重なって番号が隠れるときは、下の印の番号を描かず `geo-map-markers-overlap`(警告)を出す。`bounds` で範囲を狭めるか、地図を分ける。
+- 表示する範囲は地点(と道の座標)から自動で決め、どの向きも 2 km 以上にする。`bounds: {west, south, east, north}` で範囲を決められる(地点が外にあれば誤り)。日付変更線をまたぐ地点は続いた範囲として描く(`bounds` は GeoJSON の bbox と同じく、またぐときだけ `west > east`)。緯度 85 度を超える地点・道の点・`bounds`、経度で 180 度を超えて広がる地点は誤り。地図の枠の高さは範囲の縦横比から決め、幅 940 で 240〜600px、幅 440 で 240〜560px(`height` で 120〜2000 に変える)。canvas の図では残りの高さに収める。
+- `routes`(0〜3 本)は `through` の地点を立ち寄る順に結ぶ点線(実際の道の形ではない)。`path`(`[経度, 緯度]` の 2〜5000 点)を書くと、その形の実線になる。既定の色は 1 本目が文字の色、2 本目が `accent`、3 本目が `muted`(3 本目は点の間が広く、道の形の線は細い)。行きと帰りで同じ 2 地点の間を通るときは、2 本の線を少しずらして並べる。書いた `tone` で 2 本の明るさが近く白黒で見分けられないと `geo-map-routes-alike`(警告)。
+- `outlines`(海岸線・川・境界)は利用者が渡す `[経度, 緯度]` の線だけを、塗らずに細い線で描く。データは同梱せず、通信もしない。GeoJSON の `LineString` / `MultiLineString` / `Polygon` / `MultiPolygon` は、`coordinates` から線の配列を取り出して渡す(`MultiPolygon` なら `coordinates.flat()`)。線は枠で切り取り、描く点が 2000 を超えないよう間引く(`geo-map-simplified`、info)。渡せる点は輪郭と道で合わせて 20000 まで。点の `[緯度, 経度]` の取り違えは、場所つきの誤り(`outlines[0][3]: [35.02, 138.3] の 2 つ目(緯度)138.3 が範囲の外。点は [経度, 緯度] の順で書く`)になる。
+- 図の下に、一覧・凡例(経路が 2 本以上か、`label` のある経路があるとき)・注記(「点線は立ち寄る順で、実際の道の形ではない」)・出典(`source`、書いたとおり)を置く。`legend: false` で凡例と注記を消す(点線があれば `geo-map-unexplained`、警告)。輪郭か道の座標があって `source` が無いと `geo-map-no-source`(info。OpenStreetMap 由来なら出典の表示が要る)。
+- `lang: 'en'` で、北の印("N ↑")・注記・`desc` の文が英語になる。PowerPoint では編集できる図形(番号の入った丸、横か縦に近い区間は印につながった点線、輪郭は自由形の線)になる。
+- 使い分け: 位置でなく順番だけなら `steps`、時間の長さなら `routeStrip`、軸と目盛りのある座標の図なら `plane`。地図の画像に注記を重ねるなら `image`。例は `examples/geo-map.ts`(幅 940、`bounds` で海岸線まで入れる)と `examples/geo-map-narrow.ts`(幅 440、経路の無い店舗の分布)。
 
 ### クラス図（`classDiagram`）
 
