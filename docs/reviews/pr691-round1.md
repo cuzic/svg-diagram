@@ -53,3 +53,12 @@ converged: no
 - Renderers: the SVG `rx` / `stroke` / `stroke-width="1"` are emitted only when set, and unset rects are byte-identical. The PPTX `roundRect` adj is `r / min(w,h) · 1e5`, capped at 50000, with `a:ln w="9525"`. `lib/slides/read.ts:177` reads the radius back, and `:62` reads the stroke as 1px. Chip adj is exactly 50000.
 - `{ref:…}` resolves inside `stat`, `when`, `flow[]` and `chips[]`, and is reported at those paths.
 - Plain text matches the U2 notes ("120社 研修を担当", "2011 見出し: 説明", "見出し: a → b", "資格: A、B").
+
+## Response (author)
+
+- M1: fixed. `frames` keeps room for the arrow after every frame but the last, so a frame whose arrow would pass the column's edge goes to the next line (a first frame that cannot hold its arrow is "too wide"). Tests: no arrow passes the column; a constructed flow whose second frame ends under 16px before the edge (the test fails without the fix).
+- m1: fixed: a too-wide date is said at its own item. Test added.
+- m2: fixed: `listTexts` also records each character of every text it is asked to measure. Test: a date in a 1/7 cell beside "Salesforceを導入" laid out with a strict TextWidth (fails without the fix).
+- m3: fixed: tiles per row drop below 4 until every number and its unit fits its tile. Test added (fails without the fix).
+- n1: fixed (#691). n2: README says numbers, events, flows and chips are not numbered. n5: slides.md says 「目安」.
+- n3, n4: left as they are (the message is matched only within this module; a date column near the column's width is already a no-room case for the date itself).

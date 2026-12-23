@@ -106,6 +106,7 @@ test('a flow: rounded frames joined by arrows, onto the next line after an arrow
   assert.ok(boxes.every(b => b.radius === LIST_STYLE.flow.radius && b.stroke === 'C9D3DF' && b.fill === 'EEF4FB' && b.h === h));
   assert.ok(new Set(boxes.map(b => b.y)).size > 1, 'the flow breaks onto more lines');
   assert.ok(boxes.every(b => b.x + b.w <= c.x + c.width + 0.5));
+  assert.ok(arrows.every(b => b.x + b.width <= c.x + c.width + 0.5), 'no arrow runs past the column');
   // an arrow ends a line, never starts one
   for (const a of arrows) assert.ok(boxes.some(b => b.y === a.y - (h - 25) / 2 && b.x + b.w + LIST_STYLE.flow.arrowGap === a.x));
   const head = texts(c.text).find(b => b.name === 'list head');
@@ -175,4 +176,36 @@ test('the checks of the kinds: a number with no digit, too many numbers, a long 
   assert.deepEqual(find([{chips: Array.from({length: 10}, (_, k) => `語${k}`)}]), []);
   assert.deepEqual(find([{chips: Array.from({length: 11}, (_, k) => `語${k}`)}]), ['deck-list-chips-many info slides[0].columns[0].list[0].chips']);
   assert.deepEqual(find([{when: '2020', head: 'あ'.repeat(17)}]), ['deck-list-long info slides[0].columns[0].list[0].head']);
+});
+
+test('a flow whose frame ends at the column\'s edge moves to the next line with its arrow; a wide date is said at its own item', () => {
+  const box = LIST_STYLE.box, a = LIST_STYLE.flow;
+  const c0 = planDeckLayout({title: 'T'}, undefined, width, [{list: ['x']}, {text: 'x'}]).columns[0];
+  assert.ok(c0);
+  // a one-character frame, its arrow, then a frame that ends under 16px before the column's edge: no room for its arrow there
+  const arrowAdvance = 2 * a.arrowGap + width('→', a.arrow.size, true), start = 16 + 2 * box.padX + arrowAdvance;
+  const chars = Math.floor((c0.width - start - 2 * box.padX) / 16);
+  const c = planDeckLayout({title: 'T'}, undefined, width, [{list: [{flow: ['い', 'あ'.repeat(chars), 'う']}]}, {text: 'x'}]).columns[0];
+  const arrows = texts(c?.text ?? []).filter(b => b.name === 'list arrow');
+  assert.ok(c && arrows.length === 2 && arrows.every(b => b.x + b.width <= c.x + c.width + 0.5), JSON.stringify(arrows.map(b => b.x + b.width)));
+  assert.ok(a.arrowGap > 0);
+  const cell = {title: 'T', grid: {cols: [1, 6], rows: [1]}};
+  const when = planDeckLayout(cell, undefined, width, [{list: [{when: '1', head: 'a'}, {when: '2026年12月23日', head: 'b'}], cell: {col: 0, row: 0, cs: 1, rs: 1}}, {text: 'x', cell: {col: 1, row: 0, cs: 1, rs: 1}}]).columns[0];
+  assert.deepEqual([when?.noRoom, when?.noRoomItem], [true, 1]);
+});
+
+test('numbers too wide for 4 tiles to a row go 3, 2 or 1 to a row; their texts are measured character by character too', () => {
+  const stats = ['120', '15', '3', '42'].map(stat => ({stat, unit: '店舗以上', text: 'Salesforceを導入'}));
+  const c = planDeckLayout({title: 'T'}, undefined, width, [{list: stats}, {text: 'x'}, {text: 'y'}]).columns[0];
+  const ys = texts(c?.text ?? []).filter(b => b.name === 'list stat').map(b => b.y);
+  assert.ok(c && !c.noRoom && new Set(ys).size > 1, 'more than one row');
+  // a narrow cell: the text beside a date breaks 'Salesforce' character by character
+  const s = withAreaColumns(prepareDeck({slides: [{title: 'T', areas: ['a b b b b b b'], cells: [{area: 'a', list: [{when: '2026', text: 'Salesforceを導入'}]}, {area: 'b', list: stats}]}]} as DeckSpec)).slides[0];
+  assert.ok(s?.columns);
+  const known = new Set(deckTexts(s).flatMap(t => splitAtoms(t.text).map(a => `${t.size}|${t.bold}|${a}`)));
+  const strict: TextWidth = (text, size, bold) => textWidth((atom, sz, weight) => {
+    if (!known.has(`${sz}|${weight === 700}|${atom}`)) throw new Error(`not measured first: 「${atom}」 at ${sz}px`);
+    return [...atom].length * sz * 0.9;
+  }, text, size, bold ? 700 : 400);
+  planDeckLayout(s, undefined, strict, s.columns.map(k => ({text: k.text, list: k.list, width: 1, ...(k.cell ? {cell: k.cell} : {})})));
 });

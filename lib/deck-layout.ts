@@ -426,15 +426,16 @@ function columnList(list: readonly ListItem[], numbered: boolean, x: number, top
     return yy;
   };
   /** Words in rounded frames from (x, y), side by side, onto the next line where the column ends; `between` draws what goes between two (a flow's arrow). The y under the last line. */
-  const frames = (k: number, words: readonly string[], name: string, fill: string, radius: (h: number) => number, y: number, between?: (cx: number, yy: number) => number): number => {
+  // `tail`: the room kept after every word but the last (a flow's arrow, which ends a line and never starts one)
+  const frames = (k: number, words: readonly string[], name: string, fill: string, radius: (h: number) => number, y: number, between?: (cx: number, yy: number) => number, tail = 0): number => {
     const st = L.box, h = Math.round(st.size * LINE) + 2 * st.padY, right = x + width;
     let cx = x, yy = y;
     words.forEach((t, i) => {
-      const bw = w(t, st.size, st.bold) + 2 * st.padX;
-      tooWide(k, bw, width);
+      const bw = w(t, st.size, st.bold) + 2 * st.padX, need = bw + (i < words.length - 1 ? tail : 0);
+      tooWide(k, need, width);
       if (i && between) cx = between(cx, yy);
       else if (i) cx += L.chips.gap;
-      if (i && cx + bw > right + 0.5) { cx = x; yy += h + (between ? L.flow.lineGap : L.chips.gap); }
+      if (i && cx + need > right + 0.5) { cx = x; yy += h + (between ? L.flow.lineGap : L.chips.gap); }
       blocks.push({kind: 'rect', name, x: cx, y: yy, w: bw, h, fill, radius: radius(h), stroke: st.stroke}, word(`${name} text`, t, st, cx, yy, {x: st.padX, y: st.padY}));
       cx += bw;
     });
@@ -451,8 +452,14 @@ function columnList(list: readonly ListItem[], numbered: boolean, x: number, top
       while (first > 0 && kindOf(list[first - 1] as ListItem) === 'stat') first--;
       let last = k;
       while (last + 1 < list.length && kindOf(list[last + 1] as ListItem) === 'stat') last++;
-      if ((k - first) % L.stat.perRow !== 0) return;
-      const st = L.stat, perRow = Math.min(st.perRow, last - first + 1), tileW = (width - st.tileGap * (perRow - 1)) / perRow;
+      // as many tiles to a row (up to perRow) as let every number of the run and its unit fit its tile
+      const st = L.stat, run = list.slice(first, last + 1) as ListStat[];
+      const need = Math.max(...run.map(t => w(t.stat, st.size, st.bold) + (t.unit ? st.unitGap + w(t.unit, st.unit, st.bold) : 0)));
+      const tilesOf = (n: number) => (width - st.tileGap * (n - 1)) / n;
+      let perRow = Math.min(st.perRow, run.length);
+      while (perRow > 1 && tilesOf(perRow) < need) perRow--;
+      if ((k - first) % perRow !== 0) return;
+      const tileW = tilesOf(perRow);
       const row = list.slice(k, Math.min(last + 1, k + perRow)) as ListStat[];
       if (k > first) y += L.gap;
       const bottoms = row.map((t, j) => {
@@ -473,7 +480,7 @@ function columnList(list: readonly ListItem[], numbered: boolean, x: number, top
       while (first > 0 && kindOf(list[first - 1] as ListItem) === 'when') first--;
       while (last + 1 < list.length && kindOf(list[last + 1] as ListItem) === 'when') last++;
       const st = L.when, whenW = Math.max(...(list.slice(first, last + 1) as ListWhen[]).map(t => w(t.when, st.size, st.bold)));
-      tooWide(k, whenW, width);
+      tooWide(k, w(it.when, st.size, st.bold), width);
       const when = word('list when', it.when, st, x, y), bx = x + whenW + st.gap, bw = width - whenW - st.gap;
       blocks.push(when);
       let yy = y;
@@ -488,7 +495,7 @@ function columnList(list: readonly ListItem[], numbered: boolean, x: number, top
       y = frames(k, it.flow, 'list flow', L.flow.fill, () => L.flow.radius, labelled(it.head, y), (cx, yy) => {
         blocks.push(word('list arrow', '→', a, cx + L.flow.arrowGap, yy + (boxH - Math.round(a.size * LINE)) / 2));
         return cx + 2 * L.flow.arrowGap + arrowW;
-      });
+      }, L.flow.arrowGap + arrowW);
       ends.push(y);
       return;
     }
@@ -609,7 +616,8 @@ export function deckTexts(s: DeckTextIn & {columns?: readonly {caption?: string;
 /** Every text a list's layout measures (ADR 0127 D4): the list laid out once across the slide, each width it asks for recorded. */
 function listTexts(list: readonly ListItem[], numbered: boolean): {text: string; size: number; bold: boolean}[] {
   const asked: {text: string; size: number; bold: boolean}[] = [];
-  columnList(list, numbered, 0, 0, SLIDE_W - 2 * MARGIN_X, (text, size, bold) => { asked.push({text, size, bold}); return [...text].length * size; });
+  // each character too: a word wider than a narrow tile or column is broken character by character, at widths this full-width run never asks
+  columnList(list, numbered, 0, 0, SLIDE_W - 2 * MARGIN_X, (text, size, bold) => { asked.push({text, size, bold}, ...[...new Set(text)].map(c => ({text: c, size, bold}))); return [...text].length * size; });
   return asked;
 }
 
