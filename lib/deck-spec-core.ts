@@ -11,6 +11,7 @@ import {questionFields, questionIssues} from './deck-question.ts';
 import {deckItemFields, itemDeckOf, itemIssues, itemTableFigure, mapKinds, slideItemFields} from './deck-items.ts';
 import {deckRefFields, refIssues, replaceRefs, slideRefFields} from './deck-refs.ts';
 import type {DeckItem, DeckItemKind} from './deck-items.ts';
+import type {ListItem} from './deck-lists.ts';
 import {deckSectionFields, sectionIssues, slideSectionFields, type DeckBreadcrumb, type DeckMap, type DeckSection, type SlideTrail} from './deck-sections.ts';
 
 /** Slides in one deck (ADR 0055 D1, raised from 30 to 300 on 2026-11-15: see the ADR for what the number rests on). */
@@ -28,9 +29,9 @@ export interface DeckCallout {label?: string; text: string}
 /** What a slide's `callouts` may hold on input: an object, or a string written as `"label: text"` (see `calloutOf`). A DeckSpec holds the objects: the deck is read as `unknown`, and `withCalloutObjects` turns the strings into them first. */
 export type DeckCalloutInput = DeckCallout | string;
 /** One column of a slide (ADR 0058): a figure or short text, under an optional caption, `width` its share of the row. */
-export interface DeckColumn {caption?: string; figure?: unknown; text?: string; /** Its share of the row (1 to 3), or 'auto' (ADR 0061; leaving it out is 'auto' too). */ width?: number | 'auto'; /** A cell of the slide's areas (ADR 0096 D1): where it sits in the grid. Set by `withAreaColumns`, never written. */ cell?: TrackPlace}
+export interface DeckColumn {caption?: string; figure?: unknown; text?: string; /** ADR 0127: a list in place of the text, its rows numbered when `numbered`. */ list?: ListItem[]; numbered?: boolean; /** Its share of the row (1 to 3), or 'auto' (ADR 0061; leaving it out is 'auto' too). */ width?: number | 'auto'; /** A cell of the slide's areas (ADR 0096 D1): where it sits in the grid. Set by `withAreaColumns`, never written. */ cell?: TrackPlace}
 /** One cell of a slide's areas (ADR 0096 D1): the area it fills, and a figure or text as a column holds. */
-export interface DeckCell {area: string; caption?: string; figure?: unknown; text?: string}
+export interface DeckCell {area: string; caption?: string; figure?: unknown; text?: string; /** ADR 0127. */ list?: ListItem[]; numbered?: boolean}
 /** The tracks of a slide's areas: the column shares, and each row's share or 'auto' (as tall as its text). Set by `withAreaColumns`. */
 export interface DeckGrid {cols: number[]; rows: (number | 'auto')[]}
 export interface DeckSlide {title?: string; lead?: string; figure?: unknown; columns?: DeckColumn[]; /** ADR 0096 D1: named areas, their tracks and their cells. */ areas?: string[]; cols?: number[]; rows?: (number | 'auto')[]; cells?: DeckCell[]; /** Set by `withAreaColumns` (the cells as columns with their places). */ grid?: DeckGrid; columnScale?: 'each' | 'same'; fit?: 'fill' | 'width'; callouts?: DeckCallout[]; source?: string; notes?: string; /** ADR 0066: a cover, and the fields only a cover has. ("here", ADR 0098, is read as `unknown` and gone after withMaps.) */ layout?: 'cover'; event?: string; date?: string; presenter?: string; /** ADR 0097: the section it is in, and false for no breadcrumb. */ section?: string; breadcrumb?: boolean; /** ADR 0098: a map of the deck as the figure (gone after withMaps). */ map?: DeckMap; /** ADR 0099: a question slide's answer (its question becomes the title in withQuestions). */ answer?: string; /** ADR 0110: the agenda item it is about (gone after withItems). */ item?: string; /** Set by withTrails (lib/deck-sections.ts), not written. */ trail?: SlideTrail; /** ADR 0111: its name for {ref:…} (gone after withRefs), and the page number it shows (set by withPageNumbers, not written). */ id?: string; page?: string}
@@ -71,6 +72,22 @@ export interface DeckSpec {title?: string; /** ADR 0095 C6. */ accept?: Readonly
 /** How slide i's figures take its room (ADR 0060): the slide's `fit`, else the deck's, else 'fill'. */
 export const fitOf = (deck: DeckSpec, slide: DeckSlide): 'fill' | 'width' => slide.fit ?? deck.fit ?? 'fill';
 
+/** The most items of a list, and of a row's sub-items (ADR 0127 D2: the schema stops a slip; the deck's checks ask for less). */
+export const LIST_MAX = 16, SUB_MAX = 6;
+/** A column's or cell's list (ADR 0127 D1, D2). */
+const listFields = (): Record<string, JsonSchema> => ({
+  list: {...list({oneOf: [
+    text('A row of plain text, drawn as a ・ line of text is (a ・ or "- " at its start is taken off).', 120),
+    object({
+      head: text('The row\'s head, bold.', 40),
+      text: text('The text under the head, smaller (or the row itself, without a head).', 120),
+      emphasis: {type: 'boolean', description: 'true: the row is the one line to remember, drawn bold in a tinted band as wide as its text, with no bullet or number. One per slide.'},
+      sub: {...list(text('A sub-item.', 60), SUB_MAX, 1), description: 'Sub-items under the row, one level, drawn smaller and indented.'},
+    }, [], 'A row: a bold head and a small text under it (write at least one).'),
+  ]}, LIST_MAX, 1), description: 'A list in place of a figure or text: each item a string (a plain row) or a row {head, text, emphasis, sub}. Keep it short: up to 6 items, heads up to 16 characters, texts up to 50.'},
+  numbered: {type: 'boolean', description: 'With list: number the rows 1, 2, … in place of the bullets (the emphasised row is not counted).'},
+});
+
 const slideShape = (figure: JsonSchema): JsonSchema => object({
   layout: {...oneOf('cover', 'here', 'question'), description: '"question": a question and its answer (ADR 0099): the question where the heading is, the answer under it, larger and in the accent colour, the notes headed by the question; write question and answer, not title or lead. "cover": a cover (title slide): the event, title, lead (as the subtitle), date and presenter, large and centred. A cover needs a title and has no figure, columns, columnScale, fit or callouts. "here": where the deck is now, made from the slide\'s section (ADR 0098): its title, its question as the lead, the map of the deck as the figure, what it receives and passes as callouts (each where the slide does not write its own). Leave it out for an ordinary slide.'},
   title: text('The slide heading, drawn large at the top (on a cover: the title, large and centred).', 120),
@@ -81,8 +98,9 @@ const slideShape = (figure: JsonSchema): JsonSchema => object({
   figure,
   columns: {...list(object({
     caption: text('A small bold heading over the column, one line.', 60),
-    figure: {...figure, description: 'The column\'s figure (a JSON spec). Write either figure or text.'},
-    text: text('Short text for the column: lines separated by "\\n"; a line starting with ・ or "- " is a bullet. Write either figure or text.', 600),
+    figure: {...figure, description: 'The column\'s figure (a JSON spec). Write one of figure, text or list.'},
+    text: text('Short text for the column: lines separated by "\\n"; a line starting with ・ or "- " is a bullet. Write one of figure, text or list.', 600),
+    ...listFields(),
     width: {oneOf: [count('The column\'s share of the row (1 to 3).', 3), {type: 'string', const: 'auto'}], description: 'The column\'s share of the row: 1 to 3, or "auto" (the default): when every column is auto, the shares are chosen to leave the least empty room on the slide with every text at 9pt or more (fit "width": equal shares).'},
   }, [], 'One column: a figure or short text.'), MAX_COLUMNS, MIN_COLUMNS), description: 'Two or three columns side by side, in place of the figure. Not on a cover.'},
   areas: {...list({type: 'string', minLength: 1, maxLength: 200}, AREAS_MAX_TRACKS, 1), description: `Named areas, in place of the figure or columns (as CSS grid-template-areas): one string per row, one name or '.' (empty) per cell, the same number of cells in every row. A name written in several cells covers them, and they must form a rectangle, so an area can span columns or rows (e.g. ["main side", "strip strip"]). Names are ASCII letters, digits, _ and -, starting with a letter. At most ${AREAS_MAX_TRACKS} columns and ${AREAS_MAX_TRACKS} rows. Each name needs one entry in cells. Not on a cover.`},
@@ -91,8 +109,9 @@ const slideShape = (figure: JsonSchema): JsonSchema => object({
   cells: {...list(object({
     area: {type: 'string', minLength: 1, maxLength: 64, description: 'The name of the area (in areas) this cell fills.'},
     caption: text('A small bold heading over the cell, one line.', 60),
-    figure: {...figure, description: 'The cell\'s figure (a JSON spec). Write either figure or text.'},
-    text: text('Short text for the cell: lines separated by "\\n"; a line starting with ・ or "- " is a bullet. Write either figure or text.', 600),
+    figure: {...figure, description: 'The cell\'s figure (a JSON spec). Write one of figure, text or list.'},
+    text: text('Short text for the cell: lines separated by "\\n"; a line starting with ・ or "- " is a bullet. Write one of figure, text or list.', 600),
+    ...listFields(),
   }, ['area'], 'One cell: the area it fills, and a figure or short text.'), MAX_CELLS, 1), description: `With areas: one entry per area name, in the order they are read out (at most ${MAX_CELLS} cells, at most ${MAX_FIGURE_CELLS} of them figures).`},
   columnScale: {...oneOf('each', 'same'), description: '"each" (default): each column\'s (or cell\'s) figure as large as it fits; "same": every figure at one scale (to compare a before and an after). Not on a cover.'},
   fit: {...oneOf('fill', 'width'), description: 'How the figures take the room the slide leaves: "fill" (default) lays out each figure that gives no width of its own at the width that draws it largest (up to 1.5 times), so little room is left empty; "width" keeps each at its own width (or its column\'s) and scales it up to 1.25 times. Not on a cover.'},
@@ -199,11 +218,27 @@ function deckIssues<T>(input: unknown, validateFigure: (figure: unknown, at: Fig
     if (Array.isArray(columns)) columns.forEach((c: unknown, j) => {
       if (typeof c !== 'object' || c === null) return;
       const col = c as Json, has = (k: string) => col[k] !== undefined;
-      if (has('figure') === has('text')) issues.push({path: `slides[${i}].columns[${j}]`, message: has('figure') ? 'has both figure and text: write one of them' : 'needs a figure or text'});
+      issues.push(...contentIssues(col, `slides[${i}].columns[${j}]`));
       if (has('figure')) checkFigure(col['figure'], path => columnFigurePath(i, j, path), issues, validateFigure);
     });
   });
   return issues;
+}
+
+/**
+ * What is wrong with what a column or cell holds (ADR 0127 D2): it holds exactly one of figure, text and list; `numbered` goes with a list;
+ * each row of the list has a head or a text.
+ */
+function contentIssues(c: Json, at: string): SpecIssue[] {
+  const kinds = (['figure', 'text', 'list'] as const).filter(k => c[k] !== undefined), out: SpecIssue[] = [];
+  if (kinds.length === 0) out.push({path: at, message: 'needs a figure, text or list'});
+  else if (kinds.length > 1) out.push({path: at, message: `has both ${kinds[0]} and ${kinds[1]}: write one of them`});
+  if (c['numbered'] !== undefined && c['list'] === undefined) out.push({path: `${at}.numbered`, message: 'is for a list: write list, or leave numbered out'});
+  const items = c['list'];
+  if (Array.isArray(items)) items.forEach((x: unknown, k) => {
+    if (typeof x === 'object' && x !== null && !Array.isArray(x) && (x as Json)['head'] === undefined && (x as Json)['text'] === undefined) out.push({path: `${at}.list[${k}]`, message: 'has neither head nor text: write one of them'});
+  });
+  return out;
 }
 
 /** Where a cell's figure issue is: `slides[i].cells[k].figure` and then the spec's own path (ADR 0096 D1). */
@@ -239,7 +274,7 @@ function areaIssues<T>(slide: Json, i: number, issues: (SpecIssue | T)[], valida
   }
   if (slide['figure'] !== undefined || slide['columns'] !== undefined) issues.push({path: `slides[${i}]`, message: `has both areas and ${slide['figure'] !== undefined ? 'figure' : 'columns'}: write one of them (put the figure in a cell)`});
   const cells = Array.isArray(slide['cells']) ? slide['cells'] as unknown[] : undefined;
-  if (!cells) { issues.push({path: at('cells'), message: 'areas needs cells: one entry {area, figure | text} per area name'}); return; }
+  if (!cells) { issues.push({path: at('cells'), message: 'areas needs cells: one entry {area, figure | text | list} per area name'}); return; }
   const t = Array.isArray(slide['areas']) ? slideTemplate(slide['areas']) : null;
   if (typeof t === 'string') issues.push({path: at('areas'), message: t});
   const tpl = t && typeof t !== 'string' ? t : null;
@@ -250,7 +285,7 @@ function areaIssues<T>(slide: Json, i: number, issues: (SpecIssue | T)[], valida
   cells.forEach((c: unknown, k) => {
     if (typeof c !== 'object' || c === null) { places.push(null); return; }
     const cell = c as Json, has = (key: string) => cell[key] !== undefined, here = at(`cells[${k}]`);
-    if (has('figure') === has('text')) issues.push({path: here, message: has('figure') ? 'has both figure and text: write one of them' : 'needs a figure or text'});
+    issues.push(...contentIssues(cell, here));
     if (has('figure')) { figures++; checkFigure(cell['figure'], path => cellFigurePath(i, k, path), issues, validateFigure); }
     const area = cell['area'];
     if (typeof area !== 'string' || !tpl) { places.push(null); return; }
@@ -263,7 +298,7 @@ function areaIssues<T>(slide: Json, i: number, issues: (SpecIssue | T)[], valida
   if (figures > MAX_FIGURE_CELLS) issues.push({path: at('cells'), message: `has ${figures} figure cells (at most ${MAX_FIGURE_CELLS}): split the slide, or make some cells text`});
   if (!tpl) return;
   const missing = tpl.names.filter(n => !seen.has(n));
-  if (missing.length) issues.push({path: at('cells'), message: `has no cell for ${missing.map(n => `"${n}"`).join(', ')}: write one cell {area, figure | text} per area name`});
+  if (missing.length) issues.push({path: at('cells'), message: `has no cell for ${missing.map(n => `"${n}"`).join(', ')}: write one cell {area, figure | text | list} per area name`});
   issues.push(...autoRowIssues(slide, i, k => (cells[k] as Json | undefined)?.['figure'] !== undefined));
 }
 
@@ -331,6 +366,11 @@ export function columnSpec(spec: unknown, columnPx: number): {spec: unknown; aut
 export const columnFallbackWarning = (auto: number, why: string): string =>
   `does not fit the column's ${auto}px (${why.split('\n')[0]?.split(', the width inside')[0]?.slice(0, 160)}); drawn at ${SPEC_WIDTH.max}px and shrunk instead: give the column a larger width, fewer words, or a layout that fits, or write the figure's own width`;
 
+/** What a column holds, as slideIssues names it (ADR 0127 D5). For a prepared deck (a list's column has its text too). */
+export const columnKind = (c: DeckColumn): 'figure' | 'text' | 'list' => c.list ? 'list' : c.text === undefined ? 'figure' : 'text';
+/** A column's list and numbering, as a layout's column takes them (none for a column without a list). */
+export const listOf = (c: DeckColumn): {list?: ListItem[]; numbered?: boolean} => c.list ? {list: c.list, ...(c.numbered === undefined ? {} : {numbered: c.numbered})} : {};
+
 /** The columns' shares as written: a number where one is given, null where it is left to choice ('auto' or left out). */
 export const writtenShares = (columns: readonly DeckColumn[]): (number | null)[] => columns.map(c => typeof c.width === 'number' ? c.width : null);
 /** Whether slide's columns are chosen (ADR 0061): every column 'auto' and the slide fills. Otherwise an 'auto' column takes 1. */
@@ -353,7 +393,7 @@ export function withAreaColumns<T extends DeckSpec>(deck: T): T {
     if (typeof t === 'string') throw new Error(`withAreaColumns: ${t}`);
     const {areas: _a, cols, rows, cells, ...rest} = s;
     const places = cells.map(c => must(t.place.get(c.area)));
-    const grid: DeckGrid = {cols: cols ?? Array.from({length: t.cols}, () => 1), rows: rowShares(t, places, k => cells[k]?.text !== undefined, rows)};
+    const grid: DeckGrid = {cols: cols ?? Array.from({length: t.cols}, () => 1), rows: rowShares(t, places, k => cells[k]?.text !== undefined || cells[k]?.list !== undefined, rows)};
     return {...rest, grid, columns: cells.map(({area: _area, ...c}, k) => ({...c, width: 1, cell: must(places[k])}))};
   })};
 }

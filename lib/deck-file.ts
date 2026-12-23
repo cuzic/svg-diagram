@@ -93,8 +93,8 @@ export function readDeckFile(deckFile: string, json?: unknown): DeckFileError | 
     ? {...(resolved0 as object), slides: (resolved0 as DeckSpec).slides.map((s, i) => s === null || typeof s !== 'object' ? s : ({
       // a question slide's heading is its question (ADR 0099), an item's slide has the item's (ADR 0110): neither gets a stand-in title
       ...(sources.has(figureKey(i)) && s.title === undefined && s.item === undefined && (s as {layout?: string}).layout !== 'question' ? {...s, title: '-'} : s),
-      ...(Array.isArray(s.columns) ? {columns: s.columns.map((c, j) => sources.has(figureKey(i, j)) ? {...c, text: '-'} : c)} : {}),
-      ...(Array.isArray(s.cells) ? {cells: s.cells.map((c, k) => sources.has(figureKey(i, k)) ? {...c, text: '-'} : c)} : {}),
+      ...(Array.isArray(s.columns) ? {columns: s.columns.map((c, j) => sources.has(figureKey(i, j)) && c.list === undefined ? {...c, text: '-'} : c)} : {}),
+      ...(Array.isArray(s.cells) ? {cells: s.cells.map((c, k) => sources.has(figureKey(i, k)) && c.list === undefined ? {...c, text: '-'} : c)} : {}),
     }))} : resolved0;
   return {ok: true, loaded: {deck: resolved as DeckSpec, sources, files, ...(videos.size ? {videos} : {})}, checked};
 }
@@ -155,7 +155,8 @@ export function finishDeckFile(loaded: LoadedDeck, found: readonly SpecIssue[]):
     for (const k of ['columns', 'cells'] as const) {
       const list = (s as Json)[k];
       if (!Array.isArray(list)) continue;
-      list.forEach((c, j) => { if (loaded.sources.has(figureKey(i, j)) && typeof c === 'object' && c !== null && (c as Json)['text'] !== undefined) out.push({path: `slides[${i}].${k}[${j}]`, message: 'has both figure and text: write one of them'}); });
+      // ADR 0127: a list beside it is said the same way (its column was checked with the list, not a stand-in text)
+      list.forEach((c, j) => { if (!loaded.sources.has(figureKey(i, j)) || typeof c !== 'object' || c === null) return; const other = (['text', 'list'] as const).find(f => (c as Json)[f] !== undefined); if (other) out.push({path: `slides[${i}].${k}[${j}]`, message: `has both figure and ${other}: write one of them`}); });
       if (k === 'cells') {
         const figures = list.filter((c, j) => loaded.sources.has(figureKey(i, j)) || (typeof c === 'object' && c !== null && (c as Json)['figure'] !== undefined)).length;
         if (figures > MAX_FIGURE_CELLS && !found.some(x => x.path === `slides[${i}].cells`)) out.push({path: `slides[${i}].cells`, message: `has ${figures} figure cells (at most ${MAX_FIGURE_CELLS}): split the slide, or make some cells text`});

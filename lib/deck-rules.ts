@@ -4,6 +4,7 @@
 import {FIGURE_ACCEPT_MAX} from './spec-kit.ts';
 import type {DeckSpec} from './deck-spec-core.ts';
 import {termVariants} from './term-rules.ts';
+import {bare as unbulleted, type ListItem} from './deck-lists.ts';
 
 /** The rules of a deck, apart from the figures' RULE_DOCS (C3): what each says, as `check --explain` shows a figure's. */
 export const DECK_RULE_DOCS = {
@@ -15,7 +16,12 @@ export const DECK_RULE_DOCS = {
   'deck-title-count-mismatch': 'タイトルの個数（「3 つの施策」）と、図（steps・chevron・pyramid）の項目の数が違う',
   'deck-chart-no-message': 'チャートのスライドに、言いたいこと（結論の文のタイトル、lead、callouts、文の段）が無い',
   'deck-term-variant': '同じ語の表記が、スライドをまたいで揺れている（ユーザ / ユーザー など）。デッキ全体で 1 つに揃える',
-  'text-two-sentences': 'デッキの図の 1 つの箱に 2 文以上ある。1 つの箱には 1 文（要点）を置き、説明はノートか別の箱へ',
+  'text-two-sentences': 'デッキの図の 1 つの箱か、一覧の 1 つの項目に 2 文以上ある。1 つの箱・項目には 1 文（要点）を置き、説明はノートか別の箱へ',
+  'deck-list-many': '段の一覧（list）の項目が 7 つ以上ある。6 項目までに絞るか、2 枚に分ける',
+  'deck-list-long': '一覧の項目の文字が長い（見出し 16 字、説明・行 50 字、入れ子の行 30 字を超える）。短くし、残りはノートへ',
+  'deck-list-emphasis-many': '1 枚のスライドに一覧の強調（emphasis）が 2 つ以上ある。いちばん言いたい 1 つにする',
+  'deck-list-emphasis-long': '一覧の強調の行が 40 字を超える。1 文、40 字までにする',
+  'deck-text-wall': '段の文字（text）が 7 行以上か、1 行が 60 字を超える。list で見出しと説明に分けるか、短くする',
 } as const;
 export type DeckRuleId = keyof typeof DECK_RULE_DOCS;
 
@@ -127,6 +133,45 @@ export function sentenceCount(text: string): number {
   return n + (since >= 2 ? 1 : 0);
 }
 
+/** ADR 0127 D6: how long a list and its texts may be before the deck says so (characters without spaces), and a text column's lines. */
+export const LIST_LIMITS = {items: 6, head: 16, text: 50, sub: 30, emphasis: 40, wallLines: 6, wallLine: 60} as const;
+/** The characters of a text, spaces left out (「在庫の 3 つの数字」 is 9). */
+const chars = (t: string): number => [...t.replace(/\s/gu, '')].length;
+const clip = (t: string): string => t.length > 30 ? `${t.slice(0, 30)}…` : t;
+
+/** ADR 0127 D6: what a column's or cell's list (`at`: `slides[i].columns[j]`) says to shorten; the texts of its items, with their places, for D9. */
+function listFindings(list: readonly ListItem[], at: string, out: DeckFinding[]): {text: string; at: string}[] {
+  const L = LIST_LIMITS, texts: {text: string; at: string}[] = [];
+  if (list.length > L.items) out.push({rule: 'deck-list-many', severity: 'warn', path: `${at}.list`, message: `一覧に ${list.length} 項目ある。${L.items} 項目までに絞るか、2 枚に分ける`});
+  const long = (t: string, where: string, limit: number, what: string) => {
+    texts.push({text: t, at: where});
+    if (chars(t) > limit) out.push({rule: 'deck-list-long', severity: 'info', path: where, message: `「${clip(t)}」は ${chars(t)} 字。${what}は ${limit} 字までを目安に短くし、残りはノートへ`});
+  };
+  list.forEach((it, k) => {
+    const here = `${at}.list[${k}]`;
+    if (typeof it === 'string') { long(unbulleted(it), here, L.text, '行'); return; }
+    if (it.emphasis) {
+      const all = [it.head, it.text].filter((t): t is string => !!t);
+      for (const [f, t] of [['head', it.head], ['text', it.text]] as const) if (t) texts.push({text: t, at: `${here}.${f}`});
+      const n = all.reduce((a, t) => a + chars(t), 0);
+      if (n > L.emphasis) out.push({rule: 'deck-list-emphasis-long', severity: 'info', path: here, message: `強調の行が ${n} 字ある。1 文、${L.emphasis} 字までにする`});
+    } else {
+      if (it.head) long(it.head, `${here}.head`, L.head, '見出し');
+      if (it.text) long(it.text, `${here}.text`, L.text, '説明');
+    }
+    (it.sub ?? []).forEach((t, m) => long(unbulleted(t), `${here}.sub[${m}]`, L.sub, '入れ子の行'));
+  });
+  return texts;
+}
+
+/** ADR 0127 D6: a text column or cell (written as text, not a list) of many lines or a long line: a list may say it better. */
+function textWall(text: string, at: string): DeckFinding | null {
+  const L = LIST_LIMITS, lines = text.split(/\r\n|\r|\n/).map(l => unbulleted(l.trim())).filter(Boolean), longest = Math.max(0, ...lines.map(chars));
+  if (lines.length > L.wallLines) return {rule: 'deck-text-wall', severity: 'info', path: at, message: `段の文字が ${lines.length} 行ある。list で見出しと説明に分けるか、${L.wallLines} 行までにする`};
+  if (longest > L.wallLine) return {rule: 'deck-text-wall', severity: 'info', path: at, message: `段の文字に ${longest} 字の行がある。list で見出しと説明に分けるか、1 行 ${L.wallLine} 字までにする`};
+  return null;
+}
+
 /** D2: the least body slides, and the share of them one form may take before the deck reads as the same slide over and over. */
 const SAME_FORM_MIN = 6, SAME_FORM_SHARE = 0.6;
 
@@ -154,13 +199,27 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckS
     const w = written.slides[i] as WrittenSlide | undefined, at = titlePath(w, i);
     // an agenda item's number (「K1 」) is the deck's, not the writer's
     const title = (w?.item !== undefined ? s.title?.replace(/^\S+\s/u, '') : s.title)?.trim();
-    const cells = (s as {cells?: {figure?: unknown; text?: string}[]}).cells;
+    const cells = (s as {cells?: {figure?: unknown; text?: string; list?: ListItem[]}[]}).cells;
     const holders = s.columns ?? cells ?? (s.figure === undefined ? [] : [{figure: s.figure}]);
     const digests = holders.map(h => h.figure === undefined ? null : specDigest(h.figure));
     const holderAt = (k: number) => s.columns ? `slides[${i}].columns[${k}].figure` : cells ? `slides[${i}].cells[${k}].figure` : `slides[${i}].figure`;
     const figureTexts = holders.flatMap((h, k) => specTexts(h.figure).map(t => ({...t, at: `${holderAt(k)}.${t.at}`})));
     // D9: one box, one sentence
     for (const t of figureTexts) if (sentenceCount(t.text) >= 2) out.push({rule: 'text-two-sentences', severity: 'info', path: t.at, message: `「${t.text.length > 30 ? `${t.text.slice(0, 30)}…` : t.text}」に 2 文以上ある。要点の 1 文にし、説明はノートか別の箱へ`});
+    // ADR 0127 D6: each list (as drawn: its {ref:…} replaced), its items' sentences; a text column the writer wrote as text
+    const holderBase = (k: number) => `slides[${i}].${s.columns ? 'columns' : 'cells'}[${k}]`;
+    const writtenHolders = (w as {columns?: {list?: unknown}[]; cells?: {list?: unknown}[]} | undefined);
+    let emphases = 0;
+    (holders as {text?: string; list?: ListItem[]}[]).forEach((h, k) => {
+      if (h.list) {
+        emphases += h.list.filter(it => typeof it === 'object' && it.emphasis).length;
+        for (const t of listFindings(h.list, holderBase(k), out)) if (sentenceCount(t.text) >= 2) out.push({rule: 'text-two-sentences', severity: 'info', path: t.at, message: `「${clip(t.text)}」に 2 文以上ある。要点の 1 文にし、説明はノートか次の項目へ`});
+      } else if (typeof h.text === 'string' && (s.columns || cells) && (writtenHolders?.columns ?? writtenHolders?.cells)?.[k]?.list === undefined) {
+        const wall = textWall(h.text, `${holderBase(k)}.text`);
+        if (wall) out.push(wall);
+      }
+    });
+    if (emphases > 1) out.push({rule: 'deck-list-emphasis-many', severity: 'warn', path: `slides[${i}]`, message: `強調が ${emphases} か所ある。いちばん言いたい 1 つにする`});
     const own = holders as {text?: unknown; caption?: unknown}[], said = s as {answer?: unknown; callouts?: {text?: unknown; label?: unknown}[]};
     slideTexts.push([s.title, s.lead, said.answer, ...(said.callouts ?? []).flatMap(c => [c.text, c.label]), ...own.flatMap(h => [h.text, h.caption]), ...figureTexts.map(t => t.text)]
       .filter((t): t is string => typeof t === 'string'));
