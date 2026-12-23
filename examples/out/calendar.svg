@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="388" viewBox="0 0 940 388" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">春の日程</title>
+  <desc id="svg-desc">2031年4月20日〜5月10日のカレンダー(日曜はじまり)。4/22(火) 説明会、懇親会。4/24(木)〜4/30(水) 合宿。4/25(金) 締め切り。4/29(火) 休み: 休館。5/3(土)〜5/5(月) 休み: 連休。5/6(火)〜5/9(金) 研修。5/8(木) 見学会。</desc>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/calendar.ts","sourceSha256":"a9e211ac638d84c8c2b57683921a738f94bc018a6209ba37c434f6dfe73c3346","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="940" height="388" fill="#ffffff"/>
+
+  <polygon points="276,168 404,168 404,268 276,268" fill="#e0d6c5"/>
+<polygon points="788,168 916,168 916,268 788,268" fill="#e0d6c5"/>
+<polygon points="20,268 148,268 148,368 20,368" fill="#e0d6c5"/>
+<polygon points="148,268 276,268 276,368 148,368" fill="#e0d6c5"/>
+<line x1="20" y1="68" x2="916" y2="68" stroke="#e0d6c5" stroke-width="1"/>
+<line x1="20" y1="168" x2="916" y2="168" stroke="#e0d6c5" stroke-width="1"/>
+<line x1="20" y1="268" x2="916" y2="268" stroke="#e0d6c5" stroke-width="1"/>
+<line x1="20" y1="368" x2="916" y2="368" stroke="#e0d6c5" stroke-width="1"/>
+<line x1="20" y1="68" x2="20" y2="368" stroke="#e0d6c5" stroke-width="1"/>
+<line x1="148" y1="68" x2="148" y2="368" stroke="#e0d6c5" stroke-width="1"/>
+<line x1="276" y1="68" x2="276" y2="368" stroke="#e0d6c5" stroke-width="1"/>
+<line x1="404" y1="68" x2="404" y2="368" stroke="#e0d6c5" stroke-width="1"/>
+<line x1="532" y1="68" x2="532" y2="368" stroke="#e0d6c5" stroke-width="1"/>
+<line x1="660" y1="68" x2="660" y2="368" stroke="#e0d6c5" stroke-width="1"/>
+<line x1="788" y1="68" x2="788" y2="368" stroke="#e0d6c5" stroke-width="1"/>
+<line x1="916" y1="68" x2="916" y2="368" stroke="#e0d6c5" stroke-width="1"/>
+<line x1="532" y1="168" x2="916" y2="168" stroke="#22201b" stroke-width="2"/>
+<line x1="20" y1="268" x2="532" y2="268" stroke="#22201b" stroke-width="2"/>
+<line x1="532" y1="168" x2="532" y2="268" stroke="#22201b" stroke-width="2"/>
+<rect x="280" y="120" width="52" height="20" rx="4" fill="#ffffff" stroke="#6f6659" stroke-width="1"/>
+<rect x="280" y="144" width="52" height="20" rx="4" fill="#99d393" stroke="#2d772f" stroke-width="1"/>
+<rect x="664" y="120" width="64" height="20" rx="4" fill="#ffffff" stroke="#b91c1c" stroke-width="1" stroke-dasharray="4 3"/>
+<rect x="536" y="320" width="52" height="20" rx="4" fill="#ffffff" stroke="#6f6659" stroke-width="1"/>
+<rect x="536" y="96" width="376" height="20" rx="4" fill="#dce9f7" stroke="#1d5fa8" stroke-width="1"/>
+<rect x="24" y="196" width="504" height="20" rx="4" fill="#dce9f7" stroke="#1d5fa8" stroke-width="1"/>
+<rect x="280" y="296" width="504" height="20" rx="4" fill="#5bb4d5" stroke="#015c74" stroke-width="1"/>
+<polygon points="909,106 903,102 903,110" fill="#22201b"/>
+<polygon points="27,206 33,202 33,210" fill="#22201b"/>
+<text x="20" y="35.25" font-size="14" font-weight="700" fill="#22201b">2031年4月〜5月</text>
+<text x="24" y="55.25" font-size="14" font-weight="700" fill="#22201b">日</text>
+<text x="152" y="55.25" font-size="14" font-weight="700" fill="#22201b">月</text>
+<text x="280" y="55.25" font-size="14" font-weight="700" fill="#22201b">火</text>
+<text x="408" y="55.25" font-size="14" font-weight="700" fill="#22201b">水</text>
+<text x="536" y="55.25" font-size="14" font-weight="700" fill="#22201b">木</text>
+<text x="664" y="55.25" font-size="14" font-weight="700" fill="#22201b">金</text>
+<text x="792" y="55.25" font-size="14" font-weight="700" fill="#22201b">土</text>
+<text x="24" y="87.25" font-size="14" fill="#22201b">4/20</text>
+<text x="152" y="87.25" font-size="14" fill="#22201b">21</text>
+<text x="280" y="87.25" font-size="14" fill="#22201b">22</text>
+<text x="306" y="135.25" text-anchor="middle" font-size="14" fill="#22201b">説明会</text>
+<text x="306" y="159.25" text-anchor="middle" font-size="14" fill="#22201b">懇親会</text>
+<text x="408" y="87.25" font-size="14" fill="#22201b">23</text>
+<text x="536" y="87.25" font-size="14" fill="#22201b">24</text>
+<text x="664" y="87.25" font-size="14" fill="#22201b">25</text>
+<text x="696" y="135.25" text-anchor="middle" font-size="14" fill="#22201b">締め切り</text>
+<text x="792" y="87.25" font-size="14" fill="#22201b">26</text>
+<text x="24" y="187.25" font-size="14" fill="#22201b">27</text>
+<text x="152" y="187.25" font-size="14" fill="#22201b">28</text>
+<text x="280" y="187.25" font-size="14" fill="#6f6659">29</text>
+<text x="280" y="235.25" font-size="14" fill="#6f6659">休館</text>
+<text x="408" y="187.25" font-size="14" fill="#22201b">30</text>
+<text x="536" y="187.25" font-size="14" fill="#22201b">5/1</text>
+<text x="664" y="187.25" font-size="14" fill="#22201b">2</text>
+<text x="792" y="187.25" font-size="14" fill="#6f6659">3</text>
+<text x="792" y="235.25" font-size="14" fill="#6f6659">連休</text>
+<text x="24" y="287.25" font-size="14" fill="#6f6659">4</text>
+<text x="24" y="335.25" font-size="14" fill="#6f6659">連休</text>
+<text x="152" y="287.25" font-size="14" fill="#6f6659">5</text>
+<text x="152" y="335.25" font-size="14" fill="#6f6659">連休</text>
+<text x="280" y="287.25" font-size="14" fill="#22201b">6</text>
+<text x="408" y="287.25" font-size="14" fill="#22201b">7</text>
+<text x="536" y="287.25" font-size="14" fill="#22201b">8</text>
+<text x="562" y="335.25" text-anchor="middle" font-size="14" fill="#22201b">見学会</text>
+<text x="664" y="287.25" font-size="14" fill="#22201b">9</text>
+<text x="792" y="287.25" font-size="14" fill="#22201b">10</text>
+<text x="540" y="111.25" font-size="14" fill="#22201b">合宿</text>
+<text x="40" y="211.25" font-size="14" fill="#22201b">合宿</text>
+<text x="284" y="311.25" font-size="14" fill="#22201b">研修</text>
+</svg>

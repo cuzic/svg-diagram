@@ -356,6 +356,8 @@ const EXPECTED_SCOPE = {
   'route-strip-distorted': 'band',
   'route-strip-narrow': 'band',
   'route-strip-unexplained': 'band',
+  'calendar-listed': 'band',
+  'calendar-narrow': 'band',
   'geo-map-listed': 'band',
   'geo-map-markers-overlap': 'band',
   'geo-map-distorted': 'band',

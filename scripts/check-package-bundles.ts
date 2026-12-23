@@ -213,6 +213,17 @@ try {
       'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js',
       ...(!browserMeasure ? ['web-measure.js'] : [])],
   }));
+  const calendarDrawCases = [{
+    name: 'Calendar',
+    source: `
+      import {renderBands} from 'svg-diagram/core';
+      import {calendar} from 'svg-diagram/bands/calendar';
+      export const draw = (measure = ${measure}) => renderBands([calendar({from: '2031-04-01', to: '2031-04-14', events: [{on: '2031-04-03', label: 'Review'}]})], {width: 940, measure});
+    `,
+    include: 'bands/calendar.js', draw: true,
+    exclude: [...legacy, 'full-definitions.js', 'dsl-pure.js', 'layout-measure.js', 'layout-connect.js', 'reveal-handlers.js', 'band-ids.js',
+      'emit-html.js', 'emit-figures.js', 'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js', 'web-measure.js'],
+  }];
   const routeStripDrawCases = [{
     name: 'Route strip',
     source: `
@@ -316,6 +327,7 @@ try {
     ...comicDrawCases,
     ...chatDrawCases,
     ...routeStripDrawCases,
+    ...calendarDrawCases,
     ...geoMapDrawCases,
     ...specCases,
     {name: 'HTML box adapter', source: "export {boxHtml} from 'svg-diagram/html/bands/box';",
