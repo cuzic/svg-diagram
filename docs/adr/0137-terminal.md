@@ -1,6 +1,6 @@
 # ADR 0137: コマンドの手順を、ターミナルの画面の形で描く(`terminal`)
 
-- 状態: 提案
+- 状態: 提案。Opus のレビューは 5 巡(`0137-opus-review-round1.md`〜`round5.md`。上限)。5 巡目の Major 1 は文で直し、6 巡目は回していない
 - 日付: 2026-12-23
 - 基点: `origin/main`(7ab3baf3)
 - 関連: ADR 0003(部分強調。文字列の記法を採らなかった)、ADR 0031(純粋な core)、ADR 0055(PPTX のデッキ)、ADR 0056(serve と
