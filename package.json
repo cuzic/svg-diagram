@@ -191,6 +191,7 @@
     "./dist/lib/spec-parts/selective/strategy-canvas.js",
     "./dist/lib/spec-parts/selective/swimlane.js",
     "./dist/lib/spec-parts/selective/table.js",
+    "./dist/lib/spec-parts/selective/terminal.js",
     "./dist/lib/spec-parts/selective/timeline.js",
     "./dist/lib/spec-parts/selective/tornado.js",
     "./dist/lib/spec-parts/selective/tree.js",
@@ -873,6 +874,10 @@
     "./spec/parts/route-strip": {
       "types": "./dist/lib/spec-parts/selective/route-strip.d.ts",
       "default": "./dist/lib/spec-parts/selective/route-strip.js"
+    },
+    "./spec/parts/terminal": {
+      "types": "./dist/lib/spec-parts/selective/terminal.d.ts",
+      "default": "./dist/lib/spec-parts/selective/terminal.js"
     },
     "./spec/parts/timeline": {
       "types": "./dist/lib/spec-parts/selective/timeline.d.ts",

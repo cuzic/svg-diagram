@@ -3,7 +3,7 @@ import {renderDeckSpec} from './deck-render-spec.ts';
 import {SpecError} from './spec-kit.ts';
 import {layoutIssue} from './spec-result.ts';
 import {columnFallbackWarning, columnFigurePath, columnSpec, figurePath} from './deck-spec-core.ts';
-import {DOC_LAYOUT_WIDTH, fillSearch, widenDiagram, ruleIds, type DrawnFigure} from './deck-layout.ts';
+import {DOC_LAYOUT_WIDTH, fillFlags, fillSearch, widenDiagram, type DrawnFigure} from './deck-layout.ts';
 import {growFigure} from './deck-grow.ts';
 import {FILL_WIDTH_RULE, fillWidthMessage, fillWidthNote} from './deck-fill-width.ts';
 import {askTextSize} from './flow-grow.ts';
@@ -15,7 +15,7 @@ import type {Config} from './types/project.ts';
 import type {RenderResult} from './types/verdicts.ts';
 
 /** A drawing as `growFigure` takes it: its size on the slide, the rules it raised, whether it has no problem (ADR 0085 D2). */
-const sized = (r: RenderResult) => ({w: Math.max(96, r.laidOut.width), h: Math.max(96, r.laidOut.canvasHeight), flags: ruleIds([...r.verdict.warnings, ...r.verdict.problems]), clean: r.verdict.problems.length === 0, r});
+const sized = (r: RenderResult) => ({w: Math.max(96, r.laidOut.width), h: Math.max(96, r.laidOut.canvasHeight), flags: fillFlags(r.verdict), clean: r.verdict.problems.length === 0, r});
 
 /** The diagram with larger labels asked of the parts that can use them (ADR 0085 D2); as it is without a size. */
 const askedDiagram = (d: Diagram, size?: number): Diagram => { askTextSize(d.bands, size, definitionFor); return d; };
@@ -76,7 +76,7 @@ export async function renderDeckFigure(i: number, spec: unknown, source: string 
       const r = await (source ? draw(spec, undefined, undefined, width) : width === null ? draw(spec) : width > DOC_LAYOUT_WIDTH ? draw(spec, width) : draw({...spec as object, width}));
       if (!r.ok) { if (width === null || width > DOC_LAYOUT_WIDTH) errors = r.errors; // the widest width tried names what the slide could not hold (B6)
          return {ok: false, why: r.why}; }
-      return {ok: true, w: Math.max(96, r.result.laidOut.width), h: Math.max(96, r.result.laidOut.canvasHeight), value: r.result, flags: ruleIds([...r.result.verdict.warnings, ...r.result.verdict.problems])};
+      return {ok: true, w: Math.max(96, r.result.laidOut.width), h: Math.max(96, r.result.laidOut.canvasHeight), value: r.result, flags: fillFlags(r.result.verdict)};
     });
     if (!found.ok) return {ok: false, errors};
     const said = j !== undefined && found.width === null && found.narrower ? columnFallbackWarning(found.narrower.width, found.narrower.why) : undefined;
@@ -139,11 +139,11 @@ export async function fillWidthWarning(i: number, spec: unknown, source: string 
     const {width: _own, ...rest} = spec as Record<string, unknown>;
     own = rest;
   }
-  const note = await fillWidthNote(room.box, room.cap, {w: Math.max(96, written.laidOut.width), h: Math.max(96, written.laidOut.canvasHeight), flags: ruleIds([...written.verdict.warnings, ...written.verdict.problems])}, async width => {
+  const note = await fillWidthNote(room.box, room.cap, {w: Math.max(96, written.laidOut.width), h: Math.max(96, written.laidOut.canvasHeight), flags: fillFlags(written.verdict)}, async width => {
     const r = source ? await renderDeckFigure(i, spec, source, cfg, {...base, sourceWidth: width ?? DOC_LAYOUT_WIDTH})
       : await renderDeckFigure(i, width === null || width > DOC_LAYOUT_WIDTH ? own : {...own, width}, undefined, cfg, {...base, ...(width !== null && width > DOC_LAYOUT_WIDTH ? {wide: width} : {})});
     if (!r.ok) return {ok: false, why: r.errors[0] ?? ''};
-    return {ok: true, w: Math.max(96, r.result.laidOut.width), h: Math.max(96, r.result.laidOut.canvasHeight), value: null, flags: ruleIds([...r.result.verdict.warnings, ...r.result.verdict.problems])};
+    return {ok: true, w: Math.max(96, r.result.laidOut.width), h: Math.max(96, r.result.laidOut.canvasHeight), value: null, flags: fillFlags(r.result.verdict)};
   }, sameAsDefault);
   return note ? fillWidthMessage(note, !!source, DOC_LAYOUT_WIDTH) : undefined;
 }
@@ -164,7 +164,7 @@ export async function drawColumnFigure(i: number, j: number, spec: unknown, sour
   const r = await renderDeckFigure(i, width === null || source ? spec : {...(spec as object), width}, source, cfg, {column: j, fresh, loaded, ...(source && width !== null ? {sourceWidth: width} : {})});
   if (!r.ok) return {ok: false, why: r.errors[0] ?? '', errors: r.errors};
   const lo = r.result.laidOut;
-  return {ok: true, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), value: r.result, flags: ruleIds([...r.result.verdict.warnings, ...r.result.verdict.problems]), minPt: measureMinPt(lo)};
+  return {ok: true, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), value: r.result, flags: fillFlags(r.result.verdict), minPt: measureMinPt(lo)};
 }
 
 /**
