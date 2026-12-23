@@ -1,6 +1,6 @@
 # ADR 0094: 描画 1 回の作業量に上限を設ける(原因ツリーの探索と配置し直し)
 
-- 状態: 決定(2026-12-07。2026-12-08 に追記 A1(上限の作り直しと、重い図の簡易の描画の拡張。オーナーの決定。レビュー `0094-a1-opus-review-round1.md`・`round2.md`・`round3.md` を反映。第 4 巡で収束。A1-7 は `round5.md`・`round6.md` で収束)。2026-12-10 に追記 A2(時間の上限を 20 秒にする。決定)。方針はオーナーの決定。Opus のレビューは第 5 巡で収束。最初の案「順序探索の候補では D12/D13 を省く」と、途中で打ち切る第 2 版は取り下げた。実装は未着手)
+- 状態: 決定(2026-12-07。2026-12-08 に追記 A1(上限の作り直しと、重い図の簡易の描画の拡張。オーナーの決定。レビュー `0094-a1-opus-review-round1.md`・`round2.md`・`round3.md` を反映。第 4 巡で収束。A1-7 は `round5.md`・`round6.md` で収束)。2026-12-10 に追記 A2(時間の上限を 20 秒にする。決定)。2026-12-22 に追記 A3(PR #562 を今の main の上で作り直す。2026-12-23 に決定。Opus のレビューは round 4 で収束。A3-6 はオーナーがすべて推奨どおりに決定)。方針はオーナーの決定。Opus のレビューは第 5 巡で収束。最初の案「順序探索の候補では D12/D13 を省く」と、途中で打ち切る第 2 版は取り下げた。実装は未着手)
 - 日付: 2026-12-07
 - 基点: `origin/main`(b3351ee6。PR #552・#558・#559 を含む)
 - レビュー: `0094-opus-review-round1.md`(取り下げた最初の案へのもの。測定の事実は背景に使った)、`0094-opus-review-round2.md`(途中で打ち切る版へのもの。M1〜M4 はこの版の D1〜D4 で解いた)、`0094-opus-review-round3.md`(M1〜M3 は D1・D4・D6 で解いた)、`0094-opus-review-round4.md`(M1・M2 は D3・D6 で解いた)、`0094-opus-review-round5.md`(収束。Minor と nit は反映した)
@@ -298,6 +298,154 @@ MCP は、どの段でも「core の時間の上限 < デプロイされる `cpu
 ### 取り下げた案の表の更新
 
 - 「`cpu_ms` を上げる」の行は、「上げるだけでは足りない(上限の無い図は 30 秒でも超えうる)。この ADR の上限と組み合わせて採る(A2)」と読む。
+
+## 追記 A3(2026-12-22): PR #562 を今の main の上で作り直す
+
+- 状態: 決定(2026-12-23。A3-6 の 4 つの問いは、オーナーがすべて推奨どおりに決定。下の「オーナーの決定」)。提案は 2026-12-22。Opus のレビュー round 1(`0094-a3-opus-review-round1.md`、Major 3・Minor 5・nit 3)・round 2(`0094-a3-opus-review-round2.md`、Major 1・Minor 3・nit 2)・round 3(`0094-a3-opus-review-round3.md`、Major 1・Minor 1・nit 1)を反映した版。round 4(`0094-a3-opus-review-round4.md`)で収束。A3-6 はオーナーが決定した。
+- 基点: `origin/main`(128c65b1。#674 を含む。下の表の時間は fde25a1b で測った)。比べる版: PR #562 の 28fae733(A1 の 3.5 秒の定数。A2-1 で固定した版)と、PR #562 の head(c90312c4、A2 を入れた版)。PR #562 の基点は 88a92b00。
+
+### 分かったこと(2026-12-22、Node、1 回ずつ)
+
+PR #562 の head は main から 634 コミット遅れ(`git rev-list --count c90312c4..128c65b1`。マージを除くと 438)。衝突は 14 ファイル(`git merge-tree --write-tree --name-only 128c65b1 c90312c4`。`bundle-budget.json`・`scripts/check-package-bundles.ts`・`lib/layered-route.ts`・`lib/ladder.ts`・`lib/layout-core.ts` を含む)。その間に main に入ったものと、今の main の重さを測った。
+
+**今の main(上限なし)の CPU 時間**。PR #562 の bench の入力(`found39.jsonl`・`mcp40.jsonl` の先頭 12 件)を、edge の入口(`renderSpecEdge`・`renderPptxEdge`・`renderDeckPptxEdge`)で描いた。同じスクリプト・同じ機械・同じフォント(Noto Sans JP)で、28fae733 と並べた。負荷平均は 11〜28 で、秒は高めに出ている(較正には使わない。A3-4)。
+
+| 要求 | 28fae733(A1 の上限あり) | 今の main(上限なし) |
+|---|---:|---:|
+| 同じ原因ツリー ×4、canvas(found39 の 0 始まりで 7 行目) | 1.1 秒 | **26.5 秒** |
+| 同じ原因ツリー ×4、canvas | 1.1 秒 | 12.1 秒 |
+| 同じ原因ツリー ×4、canvas なし | 1.0 秒 | 9.6 秒 |
+| 原因ツリー 1 つ、canvas | 0.8 秒 | 7.8 秒 |
+| 原因ツリー 1 つのデッキ書き出し | 1.9 秒 | 8.4 秒 |
+| 原因ツリー 2 つ(30 節)のデッキ | 1.0 秒 | 5.4 秒 |
+| 原因ツリーと pdpc 4 つのデッキ(found39 の 0 始まりで 8 行目) | 0.8 秒 | 4.5 秒 |
+| AND 28 のデッキ | 1.4 秒 | 4.2 秒 |
+| 原因ツリー 20 節(AND なし、上限に届かない図) | 0.4 秒 | 0.5 秒 |
+
+- **退行ではない**。28fae733 が速いのは A1 の上限で簡易の描画に移るか断るからで(どちらになったかは、この測定では分けていない)、上限のない main は前から重い。PR #562 の基点に近い main(0e067213、2026-12-08)でも、いちばん重い図は 29.7 秒だった。
+- **A2 の T = 20 秒は、MCP の `cpu_ms` を 30,000 にすること(MCP の PR #43、A2-2)を前提にしている**。2026-12-22 に確かめた結果:
+  - MCP の GitHub の main(06101f67)は、`wrangler.jsonc` も `wrangler.preview.jsonc` も `cpu_ms` が 5,000 のまま。#43 は 12-10 から開いたまま(マージされていない)。デプロイは GitHub Actions ではなく手で行っている(Actions は test だけ)。
+  - 本番(svg-diagram.app)に、この節の表で 26.5 秒だった要求(3840×2160 の canvas に同じ原因ツリー 4 つ、`found39.jsonl` の 7 行目)を `render_diagram` で送ると、`Error 1102: Worker exceeded resource limits`(503)で止まった。スキーマが受け付ける要求で、今の本番は落ちる。
+  - 本番の設定値そのもの(Cloudflare のダッシュボード)は見ていない。1102 は CPU 時間とメモリのどちらでも出るが、Node の CPU 時間が 26.5 秒なので、CPU の上限と見るのが自然。
+- **デッキの配置の回数**(今の main、`services.plan` の呼び出しを数えた):
+  - 原因ツリー 1 枚のデッキ: 図 1 つにつき 3 回。すべて `fillSearch` の幅の探索(`width: null`、広い側の 1056 と 1168)。文字を大きくする描き直し(`growFigure`)は 0 回(`growFigure` が描き直すのは `lib/deck-grow.ts` の `GROWN_PARTS` の `concentric`・`venn`・`cycle` を含む図だけで、原因ツリーは描き直さない)。
+  - 図に `width: 940` を書くと 4 回: 自分の幅の 1 回と、`fillWidth`(`deck-fill-width` の警告のための `fillSearch`)の 3 回。
+  - 原因ツリーの配置 1 回は約 3 秒なので、図 1 つのデッキが 8〜12 秒になる。pdpc と原因ツリーの 5 図のデッキは 15 回、`examples/areas-deck.json` は図 2 つで 15 回。pdpc の 1 回は 8〜21ms で、原因ツリーでない図の配置は時間にほとんど効かない。
+
+### main に入った、配置を繰り返す処理(PR #562 の後)
+
+コードを読んで確かめた。作り直しで数える先を決める必要がある。
+
+| 処理 | 入った所 | 配置の回数 | PR #562 での扱い |
+|---|---|---|---|
+| `fit: 'fill'` の幅の探索の、940 より広い側の二分法(`wideSearch`) | ADR 0106 U1(baba1efe、d34f9e65) | 高さで縛られる図と、940 で描けない図(`!first.ok`)で、広い幅を数回 | `fillSearch` は数えていたが、広い側の二分法はなかった。予備の見積もり(A1-7)の回数が変わる |
+| 幅を書いた図にマスを埋める幅を知らせる `deck-fill-width`(`fillWidth`) | ADR 0106 U2・D5(5bd67a8a、8bca8a2f) | 幅を書いた図 1 つにつき `fillSearch` を 1 回まるごと(3 回の配置)。PPTX は変えず、結果の `warnings` に警告を 1 件足す | なし |
+| 状態遷移図の外側を回る遷移 `route: 'outer'` と、そのヒント(`withOuterHint`) | ADR 0123(3727eea8 ほか)、D5 | 交差か重なりのある状態遷移図 1 つにつき、ヒントのためだけの配置を最大 1 回。図は変えず、所見 `states-outer-hint` だけを出す。`try { … } catch { return out; }` は例外を全部飲み込む | 原因ツリーでないので全部の量にだけ入る(A2-3)。ただし、この `catch` は D1 の `catch` の一覧に無く、中断の合図も飲み込む |
+| 描く前のデッキの準備 `prepareDeck`(地図の枚に `figure` を作る `withMaps`) | ADR 0110 D7、ADR 0098 | 書かれた spec より描く図が増える | 基点の edge のデッキは `prepareDeck` を呼んでいない |
+| 名前つきの領域でスライドを割り付ける `areas` / `cells` | ADR 0096 D1(7df6e129) | 領域の図は列の図として描く(`withAreaColumns`)。1 枚の図が 2〜4 つに増える | 列の図は数えていた。A1-7 の「図の数」に領域の図が入るかは書いていない |
+| 列の図の割合の選び直し(`chooseColumns`)と、列の図ごとの文字を大きくする描き直し | ADR 0061・0085(PR #562 の前から) | 変わらない。描き直しが `plan` を呼ぶのは `growsText` の図だけ | 数えていた。基点も PR #562 も並べて走らせる(基点は `Promise.all`、PR #562 は `Promise.allSettled`) |
+| 列の図を段の幅で描けなければ文書の幅で描き直す | ADR 0059(PR #562 の前から) | 1 回増える | 数えていた(変わらない) |
+| 既定の折り返しの `bunsetsu-soft`(`lib/layout-core.ts` の `data.wrap ?? 'bunsetsu-soft'`) | #674(128c65b1) | `wrap` を書かない図のすべてで、文節で収まらなければ配置全体(`fitLineScale` と原因ツリーの探索を含む)をもう 1 回(`lay('phrase')`)。`try { … } catch { … }` は例外を全部飲み込む | PR #562 の基点では `wrap: 'bunsetsu-soft'` を書いた図だけ。D1 の `catch` の一覧に再試行はあるが、今はすべての既定の図がこの `catch` を通る。中断の合図が出たら `lay('phrase')` を走らせず投げ直す |
+| 長い語の途中での折り返し | ADR 0120 D1 | 折り返しの候補が増える(文字の折り返しは必須の作業) | 固定の量で数える分。重みの較正で吸収する |
+
+`deckReview`(描かずに検査と outline を返す)と Claude の Slides への書き出し(ADR 0122。Node の CLI)は、edge で配置しないので対象外。edge の入口は PR #562 のときと同じ 6 つ(`./spec/edge`、`./spec/selective/edge`、`./pptx/edge`、`./pptx/selective/edge`、`./pptx/deck/edge`、`./pptx/deck/selective/edge`)。
+
+### A3-1: 作り直しの進め方
+
+- PR #562 のブランチに main を取り込まない。今の main から新しいブランチを切り、**PR #562 の基点からの差分の全部**(`git diff 88a92b00 c90312c4`、64 ファイル)を移す。ただし次は移し方が違う。`bundle-budget.json` と `scripts/check-package-bundles.ts` は移さない(A3-3)。この ADR(`docs/adr/0094-layout-work-budget.md`)の差分は移さず、状態の行は今の ADR で書く。`schema/config.schema.json` は生成物なので移さず、`pnpm schema` で作り直す。
+  - 計数器と合図: `lib/layout-work-budget.ts`、`lib/edge-deck-work.ts`、`lib/pptx-edge-plan.ts`
+  - 数える処理: `lib/graph-layout.ts`(`opts.budget?.place`、行の探索を `trial` で包む)、`lib/route-search.ts`(A* の歩数)、`lib/layered-route.ts`(経路の使い回しと、その数え方)、`lib/route-apart.ts`、`lib/ladder.ts`、`lib/tree.ts`、`lib/layout-tree.ts`、`lib/semnet-common.ts`、`lib/classes.ts`
+  - 簡易の描画(D2・A1-3): `lib/toc.ts`(`layoutCauseBand` の線の倍率なしの再試行と `base` の扱い)、`lib/layout-cause-fit.ts`、`lib/layout-cause.ts`
+  - 計数器を渡す引数(`budget` / `work`): `lib/core.ts` の `prepareBands`、`lib/layout-core.ts`、`lib/layout-ctx.ts`、`lib/band-def.ts`、`lib/bands/`(`states`・`swimlane`・`catplot`・`classes`・`combo`・`plane`)、`lib/layout-swimlane-auto.ts`・`lib/layout-swimlane-auto-vertical.ts`、`lib/selective-chart.ts`・`lib/charts-base.ts` の `ChartGeom`、`lib/spec-selective.ts`、`lib/states.ts`、`lib/types/core.ts` の `WrapEnv`
+  - 合図を通す入口と結果: `lib/spec-edge.ts`・`lib/spec-edge-core.ts`・`lib/spec-selective-edge.ts`、`lib/pptx-edge.ts`・`lib/pptx-edge-core.ts`・`lib/pptx-selective-edge.ts`、`lib/pptx-deck-edge.ts`・`lib/pptx-deck-edge-core.ts`・`lib/pptx-deck-selective-edge.ts`、`lib/legacy-core.ts`
+  - 所見: `lib/rules.ts` の `layout-budget-reached`、今の main にある `lib/rule-ids.ts`(`test/rule-ids.test.ts` が `RULE_DOCS` と一致を見る。新しい規則の id はここにも足す)、`test/rule-locations.test.ts`
+  - **A2 で決めた公開の形**: `lib/spec-edge.ts` の `renderDeckSpecEdge`(MCP の `render_deck` が上限を共有する入口。A2-2 の 3)、`EDGE_TIME_LIMIT_MS`・`EDGE_HEAVY_UNITS`・`EdgeWorkReport` の export(A2-4 の 1)、結果の `work: {total, heavy}`
+  - テスト: `test/edge-work-budget.test.ts`(と `test/fixtures/untested-exports.json` の追加分)
+  - 測定: `bench/edge-budget/`(`measure.ts`・`calibrate.ts`・`parity.ts`・`summarize.ts`・`heavy-parts.ts` と jsonl)
+  - 文書: README の追記と、PR #562 のレビュー記録(`docs/reviews/pr562-round*.md`)
+- 衝突しない 50 ファイルのうち 18 ファイルも main で変わっている(128c65b1 で数えた。`lib/legacy-core.ts` 24 コミット、`lib/rules.ts` 24、`test/rule-locations.test.ts` 30、`schema/config.schema.json` 28、`lib/band-def.ts` 6 など。数え方: 64 ファイルから衝突 14 を除き、各ファイルに `git rev-list --count 88a92b00..128c65b1 -- <file>`)。自動で取り込めても、計数器が今の呼び出しに届くとは限らない。**届くことは型でなくテストで確かめる**: edge の 6 つの入口で、原因ツリー・状態遷移図・pdpc・`areas` のデッキ・地図のあるデッキを描き、`total` が部品の固定の量より大きくなること(A2-3 の「`時間 ≤ total / r_min + C`」の試験と兼ねてよい)。
+- **edge の入口を足すときは、計数器を通す**。`package.json` の `*/edge` の export の一覧をテストで固定し、増えたら落ちるようにする(ADR 0122 の S2 の後に MCP から Slides に書き出す入口などが、計数器の無い edge の道にならないように)。
+- PR #562 は、新しい PR を出したら、その番号を書いて閉じる。A2-2・A2-4 が名指しする「PR #562」は、作り直した PR と読む。
+- D1〜D6・A1・A2 の仕組み(作業量を数え、探索の上限で簡易の描画、全部の量の上限で断る、デッキは 1 つの上限を共有、T = 20 秒、`work` と `EDGE_HEAVY_UNITS`、`EDGE_TIME_LIMIT_MS`)は変えない。
+
+### A3-2: 新しい処理の数え方
+
+- **全部の量(`total`)には、どの配置も数える**(A1-1 のまま)。`wideSearch` の二分法、`fillWidth`、ヒントの配置、領域の図・地図の図の配置も、走った分だけ入る。
+- **上限を超えない要求の結果は、`warnings` まで含めて今の main と同じ**(D5)。そのため、所見のためだけの配置(`fillWidth` と状態遷移図のヒント)は次のように扱う。
+  - **`fillWidth` の中の原因ツリーの探索も、ほかの探索と同じく探索の量(`used`)に数える**(`trial` の外にしない)。PR #562 の計数器は、`used` に入らない量を予備の「必須の作業」(`total − used − beforeFigure`)に入れ、`bands / seen` 倍に伸ばして `add` のたびに比べる(`lib/layout-work-budget.ts` の `reserve`)。`trial` の外に置くと、警告のための探索が予備を膨らませ、それだけで簡易の描画に移る。`used` に数えれば予備に入らず、S が要求の探索の全部を抑えるので、A2-1 の S の条件 2(`S + 2 × 簡易の描画の最大 ≤ 上限`。探索で止まるまでの作業は S 程度という前提)が保たれる。状態遷移図のヒントの配置は数えない帯なので、全部の量にだけ入る(今のまま)。
+  - そのため、`width` を書いた原因ツリーの図は S に早く届き、簡易の描画に移ることがある。これは A1-2 の定義で「上限を超えた要求」なので D5 と矛盾しない。**A1-2 の 2 つの止め方(S と、`total + 予備 + 未描画の図の予備 > EDGE_TOTAL_BUDGET`)のどちらも働かない要求の結果は、`warnings` まで今の main と同じ**。
+  - **省くのは、要求が簡易の描画に移った後だけ**。簡易の描画は D2 ですでに出力が変わってよい要求なので、その後の `fillWidth` は走らせず、`deck-fill-width` の警告も出さない。状態遷移図のヒントも同じ。警告のための探索も S に数え、S を超えれば簡易の描画に移り、その後は `fillWidth` を省く。
+  - 残りの量が足りないことを理由には省かない。全部の量の上限に当たったら、A1-4 のとおり断る。
+  - A1-7 の、まだ描いていない図の予備には **`fillWidth` を入れない(0)**。この予備は、止めた後に簡易の描画で後の枚を描き切るための見積もりで、簡易の描画の後は `fillWidth` を省くため。止める前の枚の `fillWidth` の探索は S(`used`)に、必須の作業はその枚の予備に入り、どちらも `add` のたびの判定で抑えられる。状態遷移図のヒントの配置も同じく、この予備には入れない(round 3 の M1)。
+  - A1-2 の 95% の測定に、`width` を書いた原因ツリーの図(デッキ)の組を足し、その組の 95% の点も PR に書く。
+- **合図を飲み込む `catch`**: 状態遷移図のヒントの `try { … } catch { return out; }`(`lib/states.ts` の `withOuterHint`)と、既定の折り返しの `try { out = lay('bunsetsu'); } catch { … lay('phrase') … }`(`lib/layout-core.ts`、#674 で全部の既定の図が通る)を D1 の `catch` の一覧に足す。`LayoutBudgetReached`(`LayoutTooHeavy` を含む)は投げ直し、`lay('phrase')` を走らせない。
+- **簡易の描画のデッキの幅の探索**: 数える帯(原因ツリー・whyWhyTree)を含む図で、簡易の描画に移った後のものは、`fillSearch` の最初の `width: null` が描けたらそこで止め、広い側・狭い側を試さない。**描けなければ今の `fillSearch` のまま**(`wideSearch` に進む)。今の main で描ける図は断らない。
+  - 数える帯を含まない図(pdpc・表・venn など)は、簡易の描画の後でも今のまま描く(1 回が数十 ms で、絞っても時間はほとんど減らない)。
+  - `growFigure` は原因ツリーを描き直さないので、この絞りに入れない。
+  - これは A1-3 に足す変更で、**D2 の表の「デッキのループ(`growFigure`、`chooseColumns`、幅の候補)| する」の行を、この範囲で変える**。
+- **図の数は `prepareDeck` と `withAreaColumns` の後で数える**: A1-7 の「図の数」と予備は、描く直前のデッキ(地図の図と領域の図を含む)で数える。
+- **列の図の描き直しは、計数器を共有するとき順に走らせる**: 基点も PR #562 も並べて走らせていた(`Promise.all` / `Promise.allSettled`)。並べると、計数器の図ごとの状態(`beginFigure` の `beforeFigure`・`bands`・`seen`)が図の間で混ざり、A1-2 の予備が狂う。そのため順に走らせる。順にすれば、D3 の `allSettled` の段落は要らなくなる。計数器のない Node の道は今のまま。
+- 予備の見積もり(A1-7)の回数を、今の main の `fillSearch`(広い側の二分法を含む)と `chooseColumns` の候補の数で数え直す。
+- 作り直しとは別に確かめること: spec の `width` が既定の 940 と同じとき、edge のデッキの `fillWidthNote` に `sameAsDefault` を渡せるか(所見まで同じか)。同じなら出力を変えずに、その図の配置が 4 回から 3 回になる。
+
+### A3-3: バンドルの大きさ
+
+- main はバンドルの大きさの上限をなくした(ce7014ac、PR #641)。PR #562 の `bundle-budget.json` と `scripts/check-package-bundles.ts` の変更は移さない。A1・A2 のときのオーナーの承認(上限を各 2KB・5KB まで上げる)は、使う先がなくなった。
+- 代わりに、作り直した PR の本文に、edge の 6 つの入口の大きさ(main からの増分、gzip も)を書く。
+
+### A3-4: 較正のやり直し
+
+PR #562 の定数(`r_min` 9,750 単位/ms、`EDGE_TOTAL_BUDGET` 191,100,000、`EDGE_WORK_BUDGET` 9,352,800、`EDGE_HEAVY_UNITS` 9,750,000)は 0e067213 の頃の core で測った。重みも、その後の折り返し・状態遷移図の変更で変わりうるので、全部を今の main の上で測り直す。**1〜5 は、A3-2 を実装した後の版で測る**(簡易の描画のデッキの絞りで、A2-1 の S の条件 2 の「簡易の描画の最大」が変わるため)。T に依らないもの(1 の重み、2 の `r_min`、3 の C、5 の `EDGE_HEAVY_UNITS`)は A3-6 の 4 の答えを待たずに測る。T を使うのは `EDGE_TOTAL_BUDGET` と S の条件 2・3 だけで、これは A3-6 の 4 の答えの T で決める。
+
+1. 重み: A1-1 の手順のまま。`r_min` が中央値の 1/4 以上になるように直す。直せなければ止めて報告する。
+2. `r_min`: A1-1 の測る図の一覧に、A2-1 の「新しい上限の近くまでの図」と、この追記の表の図(`fillWidth` が走るデッキ、`areas` のデッキ、地図のあるデッキ、広い側の二分法が走る高さで縛られる図、ヒントの配置が走る状態遷移図、`wrap` を書かず題が文節で収まらず `lay('phrase')` の再試行が走る原因ツリーの図)を足す。足す図は `bench/edge-budget/` の jsonl に名前を付けて置く(例: `a3.jsonl`)。**負荷平均 2 未満**で測る。
+3. `EDGE_TOTAL_BUDGET = (T − C) × r_min`、T は A3-6 の 4 の答え(A1-4・A2-1 の式)。C は今の main で測り直す。
+4. `EDGE_WORK_BUDGET`(S): A2-1 の 3 つの条件(95%、`S + 2 × 簡易の描画の最大 ≤ 上限`、W ≤ 10 秒)で決め直す。
+5. `EDGE_HEAVY_UNITS = r_min × 1 秒`(A2-4 の 1)。
+6. workerd での計測は、A2 と同じくレビューの工程で行う。
+
+### A3-5: 受け入れ
+
+A1-5・A2-1 の受け入れを、比べる元を次のように読み替えて使う。
+
+- **出力が変わらない**(D5)。次の 2 つを、結果全体(PPTX・`warnings`・所見を含む)のハッシュで比べる。
+  - (i) PR の計数器なしの描画 = 今の main(`examples/` の golden と `bench/edge-budget/parity.ts --examples`)。
+  - (ii) PR の計数器あり(上限に当たらない)= PR の計数器なし(`parity.ts` と `calibrate.ts parity random|examples|heavy|decks`)。デッキの集まりに、`width` を書いた図(`fillWidth`)、`areas`、地図、自動の列、状態遷移図(ヒントの配置が走るもの)、`wrap` を書かず `lay('phrase')` の再試行が走る原因ツリーの図を足す。`width` を書いた原因ツリーの図は、S の近くと予備の判定の近くの 2 つを置く。
+  - 当てる変異: 「`fillWidth` の探索を `used` に数えない」(予備の判定の近くの図で、上限を超えない要求が簡易の描画に移って落ちる)、「`lay('bunsetsu')` の中で合図が出ても `lay('phrase')` を走らせる」(計数器の「超えた」状態は戻らず出力は変わらないので、`wrap` を書かず題が文節で収まらない原因ツリーの図で、結果の `work.total` が投げ直す版と同じであること、または合図の後に `lay` が 2 回目に呼ばれないことを見る試験で落ちる)、「`figureReserve` に `fillWidth` の普通の描画の量を足す」(`width` を書いた原因ツリーの図を後ろの枚に、探索の重い図を前の枚に置いたデッキが簡易の描画に移って落ちる)。
+  - PR #562 の 28fae733 とは比べない(その後の main の変更で出力が違うため)。
+- **断られない**(A2-1): 28fae733 で描けた要求(PR #562 の本文の 159 件)は、新しい定数でも断られない。159 件を作る入力の一覧(jsonl)とコマンドを `bench/edge-budget/` に置き、28fae733 での結果を bench の出力として残す。今の main で T を超えるほど重くなった要求があって守れないときは、止めて、その要求と数字を添えてオーナーに伺う。
+- **簡易の描画のデッキで、今の main で描ける図を断らない**: 数える帯を含み、かつ `width: null`(940)で描けない図(原因ツリーと、940 で描けない 1 行のフローを `parts` に並べた図など)を、上限を超えた後の枚に置き、今の main と同じく広い幅で描かれる(断られない)ことを確かめる。絞りを「`!first.ok` でも止める」に壊す変異で、この試験が落ちることを PR に書く。あわせて、原因ツリーを含み `width: null` で描ける図は、簡易の描画の後は 1 回だけ配置する(回数で見る)。
+- **重さ**: この追記の表の図、`areas` のデッキ、地図のあるデッキ、`fillWidth` が走るデッキ、`MAX_SLIDES` 枚のデッキが、workerd で T 以下で描けるか断られる。
+- 予備だけが理由で簡易の描画になったデッキと、断られたが最初から簡易の描画なら描けたデッキの数(A1-7)を、今の main で数え直して書く。
+
+### A3-6: オーナーへの問い
+
+1. **簡易の描画のデッキで、幅の探索を最初の 1 回で止めるか(A3-2、D2 の表の変更)**: 簡易の描画に移った後の、原因ツリー・whyWhyTree を含む図が、`width: null` で描けたらマスを埋める幅を探さずに描かれる(図が小さめになる)。描けない図は今のまま探すので、断られる図は増えない。
+   - 推奨: 止める。原因ツリーの図 1 つの配置が 3 回から 1 回になり、重いデッキの残りの枚を時間内に描ける。簡易の描画はもともと見た目より時間を優先する道。
+   - ほかの案: 止めない(簡易の描画の図も大きく描けるが、図 1 つあたり約 3 倍の時間がかかり、断られるデッキが増える)。
+2. **簡易の描画に移った後は、`deck-fill-width` の警告と状態遷移図のヒントを出さない(A3-2)**: 上限を超えない要求では今までどおり出る。
+   - 推奨: 出さない。どちらも図を変えない所見で、簡易の描画の後は時間を図に使う。簡易の描画にしたことは `layout-budget-reached` の所見で伝わる。
+   - ほかの案: 出す(その分、予備が増え、断られるデッキが増える)。
+3. **作り直しの担当**: A3-1 の作り直し(移植・引数の通し直し・較正)は Codex のタスク仕様で渡す。
+   - 推奨: この追記が決まったら、`[codex]` の Issue を立てる。較正(A3-4)は負荷の低い機械で測る必要があるので、Codex の sandbox で測った数字は暫定とし、Claude が測り直す。
+4. **T(時間の上限)を 20 秒のままにする(MCP の PR #43 で `cpu_ms` を 30,000 にしてマージし、オーナーがデプロイする)か、A1 の 3.5 秒に戻すか**: 上の「分かったこと」のとおり、MCP の main は `cpu_ms` 5,000 のままで、本番はスキーマが受け付ける要求を Error 1102 で落としている。A2-2 の「core の時間の上限 < デプロイされる `cpu_ms`」は、作り直しを待たずに今すでに破れている。
+   - 推奨: 20 秒のまま、#43 を先に入れる。A2 の決定と同じで、作り直しを待たずに今の 1102(26.5 秒の要求)の多くをなくせる。デプロイ後、A2-3 の確認(Workers のログの `cpuTime`)で 30 秒が効いていることを確かめる。
+   - ほかの案: 3.5 秒に戻す(A1 の定数)。作り直しの後も、本番の 1102 は core が上限を持つまで残る。
+   - どちらでも、較正のうち T に依らないもの(A3-4 の重み・`r_min`・C・`EDGE_HEAVY_UNITS`)は今から測れる。
+
+#### オーナーの決定(2026-12-23)
+
+1. 簡易の描画のデッキでは、原因ツリー・whyWhyTree を含む図の幅の探索を、`width: null` で描けたら止める(推奨どおり)。
+2. 簡易の描画に移った後は、`deck-fill-width` の警告と状態遷移図のヒントを出さない(推奨どおり)。
+3. 作り直しは `[codex]` の Issue で Codex に渡す。較正の数字は暫定とし、Claude が負荷の低い機械で測り直す(推奨どおり)。
+4. T は 20 秒のままにする。MCP の PR #43(`cpu_ms` 30,000)をマージして本番にデプロイする(推奨どおり)。デプロイ後、A2-3 のとおり Workers のログの `cpuTime` で 30 秒が効いていることを確かめる。
+
+### レビュー
+
+- round 1(Opus): `0094-a3-opus-review-round1.md`。M1〜M3、m1〜m5、nit 1〜3 は、この版で反映した。M1 は (a)(`fillWidth` は全部の量にだけ数え、省くのは簡易の描画の後だけ)を採った。
+- round 2(Opus): `0094-a3-opus-review-round2.md`。M1 は (A)(`fillWidth` の探索も `used` に数える)を採った。m1〜m3、n1、n2 も、この版で反映した。
+- round 3(Opus): `0094-a3-opus-review-round3.md`。M1(未描画の図の予備に `fillWidth` を入れない)、m1、n1 を反映した。
+- round 4(Opus): `0094-a3-opus-review-round4.md`。収束(Blocker 0・Major 0)。
 
 ## 取り下げた案
 
