@@ -108,12 +108,12 @@ export function printPage(title: string, slides: readonly {url: string; text: st
 }
 
 /** A deck on a static site's index (ADR 0067 D12): its page (`<slug>/`), title, number of slides, and its first slide (relative to the index). */
-export interface SiteIndexDeck {href: string; title: string; slides: number; cover: string}
+export interface SiteIndexDeck {href: string; title: string; slides: number; cover: string; /** ADR 0134: how many are placeholders. */ failed?: number}
 
 /** A static site's index (ADR 0067 D12): every deck, with its first slide as the picture. No script. */
 export function siteIndexPage(title: string, decks: readonly SiteIndexDeck[], assets: {css: string; csp?: string}): string {
   const items = decks.map(d => `<li><a href="${esc(d.href)}"><img src="${esc(d.cover)}" alt="${esc(d.title)}" loading="lazy" decoding="async" width="320" height="180">`
-    + `<span class="t">${esc(d.title)}</span><span class="n">${d.slides} 枚</span></a></li>`).join('');
+    + `<span class="t">${esc(d.title)}</span><span class="n">${d.slides} 枚${d.failed ? `(${d.failed} 枚は描けず)` : ''}</span></a></li>`).join('');
   return `${head({js: '', ...assets})}<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">`
     + `<title>${esc(title || 'スライド')}</title><link rel="stylesheet" href="${esc(assets.css)}"></head>`
     + `<body class="site"><main><h1>${esc(title || 'スライド')}</h1><ul class="decks">${items}</ul></main></body></html>`;
