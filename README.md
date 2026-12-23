@@ -414,6 +414,7 @@ export default function define() {
 | 1 日の道のり(滞在と移動の長さを時間に比例させる) | [`routeStrip`](#道のり図routestrip) |
 | 緯度・経度のある数か所の位置関係と大まかな距離 | [`geoMap`](#簡易地図geomap) |
 | 曜日をそろえた表に、日ごとの予定・休みの日・数日続く帯 | [`calendar`](#予定カレンダーcalendar) |
+| コマンドラインの手順(プロンプト・番号・出力・置き換える所) | [`terminal`](#ターミナルの画面terminal) |
 | 2 つの軸で分けた分類 | [`quadrant`](#象限図分類マトリクスquadrant) |
 | 項目ごとの数値を棒の長さで比較 | [`bars`](#大きな数値と棒グラフ) |
 | 列と行にそろえた文字や数値 | [`table`](#部品) |
@@ -449,6 +450,7 @@ export default function define() {
 | gantt(rows, {from, to, today, actual, id}) | ガントチャート。行は、タスク `{label, start, end｜days, id?, progress?, after?, tone?, milestone?, actual?}` と、見出し `{section}`。日付は `'YYYY-MM-DD'`（`end` はその日を含む。`'2026-10'` のような略記は止まる）。軸・目盛り・今日の線・依存の矢印・進捗は自動。詳細は下の「ガントチャート（`gantt`）」 |
 | routeStrip(strips, {height, legend, lang, id}) | 道のり図。1 日の道のりを、時間に比例した長さの縦の線で描く。滞在(`until` のある場所)は太い帯、移動は点線、移動の時間は前後の時刻から計算する。1〜3 本を同じ縮尺で、横に並べるか縦に積む。詳細は下の「道のり図（`routeStrip`）」 |
 | geoMap({places, routes, outlines, bounds, units, labels, height, legend, source, lang, id}) | 簡易地図。緯度・経度から、北が上の地図に番号つきの印と名前、立ち寄る順の点線(道の座標列なら実線)、利用者が渡す輪郭の線、距離の目盛り、北の印を描く。詳細は下の「簡易地図（`geoMap`）」 |
+| terminal({shell, title, prompt, lines, id}) | ターミナルの画面。コマンドの手順を、プロンプト・左の番号・右の注・出力の OK の印・置き換える所(`slot()`)つきで描く。長いコマンドは引用符の外の空白で折り、シェルの続きの記号を付ける。詳細は下の「ターミナルの画面（`terminal`）」 |
 | calendar({from, to, weekStart, events, spans, off, maxPerDay, labels, lang, id}) | 予定カレンダー。週を 1 行にした 7 列の表に、その日の予定(札)、休みの日(塗ったマス)、数日続く帯を載せる。月をまたいでも 1 つの表で、週をまたぐ帯は折り返す。入りきらない名前は番号にして図の下の一覧へ。詳細は下の「予定カレンダー（`calendar`）」 |
 | classDiagram(classes, relations, {dir, id}) | UML クラス図。クラス `{id, name?, stereotype?, abstract?, attrs?, methods?, tone?}` と関係 `{from, to, kind?, label?, fromMult?, toMult?}`。親が上になる層に自動配置し、矢印の端の記号は `kind` で決まる。詳細は下の「クラス図（`classDiagram`）」 `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
 | bpmn(lanes, nodes, flows, {id, fit, dir}) | （非推奨の別名。v1.0 で削除）`swimlane` の `cols: 'auto'` と同じ業務フローを描く。レーン（担当）に、タスク・開始/終了イベント・ゲートウェイ（排他 `xor`・並行 `and`・包括 `or`）を置き、矢印で結ぶ。列は流れから、行はレーンから決まる。破線は、レーンをまたぐメッセージ。新しく書く図は `swimlane` に書く。詳細は下の「業務フロー」 `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
@@ -1063,6 +1065,32 @@ calendar({from: '2031-04-20', to: '2031-05-10',
 - `lang: 'en'` で曜日(Sun … Sat)・見出し(April–May 2031)・一覧の日付(Thu Apr 3)・「+2 more」・`desc` の文が英語になる。PowerPoint では編集できる図形(札と帯は名前の入った角丸の四角、マスの枠は線)になる。
 - 使い分け: 何本もの作業の期間・依存・進み具合なら `gantt`、曜日の要らない期間の軸なら `timeline`、1 日の中の時刻なら `routeStrip`、日付でない表なら `table`。例は `examples/calendar.ts`(幅 940)と `examples/calendar-narrow.ts`(幅 440、番号と一覧)。
 - JSON spec(deck.json・MCP)では部品 `{"type": "calendar", "from", "to", "events"?, "spans"?, "off"?, "weekStart"?, "maxPerDay"?, "labels"?}` で同じ図になる。日付と範囲の誤りは DSL と同じ文が `parts[0].events[3].on` のような場所つきで返り、spec の `lang: "en"` で曜日と日付が英語になる。部品だけの入口は `svg-diagram/spec/parts/calendar`。デッキの例は `examples/calendar-deck.json`(カレンダーを `width: 440` で描き、道のり図と 2 列に並べる)。
+
+### ターミナルの画面（`terminal`）
+
+```ts
+import {diagram, slot, terminal} from 'svg-diagram';
+
+terminal({
+  shell: 'powershell',              // 'powershell' | 'bash' | 'cmd'
+  title: 'acme を入れる',
+  lines: [
+    {comment: '版を確かめる'},
+    {cmd: 'acme --version', n: true, note: '入っているか'},
+    {out: 'acme 2.1.0', ok: true},
+    {cmd: ['acme config set user.name "', slot('Taro Yamada', '自分の名前'), '"'], n: true, note: '名前を設定'},
+  ],
+});
+```
+
+- 行は `{cmd}`(プロンプトつきのコマンド)・`{out}`(出力、薄い色)・`{comment}`(シェルの注釈の記号つき)のどれか 1 つ。`cmd` には `n`(`true` で上から ①②③…、数で始まりを決める。増えるだけ、20 まで)・`note`(右の列の一言)・`prompt`(この行だけのプロンプト、`''` で無し)、`out` には `ok: true`(左の溝の緑のチェック)と `note` を書ける。プロンプトの既定は `PS>`・`$`・`>`、図全体は `terminal({prompt: 'PS C:\\work>'})` で替える。
+- `slot(見本, 説明?)` は受講者が自分の値に置き換える所。薄い地と下線で描く。説明は図には描かず、読み上げ・PowerPoint の代替の文・HTML のコピーの知らせに入る。
+- 長いコマンドは、引用符の外の空白でだけ折る(語・引用符の中・置き換える所の中では折らない)。折った行の終わりにシェルの続きの記号(`` ` ``・`\`・`^`)を付けるので、見たとおりに打っても 1 つのコマンドとして動く。1 つの塊が行に入らないと誤り。`out` は空白で、空白が無ければどこででも折る。
+- 誤り(場所つきで止まる): 1 行に種類が 0 か 2 つ以上、`ok` が `out` 以外、閉じていない引用符、曲がった引用符(“ ”)、改行・タブ・見えない文字・ノーブレークスペース、`cmd` と `prompt` の絵文字、bash と PowerShell のコマンドの後ろの `#` 注釈(`comment` の行か `note` に書く)、番号が増えない、`cmd` 300 字超。
+- 知らせ: `terminal-wrapped`(info、折れた。`data.flag` はデッキの幅の試しが比べる印)、`terminal-long-command`(3 行以上に折れた)・`terminal-too-many-lines`(折った後で 14 行超)は warn、`terminal-slot-like`(`<your-name>` などが slot になっていない)・`terminal-slot-space`(引用符の外の見本に空白)・`terminal-note-long`(注が 20 字超)は info。
+- 文字は等幅(合字は切る: `--` や `->` は打つ文字のまま)。コマンド・出力・プロンプトは表記ゆれの検査(`term-variant`)に数えない(注釈・注・題は数える)。幅 940 で 14px なら、1 行に入るのは注の列が無いとおよそ 95 字、あるとおよそ 65 字。
+- PowerPoint では、枠・番号・OK の印が図形、プロンプトは別の文字の箱(コマンドを選んでコピーしてもプロンプトは入らない)、コマンドは折らない文字の箱(折った行ごとに段落、等幅は設定の `font` にかかわらず BIZ UDGothic)、置き換える所は下線と地のある文字になる。PowerPoint の自動の引用符の置き換え(" が “ ” になる)は、コマンドを書き換えるときに切っておく。
+- 例は `examples/terminal.ts`。
 
 ### クラス図（`classDiagram`）
 

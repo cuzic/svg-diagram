@@ -18,6 +18,7 @@ const nonBuilders = {
   isType: 'returns a predicate',
   renderDiagram: 'returns a render result',
   rewrite: 'restyles existing parts',
+  slot: 'returns a piece of a terminal command, not a band',
   speechBubble: 'returns a line of dialogue, not a band',
   stateRow: 'returns options for a state matrix row',
   styled: 'returns a builder',
@@ -51,6 +52,11 @@ const internalExports = {
   },
   './dsl/geo-map.ts': {
     geoMapIssues: 'checks a simple map input for the DSL and the spec part (ADR 0126 D8)',
+  },
+  './dsl/terminal.ts': {
+    TERMINAL_MAX: 'holds the limits shared by the DSL and the spec part (ADR 0137 D9)',
+    chunksOf: 'reads a command as its pieces for the layout',
+    terminalIssues: 'checks a terminal input for the DSL and the spec part (ADR 0137 D1)',
   },
   './dsl/route-strip.ts': {
     routeStripIssues: 'checks a route strip input for the DSL and the spec part (ADR 0125 D3)',

@@ -16,7 +16,7 @@ const CSS = (id: string, transparent = false) => `
 #${id} { position: relative; overflow: hidden; background: ${transparent ? 'transparent' : PALETTE.bg}; font-family: ${FONT_STACKS.sans}; }
 #${id} .sd-b { position: absolute; box-sizing: border-box; border-radius: 9.25px; }
 #${id} .sd-t { position: absolute; white-space: pre; }
-#${id} .sd-m { font-family: ${FONT_STACKS.mono}; }
+#${id} .sd-m { font-family: ${FONT_STACKS.mono}; font-variant-ligatures: none; }
 #${id} .sd-tbl { position: absolute; overflow: hidden; border-radius: 8px; }
 #${id} .sd-tbl table { border-collapse: collapse; table-layout: fixed; }
 #${id} .sd-tbl th, #${id} .sd-tbl td { position: relative; padding: 0; margin: 0; font-weight: 400; text-align: left; vertical-align: top; }
@@ -28,7 +28,7 @@ const CSS = (id: string, transparent = false) => `
 #${id} .sd-ae { transform: translateX(-100%); }
 #${id} .sd-e { font-family: ${FONT_STACKS.emoji}; }
 #${id} .sd-ov text { font-family: ${FONT_STACKS.sans}; }
-#${id} .sd-ov .mono { font-family: ${FONT_STACKS.mono}; }
+#${id} .sd-ov .mono { font-family: ${FONT_STACKS.mono}; font-variant-ligatures: none; }
 #${id} .sd-ov .emoji { font-family: ${FONT_STACKS.emoji}; }`;
 
 export function htmlDocument(d: LaidOutDiagram, tones: ToneEnv, body: string, id?: string): string {

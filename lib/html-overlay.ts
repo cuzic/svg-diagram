@@ -14,8 +14,10 @@ function textsToHtml(fb: FontBox, svg: string): {svg: string; html: string} {
     const size = Number(attrOf(attrs, 'font-size') ?? 16), weight = Number(attrOf(attrs, 'font-weight') ?? 400);
     const mono = attrOf(attrs, 'class') === 'mono', anchor = attrOf(attrs, 'text-anchor');
     const {ascent, descent} = fb(size, weight, mono);
-    // SVG collapses runs of white space (and the line break after a tag); white-space: pre would keep them
-    const content = inner.replace(/[ \t\r\n]+/g, ' ')
+    // SVG collapses runs of white space (and the line break after a tag); white-space: pre would keep them. A <text xml:space="preserve">
+    // keeps its spaces (ADR 0137 D2: a terminal's aligned output), as .sd-t's white-space: pre does
+    const preserve = attrOf(attrs, 'xml:space') === 'preserve';
+    const content = (preserve ? inner : inner.replace(/[ \t\r\n]+/g, ' '))
       .replace(/<tspan class="emoji">/g, '<span class="sd-e">')
       .replace(/<tspan font-weight="(\d+)"(?: fill="([^"]+)")?>/g, (_t, w: string, f?: string) => `<span style="font-weight:${w}${f ? `;color:${f}` : ''}">`)
       .replace(/<tspan fill="([^"]+)">/g, (_t, f: string) => `<span style="color:${f}">`)

@@ -169,6 +169,8 @@ interface BandHooks<D, L extends object> {
   reveal?: RevealHandler<D>;
   revealElements?(data: D, start: number, end?: number): {last: number; warnings: string[]; items?: readonly {id?: string; reveal?: number; until?: number}[]};
   inventory?(laid: L, ctx: InventoryContext): InventoryItem[];
+  /** What the HTML layer of serve / site can copy (ADR 0137 D6): each command as copied, its slots, its number, and the gap for its button. */
+  copyTargets?(laid: L): readonly {text: string; slots: readonly string[]; n?: number; rect: Rect}[];
   rules?: Record<string, {doc: string; scope: 'band' | 'band-grouped' | 'diagram'}>;
   docs?: {summary: string; usage: string; example: unknown};
   children?(data: D): Band[];

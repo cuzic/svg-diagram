@@ -96,13 +96,19 @@ function fontFor(family: FontFamily, weight: number, specs?: FontSpecs, required
 
 const WIDE = /[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹯＀-｠￠-￦\u{1f300}-\u{1faff}\u{20000}-\u{3fffd}]/u;
 
-function advance(f: Loaded, text: string, size: number, weight: number): number {
+/** The features a monospaced run is shaped with (ADR 0137 D2): no ligatures, so `--` and `->` are the characters typed. The widths of a
+ *  monospaced font do not change (a ligature keeps one advance per character). */
+let noLigatures: HB.Feature[] | undefined;
+export const monoFeatures = (family: FontFamily): HB.Feature[] | undefined =>
+  family !== 'mono' ? undefined : noLigatures ??= ['-liga', '-calt', '-dlig'].map(s => must(harfbuzz().Feature.fromString(s)));
+
+function advance(f: Loaded, text: string, size: number, weight: number, family?: FontFamily): number {
   const hb = harfbuzz();
   f.font.setVariations([new hb.Variation('wght', weight)]);
   const buf = new hb.Buffer();
   buf.addText(text);
   buf.guessSegmentProperties();
-  hb.shape(f.font, buf);
+  hb.shape(f.font, buf, family && monoFeatures(family));
   let units = 0;
   for (const p of buf.getGlyphPositions()) units += p.xAdvance;
   return units / f.upem * size;
@@ -116,7 +122,7 @@ function fallbackFonts(family: FontFamily, weight: number, specs?: FontSpecs): L
 
 function measureText(f: Loaded, family: FontFamily, text: string, size: number, weight: number, specs?: FontSpecs): {w: number} {
   let w = 0, run = '';
-  const flush = () => { if (run) { w += advance(f, run, size, weight); run = ''; } };
+  const flush = () => { if (run) { w += advance(f, run, size, weight, family); run = ''; } };
   for (const ch of text) {
     const cp = must(ch.codePointAt(0));
     if (f.covered.has(cp)) { run += ch; continue; }
@@ -200,10 +206,10 @@ export function outlineFontFromFiles(specs?: FontSpecs): OutlineFont {
     if (f.covered.has(cp)) return f;
     return fallbackFonts(family, weight, specs).find(x => x.covered.has(cp) && outlined(x)) ?? null;
   };
-  const shapeIn = (f: Loaded, text: string, weight: number) => {
+  const shapeIn = (f: Loaded, text: string, weight: number, family?: FontFamily) => {
     f.font.setVariations([new hb.Variation('wght', weight)]);
     const buf = new hb.Buffer();
-    buf.addText(text); buf.guessSegmentProperties(); hb.shape(f.font, buf);
+    buf.addText(text); buf.guessSegmentProperties(); hb.shape(f.font, buf, family && monoFeatures(family));
     const pos = buf.getGlyphPositions();
     return buf.getGlyphInfos().map((g, i) => ({id: g.codepoint, xAdvance: pos[i]?.xAdvance ?? 0, xOffset: pos[i]?.xOffset ?? 0, yOffset: pos[i]?.yOffset ?? 0}));
   };
@@ -216,7 +222,7 @@ export function outlineFontFromFiles(specs?: FontSpecs): OutlineFont {
       const flush = () => {
         if (!run) return;
         const k = primary.upem / runFont.upem, slot = slotOf(runFont);
-        for (const g of shapeIn(runFont, run, weight)) glyphs.push({id: slot * 0x10000 + g.id, xAdvance: g.xAdvance * k, xOffset: g.xOffset * k, yOffset: g.yOffset * k});
+        for (const g of shapeIn(runFont, run, weight, runFont === primary ? family : undefined)) glyphs.push({id: slot * 0x10000 + g.id, xAdvance: g.xAdvance * k, xOffset: g.xOffset * k, yOffset: g.yOffset * k});
         run = '';
       };
       for (const ch of text) {

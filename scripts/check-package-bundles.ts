@@ -235,6 +235,17 @@ try {
     exclude: [...legacy, 'full-definitions.js', 'dsl-pure.js', 'layout-measure.js', 'layout-connect.js', 'reveal-handlers.js', 'band-ids.js',
       'emit-html.js', 'emit-figures.js', 'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js', 'web-measure.js'],
   }];
+  const terminalDrawCases = [{
+    name: 'Terminal',
+    source: `
+      import {renderBands} from 'svg-diagram/core';
+      import {slot, terminal} from 'svg-diagram/bands/terminal';
+      export const draw = (measure = ${measure}) => renderBands([terminal({shell: 'bash', title: 'Review', lines: [{cmd: ['acme login --user ', slot('taro')], n: true}, {out: 'OK', ok: true}]})], {width: 480, measure});
+    `,
+    include: 'bands/terminal.js', draw: true,
+    exclude: [...legacy, 'full-definitions.js', 'dsl-pure.js', 'layout-measure.js', 'layout-connect.js', 'reveal-handlers.js', 'band-ids.js',
+      'emit-html.js', 'emit-figures.js', 'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js', 'web-measure.js'],
+  }];
   const geoMapDrawCases = [{
     name: 'Geo map',
     source: `
@@ -327,6 +338,7 @@ try {
     ...comicDrawCases,
     ...chatDrawCases,
     ...routeStripDrawCases,
+    ...terminalDrawCases,
     ...calendarDrawCases,
     ...geoMapDrawCases,
     ...specCases,

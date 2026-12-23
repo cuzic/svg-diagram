@@ -20,6 +20,7 @@ import * as chats from './dsl/chat.ts';
 import * as routeStrips from './dsl/route-strip.ts';
 import * as calendars from './dsl/calendar.ts';
 import * as geoMaps from './dsl/geo-map.ts';
+import * as terminals from './dsl/terminal.ts';
 import * as comics from './dsl/comic.ts';
 import * as timelineGantt from './dsl/timeline-gantt.ts';
 import {canvas as canvasPart} from './compose/canvas.ts';
@@ -170,6 +171,9 @@ export type {CalendarBand, CalendarEvent, CalendarOff, CalendarOpts, CalendarSpa
 export const calendar = located(calendars.calendar);
 export type {GeoBounds, GeoMapBand, GeoMapOpts, GeoPlace, GeoPoint, GeoRoute, GeoRouteTone} from './dsl/geo-map.ts';
 export const geoMap = located(geoMaps.geoMap);
+export type {TerminalBand, TerminalChunk, TerminalInput, TerminalLine, TerminalOpts, TerminalShell, TerminalSlot} from './dsl/terminal.ts';
+export const terminal = located(terminals.terminal);
+export {slot} from './dsl/terminal.ts';
 export const comic = located(comics.comic);
 export {speechBubble} from './dsl/comic.ts';
 export const arrowDiagram = located(diagrams.arrowDiagram);
