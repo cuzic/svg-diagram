@@ -16,7 +16,7 @@ export const RULE_IDS: ReadonlySet<string> = new Set([
   'isisnot-no-hypothesis-stands', 'isisnot-no-isnot', 'ladder-height-bound', 'layout-align-mixed', 'layout-edge-misalign', 'layout-figure-narrow',
   'layout-figure-offset', 'layout-gutter-uneven', 'layout-sibling-size', 'layout-unused-space', 'legend-incomplete', 'legend-missing',
   'legend-swatch-identical', 'one-story', 'quadrant-empty-cell', 'quadrant-item-moved', 'quadrant-size-floor', 'quadrant-tone-only',
-  'ref-in-figure', 'route-strip-distorted', 'route-strip-narrow', 'route-strip-padded', 'route-strip-unexplained',
+  'calendar-listed', 'calendar-narrow', 'ref-in-figure', 'route-strip-distorted', 'route-strip-narrow', 'route-strip-padded', 'route-strip-unexplained',
   'rowheader-tone-collides', 'semantic-table-warning', 'shrink-narrow-text', 'slide-canvas-overflow', 'slide-min-text', 'slot-overflow',
   'source-wraps', 'stat-fit-shrunk', 'stat-no-source', 'stat-tone-unused', 'states-outer-hint', 'steps-icon-dropped', 'swimlane-hand-offs', 'swimlane-lane-order',
   'swimlane-lanes', 'swimlane-shared-end', 'table-share-not-100', 'table-sum-mismatch', 'term-avoid', 'term-variant', 'text-mid-word-break', 'text-near-rule',
@@ -29,6 +29,7 @@ export const RULE_IDS: ReadonlySet<string> = new Set([
 ]);
 /** The ids of DECK_RULE_DOCS (lib/deck-rules.ts), for the same reason. */
 export const DECK_RULE_IDS: ReadonlySet<string> = new Set([
-  'deck-callout-repeats-title', 'deck-chart-no-message', 'deck-same-form', 'deck-term-variant', 'deck-title-count', 'deck-title-count-mismatch', 'deck-title-label',
-  'deck-title-polite', 'text-two-sentences',
+  'deck-callout-repeats-title', 'deck-chart-no-message', 'deck-list-chips-many', 'deck-list-emphasis-long', 'deck-list-emphasis-many', 'deck-list-flow-long', 'deck-list-long', 'deck-list-many',
+  'deck-list-stat-many', 'deck-list-stat-text', 'deck-list-when-many', 'deck-same-form',
+  'deck-term-variant', 'deck-text-wall', 'deck-title-count', 'deck-title-count-mismatch', 'deck-title-label', 'deck-title-polite', 'text-two-sentences',
 ]);

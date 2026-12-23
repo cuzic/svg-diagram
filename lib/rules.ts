@@ -2,6 +2,7 @@
 import {barsRules} from './verify-bars.ts';
 import {forestRules} from './forest-rules.ts';
 import {routeStripRules} from './route-strip-rules.ts';
+import {calendarRules} from './calendar-rules.ts';
 import {geoMapRules} from './geo-map-rules.ts';
 import {imageRules} from './verify-image.ts';
 import {swimlaneRules} from './swimlane-rules.ts';
@@ -154,6 +155,8 @@ export const RULE_DOCS = {
   'route-strip-distorted': routeStripRules['route-strip-distorted'].doc,
   'route-strip-narrow': routeStripRules['route-strip-narrow'].doc,
   'route-strip-unexplained': routeStripRules['route-strip-unexplained'].doc,
+  'calendar-listed': calendarRules['calendar-listed'].doc,
+  'calendar-narrow': calendarRules['calendar-narrow'].doc,
   'geo-map-listed': geoMapRules['geo-map-listed'].doc,
   'geo-map-markers-overlap': geoMapRules['geo-map-markers-overlap'].doc,
   'geo-map-distorted': geoMapRules['geo-map-distorted'].doc,
@@ -317,6 +320,8 @@ export const RULE_LOCATION = {
   'route-strip-distorted': routeStripRules['route-strip-distorted'].scope,
   'route-strip-narrow': routeStripRules['route-strip-narrow'].scope,
   'route-strip-unexplained': routeStripRules['route-strip-unexplained'].scope,
+  'calendar-listed': calendarRules['calendar-listed'].scope,
+  'calendar-narrow': calendarRules['calendar-narrow'].scope,
   'geo-map-listed': geoMapRules['geo-map-listed'].scope,
   'geo-map-markers-overlap': geoMapRules['geo-map-markers-overlap'].scope,
   'geo-map-distorted': geoMapRules['geo-map-distorted'].scope,

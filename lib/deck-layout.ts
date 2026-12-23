@@ -3,6 +3,7 @@
 // (lib/present/slide-svg.ts), so a slide shown by `serve` and the same slide in the .pptx sit the same. Pure: the widths come in as a function.
 import {longestUnitWidth, wrapBalanced, wrapText} from './wrap.ts';
 import {splitAtoms} from './atoms.ts';
+import {bare, isEmphasis, isNumbered, kindOf, type ListItem, type ListRow, type ListStat, type ListWhen} from './deck-lists.ts';
 
 /** The slide, in px at 96 dpi: 13.333 × 7.5 in, PowerPoint's 16:9. */
 export const SLIDE_W = 1280, SLIDE_H = 720;
@@ -50,14 +51,14 @@ export interface DeckTextIn {title?: string; lead?: string; callouts?: readonly 
 /** What a slide shows of where it is in the deck (ADR 0097): the sections' names, outermost first, and its place in its outermost section. */
 export interface TrailIn {crumb: readonly string[]; progress?: {at: number; of: number}}
 /** A column to place (ADR 0058): a figure (its laid-out size) or text, under an optional caption; `width` its share of the row. */
-export interface ColumnIn {caption?: string; figure?: {w: number; h: number}; text?: string; width?: number; /** ADR 0096 D1: a cell of the slide's areas. */ cell?: CellPlace}
-/** Where a column's parts go: its caption, and its figure or its text (one block per paragraph); `noRoom` when its content does not fit. */
-export interface ColumnPlace {x: number; width: number; caption: TextBlock | null; figure: FigurePlace | null; text: TextBlock[]; noRoom: boolean; /** The room for the column's content (under the captions). */ box: {w: number; h: number}}
+export interface ColumnIn {caption?: string; figure?: {w: number; h: number}; text?: string; /** ADR 0127: drawn in place of the text. */ list?: readonly ListItem[]; numbered?: boolean; width?: number; /** ADR 0096 D1: a cell of the slide's areas. */ cell?: CellPlace}
+/** Where a column's parts go: its caption, and its figure or its text (one block per paragraph, or a list's blocks); `noRoom` when its content does not fit. */
+export interface ColumnPlace {x: number; width: number; caption: TextBlock | null; figure: FigurePlace | null; text: Block[]; noRoom: boolean; /** ADR 0127 D5: the first item of its list that does not fit. */ noRoomItem?: number; /** The room for the column's content (under the captions). */ box: {w: number; h: number}}
 
 export interface Run {text: string; bold: boolean; color: string}
 /** A text box: lines of runs, each line `pitch` px below the last, inside an inset; `align` 'center' puts each line in the middle of the box (ADR 0066). */
 export interface TextBlock {kind: 'text'; name: string; x: number; y: number; width: number; size: number; pitch: number; lines: Run[][]; inset: {x: number; y: number}; align?: 'center' | 'right'; /** 'none': the lines are already broken (a cover, the source): the box does not wrap them again. */ wrap?: 'none'; /** ADR 0111 D6: the text is the slide's number (a slide-number field in the .pptx). */ field?: 'slidenum'}
-export interface RectBlock {kind: 'rect'; name: string; x: number; y: number; w: number; h: number; fill: string}
+export interface RectBlock {kind: 'rect'; name: string; x: number; y: number; w: number; h: number; fill: string; /** ADR 0127: rounded corners of this radius, and a 1px line of this colour; left out, a plain filled rectangle as before. */ radius?: number; stroke?: string}
 export type Block = TextBlock | RectBlock;
 export interface FigurePlace {x: number; y: number; w: number; h: number; k: number}
 
@@ -337,8 +338,8 @@ function planColumns(columns: readonly ColumnIn[], top: number, height: number, 
       const fw = k.c.figure.w * kk, fh = k.c.figure.h * kk;
       return {x: k.x, width: k.width, caption: k.caption, figure: {x: k.x + (k.width - fw) / 2, y: contentTop, w: fw, h: fh, k: kk}, text: [], noRoom: false, box: {w: k.width, h: contentH}};
     }
-    const {blocks, bottom} = columnText(k.c.text ?? '', k.x, contentTop, k.width, w);
-    return {x: k.x, width: k.width, caption: k.caption, figure: null, text: blocks, noRoom: bottom > contentTop + contentH, box: {w: k.width, h: contentH}};
+    const body = columnBody(k.c, k.x, contentTop, k.width, w);
+    return {x: k.x, width: k.width, caption: k.caption, figure: null, text: body.blocks, ...roomOf(body, contentTop + contentH), box: {w: k.width, h: contentH}};
   });
 }
 
@@ -358,6 +359,182 @@ function columnText(text: string, x: number, top: number, width: number, w: Text
   return {blocks, bottom: yy - 4};
 }
 
+/** A column's text, or its list (ADR 0127) where it has one: its blocks from `top`, where they end, (a list) where each item ends, and its first item with a word wider than the column. */
+function columnBody(c: ColumnIn, x: number, top: number, width: number, w: TextWidth): {blocks: Block[]; bottom: number; ends?: number[]; wide?: number} {
+  return c.list ? columnList(c.list, c.numbered === true, x, top, width, w) : columnText(c.text ?? '', x, top, width, w);
+}
+
+/** Whether a column's body runs past `limit` or has a word wider than the column (ADR 0127 D5), and which item of its list, as the fields of a ColumnPlace. */
+const roomOf = (body: {bottom: number; ends?: number[]; wide?: number}, limit: number): {noRoom: boolean; noRoomItem?: number} => {
+  const k = body.wide ?? body.ends?.findIndex(e => e > limit) ?? -1;
+  return {noRoom: body.bottom > limit || body.wide !== undefined, ...(k >= 0 ? {noRoomItem: k} : {})};
+};
+
+/** How a list is drawn (ADR 0127 D3), px and RRGGBB: the sizes of the slide's text, the band of the callouts, and the frames of a flow and of chips. */
+export const LIST_STYLE = {
+  plain: {size: 19, bold: false, color: '1F2328'},
+  head: {size: 19, bold: true, color: '1F2328'},
+  text: {size: 16, bold: false, color: '5B6370'},
+  number: {size: 19, bold: true, color: '1F5FA8', gap: 10},
+  sub: {size: 16, bold: false, color: '1F2328', dash: '5B6370'},
+  band: {size: 19, bold: true, color: '1A2A3A', fill: STYLE.callout.fill, bar: STYLE.callout.bar, barW: 4, padX: 16, padY: 8},
+  /** A large number, its unit (on the number's baseline: 0.8 of a line down, as lib/pptx/shapes.ts reads a line), tiles side by side. */
+  stat: {size: 40, bold: true, color: '1F5FA8', unit: 19, unitGap: 4, baseline: 0.8, tileGap: 16, perRow: 4},
+  when: {size: 19, bold: true, color: '1F5FA8', gap: 12},
+  /** The head over a flow or chips. */
+  label: {size: 16, bold: true, color: '1F2328', gap: 4},
+  /** A step of a flow and a chip: a word in a rounded frame. */
+  box: {size: 16, bold: false, color: '1F2328', padX: 10, padY: 4, stroke: 'C9D3DF'},
+  flow: {fill: 'EEF4FB', radius: 6, arrow: {size: 19, bold: true, color: '1F5FA8'}, arrowGap: 6, lineGap: 6},
+  chips: {fill: 'F3F6FA', gap: 8},
+  /** Between items; between two string items, as between the paragraphs of a text; where the kind changes (a row, then numbers). */
+  gap: 10, stringGap: 4, kindGap: 16,
+} as const;
+
+/**
+ * A list (ADR 0127 D3) from `top`: each row its bullet (or number), its bold head and its smaller text under it, or a band as wide as its
+ * text (the emphasised row); sub-items under a row, indented one character; numbers written one after another as tiles side by side; dated
+ * events with their dates in one column; a flow's steps and chips in rounded frames, broken onto more lines where the column ends. Every
+ * item is placed, fit or not (deckTexts records them all). `wide`: the first item with a word (a number, a date, a step, a chip) wider than the column.
+ */
+function columnList(list: readonly ListItem[], numbered: boolean, x: number, top: number, width: number, w: TextWidth): {blocks: Block[]; bottom: number; ends: number[]; wide?: number} {
+  const L = LIST_STYLE, blocks: Block[] = [], ends: number[] = [];
+  let wide: number | undefined;
+  const tooWide = (k: number, need: number, room: number) => { if (need > room + 0.5 && wide === undefined) wide = k; };
+  const run = (text: string, st: {bold: boolean; color: string}): Run => ({text, bold: st.bold, color: st.color});
+  /** Lines of `text` in a box at (bx, y) `bw` wide in style `st`; the y under it. */
+  const put = (name: string, text: string, st: {size: number; bold: boolean; color: string}, bx: number, y: number, bw: number): number => {
+    const lines = wrapped(text, st.size, bw, w, st.bold), b = textBlock(name, bx, y, bw, st.size, lines.map(t => [run(t, st)]));
+    blocks.push(b);
+    return y + lines.length * b.pitch;
+  };
+  /** One word at (bx, y) in a box as wide as it (wrap "none": a wider font in PowerPoint does not break it onto a second line). */
+  const word = (name: string, text: string, st: {size: number; bold: boolean; color: string}, bx: number, y: number, inset = {x: 0, y: 0}): TextBlock =>
+    ({...textBlock(name, bx, y, w(text, st.size, st.bold) + 2 * inset.x, st.size, [[run(text, st)]], inset), wrap: 'none'});
+  let count = 0;
+  const numbers = list.map(it => isNumbered(it) ? ++count : 0);
+  const markW = numbered ? Math.max(0, ...numbers.filter(n => n > 0).map(n => w(String(n), L.number.size, L.number.bold))) + L.number.gap : w('・', L.plain.size, false);
+  /** A row's sub-items under `y`, one character in from `left`; the y under them. */
+  const subs = (items: readonly string[] | undefined, left: number, y: number): number => {
+    if (!items?.length) return y;
+    const st = L.sub, dash = w('–', st.size, false) + 4, sx = left + st.size;
+    let yy = y + 2;
+    for (const s of items) {
+      blocks.push(textBlock('list sub bullet', sx, yy, dash, st.size, [[{text: '–', bold: false, color: st.dash}]]));
+      yy = put('list sub', bare(s), st, sx + dash, yy, x + width - sx - dash);
+    }
+    return yy;
+  };
+  /** Words in rounded frames from (x, y), side by side, onto the next line where the column ends; `between` draws what goes between two (a flow's arrow). The y under the last line. */
+  // `tail`: the room kept after every word but the last (a flow's arrow, which ends a line and never starts one)
+  const frames = (k: number, words: readonly string[], name: string, fill: string, radius: (h: number) => number, y: number, between?: (cx: number, yy: number) => number, tail = 0): number => {
+    const st = L.box, h = Math.round(st.size * LINE) + 2 * st.padY, right = x + width;
+    let cx = x, yy = y;
+    words.forEach((t, i) => {
+      const bw = w(t, st.size, st.bold) + 2 * st.padX, need = bw + (i < words.length - 1 ? tail : 0);
+      tooWide(k, need, width);
+      if (i && between) cx = between(cx, yy);
+      else if (i) cx += L.chips.gap;
+      if (i && cx + need > right + 0.5) { cx = x; yy += h + (between ? L.flow.lineGap : L.chips.gap); }
+      blocks.push({kind: 'rect', name, x: cx, y: yy, w: bw, h, fill, radius: radius(h), stroke: st.stroke}, word(`${name} text`, t, st, cx, yy, {x: st.padX, y: st.padY}));
+      cx += bw;
+    });
+    return yy + h;
+  };
+  const labelled = (head: string | undefined, y: number): number => head ? put('list head', head, L.label, x, y, width) + L.label.gap : y;
+  let y = top;
+  list.forEach((it, k) => {
+    const kind = kindOf(it), prev = k ? list[k - 1] : undefined;
+    if (prev !== undefined) y += kindOf(prev) !== kind ? L.kindGap : typeof it === 'string' && typeof prev === 'string' ? L.stringGap : kind === 'stat' ? 0 : L.gap;
+    if (typeof it === 'object' && 'stat' in it) {
+      // numbers one after another are tiles of one row (up to perRow), the row as tall as its tallest tile: each is placed with the first of its row
+      let first = k;
+      while (first > 0 && kindOf(list[first - 1] as ListItem) === 'stat') first--;
+      let last = k;
+      while (last + 1 < list.length && kindOf(list[last + 1] as ListItem) === 'stat') last++;
+      // as many tiles to a row (up to perRow) as let every number of the run and its unit fit its tile
+      const st = L.stat, run = list.slice(first, last + 1) as ListStat[];
+      const need = Math.max(...run.map(t => w(t.stat, st.size, st.bold) + (t.unit ? st.unitGap + w(t.unit, st.unit, st.bold) : 0)));
+      const tilesOf = (n: number) => (width - st.tileGap * (n - 1)) / n;
+      let perRow = Math.min(st.perRow, run.length);
+      while (perRow > 1 && tilesOf(perRow) < need) perRow--;
+      if ((k - first) % perRow !== 0) return;
+      const tileW = tilesOf(perRow);
+      const row = list.slice(k, Math.min(last + 1, k + perRow)) as ListStat[];
+      if (k > first) y += L.gap;
+      const bottoms = row.map((t, j) => {
+        const tx = x + j * (tileW + st.tileGap), num = word('list stat', t.stat, st, tx, y), numW = num.width;
+        blocks.push(num);
+        const unitW = t.unit ? w(t.unit, st.unit, st.bold) : 0;
+        if (t.unit) blocks.push(word('list unit', t.unit, {size: st.unit, bold: st.bold, color: st.color}, tx + numW + st.unitGap, y + st.baseline * (num.pitch - Math.round(st.unit * LINE))));
+        tooWide(k + j, numW + (t.unit ? st.unitGap + unitW : 0), tileW);
+        return t.text ? put('list text', t.text, L.text, tx, y + num.pitch, tileW) : y + num.pitch;
+      });
+      y = Math.max(...bottoms);
+      for (const _ of row) ends.push(y);
+      return;
+    }
+    if (typeof it === 'object' && 'when' in it) {
+      // the dates of events written one after another in one column, as wide as the widest of them
+      let first = k, last = k;
+      while (first > 0 && kindOf(list[first - 1] as ListItem) === 'when') first--;
+      while (last + 1 < list.length && kindOf(list[last + 1] as ListItem) === 'when') last++;
+      const st = L.when, whenW = Math.max(...(list.slice(first, last + 1) as ListWhen[]).map(t => w(t.when, st.size, st.bold)));
+      // the date, the gap and at least one character of what is beside it
+      tooWide(k, w(it.when, st.size, st.bold) + st.gap + w('あ', L.head.size, L.head.bold), width);
+      const when = word('list when', it.when, st, x, y), bx = x + whenW + st.gap, bw = width - whenW - st.gap;
+      blocks.push(when);
+      let yy = y;
+      if (it.head) yy = put('list head', it.head, L.head, bx, yy, bw);
+      if (it.text) yy = put('list text', it.text, it.head ? L.text : L.plain, bx, yy, bw);
+      y = Math.max(yy, y + when.pitch);
+      ends.push(y);
+      return;
+    }
+    if (typeof it === 'object' && 'flow' in it) {
+      const a = L.flow.arrow, arrowW = w('→', a.size, a.bold), boxH = Math.round(L.box.size * LINE) + 2 * L.box.padY;
+      y = frames(k, it.flow, 'list flow', L.flow.fill, () => L.flow.radius, labelled(it.head, y), (cx, yy) => {
+        blocks.push(word('list arrow', '→', a, cx + L.flow.arrowGap, yy + (boxH - Math.round(a.size * LINE)) / 2));
+        return cx + 2 * L.flow.arrowGap + arrowW;
+      }, L.flow.arrowGap + arrowW);
+      ends.push(y);
+      return;
+    }
+    if (typeof it === 'object' && 'chips' in it) {
+      y = frames(k, it.chips, 'list chip', L.chips.fill, h => h / 2, labelled(it.head, y));
+      ends.push(y);
+      return;
+    }
+    if (isEmphasis(it)) {
+      const st = L.band, inner = width - st.barW - 2 * st.padX;
+      const lines = [it.head, it.text].flatMap(t => t ? wrapped(t, st.size, inner, w, true) : []);
+      // as wide as its text when each part is one line (wrap "none": a wider font in PowerPoint does not break it out of the band)
+      const fitted = lines.length === [it.head, it.text].filter(Boolean).length;
+      const bandW = fitted ? Math.min(width, st.barW + 2 * st.padX + Math.ceil(Math.max(0, ...lines.map(l => w(l, st.size, true))))) : width;
+      const t = textBlock('list text', x + st.barW, y, bandW - st.barW, st.size, lines.map(l => [run(l, st)]), {x: st.padX, y: st.padY});
+      const h = lines.length * t.pitch + 2 * st.padY;
+      blocks.push({kind: 'rect', name: 'list band', x, y, w: bandW, h, fill: st.fill}, {kind: 'rect', name: 'list bar', x, y, w: st.barW, h, fill: st.bar}, fitted ? {...t, wrap: 'none'} : t);
+      y = subs(it.sub, x, y + h);
+      ends.push(y);
+      return;
+    }
+    const n = numbers[k] ?? 0;
+    blocks.push(numbered
+      ? {...textBlock('list number', x, y, markW, L.number.size, [[run(String(n), L.number)]]), wrap: 'none'}
+      : textBlock('list bullet', x, y, markW, L.plain.size, [[run('・', L.plain)]]));
+    const bx = x + markW, bw = width - markW;
+    if (typeof it === 'string') y = put('list text', bare(it), L.plain, bx, y, bw);
+    else {
+      const r = it as ListRow;
+      if (r.head) y = put('list head', r.head, L.head, bx, y, bw);
+      if (r.text) y = put('list text', r.text, r.head ? L.text : L.plain, bx, y, bw);
+      y = subs(r.sub, bx, y);
+    }
+    ends.push(y);
+  });
+  return {blocks, bottom: ends.at(-1) ?? top, ends, ...(wide === undefined ? {} : {wide})};
+}
+
 /** A caption over a cell or column `width` wide at (x, top), and the height it takes (with the space under it). */
 function captionBlock(caption: string | undefined, x: number, top: number, width: number, w: TextWidth): {block: TextBlock | null; h: number} {
   const lines = caption ? wrapped(caption, CAPTION.size, width, w, CAPTION.bold) : [];
@@ -370,20 +547,26 @@ function captionBlock(caption: string | undefined, x: number, top: number, width
  * The cells of a slide's areas (ADR 0096 D1) in the room (top, height) the slide's text leaves: the column tracks share the width, an 'auto'
  * row is as tall as the tallest text (with its caption) of the cells in that row alone, and the other rows share what is left. Each cell is a
  * column of its own rectangle: its caption at its top, its figure fitted under it (at the top, centred across), or its text. `short`: what is
- * wrong when the 'auto' rows leave the other rows under 48px, or (every row 'auto') their text runs past the room; null when it fits.
+ * wrong when the 'auto' rows leave the other rows under 48px, or (every row 'auto') their text runs past the room and no row whose tallest cell
+ * is a list can give up the height (then that list says which item does not fit, ADR 0127 D5); null when it fits.
  */
 function planCells(columns: readonly ColumnIn[], grid: GridIn, top: number, height: number, w: TextWidth, scale: 'each' | 'same', cap: number): {places: ColumnPlace[]; short: string | null} {
   const colW = shareOut(grid.cols, SLIDE_W - 2 * MARGIN_X);
   const widthOf = (c: ColumnIn) => c.cell ? span(colW, c.cell.col, c.cell.cs).size : 0;
-  const textH = (c: ColumnIn) => captionBlock(c.caption, 0, 0, widthOf(c), w).h + Math.max(0, columnText(c.text ?? '', 0, 0, widthOf(c), w).bottom);
-  const autoH = grid.rows.map((r, row) => r !== 'auto' ? 0 : Math.max(0, ...columns.filter(c => c.text !== undefined && c.cell?.row === row && c.cell.rs === 1).map(textH)));
+  const textH = (c: ColumnIn) => captionBlock(c.caption, 0, 0, widthOf(c), w).h + Math.max(0, columnBody(c, 0, 0, widthOf(c), w).bottom);
+  const autoH = grid.rows.map((r, row) => r !== 'auto' ? 0 : Math.max(0, ...columns.filter(c => (c.text !== undefined || c.list !== undefined) && c.cell?.row === row && c.cell.rs === 1).map(textH)));
   const shares = grid.rows.map(r => r === 'auto' ? 0 : r), total = shares.reduce((a, b) => a + b, 0);
   const left = height - COLUMN_GAP * (grid.rows.length - 1) - autoH.reduce((a, b) => a + b, 0);
   const rowH = grid.rows.map((r, row) => r === 'auto' ? autoH[row] ?? 0 : total > 0 ? Math.max(0, left) * r / total : 0);
   const autoTotal = Math.round(autoH.reduce((a, b) => a + b, 0));
+  // every row 'auto' and too tall: when the tallest cell of the last row that can give up the height is a list, that row gives it up, so the
+  // list says which of its items does not fit (ADR 0127 D5) in place of the rows the author did not write
+  const tallest = (row: number) => columns.filter(c => (c.text !== undefined || c.list !== undefined) && c.cell?.row === row && c.cell.rs === 1).reduce<ColumnIn | undefined>((t, c) => t && textH(t) >= textH(c) ? t : c, undefined);
+  const giver = total === 0 && left < -0.5 ? grid.rows.findLastIndex((_, row) => tallest(row)?.list !== undefined && (autoH[row] ?? 0) + left >= 0) : -1;
+  if (giver >= 0) rowH[giver] = (rowH[giver] ?? 0) + left;
   const short = total > 0
     ? left < 48 ? `the text of the "auto" rows takes ${autoTotal}px, which leaves the other rows ${Math.max(0, Math.round(left))}px (under 48px): shorten that text, give those rows a share (a number), or split the slide` : null
-    : left < -0.5 ? `the text of the cells needs ${Math.ceil(-left)}px more height than the heading, lead, callouts and source leave: shorten it, or split the slide` : null;
+    : left < -0.5 && giver < 0 ? `the text of the cells needs ${Math.ceil(-left)}px more height than the heading, lead, callouts and source leave: shorten it, or split the slide` : null;
   const cells = columns.map(c => {
     const p = c.cell ?? {col: 0, row: 0, cs: 1, rs: 1}, x = MARGIN_X + span(colW, p.col, p.cs).at, y = top + span(rowH, p.row, p.rs).at;
     const width = span(colW, p.col, p.cs).size, h = span(rowH, p.row, p.rs).size, cap0 = captionBlock(c.caption, x, y, width, w);
@@ -398,14 +581,14 @@ function planCells(columns: readonly ColumnIn[], grid: GridIn, top: number, heig
       const fw = k.c.figure.w * kk, fh = k.c.figure.h * kk;
       return {x: k.x, width: k.width, caption: k.caption, figure: {x: k.x + (k.width - fw) / 2, y: k.contentTop, w: fw, h: fh, k: kk}, text: [], noRoom: false, box: {w: k.width, h: k.contentH}};
     }
-    const {blocks, bottom} = columnText(k.c.text ?? '', k.x, k.contentTop, k.width, w);
-    return {x: k.x, width: k.width, caption: k.caption, figure: null, text: blocks, noRoom: bottom > k.contentTop + k.contentH + 0.5, box: {w: k.width, h: Math.max(0, k.contentH)}};
+    const body = columnBody(k.c, k.x, k.contentTop, k.width, w);
+    return {x: k.x, width: k.width, caption: k.caption, figure: null, text: body.blocks, ...roomOf(body, k.contentTop + k.contentH + 0.5), box: {w: k.width, h: Math.max(0, k.contentH)}};
   });
   return {places, short};
 }
 
 /** Every text of the slide that is measured, at its size and weight: for a shell that measures in a batch first. */
-export function deckTexts(s: DeckTextIn & {columns?: readonly {caption?: string; text?: string}[]}): {text: string; size: number; bold: boolean}[] {
+export function deckTexts(s: DeckTextIn & {columns?: readonly {caption?: string; text?: string; list?: readonly ListItem[]; numbered?: boolean}[]}): {text: string; size: number; bold: boolean}[] {
   if (s.layout === 'cover') {
     const C = COVER, at = (t: string | undefined, st: {size: number; bold: boolean}) => t ? [{text: t, size: st.size, bold: st.bold}] : [];
     return [
@@ -418,7 +601,7 @@ export function deckTexts(s: DeckTextIn & {columns?: readonly {caption?: string;
   return [
     ...(s.columns ?? []).flatMap(c => [
       ...(c.caption ? [{text: c.caption, size: CAPTION.size, bold: CAPTION.bold}] : []),
-      ...(c.text ? [{text: c.text.replace(/\r\n|\r|\n/g, ' '), size: STYLE.lead.size, bold: false}, {text: '・', size: STYLE.lead.size, bold: false}] : []),
+      ...(c.list ? listTexts(c.list, c.numbered === true) : c.text ? [{text: c.text.replace(/\r\n|\r|\n/g, ' '), size: STYLE.lead.size, bold: false}, {text: '・', size: STYLE.lead.size, bold: false}] : []),
     ]),
     ...(s.title ? [{text: s.title, size: STYLE.title.size, bold: STYLE.title.bold}] : []),
     ...(s.answer ? [{text: s.answer, size: STYLE.answer.size, bold: STYLE.answer.bold}] : []),
@@ -429,6 +612,14 @@ export function deckTexts(s: DeckTextIn & {columns?: readonly {caption?: string;
     ...(s.trail?.crumb ?? []).map((_, k, crumb) => ({text: (k ? [CRUMB.elided, ...crumb.slice(k)] : crumb).join(CRUMB.separator), size: CRUMB.size, bold: CRUMB.bold})),
     ...(s.page ? [{text: s.page, size: PAGE_NUMBER.size, bold: PAGE_NUMBER.bold}] : []),
   ];
+}
+
+/** Every text a list's layout measures (ADR 0127 D4): the list laid out once across the slide, each width it asks for recorded. */
+function listTexts(list: readonly ListItem[], numbered: boolean): {text: string; size: number; bold: boolean}[] {
+  const asked: {text: string; size: number; bold: boolean}[] = [];
+  // each character too: a word wider than a narrow tile or column is broken character by character, at widths this full-width run never asks
+  columnList(list, numbered, 0, 0, SLIDE_W - 2 * MARGIN_X, (text, size, bold) => { asked.push({text, size, bold}, ...[...new Set(text)].map(c => ({text: c, size, bold}))); return [...text].length * size; });
+  return asked;
 }
 
 /** Why a slide could not be made, for a slide with or without a figure, or a cover (ADR 0066). */
@@ -608,12 +799,18 @@ export async function fillSearch<T>(box: {w: number; h: number}, cap: number, dr
 }
 
 /** The room each figure of a slide is fitted into (ADR 0060): the slide's figure's, and each figure column's (null for a text column). */
-export function figureRooms(s: DeckTextIn & {columns?: readonly {caption?: string; text?: string; width?: number; cell?: CellPlace}[]}, w: TextWidth): {figure: {w: number; h: number}; columns: ({w: number; h: number} | null)[]} {
+export function figureRooms(s: DeckTextIn & {columns?: readonly {caption?: string; text?: string; list?: readonly ListItem[]; numbered?: boolean; width?: number; cell?: CellPlace}[]}, w: TextWidth): {figure: {w: number; h: number}; columns: ({w: number; h: number} | null)[]} {
   // the texts count where they set a row's height ('auto' rows of areas); in columns they do not (each column's room is under its caption)
-  const cols = s.columns?.map(c => ({caption: c.caption, text: c.text === undefined ? undefined : s.grid ? c.text : '', width: c.width, figure: c.text === undefined ? {w: 1, h: 1} : undefined, ...(c.cell ? {cell: c.cell} : {})}));
+  const cols = s.columns?.map(c => ({caption: c.caption, text: c.text === undefined ? undefined : s.grid ? c.text : '', ...(s.grid && c.list ? {list: c.list, numbered: c.numbered} : {}), width: c.width, figure: c.text === undefined && !c.list ? {w: 1, h: 1} : undefined, ...(c.cell ? {cell: c.cell} : {})}));
   const l = planDeckLayout(s, cols ? undefined : {w: 1, h: 1}, w, cols);
-  return {figure: l.room, columns: l.columns.map((c, j) => s.columns?.[j]?.text === undefined ? c.box : null)};
+  return {figure: l.room, columns: l.columns.map((c, j) => s.columns?.[j]?.text === undefined && !s.columns?.[j]?.list ? c.box : null)};
 }
+
+/** Why a list does not fit its column (ADR 0127 D5): its beginning is a text's, which cellPaths rewords for a cell. */
+export const LIST_NO_ROOM = 'the text does not fit the column: shorten the items or split the list into two slides';
+/** How tall a list's blocks stand (ADR 0127 D4): from the top of the highest to the bottom of the lowest, a band's rectangle included. */
+const blocksHeight = (blocks: readonly Block[]): number => blocks.length === 0 ? 0
+  : Math.max(...blocks.map(b => b.kind === 'text' ? b.y + b.lines.length * b.pitch + 2 * b.inset.y : b.y + b.h)) - Math.min(...blocks.map(b => b.y));
 
 /** The shares tried for columns left to choice (ADR 0061). */
 export const COLUMN_SHARES: Readonly<Record<number, readonly (readonly number[])[]>> = {
@@ -644,24 +841,33 @@ export interface ChosenColumns<T> {
  * reaches it, the one whose smallest text is largest. A candidate whose text does not fit its column, or whose figure cannot be laid out,
  * is left out. `draw(j, width)` lays out column j's figure (memoised here: the same width is drawn once).
  */
-export async function chooseColumns<T>(s: DeckTextIn & {columns: readonly {caption?: string; text?: string}[]}, w: TextWidth, cap: number,
-  draw: (j: number, width: number | null) => Promise<DrawnFigure<T>>): Promise<ChosenColumns<T> | {ok: false; why: string}> {
+export async function chooseColumns<T>(s: DeckTextIn & {columns: readonly {caption?: string; text?: string; list?: readonly ListItem[]; numbered?: boolean}[]}, w: TextWidth, cap: number,
+  draw: (j: number, width: number | null) => Promise<DrawnFigure<T>>): Promise<ChosenColumns<T> | {ok: false; why: string; /** ADR 0127 D5: a list column that fits no shares, and its first item that does not fit at its largest share. */ column?: number; item?: number}> {
   const n = s.columns.length, candidates = COLUMN_SHARES[n] ?? [Array.from({length: n}, () => 1)];
   const memo = new Map<string, Promise<DrawnFigure<T>>>();
   const drawn = (j: number, width: number | null) => { const key = `${j}:${width}`; let p = memo.get(key); if (!p) { p = draw(j, width); memo.set(key, p); } return p; };
-  let best: ChosenColumns<T> | null = null, lastWhy = '';
+  let best: ChosenColumns<T> | null = null, lastWhy = '', laidOut = 0;
+  /** Per list column: in how many candidates it did not fit, and its item that did not fit at its largest share. */
+  const missed = new Map<number, {n: number; share: number; item?: number}>();
   for (const shares of candidates) {
-    const cols = s.columns.map((c, j) => ({caption: c.caption, text: c.text, width: shares[j] ?? 1, figure: c.text === undefined ? {w: 1, h: 1} : undefined}));
+    const cols = s.columns.map((c, j) => ({caption: c.caption, text: c.text, ...(c.list ? {list: c.list, numbered: c.numbered} : {}), width: shares[j] ?? 1, figure: c.text === undefined && !c.list ? {w: 1, h: 1} : undefined}));
     const layout = planDeckLayout(s, undefined, w, cols);
-    if (layout.noRoom || layout.columns.some((c, j) => s.columns[j]?.text !== undefined && c.noRoom)) continue;
+    if (!layout.noRoom) laidOut++;
+    if (!layout.noRoom) layout.columns.forEach((c, j) => {
+      if (!s.columns[j]?.list || !c.noRoom) return;
+      const m = missed.get(j), share = shares[j] ?? 1;
+      missed.set(j, {n: (m?.n ?? 0) + 1, ...(m && m.share >= share ? {share: m.share, item: m.item} : {share, item: c.noRoomItem})});
+    });
+    if (layout.noRoom || layout.columns.some((c, j) => (s.columns[j]?.text !== undefined || s.columns[j]?.list) && c.noRoom)) continue;
     const figures: (FillResult<T> | null)[] = [];
     let used = 0, minPt: number | null = null, failed = false;
     for (const [j, c] of s.columns.entries()) {
       const place = layout.columns[j];
       if (!place) { failed = true; break; }
+      if (c.list) { figures.push(null); used += place.width * blocksHeight(place.text); continue; }
       if (c.text !== undefined) {
         figures.push(null);
-        const last = place.text[place.text.length - 1];
+        const last = place.text[place.text.length - 1] as TextBlock | undefined;
         used += place.width * (last ? last.y + last.lines.length * last.pitch - (place.text[0]?.y ?? 0) : 0);
         continue;
       }
@@ -687,6 +893,10 @@ export async function chooseColumns<T>(s: DeckTextIn & {columns: readonly {capti
       if (ok(cand) ? cand.empty < best.empty - 1 : (cand.minPt ?? 0) > (best.minPt ?? 0)) best = cand;
     }
   }
-  if (!best) return {ok: false, why: lastWhy || 'no shares of the columns fit their text and figures'};
+  if (!best) {
+    const list = [...missed].find(([, m]) => m.n === laidOut);
+    if (list) return {ok: false, why: LIST_NO_ROOM, column: list[0], ...(list[1].item === undefined ? {} : {item: list[1].item})};
+    return {ok: false, why: lastWhy || 'no shares of the columns fit their text and figures'};
+  }
   return {...best, tried: candidates.length, small: !(best.minPt === null || best.minPt >= CHOOSE_MIN_PT - 1e-9)};
 }

@@ -2,14 +2,14 @@
 // with the same measuring, everything placed by lib/deck-layout.ts and outlined with the project's font files (lib/font-metrics.ts).
 import {deckFindings, figureAccept} from '../deck-rules.ts';
 import {createHash} from 'node:crypto';
-import {chooseColumns, columnWidths, SLIDE_H, SLIDE_W, deckTexts, figurePartTypes, figureRooms, maxScale, planDeckLayout, roomMessage, smallTextWarning, type FigureFit, type TextWidth} from '../deck-layout.ts';
-import {autoColumns, cellPaths, columnFigurePath, figurePath, figureProblemErrors, fitOf, sharedColumns, withAreaColumns} from '../deck-spec-core.ts';
+import {chooseColumns, columnWidths, LIST_NO_ROOM, SLIDE_H, SLIDE_W, deckTexts, figurePartTypes, figureRooms, maxScale, planDeckLayout, roomMessage, smallTextWarning, type FigureFit, type TextWidth} from '../deck-layout.ts';
+import {autoColumns, cellPaths, listOf, columnFigurePath, figurePath, figureProblemErrors, fitOf, sharedColumns, withAreaColumns} from '../deck-spec-core.ts';
 import {figureKey, hasSource, type LoadedDeck} from '../deck-file.ts';
 import {drawColumnFigure, fillWidthWarning, growColumnFigure, renderDeckFigure, seedVideos} from '../deck-render-figure.ts';
 import {figureMinPt} from '../pptx/deck-figure.ts';
 import {measureAll, splitAtoms, textWidth} from '../measure.ts';
 import {outlineFontFromFiles, textBox} from '../font-metrics.ts';
-import {minTextPt, minTextRun, placeShapes} from '../pptx/deck.ts';
+import {listPath, minTextPt, minTextRun, placeShapes} from '../pptx/deck.ts';
 import {fontsOf, planSlide} from '../pptx/slide.ts';
 import type {Diagram, MeasureRequest} from '../types/core.ts';
 import type {LaidOutDiagram} from '../types/index.ts';
@@ -98,7 +98,7 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
       if (!d.ok && w === null && d.errors) failures[j] = d.errors;
       return d;
     });
-    if (!chosen.ok) { errors.push(...failures.flat(), ...(failures.length ? [] : [`slides[${i}].columns: ${chosen.why}`])); return null; }
+    if (!chosen.ok) { errors.push(...failures.flat(), ...(failures.length ? [] : [`${chosen.column === undefined ? `slides[${i}].columns` : listPath(`slides[${i}].columns[${chosen.column}]`, chosen.item)}: ${chosen.why}`])); return null; }
     shares[i] = chosen.shares;
     const bad = chosen.figures.flatMap((f, j) => f ? figureProblemErrors(columnFigurePath(i, j, null), f.value.verdict.problems) : []);
     if (bad.length) { errors.push(...bad); return null; }
@@ -139,11 +139,11 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
     if (f === null || cols.some(c => c === null)) return null;
     const said: {at: string; text: string}[] = [...(f?.warnings ?? []).map(text => ({at: '.figure', text})),
       ...cols.flatMap((c, j) => (c?.warnings ?? []).map(text => ({at: `.columns[${j}].figure`, text})))];
-    const layout = planDeckLayout(s, f, width, s.columns?.map((c, j) => ({caption: c.caption, text: c.text, width: c.width, figure: cols[j] ?? undefined, ...(c.cell ? {cell: c.cell} : {})})), s.columnScale, fitOf(deck, s));
+    const layout = planDeckLayout(s, f, width, s.columns?.map((c, j) => ({caption: c.caption, text: c.text, ...listOf(c), width: c.width, figure: cols[j] ?? undefined, ...(c.cell ? {cell: c.cell} : {})})), s.columnScale, fitOf(deck, s));
     if (layout.sourceError) { errors.push(`${here}.source: ${layout.sourceError}`); return null; }
     if (layout.gridError) { errors.push(`${here}.rows: ${layout.gridError}`); return null; }
     if (layout.noRoom) { errors.push(`${here}: ${roomMessage(f !== undefined || cols.some(Boolean), s.layout === 'cover')}`); return null; }
-    const crowded = layout.columns.flatMap((c, j) => c.noRoom ? [s.columns?.[j]?.text !== undefined
+    const crowded = layout.columns.flatMap((c, j) => c.noRoom ? [s.columns?.[j]?.list ? `${listPath(`${here}.columns[${j}]`, c.noRoomItem)}: ${LIST_NO_ROOM}` : s.columns?.[j]?.text !== undefined
       ? `${here}.columns[${j}].text: the text does not fit the column: shorten it, or give the column a larger width`
       : `${here}.columns[${j}]: the heading, lead, callouts and source leave the column's figure no room: shorten them, or split the slide`] : []);
     if (crowded.length) { errors.push(...crowded); return null; }
