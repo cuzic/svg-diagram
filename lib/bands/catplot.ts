@@ -15,7 +15,15 @@ const definition = {
   textSizes: band => [band.size],
   ids: chartIds,
   measure: (data, env) => measureChart(data, env, catTexts(data.spec as CatSpec)),
-  layout: (data, env) => layoutSelectiveChart(data, env, geom => layoutCat(data.spec as CatSpec, geom)),
+  layout(data, env) {
+    const spec = data.spec as CatSpec;
+    if (env.budget) {
+      // Every width probe lays out the observations and their summary again.
+      const observations = spec.groups.reduce((n, group) => n + group.series.reduce((m, series) => m + (series?.n ?? 0), 0), 0);
+      env.budget.add(625 * observations);
+    }
+    return layoutSelectiveChart(data, env, geom => layoutCat(spec, geom));
+  },
   emit: emitSpotlightChart,
   verify: verifyChart,
 } satisfies BandDef<ChartBand, LaidOutChart>;

@@ -1,3 +1,4 @@
+import type {LayoutWorkBudget} from './layout-work-budget.ts';
 import type {LaidOutConnect} from './types/containers.ts';
 import type {connectorSvgDefs} from './emit-connect.ts';
 import type {checkConnectionGeometry} from './verify-connect-geometry.ts';
@@ -33,6 +34,8 @@ export const DEF: unique symbol = Symbol.for(`${DEF_PREFIX}${DEF_API}`);
 export const EXTERNAL: unique symbol = Symbol.for('svg-diagram.external');
 
 export interface PublicEnv extends Pick<Rect, 'x' | 'y' | 'w'> {
+  /** @internal */
+  budget?: LayoutWorkBudget | undefined;
   widthOf: WidthOf;
   roles: Roles;
   theme: Theme;

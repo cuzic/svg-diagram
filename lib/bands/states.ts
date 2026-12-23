@@ -25,9 +25,9 @@ export const statesDefinition: BandDef<StatesBand, LaidOutStates> = {
   measure(data, {atoms, roles}) {
     for (const [text, size, weight, font] of statesTexts(data, roles)) atoms(text, size, weight, font);
   },
-  layout(data, {x, y, w, widthOf, roles, wrap, keepWords = false, space, canvas, geometryScale, padX, padY}) {
+  layout(data, {x, y, w, widthOf, roles, wrap, keepWords = false, space, budget, canvas, geometryScale, padX, padY}) {
     const scope = scopeOf(data);
-    const placed = layoutStatesBand(data, x, snapGrid(y), w, widthOf, roles, {wrap, keepWords, space, geometryScale, ...(padX === undefined || padY === undefined ? {} : {margins: {x: 2 * padX, y: 2 * padY}})}, canvas?.height);
+    const placed = layoutStatesBand(data, x, snapGrid(y), w, widthOf, roles, {wrap, keepWords, space, budget, geometryScale, ...(padX === undefined || padY === undefined ? {} : {margins: {x: 2 * padX, y: 2 * padY}})}, canvas?.height);
     const laid = scope ? {...placed, scope} : placed;
     return {laid, h: laid.h, anchors: laid.anchors};
   },

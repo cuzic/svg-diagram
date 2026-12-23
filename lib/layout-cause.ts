@@ -13,7 +13,7 @@ export function placeCause(band: CauseBand, ctx: LayoutCtx, x: number, width: nu
   const useScale = scale > 1 && band.base === undefined && band.layerFrom === undefined;
   const dropped = useScale && ctx.lines.seen++ < ctx.lines.drop;
   const env = {
-    ...ctx, routeMemo: ctx.routing.memo ??= routeMemos.create(), ...(useScale && !dropped ? {lineScale: scale} : {}),
+    ...ctx, routeMemo: ctx.routing.memo ??= routeMemos.create(), work: ctx.routing.work, ...(useScale && !dropped ? {lineScale: scale} : {}),
     ...(ctx.lines.exchange ? {tallerSeen: () => { ctx.lines.taller = true; }} : {exchange: false}),
   };
   const placed = layoutCauseBand(band, x, snapGrid(ctx.y), width, ctx.widthOf, ctx.roles, env, canvas?.height ?? maxDisplayHeight, canvas !== undefined);
