@@ -78,7 +78,7 @@ export function image(src: string | URL, opts: ImageOpts = {}): ImageBand {
     if (z.at !== undefined) pointOk(z.at, `zoom ${i + 1} at`);
     tone(z.tone, `zoom ${i + 1}`);
   });
-  (opts.redact ?? []).forEach((r, i) => { rectOk(r.rect, `redact ${i + 1} rect`); oneOf(r.style, ['fill', 'blur'], `redact ${i + 1} style`); tone(r.tone, `redact ${i + 1}`); });
+  (opts.redact ?? []).forEach((r, i) => { rectOk(r.rect, `redact ${i + 1} rect`); oneOf(r.style, ['fill', 'blur', 'pixelate'], `redact ${i + 1} style`); tone(r.tone, `redact ${i + 1}`); });
   (opts.clicks ?? []).forEach((c, i) => { pointOk(c.at, `click ${i + 1} at`); tone(c.tone, `click ${i + 1}`); });
   (opts.avoid ?? []).forEach((a, i) => rectOk(a, `avoid ${i + 1}`));
   const ids = [...(opts.marks ?? []).map(m => m.id), ...(opts.zooms ?? []).map(z => z.id)].filter((id): id is string => !!id);
