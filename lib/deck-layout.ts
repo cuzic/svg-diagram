@@ -109,8 +109,11 @@ function wrappedTitle(text: string, size: number, width: number, w: TextWidth, b
 }
 
 /** A callout's label as drawn: a colon after it (as the string form 「ラベル：本文」 and the "here" labels keep), so it does not run into the text. */
-export const calloutLabel = (label: string | undefined): string =>
-  !label ? '' : /[:：]\s*$/u.test(label) ? label : /[\x21-\x7e]$/.test(label) ? `${label}: ` : `${label}：`;
+export function calloutLabel(label: string | undefined): string {
+  const l = (label ?? '').trimEnd();
+  // a label all in ASCII takes ": ", any other 「：」, as the "here" labels; a colon already there is kept, with the space after ":"
+  return !l ? '' : l.endsWith('：') ? l : l.endsWith(':') ? `${l} ` : /^[\x20-\x7e]+$/.test(l) ? `${l}: ` : `${l}：`;
+}
 
 /** A callout's text split into lines, each line's runs: the label's characters plain, the rest bold. */
 function calloutLines(c: DeckCalloutIn, width: number, w: TextWidth): Run[][] {

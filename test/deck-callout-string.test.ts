@@ -103,7 +103,7 @@ test('loadDeck and the .pptx draw a string callout as its label and text', async
 });
 
 test('#696: a callout label without a colon gets one, so it does not run into the text (SVG runs, .pptx, the slide text); one with a colon is kept', async () => {
-  assert.deepEqual(['最初から入っているもの', '見本の印：', 'Note', 'Note: ', 'Note:', '', undefined].map(calloutLabel), ['最初から入っているもの：', '見本の印：', 'Note: ', 'Note: ', 'Note:', '', '']);
+  assert.deepEqual(['最初から入っているもの', '見本の印：', 'Note', 'Note: ', 'Note:', 'Note ', 'ラベル　', 'フェーズ2', '見出し語: ', '', '  ', undefined].map(calloutLabel), ['最初から入っているもの：', '見本の印：', 'Note: ', 'Note: ', 'Note: ', 'Note: ', 'ラベル：', 'フェーズ2：', '見出し語: ', '', '', '']);
   const c = {label: '最初から入っているもの', text: 'acme の古い版。上書きしてよい'};
   const block = planDeckLayout({title: '題', callouts: [c]}, undefined, () => 10).bottom.flat().find(b => b.kind === 'text' && b.name.startsWith('callout')) as TextBlock;
   assert.deepEqual(block.lines.flat().map(r => [r.text, r.bold]), [['最初から入っているもの：', false], ['acme の古い版。上書きしてよい', true]]);
