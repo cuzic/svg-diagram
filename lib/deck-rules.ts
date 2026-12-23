@@ -3,7 +3,7 @@
 // deck (C6): the deck's rules accepted here, the figures' rules handed to each figure's spec.
 import {FIGURE_ACCEPT_MAX} from './spec-kit.ts';
 import type {DeckSpec} from './deck-spec-core.ts';
-import {termVariants} from './term-rules.ts';
+import {termVariants, termWords} from './term-rules.ts';
 import {bare as unbulleted, isEmphasis, kindOf, type ListItem} from './deck-lists.ts';
 
 /** The rules of a deck, apart from the figures' RULE_DOCS (C3): what each says, as `check --explain` shows a figure's. */
@@ -290,7 +290,7 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckS
   });
   // D30: a spelling that differs across slides (one slide's own variants are its figure's term-variant)
   // the words of each slide whole (「ユーザー」 does not hold 「ユーザ」), as termVariants reads them
-  const words = slideTexts.map(ts => new Set(ts.flatMap(t => t.match(/[ァ-ヴー]{3,}|(?<![A-Za-z0-9_-])[A-Za-z]{3,}(?![A-Za-z0-9_-])/gu) ?? [])));
+  const words = slideTexts.map(ts => new Set(ts.flatMap(termWords)));
   for (const v of termVariants(slideTexts.flat())) {
     const on = (w: string) => words.flatMap((ws, i) => ws.has(w) ? [i + 1] : []);
     // within one slide only: a figure's term-variant, or the writer's own choice on that slide

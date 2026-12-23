@@ -1,7 +1,7 @@
 // A deck slide as one 1280 × 720 SVG with every text outlined (ADR 0056 D2): the blocks of lib/deck-layout.ts (the same places as the
 // .pptx), the figure's own SVG nested where the layout puts it. Pure: the font comes in as a port (lib/svg-outline.ts), so the same code
 // runs wherever a font can be handed in.
-import {SLIDE_H, SLIDE_W, type Block, type DeckLayout, type TextBlock} from '../deck-layout.ts';
+import {SLIDE_H, SLIDE_W, calloutLabel, type Block, type DeckLayout, type TextBlock} from '../deck-layout.ts';
 import {stripAutoBlock} from '../appearance-auto.ts';
 import {prefixTagIds} from '../svg-ids.ts';
 import {outlineText, type OutlineFont} from '../svg-outline.ts';
@@ -89,5 +89,5 @@ export function slideText(s: {title?: string; answer?: string; lead?: string; ca
   const cols = (s.columns ?? []).flatMap((c, j) => [c.caption, columnTitles[j], c.text]);
   // a cover's fields in the order they are seen (ADR 0066 D10)
   if (s.layout === 'cover') return [s.event, s.title, s.lead, s.date, s.presenter, s.source].filter((t): t is string => !!t).join('\n');
-  return [s.title, s.answer, s.lead, figureTitle, ...cols, ...(s.callouts ?? []).map(c => (c.label ?? '') + c.text), s.source].filter((t): t is string => !!t).join('\n');
+  return [s.title, s.answer, s.lead, figureTitle, ...cols, ...(s.callouts ?? []).map(c => calloutLabel(c.label) + c.text), s.source].filter((t): t is string => !!t).join('\n');
 }
