@@ -137,7 +137,7 @@ body.viewer{overflow:hidden}
 button,.nav a{font:inherit;background:#333;color:#fff;border:0;border-radius:6px;padding:4px 10px;cursor:pointer;text-decoration:none}
 button:focus-visible,.nav a:focus-visible{outline:2px solid #60a5fa;outline-offset:2px}
 .stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;touch-action:none;overflow:hidden}
-.zbox{position:relative;overflow:hidden;touch-action:none}
+.zbox{position:relative;overflow:hidden;overflow:clip;touch-action:none}
 .stage .zbox{width:100vw;max-height:100vh;aspect-ratio:16/9}
 @media (min-aspect-ratio:16/9){.stage .zbox{width:auto;height:100vh}}
 .zbox img{display:block;width:100%;height:100%;background:#fff;transition:opacity .18s;transform-origin:0 0;user-select:none;-webkit-user-drag:none}
@@ -148,7 +148,7 @@ button:focus-visible,.nav a:focus-visible{outline:2px solid #60a5fa;outline-offs
 .copies .copy::before{left:5px;top:5px}.copies .copy::after{left:9px;top:9px}
 .zbox:hover .copies .copy,.copies .copy:focus-visible{background:#fff;border-color:#1d5fa8}.zbox:hover .copies .copy::after,.copies .copy:focus-visible::after{border-color:#1d5fa8}
 @media (pointer:coarse){.copies .copy{width:44px;height:44px;margin:-22px 0 0 -22px;background:#fff;border-color:#1d5fa8}.copies .copy::before{left:13px;top:13px}.copies .copy::after{left:18px;top:18px}}
-.copies .said{position:absolute;transform:translateY(-50%);background:#22201b;color:#fff;font-size:13px;padding:3px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
+.copies .said{position:absolute;transform:translateY(-50%);background:#22201b;color:#fff;font-size:13px;padding:3px 8px;border-radius:6px;white-space:normal;max-width:calc(100% - 8px);pointer-events:none}
 .copies .copyta{position:absolute;transform:translateY(-50%);width:min(90%,480px);height:4.5em;pointer-events:auto;font:13px ui-monospace,monospace}
 body.zoomed .zbox{cursor:grab}body.zoomed .stage .zbox{overflow:visible}body.zoomed.panning .zbox{cursor:grabbing}
 .zctl{display:inline-flex;gap:4px;margin-left:12px}.zctl button{font-size:15px;padding:6px 10px}
@@ -295,7 +295,7 @@ function showCopies(s) {
     b.setAttribute('aria-label', c.n ? 'コマンド ' + String.fromCodePoint(0x2460 + c.n - 1) + ' をコピー' : 'コマンドをコピー');
     d.id = 'copyd' + k; d.className = 'sr'; d.textContent = c.text; b.setAttribute('aria-describedby', d.id);
     // pressed with the mouse or a finger (detail > 0), the button lets the focus go: Space and Enter turn the slides again
-    b.onclick = function (e) { copyText(k, b); if (e.detail > 0) b.blur(); };
+    b.onclick = function (e) { copyText(k, b, e.detail === 0); if (e.detail > 0) b.blur(); };
     layer.appendChild(b); layer.appendChild(d);
   });
   placeCopies();
@@ -303,16 +303,19 @@ function showCopies(s) {
 /** The buttons at the centres of their rooms: placed again at each zoom, their size kept. */
 function placeCopies() {
   var layer = $('copies'); if (!layer) return;
+  if (closeBox) closeBox(false); // the box would stay where the button was
   var f = frame(), w = f.width, h = f.height, z = zoom.z, tx = z === 1 ? 0 : w / 2 - z * zoom.x * w, ty = z === 1 ? 0 : h / 2 - z * zoom.y * h;
   [].forEach.call(layer.querySelectorAll('.copy'), function (b, k) {
     var c = copyList[k]; if (!c) return;
     b.style.left = (tx + z * (c.x + c.w / 2) * w) + 'px'; b.style.top = (ty + z * (c.y + c.h / 2) * h) + 'px';
   });
 }
-/** The element beside the button, inside the slide: to its right, or to its left where the right has no room. */
+/** The element beside the button, inside the slide: to its right, or to its left where the right has no room; its middle at the button's, kept off the top and bottom edges. */
 function beside(el, b) {
-  var w = $('copies').clientWidth, bx = parseFloat(b.style.left) || 0, half = b.offsetWidth / 2 + 4, ew = el.offsetWidth;
-  el.style.left = Math.max(0, bx + half + ew <= w ? bx + half : bx - half - ew) + 'px'; el.style.top = b.style.top;
+  var layer = $('copies'), w = layer.clientWidth, h = layer.clientHeight, bx = parseFloat(b.style.left) || 0, by = parseFloat(b.style.top) || 0;
+  var half = b.offsetWidth / 2 + 4, ew = el.offsetWidth, eh = el.offsetHeight;
+  el.style.left = Math.max(0, bx + half + ew <= w ? bx + half : bx - half - ew) + 'px';
+  el.style.top = Math.max(eh / 2, Math.min(h - eh / 2, by)) + 'px';
 }
 /** Said in #copylive (emptied first, so a screen reader reads the same words again). */
 function say(text) { var l = $('copylive'); l.textContent = ''; setTimeout(function () { l.textContent = text; }, 30); }
@@ -326,24 +329,22 @@ function copied(k, b) {
   $('copies').appendChild(said); beside(said, b);
   setTimeout(function () { if (said.parentNode) said.parentNode.removeChild(said); }, 4000);
 }
-function copyText(k, b) {
+function copyText(k, b, fromKey) {
   var c = copyList[k]; if (!c) return;
   var fallback = function () {
     // no clipboard (http:// from another computer) or refused: the command selected in a box, copied by execCommand or by the viewer's own Ctrl+C
     if (closeBox) closeBox(false);
-    var ta = document.createElement('textarea'), zbox = $('copies').parentNode;
+    var ta = document.createElement('textarea');
     ta.className = 'copyta'; ta.readOnly = true; ta.value = c.text; ta.setAttribute('aria-label', 'コマンド (Ctrl+C で写す。Esc で閉じる)');
     var outside = function (e) { if (e.target !== ta) closeBox(false); };
     closeBox = function (back) {
       if (ta.parentNode) ta.parentNode.removeChild(ta);
       document.removeEventListener('mousedown', outside, true); closeBox = null;
-      // the frame hides what overflows it, but a focus can still scroll it: the slide goes back where it was
-      zbox.scrollLeft = 0; zbox.scrollTop = 0;
-      if (back) b.focus({preventScroll: true});
+      // back to the button only when it was pressed from the keyboard: after a click, Space turns the slide (m1)
+      if (back && fromKey) b.focus({preventScroll: true});
     };
     ta.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeBox(true); } });
     $('copies').appendChild(ta); beside(ta, b); ta.focus({preventScroll: true}); ta.select();
-    zbox.scrollLeft = 0; zbox.scrollTop = 0;
     document.addEventListener('mousedown', outside, true);
     var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
     if (ok) copied(k, b); else say('コピーできませんでした。選んである文字を Ctrl+C で写す');
@@ -748,13 +749,14 @@ if (!presenter) window.addEventListener('hashchange', function () {
   if (n >= 1 && n <= total() && n - 1 !== pos) goto(n - 1);
 });
 /** ADR 0137 D6: the copy buttons of a slide in slides.json, the ones of the wrong shape dropped (an old or hand-edited file): 30 at most. */
-// as terminal() refuses them (lib/terminal-wrap.ts): controls, format characters, line and paragraph separators, a space other than U+0020
+// the invisible characters and spaces terminal() refuses (lib/terminal-wrap.ts): controls, format characters, line and paragraph separators, a space
+// other than U+0020 (curly quotes and emoji, which it refuses too, are visible and pass here)
 var BAD_TEXT = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|[^\P{Zs} ]/u;
 var unit = function (v) { return typeof v === 'number' && isFinite(v) && v >= 0 && v <= 1; };
 function copiesOf(list) {
   return (Array.isArray(list) ? list : []).filter(function (c) {
     return c && typeof c.text === 'string' && c.text.length > 0 && c.text.length <= 300 && !BAD_TEXT.test(c.text)
-      && Array.isArray(c.slots) && c.slots.every(function (t) { return typeof t === 'string' && t.length <= 60; })
+      && Array.isArray(c.slots) && c.slots.every(function (t) { return typeof t === 'string' && t.length <= 60 && !BAD_TEXT.test(t); })
       && (c.n === undefined || (Number.isInteger(c.n) && c.n >= 1 && c.n <= 20)) && unit(c.x) && unit(c.y) && unit(c.w) && unit(c.h) && c.x + c.w <= 1 && c.y + c.h <= 1;
   }).slice(0, 30).map(function (c) { return {text: c.text, slots: c.slots.slice(0, 10), n: c.n, x: c.x, y: c.y, w: c.w, h: c.h}; });
 }

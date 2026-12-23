@@ -53,3 +53,27 @@ Verdict: **no Blocker; 2 Major, 4 Minor, 7 nits.**
   case a hands-on deck meets.
 
 converged: no (two Majors, fixed)
+
+# Round 2
+
+Head 717c4a62. A fresh reviewer (Opus) ran 132 tests and three Chromium probes: 90 placements (1280×800, 390×844, 844×390; x 0.005–0.975,
+y 0.02 / 0.5 / 0.95; http and https), zoomed, and the presenter page over a replaced WebSocket.
+
+Confirmed: M1 (the box never scrolls the frame or the page in all 90), M2 (`BAD_TEXT` parses in Chromium and refuses the same 253 characters as
+`badCharacter` for invisible characters and spaces, 0 differences), m1 (after a click Space / arrows / PageDown turn, + zooms; a Tab-focused button
+copies on Enter and Space; the presenter page sends `go` after a click and not on Enter), `closeBox` (at most one document listener through 40 clicks,
+slide changes and rebuilds), no regression of videos, touch, swipe, zoom keys.
+
+Verdict: **Blocker 0, Major 0, Minor 4, nits 4.** All fixed:
+
+- 1. A click or a Tab focus on a button over the frame's edge still scrolled the frame (by up to half a button) — `.zbox{overflow:hidden;overflow:clip}`
+  (a clipping box does not scroll; `hidden` stays for old browsers); the `scrollLeft/Top = 0` lines removed.
+- 2. The box was cut at the top and bottom edges — `beside` keeps it inside the slide vertically too.
+- 3. A long notice ran out of the slide — `.said` wraps, at most the slide's width.
+- 4. On http, click then Esc gave the focus back to the button, so Space opened the box again — the focus goes back only when the button was
+  pressed from the keyboard.
+- Nits: the `BAD_TEXT` comment says what it shares with `terminal()` (curly quotes and emoji pass, they are visible); the slots are checked with
+  `BAD_TEXT` too; an open box closes when the buttons are placed again (zoom, pan, resize). Not changed: on a 390-wide screen the box can cover
+  the button (Esc closes it).
+
+converged: yes (minors only, fixed; not re-reviewed)
