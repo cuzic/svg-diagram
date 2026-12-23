@@ -1,7 +1,7 @@
 // node --test test/   — term spelling variants, glossary terms and table sums.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {locatedTexts, termVariants, termFindings, textsOf} from '../lib/term-rules.ts';
+import {locatedTexts, termVariants, termFindings, termWords, textsOf} from '../lib/term-rules.ts';
 import {parseNum, tableNumberFindings} from '../lib/table-number-rules.ts';
 import {box, table} from '../lib/dsl.ts';
 import {SourceRef, withSource} from '../lib/source-ref.ts';
@@ -18,6 +18,23 @@ test('termVariants: a trailing long vowel mark or a letter-case class differs; T
   assert.deepEqual(termVariants(['API gateway', 'Api key']), [['API', 'Api']]);
   assert.deepEqual(termVariants(['Server', 'the server']), []);
   assert.deepEqual(termVariants(['サーバー', 'サーバー']), []);
+});
+
+test('termVariants (#693): a word inside a domain, URL, package ID, path or command line is not a term; prose variants still are', () => {
+  for (const code of ['winget install AcmeCorp.acmecloud', 'https://acmecloud.example.com/docs', 'acmecloud@example.com', '~/acmecloud/bin', 'C:\\acmecloud\\bin', 'acmecloud login --host x', 'pkg:acmecloud']) {
+    assert.deepEqual(termVariants(['AcmeCloud の CLI を入れる', code]), [], code);
+  }
+  assert.deepEqual(termVariants(['Github で開く', 'GitHub に置く']), [['GitHub', 'Github']]);
+  assert.deepEqual(termWords('サーバーの acmecloud.example.com と Acme を見る'), ['サーバー', 'Acme']);
+  // a sentence's full stop or a label's colon does not hide the word
+  assert.deepEqual(termVariants(['AcmeCloud.', 'ACMECLOUD: 入れる']), [['ACMECLOUD', 'AcmeCloud']]);
+});
+
+test('termFindings (#693): a monospaced table column or cell is code, not read for terms', () => {
+  const t = (cols: {label: string; mono?: boolean}[], rows: (string | {text: string; mono?: boolean})[][]) => termFindings([box({title: 'AcmeCloud を入れる'}), table(cols, rows)], undefined).filter(x => x.rule === 'term-variant').length;
+  assert.equal(t([{label: 'コマンド', mono: true}], [['acmecloud sync']]), 0);
+  assert.equal(t([{label: 'コマンド'}], [[{text: 'acmecloud sync', mono: true}]]), 0);
+  assert.equal(t([{label: '説明'}], [['acmecloud を同期する']]), 1, 'a prose cell still counts');
 });
 
 test('textsOf reads labels and table cells, not ids', () => {

@@ -206,7 +206,12 @@ test('D30: a spelling that differs across slides, words compared whole; within o
   assert.deepEqual(said([{title: 'ユーザーとユーザ'}, {title: '声'}]), [], 'only one slide holds them');
   assert.equal(said([{title: 'ユーザーとユーザ'}, {title: 'ユーザの声'}]).length, 1, 'a slide holding both does not hide the deck\'s');
   assert.equal(said([{title: '表', columns: [{text: 'ユーザーの声'}, {text: 'x'}]}, {title: 'z', answer: 'ユーザの声'}]).length, 1, 'a column\'s text and an answer count');
-  assert.equal(said([{title: 'x', figure: {version: 1, title: 'f', parts: [{type: 'pyramid', layers: ['サーバー', 'b']}]}}, {title: 'サーバの数'}]).length, 1, 'a figure\'s text counts');});
+  assert.equal(said([{title: 'x', figure: {version: 1, title: 'f', parts: [{type: 'pyramid', layers: ['サーバー', 'b']}]}}, {title: 'サーバの数'}]).length, 1, 'a figure\'s text counts');
+  // #693: a command, a package ID and a domain in a table are spelt as the tool wants
+  const table = {version: 1, title: 'AcmeCloud の入れ方', parts: [{type: 'table', columns: [{label: 'すること'}, {label: 'コマンド'}],
+    rows: [['AcmeCloud の CLI を入れる', 'winget install AcmeCorp.acmecloud'], ['ログインする', 'acmecloud login --host acmecloud.example.com']]}]};
+  assert.deepEqual(said([{title: '入れ方を確かめる', figure: table}, {title: 'AcmeCloud の印が出る'}]), []);
+  assert.equal(said([{title: 'Github で開く'}, {title: 'GitHub に置く'}]).length, 1, 'a prose variant still counts');});
 
 test('review round 1 of the D2/D3/D7 PR: a "here" map is not the title\'s count; D7 reads ず, 〜合い, nested brackets and a word that starts with は / が', () => {
   const deck = {sections: ['3つの課題', '打ち手', 'まとめ', '付録'].map((title, k) => ({id: `s${k}`, title, short: title})), slides: [{layout: 'here', section: 's0'}, {title: 'x', section: 's1'}]};
