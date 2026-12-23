@@ -52,8 +52,9 @@ const KATAKANA = /[ァ-ヴー]{3,}/g;
 // words only: an id or a code with digits, - or _ (a12, aws-s3) is not a term, nor a piece of a domain, package ID or address
 // (acme.example.com, AcmeCorp.acme, a@b): next to @, or to . : with more of the token on the other side
 const LATIN = /(?<![A-Za-z0-9_@-]|[A-Za-z0-9_-][.:]+)[A-Za-z]{3,}(?![A-Za-z0-9_@-]|[.:]+[A-Za-z0-9_-])/g;
-// a URL, a path with \ (C:\acme) and a path that starts with / ~/ ./ (not a prose A/B, which stays words)
-const CODE = /[A-Za-z][A-Za-z0-9+.-]*:\/\/[\w.~:/\\@%?=&#+-]*|[\w.~:/@-]*\\[\w.~:/\\@-]*|(?<![A-Za-z0-9_.~-])(?:~|\.{1,2})?\/[\w.~/@-]+/g;
+// a URL, a path with \ (C:\acme), a domain or package path (github.com/acme, @acme/cli, src/acme/a.ts: a / and an inner . @ :),
+// and a path that starts with ~/ ./ or a / after a space or an opening bracket; a prose A/B (AWS/Azure, オンプレ/Azure) stays words
+const CODE = /[A-Za-z][A-Za-z0-9+.-]*:\/\/[\w.~:/\\@%?=&#+-]*|[\w.~:/@-]*\\[\w.~:/\\@-]*|(?<![\w.~:/@-])(?=[\w.~:@-]*\/)(?=[\w.~:/@-]*[.@:]\w)[\w.~:/@-]+|(?:(?<![A-Za-z0-9_.~-])(?:~|\.{1,2})|(?<=^|[\s(（「『"'[]))\/[\w.~/@-]+/g;
 const COMMAND = /(?:^|\s)--[A-Za-z]/; // a command line (a long option): its words are spelt as the tool wants
 const latinWords = (t: string): string[] => COMMAND.test(t) ? [] : t.replace(CODE, ' ').match(LATIN) ?? [];
 /** The words termVariants compares (katakana, then Latin), as they are spelt in `t`. */
