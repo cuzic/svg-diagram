@@ -4,7 +4,7 @@
 import {FIGURE_ACCEPT_MAX} from './spec-kit.ts';
 import type {DeckSpec} from './deck-spec-core.ts';
 import {termVariants} from './term-rules.ts';
-import {bare as unbulleted, type ListItem} from './deck-lists.ts';
+import {bare as unbulleted, isEmphasis, kindOf, type ListItem} from './deck-lists.ts';
 
 /** The rules of a deck, apart from the figures' RULE_DOCS (C3): what each says, as `check --explain` shows a figure's. */
 export const DECK_RULE_DOCS = {
@@ -22,6 +22,11 @@ export const DECK_RULE_DOCS = {
   'deck-list-emphasis-many': '1 枚のスライドに一覧の強調（emphasis）が 2 つ以上ある。いちばん言いたい 1 つにする',
   'deck-list-emphasis-long': '一覧の強調の行が 40 字を超える。1 文、40 字までにする',
   'deck-text-wall': '段の文字（text）が 7 行以上か、1 行が 60 字を超える。list で見出しと説明に分けるか、短くする',
+  'deck-list-stat-text': '一覧の数字（stat）に数字（0〜9）が無い。数字にするか、ふつうの行にする',
+  'deck-list-stat-many': '一覧に数字（stat）が 5 つ以上続く。いちばん効く 4 つまでにする',
+  'deck-list-flow-long': '一覧の流れ（flow）が 6 段以上ある。長い流れは steps か chevron の図にする',
+  'deck-list-when-many': '一覧に年や時刻（when）の項目が 7 つ以上続く。長い年表は timeline の図にする',
+  'deck-list-chips-many': '一覧のチップ（chips）が 11 個以上ある。10 個までに絞る',
 } as const;
 export type DeckRuleId = keyof typeof DECK_RULE_DOCS;
 
@@ -134,7 +139,7 @@ export function sentenceCount(text: string): number {
 }
 
 /** ADR 0127 D6: how long a list and its texts may be before the deck says so (characters without spaces), and a text column's lines. */
-export const LIST_LIMITS = {items: 6, head: 16, text: 50, sub: 30, emphasis: 40, wallLines: 6, wallLine: 60} as const;
+export const LIST_LIMITS = {items: 6, head: 16, text: 50, sub: 30, emphasis: 40, wallLines: 6, wallLine: 60, stats: 4, flow: 5, whens: 6, chips: 10} as const;
 /** The characters of a text, spaces left out (「在庫の 3 つの数字」 is 9). */
 const chars = (t: string): number => [...t.replace(/\s/gu, '')].length;
 const clip = (t: string): string => t.length > 30 ? `${t.slice(0, 30)}…` : t;
@@ -147,9 +152,42 @@ function listFindings(list: readonly ListItem[], at: string, out: DeckFinding[])
     texts.push({text: t, at: where});
     if (chars(t) > limit) out.push({rule: 'deck-list-long', severity: 'info', path: where, message: `「${clip(t)}」は ${chars(t)} 字。${what}は ${limit} 字までを目安に短くし、残りはノートへ`});
   };
+  /** How many items of `kind` run one after another from item k (counted at the first of a run only). */
+  const runAt = (k: number, kind: string) => {
+    if (k > 0 && kindOf(list[k - 1] as ListItem) === kind) return 0;
+    let n = 0;
+    while (k + n < list.length && kindOf(list[k + n] as ListItem) === kind) n++;
+    return n;
+  };
+  const many = (rule: 'deck-list-stat-many' | 'deck-list-when-many', n: number, here: string, message: string) => out.push({rule, severity: 'info', path: here, message: message.replace('N', String(n))});
   list.forEach((it, k) => {
     const here = `${at}.list[${k}]`;
     if (typeof it === 'string') { long(unbulleted(it), here, L.text, '行'); return; }
+    if ('stat' in it) {
+      // a number is a number when it has a digit (「+15%」「¥3億」「約 200」); 「多数」「十分」 are not
+      if (!/[0-9０-９]/u.test(it.stat)) out.push({rule: 'deck-list-stat-text', severity: 'warn', path: `${here}.stat`, message: `「${clip(it.stat)}」は数字でない。数字にするか、ふつうの行にする`});
+      const n = runAt(k, 'stat');
+      if (n > L.stats) many('deck-list-stat-many', n, here, `数字が N つ並ぶ。いちばん効く ${L.stats} つまでにする`);
+      for (const [f, t] of [['unit', it.unit], ['text', it.text]] as const) if (t) texts.push({text: t, at: `${here}.${f}`});
+      return;
+    }
+    if ('when' in it) {
+      const n = runAt(k, 'when');
+      if (n > L.whens) many('deck-list-when-many', n, here, '年表が N 行ある。timeline の図にする');
+      if (it.head) long(it.head, `${here}.head`, L.head, '見出し');
+      if (it.text) long(it.text, `${here}.text`, L.text, '説明');
+      return;
+    }
+    if ('flow' in it) {
+      if (it.flow.length > L.flow) out.push({rule: 'deck-list-flow-long', severity: 'info', path: `${here}.flow`, message: `流れが ${it.flow.length} 段ある。steps か chevron の図にする`});
+      if (it.head) long(it.head, `${here}.head`, L.head, '見出し');
+      return;
+    }
+    if ('chips' in it) {
+      if (it.chips.length > L.chips) out.push({rule: 'deck-list-chips-many', severity: 'info', path: `${here}.chips`, message: `チップが ${it.chips.length} 個ある。${L.chips} 個までに絞る`});
+      if (it.head) long(it.head, `${here}.head`, L.head, '見出し');
+      return;
+    }
     if (it.emphasis) {
       const all = [it.head, it.text].filter((t): t is string => !!t);
       for (const [f, t] of [['head', it.head], ['text', it.text]] as const) if (t) texts.push({text: t, at: `${here}.${f}`});
@@ -212,7 +250,7 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckS
     let emphases = 0;
     (holders as {text?: string; list?: ListItem[]}[]).forEach((h, k) => {
       if (h.list) {
-        emphases += h.list.filter(it => typeof it === 'object' && it.emphasis).length;
+        emphases += h.list.filter(isEmphasis).length;
         for (const t of listFindings(h.list, holderBase(k), out)) if (sentenceCount(t.text) >= 2) out.push({rule: 'text-two-sentences', severity: 'info', path: t.at, message: `「${clip(t.text)}」に 2 文以上ある。要点の 1 文にし、説明はノートか次の項目へ`});
       } else if (typeof h.text === 'string' && (s.columns || cells) && (writtenHolders?.columns ?? writtenHolders?.cells)?.[k]?.list === undefined) {
         const wall = textWall(h.text, `${holderBase(k)}.text`);
