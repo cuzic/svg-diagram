@@ -31,6 +31,8 @@ function describeCalendar(data: CalendarBand): string {
 
 const definition = {
   type: 'calendar',
+  // outside a spotlight it greys itself (lib/emit-calendar.ts): the common recolouring would paint each chip and its word the same grey
+  selfDimming: true,
   textSizes: laid => laid.texts.map(t => t.size),
   measure(data, {atoms, roles}) {
     for (const [text, size, weight, font] of calendarTexts(data, roles)) atoms(text, size, weight, font);

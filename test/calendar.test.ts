@@ -79,7 +79,11 @@ test('errors are thrown with their place; the spec gets the same {path, message}
     [{...base, off: [{on: '2031-04-09', from: '2031-04-09', to: '2031-04-10'} as never]}, /^calendar\(\): off\[0\]: 休みは on か、from と to の組で書く$/],
     [{...base, off: [{from: '2031-04-09'} as never]}, /off\[0\]: 休みは on か、from と to の組で書く/],
     [{...base, off: [{} as never]}, /off\[0\]: 休みは on か、from と to の組で書く/],
-    [{...base, off: [{on: '2031-04-09'}, {on: '2031-04-10'}, {from: '2031-04-08', to: '2031-04-09'}]}, /^calendar\(\): off\[2\]: 2031-04-08 が|2031-04-09 が off\[0\] と off\[2\] で休みになる。1 つにする$/],
+    [{...base, off: [{on: '2031-04-09'}, {on: '2031-04-10'}, {from: '2031-04-08', to: '2031-04-09'}]}, /^calendar\(\): off\[2\]: 2031-04-09 が off\[0\] と off\[2\] で休みになる。1 つにする$/],
+    [{...base, off: [{on: '2031-04-30'}]}, /^calendar\(\): off\[0\]\.on: '2031-04-30' が期間\(2031-04-01〜2031-04-21\)の外。from \/ to を広げるか、この休みを外す$/],
+    [{...base, off: [{from: '2031-05-01', to: '2031-05-03'}]}, /^calendar\(\): off\[0\]: この休み\(2031-05-01〜2031-05-03\)は期間の外にある。from \/ to を広げるか、休みを外す$/],
+    [{...base, spans: [{from: '2031-04-03', to: '2031-04-04', label: ' '}]}, /^calendar\(\): spans\[0\]\.label: spans\[0\]\.label が空。帯の名前を書く$/],
+    [{...base, off: [{on: '2031-04-03', label: ''}]}, /^calendar\(\): off\[0\]\.label: off\[0\]\.label が空。休みの名前を書く$/],
     [{...base, weekStart: 'tue' as never}, /weekStart: weekStart は 'sun' か 'mon'/],
     [{...base, labels: 'all' as never}, /labels: labels は 'auto' か 'list'/],
     [{...base, events: [{on: '2031-04-03', label: 'x', tone: 'blue' as never}]}, /events\[0\]\.tone: tone は plain・accent/],
@@ -92,6 +96,10 @@ test('errors are thrown with their place; the spec gets the same {path, message}
   for (const [opts, re] of cases) assert.throws(() => calendar(opts), {message: re}, JSON.stringify(opts).slice(0, 120));
   // a band and a day-off range that run past an end are cut there, not refused (D8)
   assert.doesNotThrow(() => calendar({...base, spans: [{from: '2031-03-28', to: '2031-04-02', label: '合宿'}], off: [{from: '2031-04-20', to: '2031-04-25'}]}));
+  // a range off that runs far past the period is checked only inside it (the check stays quick for any input from JSON)
+  const t0 = performance.now();
+  assert.doesNotThrow(() => calendar({...base, off: [{from: '1000-01-01', to: '9999-12-31'}]}));
+  assert.ok(performance.now() - t0 < 100, 'no loop over the days outside the period');
   // the checks read any shape and return their place, for the spec part
   assert.deepEqual(calendarIssues({from: '2031-04-01', to: '2031-04-21', events: [{on: 3, label: 'x'}]}), [{path: 'events[0].on', message: '3 は日付ではない。\'2031-04-30\' のように YYYY-MM-DD で書く'}]);
 });
@@ -125,6 +133,9 @@ test('the month boundary is a step: the top edge right of the 1st, the bottom ed
   assert.ok(words(band).includes('5/1'));
   assert.ok(words((await run({from: '2031-04-20', to: '2031-05-10', lang: 'en'})).band).includes('May 1'));
   // a 1st at the start of a week: one horizontal line, no vertical one
+  // the step only runs along drawn cells: from mid-week before the 1st, no thick line under the empty cells of the first row
+  const mid = await run({from: '2031-04-29', to: '2031-05-08'});
+  assert.ok(mid.band.months.every(l => l.y1 !== l.y2 || l.x1 >= mid.band.x + 2 * mid.band.cw), JSON.stringify(mid.band.months));
   const flat = await run({from: '2031-05-25', to: '2031-06-14'});
   assert.equal(flat.band.months.length, 1);
 });
@@ -208,6 +219,13 @@ test('what does not fit: over maxPerDay two chips and ほか 3 件; at 440 numbe
   // the order of the list and the numbers: by date, then off, band, event
   const listed = list.band.texts.filter(t => /\d\/\d+\(/.test(t.text)).map(t => t.text);
   assert.deepEqual(listed, ['4/3(木) 説明会', '4/3(木) 懇親会', '4/9(水) 休館', '4/14(月)〜4/18(金) 合宿']);
+  // the number in a cell (or band) is the number of its item in the list: every chip of a part holds the same number, in list order
+  const inChip = (t: LaidOutCalendar['texts'][number]) => list.band.chips.some(c => c.part === t.part && t.x >= c.x && t.x <= c.x + c.w && t.y > c.y && t.y < c.y + c.h);
+  const numbers = new Map<string, Set<string>>();
+  for (const t of list.band.texts) if (t.part && /^\d+$/.test(t.text) && inChip(t)) numbers.set(t.part, (numbers.get(t.part) ?? new Set()).add(t.text));
+  const order = list.band.texts.filter(t => /\d\/\d+\(/.test(t.text)).map(t => [...numbers.get(t.part!) ?? []]);
+  assert.deepEqual(order, [['1'], ['2'], ['3'], ['4']]);
+  assert.ok([...numbers.values()].every(v => v.size === 1));
   // labels: list with six events on a day packs the numbers on one tier (six one-digit chips at 940)
   const packed = await run({...day5, events: [...day5.events!, {on: '2031-04-09', label: '片付け'}], maxPerDay: 6, labels: 'list'});
   assert.equal(packed.band.rowH, 4 + 20 + 4 + 24);
@@ -329,4 +347,12 @@ test('layoutCalendar on its own: the origin goes up to the grid and the height c
   const {laid, h} = layoutCalendar(data, env);
   assert.deepEqual([laid.x, laid.y, laid.cw], [24, 36, 128]);
   assert.ok(Math.abs(h - (laid.h + 36 - 33.3)) < 1e-9, String(h));
+});
+
+test('outside a spotlight the calendar greys itself and still passes build() (lint-svg --strict)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'calendar-dim-'));
+  for (const look of [{}, {appearance: 'dark' as const}]) {
+    await build(diagram({theme: 'blue', title: '日程', spotlight: 'k', ...look}).add(box({id: 'k', title: '今週'})).add(calendar(BACKGROUND)), path.join(dir, `dim-${Object.keys(look).join('')}.svg`));
+  }
+  fs.rmSync(dir, {recursive: true});
 });

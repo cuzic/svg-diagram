@@ -187,8 +187,8 @@ export function layoutCalendar(data: CalendarBand, env: PublicEnv): {laid: LaidO
   for (let d = from + 1; d <= to; d++) {
     if (!isFirstOfMonth(d)) continue;
     const r = rowOf(d), c = colOf(d);
-    runs(7, k => k >= c && drawn(r - 1, k), (a, b) => laid.months.push({x1: cellX(a), y1: rowY(r), x2: cellX(b), y2: rowY(r)}));
-    runs(7, k => k < c && drawn(r + 1, k), (a, b) => laid.months.push({x1: cellX(a), y1: rowY(r + 1), x2: cellX(b), y2: rowY(r + 1)}));
+    runs(7, k => k >= c && drawn(r, k) && drawn(r - 1, k), (a, b) => laid.months.push({x1: cellX(a), y1: rowY(r), x2: cellX(b), y2: rowY(r)}));
+    runs(7, k => k < c && drawn(r, k) && drawn(r + 1, k), (a, b) => laid.months.push({x1: cellX(a), y1: rowY(r + 1), x2: cellX(b), y2: rowY(r + 1)}));
     if (c > 0) laid.months.push({x1: cellX(c), y1: rowY(r), x2: cellX(c), y2: rowY(r + 1)});
   }
 

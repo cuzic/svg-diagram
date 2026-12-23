@@ -103,8 +103,9 @@ export function calendarIssues(input: CalendarInput): CalendarIssue[] {
       if (!ordered(`${at}.to`, a, b, of.from, of.to)) return;
       overlaps(at, a as number, b as number, '休み');
     }
-    if (a === undefined || b === undefined) return;
-    for (let d = a; d <= b; d++) {
+    if (a === undefined || b === undefined || !period) return;
+    // only the days inside the period can clash (a range may run past an end, D8): the loop is at most 93 days
+    for (let d = Math.max(a, period.from); d <= Math.min(b, period.to); d++) {
       const before = offBy.get(d);
       if (before !== undefined) { add(at, `${isoDay(d)} が off[${before}] と off[${i}] で休みになる。1 つにする`); break; }
       offBy.set(d, i);

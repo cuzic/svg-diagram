@@ -16,10 +16,12 @@ export function renderCalendar(b: LaidOutCalendar): string {
   for (const f of b.fills) out.push(`<polygon${pa(f.part)} points="${pts([[f.x, f.y], [f.x + f.w, f.y], [f.x + f.w, f.y + f.h], [f.x, f.y + f.h]])}" fill="${PALETTE.border}"/>`);
   const line = (l: LaidOutCalendar['lines'][number], color: string, w: number) => `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="${color}" stroke-width="${r2(w)}"/>`;
   for (const l of b.lines) out.push(line(l, PALETTE.border, gs));
-  for (const l of b.months) out.push(line(l, PALETTE.text, 2 * gs));
+  for (const l of b.months) out.push(line(l, b.dim ? PALETTE.muted : PALETTE.text, 2 * gs));
   for (const c of b.chips) {
-    const stroke = c.stroke ? ` stroke="${c.stroke}" stroke-width="${r2(gs)}"${c.dashed ? ` stroke-dasharray="${r2(4 * gs)} ${r2(3 * gs)}"` : ''}` : '';
-    out.push(`<rect${pa(c.part)} x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="${r2(4 * gs)}" fill="${c.fill}"${stroke}/>`);
+    // dimmed (outside a spotlight): a page-coloured chip with a border outline, its word muted (D9's muted-on-border pair stays)
+    const [fill, line] = b.dim ? [PALETTE.bg, PALETTE.border] : [c.fill, c.stroke];
+    const stroke = line ? ` stroke="${line}" stroke-width="${r2(gs)}"${c.dashed && !b.dim ? ` stroke-dasharray="${r2(4 * gs)} ${r2(3 * gs)}"` : ''}` : '';
+    out.push(`<rect${pa(c.part)} x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="${r2(4 * gs)}" fill="${fill}"${stroke}/>`);
   }
   // a mark is 6 wide and 8 tall, its tip at x, pointing the way the band goes on
   for (const m of b.marks) out.push(`<polygon${pa(m.part)} points="${pts([[m.x, m.y], [m.x - m.dir * 6 * gs, m.y - 4 * gs], [m.x - m.dir * 6 * gs, m.y + 4 * gs]])}" fill="${b.dim ? PALETTE.muted : m.color}"/>`);
