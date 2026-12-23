@@ -14,6 +14,8 @@ import {renderSpec} from '../lib/spec-render.ts';
 import {realEngine} from './helpers/text-engine.ts';
 import {unzipEntry} from './helpers/pptx/unzip.ts';
 import {closeMeasurer} from '../lib/dsl.ts';
+import {calloutLabel, planDeckLayout, type TextBlock} from '../lib/deck-layout.ts';
+import {slideText} from '../lib/present/slide-svg.ts';
 
 test.after(() => closeMeasurer());
 
@@ -98,6 +100,17 @@ test('loadDeck and the .pptx draw a string callout as its label and text', async
   const xml = unzipEntry(Buffer.from(r.pptx as Uint8Array), 'ppt/slides/slide1.xml').toString();
   // two runs: the label plain (b="0"), the text bold (b="1")
   assert.match(xml, /<a:rPr [^>]*b="0"[^>]*>(?:(?!<\/a:rPr>).)*<\/a:rPr><a:t>見本の印：<\/a:t><\/a:r><a:r><a:rPr [^>]*b="1"[^>]*>(?:(?!<\/a:rPr>).)*<\/a:rPr><a:t>見本の本文<\/a:t>/s);
+});
+
+test('#696: a callout label without a colon gets one, so it does not run into the text (SVG runs, .pptx, the slide text); one with a colon is kept', async () => {
+  assert.deepEqual(['最初から入っているもの', '見本の印：', 'Note', 'Note: ', 'Note:', 'Note ', 'ラベル　', 'フェーズ2', '見出し語: ', '', '  ', undefined].map(calloutLabel), ['最初から入っているもの：', '見本の印：', 'Note: ', 'Note: ', 'Note: ', 'Note: ', 'ラベル：', 'フェーズ2：', '見出し語: ', '', '', '']);
+  const c = {label: '最初から入っているもの', text: 'acme の古い版。上書きしてよい'};
+  const block = planDeckLayout({title: '題', callouts: [c]}, undefined, () => 10).bottom.flat().find(b => b.kind === 'text' && b.name.startsWith('callout')) as TextBlock;
+  assert.deepEqual(block.lines.flat().map(r => [r.text, r.bold]), [['最初から入っているもの：', false], ['acme の古い版。上書きしてよい', true]]);
+  assert.match(slideText({callouts: [c]}), /^最初から入っているもの：acme の古い版/);
+  const r = await renderDeckPptxEdge({slides: [{title: '題', callouts: [c]}]}, realEngine(), {rasterize: () => new Uint8Array()});
+  const xml = unzipEntry(Buffer.from(r.pptx as Uint8Array), 'ppt/slides/slide1.xml').toString();
+  assert.match(xml, /<a:t>最初から入っているもの：<\/a:t><\/a:r><a:r><a:rPr [^>]*b="1"/);
 });
 
 test('table column flex goes up to 12 (a ratio such as 2:9), and 13 is refused at its place', async () => {
