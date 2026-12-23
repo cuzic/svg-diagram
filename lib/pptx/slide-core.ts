@@ -17,7 +17,7 @@ import {strokeEnvDefOf} from '../band-def.ts';
 
 // The font measured by the project and written here must match (ADR 0027); BIZ UDPGothic is the PPTX default.
 const DEFAULT_FONT = 'BIZ UDPGothic';
-const DEFAULT_MONO_FONT = 'BIZ UDGothic';
+export const DEFAULT_MONO_FONT = 'BIZ UDGothic';
 
 /** The typefaces written into the runs: `font` (if given) for everything, else the defaults. */
 export const fontsOf = (font?: string): Fonts => ({sans: font ?? DEFAULT_FONT, mono: font ?? DEFAULT_MONO_FONT});

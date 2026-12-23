@@ -79,6 +79,8 @@ const internalExports = {
   },
   './rich.ts': {
     RICH: 'marks rich text values internally',
+    cellTextOf: 'normalizes a table cell\'s inline code (table() and the spec use it)',
+    codeProblem: 'validates inline code (em.code() and the spec)',
     assertSolidText: 'validates band text options',
     assertSpans: 'validates rich text spans',
     richBoxFields: 'normalizes rich text options for boxes',

@@ -62,9 +62,9 @@ test('validateDeck accepts string callouts and checks them as the objects they m
   assert.equal(items.oneOf[1].maxLength, items.oneOf[0].properties.text.maxLength, 'the string branch allows what a string with no separator is allowed');
 });
 
-test('a table row that is an object without cells is refused at its cells (the message of a one-object oneOf)', () => {
+test('a table row that is an object without cells or note is refused, naming both forms (ADR 0138)', () => {
   const t = {version: 1, title: '例', parts: [{type: 'table', columns: [{label: 'a'}], rows: [{}]}]};
-  assert.deepEqual(validateSpec(t).map(i => [i.path, i.message]), [['parts[0].rows[0].cells', 'is required']]);
+  assert.deepEqual(validateSpec(t).map(i => [i.path, i.message]), [['parts[0].rows[0]', 'must have the fields of one of these forms: cells / note']]);
 });
 
 test('a deck file: issues in a string callout are placed on the string, with the hint (loadDeck, and pptx-deck on the command line)', () => {

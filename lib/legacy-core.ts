@@ -144,9 +144,11 @@ function textContrast(d: LaidOutDiagram, tones: ToneEnv, out: Finding[]): void {
     } else if (b.type === 'table') {
       if (b.titleBar) check(b, PALETTE.bg, PALETTE[d.day].accent, 'テーブルの題名帯');
       for (const row of b.rows) for (const c of row.cells) {
-        const heading = row.header || (b.rowHeader && c === row.cells[0]);
+        const heading = row.header || (b.rowHeader && !row.note && c === row.cells[0]);
         const bg = heading ? PALETTE[d.day].soft : row.tone ? resolveBoxStyle(tones, row.tone, d.day).fill : PALETTE.bg;
         if (c.lines.length) check(b, runColorOf(tones, c.tone, heading ? undefined : row.tone, d.day), bg, `表のセル「${must(c.lines[0]).slice(0, 12)}」`);
+        // inline code on its ground (ADR 0138): the cell's colour on the code fill
+        if (c.codeGround) check(b, runColorOf(tones, c.tone, undefined, d.day), PALETTE.code, `表のセルのコード「${must(c.lines[0]).slice(0, 12)}」`);
         // a badge (ADR 0114): its word on its own fill
         if (c.badge) { const k = tableBadgeColors(c.badge.tone, d.day, tones); check(b, k.text, k.fill, `表のセルの札「${c.text}」`); }
       }

@@ -331,6 +331,7 @@ const EXPECTED_SCOPE = {
   'text-placeholder': 'band-grouped',
   'table-sum-mismatch': 'band',
   'table-share-not-100': 'band',
+  'table-note-rows': 'band',
   'arrow-labels': 'diagram',
   'canvas-region-empty': 'band',
   'one-story': 'diagram',

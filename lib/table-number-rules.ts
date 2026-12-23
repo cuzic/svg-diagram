@@ -16,7 +16,7 @@ export function parseNum(text: string): Num | null {
   return {value: Number(raw), decimals: raw.includes('.') ? (raw.split('.')[1] ?? '').length : 0, unit: (m[2] ?? '').replace('％', '%')};
 }
 const cellText = (c: TableCell | undefined): string => c === undefined ? '' : typeof c === 'string' ? c : typeof c === 'number' ? String(c) : 'badge' in c ? c.badge : c.text ?? '';
-const cellsOf = (r: TableRow): readonly TableCell[] => Array.isArray(r) ? r : (r as {cells: readonly TableCell[]}).cells;
+const cellsOf = (r: TableRow): readonly TableCell[] => Array.isArray(r) ? r as readonly TableCell[] : 'note' in r ? [] : (r as {cells: readonly TableCell[]}).cells; // a note row (ADR 0138) holds no numbers
 
 // the sum of `nums` must be `total`, give or take what rounding to the shown decimals can explain
 function mismatch(nums: Num[], total: Num): number | null {

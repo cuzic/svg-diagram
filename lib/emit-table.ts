@@ -1,11 +1,11 @@
 import {PALETTE, runColorOf} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {Theme, Roles} from './types/core.ts';
-import type {LaidOutTable, TableBadgeBox} from './types/sequence-table-swimlane.ts';
-import {TBL} from './layout-table.ts';
+import type {LaidOutTable, LaidOutTableCell, TableBadgeBox} from './types/sequence-table-swimlane.ts';
+import {CODE_PAD, TBL} from './layout-table.ts';
 import {lineH} from './seq-table-text.ts';
 import {iconSvg} from './icon-svg.ts';
-import {emojiSpan, snap4, textLines, rrPath, resolveBoxStyle} from './emit-common.ts';
+import {LH_EM, emojiSpan, escapeXml, snap4, textLines, rrPath, resolveBoxStyle} from './emit-common.ts';
 import {pillSvg} from './badge.ts';
 import {tableBadgeColors, tableBadgeRect} from './table-badge.ts';
 import {must} from './must.ts';
@@ -19,6 +19,30 @@ function tableBadgeSvg(b: TableBadgeBox, top: number, day: Theme, tones: ToneEnv
   if (b.lines.length === 1) return pillSvg({x, y, w, h, fill: c.fill, ...stroke, cx: x + w / 2, text: c.text, size: b.size, labelHtml: emojiSpan(must(b.lines[0]))});
   const st = c.stroke ? ` stroke="${c.stroke}" stroke-width="2"${c.dashed ? ' stroke-dasharray="6,4"' : ''}` : '';
   return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${c.fill}"${st}/>\n  ${textLines(b.lines, {x: x + w / 2, top, size: b.size, weight: 700, anchor: 'middle', fill: c.text})}`;
+}
+
+/** A cell's lines with inline code (ADR 0138): each code piece on a `code` ground (drawn first), its glyphs a monospace tspan. */
+function codeLines(c: LaidOutTableCell, x: number, anchor: 'start' | 'middle' | 'end', size: number, weight: number, fill: string): string {
+  const grounds: string[] = [], out: string[] = [];
+  (c.lineSpans ?? []).forEach((spans, k) => {
+    const y = Math.round(c.top + size + k * size * LH_EM), lw = c.lineWs?.[k] ?? 0;
+    const x0 = anchor === 'middle' ? x - lw / 2 : anchor === 'end' ? x - lw : x;
+    // the ground covers the glyphs' line box: from a text size above the baseline to 4px below it; drawn before any of the cell's text
+    // (a path, as the table's other shapes: the ground follows the glyphs, off the 4px grid)
+    if (c.codeGround) for (const sp of spans) if (sp.code) grounds.push(`<path d="${rrPath(x0 + sp.x - CODE_PAD, y - size, sp.w + 2 * CODE_PAD, size + 4, {tl: 3, tr: 3, bl: 3, br: 3})}" fill="${PALETTE.code}"/>`);
+    const a = anchor === 'middle' ? ' text-anchor="middle"' : anchor === 'end' ? ' text-anchor="end"' : '';
+    out.push(`<text x="${Math.round(x)}" y="${y}"${a} font-size="${size}" font-weight="${weight}" fill="${fill}">${spans.map(sp => sp.code ? `<tspan class="mono">${escapeXml(sp.text)}</tspan>` : emojiSpan(sp.text)).join('')}</text>`);
+  });
+  return [...grounds, ...out].join('\n  ');
+}
+
+/** The stretches from y0 to y1 a column's rule runs: all of it, but for the note rows that span every column (ADR 0138). */
+export function columnRuns(band: LaidOutTable, y0: number, y1: number): [number, number][] {
+  const out: [number, number][] = [];
+  let a = y0;
+  for (const r of band.rows) if (r.note && r.y >= y0 && r.y < y1) { if (r.y > a) out.push([a, r.y]); a = r.y + r.h; }
+  if (a < y1) out.push([a, y1]);
+  return out;
 }
 
 export function renderTable(band: LaidOutTable, day: Theme, tones: ToneEnv, roles: Roles): string {
@@ -37,16 +61,16 @@ export function renderTable(band: LaidOutTable, day: Theme, tones: ToneEnv, role
     const fill = row.header ? PALETTE[day].soft : row.tone ? resolveBoxStyle(tones, row.tone, day).fill : PALETTE.bg;
     parts.push(`<path d="${rrPath(band.x, row.y, band.w, row.h, corners)}" fill="${fill}"/>`);
     // row-heading cell: always soft, whatever the row's tone; only the outer left corners round
-    if (band.rowHeader && !row.header) parts.push(`<path d="${rrPath(band.x, row.y, must(band.colW[0]), row.h, {tl: corners.tl, bl: corners.bl})}" fill="${PALETTE[day].soft}"/>`);
+    if (band.rowHeader && !row.header && !row.note) parts.push(`<path d="${rrPath(band.x, row.y, must(band.colW[0]), row.h, {tl: corners.tl, bl: corners.bl})}" fill="${PALETTE[day].soft}"/>`);
     if (i > 0 || titled) parts.push(`<path d="M${Math.round(band.x)},${Math.round(row.y)} H${Math.round(band.x + band.w)}" stroke="${PALETTE.border}" stroke-width="2"/>`);
   });
   const y0 = must(band.rows[0]).y, y1 = must(band.rows[last]).y + must(band.rows[last]).h;
   for (let i = 1; i < band.colX.length; i++) {
-    parts.push(`<path d="M${Math.round(must(band.colX[i]))},${Math.round(y0)} V${Math.round(y1)}" stroke="${PALETTE.border}" stroke-width="2"/>`);
+    for (const [a, b] of columnRuns(band, y0, y1)) parts.push(`<path d="M${Math.round(must(band.colX[i]))},${Math.round(a)} V${Math.round(b)}" stroke="${PALETTE.border}" stroke-width="2"/>`);
   }
   const firstBody = band.rows.findIndex(r => !r.header);
   if (band.rowHeader && firstBody >= 0) {
-    parts.push(`<path d="M${Math.round(must(band.colX[1]))},${Math.round(must(band.rows[firstBody]).y)} V${Math.round(y1)}" stroke="${PALETTE.text}" stroke-width="3"/>`);
+    for (const [a, b] of columnRuns(band, must(band.rows[firstBody]).y, y1)) parts.push(`<path d="M${Math.round(must(band.colX[1]))},${Math.round(a)} V${Math.round(b)}" stroke="${PALETTE.text}" stroke-width="3"/>`);
   }
   if (band.rowCurve?.points.length) {
     const c = band.rowCurve;
@@ -57,13 +81,14 @@ export function renderTable(band: LaidOutTable, day: Theme, tones: ToneEnv, role
   for (const row of band.rows) {
     for (const c of row.cells) {
       // on a c1..c6 row the text is the row tone's text colour (a row-heading cell keeps its soft fill and the cell's own tone)
-      const onRow = band.rowHeader && !row.header && c === row.cells[0] ? undefined : row.tone;
+      const onRow = band.rowHeader && !row.header && !row.note && c === row.cells[0] ? undefined : row.tone;
       const withIcon = c.icon !== undefined, indent = withIcon ? TBL.iconSize + TBL.iconGap : 0;
       const left = c.x + 12 + indent, right = c.x + c.w - 12;
       const anchor = c.align === 'center' ? 'middle' : c.align === 'right' ? 'end' : 'start';
       const x = c.align === 'center' ? (left + right) / 2 : c.align === 'right' ? right : left;
       if (c.badge) parts.push(tableBadgeSvg(c.badge, c.top, day, tones));
-      if (c.lines.length) parts.push(textLines(c.lines, {x, top: c.top, size: roles.body, weight: c.bold ? 700 : 400, anchor, fill: runColorOf(tones, c.tone, onRow, day), mono: c.mono}));
+      if (c.lineSpans) parts.push(codeLines(c, x, anchor, roles.body, c.bold ? 700 : 400, runColorOf(tones, c.tone, onRow, day)));
+      else if (c.lines.length) parts.push(textLines(c.lines, {x, top: c.top, size: roles.body, weight: c.bold ? 700 : 400, anchor, fill: runColorOf(tones, c.tone, onRow, day), mono: c.mono}));
       if (c.icon) {
         // beside left-aligned text: at the cell's left edge; beside centred / right-aligned text: just before its first line; alone: where the text would stand
         const before = (tx: number) => tx - TBL.iconGap - TBL.iconSize;
