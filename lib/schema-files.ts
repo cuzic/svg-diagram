@@ -56,7 +56,20 @@ function clockTimes(b: JsonSchema): JsonSchema {
 }
 
 /** Part schemas the editor gets more of than the CLIs check with, by part type. */
-const EDITOR_ONLY: Partial<Record<string, (b: JsonSchema) => JsonSchema>> = {routeStrip: clockTimes};
+/** A calendar date, for the editor only: the part's check (calendarIssues) is what refuses one, a day that does not exist too (ADR 0130 D12). */
+const DATE_PATTERN = {pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', patternErrorMessage: "Write a date as YYYY-MM-DD, such as '2031-04-03'."};
+/** The calendar part `b` with DATE_PATTERN on every date field: from / to, and on / from / to of its events, spans and days off. */
+function calendarDates(b: JsonSchema): JsonSchema {
+  type Props = Record<string, JsonSchema>;
+  const dated = (props: Props): Props => Object.fromEntries(Object.entries(props).map(([k, v]) => [k, ['on', 'from', 'to'].includes(k) ? {...v, ...DATE_PATTERN} : v]));
+  const props = b.properties as Props;
+  const lists = Object.fromEntries(['events', 'spans', 'off'].map(k => {
+    const l = props[k] as JsonSchema & {items: JsonSchema};
+    return [k, {...l, items: {...l.items, properties: dated(l.items.properties as Props)}}];
+  }));
+  return {...b, properties: {...dated(props), ...lists}} as JsonSchema;
+}
+const EDITOR_ONLY: Partial<Record<string, (b: JsonSchema) => JsonSchema>> = {routeStrip: clockTimes, calendar: calendarDates};
 
 const typeOf = (b: JsonSchema): string => {
   const t = b.properties?.['type']?.const;

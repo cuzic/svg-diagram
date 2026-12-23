@@ -79,6 +79,7 @@ import {gantt} from '../lib/bands/gantt.ts';
 import {math} from '../lib/bands/math.ts';
 import {chatDefinition} from '../lib/bands/chat.ts';
 import {routeStrip} from '../lib/bands/route-strip.ts';
+import {calendar} from '../lib/bands/calendar.ts';
 import {geoMap} from '../lib/bands/geo-map.ts';
 import {comicDefinition} from '../lib/bands/comic.ts';
 import {band, DEF, plain} from '../lib/band-def.ts';
@@ -1088,6 +1089,7 @@ test('every selective band type returns the legacy rectangles for the same place
     bowtie: [bowtie({top: '中断', threats: [{label: '故障'}], consequences: [{label: '遅延'}]})],
     comic: [scopedComic()],
     chat: [scopedChat()],
+    calendar: [calendar({from: '2031-04-01', to: '2031-04-21', events: [{on: '2031-04-03', label: '説明会'}], off: [{on: '2031-04-09', label: '休館'}], spans: [{from: '2031-04-14', to: '2031-04-18', label: '合宿'}]})],
     geoMap: [geoMap({places: [{id: 'a', lat: 35.1, lon: 138.2, label: '駅前'}, {id: 'b', lat: 35.3, lon: 138.3, label: '展望台'}], routes: [{through: ['a', 'b']}]})],
     routeStrip: [routeStrip([{title: '行き', stops: [{at: '9:10', label: '駅前'}, {at: '9:55', until: '10:35', label: '展望台'}, {at: '11:05', label: '宿'}]}])],
     fta: [faultTree({label: '停止', gate: 'or', children: [{id: 'power', label: '電源', kind: 'basic'}, {label: '回線', kind: 'basic'}]})],

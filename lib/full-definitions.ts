@@ -20,6 +20,7 @@ import {clustermapDefinition} from './bands/clustermap.ts';
 import {comboDefinition} from './bands/combo.ts';
 import {chatDefinition} from './bands/chat.ts';
 import {routeStripDefinition} from './bands/route-strip.ts';
+import {calendarDefinition} from './bands/calendar.ts';
 import {geoMapDefinition} from './bands/geo-map.ts';
 import {comicDefinition} from './bands/comic.ts';
 import {compareDefinition} from './bands/compare.ts';
@@ -124,6 +125,7 @@ export const FULL_DEFINITIONS: FullDefinitions = {
   cloud: cloudDefinition,
   chat: chatDefinition,
   routeStrip: routeStripDefinition,
+  calendar: calendarDefinition,
   geoMap: geoMapDefinition,
   comic: comicDefinition,
   concentric: concentricDefinition,

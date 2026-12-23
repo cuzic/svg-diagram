@@ -199,7 +199,7 @@ if (verdict.ok && !xml.length) document.body.innerHTML = svg;
 
 ### 使う帯だけをバンドルする
 
-`svg-diagram/core` の `renderBands` は、配列に渡した帯を縦に並べて SVG に描きます。帯ごとの入口は現在 `svg-diagram/bands/box`、`bands/gantt`、`bands/row`、`bands/grid`、`bands/connect`、`bands/caption`、`bands/spacer`、`bands/group`、`bands/group-row`、`bands/areas`、`bands/banner`、`bands/raw`、`bands/curve`、`bands/pyramid`、`bands/chevron`、`bands/funnel`、`bands/cycle`、`bands/venn`、`bands/concentric`、`bands/emblem`、`bands/value-chain`、`bands/people`、`bands/dots`、`bands/timeline`、`bands/status`、`bands/wordart`、`bands/legend`、`bands/quadrant`、`bands/plane`、`bands/bars`、`bands/sequence`、`bands/table`、`bands/wireframe`、`bands/screens`、`bands/fta`、`bands/bowtie`、`bands/cloud`、`bands/classes`、`bands/bpmn`、`bands/states`、`bands/tree`、`bands/cause`、`bands/swimlane`、`bands/radar`、`bands/waterfall`、`bands/sankey`、`bands/heatmap`、`bands/stacked`（`stackedBars` と `mekko`）、`bands/treemap`、`bands/tornado`、`bands/forest`、`bands/butterfly`、`bands/bubble`、`bands/harvey`、`bands/catplot`、`bands/distplot`、`bands/multiplot`、`bands/regplot`、`bands/clustermap`、`bands/combo`、`bands/compare`、`bands/pert`、`bands/causal`、`bands/dependency`、`bands/image`、`bands/comic`、`bands/chat`、`bands/route-strip`、`bands/geo-map` にあります。使う帯だけを import すると、esbuild や Vite は使わない帯の実装をバンドルから除外できます。
+`svg-diagram/core` の `renderBands` は、配列に渡した帯を縦に並べて SVG に描きます。帯ごとの入口は現在 `svg-diagram/bands/box`、`bands/gantt`、`bands/row`、`bands/grid`、`bands/connect`、`bands/caption`、`bands/spacer`、`bands/group`、`bands/group-row`、`bands/areas`、`bands/banner`、`bands/raw`、`bands/curve`、`bands/pyramid`、`bands/chevron`、`bands/funnel`、`bands/cycle`、`bands/venn`、`bands/concentric`、`bands/emblem`、`bands/value-chain`、`bands/people`、`bands/dots`、`bands/timeline`、`bands/status`、`bands/wordart`、`bands/legend`、`bands/quadrant`、`bands/plane`、`bands/bars`、`bands/sequence`、`bands/table`、`bands/wireframe`、`bands/screens`、`bands/fta`、`bands/bowtie`、`bands/cloud`、`bands/classes`、`bands/bpmn`、`bands/states`、`bands/tree`、`bands/cause`、`bands/swimlane`、`bands/radar`、`bands/waterfall`、`bands/sankey`、`bands/heatmap`、`bands/stacked`（`stackedBars` と `mekko`）、`bands/treemap`、`bands/tornado`、`bands/forest`、`bands/butterfly`、`bands/bubble`、`bands/harvey`、`bands/catplot`、`bands/distplot`、`bands/multiplot`、`bands/regplot`、`bands/clustermap`、`bands/combo`、`bands/compare`、`bands/pert`、`bands/causal`、`bands/dependency`、`bands/image`、`bands/comic`、`bands/chat`、`bands/route-strip`、`bands/geo-map`、`bands/calendar` にあります。使う帯だけを import すると、esbuild や Vite は使わない帯の実装をバンドルから除外できます。
 
 本文の表示幅、縦長の図、文節折り返し、表示できない可能性がある絵記号、文字量や箱の数を選択描画で検査するには、`svg-diagram/verify/document` の `documentFindings` と `documentAcceptHint` を `renderBands(bands, {measure, maxWidth, diagramFindings: documentFindings, diagramAcceptHint: documentAcceptHint})` に渡します。デッキ用の `prepareSpecLayout` では自動で検査し、プロジェクトの `terms` に基づく用語の検査も行います。
 
@@ -413,6 +413,7 @@ export default function define() {
 | 日程に沿った作業の期間と依存関係 | [`gantt`](#ガントチャートgantt) |
 | 1 日の道のり(滞在と移動の長さを時間に比例させる) | [`routeStrip`](#道のり図routestrip) |
 | 緯度・経度のある数か所の位置関係と大まかな距離 | [`geoMap`](#簡易地図geomap) |
+| 曜日をそろえた表に、日ごとの予定・休みの日・数日続く帯 | [`calendar`](#予定カレンダーcalendar) |
 | 2 つの軸で分けた分類 | [`quadrant`](#象限図分類マトリクスquadrant) |
 | 項目ごとの数値を棒の長さで比較 | [`bars`](#大きな数値と棒グラフ) |
 | 列と行にそろえた文字や数値 | [`table`](#部品) |
@@ -448,6 +449,7 @@ export default function define() {
 | gantt(rows, {from, to, today, actual, id}) | ガントチャート。行は、タスク `{label, start, end｜days, id?, progress?, after?, tone?, milestone?, actual?}` と、見出し `{section}`。日付は `'YYYY-MM-DD'`（`end` はその日を含む。`'2026-10'` のような略記は止まる）。軸・目盛り・今日の線・依存の矢印・進捗は自動。詳細は下の「ガントチャート（`gantt`）」 |
 | routeStrip(strips, {height, legend, lang, id}) | 道のり図。1 日の道のりを、時間に比例した長さの縦の線で描く。滞在(`until` のある場所)は太い帯、移動は点線、移動の時間は前後の時刻から計算する。1〜3 本を同じ縮尺で、横に並べるか縦に積む。詳細は下の「道のり図（`routeStrip`）」 |
 | geoMap({places, routes, outlines, bounds, units, labels, height, legend, source, lang, id}) | 簡易地図。緯度・経度から、北が上の地図に番号つきの印と名前、立ち寄る順の点線(道の座標列なら実線)、利用者が渡す輪郭の線、距離の目盛り、北の印を描く。詳細は下の「簡易地図（`geoMap`）」 |
+| calendar({from, to, weekStart, events, spans, off, maxPerDay, labels, lang, id}) | 予定カレンダー。週を 1 行にした 7 列の表に、その日の予定(札)、休みの日(塗ったマス)、数日続く帯を載せる。月をまたいでも 1 つの表で、週をまたぐ帯は折り返す。入りきらない名前は番号にして図の下の一覧へ。詳細は下の「予定カレンダー（`calendar`）」 |
 | classDiagram(classes, relations, {dir, id}) | UML クラス図。クラス `{id, name?, stereotype?, abstract?, attrs?, methods?, tone?}` と関係 `{from, to, kind?, label?, fromMult?, toMult?}`。親が上になる層に自動配置し、矢印の端の記号は `kind` で決まる。詳細は下の「クラス図（`classDiagram`）」 `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
 | bpmn(lanes, nodes, flows, {id, fit, dir}) | （非推奨の別名。v1.0 で削除）`swimlane` の `cols: 'auto'` と同じ業務フローを描く。レーン（担当）に、タスク・開始/終了イベント・ゲートウェイ（排他 `xor`・並行 `and`・包括 `or`）を置き、矢印で結ぶ。列は流れから、行はレーンから決まる。破線は、レーンをまたぐメッセージ。新しく書く図は `swimlane` に書く。詳細は下の「業務フロー」 `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
 | faultTree(top, {id, maxNodeW, cutSets, quant, quantPeriod}) | 故障の木（FTA）。頂上事象から、ゲート（`and` / `or` / `vote`（`k`）/ `inhibit`（`condition`））で原因をたどり、基本事象（円）・未展開（ひし形）・家（`state`）で終わる。`inhibit` の `condition` は楕円（条件事象）。事象の文は矩形、記号はその下。同じ基本事象は `{ref: id}` で描き直す（線は飛ばさない）。線に矢じりは無い（下へ読む）。幅が足りないとき `maxNodeW` を省略すると縮めて警告、`'auto'` なら注、数値なら縮めず止まる。`ref` は葉の事象だけ。`cutSets: true` は単独で頂上を起こす事象（大きさ 1 の最小カットセット）に太枠とバッジ（基本事象は「単一故障点」、未展開は「未展開・単独で頂上へ」）。カットセットが多すぎる木（途中 5000 超）は止まる。`quant: true` は各葉の `p`（0〜1、ある期間の確率。家形以外の葉はすべて必須。ゲートのある事象と家形には書けない）から頂上の確率を求め、注に書く（`quantPeriod: '1 年間'` で期間も）。独立を仮定し、`ref` で共有した事象は場合分けで厳密に、共有が 12 個を超えると min-cut upper bound の上限（概算）。頻度（/年）は扱わない。`diagram({legend: 'auto'})` は使った事象と**ゲートの記号**の凡例を足す（`legend([{ftaEvent: 'basic', label}, {ftaGate: 'and', label}])` も可）。例は `examples/fta.ts` |
@@ -1041,7 +1043,25 @@ geoMap({
 - `outlines`(海岸線・川・境界)は利用者が渡す `[経度, 緯度]` の線だけを、塗らずに細い線で描く。データは同梱せず、通信もしない。GeoJSON の `LineString` / `MultiLineString` / `Polygon` / `MultiPolygon` は、`coordinates` から線の配列を取り出して渡す(`MultiPolygon` なら `coordinates.flat()`)。線は枠で切り取り、描く点が 2000 を超えないよう間引く(`geo-map-simplified`、info)。渡せる点は輪郭と道で合わせて 20000 まで。点の `[緯度, 経度]` の取り違えは、場所つきの誤り(`outlines[0][3]: [35.02, 138.3] の 2 つ目(緯度)138.3 が範囲の外。点は [経度, 緯度] の順で書く`)になる。
 - 図の下に、一覧・凡例(経路が 2 本以上か、`label` のある経路があるとき)・注記(「点線は立ち寄る順で、実際の道の形ではない」)・出典(`source`、書いたとおり)を置く。`legend: false` で凡例と注記を消す(点線があれば `geo-map-unexplained`、警告)。輪郭か道の座標があって `source` が無いと `geo-map-no-source`(info。OpenStreetMap 由来なら出典の表示が要る)。
 - `lang: 'en'` で、北の印("N ↑")・注記・`desc` の文が英語になる。PowerPoint では編集できる図形(番号の入った丸、横か縦に近い区間は印につながった点線、輪郭は自由形の線)になる。
+- JSON spec(deck.json・MCP)では部品 `{"type": "geoMap", "places": [...], "routes"?, "outlines"?, "bounds"?, "units"?, "labels"?, "height"?, "legend"?, "source"?}` で同じ図になる。緯度と経度の取り違えなどの誤りは DSL と同じ文が `parts[0].outlines[0][3]` のような場所つきで返り(schema は型と個数だけを決め、値の範囲は部品の検査が見る)、spec の `lang: "en"` で北の印と注記が英語になる。MCP で手で書くときは、輪郭は書かないか数十点までにする。部品だけの入口は `svg-diagram/spec/parts/geo-map`。道のり図と段に並べたデッキの例は `examples/geo-map-deck.json`。
 - 使い分け: 位置でなく順番だけなら `steps`、時間の長さなら `routeStrip`、軸と目盛りのある座標の図なら `plane`。地図の画像に注記を重ねるなら `image`。例は `examples/geo-map.ts`(幅 940、`bounds` で海岸線まで入れる)と `examples/geo-map-narrow.ts`(幅 440、経路の無い店舗の分布)。
+
+### 予定カレンダー（`calendar`）
+
+```ts
+calendar({from: '2031-04-20', to: '2031-05-10',
+  events: [{on: '2031-04-22', label: '説明会'}, {on: '2031-04-22', label: '懇親会', tone: 'c2'}],
+  off: [{on: '2031-04-29', label: '休館'}, {from: '2031-05-03', to: '2031-05-05', label: '連休'}],
+  spans: [{from: '2031-04-24', to: '2031-04-30', label: '合宿'}]})
+```
+
+- 曜日をそろえた 7 列の表に、週を 1 行ずつ上から並べる(ADR 0130)。`weekStart` は `'sun'`(既定)か `'mon'`。期間(`from`〜`to`、両端を含めて 93 日まで)の外のマスは描かない。月が変わっても表は 1 つで、月の境は太い線、各月の 1 日は「5/1」と書く。表の上に「2031年4月〜5月」の見出し。
+- `events` はその日の予定の札(1 日に 2 件は同じ `on` を 2 回書く。`tone` の既定は `plain`)。`off` は休みの日で、マスを塗って名前(既定「休み」)を書く。1 日(`on`)か範囲(`from`・`to`)。`spans` は数日続く帯(`tone` の既定は `accent`)で、週の終わりで切って次の行に続け、▶ と ◀ の印で続きを示す。期間からはみ出す帯と休みの範囲は端で切る。祝日のデータは持たないので、`off` に書く。
+- 入りきらないとき: 1 マスに書くのは `maxPerDay`(1〜6、既定 3)件まで。超えたら「ほか N 件」(狭いと「+N」)を書き、書かなかった予定を図の下の一覧に日付つきで載せる。名前がマスに入らない予定(幅 440 では 1 マス 56px)は番号の札にして、一覧に「1 4/22(火) 説明会」と載せる。1 週の帯は 3 段まで。`labels: 'list'` で、すべての名前を番号にする。一覧に送ると info `calendar-listed`、1 マスが 48px より狭いと警告 `calendar-narrow`。
+- 日付は `'YYYY-MM-DD'`。実在しない日付、`to` が `from` より前、期間の外の予定、期間と重ならない帯、同じ日が 2 回休みは、`events[3].on` のような場所つきで止まる。
+- `lang: 'en'` で曜日(Sun … Sat)・見出し(April–May 2031)・一覧の日付(Thu Apr 3)・「+2 more」・`desc` の文が英語になる。PowerPoint では編集できる図形(札と帯は名前の入った角丸の四角、マスの枠は線)になる。
+- 使い分け: 何本もの作業の期間・依存・進み具合なら `gantt`、曜日の要らない期間の軸なら `timeline`、1 日の中の時刻なら `routeStrip`、日付でない表なら `table`。例は `examples/calendar.ts`(幅 940)と `examples/calendar-narrow.ts`(幅 440、番号と一覧)。
+- JSON spec(deck.json・MCP)では部品 `{"type": "calendar", "from", "to", "events"?, "spans"?, "off"?, "weekStart"?, "maxPerDay"?, "labels"?}` で同じ図になる。日付と範囲の誤りは DSL と同じ文が `parts[0].events[3].on` のような場所つきで返り、spec の `lang: "en"` で曜日と日付が英語になる。部品だけの入口は `svg-diagram/spec/parts/calendar`。デッキの例は `examples/calendar-deck.json`(カレンダーを `width: 440` で描き、道のり図と 2 列に並べる)。
 
 ### クラス図（`classDiagram`）
 

@@ -116,7 +116,7 @@ bars([                                     // 1 本を目立たせる: tone
 | 作りたい・直したい図 | 開くファイル |
 |---|---|
 | 型の部品を使わず、箱と線で描く図（`row` / `areas` / `group` / `connect` / `branch` / `via` の並べ方・揃え方・つなぎ方） | `references/freeform.md` |
-| 組織図・マインドマップ・状態遷移図・ガント・道のり図(`routeStrip`)・簡易地図(`geoMap`)・クラス図・BPMN・数値の時間軸・`tree` などの自動配置、幅に収まらない・折れが多い | `references/auto-layout.md` |
+| 組織図・マインドマップ・状態遷移図・ガント・道のり図(`routeStrip`)・簡易地図(`geoMap`)・予定カレンダー(`calendar`)・クラス図・BPMN・数値の時間軸・`tree` などの自動配置、幅に収まらない・折れが多い | `references/auto-layout.md` |
 | TOC（因果ツリー・現状/未来現実/前提条件/移行ツリー・クラウド）、故障の木・なぜなぜ分析の木・ボウタイ図、戻り矢印の交差の見せ方（`hop`） | `references/toc.md` |
 | QC 七つ道具・新 QC 七つ道具（パレート・ヒストグラム・散布図・管理図・親和図・連関図・PDPC・アロー・ダイヤグラム） | `references/qc.md` |
 | 提案書・報告書のデッキ（結論のタイトル、タイトルだけのデッキを先に作る、スライドの型と部品の対応表） | `references/slides.md` |
