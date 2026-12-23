@@ -200,11 +200,12 @@ for (const job of jobs.filter(job => match.test(job.name))) {
     const result = await draw(budget);
     const ms = cpuMs(budget.start);
     const {issues, problems} = status(result);
-    const paired = mode === 'parity' && !budget.simplified && !issues.length;
+    const paired = mode === 'parity' && !budget.simplified && !budget.exceeded && !budget.tooHeavy;
     const baseline = paired || (mode === 'parity' && (corpus === 'random' || corpus === 'examples'))
       ? await draw(null) : undefined;
     const baselineStatus = baseline === undefined ? undefined : status(baseline);
     const same = paired ? hash(result) === hash(baseline) : undefined;
+    if (same === false) process.exitCode = 1;
     const simpleRetry = mode === 'parity' && budget.tooHeavy && job.slides !== undefined
       ? status(await draw(new Sample(searchLimit, totalLimit, true))) : undefined;
     console.log(JSON.stringify({

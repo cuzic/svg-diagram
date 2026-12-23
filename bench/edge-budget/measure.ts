@@ -77,7 +77,7 @@ export async function run({call: [tool, input], project, blankPng: useBlank}: Ex
       const deck = await renderDeckSpecEdgeWith((input as DeckSpec).slides, (figure, work) => svg(figure, work, project), mode);
       const drawn = deck.slides.flatMap(slide => slide ? [slide] : []);
       const issues = [...deck.issues, ...drawn.flatMap(r => r.issues)];
-      return {issues, work: deck.work, problems: drawn.flatMap(r => r.problems), svg: !issues.length && drawn.every(r => r.svg) ? drawn.map(r => r.svg).join('\n') : null};
+      return {issues, work: deck.work, slides: deck.slides, problems: drawn.flatMap(r => r.problems), svg: !issues.length && drawn.every(r => r.svg) ? drawn.map(r => r.svg).join('\n') : null};
     }
     case 'export_pptx': return renderPptxEdgeWith(pptx, work => planFigureWithWork(input, guarded, {}, undefined, undefined, work, d => configureDiagram(d, project)), mode);
     case 'export_deck_pptx': return renderDeckPptxEdgeWith(input, engine, pptx, {
