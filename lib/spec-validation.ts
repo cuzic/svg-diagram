@@ -16,7 +16,7 @@ function validate(s: JsonSchema, v: unknown, at: string, out: SpecIssue[]): void
   switch (s.type) {
     case 'string':
       if (typeof v !== 'string') { out.push({path: at, message: `must be a string (got ${describe(v)})`}); return; }
-      if (s.minLength !== undefined && !v.trim()) out.push({path: at, message: 'must not be empty'});
+      if (s.minLength && !v.trim()) out.push({path: at, message: 'must not be empty'});
       { const bad = UNDRAWABLE.exec(v); if (bad) out.push({path: at, message: `contains U+${(bad[0].codePointAt(0) as number).toString(16).toUpperCase().padStart(4, '0')}, which cannot be drawn: write plain text on one line`}); }
       if (s.maxLength !== undefined && v.length > s.maxLength) out.push({path: at, message: `is ${v.length} characters; the limit is ${s.maxLength}`});
       return;

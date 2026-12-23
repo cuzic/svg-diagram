@@ -43,7 +43,9 @@ function tablePlain(b: LaidOutTable, day: Theme, tones: ToneEnv, fb: FontBox, ro
   const rows = b.rows.map((row, i) => {
     const bg = row.header ? PALETTE[day].soft : row.tone ? resolveBoxStyle(tones, row.tone, day).fill : PALETTE.bg;
     const cells = row.cells.map((c, j) => {
-      const tag = row.header ? 'th' : b.rowHeader && j === 0 ? 'th' : 'td';
+      // a blank heading cell (such as the corner over row headings, ADR 0128) is a <td>: an empty <th> names nothing
+      const named = c.lines.some(l => l.trim()) || !!c.badge;
+      const tag = named && (row.header || (b.rowHeader && j === 0)) ? 'th' : 'td';
       const scope = tag === 'th' ? ` scope="${row.header ? 'col' : 'row'}"` : '';
       const heading = b.rowHeader && !row.header && j === 0;
       const left = c.align === 'center' ? 0 : c.align === 'right' ? 0 : 12;

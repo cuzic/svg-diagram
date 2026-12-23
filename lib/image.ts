@@ -48,6 +48,15 @@ export function sourceOf(band: ImageBand): Box {
   if (r.x < -0.5 || r.y < -0.5 || r.x + r.w > W + 0.5 || r.y + r.h > H + 0.5) throw new Error(`image(${band.src}): crop ${JSON.stringify(band.crop)} is not inside the file (${W}x${H}px)`);
   return r;
 }
+/** The redact rects in pixels of the shown region `r` (`r.x`, `r.y`: its corner in the file), widened to whole pixels so no covered pixel is half kept, and cut to the region (ADR 0129). */
+export function redactPixels(band: ImageBand, r: Box): (Box & {style: 'fill' | 'blur' | 'pixelate'})[] {
+  return (band.redact ?? []).flatMap(rd => {
+    const [a = 0, b = 0, c = 0, d = 0] = rd.rect;
+    const [fx, fy, fw, fh] = band.units === 'px' ? [a - r.x, b - r.y, c, d] : [a * r.w, b * r.h, c * r.w, d * r.h];
+    const x0 = Math.max(0, Math.floor(fx + 1e-6)), y0 = Math.max(0, Math.floor(fy + 1e-6)), x1 = Math.min(r.w, Math.ceil(fx + fw - 1e-6)), y1 = Math.min(r.h, Math.ceil(fy + fh - 1e-6));
+    return x1 > x0 && y1 > y0 ? [{x: x0, y: y0, w: x1 - x0, h: y1 - y0, style: rd.style ?? 'fill'}] : [];
+  });
+}
 /** The width of the notes' column, or 0 when the notes go over the picture. */
 export function notesColumn(band: ImageBand, cw: number): number {
   if (band.notes !== 'right' && band.notes !== 'left') return 0;
@@ -143,13 +152,17 @@ export function linkBoxes(a: Box, b: Box): Seg {
 }
 
 type Placing = {box: Box; line: Seg; clash?: string; cost: number};
+const ZOOMED = 'a zoomed region';
+/** An outline a line to `own` may pass: one round a note's mark; for a zoom, one round or inside the region it enlarges (its line ends on that region's edge). */
+// (an obstacle is an outline grown by its stroke: one flush with the region's edge is still inside it)
+const ownsLine = (m: Box, own: Box & {what?: string}): boolean => holds(m, own) || (own.what === ZOOMED && holds({x: own.x - MARK_STROKE, y: own.y - MARK_STROKE, w: own.w + 2 * MARK_STROKE, h: own.h + 2 * MARK_STROKE}, m));
 type Obstacle = Box & {what: string; soft?: boolean; /** a mark's own label: the mark's line may pass it */ of?: Box};
 /**
  * Where a note / zoom of size bw x bh goes over the picture `pic`, next to its target `r`: the nearest place (sides in `order`, gaps from 16px)
  * inside the picture, clear of every obstacle, whose leader line passes through no obstacle but its own target and crosses no other line.
  * When there is none, the place that hides least (`clash` says what it covers).
  */
-function placeNear(r: Box, bw: number, bh: number, pic: Box, side: ImageSide, obstacles: readonly Obstacle[], lines: readonly Seg[], own: Box, content: (b: Box) => number, along: (l: Seg, target: Box) => number = () => 0): Placing {
+function placeNear(r: Box, bw: number, bh: number, pic: Box, side: ImageSide, obstacles: readonly Obstacle[], lines: readonly Seg[], own: Obstacle, content: (b: Box) => number, along: (l: Seg, target: Box) => number = () => 0): Placing {
   if (side !== 'auto') {
     // the side asked for first; when it has no clear room (a clash, or the plate on the picture's text), the best of every side
     const asked = placeNearOn(r, bw, bh, pic, side, obstacles, lines, own, content, along);
@@ -160,7 +173,7 @@ function placeNear(r: Box, bw: number, bh: number, pic: Box, side: ImageSide, ob
   return placeNearOn(r, bw, bh, pic, side, obstacles, lines, own, content, along);
 }
 
-function placeNearOn(r: Box, bw: number, bh: number, pic: Box, side: ImageSide, obstacles: readonly Obstacle[], lines: readonly Seg[], own: Box, content: (b: Box) => number, along: (l: Seg, target: Box) => number): Placing {
+function placeNearOn(r: Box, bw: number, bh: number, pic: Box, side: ImageSide, obstacles: readonly Obstacle[], lines: readonly Seg[], own: Obstacle, content: (b: Box) => number, along: (l: Seg, target: Box) => number): Placing {
   const order = side === 'auto' ? ['right', 'left', 'below', 'above'] as const : [side] as const;
   const M = 4, cx = r.x + r.w / 2, cy = r.y + r.h / 2;
   let best: {cost: number; p: Placing} | undefined;
@@ -177,7 +190,7 @@ function placeNearOn(r: Box, bw: number, bh: number, pic: Box, side: ImageSide, 
       if (o === own) continue;
       const a = area(box, {x: o.x - 2, y: o.y - 2, w: o.w + 4, h: o.h + 4});
       if (a > 0) { cost += (o.soft ? 4000 : 100000) + a; clash ??= o.what; }
-      else if (o.of !== r && !holds(o, own) && segHits(line, o, 8)) { cost += o.soft ? 3000 : 50000; clash ??= `${o.what} (its line)`; }
+      else if (o.of !== r && !ownsLine(o, own) && segHits(line, o, 8)) { cost += o.soft ? 3000 : 50000; clash ??= `${o.what} (its line)`; }
     }
     cost += 3000 * content(box) + 800 * along(line, r); // the picture's own text and lines, read from its pixels, under the plate and the line
     for (const l of lines) {
@@ -242,7 +255,7 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
     type: 'image', id: band.id, x: ix, y, w, h, href: band.href, alt: band.alt, bytes: band.bytes, reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until}),
     marks: [], plates: [], notes: [], zooms: [], redact: [], clicks: [], anchors: [], scale: Math.min(sx, sy),
     ...(band.textPx === undefined ? {} : {textPx: band.textPx}), ...(band.minScale === undefined ? {} : {minScale: band.minScale}),
-    ...(band.children?.length ? {backdrop: true} : {}),
+    ...(band.children?.length ? {backdrop: true} : {}), ...(band.baked ? {baked: true} : {}),
   };
   if (band.crop && !band.cut) out.file = {x: ix - src.x * sx, y: y - src.y * sy, w: band.naturalW * sx, h: band.naturalH * sy};
   const plateBox = (text: string, role: LabelRole | undefined) => {
@@ -298,26 +311,29 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
   const labelPlates = (band.labels ?? []).map((l, i) => { const [lx, ly] = point(l.at, `label ${i + 1} at`), {plateH} = plateBox(l.text, l.role); return plate(l.text, lx, ly - plateH / 2, l.anchor ?? 'start', l.tone, lifeOf(band, l), l.role); });
   // a mark's label: a tab on its top-left corner inside it, or outside one of its sides (badge)
   const markPlates: LaidOutImagePlate[] = [];
+  const G = 4;
+  const sides = (r: Box, pw: number, plateH: number): Record<Exclude<ImageBadge, 'auto'>, [number, number]> => ({
+    inside: [r.x, r.y], 'outside-left': [r.x - pw - G, r.y], 'outside-top': [r.x, r.y - plateH - G], 'outside-right': [r.x + r.w + G, r.y], 'outside-bottom': [r.x, r.y + r.h + G],
+  });
+  /** badge 'auto': outside the outline at each corner, in this order; the free one that hides least of the picture's content (text, buttons). */
+  const autoSpot = (i: number, pw: number, plateH: number, plates: readonly LaidOutImagePlate[]): {p: [number, number]; name: string} | undefined => {
+    const r = must(rects[i]), at = sides(r, pw, plateH);
+    const tries: [[number, number], string][] = [[at['outside-left'], 'outside-left'], [at['outside-top'], 'outside-top'], [[r.x - pw - G, r.y + r.h - plateH], 'outside-left (at the bottom)'], [[r.x + r.w - pw, r.y - plateH - G], 'outside-top (at the right)'],
+      [at['outside-right'], 'outside-right'], [[r.x + r.w + G, r.y + r.h - plateH], 'outside-right (at the bottom)'], [at['outside-bottom'], 'outside-bottom'], [[r.x + r.w - pw, r.y + r.h + G], 'outside-bottom (at the right)']];
+    let best: {p: [number, number]; name: string; cost: number} | undefined;
+    tries.forEach(([p, name], rank) => {
+      const b = {x: p[0], y: p[1], w: pw, h: plateH};
+      if (!within(b, pic) || rects.some((o, k) => k !== i && !holds(o, r) && hits(b, o, 2)) || plates.some(q => hits(b, q, 2))) return;
+      const cost = content(b) * 100 + rank;
+      if (!best || cost < best.cost) best = {p, name, cost};
+    });
+    return best;
+  };
   marks.forEach((m, i) => {
     if (!m.label) return;
-    const r = must(rects[i]), life = lifeOf(band, m), {plateH, pw} = plateBox(m.label, m.role), G = 4;
-    const at: Record<Exclude<ImageBadge, 'auto'>, [number, number]> = {
-      inside: [r.x, r.y], 'outside-left': [r.x - pw - G, r.y], 'outside-top': [r.x, r.y - plateH - G], 'outside-right': [r.x + r.w + G, r.y], 'outside-bottom': [r.x, r.y + r.h + G],
-    };
+    const r = must(rects[i]), life = lifeOf(band, m), {plateH, pw} = plateBox(m.label, m.role);
     const mode = m.badge ?? band.badge ?? 'inside';
-    let spot = mode === 'auto' ? undefined : at[mode];
-    if (!spot) {
-      // outside the outline at each corner, in this order; the free one that hides least of the picture's content (text, buttons)
-      const tries: [number, number][] = [at['outside-left'], at['outside-top'], [r.x - pw - G, r.y + r.h - plateH], [r.x + r.w - pw, r.y - plateH - G], at['outside-right'], [r.x + r.w + G, r.y + r.h - plateH], at['outside-bottom'], [r.x + r.w - pw, r.y + r.h + G]];
-      let best: {p: [number, number]; cost: number} | undefined;
-      tries.forEach((p, rank) => {
-        const b = {x: p[0], y: p[1], w: pw, h: plateH};
-        if (!within(b, pic) || rects.some((o, k) => k !== i && !holds(o, r) && hits(b, o, 2)) || [...markPlates, ...labelPlates].some(q => hits(b, q, 2))) return;
-        const cost = content(b) * 100 + rank;
-        if (!best || cost < best.cost) best = {p, cost};
-      });
-      spot = best?.p ?? at.inside;
-    }
+    const spot = mode === 'auto' ? autoSpot(i, pw, plateH, [...markPlates, ...labelPlates])?.p ?? sides(r, pw, plateH).inside : sides(r, pw, plateH)[mode];
     markPlates.push(plate(m.label, spot[0], spot[1], 'start', m.tone ?? 'accent', life, m.role, i));
   });
   out.plates.push(...markPlates, ...labelPlates);
@@ -337,7 +353,7 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
   // the column beside the picture: items take turns down it, each as near its target's height as the ones above allow
   const column: {target: Box; w: number; h: number; put: (box: Box, line: Seg) => void}[] = [];
   const zoomTargets = (band.zooms ?? []).map((z, i) => where(z.rect, `zoom ${i + 1} rect`));
-  zoomTargets.forEach(r => obstacles.push({...r, what: 'a zoomed region'}));
+  zoomTargets.forEach(r => obstacles.push({...r, what: ZOOMED}));
   (band.zooms ?? []).forEach((z, i) => {
     const r = must(zoomTargets[i]), k = z.scale ?? 2;
     let zw = Math.round(r.w * k), zh = Math.round(r.h * k);
@@ -381,7 +397,19 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
   // the column first: its lines are fixed, and the notes over the picture keep their plates off them
   if (column.length) {
     const GAP = 8;
-    const order = column.map((c, k) => ({c, k, want: c.target.y + c.target.h / 2 - c.h / 2})).sort((a, b) => a.want - b.want || a.k - b.k);
+    // a line through another outline reads as pointing at it (the check sees it so): aim at the target's middle, else at the nearest
+    // height of it whose level line to the column passes no other outline
+    const crosses = (l: Seg, r: Box) => rects.some(m => m !== r && !ownsLine(m, rects.includes(r) ? r : {...r, what: ZOOMED}) && segHits(l, m, 8)); // 8: clear of the outline's stroke, not just of the check's 4
+    const aim = (r: Box): number => {
+      const mid = r.y + r.h / 2, cx = band.notes === 'left' ? colX + col : colX, ex = band.notes === 'left' ? r.x : r.x + r.w;
+      const tries = [mid];
+      for (let d = 4; d <= r.h / 2 - 6; d += 4) tries.push(mid - d, mid + d);
+      if (r.h >= 12) tries.push(r.y + 6, r.y + r.h - 6); // 6px off the corners
+      for (const at of tries) if (!crosses([cx, at, ex, at], r)) return at;
+      return mid;
+    };
+    // in the order of the heights they aim at, so the lines do not cross one another
+    const order = column.map((c, k) => { const a = aim(c.target); return {c, k, a, want: a - c.h / 2}; }).sort((a, b) => a.want - b.want || a.k - b.k);
     let next = y;
     const tops = order.map(o => { const t = Math.max(Math.round(o.want), next); next = t + o.c.h + GAP; return t; });
     // pull the stack back up when it runs past the picture's foot and there is room above
@@ -395,7 +423,7 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
     order.forEach((o, j) => {
       const t = must(tops[j]), bx = band.notes === 'left' ? colX + col - o.c.w : colX, box = {x: bx, y: t, w: o.c.w, h: o.c.h}, r = o.c.target;
       // a level line where the item and its target share a height, else from the item's side to the nearest point of the target's side
-      const ly = clamp(r.y + r.h / 2, t + 6, t + o.c.h - 6), ty = clamp(ly, r.y, r.y + r.h);
+      const ly = clamp(o.a, t + 6, t + o.c.h - 6), ty = clamp(ly, r.y, r.y + r.h);
       const line: Seg = band.notes === 'left' ? [bx + o.c.w, ly, r.x, ty] : [bx, ly, r.x + r.w, ty];
       o.c.put(box, line);
       bottom = Math.max(bottom, t + o.c.h);
@@ -420,7 +448,16 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
   if (clamped.length) out.clamped = clamped;
   // a badge that hides content (the picture's own text or a button)
   // only labels placed for the reader (badge 'auto' or outside): the default tab inside the outline sits on what it marks by design
-  const hidden = out.plates.filter(p => p.mark !== undefined && (marks[p.mark]?.badge ?? band.badge ?? 'inside') !== 'inside' && content(p, true) >= COVERS_WARN).map(p => p.text);
+  const hidden = out.plates.flatMap(p => {
+    const mode = p.mark === undefined ? 'inside' : marks[p.mark]?.badge ?? band.badge ?? 'inside';
+    if (mode === 'inside' || content(p, true) < COVERS_WARN) return [];
+    // a badge placed by hand: where 'auto' on that mark alone would put it (it keeps off the plates before it), when that hides little and
+    // is clear of the plates after it too
+    const k = must(p.mark), free = mode === 'auto' ? undefined : autoSpot(k, p.w, p.h, out.plates.filter(q => q.mark === undefined || q.mark < k));
+    const b = free && {x: free.p[0], y: free.p[1], w: p.w, h: p.h};
+    const ok = b && content(b, true) < COVERS_WARN && !out.plates.some(q => q.mark !== undefined && q.mark > k && hits(b, q, 2));
+    return [{text: p.text, ...(ok ? {free: free.name} : {})}];
+  });
   if (hidden.length) out.badgesCover = hidden;
   if (col || bottom > y + h) out.outer = {x: x0, y, w: total, h: Math.round(bottom - y)};
   return out;

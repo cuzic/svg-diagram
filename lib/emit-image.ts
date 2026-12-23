@@ -19,17 +19,18 @@ export function renderImage(b: LaidOutImage, day: Theme, tones: ToneEnv, stage?:
   const r4 = (r: {x: number; y: number; w: number; h: number}) => ({x: snap4(r.x), y: snap4(r.y), w: snap4(r.x + r.w) - snap4(r.x), h: snap4(r.y + r.h) - snap4(r.y)});
   const pic = r4(b);
   const tag = `${pic.x}-${pic.y}`, picId = `svgd-pic-${tag}`, n = (v: number) => Math.round(v * 100) / 100;
-  const needsId = b.zooms.length > 0 || b.redact.some(r => r.style === 'blur');
+  const needsId = b.zooms.length > 0 || (!b.baked && b.redact.some(r => r.style === 'blur'));
   const aria = b.alt ? ` role="img" aria-label="${esc(b.alt)}"` : ' aria-hidden="true"';
   if (b.file) {
     // crop: the whole file drawn larger, clipped to the picture's rectangle
     out.push(`<clipPath id="${picId}-crop"><rect x="${pic.x}" y="${pic.y}" width="${pic.w}" height="${pic.h}"/></clipPath>`);
     out.push(`<image${needsId ? ` id="${picId}"` : ''} x="${n(b.file.x)}" y="${n(b.file.y)}" width="${n(b.file.w)}" height="${n(b.file.h)}" href="${b.href}" preserveAspectRatio="none" clip-path="url(#${picId}-crop)"${aria}/>`);
   } else out.push(`<image${needsId ? ` id="${picId}"` : ''} x="${pic.x}" y="${pic.y}" width="${pic.w}" height="${pic.h}" href="${b.href}" preserveAspectRatio="none"${aria}/>`);
-  // redaction: covers drawn over the picture (the file's pixels stay underneath)
+  // redaction: baked into the picture when it was read (ADR 0129), so only a fill's tone is drawn over it; else covers (the pixels stay underneath)
   b.redact.forEach((r0, i) => {
     const r = {...r0, ...r4(r0)};
-    if (r.style === 'fill') { out.push(`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${col(toneStyle(tones, r.tone).ink)}"/>`); return; }
+    if (b.baked && r.style !== 'fill') return;
+    if (r.style !== 'blur') { out.push(`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${col(toneStyle(tones, r.tone).ink)}"/>`); return; }
     const id = `${picId}-blur${i}`;
     out.push(`<clipPath id="${id}-c"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"/></clipPath><filter id="${id}" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="8"/></filter>`);
     out.push(`<g clip-path="url(#${id}-c)" aria-hidden="true"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${PALETTE.bg}"/><use href="#${picId}" filter="url(#${id})"/></g>`);

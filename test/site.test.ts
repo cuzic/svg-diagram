@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {assignSlugs, extraClash, extraPathProblem, headersFile, isInside, manifestJson, onlyOsFiles, parseSite, slidesJson, slugify, slugSource, strangers, writtenBefore} from '../lib/site.ts';
+import {assignSlugs, extraClash, extraPathProblem, failedSlides, placeholderReason, headersFile, isInside, manifestJson, onlyOsFiles, parseSite, PLACEHOLDER_TITLE, shortReason, slidesJson, slugify, slugSource, strangers, withPlaceholders, writtenBefore} from '../lib/site.ts';
 import {PAGE_CSP, PAGE_CSP_META, PRESENT_JS, printPage, siteIndexPage, SVG_CSP, viewerPage} from '../lib/present/ui.ts';
 import {PAGE_HEADERS, SVG_HEADERS} from '../lib/present/guard.ts';
 
@@ -70,6 +70,30 @@ test('manifest.json and slides.json: sorted files, no notes, the page\'s field n
   assert.deepEqual(m, {version: 1, generator: 'svg-diagram site', title: 'T', files: ['a', 'b'], decks: [{slug: 's', title: 'T', slides: 1, cover: 's/s/h.svg'}]});
   const s = JSON.parse(slidesJson('T', [{hash: 'h', title: '一', text: '一\n二', notes: 'secret'} as {hash: string; title: string; text: string}]));
   assert.deepEqual(s, {version: 1, title: 'T', slides: [{url: 's/h.svg', title: '一', text: '一\n二'}]});
+});
+
+test('--keep-going (ADR 0134): problems placed on slides, reasons without folders, placeholders keep the references', () => {
+  const sources = new Map([['3', '/w/deck/fig.ts'], ['5:1', '/w/deck/col.ts']]);
+  assert.deepEqual(failedSlides(['✗ /w/deck/fig.ts: Cannot find module x imported from /w/deck/col.ts'], sources), new Map([[3, '✗ /w/deck/fig.ts: Cannot find module x imported from /w/deck/col.ts']]));
+  assert.equal(failedSlides(['Error: x\n    at /w/deck/fig.ts:1:1'], sources), null); // only where the line begins
+  assert.deepEqual(failedSlides(['slides[1].figure: a', '✗ slides[1].lead: b', '✗ /w/deck/fig.ts: c', '✗ /w/deck/col.ts: d'], sources), new Map([[1, 'slides[1].figure: a'], [3, '✗ /w/deck/fig.ts: c'], [5, '✗ /w/deck/col.ts: d']]));
+  assert.equal(failedSlides(['deck.json: Unexpected end of JSON input'], sources), null);
+  assert.equal(shortReason('✗ /home/u/deck/fig.ts: cannot read /home/u/data/x.csv\n    at f (file:///home/u/deck/fig.ts:1:7)'), 'fig.ts: cannot read x.csv');
+  assert.equal(shortReason('slides[2].figure: fig/a.json: bad'), 'slides[2].figure: fig/a.json: bad');
+  assert.equal(shortReason('C:\\Users\\u\\deck\\fig.ts: x'), 'fig.ts: x');
+  assert.equal(shortReason('slides[0].lead: {ref: x} names no slide'), 'slides[0].lead: ｛ref: x｝ names no slide');
+  assert.equal(shortReason('x'.repeat(200)).length, 100);
+  assert.equal(shortReason('✗ /home/Jo Ann/deck/fig.ts: cannot read /home/Jo Ann/My Data/x.csv (file:///home/Jo Ann/deck/fig.ts:1:7)', ['/home/Jo Ann']), 'fig.ts: cannot read x.csv (fig.ts:1:7)');
+  assert.equal(shortReason('C:\\Users\\Jo Ann\\OneDrive - Acme\\fig.ts: x', ['C:\\Users\\Jo Ann']), 'fig.ts: x');
+  assert.equal(shortReason('c:\\Users\\Jo Ann\\deck\\x.ts: boom', ['C:\\Users\\Jo Ann']), 'x.ts: boom');
+  assert.equal(shortReason('/home/alice/x.ts: a', ['/home/al']), 'x.ts: a');
+  assert.equal(shortReason('1/2 of the room, see a/b', ['/', 'C:\\']), '1/2 of the room, see a/b');
+  assert.equal(placeholderReason('✗ /home/Jo Ann/deck/fig.ts: token=SECRET at https://x', ['/home/Jo Ann']), 'fig.ts を実行できませんでした(誤りの全文は site の標準エラーに出ています)');
+  assert.equal(placeholderReason('slides[1].figure: bad', []), 'slides[1].figure: bad');
+  const deck = {title: 'T', slides: [{title: 'a'}, {id: 'b', section: 's', layout: 'cover', title: 'b', figure: 'f.ts'}]};
+  assert.deepEqual((withPlaceholders(deck, new Map([[1, 'x']]), [], new Set([1])) as {slides: unknown[]}).slides[1], {title: PLACEHOLDER_TITLE});
+  assert.deepEqual(withPlaceholders(deck, new Map([[1, '✗ /w/f.ts: boom']])), {title: 'T', slides: [{title: 'a'}, {id: 'b', section: 's', title: PLACEHOLDER_TITLE, lead: '理由: f.ts を実行できませんでした(誤りの全文は site の標準エラーに出ています)'}]});
+  assert.equal(JSON.parse(slidesJson('T', [{hash: 'h', title: 't', text: 'x', failed: true}])).slides[0].failed, true);
 });
 
 test('DIR: only what site wrote, nobody added to; an OS\'s files ignored', () => {

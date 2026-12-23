@@ -60,6 +60,37 @@ test('a slide that cannot be drawn: nothing written, DIR as it was', () => {
   assert.deepEqual(tree(out), before);
 });
 
+test('--keep-going (ADR 0134): a broken slide is a placeholder, the rest is written, exit 1; a broken deck still writes nothing', () => {
+  write('kg/.svg-diagram.json', {measure: 'font', fonts: JA_FONTS});
+  write('kg/boom.ts', `throw new Error('cannot read ${path.join(os.homedir(), 'My Files', 'private', 'data.csv').replace(/\\/g, '/')}');\n`);
+  const deck = write('kg/talk.json', {slides: [{title: '最初'}, {title: '壊れた図', figure: {version: 1, title: 'x', parts: [{type: 'no-such-part'}]}}, {title: '次', lead: 'リード'}, {title: '読めない図', figure: 'boom.ts'}]});
+  const broken = write('kg/broken.json', {slides: 3});
+  const dir = path.join(proj, 'kg-out');
+  const strict = run(deck, broken, '--out', dir);
+  assert.equal(strict.status, 1);
+  assert.match(strict.stderr, /nothing was written/);
+  assert.ok(!fs.existsSync(dir));
+  const whole = run(deck, broken, '--out', dir, '--keep-going');
+  assert.equal(whole.status, 1);
+  assert.match(whole.stderr, /nothing was written \(a problem above is about a deck as a whole/);
+  assert.ok(!fs.existsSync(dir));
+  const r = run(deck, '--out', dir, '--keep-going');
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /2 slide\(s\) could not be drawn and are placeholders: talk\/ slide 2, talk\/ slide 4\n$/);
+  const files = tree(dir);
+  const m = JSON.parse(files['manifest.json'] as string) as {decks: {slug: string; slides: number; failed?: number[]}[]};
+  assert.deepEqual(m.decks.map(d => [d.slug, d.slides, d.failed]), [['talk', 4, [2, 4]]]);
+  const slides = (JSON.parse(files[path.join('talk', 'slides.json')] as string) as {slides: {url: string; title: string; text: string; failed?: boolean}[]}).slides;
+  assert.deepEqual(slides.map(s => [s.title, s.failed ?? false]), [['最初', false], ['このスライドは描けませんでした', true], ['次', false], ['このスライドは描けませんでした', true]]);
+  for (const s of slides) assert.ok(files[path.join('talk', s.url)]?.startsWith('<svg'), s.url);
+  assert.match(slides[1]?.text ?? '', /理由: slides\[1\]\.figure\.parts\[0\]\.type: must be one of/);
+  assert.match(slides[3]?.text ?? '', /理由: boom\.ts を実行できませんでした/);
+  assert.ok(!(slides[3]?.text ?? '').includes('data.csv'), 'a .ts figure\'s own message is not on the site');
+  assert.match(r.stderr, /boom\.ts: .*data\.csv/); // it is in stderr
+  for (const [f, body] of Object.entries(files)) assert.ok(!body.includes(proj) && !body.includes('My Files') && !body.includes(os.homedir()), `a folder of this machine in ${f}`);
+  assert.match(files['index.html'] as string, /4 枚\(2 枚は描けず\)/);
+});
+
 test('DIR refused: not written by site, added to since, a link, or holding an input', () => {
   const other = path.join(proj, 'other');
   fs.mkdirSync(other); fs.writeFileSync(path.join(other, 'keep.txt'), 'mine');
