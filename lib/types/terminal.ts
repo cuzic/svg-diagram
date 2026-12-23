@@ -61,7 +61,7 @@ export interface TerminalRow {kind: 'cmd' | 'out' | 'comment' | 'prompt' | 'note
 export interface TerminalNote {rule: 'terminal-wrapped' | 'terminal-long-command' | 'terminal-too-many-lines' | 'terminal-slot-like' | 'terminal-slot-space' | 'terminal-note-long'; severity: 'info' | 'warn'; message: string; line?: number; measured: number; threshold: number}
 
 /** A command the HTML layer can copy (D6): the command unwrapped, its slots (hints or samples), its number, and the button's gap. */
-export interface TerminalCopy {text: string; slots: string[]; n?: number; rect: Rect}
+export interface TerminalCopy {text: string; slots: string[]; n?: number; /** Its line in `lines`. */ line: number; rect: Rect}
 
 export interface LaidOutTerminal extends Rect, Dimmed {
   type: 'terminal';

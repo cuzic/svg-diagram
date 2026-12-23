@@ -53,23 +53,28 @@ export function scanCommand(chunks: readonly TerminalChunk[], shell: TerminalShe
   const cs: {ch: string; slot: number}[] = [];
   chunks.forEach((c, k) => { for (const ch of typeof c === 'string' ? c : c.slot) cs.push({ch, slot: typeof c === 'string' ? -1 : k}); });
   const esc = SHELLS[shell].escape, brk: boolean[] = cs.map(() => false);
-  let q: string | null = null, open = -1, stop = false, slotSpace = false, error: string | undefined;
+  let q: string | null = null, open = -1, stop = false, slotSpace = false, error: string | undefined, escaped = -1;
   for (let i = 0; i < cs.length && !stop && !error; i++) {
-    const ch = cs[i]?.ch, next = cs[i + 1]?.ch, wordStart = i === 0 || cs[i - 1]?.ch === ' ';
+    // a word starts after an unescaped space or an operator: bash and PowerShell read `#` there as a comment (`a;#b`, `a&&#b`)
+    const ch = cs[i]?.ch, next = cs[i + 1]?.ch, wordStart = i === 0 || (' ;&|('.includes(cs[i - 1]?.ch ?? '') && escaped !== i - 1);
     if (q === null) {
       if (ch === ' ') { if ((cs[i]?.slot ?? -1) < 0) brk[i] = true; else slotSpace = true; continue; }
-      if (ch === esc) { i++; continue; }
+      if (ch === esc) { escaped = ++i; continue; }
       if (shell !== 'cmd' && ch === '#' && wordStart) error = 'コマンドの中の注釈は comment の行か note に書く(注釈の中で折ると、残りが別のコマンドとして動く)';
-      else if ((shell === 'bash' && ch === '$' && next === "'") || (shell !== 'cmd' && ch === '$' && next === '(')
+      else if ((shell === 'bash' && ch === '$' && next === "'") || (shell !== 'cmd' && ch === '$' && next === '(') || (shell === 'bash' && ch === '`')
         || (shell === 'powershell' && wordStart && ch === '-' && next === '-' && cs[i + 2]?.ch === '%')) stop = true;
       else if (ch === '"' || (ch === "'" && shell !== 'cmd')) { q = ch; open = i; }
     } else if (q === '"') {
       if ((shell === 'powershell' && ch === '`') || (shell === 'bash' && ch === '\\')) { i++; continue; }
+      // a command inside the quotes ("$(acme get "a b")", bash's "`…`") has quotes of its own: the rest is not read and not broken
+      if ((shell !== 'cmd' && ch === '$' && next === '(') || (shell === 'bash' && ch === '`')) { stop = true; continue; }
       if (ch === '"') { if (shell !== 'bash' && next === '"') i++; else q = null; }
     } else if (ch === "'") {
       if (shell === 'powershell' && next === "'") i++; else q = null;
     }
   }
+  // spaces at the end stay with the last word: a break there would leave a line of spaces after a continuation mark
+  for (let j = cs.length - 1; j >= 0 && cs[j]?.ch === ' '; j--) brk[j] = false;
   if (!error && q !== null && !stop) error = `引用符 ${q} が閉じていない(${open + 1} 字目): 閉じるか、引用符をエスケープする`;
   const units: CmdUnit[] = [];
   let gap = '', cur: CmdUnit | undefined, lastSlot = -2;

@@ -187,3 +187,11 @@ test('chunksOf, lineNumbers, terminalTexts and renderTerminal: the pieces the ba
   assert.match(svg, /^<rect x="[\d.]+" y="[\d.]+" width="[\d.]+" height="\d+" rx="8" fill="#/);
   assert.ok((await svgOf(D1)).includes(svg.slice(0, 200)), 'the band draws what renderTerminal writes');
 });
+
+test('PowerPoint: a command\'s box is named as one line and describes its slots\' hints (review of U1)', async () => {
+  const {laidOut} = await run({shell: 'powershell', lines: [
+    {cmd: ['acme config set user.name "', slot('Taro Yamada', '自分の名前'), '" --scopes "read write" --profile default --region east'], n: true},
+  ]}, {width: 480});
+  const xml = unzipEntry(Buffer.from(emitPptx(laidOut, {rasterFonts: [], font: 'Meiryo'})), 'ppt/slides/slide1.xml').toString();
+  assert.match(xml, /descr="acme config set user\.name &quot;Taro Yamada&quot; --scopes &quot;read write&quot; --profile default --region east\(置き換える: 自分の名前\)"/);
+});

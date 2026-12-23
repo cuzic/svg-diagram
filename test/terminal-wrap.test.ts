@@ -81,3 +81,18 @@ test('output breaks at spaces, and inside a word that does not fit; the first li
   assert.deepEqual(wrapOutput('  indented line here', w, 12), ['  indented', 'line here']);
   assert.deepEqual(wrapOutput('', w, 4), ['']);
 });
+
+test('a command inside double quotes, a comment after an operator, an escaped space, spaces at the end (review of U1)', () => {
+  // "$(…)" holds quotes of its own: nothing after it is read or broken, and its inner quotes are no error
+  assert.deepEqual(texts('echo "v: $(acme get "a b" --x)"'), ['echo', '"v: $(acme get "a b" --x)"']);
+  assert.equal(units('echo "$(echo "it\'s")"').error, undefined);
+  assert.deepEqual(texts('echo "v: $(acme get "a b")"', 'powershell'), ['echo', '"v: $(acme get "a b")"']);
+  assert.deepEqual(texts('echo "v: `acme get "a b"`" x'), ['echo', '"v: `acme get "a b"`" x']);
+  // bash and PowerShell read `#` after ; & | ( as a comment too
+  for (const c of ['echo a;#b c d', 'echo a&&#b c', 'echo a|#b c']) assert.match(units(c).error ?? '', /注釈/, c);
+  assert.equal(units('echo a;#b', 'cmd').error, undefined);
+  // an escaped space does not start a word
+  assert.equal(units('echo a\\ #b').error, undefined);
+  // spaces at the end stay with the last word
+  assert.deepEqual(lines(wrapCommand(units('aaaa bbbb   ').units, w, 10, 8, 8)), ['aaaa', 'bbbb   ']);
+});

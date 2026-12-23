@@ -48,9 +48,12 @@ export const terminalPptx: PptxAdapter<LaidOutOf<'terminal'>> = (b, ctx) => {
       return `<a:p><a:pPr algn="l"${marL > 0.5 ? ` marL="${emu(marL)}"` : ''} indent="0">${pitch}</a:pPr>${runs}</a:p>`;
     }).join('');
     const w = Math.max(...rows.map(r => r.pieces.reduce((e, p) => Math.max(e, p.x + p.w), 0))) - x0 + 8;
-    const top = first.y - lh * 0.8, text = rows.map(r => r.pieces.map(p => p.s).join('')).join('');
+    // a command is named and described as one line (as typed and copied), its slots' hints in the alt text (D1)
+    const copy = first.kind === 'cmd' ? b.copies.find(c => c.line === first.line) : undefined;
+    const top = first.y - lh * 0.8, text = copy?.text ?? rows.map(r => r.pieces.map(p => p.s).join('')).join(' ');
     out.push(sp(ctx.next(), namedAs(first.kind, text), `${xfrm({x: x0, y: top, w, h: rows.length * lh})}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/>${NO_LINE}`,
-      `<a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${paras}`));
+      `<a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${paras}`,
+      copy?.slots.length ? `${copy.text}(置き換える: ${copy.slots.join('、')})` : undefined));
   }
   for (const g of b.badges) {
     const r = {x: g.cx - g.w / 2, y: g.cy - g.r, w: g.w, h: 2 * g.r};

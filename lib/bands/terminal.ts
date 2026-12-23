@@ -41,7 +41,7 @@ function describeTerminal(data: TerminalBand): string {
     if (l.comment !== undefined) return `注釈 ${oneLine(l.comment)}`;
     if (l.out !== undefined) return `出力 ${l.out}${l.ok ? '(期待する出力)' : ''}${note}`;
     const n = numbers[i];
-    const cmd = chunksOf(l.cmd).map(c => typeof c === 'string' ? c : `${c.slot}${c.hint ? `[置き換える: ${c.hint}]` : '[置き換える所]'}`).join('');
+    const cmd = chunksOf(l.cmd).map(c => typeof c === 'string' ? c : `${c.slot}${c.hint ? `[置き換える: ${oneLine(c.hint)}]` : '[置き換える所]'}`).join('');
     return `${n === undefined ? 'コマンド' : String.fromCodePoint(0x2460 + n - 1)} ${cmd}${note}`;
   });
   return `${name}${data.title ? `「${oneLine(data.title)}」` : ''}の画面: ${parts.join('、')}`;
