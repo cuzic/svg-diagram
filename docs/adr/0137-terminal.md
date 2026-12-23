@@ -113,6 +113,8 @@ terminal({
 - 右の列: `note` が 1 つでもあれば作る。幅はいちばん長い注に合わせ、図の幅の 35% までで折り返す。注は本文の文字(sans)。
   注は、その行の 1 行目の高さにそろえる。行の高さは「コマンド(か出力)の折った行の数」と「注の折った行の数」の多いほう
   (注が次の行の注に重ならない)。注と本文の間に細い縦の線。
+- 測った位置に描く飾り(置き換え所の `soft` の地、注の列の縦の線、題の帯の下の線)は `<path>` で描く(`coordinate-grid` は
+  `rect`・`circle`・`line` だけを数えるため)。枠と題の帯は 4px の格子に乗せた `<rect>`。
 - コピーボタンの置き場所(D6)として、コマンドの桁の右端に、ボタン 1 つ分(24px)の空きをいつも取る(SVG・PPTX でも空く。
   ページだけで幅を変えると、絵とボタンの位置がずれるため)。
 - 文字: 等幅(`font: 'mono'`)。大きさは `body`(14px)。行の高さは今の係数(`LINE_HEIGHT_EM`)。
@@ -133,7 +135,8 @@ terminal({
     スライドの SVG の許可リストは変えない(輪郭にしたスライドには `<text>` が残らない)。
   - 輪郭にするとき(`lib/svg-outline.ts` の `shapeIn`)と測るとき(`lib/font-metrics.ts` の `advance`)は、family が `mono` の run に
     `liga`・`calt`・`dlig` を切る feature を渡す(harfbuzzjs の `shape` の features の引数)。等幅のフォントでは幅は変わらない(合字も 1 字分ずつの幅を持つ)。
-- 図の題(`diagram({title})`)とは別に、枠の題がある。枠の題は本文の文字(sans)。
+- 図の題(`diagram({title})`)とは別に、枠の題がある。枠の題は本文の文字(sans)で、色は `text`(`border` の地の上で
+  `muted` は 3.92:1 と 4.5:1 に届かないため)。右の shell の名前も `text`。
 
 ### D3: 長いコマンドの折り返し
 
@@ -203,7 +206,9 @@ PPTX の組み方:
 - 1 つの `cmd` は 1 つの文字の箱(コマンドの桁の x)で、折った行ごとに 1 段落。続きの記号は段落の最後の字で、後ろに空白を
   付けない(ターミナルの adapter は、左寄せの行の後ろに空白を足す `breakSpaces`(`lib/pptx/text.ts`)を使わない)。続きの行の字下げ 2 字は、段落の `marL`(測った
   2 字分の幅)で付ける。箱の `bodyPr` は `wrap="none"`(PowerPoint に折らせない)。`out` と `comment` も同じ。
-- 置き換え所は、下線(`u="sng"`。線の色は `accent`)と、`soft` の地(run の `highlight`)の run。`lib/pptx/text.ts` の `runXml` に `underline` を足す。
+- 置き換え所は、下線(`u="sng"`。線の色は `accent`)と、`soft` の地(run の `highlight`)の run。`lib/pptx/text.ts` の `runXml` に、下線(`u="sng"`)・下線の色
+  (`a:uFill`)・地(`a:highlight`)を、DrawingML の順(`a:highlight` は塗りの後、`a:uFill` の前)で書く引数を足す。`a:highlight` を
+  描かない古い PowerPoint では地が出ず下線だけになる(下線だけでも置き換え所と分かる)。
 - 等幅の face: ターミナルは、設定の `font` があっても `DEFAULT_MONO_FONT`(BIZ UDGothic)を使う(決めること 11)。今の
   `fontsOf(font)` は `font` を等幅にも使うので、ターミナルの adapter だけ等幅の face を固定する。
 - BIZ UDGothic は Windows 10(1809)以降にある。Mac の PowerPoint で無いときは代わりのフォントで描かれ、幅の広いフォントなら
@@ -299,8 +304,12 @@ PPTX の組み方:
   幅の試し(ADR 0060)が狭い幅で描いて大きく広げる候補を探し、上限は 1.5 倍(`fit: 'width'` では試さず、上限 1.25 倍)。
 - `fit: 'fill'` の幅の試しでは、いちばん広い幅で折れないコマンドが折れる幅は選ばない。`terminal-wrapped` は info で、今の幅の
   試しが比べる flags(`deck-render-figure.ts` の `ruleIds([...verdict.warnings, ...verdict.problems])`。warn と誤りだけ)に入らない
-  ので、`lib/deck-layout.ts` に、info でも flags に入れる規則の集合 `FILL_INFO_RULES = new Set(['terminal-wrapped'])` を置き、
-  `deck-render-figure.ts` が `verdict.findings` からその規則を flags に足す(規則の id で選ぶので、帯の種類の分岐ではない)。
+  ので、`lib/deck-layout.ts` に flags を作る関数 `fillFlags(verdict)` を 1 つ置き、flags を作る所をすべてこれに替える:
+  `lib/deck-render-figure.ts` の 5 か所(`sized` :18、幅の試し :79、`fillWidthNote` の :142・:146、列の図 :167)と、Worker の
+  PPTX デッキの `lib/spec-edge-core.ts` の `planFindings`(info の `cause-line-scale-dropped` を flags に足している前例)。
+  `fillFlags` は今の `ruleIds([...warnings, ...problems])` に、`verdict.findings` の `terminal-wrapped` を足す。flags は id で比べる
+  ので、折れたコマンドごとに別の flag にする: `terminal-wrapped@<部品の場所>.lines[<行>]`(940 で 1 つ折れていても、狭い幅で
+  別のコマンドが折れれば新しい flag になり、その幅は選ばれない)。規則の id で選ぶので、帯の種類の分岐ではない。
   ほかの図の flags は変わらない。文字を大きくする代わりにコマンドを折ることはしない。
 - 目安(skill の説明に書く): 幅 940 で 14px の等幅(Liberation Mono で 1 字 8.4px)なら、1 行に入るのは注の列が無いときおよそ
   95 字、注の列があるときおよそ 65 字。スライドで 1.25〜1.5 倍に広がると、17.5〜21px になる。
@@ -366,7 +375,8 @@ PPTX の組み方:
 | `test/fixtures/rule-locations.ts`・`dsl-exports.json`・`public-exports.json` | 新しい規則と export | U1 |
 | `lib/spec-parts/terminal.ts`(新)、`lib/spec-parts/rN.ts`(登録)、`lib/spec-parts/selective/terminal.ts`(新)、`lib/spec-cli-parts.ts`、`lib/schema-files.ts`、`package.json`(部品だけの入口の export)、`scripts/check-package-bundles.ts`、`docs/tree-shaking-checklist.md` | D9 | U2 |
 | `lib/deck-rules.ts`(`PART_NOT_TEXT`、`deck-same-form` の扱い) | D8 | U2 |
-| `lib/deck-layout.ts`(`FILL_INFO_RULES`)・`lib/deck-render-figure.ts`(flags) | D7 の幅の試し | U2 |
+| `lib/deck-layout.ts`(`fillFlags`)・`lib/deck-render-figure.ts`(flags の 5 か所)・`lib/spec-edge-core.ts`(`planFindings`) | D7 の幅の試し | U2 |
+| `lib/verify-core.ts` | `day` で書く図(medium が slide)でも、`terminal-` の規則を通す一覧に足す | U1 |
 | `lib/present/render-deck.ts`・`lib/present/ui.ts`(層・`loadStatic`・`#copylive`)・`serve-diagram.ts`・`site-diagram.ts`・`lib/site.ts`・`lib/present/publish.ts`(運ばない知らせ) | D6 | U3 |
 | `README.md`・`skills/svg-diagram/references/`・`examples/terminal.ts`・`examples/terminal-deck.json` | 使い方と例(例は架空の `acme`) | U1〜U3 |
 
@@ -383,7 +393,7 @@ PPTX の組み方:
 - 引用符と折り返し(`lib/terminal-wrap.ts`): 空白でだけ折る・引用符の中で折らない(`"a b"` が 1 塊)・`slot` の中で折らない・
   引用符が `slot` をまたぐ(D1 の例)・`"it's"`・bash の `\"`・PowerShell の `` `" `` と `""` と `''`・cmd の `don't`(誤りに
   ならない)と `""`・閉じていない引用符が誤り・続きの記号の幅を取る(付けてちょうど入る / 1 字はみ出す の境目)・1 塊が長すぎる
-  と誤り・cmd で `"` の前では折らない・`out` は空白が無くても折れる・シェルごとの記号。
+  と誤り・cmd の続きの行の頭に空白がある・`out` は空白が無くても折れる・シェルごとの記号。
 - 使えない文字: 改行・タブ・C0・C1・双方向の制御文字・幅の無い文字・タグの文字・ノーブレークスペースが、それぞれ場所つきの
   誤りになる。曲がった引用符が `cmd` で誤り。絵文字が `cmd`・`prompt` で誤り、`out` では字の無い検査に当たる。DSL でも 300 字を
   超える `cmd` が誤り。
@@ -391,7 +401,8 @@ PPTX の組み方:
 - 折り返しの幅: 1 行目 W − s、2 行目から W − i − s の境目(ちょうど入る / 1 字はみ出す)。記号の後ろに何も無い。折った所の
   空白の並びが消える。bash・PowerShell のコマンドの後ろの `#` 注釈が誤り、cmd の `#` は誤りでない。`$(`・`$'`・`--%` の後で折れない。
 - 空白: 列をそろえた `out` と頭の字下げのある `out` が、SVG・輪郭にした SVG・`build --html` で x の位置を保つ。
-- 幅の試し: 563 で折れて 940 で折れないターミナルは、`fit: 'fill'` で 563 に描かれない。ほかの図の flags は変わらない。
+- 幅の試し: 563 で折れて 940 で折れないターミナルは、`fit: 'fill'` で 563 に描かれない(スライド全体の図・列の図・Worker の
+  PPTX デッキの 3 つで)。940 で ① が折れていても、563 で ③ も折れるなら 563 は選ばれない。ほかの図の flags は変わらない。
 - 色: `theme: 'amber'` で置き換え所の文字が 4.5:1 以上。`.sd-m` に `font-variant-ligatures: none`。ボタンの位置がズームで
   計算し直され、大きさが変わらない。
 - 番号: `n: true` だけを数え、`n: 3` から続く。減る番号は誤り。
@@ -552,3 +563,17 @@ PPTX の組み方:
 | m5 amber の強調の色が 4.5:1 に届かない | 置き換え所の文字は本文の色、`soft` の地と `accent` の下線にした |
 | m6 W とボタンの空き | W はボタンの空きを除いた幅 |
 | n1〜n7 | cmd の続きの行の規則を 1 つに、21 番目の番号、`terminal+terminal` は数える、features の書き方、`slots` の型、警告を `said` に、空白のある見本の知らせ `terminal-slot-space` |
+
+## レビューで直したこと(4 巡目)
+
+`0137-opus-review-round4.md`(Blocker 0・Major 2・Minor 4・nit 6)。
+
+| 指摘 | 直したこと |
+|---|---|
+| M1 flags を作る所が 1 か所しか書いていない | `fillFlags` を 1 つ置き、`deck-render-figure.ts` の 5 か所と Worker の `planFindings` をすべて替える(D7・D10) |
+| M2 id で比べると 2 つ目の折れが見えない | 折れたコマンドごとの flag `terminal-wrapped@<場所>` にした。テストを足した |
+| m1 `a:highlight` と `a:uFill` | D5 に、書く要素と順と、古い PowerPoint での見え方を書いた |
+| m2 地と線の要素 | 測った位置の飾りは `<path>`、枠と題の帯は格子に乗せた `<rect>`(D2) |
+| m3 題の帯の文字の色 | `text` にした |
+| m4 `day` の図で規則が働かない | `verify-core.ts` の一覧に `terminal-` の規則を足す(D10) |
+| n(テストの計画の cmd の行など) | テストの計画の cmd の行を直した |
