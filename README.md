@@ -1087,10 +1087,13 @@ terminal({
 - `slot(見本, 説明?)` は受講者が自分の値に置き換える所。薄い地と下線で描く。説明は図には描かず、読み上げ・PowerPoint の代替の文・HTML のコピーの知らせに入る。
 - 長いコマンドは、引用符の外の空白でだけ折る(語・引用符の中・置き換える所の中では折らない)。折った行の終わりにシェルの続きの記号(`` ` ``・`\`・`^`)を付けるので、見たとおりに打っても 1 つのコマンドとして動く。1 つの塊が行に入らないと誤り。`out` は空白で、空白が無ければどこででも折る。
 - 誤り(場所つきで止まる): 1 行に種類が 0 か 2 つ以上、`ok` が `out` 以外、閉じていない引用符、曲がった引用符(“ ”)、改行・タブ・見えない文字・ノーブレークスペース、`cmd` と `prompt` の絵文字、bash と PowerShell のコマンドの後ろの `#` 注釈(`comment` の行か `note` に書く)、番号が増えない、`cmd` 300 字超。
-- 知らせ: `terminal-wrapped`(info、折れた。`data.flag` はデッキの幅の試しが比べる印)、`terminal-long-command`(3 行以上に折れた)・`terminal-too-many-lines`(折った後で 14 行超)は warn、`terminal-slot-like`(`<your-name>` などが slot になっていない)・`terminal-slot-space`(引用符の外の見本に空白)・`terminal-note-long`(注が 20 字超)は info。
+- 知らせ: `terminal-wrapped`(info、折れた。`check --format json` の `data.flag` はデッキの幅の試しが比べる印)、`terminal-long-command`(3 行以上に折れた)・`terminal-too-many-lines`(折った後で 14 行超)は warn、`terminal-slot-like`(`<your-name>` などが slot になっていない)・`terminal-slot-space`(引用符の外の見本に空白)・`terminal-note-long`(注が 20 字超)は info。
 - 文字は等幅(合字は切る: `--` や `->` は打つ文字のまま)。コマンド・出力・プロンプトは表記ゆれの検査(`term-variant`)に数えない(注釈・注・題は数える)。幅 940 で 14px なら、1 行に入るのは注の列が無いとおよそ 95 字、あるとおよそ 65 字。
 - PowerPoint では、枠・番号・OK の印が図形、プロンプトは別の文字の箱(コマンドを選んでコピーしてもプロンプトは入らない)、コマンドは折らない文字の箱(折った行ごとに段落、等幅は設定の `font` にかかわらず BIZ UDGothic)、置き換える所は下線と地のある文字になる。PowerPoint の自動の引用符の置き換え(" が “ ” になる)は、コマンドを書き換えるときに切っておく。
-- 例は `examples/terminal.ts`。
+- JSON spec(deck.json・MCP)では部品 `{"type": "terminal", "shell": "powershell", "lines": [...]}` で同じ図になる。置き換える所は `{"slot": "Taro Yamada", "hint": "自分の名前"}` を `cmd` の配列に入れる(`"cmd": ["acme config set user.name \"", {"slot": "Taro Yamada"}, "\""]`)。誤りは DSL と同じ文が `parts[0].lines[1].cmd` のような場所つきで返る。部品だけの入口は `svg-diagram/spec/parts/terminal`。
+- デッキでは、`fit: "fill"`(既定)の幅の試しが、幅 940 で 1 行のコマンドを折る狭い幅を選ばない。デッキの検査は、コマンド・出力・プロンプト・`shell` を読まず(`shell: "powershell"` と別のスライドの「PowerShell」は表記ゆれにならない)、ターミナルだけのスライドを「同じ見せ方」(`deck-same-form`)の数に入れない。
+- `serve`(手元)と `site` のページでは、各コマンドの 1 行目の右端にコピーのボタンが出る。写るのは折る前の 1 本のコマンド(プロンプト・続きの記号・番号・末尾の改行は入らない)。置き換える所があると、写した後に「置き換える所があります: 自分の名前」と 4 秒出る。クリップボードが使えないページ(別の PC から `http://` で開いたとき)では、コマンドを選んだ箱が出るので Ctrl+C で写す。`serve --publish` の公開のページには出ない。1 枚に 30 を超えるコマンドは、最初の 30 だけにボタンが出る(警告が出る)。
+- 例は `examples/terminal.ts`、デッキの例は `examples/terminal-deck.json`。
 
 ### クラス図（`classDiagram`）
 

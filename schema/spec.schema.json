@@ -219,6 +219,7 @@
               "calendar",
               "tree",
               "dependencyNetwork",
+              "terminal",
               "faultTree",
               "bowtie",
               "fmea",
@@ -291,6 +292,7 @@
               "A schedule calendar: the weeks as rows of seven days (one table even across months; the 1st of a month is written '5/1' (en: 'May 1') and a thick line steps between the months), the day's events as chips, days off as filled cells with a name, and bands of several days cut at each week's end with ▶ / ◀ marks. Two events on one day: write the same `on` twice. Holidays are not built in: write them in `off`. A day off is `{on}` or `{from, to}`, with an optional label. A cell shows `maxPerDay` items (default 3), then 'ほか N 件' (en: '+N more'); what is not written, and names that do not fit a cell (most of them at width 440), go to a numbered list under the table. Use gantt for the spans, dependencies and progress of several tasks, timeline for a time axis without weekdays, routeStrip for the times within one day, table for a table that is not dates.",
               "A tree of boxes joined by lines, such as an organization, a breakdown of work (WBS) or a category hierarchy: the root at the top (or the left with dir right), each node with its children below it.",
               "A dependency network: things (services, modules, teams) and typed arrows between them: depends, uses, blocks or relates. A node kind and each arrow type are named in a legend; a weight thickens the arrow.",
+              "Command-line steps as a terminal window: each line is a command (after the prompt, with a number in the left gutter and a short note in the right column), output (muted, with an OK mark for the expected output) or a comment. A slot marks the value a learner replaces. A long command breaks only at spaces outside quotes, each broken line ending in the shell's continuation mark, so it still runs typed as drawn. Commands, output and prompts are not read by the spelling checks. In serve and site, each command gets a copy button. Use it for the steps of a hands-on session, not a table of commands.",
               "A fault tree (FTA): the top event (the failure to prevent) at the top, a logic gate under each event (and, or, vote, inhibit) and its inputs below, down to basic events (circles) and undeveloped events (diamonds). An event with no gate needs a kind. `{ref: id}` repeats a basic event that feeds two gates. cutSets marks the events that alone cause the top event; quant works out its probability from every basic event's p.",
               "A bow-tie diagram for a risk: the top event (the moment control is lost) in the middle under its hazard, the threats that cause it on the left with the preventive barriers between them and it, and the consequences on the right with the barriers that limit them. The figure is one row of boxes across: keep every label short (about 10 characters), and give at most two barriers per threat or consequence; one fits best.",
               "An FMEA table (failure mode and effects analysis): for each item, how it can fail, the effect, the cause and the action, rated S (severity), O (occurrence) and D (detection) from 1 to 10. RPN = S x O x D is worked out and coloured against the threshold; `after` gives the ratings once the action is taken.",
@@ -955,6 +957,21 @@
             },
             "then": {
               "$ref": "#/definitions/part.dependencyNetwork"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "terminal"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "$ref": "#/definitions/part.terminal"
             }
           },
           {
@@ -2945,6 +2962,41 @@
                   "from": "api",
                   "to": "db",
                   "type": "depends"
+                }
+              ]
+            }
+          },
+          {
+            "label": "terminal",
+            "description": "Command-line steps as a terminal window: each line is a command (after the prompt, with a number in the left gutter and a short note in the right column), output (muted, with an OK mark for the expected output) or a comment. A slot marks the value a learner replaces. A long command breaks only at spaces outside quotes, each broken line ending in the shell's continuation mark, so it still runs typed as drawn. Commands, output and prompts are not read by the spelling checks. In serve and site, each command gets a copy button. Use it for the steps of a hands-on session, not a table of commands.",
+            "body": {
+              "type": "terminal",
+              "shell": "powershell",
+              "title": "acme を入れる",
+              "lines": [
+                {
+                  "comment": "版を確かめる"
+                },
+                {
+                  "cmd": "acme --version",
+                  "n": true,
+                  "note": "入っているか"
+                },
+                {
+                  "out": "acme 2.1.0",
+                  "ok": true
+                },
+                {
+                  "cmd": [
+                    "acme config set user.name \"",
+                    {
+                      "slot": "Taro Yamada",
+                      "hint": "自分の名前"
+                    },
+                    "\""
+                  ],
+                  "n": true,
+                  "note": "名前を設定"
                 }
               ]
             }
@@ -11880,6 +11932,150 @@
       ],
       "additionalProperties": false,
       "description": "A dependency network: things (services, modules, teams) and typed arrows between them: depends, uses, blocks or relates. A node kind and each arrow type are named in a legend; a weight thickens the arrow."
+    },
+    "part.terminal": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "terminal"
+        },
+        "shell": {
+          "type": "string",
+          "enum": [
+            "powershell",
+            "bash",
+            "cmd"
+          ],
+          "description": "The shell: its prompt, continuation mark (` \\ ^), comment mark (# or REM) and quoting rules."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "The window's title (default: the shell's name).",
+          "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+          "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+        },
+        "prompt": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "The prompt instead of the shell's (PS>, $, >): 'PS C:\\work>', '(.venv) $'. An empty string draws none."
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "cmd": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "description": "The command as typed.",
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                    "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 300,
+                          "description": "Characters of the command (a space alone is fine)."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "slot": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60,
+                              "description": "The sample value the learner replaces with their own (\"Taro Yamada\"): drawn on a soft ground with an underline, copied as it is.",
+                              "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                              "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                            },
+                            "hint": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 30,
+                              "description": "What to put there (\"自分の名前\"): read out, in the PowerPoint alt text and in the copy notice; not drawn.",
+                              "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                              "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                            }
+                          },
+                          "required": [
+                            "slot"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 300
+                  }
+                ],
+                "description": "The command: a string, or strings and {\"slot\"} pieces in order (quotes may open before a slot and close after it). 300 characters in all."
+              },
+              "out": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "A line of output, drawn as it is (its spaces kept)."
+              },
+              "comment": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "A comment line, after the shell's comment mark.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "n": {
+                "oneOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  }
+                ],
+                "description": "cmd only: true numbers the commands from the top (①②③); a number (1 to 20) sets it. Numbers only grow (true or 1 to 20; leave it out for no number)."
+              },
+              "prompt": {
+                "type": "string",
+                "maxLength": 20,
+                "description": "The prompt instead of the shell's (PS>, $, >): 'PS C:\\work>', '(.venv) $'. An empty string draws none."
+              },
+              "ok": {
+                "type": "boolean",
+                "description": "out only: true (the only value) draws the mark of the expected output."
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "cmd and out: a word in the right column (20 characters reads best).",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 30
+        }
+      },
+      "required": [
+        "type",
+        "shell",
+        "lines"
+      ],
+      "additionalProperties": false,
+      "description": "Command-line steps as a terminal window: each line is a command (after the prompt, with a number in the left gutter and a short note in the right column), output (muted, with an OK mark for the expected output) or a comment. A slot marks the value a learner replaces. A long command breaks only at spaces outside quotes, each broken line ending in the shell's continuation mark, so it still runs typed as drawn. Commands, output and prompts are not read by the spelling checks. In serve and site, each command gets a copy button. Use it for the steps of a hands-on session, not a table of commands."
     },
     "part.faultTree": {
       "type": "object",

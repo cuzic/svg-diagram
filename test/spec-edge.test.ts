@@ -241,7 +241,9 @@ test('the TOC trees, the cloud and the value chain outline with no feature lost'
 
 test('the outlines land where the text was, in its colour: the pictures match in every channel', async () => {
   const engine = realEngine();
-  for (const s of richSpecs()) {
+  // a terminal is left out: the engine has no monospaced font (a Worker bundles Noto Sans JP alone), so it lays the commands out in that,
+  // while the Node path measures them with the system's monospace (ADR 0137: the edge entries draw a terminal in proportional type)
+  for (const s of richSpecs().filter(x => (x.parts as {type?: string}[])[0]?.type !== 'terminal')) {
     const edge = await renderSpecEdge(s, engine), node = await renderSpec(s, {config: {measure: 'font', fonts: JA_FONTS}});
     assert.deepEqual(edge.issues, [], JSON.stringify(s).slice(0, 80));
     const a = await rasterizeWithResvg(edge.svg as string), b = await rasterizeWithResvg(node.svg as string, {fonts: JA_FONTS});

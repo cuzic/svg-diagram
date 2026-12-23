@@ -15,7 +15,9 @@ import type {Diagram, MeasureRequest} from '../types/core.ts';
 import type {LaidOutDiagram} from '../types/index.ts';
 import type {Config} from '../types/project.ts';
 import {slideSvg, slideText} from './slide-svg.ts';
-import {videoOnSlide, type SlideVideo} from '../deck-video.ts';
+import {copiesOnSlide, MAX_SLIDE_COPIES, videoOnSlide, type SlideCopy, type SlideVideo} from '../deck-video.ts';
+import {definitionOfBand} from '../full-definitions.ts';
+import type {Band} from '../types/index.ts';
 import {checkSlideSvg} from './svg-allow.ts';
 
 export interface RenderedSlide {
@@ -26,6 +28,8 @@ export interface RenderedSlide {
   text: string;
   /** ADR 0124: the videos laid over the slide's pictures of them, where it has any. */
   videos?: SlideVideo[];
+  /** ADR 0137 D6: the copy buttons of the slide's commands, where it has any. */
+  copies?: SlideCopy[];
   title: string;
   notes: string;
 }
@@ -156,6 +160,11 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
     const allowed = checkSlideSvg(out.svg);
     if (!allowed.ok) for (const p of allowed.problems) errors.push(`${here}: the slide SVG has ${p.what} (${p.where})`);
     if (out.missing.length || out.unsupported.length || !allowed.ok) return null;
+    // ADR 0137 D6: each command's copy button, at its room on the slide (a band definition's copyTargets)
+    const copiesOf = (d: DrawnFigure | null | undefined, place: {x: number; y: number; k: number} | null | undefined) => d && place
+      ? copiesOnSlide(d.laidOut, b => definitionOfBand(b as Band)?.copyTargets?.(b as never), place, {w: SLIDE_W, h: SLIDE_H}) : [];
+    const copies = [...copiesOf(f, layout.figure), ...layout.columns.flatMap((c, j) => copiesOf(cols[j], c.figure))];
+    if (copies.length > MAX_SLIDE_COPIES) said.push({at: '', text: `${copies.length} commands to copy: a page shows the copy buttons of the first ${MAX_SLIDE_COPIES} only. Split the slide`});
     for (const w of said) warnings.push(`${here}${w.at}: ${w.text}`);
     const firstTitle = f?.title ?? cols.find(c => c)?.title;
     const video = (k: string, d: DrawnFigure | null | undefined, place: {x: number; y: number; k: number} | null | undefined) => {
@@ -163,7 +172,7 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
       return v && d && place ? [videoOnSlide(v, d.laidOut, place, {w: SLIDE_W, h: SLIDE_H})] : [];
     };
     const videos = [...video(figureKey(i), f, layout.figure), ...layout.columns.flatMap((c, j) => video(figureKey(i, j), cols[j], c.figure))];
-    const slide = {svg: out.svg, hash: sha256(out.svg), text: slideText(s, f?.title, cols.map(c => c?.title)), title: s.title ?? firstTitle ?? '', ...(videos.length ? {videos} : {})};
+    const slide = {svg: out.svg, hash: sha256(out.svg), text: slideText(s, f?.title, cols.map(c => c?.title)), title: s.title ?? firstTitle ?? '', ...(videos.length ? {videos} : {}), ...(copies.length ? {copies} : {})};
     const k = keys[i];
     if (k && cache) cache.set(k, {slide, warnings: said});
     return {...slide, notes: s.notes ?? ''};

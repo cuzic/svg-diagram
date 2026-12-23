@@ -146,7 +146,7 @@
 - [x] `calendar`（予定カレンダー。個別入口 `svg-diagram/bands/calendar` からの SVG と依存除外、spec の部品 `svg-diagram/spec/parts/calendar` も検証済み）
 - [x] `geoMap`（簡易地図。個別入口 `svg-diagram/bands/geo-map` からの SVG と依存除外、spec の部品 `svg-diagram/spec/parts/geo-map` も検証済み）
 - [x] `routeStrip`（道のり図。個別入口 `svg-diagram/bands/route-strip` からの SVG と依存除外、spec の部品 `svg-diagram/spec/parts/route-strip` も検証済み）
-- [ ] `terminal`（ターミナルの画面。個別入口 `svg-diagram/bands/terminal` からの SVG と依存除外は検証済み。spec の部品は ADR 0137 U2）
+- [x] `terminal`（ターミナルの画面。個別入口 `svg-diagram/bands/terminal` からの SVG と依存除外、spec の部品 `svg-diagram/spec/parts/terminal` も検証済み）
 
 ## グラフ・図式
 
