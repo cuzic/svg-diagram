@@ -112,7 +112,7 @@ try {
     tree: ['mindmap', 'tree'],
   };
   const standaloneSpecBands = [
-    'bowtie', 'bubble', 'butterfly', 'chevron', 'cloud', 'combo', 'compare', 'concentric', 'cycle',
+    'bowtie', 'bubble', 'butterfly', 'calendar', 'chevron', 'cloud', 'combo', 'compare', 'concentric', 'cycle',
     'forest', 'funnel', 'gantt', 'harvey', 'heatmap', 'pert', 'pyramid', 'quadrant', 'radar', 'route-strip', 'sankey', 'sequence',
     'timeline', 'tornado', 'treemap', 'value-chain', 'venn', 'waterfall',
   ];
@@ -125,7 +125,7 @@ try {
   const {exports: published} = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as {exports: Record<string, ExportTarget>};
   // The public spec parts; specBands must list each one so every part gets a catalog bundle case.
   const specParts = [
-    'affinity', 'bars', 'board', 'bowtie', 'boxplot', 'bpmn', 'bubble', 'burndown', 'burnup', 'butterfly', 'causal-loop', 'cause-tree',
+    'affinity', 'bars', 'board', 'bowtie', 'boxplot', 'bpmn', 'bubble', 'burndown', 'burnup', 'butterfly', 'calendar', 'causal-loop', 'cause-tree',
     'check-sheet', 'chevron', 'class-diagram', 'cloud', 'combo', 'compare', 'concentric', 'control-chart', 'cycle', 'decision-ladder',
     'dependency-network', 'fault-tree', 'flowchart', 'fmea', 'funnel', 'gantt', 'harvey', 'heatmap', 'histogram', 'is-is-not',
     'journey-map', 'lines', 'matrix', 'mekko', 'mindmap', 'pareto', 'pdpc', 'pert', 'pyramid', 'qfd', 'quadrant', 'raci', 'radar',

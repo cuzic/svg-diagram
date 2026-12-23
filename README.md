@@ -1033,6 +1033,7 @@ calendar({from: '2031-04-20', to: '2031-05-10',
 - 日付は `'YYYY-MM-DD'`。実在しない日付、`to` が `from` より前、期間の外の予定、期間と重ならない帯、同じ日が 2 回休みは、`events[3].on` のような場所つきで止まる。
 - `lang: 'en'` で曜日(Sun … Sat)・見出し(April–May 2031)・一覧の日付(Thu Apr 3)・「+2 more」・`desc` の文が英語になる。PowerPoint では編集できる図形(札と帯は名前の入った角丸の四角、マスの枠は線)になる。
 - 使い分け: 何本もの作業の期間・依存・進み具合なら `gantt`、曜日の要らない期間の軸なら `timeline`、1 日の中の時刻なら `routeStrip`、日付でない表なら `table`。例は `examples/calendar.ts`(幅 940)と `examples/calendar-narrow.ts`(幅 440、番号と一覧)。
+- JSON spec(deck.json・MCP)では部品 `{"type": "calendar", "from", "to", "events"?, "spans"?, "off"?, "weekStart"?, "maxPerDay"?, "labels"?}` で同じ図になる。日付と範囲の誤りは DSL と同じ文が `parts[0].events[3].on` のような場所つきで返り、spec の `lang: "en"` で曜日と日付が英語になる。部品だけの入口は `svg-diagram/spec/parts/calendar`。デッキの例は `examples/calendar-deck.json`(カレンダーを `width: 440` で描き、道のり図と 2 列に並べる)。
 
 ### クラス図（`classDiagram`）
 

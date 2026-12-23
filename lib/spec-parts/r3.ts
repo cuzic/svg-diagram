@@ -1,12 +1,13 @@
 // Spec parts of round R3 (see lib/spec.ts): each keeps its schema, example, checks and builder together.
-// Systems and plans: a BPMN process, a class diagram, a PERT network, a time axis, a route strip, a tree and a dependency network.
-import {bpmn, classDiagram, dependencyNetwork, pert, routeStrip, timeline, tree} from '../dsl-pure.ts';
+// Systems and plans: a BPMN process, a class diagram, a PERT network, a time axis, a route strip, a calendar, a tree and a dependency network.
+import {bpmn, calendar, classDiagram, dependencyNetwork, pert, routeStrip, timeline, tree} from '../dsl-pure.ts';
 import type {PartDef} from '../spec-kit.ts';
 import {defineBpmnPart} from './bpmn.ts';
 import {defineClassDiagramPart} from './class-diagram.ts';
 import {definePertPart} from './pert.ts';
 import {defineTimelinePart} from './timeline.ts';
 import {defineRouteStripPart} from './route-strip.ts';
+import {defineCalendarPart} from './calendar.ts';
 import {defineTreePart} from './tree.ts';
 import {defineDependencyNetworkPart} from './dependency-network.ts';
 
@@ -18,6 +19,7 @@ export const PARTS_R3: readonly PartDef[] = [
   definePertPart<ReturnType<typeof pert>>(pert),
   defineTimelinePart<ReturnType<typeof timeline>>(timeline),
   defineRouteStripPart<ReturnType<typeof routeStrip>>(routeStrip),
+  defineCalendarPart<ReturnType<typeof calendar>>(calendar),
   defineTreePart<ReturnType<typeof tree>>(tree),
   defineDependencyNetworkPart<ReturnType<typeof dependencyNetwork>>(dependencyNetwork),
 ];
