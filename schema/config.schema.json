@@ -481,6 +481,11 @@
           "minLength": 1,
           "description": "表の「構成比」「割合」の列が、合計 100% にならない（許容する理由を書く）"
         },
+        "table-note-rows": {
+          "type": "string",
+          "minLength": 1,
+          "description": "表の注の行（{note}）が、セルの行より多い（表より箇条書きが向いている）（許容する理由を書く）"
+        },
         "arrow-labels": {
           "type": "string",
           "minLength": 1,

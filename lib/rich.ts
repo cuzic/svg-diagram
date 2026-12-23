@@ -6,7 +6,7 @@
 //   box({body: ['許可は ', em.danger(em.b('ユーザー')), ' が決める']})
 import {isSolidTone, ownsFillText, textKeyOf, NO_TONES} from './tokens.ts';
 import type {TextTone} from './types/core.ts';
-import type {BoxBand, BoxLine, BoxOpts, RichSpans, RichText, Span, Styled} from './types/text-bands.ts';
+import type {BoxBand, BoxLine, BoxOpts, CellText, CodePart, RichSpans, RichText, Span, Styled} from './types/text-bands.ts';
 
 /** The brand of a Styled part. */
 export const RICH = Symbol('svg-diagram.rich');
@@ -27,7 +27,45 @@ export const em = {
   muted: (of: string | Styled): Styled => styled('muted', of, {tone: 'muted'}),
   /** The normal text colour, inside a run that is in another tone. */
   text: (of: string | Styled): Styled => styled('text', of, {tone: 'text'}),
+  /** Inline code in a table cell (ADR 0138): `cell(['', em.code('acme --version'), ' を打つ'])`. Monospace on a light ground, never broken between lines. */
+  code: (code: string): CodePart => {
+    const bad = codeProblem(code);
+    if (bad) throw new Error(`em.code(${JSON.stringify(code)}): ${bad}`);
+    return {[RICH]: true, code};
+  },
 };
+
+/**
+ * What is wrong with inline code (ADR 0138), or undefined: it is one line of visible characters with single spaces between words
+ * (SVG collapses runs of white space, so anything else would be drawn narrower than it was measured).
+ */
+export function codeProblem(code: unknown): string | undefined {
+  if (typeof code !== 'string' || !/[^\s\u200b-\u200d\u2060\ufeff]/.test(code)) return 'the code must be a non-empty string';
+  if (/[\n\r\t]/.test(code)) return 'inline code is one line: no line break or tab';
+  if (code !== code.trim()) return 'no space at the start or end of inline code (put the space in the text around it)';
+  if (/\s{2}/.test(code)) return 'no run of spaces inside inline code (one space between words)';
+  return undefined;
+}
+
+const isCode = (x: unknown): x is CodePart => isStyled(x) && typeof (x as {code?: unknown}).code === 'string';
+
+/**
+ * A table cell's text (ADR 0138) as the band keeps it: its plain text, and spans when it has inline code. `mono`: the whole cell is
+ * monospace already, so inline code would not show.
+ */
+export function cellTextOf(input: CellText, what: string, mono = false): {text: string; spans?: Span[]} {
+  if (typeof input === 'string') return {text: input};
+  if (!Array.isArray(input)) throw new Error(`${what}: the text is a string or an array of strings and em.code() parts${isStyled(input) ? ' (wrap a single em.code() in an array)' : ''}`);
+  const spans: Span[] = [];
+  for (const part of input as readonly unknown[]) {
+    if (typeof part === 'string') { if (!part) continue; const last = spans[spans.length - 1]; if (last && !last.code) last.text += part; else spans.push({text: part}); continue; }
+    if (!isCode(part)) throw new Error(`${what}: a table cell takes strings and em.code() parts only${isStyled(part) ? ' (em.b() and the colours are not supported in table cells yet: give the whole cell bold / tone)' : ''}`);
+    if (mono) throw new Error(`${what}: the cell is monospace already (mono), so em.code() would not show — drop mono or the em.code()`);
+    spans.push({text: part.code, code: true});
+  }
+  const text = spans.map(sp => sp.text).join('');
+  return {text, ...(spans.some(sp => sp.code) ? {spans} : {})};
+}
 
 /** What the field being flattened is: where it is (for messages), whether its run is bold, and its tone. */
 export interface RichContext {field: string; bold: boolean; tone?: TextTone}
@@ -50,6 +88,7 @@ export function richOf(input: RichText, ctx: RichContext): {text: string; spans?
   const walk = (part: unknown, bold: boolean, tone: TextTone | undefined): void => {
     if (typeof part === 'string') { push(part, bold, tone); return; }
     if (!isStyled(part)) throw new Error(`${ctx.field}: an item of rich text must be a string or an em.* part (got ${Array.isArray(part) ? 'an array' : typeof part})`);
+    if (isCode(part)) throw new Error(`${ctx.field}: em.code() is for table cells only (ADR 0138)`);
     if (part.bold && ctx.bold) throw new Error(`${ctx.field}: em.b() has no effect here, the text is already bold — put the words to stress in a body / note / line that is not bold`);
     if (part.tone) {
       if (tone) throw new Error(`${ctx.field}: em.${part.tone}() inside em.${tone}() — a part has one colour (em.b() may be combined with a colour)`);

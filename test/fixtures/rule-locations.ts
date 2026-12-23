@@ -94,6 +94,7 @@ export function ruleLocationFixtures(): Case[] {
     table([{label: '区分'}, {label: '構成比'}], [['A', '50%'], ['B', '30%']]),
     raci(['設計'], ['担当', '責任者', '監査'], [['R', 'A', '']]),
   ], {terms: {'責任者': ['担当者']}});
+  add(['table-note-rows'], [table([{label: '手順'}, {label: 'コマンド'}], [['版を見る', 'acme --version'], {note: '開き直す'}, {note: 'ここから管理者'}])]);
   add(['text-stock-phrase'], [box({title: '画期的な仕組み'}), box({title: '画期的な方法'})]);
   add(['accept-unknown-rule'], [box({title: '受付'})], {accept: {'no-such-rule': '書き間違い'} as never});
   add(['text-placeholder'], [box({title: 'TBD'}), box({title: '担当: TBD'})]);
