@@ -2,10 +2,10 @@
 
 - 状態: 提案
 - 日付: 2026-12-23
-- 基点: `origin/main`(8c73e600。ADR 0137 U1 = PR #704 のマージ)。MCP のサーバーは `cuzic/svg-diagram-mcp-plugin` の main(520ff3f)
+- 基点: `origin/main`(b3bd0aea。ADR 0137 の PR #704・#705・#706 と ADR 0138 の PR #703 のマージの後)。MCP のサーバーは `cuzic/svg-diagram-mcp-plugin` の main(520ff3f)
 - 関連: ADR 0137(`terminal`。D2 の合字を切ること、D7 の幅の試し)、ADR 0138(表のインラインのコード `em.code` と spec の表の `mono`)、
   ADR 0056 D2(`serve` の輪郭化。`outlineFontFromFiles`)、ADR 0094(MCP に core を入れ直す順番)
-- レビュー: Opus 1 回目(`0139-opus-review-round1.md`。Blocker 0・Major 6)、2 回目(`0139-opus-review-round2.md`。Blocker 0・Major 2)。下の「レビューで直したこと」
+- レビュー: Opus 1 回目(`0139-opus-review-round1.md`。Blocker 0・Major 6)、2 回目(`0139-opus-review-round2.md`。Blocker 0・Major 2)、3 回目(`0139-opus-review-round3.md`。Blocker 0・Major 1)。下の「レビューで直したこと」
 
 ## 背景
 
@@ -15,7 +15,7 @@ CI では Liberation Mono(1 字 0.600 em)。日本語は sans(Noto Sans JP)に�
 
 edge の道は、呼ぶ側が文字のエンジン(`TextEngine`)を渡す。core の入口は `svg-diagram/spec/edge`・`spec/selective/edge`・
 `pptx/edge`・`pptx/selective/edge`・`pptx/deck/edge`・`pptx/deck/selective/edge` で、MCP では `render_diagram`・`render_deck`・
-`export_pptx` がこれを通る。MCP のエンジンは 2 つある: Worker の `src/engine.ts` と、ギャラリーを Node で描く `scripts/node-engine.ts`。
+`export_pptx`・`export_deck_pptx` がこれを通る。MCP のエンジンは 2 つある: Worker の `src/engine.ts` と、ギャラリーを Node で描く `scripts/node-engine.ts`。
 どちらも Noto Sans JP の 2 つの太さだけを開き、`TextEngine` が渡す family(`sans`・`mono`)を見ない。そのため等幅の文字も
 Noto Sans JP の比例幅で測り、その字形で輪郭にする。
 
@@ -68,12 +68,13 @@ Noto Sans JP の比例幅で測り、その字形で輪郭にする。
   - 絵文字: Node は emoji → sans の順に借りる。edge は core の `emoji-edge.ts` が「エンジンが持たない字」を絵文字として扱い、
     エンジンは sans だけを借りる。両方が持つ字(`★` など)は edge では sans の字形で測る。今の sans の道と同じ違いで、新しくはない。
   - `covers` は、family が `mono` のときは等幅か sans に有れば真、`sans` のときは sans に有るときだけ真(Node は sans の文字に等幅を
-    借りない。等幅を見ると、Noto Sans JP に無く Liberation Mono に有る U+2212 が sans で「有る」になり、輪郭で箱を黙って描く)。
+    借りない。等幅を見ると、Noto Sans JP に無く Liberation Mono に有る字(`Ą` U+0104・`Č` U+010C など 1,708 字。U+2212 は
+    CI の Noto Sans JP にも有るので例にならない)が sans で「有る」になり、輪郭で箱を黙って描く)。
     無い字は今と同じく「描けない字」の知らせになる。
   - 高さ: 等幅は Node と同じく、`measure` の `h` を ascent と descent をそれぞれ丸めて足し、`textBox` の ascent・descent も
-    丸める(Liberation Mono では、和を 1 度丸める今の形だと 21・25〜28・32・34px で Node と 1px 違う。21px は `canvas.minText: 21`
+    丸める(Liberation Mono では、和を 1 度丸める今の形だと 8〜72px のうち 21・25〜28・32・34・51・55〜58・62・64px で Node と 1px 違う。21px は `canvas.minText: 21`
     で本文に出る)。sans は今のエンジンの形(和を 1 度丸める。`textBox` は丸めない)のままにし、今もある 1px の違い(Noto Sans JP の
-    10・15・16・19・23px)はこの ADR では変えない(下の「決めてほしいこと」7)。
+    8〜72px のうち 8・10・15・16・19・23・26・28・30・41px など 20 の大きさ)はこの ADR では変えない(下の「決めてほしいこと」7)。
 - D4. **エンジンを作る所は core に 1 つ置く。** `svg-diagram/spec/edge` から `harfbuzzTextEngine(hb, fonts)` を出す。
   - 新しい純粋なモジュール `lib/text-engine-hb.ts`(`node:*` を読まない。`font-metrics.ts` を import しない)。
   - `hb` は呼ぶ側の harfbuzzjs のモジュール。使うのは `Blob`・`Face`(`upem`・`collectUnicodes`)・`Font`(`hExtents`・`glyphToPath`)・
@@ -103,12 +104,12 @@ Noto Sans JP の比例幅で測り、その字形で輪郭にする。
     足しても比べから外れる。除くのをカタログの例そのもの(日本語の注釈の行を等幅で描く)だけに狭め、ラテンだけのターミナルの spec を
     1 つ足す。足したターミナルが比べに入ったこと(比べた spec の数)も確かめる。日本語を含む等幅の文字は、幅(`textBox` の `w`)と
     行の高さで Node と比べる。
-  - `realEngine` を使う試し(34 ファイル)を流し直し、答えが変わる所を実装の PR に一覧で書く。特に PR #705 の幅の試し
+  - `realEngine` を使う試し(今の main で 35 ファイル。PR #705 の `spec-terminal.test.ts` を含む)を流し直し、答えが変わる所を実装の PR に一覧で書く。特に PR #705 の幅の試し
     (「940・827 で 1 行、728 で折れる」)は比例幅で決めた数なので、等幅で数を決め直す。
 - D7. **ADR 0137 を直す**: D9(JSON の spec)に「edge の道でも等幅で測って描く(ADR 0139)」の 1 行を足す。PR #705 の
   `spec-edge.test.ts` の「edge はターミナルを比例幅で描く」の注は、「カタログの例は日本語の注釈の行を等幅で描き、Node の側の resvg が
   その行を太い Noto Sans JP で描くので画素が合わない」に替える。
-- D8. **順番**: (0) PR #705 のマージ → (1) このリポジトリの PR(D4・D6・D7) → (2) MCP に core を入れ直す(下の「決めてほしいこと」5)
+- D8. **順番**: (0) PR #705 のマージ(済み。#706 も) → (1) このリポジトリの PR(D4・D6・D7) → (2) MCP に core を入れ直す(下の「決めてほしいこと」5)
   → (3) MCP の PR(D5) → (4) デプロイはオーナーの確認の後。
 
 ## 検討したほかの案
@@ -139,7 +140,7 @@ Noto Sans JP の比例幅で測り、その字形で輪郭にする。
 6. **エンジンを core に置くか** — 推奨: 置く(D4。`svg-diagram/spec/edge` の `harfbuzzTextEngine`)。公開の形が 1 つ増えるが、
    MCP の 2 か所と試しの道具が同じコードを使い、edge と Node が同じかを試しで確かめられる。
 7. **sans の高さの丸めを Node にそろえるか** — 推奨: この ADR ではそろえない(D3。等幅だけ Node の丸め方にする)。そろえると、
-   等幅を使わない図でも MCP の行の高さが 10・15・16・19・23px で 1px 変わり、話が広がる。
+   等幅を使わない図でも MCP の行の高さが 10・15・16・19・23・26・28・30px などで 1px 変わり、話が広がる。
 8. **ギャラリーを作り直してデプロイに含めるか** — 推奨: 含める(D5)。含めないと、ギャラリーの等幅の文字が Worker の描く図と違う。
 9. **デプロイ** — 推奨: MCP の PR のマージの後、オーナーの確認を取ってから(いつもどおり)。
 
@@ -151,7 +152,8 @@ Noto Sans JP の比例幅で測り、その字形で輪郭にする。
 - 決まりの試し: `test/pure-entries.test.ts`・`test/pure-exports.test.ts`・`test/core-purity.test.ts`(新しいモジュールが `node:*` を
   読まない)、`test/side-effects.test.ts`、`scripts/check-package-bundles.ts` の `./spec/edge` の項(`exclude` に `font-metrics` を足し、
   束に入らないことを確かめる)、`test/package.test.ts`(公開の形)。
-- `covers`: sans の U+2212 は「無い」、mono の U+2212 は「有る」。高さ: 等幅の 21px で Node と同じ `h`。
+- `covers`: sans の `Ą`(U+0104)は「無い」、mono の `Ą` は「有る」(CI の Noto Sans JP は U+2212 を持つので、U+2212 では
+  区別できない。`test/helpers/text-engine.ts` の「Noto Sans JP に無い U+2212」の注も実装の PR で直す)。高さ: 等幅の 21px で Node と同じ `h`。
 - `pptx/edge`: `{code}` と等幅の列の表、ターミナルを PowerPoint にして、生の文字の箱の幅が Node の `pptx` と同じ(輪郭にしないので
   画素の比べでは出ない)。
 - `test/spec-edge.test.ts`: ラテンだけのターミナルを画素の比べに足す(D6)。
@@ -190,3 +192,13 @@ Noto Sans JP の比例幅で測り、その字形で輪郭にする。
 | m5 `covers` が sans にも等幅を見ると読める | family ごとに書いた(D3)。試しを足した |
 | m6 無い字の幅の決まりが sans の今の答えとぶつかる | 今のエンジンと同じ .notdef の送りにした(D3) |
 | n1〜n3 | 送りの記述(結合の記号)、+613 KiB の割合、D7 の注の替える文 |
+
+## レビューで直したこと(Opus 3 回目、docs/adr/0139-opus-review-round3.md)
+
+| 指摘 | 直したこと |
+| --- | --- |
+| M1 CI の Noto Sans JP は U+2212 を持つ(`covers` の例と試しが成り立たない) | D3 の例と確かめ方を `Ą`(U+0104)に替えた。`test/helpers/text-engine.ts` の注を実装の PR で直す |
+| m1 基点と D8 (0) が #705・#706 のマージの前のまま | 基点を b3bd0aea に、D8 (0) を「済み」にした |
+| m2 `realEngine` を使う試しは 35 ファイル | D6 の数を直した |
+| m3 1px 違う大きさの一覧が足りない | D3 と「決めてほしいこと」7 に 8〜72px で測った一覧を書いた |
+| n1 | 背景の MCP の道具に `export_deck_pptx` を足した |
