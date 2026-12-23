@@ -1,6 +1,6 @@
 # ADR 0137: コマンドの手順を、ターミナルの画面の形で描く(`terminal`)
 
-- 状態: 提案。Opus のレビューは 6 巡(`0137-opus-review-round1.md`〜`round6.md`)。6 巡目は 5 巡目の直しの確かめと、main の ADR 0127(スライドの一覧)の実装との突き合わせ
+- 状態: 提案。Opus のレビューは 7 巡(`0137-opus-review-round1.md`〜`round7.md`)。7 巡目は 6 巡目の直しの確かめ(コードを動かして)と、全体の突き合わせ
 - 日付: 2026-12-23
 - 基点: `origin/main`(c1230974。ADR 0127 U1・U2 の実装の後)
 - 関連: ADR 0003(部分強調。文字列の記法を採らなかった)、ADR 0031(純粋な core)、ADR 0055(PPTX のデッキ)、ADR 0056(serve と
@@ -306,8 +306,13 @@ PPTX の組み方:
   試しが比べる flags(`deck-render-figure.ts` の `ruleIds([...verdict.warnings, ...verdict.problems])`。warn と誤りだけ)に入らない。
   そこで、折れたコマンドごとの flag の id を finding に持たせ、flags を作る所でそれを足す:
   - id は `terminal-wrapped@<帯の番号>:<行の番号>`(角括弧を含まない。`ruleIds` は最初の `[a-z0-9-]` の角括弧の中を読むので、
-    角括弧を含む id は潰れる。角括弧の無い文字列はそのまま返る: 6 巡目のレビューで `ruleIds` を動かして確かめた)。帯の番号は、
-    図の中の帯を `walkDefinedBands`(入れ子の帯も含め、前から深さ優先)で数えた順、行の番号は `lines` の番号。どの幅でも同じになる。
+    角括弧を含む id は潰れる。角括弧の無い文字列はそのまま返る: 6 巡目・7 巡目のレビューで `ruleIds` を動かして確かめた)。帯の番号は、
+    配置した図(`LaidOutDiagram`)の `laidOut` のうち、ターミナルだけを前から数えた順(0 から)。`group` の中や、`row` の中の
+    `group` の中の帯も、配置では `laidOut` に平らに並ぶ(`lib/layout-group-row.ts` が `ctx.laidOut` に積む)ので、これで全部を数える。
+    行の番号は `lines` の番号。帯の並びは幅で変わらないので、どの幅でも同じになる。
+  - `terminal-wrapped` は、帯の定義の `verify.diagramFindings`(図 1 つにつき 1 回呼ばれ、配置した図全体を受け取る。`lib/core.ts` は
+    同じ関数を 1 回にまとめる)で出す。`layoutFindings(laid, ctx)` と `findings(data, ctx)` は帯 1 つだけを受け取り、図の中の何番目かを
+    知らないため。ほかの D7 の規則は `layoutFindings` でもよい。
   - `FindingData`(`lib/types/verdicts.ts`)に `flag?: string`(幅の試しが比べる id)を足す。`terminal-wrapped` の finding は
     `data: {band: <帯の名前か 'terminal'>, measured: <折った行の数>, threshold: 1, flag: <上の id>}` を持つ(`band` は今のとおり
     帯の名前で、番号は入れない)。
@@ -421,7 +426,8 @@ PPTX の組み方:
 - 空白: 列をそろえた `out` と頭の字下げのある `out` が、SVG・輪郭にした SVG・`build --html` で x の位置を保つ。
 - 幅の試し: 563 で折れて 940 で折れないターミナルは、`fit: 'fill'` で 563 に描かれない(スライド全体の図・列の図・Worker の
   PPTX デッキの 3 つで)。940 で ① が折れていても、563 で ③ も折れるなら 563 は選ばれない(これも 3 つの道で)。`planFindings` の
-  戻り値に `terminal-wrapped@0:3` がそのまま入り、`ruleIds` を通しても残る。ほかの図の flags は変わらない。
+  戻り値に `terminal-wrapped@0:3` がそのまま入り、`ruleIds` を通しても残る。ほかの図の flags は変わらない。`group` の中の 2 つ目の
+  ターミナルの折れが `terminal-wrapped@1:<行>` になり、幅を変えても番号が変わらない。
 - 色: `theme: 'amber'` で置き換え所の文字が 4.5:1 以上。`.sd-m` に `font-variant-ligatures: none`。ボタンの位置がズームで
   計算し直され、大きさが変わらない。
 - 番号: `n: true` だけを数え、`n: 3` から続く。減る番号は誤り。
@@ -603,8 +609,8 @@ PPTX の組み方:
 
 ## レビューで直したこと(5 巡目)
 
-`0137-opus-review-round5.md`(Blocker 0・Major 1・Minor 0・nit 4)。レビューは 5 巡で打ち切り(上限)。M1 と nit は文で直し、
-6 巡目は回していない。
+`0137-opus-review-round5.md`(Blocker 0・Major 1・Minor 0・nit 4)。当時は 5 巡で打ち切る予定だったが、5 巡目の直しを確かめるため
+6 巡目・7 巡目を回した。
 
 | 指摘 | 直したこと |
 |---|---|
@@ -623,3 +629,12 @@ PPTX の組み方:
 | m3 一覧の列が `deck-same-form` でどう数えられるか | 一覧の列は `text` と数え、`terminal \| list` はターミナルのスライドにしない、と D8・決めること 6・テストに書いた。推奨は変えない |
 | n1〜n3 | 帯の番号の数え方(`walkDefinedBands`)、`.type ===` を書かないこと(ラチェット)、状態と基点の行 |
 
+## レビューで直したこと(7 巡目)
+
+`0137-opus-review-round7.md`(Blocker 0・Major 0・Minor 2・nit 3)。6 巡目の直し(`planFindings` に `data.flag` を足す、`FindingData.flag`、
+案 D、`terminal | list`)は、コードを動かして正しいと確かめた。推奨(決めること 1〜13)は変えない。
+
+| 指摘 | 直したこと |
+|---|---|
+| m1 帯の番号(`walkDefinedBands` の順)を、規則を出す hook(`findings`・`layoutFindings`)が知る手段が無い | `terminal-wrapped` を `verify.diagramFindings` で出し、帯の番号を「配置した図の `laidOut` の中のターミナルだけの順」にした(D7)。テストを足した |
+| m2 5 巡目の節の「6 巡目は回していない」が古い | 直した。状態の行も 7 巡に |
