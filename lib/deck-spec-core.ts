@@ -11,7 +11,7 @@ import {questionFields, questionIssues} from './deck-question.ts';
 import {deckItemFields, itemDeckOf, itemIssues, itemTableFigure, mapKinds, slideItemFields} from './deck-items.ts';
 import {deckRefFields, refIssues, replaceRefs, slideRefFields} from './deck-refs.ts';
 import type {DeckItem, DeckItemKind} from './deck-items.ts';
-import type {ListItem} from './deck-lists.ts';
+import {bare, type ListItem} from './deck-lists.ts';
 import {deckSectionFields, sectionIssues, slideSectionFields, type DeckBreadcrumb, type DeckMap, type DeckSection, type SlideTrail} from './deck-sections.ts';
 
 /** Slides in one deck (ADR 0055 D1, raised from 30 to 300 on 2026-11-15: see the ADR for what the number rests on). */
@@ -237,6 +237,8 @@ function contentIssues(c: Json, at: string): SpecIssue[] {
   const items = c['list'];
   if (Array.isArray(items)) items.forEach((x: unknown, k) => {
     if (typeof x === 'object' && x !== null && !Array.isArray(x) && (x as Json)['head'] === undefined && (x as Json)['text'] === undefined) out.push({path: `${at}.list[${k}]`, message: 'has neither head nor text: write one of them'});
+    // a string that is only its bullet would draw a bullet with nothing after it
+    if (typeof x === 'string' && x.trim() !== '' && bare(x).trim() === '') out.push({path: `${at}.list[${k}]`, message: 'is only a bullet: write the row\'s text'});
   });
   return out;
 }

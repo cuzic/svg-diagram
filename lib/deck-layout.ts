@@ -464,9 +464,14 @@ function planCells(columns: readonly ColumnIn[], grid: GridIn, top: number, heig
   const left = height - COLUMN_GAP * (grid.rows.length - 1) - autoH.reduce((a, b) => a + b, 0);
   const rowH = grid.rows.map((r, row) => r === 'auto' ? autoH[row] ?? 0 : total > 0 ? Math.max(0, left) * r / total : 0);
   const autoTotal = Math.round(autoH.reduce((a, b) => a + b, 0));
+  // every row 'auto' and too tall: when the tallest cell of the last row that can give up the height is a list, that row gives it up, so the
+  // list says which of its items does not fit (ADR 0127 D5) in place of the rows the author did not write
+  const tallest = (row: number) => columns.filter(c => (c.text !== undefined || c.list !== undefined) && c.cell?.row === row && c.cell.rs === 1).reduce<ColumnIn | undefined>((t, c) => t && textH(t) >= textH(c) ? t : c, undefined);
+  const giver = total === 0 && left < -0.5 ? grid.rows.findLastIndex((_, row) => tallest(row)?.list !== undefined && (autoH[row] ?? 0) + left >= 0) : -1;
+  if (giver >= 0) rowH[giver] = (rowH[giver] ?? 0) + left;
   const short = total > 0
     ? left < 48 ? `the text of the "auto" rows takes ${autoTotal}px, which leaves the other rows ${Math.max(0, Math.round(left))}px (under 48px): shorten that text, give those rows a share (a number), or split the slide` : null
-    : left < -0.5 ? `the text of the cells needs ${Math.ceil(-left)}px more height than the heading, lead, callouts and source leave: shorten it, or split the slide` : null;
+    : left < -0.5 && giver < 0 ? `the text of the cells needs ${Math.ceil(-left)}px more height than the heading, lead, callouts and source leave: shorten it, or split the slide` : null;
   const cells = columns.map(c => {
     const p = c.cell ?? {col: 0, row: 0, cs: 1, rs: 1}, x = MARGIN_X + span(colW, p.col, p.cs).at, y = top + span(rowH, p.row, p.rs).at;
     const width = span(colW, p.col, p.cs).size, h = span(rowH, p.row, p.rs).size, cap0 = captionBlock(c.caption, x, y, width, w);
@@ -700,9 +705,9 @@ export async function fillSearch<T>(box: {w: number; h: number}, cap: number, dr
 /** The room each figure of a slide is fitted into (ADR 0060): the slide's figure's, and each figure column's (null for a text column). */
 export function figureRooms(s: DeckTextIn & {columns?: readonly {caption?: string; text?: string; list?: readonly ListItem[]; numbered?: boolean; width?: number; cell?: CellPlace}[]}, w: TextWidth): {figure: {w: number; h: number}; columns: ({w: number; h: number} | null)[]} {
   // the texts count where they set a row's height ('auto' rows of areas); in columns they do not (each column's room is under its caption)
-  const cols = s.columns?.map(c => ({caption: c.caption, text: c.text === undefined ? undefined : s.grid ? c.text : '', ...(s.grid && c.list ? {list: c.list, numbered: c.numbered} : {}), width: c.width, figure: c.text === undefined ? {w: 1, h: 1} : undefined, ...(c.cell ? {cell: c.cell} : {})}));
+  const cols = s.columns?.map(c => ({caption: c.caption, text: c.text === undefined ? undefined : s.grid ? c.text : '', ...(s.grid && c.list ? {list: c.list, numbered: c.numbered} : {}), width: c.width, figure: c.text === undefined && !c.list ? {w: 1, h: 1} : undefined, ...(c.cell ? {cell: c.cell} : {})}));
   const l = planDeckLayout(s, cols ? undefined : {w: 1, h: 1}, w, cols);
-  return {figure: l.room, columns: l.columns.map((c, j) => s.columns?.[j]?.text === undefined ? c.box : null)};
+  return {figure: l.room, columns: l.columns.map((c, j) => s.columns?.[j]?.text === undefined && !s.columns?.[j]?.list ? c.box : null)};
 }
 
 /** Why a list does not fit its column (ADR 0127 D5): its beginning is a text's, which cellPaths rewords for a cell. */
