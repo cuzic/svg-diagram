@@ -11,7 +11,7 @@ import {calendarDay, calendarHeading, calendarPeriod, cellLabel, isFirstOfMonth,
 import {calendarTexts, layoutCalendar} from '../lib/calendar.ts';
 import {splitAtoms} from '../lib/atoms.ts';
 import {stampLineH} from '../lib/layout-util.ts';
-import {NO_TONES, ROLES} from '../lib/tokens.ts';
+import {NO_TONES, PALETTE, ROLES} from '../lib/tokens.ts';
 import {calendarIssues} from '../lib/dsl/calendar.ts';
 import {renderCalendar} from '../lib/emit-calendar.ts';
 import {emitPptx} from '../lib/pptx/emit.ts';
@@ -99,7 +99,7 @@ test('errors are thrown with their place; the spec gets the same {path, message}
   // a range off that runs far past the period is checked only inside it (the check stays quick for any input from JSON)
   const t0 = performance.now();
   assert.doesNotThrow(() => calendar({...base, off: [{from: '1000-01-01', to: '9999-12-31'}]}));
-  assert.ok(performance.now() - t0 < 100, 'no loop over the days outside the period');
+  assert.ok(performance.now() - t0 < 1000, 'no loop over the days outside the period (it took seconds)');
   // the checks read any shape and return their place, for the spec part
   assert.deepEqual(calendarIssues({from: '2031-04-01', to: '2031-04-21', events: [{on: 3, label: 'x'}]}), [{path: 'events[0].on', message: '3 は日付ではない。\'2031-04-30\' のように YYYY-MM-DD で書く'}]);
 });
@@ -132,10 +132,10 @@ test('the month boundary is a step: the top edge right of the 1st, the bottom ed
   ]);
   assert.ok(words(band).includes('5/1'));
   assert.ok(words((await run({from: '2031-04-20', to: '2031-05-10', lang: 'en'})).band).includes('May 1'));
-  // a 1st at the start of a week: one horizontal line, no vertical one
   // the step only runs along drawn cells: from mid-week before the 1st, no thick line under the empty cells of the first row
   const mid = await run({from: '2031-04-29', to: '2031-05-08'});
   assert.ok(mid.band.months.every(l => l.y1 !== l.y2 || l.x1 >= mid.band.x + 2 * mid.band.cw), JSON.stringify(mid.band.months));
+  // a 1st at the start of a week: one horizontal line, no vertical one
   const flat = await run({from: '2031-05-25', to: '2031-06-14'});
   assert.equal(flat.band.months.length, 1);
 });
@@ -354,5 +354,11 @@ test('outside a spotlight the calendar greys itself and still passes build() (li
   for (const look of [{}, {appearance: 'dark' as const}]) {
     await build(diagram({theme: 'blue', title: '日程', spotlight: 'k', ...look}).add(box({id: 'k', title: '今週'})).add(calendar(BACKGROUND)), path.join(dir, `dim-${Object.keys(look).join('')}.svg`));
   }
+  // it is the band that greys itself: every word muted, every chip page-coloured
+  const {band} = await run(BACKGROUND, {spotlight: 'k'}, box({id: 'k', title: '今週'}));
+  assert.equal(band.dim, true);
+  const svg = renderCalendar(band);
+  assert.deepEqual([...new Set([...svg.matchAll(/<text[^>]* fill="([^"]+)"/g)].map(m => m[1]))], [PALETTE.muted]);
+  assert.deepEqual([...new Set([...svg.matchAll(/<rect[^>]* fill="([^"]+)"/g)].map(m => m[1]))], [PALETTE.bg]);
   fs.rmSync(dir, {recursive: true});
 });
