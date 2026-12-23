@@ -114,7 +114,7 @@ try {
   const standaloneSpecBands = [
     'bowtie', 'bubble', 'butterfly', 'calendar', 'chevron', 'cloud', 'combo', 'compare', 'concentric', 'cycle',
     'forest', 'funnel', 'gantt', 'geo-map', 'harvey', 'heatmap', 'pert', 'pyramid', 'quadrant', 'radar', 'route-strip', 'sankey', 'sequence',
-    'timeline', 'tornado', 'treemap', 'value-chain', 'venn', 'waterfall',
+    'terminal', 'timeline', 'tornado', 'treemap', 'value-chain', 'venn', 'waterfall',
   ];
   const specBandEntries = [
     ...Object.entries(specBands).flatMap(([bands, parts]) => parts.map(part => ({
