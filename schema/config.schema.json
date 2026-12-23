@@ -689,7 +689,7 @@
         "terminal-wrapped": {
           "type": "string",
           "minLength": 1,
-          "description": "terminal(): コマンドが続きの記号で折れた。見たとおりに打っても 1 つのコマンドとして動く。width を広げるか、短いオプションにする(折れたままでよければこのまま)。check --format json の data.flag は、デッキの fill が幅を比べるときの印（許容する理由を書く）"
+          "description": "terminal(): コマンドが続きの記号で折れた。見たとおりに打っても 1 つのコマンドとして動く。width を広げるか、短いオプションにする(折れたままでよければこのまま)（許容する理由を書く）"
         },
         "auto-fit-applied": {
           "type": "string",
