@@ -356,6 +356,8 @@ const EXPECTED_SCOPE = {
   'route-strip-distorted': 'band',
   'route-strip-narrow': 'band',
   'route-strip-unexplained': 'band',
+  'calendar-listed': 'band',
+  'calendar-narrow': 'band',
   'auto-fit-applied': 'band',
   'cause-line-scale-dropped': 'band-grouped',
   'density-compact-restored': 'band-grouped',

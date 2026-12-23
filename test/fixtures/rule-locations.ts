@@ -4,7 +4,7 @@ import {
   faultTree, flowchart, funnel, isIsNot, isIsNotTests, legend, quadrant, raci, row, stat,
   stateDiagram, stateMatrix, steps, swimlane, table, wf, whyWhyTree, wireframe,
 } from '../../lib/dsl-pure.ts';
-import {curve, decisionLadder, forest, image, node, routeStrip} from '../../lib/dsl.ts';
+import {calendar, curve, decisionLadder, forest, image, node, routeStrip} from '../../lib/dsl.ts';
 import {canvasFindings} from '../../lib/canvas-findings.ts';
 import {wrapFallbackFindings} from '../../lib/document-findings.ts';
 import {analysisFindings} from '../../lib/finding-rules.ts';
@@ -160,6 +160,7 @@ export function ruleLocationFixtures(): Case[] {
   add(['route-strip-padded', 'route-strip-distorted', 'route-strip-narrow', 'route-strip-unexplained'], [routeStrip([{title: '巡回', stops: [
     {at: '9:00', label: '倉庫'}, {at: '9:02', label: '一番'}, {at: '9:04', label: '二番'}, {at: '9:06', label: '三番'}, {at: '17:00', label: '倉庫'},
   ]}], {height: 120, legend: false})], {width: 280});
+  add(['calendar-listed', 'calendar-narrow'], [calendar({from: '2031-04-01', to: '2031-04-14', events: [{on: '2031-04-03', label: '説明会'}]})], {width: 360});
   add(['flowchart-decision-edges'], [flowchart([{id: 'a', label: '確認', kind: 'decision'}, {id: 'b', label: '次'}],
     [{from: 'a', to: 'b'}])], {});
   add(['concentric-label-crossing'], [concentric(['Adopt', 'Trial', 'Assess', 'Hold'].map(label => ({label})), {

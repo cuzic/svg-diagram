@@ -18,6 +18,7 @@ import * as qcSemantic from './dsl/qc-semantic.ts';
 import * as diagrams from './dsl/diagrams.ts';
 import * as chats from './dsl/chat.ts';
 import * as routeStrips from './dsl/route-strip.ts';
+import * as calendars from './dsl/calendar.ts';
 import * as comics from './dsl/comic.ts';
 import * as timelineGantt from './dsl/timeline-gantt.ts';
 import {canvas as canvasPart} from './compose/canvas.ts';
@@ -164,6 +165,8 @@ export type {ChatBand, ChatInput, ChatMessage, ChatOpts, ChatSheet} from './dsl/
 export const chat = located(chats.chat);
 export type {RouteStop, RouteStripBand, RouteStripInput, RouteStripOpts} from './dsl/route-strip.ts';
 export const routeStrip = located(routeStrips.routeStrip);
+export type {CalendarBand, CalendarEvent, CalendarOff, CalendarOpts, CalendarSpan, CalendarTone} from './dsl/calendar.ts';
+export const calendar = located(calendars.calendar);
 export const comic = located(comics.comic);
 export {speechBubble} from './dsl/comic.ts';
 export const arrowDiagram = located(diagrams.arrowDiagram);
