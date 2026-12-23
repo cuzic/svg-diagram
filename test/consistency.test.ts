@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {locatedTexts, termVariants, termFindings, termWords, textsOf} from '../lib/term-rules.ts';
 import {parseNum, tableNumberFindings} from '../lib/table-number-rules.ts';
-import {box, table} from '../lib/dsl.ts';
+import {box, em, table} from '../lib/dsl.ts';
 import {SourceRef, withSource} from '../lib/source-ref.ts';
 
 test('parseNum: units, commas, signs; not a number', () => {
@@ -45,6 +45,14 @@ test('termFindings (#693): a monospaced table column or cell is code, not read f
   const mixed = (cells: string[]) => termFindings([box({title: 'AcmeCloud を入れる'}), table([{label: 'コマンド', mono: true}, {label: '説明'}], [{cells}])], undefined).filter(x => x.rule === 'term-variant').length;
   assert.equal(mixed(['acmecloud sync', '同期する']), 0, 'a {cells} row: the mono column is not read');
   assert.equal(mixed(['sync', 'acmecloud を同期する']), 1, 'a {cells} row: the prose column is read');
+});
+
+test('termFindings (ADR 0138): inline code is not read for terms; a note row is read, but for its code', () => {
+  const t = (rows: Parameters<typeof table>[1]) => termFindings([box({title: 'AcmeCloud を入れる'}), table([{label: '手順'}], rows)], undefined).filter(x => x.rule === 'term-variant').length;
+  assert.equal(t([[{text: [em.code('acmecloud login'), ' で入る']}]]), 0, 'a code piece in a cell');
+  assert.equal(t([[{text: [em.code('login'), ' で acmecloud に入る']}]]), 1, 'the prose around the code still counts');
+  assert.equal(t([['手順'], {note: 'ここから acmecloud を使う'}]), 1, 'a note row is prose');
+  assert.equal(t([['手順'], {note: ['ここから ', em.code('acmecloud login'), ' を打つ']}]), 0, 'a note row\'s code piece');
 });
 
 test('textsOf reads labels and table cells, not ids', () => {
