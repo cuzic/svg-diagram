@@ -11815,7 +11815,7 @@
                       ]
                     },
                     "minItems": 1,
-                    "maxItems": 20
+                    "maxItems": 300
                   }
                 ],
                 "description": "The command: a string, or strings and {\"slot\"} pieces in order (quotes may open before a slot and close after it). 300 characters in all."

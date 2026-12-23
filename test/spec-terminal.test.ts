@@ -119,7 +119,7 @@ test('fill: a width that breaks a command 940 keeps whole is not chosen (slide f
   assert.deepEqual(f.value.verdict.findings.filter(x => x.rule === 'terminal-wrapped'), [], `column figure not broken at ${f.value.laidOut.width}`);
 });
 
-test('the flag counts terminals in laidOut: the second terminal in a group is @1 at every width', async () => {
+test('the flag counts terminals in laidOut: the second terminal of a figure is @1 at every width', async () => {
   const g = (width: number) => ({version: 1, title: '手順', width, parts: [{type: 'terminal', shell: 'bash', lines: [{cmd: 'acme init'}]}, {type: 'terminal', shell: 'bash', lines: [{cmd: 'acme init'}, {cmd: LONG}]}]});
   for (const w of [480, 563]) {
     const r = await renderDeckFigure(0, g(w), undefined, cfg);
@@ -142,4 +142,23 @@ test('defineTerminalPart checks with terminalIssues and builds the input as it i
   p.check({type: 'terminal', shell: 'bash', lines: [{cmd: 'a', out: 'b'}]}, 'parts[2]', issues);
   assert.deepEqual(issues, terminalIssues({shell: 'bash', lines: [{cmd: 'a', out: 'b'}]}).map(i => ({path: `parts[2].${i.path}`, message: i.message})));
   assert.deepEqual(p.build({type: 'terminal', shell: 'bash', lines: [{cmd: 'a'}]}, 'parts[0]'), {shell: 'bash', lines: [{cmd: 'a'}]});
+});
+
+test('the Worker\'s PowerPoint deck: the same fill search does not pick a width that breaks a command (slide figure, column figure)', async () => {
+  const {renderDeckPptxEdge} = await import('../lib/pptx-deck-edge.ts');
+  const {realEngine} = await import('./helpers/text-engine.ts');
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const scales = async (fig: unknown) => {
+    const r = await renderDeckPptxEdge({slides: [{title: '入れる', figure: fig}, {title: '列', columns: [{figure: fig}, {text: '短い説明'}]}]}, realEngine(), {rasterize: () => PNG});
+    assert.deepEqual(r.issues, []);
+    return [r.slides[0]?.scale, r.slides[1]?.columns[0]?.scale] as number[];
+  };
+  const short = await scales(wide(['acme init', 'acme status']));
+  // ~100 characters: one line at 940 and 827, broken at 728 with the Worker's fonts
+  const longer = LONG + ' --quiet --force --yes';
+  for (const fig of [wide(['acme init', longer]), wide([longer + ' --verbose --retry 3', longer])]) {
+    const got = await scales(fig);
+    // a short terminal is laid out narrower and drawn larger; one whose command would break there is not
+    got.forEach((k, j) => assert.ok(k < (short[j] as number) - 0.05, `${JSON.stringify(got)} vs ${JSON.stringify(short)}`));
+  }
 });
