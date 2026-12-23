@@ -49,6 +49,9 @@ const internalExports = {
     CALENDAR_TONES: 'the tones a calendar event, band or list chip takes (ADR 0130 D1), shared with the spec part',
     CALENDAR_MAX_DAYS: 'the longest calendar period (ADR 0130 D8), shared with the spec part',
   },
+  './dsl/geo-map.ts': {
+    geoMapIssues: 'checks a simple map input for the DSL and the spec part (ADR 0126 D8)',
+  },
   './dsl/route-strip.ts': {
     routeStripIssues: 'checks a route strip input for the DSL and the spec part (ADR 0125 D3)',
   },

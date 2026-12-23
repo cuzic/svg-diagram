@@ -117,6 +117,7 @@ export const calls = {
   comic: () => dsl.comic({version: 1, title: 'A', layout: '1x2', cast: {}, panels: []}),
   calendar: () => dsl.calendar({from: '2031-04-01', to: '2031-04-07'}),
   routeStrip: () => dsl.routeStrip([{stops: [{at: '9:10', label: 'A'}, {at: '9:40', label: 'B'}]}]),
+  geoMap: () => dsl.geoMap({places: [{lat: 35, lon: 138, label: 'A'}]}),
   chat: () => dsl.chat({version: 1, title: 'A', cast: {}, dialogue: []}),
   arrowDiagram: () => dsl.arrowDiagram([{from: 1, to: 2, name: 'A', days: 1}]),
   affinity: () => dsl.affinity([{title: 'A', cards: ['A']}]),

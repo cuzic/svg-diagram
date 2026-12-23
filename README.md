@@ -198,7 +198,7 @@ if (verdict.ok && !xml.length) document.body.innerHTML = svg;
 
 ### 使う帯だけをバンドルする
 
-`svg-diagram/core` の `renderBands` は、配列に渡した帯を縦に並べて SVG に描きます。帯ごとの入口は現在 `svg-diagram/bands/box`、`bands/gantt`、`bands/row`、`bands/grid`、`bands/connect`、`bands/caption`、`bands/spacer`、`bands/group`、`bands/group-row`、`bands/areas`、`bands/banner`、`bands/raw`、`bands/curve`、`bands/pyramid`、`bands/chevron`、`bands/funnel`、`bands/cycle`、`bands/venn`、`bands/concentric`、`bands/emblem`、`bands/value-chain`、`bands/people`、`bands/dots`、`bands/timeline`、`bands/status`、`bands/wordart`、`bands/legend`、`bands/quadrant`、`bands/plane`、`bands/bars`、`bands/sequence`、`bands/table`、`bands/wireframe`、`bands/screens`、`bands/fta`、`bands/bowtie`、`bands/cloud`、`bands/classes`、`bands/bpmn`、`bands/states`、`bands/tree`、`bands/cause`、`bands/swimlane`、`bands/radar`、`bands/waterfall`、`bands/sankey`、`bands/heatmap`、`bands/stacked`（`stackedBars` と `mekko`）、`bands/treemap`、`bands/tornado`、`bands/forest`、`bands/butterfly`、`bands/bubble`、`bands/harvey`、`bands/catplot`、`bands/distplot`、`bands/multiplot`、`bands/regplot`、`bands/clustermap`、`bands/combo`、`bands/compare`、`bands/pert`、`bands/causal`、`bands/dependency`、`bands/image`、`bands/comic`、`bands/chat`、`bands/route-strip`、`bands/calendar` にあります。使う帯だけを import すると、esbuild や Vite は使わない帯の実装をバンドルから除外できます。
+`svg-diagram/core` の `renderBands` は、配列に渡した帯を縦に並べて SVG に描きます。帯ごとの入口は現在 `svg-diagram/bands/box`、`bands/gantt`、`bands/row`、`bands/grid`、`bands/connect`、`bands/caption`、`bands/spacer`、`bands/group`、`bands/group-row`、`bands/areas`、`bands/banner`、`bands/raw`、`bands/curve`、`bands/pyramid`、`bands/chevron`、`bands/funnel`、`bands/cycle`、`bands/venn`、`bands/concentric`、`bands/emblem`、`bands/value-chain`、`bands/people`、`bands/dots`、`bands/timeline`、`bands/status`、`bands/wordart`、`bands/legend`、`bands/quadrant`、`bands/plane`、`bands/bars`、`bands/sequence`、`bands/table`、`bands/wireframe`、`bands/screens`、`bands/fta`、`bands/bowtie`、`bands/cloud`、`bands/classes`、`bands/bpmn`、`bands/states`、`bands/tree`、`bands/cause`、`bands/swimlane`、`bands/radar`、`bands/waterfall`、`bands/sankey`、`bands/heatmap`、`bands/stacked`（`stackedBars` と `mekko`）、`bands/treemap`、`bands/tornado`、`bands/forest`、`bands/butterfly`、`bands/bubble`、`bands/harvey`、`bands/catplot`、`bands/distplot`、`bands/multiplot`、`bands/regplot`、`bands/clustermap`、`bands/combo`、`bands/compare`、`bands/pert`、`bands/causal`、`bands/dependency`、`bands/image`、`bands/comic`、`bands/chat`、`bands/route-strip`、`bands/geo-map`、`bands/calendar` にあります。使う帯だけを import すると、esbuild や Vite は使わない帯の実装をバンドルから除外できます。
 
 本文の表示幅、縦長の図、文節折り返し、表示できない可能性がある絵記号、文字量や箱の数を選択描画で検査するには、`svg-diagram/verify/document` の `documentFindings` と `documentAcceptHint` を `renderBands(bands, {measure, maxWidth, diagramFindings: documentFindings, diagramAcceptHint: documentAcceptHint})` に渡します。デッキ用の `prepareSpecLayout` では自動で検査し、プロジェクトの `terms` に基づく用語の検査も行います。
 
@@ -411,6 +411,7 @@ export default function define() {
 | 日付の軸に置く出来事や期限 | [`timeline`](#時間軸と期限timeline) |
 | 日程に沿った作業の期間と依存関係 | [`gantt`](#ガントチャートgantt) |
 | 1 日の道のり(滞在と移動の長さを時間に比例させる) | [`routeStrip`](#道のり図routestrip) |
+| 緯度・経度のある数か所の位置関係と大まかな距離 | [`geoMap`](#簡易地図geomap) |
 | 曜日をそろえた表に、日ごとの予定・休みの日・数日続く帯 | [`calendar`](#予定カレンダーcalendar) |
 | 2 つの軸で分けた分類 | [`quadrant`](#象限図分類マトリクスquadrant) |
 | 項目ごとの数値を棒の長さで比較 | [`bars`](#大きな数値と棒グラフ) |
@@ -446,6 +447,7 @@ export default function define() {
 | cloud({a, b, c, d, d2}, {assumptions, conflictLabel, id}) | TOC のクラウド（対立解消図）。共通目的 A・必要条件 B/C・対立する要望 D/D' の 5 つの箱と、前提の番号付き一覧。詳細は下の「TOC の思考プロセス」 |
 | gantt(rows, {from, to, today, actual, id}) | ガントチャート。行は、タスク `{label, start, end｜days, id?, progress?, after?, tone?, milestone?, actual?}` と、見出し `{section}`。日付は `'YYYY-MM-DD'`（`end` はその日を含む。`'2026-10'` のような略記は止まる）。軸・目盛り・今日の線・依存の矢印・進捗は自動。詳細は下の「ガントチャート（`gantt`）」 |
 | routeStrip(strips, {height, legend, lang, id}) | 道のり図。1 日の道のりを、時間に比例した長さの縦の線で描く。滞在(`until` のある場所)は太い帯、移動は点線、移動の時間は前後の時刻から計算する。1〜3 本を同じ縮尺で、横に並べるか縦に積む。詳細は下の「道のり図（`routeStrip`）」 |
+| geoMap({places, routes, outlines, bounds, units, labels, height, legend, source, lang, id}) | 簡易地図。緯度・経度から、北が上の地図に番号つきの印と名前、立ち寄る順の点線(道の座標列なら実線)、利用者が渡す輪郭の線、距離の目盛り、北の印を描く。詳細は下の「簡易地図（`geoMap`）」 |
 | calendar({from, to, weekStart, events, spans, off, maxPerDay, labels, lang, id}) | 予定カレンダー。週を 1 行にした 7 列の表に、その日の予定(札)、休みの日(塗ったマス)、数日続く帯を載せる。月をまたいでも 1 つの表で、週をまたぐ帯は折り返す。入りきらない名前は番号にして図の下の一覧へ。詳細は下の「予定カレンダー（`calendar`）」 |
 | classDiagram(classes, relations, {dir, id}) | UML クラス図。クラス `{id, name?, stereotype?, abstract?, attrs?, methods?, tone?}` と関係 `{from, to, kind?, label?, fromMult?, toMult?}`。親が上になる層に自動配置し、矢印の端の記号は `kind` で決まる。詳細は下の「クラス図（`classDiagram`）」 `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
 | bpmn(lanes, nodes, flows, {id, fit, dir}) | （非推奨の別名。v1.0 で削除）`swimlane` の `cols: 'auto'` と同じ業務フローを描く。レーン（担当）に、タスク・開始/終了イベント・ゲートウェイ（排他 `xor`・並行 `and`・包括 `or`）を置き、矢印で結ぶ。列は流れから、行はレーンから決まる。破線は、レーンをまたぐメッセージ。新しく書く図は `swimlane` に書く。詳細は下の「業務フロー」 `focus` で「今ここ」（下の「図の中の「今ここ」」）。 |
@@ -1018,6 +1020,30 @@ routeStrip([
 - 使い分け: 時間を表さない順序だけなら `steps`、何本もの作業の期間なら `gantt`、軸と行が要るなら `timeline`。例は `examples/route-strip.ts`(幅 940、横に並ぶ)と `examples/route-strip-narrow.ts`(幅 440、積む)。
 - JSON spec(deck.json・MCP)では部品 `{"type": "routeStrip", "strips": [...], "height"?, "legend"?}` で同じ図になる。時刻と順序の誤りは DSL と同じ文が `parts[0].strips[0].stops[2].at` のような場所つきで返り、spec の `lang: "en"` で所要時間が英語になる。部品だけの入口は `svg-diagram/spec/parts/route-strip`。デッキの例は `examples/route-strip-deck.json`。
 
+### 簡易地図（`geoMap`）
+
+```ts
+geoMap({
+  places: [
+    {id: 'st', lat: 30.252, lon: 148.061, label: '駅前'},
+    {id: 'vw', lat: 30.388, lon: 148.193, label: '展望台'},
+    {id: 'in', lat: 30.464, lon: 148.088, label: '宿', tone: 'accent'},
+  ],
+  routes: [{through: ['st', 'vw', 'in'], label: '行き'}],
+  outlines: [[[147.90, 30.202], [148.05, 30.209], [148.21, 30.214]]],  // 任意。GeoJSON と同じ [経度, 緯度]
+  source: '輪郭: 例のための架空の線',
+})
+```
+
+- 緯度・経度から、位置関係と大まかな距離がひと目で分かる地図を描く(ADR 0126)。北はいつも上で、横の縮みは表示する範囲の中央の緯度の cos で直す(正距円筒図法)。距離の目盛り(`units`: `'km'` 既定 / `'mi'` / `'both'`)は南北にはどこでも、東西には中央の緯度で正しい。上端と下端で東西の縮尺が 5% を超えてずれる広さ(緯度 35 度で南北およそ 8 度)では `geo-map-distorted`(警告)。
+- 地点(1〜30)は書いた順に番号の付いた丸い印になり(`tone`: `accent` / `muted` / `danger`)、名前は印の周りの 8 か所(右・左・上・下・斜め)で空いた所に置く。どこにも置けない名前は、番号だけを地図に残し、図の下の一覧に送る(`geo-map-listed`、info)。`labels: 'list'` で全部を一覧にする。印は本当の位置から動かさない。印が重なって番号が隠れるときは、下の印の番号を描かず `geo-map-markers-overlap`(警告)を出す。`bounds` で範囲を狭めるか、地図を分ける。
+- 表示する範囲は地点(と道の座標)から自動で決め、どの向きも 2 km 以上にする。`bounds: {west, south, east, north}` で範囲を決められる(地点が外にあれば誤り)。日付変更線をまたぐ地点は続いた範囲として描く(`bounds` は GeoJSON の bbox と同じく、またぐときだけ `west > east`)。緯度 85 度を超える地点・道の点・`bounds`、経度で 180 度を超えて広がる地点は誤り。地図の枠の高さは範囲の縦横比から決め、幅 940 で 240〜600px、幅 440 で 240〜560px(`height` で 120〜2000 に変える)。canvas の図では残りの高さに収める。
+- `routes`(0〜3 本)は `through` の地点を立ち寄る順に結ぶ点線(実際の道の形ではない)。`path`(`[経度, 緯度]` の 2〜5000 点)を書くと、その形の実線になる。既定の色は 1 本目が文字の色、2 本目が `accent`、3 本目が `muted`(3 本目は点の間が広く、道の形の線は細い)。行きと帰りで同じ 2 地点の間を通るときは、2 本の線を少しずらして並べる。書いた `tone` で 2 本の明るさが近く白黒で見分けられないと `geo-map-routes-alike`(警告)。
+- `outlines`(海岸線・川・境界)は利用者が渡す `[経度, 緯度]` の線だけを、塗らずに細い線で描く。データは同梱せず、通信もしない。GeoJSON の `LineString` / `MultiLineString` / `Polygon` / `MultiPolygon` は、`coordinates` から線の配列を取り出して渡す(`MultiPolygon` なら `coordinates.flat()`)。線は枠で切り取り、描く点が 2000 を超えないよう間引く(`geo-map-simplified`、info)。渡せる点は輪郭と道で合わせて 20000 まで。点の `[緯度, 経度]` の取り違えは、場所つきの誤り(`outlines[0][3]: [35.02, 138.3] の 2 つ目(緯度)138.3 が範囲の外。点は [経度, 緯度] の順で書く`)になる。
+- 図の下に、一覧・凡例(経路が 2 本以上か、`label` のある経路があるとき)・注記(「点線は立ち寄る順で、実際の道の形ではない」)・出典(`source`、書いたとおり)を置く。`legend: false` で凡例と注記を消す(点線があれば `geo-map-unexplained`、警告)。輪郭か道の座標があって `source` が無いと `geo-map-no-source`(info。OpenStreetMap 由来なら出典の表示が要る)。
+- `lang: 'en'` で、北の印("N ↑")・注記・`desc` の文が英語になる。PowerPoint では編集できる図形(番号の入った丸、横か縦に近い区間は印につながった点線、輪郭は自由形の線)になる。
+- 使い分け: 位置でなく順番だけなら `steps`、時間の長さなら `routeStrip`、軸と目盛りのある座標の図なら `plane`。地図の画像に注記を重ねるなら `image`。例は `examples/geo-map.ts`(幅 940、`bounds` で海岸線まで入れる)と `examples/geo-map-narrow.ts`(幅 440、経路の無い店舗の分布)。
+
 ### 予定カレンダー（`calendar`）
 
 ```ts
@@ -1475,20 +1501,21 @@ image('./shots/kyodo1.png', {
     {id: 'm2', rect: [0, 80, 380, 16], label: '2', tone: 'danger', note: {text: '対応表に無いコードは「未登録」', side: 'below'}},
   ],
   zooms: [{id: 'z1', rect: [246, 95, 120, 20], scale: 2}],   // ルーペ：範囲を拡大した小窓と、元の範囲を結ぶ線
-  redact: [{rect: [80, 30, 80, 40], style: 'blur'}],          // 塗りつぶし（'fill'）かぼかし（'blur'）
+  redact: [{rect: [80, 30, 80, 40], style: 'blur'}],          // 塗りつぶし（'fill'）・ぼかし（'blur'）・モザイク（'pixelate'）
   clicks: [{at: [300, 110]}],                                 // 「ここを押す」のカーソルと波紋
   avoid: [[0, 130, 720, 20]],                                 // 自動で置く説明・小窓が避ける範囲（焼き込みの字幕など）
 });
 ```
 
 - **`marks[].note`**: 文字列か `{text, side, at, tone, role, maxWidth}`。説明が複数あるときは、全体で隠すものが最も少なくなる順に置く。`side` は最初に試す向きで、そこに空きが無ければほかの向きも試す。`notes: 'right' | 'left'` のときも、`side` か `at` を書いた説明だけは列でなく写真の上に置く。不透明な札に書き（既定は枠の色の `solid`。`danger` の枠なら `solid-danger`）、札の縁から枠の縁へ、白い縁取りつきの線を引く。`side`（`'auto'`（既定。右・左・下・上の順に近い所）・`'right'`・`'left'`・`'below'`・`'above'`）で向きを、`at`（札の左上）で位置を決められる。文は `maxWidth`（既定 240px。列では列の幅）で、文節の切れ目で折り返し、行の長さをそろえる。かっこの中は、1 行に収まるなら分けない。`\n` でも改行できる。札どうし・札と番号の板の重なりは誤り。空きが見つからずに枠などに重なったとき、線がほかの枠を通るときは `image-note-covers` の警告。札や番号の板が写真の中の字を隠すときは `image-note-covers-content` の警告。
-- **`notes: 'right' | 'left'`**: 説明を写真の横の列（幅 `notesWidth`。既定は本文の幅の 30%、160〜280px）に、それぞれの枠の高さになるべくそろえて並べる。写真はその分狭くなる。列に並べるときは `side` と `at` を使わない（列の中で上から順に決まる）。背の低い横長の画面写真では、こちらが読みやすい。`zooms` の小窓も同じ列に入る。
-- **`badge`**（写真全体）と **`marks[].badge`**: 番号の板の置き場所。`'inside'`（既定）・`'outside-left'`・`'outside-top'`・`'outside-right'`・`'outside-bottom'`・`'auto'`（枠の外側の四隅のうち、写真に収まり、ほかの枠と板に重ならず、写真の中の字やボタンを最も隠さない所。無ければ内側）。
-- **`crop` と `units: 'px'`**: `crop: [x, y, w, h]` で見せる範囲を決める。`units: 'px'` にすると、`crop`・`marks[].rect`・`labels[].at`・`note.at`・`zooms`・`redact`・`clicks`・`avoid` を元の画像のピクセル（切り抜き前の左上から）で書ける。範囲が画像や切り抜きの外なら、大きさを添えて誤りにする。**切り抜いた部分だけを PNG にして埋め込む**（元のファイルより小さくなるときだけ。大きくなるなら元のファイルを丸ごと埋め込み、切り抜きの外は見せない）。
+- **`notes: 'right' | 'left'`**: 説明を写真の横の列（幅 `notesWidth`。既定は本文の幅の 30%、160〜280px）に、それぞれの枠の高さになるべくそろえて並べる。線が間にあるほかの枠を通るときは、枠の中で線が通らない高さに合わせる（どの高さでも通るなら `image-note-covers` の警告。ADR 0136）。写真はその分狭くなる。列に並べるときは `side` と `at` を使わない（列の中で上から順に決まる）。背の低い横長の画面写真では、こちらが読みやすい。`zooms` の小窓も同じ列に入る。
+- **`badge`**（写真全体）と **`marks[].badge`**: 番号の板の置き場所。`'inside'`（既定）・`'outside-left'`・`'outside-top'`・`'outside-right'`・`'outside-bottom'`・`'auto'`（枠の外側の角に沿った 8 か所のうち、写真に収まり、ほかの枠と板に重ならず、写真の中の字やボタンを最も隠さない所。無ければ内側）。手で選んだ板が写真の中の字を隠すときは、`'auto'` なら置ける空いた所を警告の文に書く（ADR 0136）。
+- **`numbers`**: 番号を自動で振る。`numbers: true` は 1 から、`numbers: {start: 5}` は 5 から（手順 5 の図など。0 以上の整数）。`label` を書かない枠に、書いた順に振る。`label: '5-1'` や `label: 'A'` と書いた枠はその文字を出し、`label: false` は番号を出さない（どちらも番号を進めない）。JSON（`svg-diagram annotate`）でも同じに書ける。
+- **`crop` と `units: 'px'`**: `crop: [x, y, w, h]` で見せる範囲を決める。`units: 'px'` にすると、`crop`・`marks[].rect`・`labels[].at`・`note.at`・`zooms`・`redact`・`clicks`・`avoid` を元の画像のピクセル（切り抜き前の左上から）で書ける。範囲が画像や切り抜きの外なら、大きさを添えて誤りにする。**切り抜いた部分だけを PNG にして埋め込む**（元のファイルより小さくなるときだけ。大きくなるなら元のファイルを丸ごと埋め込み、切り抜きの外は見せない。`redact` があるときは大きくなっても作り直す）。
 - **`scale`**: 元の画像の 1 ピクセルを何 px で描くか（`1` で画面と同じ大きさ）。`width` / `height` とは一緒に書けない。`notes: 'right'` で写真が縮むのを避けたいときに使う。入らなければ、図をあと何 px 広げればよいかを添えて誤りにする。
 - **`clamp: true`**: 写真の外に少しはみ出した `marks` / `redact` の枠を、写真の内側に切り詰める（`image-mark-clamped` の警告）。既定でははみ出しは誤り。
 - **`zooms`**: `{rect, scale（既定 2）, side, at, tone, id}`。範囲を拡大した小窓を置き、元の範囲を破線で囲んで線で結ぶ。小窓は同じ画像を参照するので、ファイルは 1 回しか埋め込まない。`id` は spotlight と `connect()` の対象になる。
-- **`redact`**: 見た目を隠すだけ。**元の画素は SVG の中に残る**（`image-redact-embedded` の警告）。名前やアドレスを本当に消すには、元の画像を加工してから使う。隠した範囲を `zooms` で拡大すると誤り。
+- **`redact`**: `{rect, style（'fill'（既定）・'blur'・'pixelate'）, tone（'fill' の色）}`。読み込むときに**埋め込む画像そのものを作り直し、隠した範囲の元の画素を残さない**（ADR 0129）。SVG・PNG・site・pptx のどれでも同じ。`crop` を変えても、`units: 'px'` の座標は元の画像の位置のまま。作り直した画像は PNG になる（JPEG は大きくなることがある。動く GIF は最初の 1 枚になる）。隠した範囲を `zooms` で拡大してもよい（作り直した画素が拡大される）。**中身を消すのは `'fill'` だけ**: `'blur'` と `'pixelate'` は見た目で、字の数や形の手がかりが残り、字体が分かれば推測できることがある。答えの数字や名前には `'fill'` を使う。PNG・JPEG・GIF 以外（WebP など）は作り直せないので、覆うだけになり元の画素が残る（`image-redact-embedded` の警告。隠した範囲の `zooms` は誤り。`'pixelate'` は `'fill'` と同じ覆いで描く）。図の元の `.ts` と `alt` の文は作り直さない。
 - **`clicks`**: `{at, tone（既定 danger）}`。矢印のカーソルと波紋。
 - **spotlight**: `diagram({spotlight: ['m2']})` のように id の配列も書ける（`{ids: [...], edges, dim}` と同じ）。光らない枠の説明・小窓・クリックの印は薄くなる。
 - 手順の番号・文・写真を縦に並べるときは、`steps` などの部品と `image()` を `group` / `row` で組み合わせ、`label` に手順と同じ番号を書く。前と後の比較は `row([image(...), image(...)])`。
