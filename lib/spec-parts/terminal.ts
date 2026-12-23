@@ -17,7 +17,7 @@ export function defineTerminalPart<Result>(builder: (input: never) => Result): P
   ], description: 'The command: a string, or strings and {"slot"} pieces in order (quotes may open before a slot and close after it). 300 characters in all.'};
   return {
     type: 'terminal',
-    description: 'Command-line steps as a terminal window: each line is a command (after the prompt, with a number in the left gutter and a short note in the right column), output (muted, with an OK mark for the expected output) or a comment. A slot marks the value a learner replaces. A long command breaks only at spaces outside quotes, each broken line ending in the shell\'s continuation mark, so it still runs typed as drawn. Commands, output and prompts are not read by the spelling checks. Use it for the steps of a hands-on session, not a table of commands.',
+    description: 'Command-line steps as a terminal window: each line is a command (after the prompt, with a number in the left gutter and a short note in the right column), output (muted, with an OK mark for the expected output) or a comment. A slot marks the value a learner replaces. A long command breaks only at spaces outside quotes, each broken line ending in the shell\'s continuation mark, so it still runs typed as drawn. Commands, output and prompts are not read by the spelling checks. In serve and site, each command gets a copy button. Use it for the steps of a hands-on session, not a table of commands.',
     schema: object({
       type: {const: 'terminal'},
       shell: {...oneOf('powershell', 'bash', 'cmd'), description: 'The shell: its prompt, continuation mark (` \\ ^), comment mark (# or REM) and quoting rules.'},

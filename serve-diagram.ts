@@ -126,7 +126,7 @@ function stateMessage(): StateMessage {
   const s = slides[state.index];
   return {type: 'state', ...state, slide: s ? slideUrl(s) : '', alt: s?.text ?? '', total: slides.length, moved, linked};
 }
-const pageSlides = (list: readonly RenderedSlide[], urls: ReadonlyMap<string, string>) => list.map(s => ({url: slideUrl(s), title: s.title, text: s.text, ...pageVideos(s.videos, f => `/${urls.get(f) ?? ''}`)}));
+const pageSlides = (list: readonly RenderedSlide[], urls: ReadonlyMap<string, string>) => list.map(s => ({url: slideUrl(s), title: s.title, text: s.text, ...pageVideos(s.videos, f => `/${urls.get(f) ?? ''}`), ...(s.copies?.length ? {copies: s.copies} : {})}));
 const deckMessage = () => ({type: 'deck', version: state.version, slides: pageSlides(slides, mediaUrls)});
 
 // --- the slides' videos and posters (ADR 0124 D5): served at /m/<name>, the name from the file's content ---------------------------
@@ -234,13 +234,15 @@ async function redraw(): Promise<void> {
 }
 
 // --- publishing to the presenter's own Worker (ADR 0056 D12) -----------------------------------------------------------------
-let limits: Limits | null = null, published = '';
+let limits: Limits | null = null, published = '', copyNoticeSaid = false;
 async function publish(t: PublishTarget, title: string, list: readonly RenderedSlide[]): Promise<void> {
   // what is sent: the slides' contents and what is said about them; the same again is not sent
   const digest = createHash('sha256').update(JSON.stringify([title, list.map(x => [x.hash, x.title, x.text, x.notes])])).digest('hex');
   if (digest === published) return;
   // ADR 0124 D4: the Worker has nowhere to keep a video; the slides are not sent rather than sent without it
   if (list.some(x => x.videos?.length)) { console.error('✗ 動画のあるデッキは --publish できない(Worker には動画を置けない): serve(手元)か site で見せる'); published = digest; return; }
+  // ADR 0137 D6: the Worker's slides carry no copy buttons; the slides are sent all the same (a talk stands without them)
+  if (!copyNoticeSaid && list.some(x => x.copies?.length)) { copyNoticeSaid = true; console.log('ℹ コピーのボタンは公開のページには出ない(serve の手元のページと site には出る)'); }
   try {
     limits ??= await workerLimits(t);
     const over = overLimits(list, limits);
