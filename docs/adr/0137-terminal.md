@@ -67,7 +67,7 @@ terminal({
 | `comment` | シェルの注釈の記号(PowerShell・bash は `#`、cmd は `REM`)+ 文。薄い色 | 無い |
 
 - `cmd` は文字列か、文字列と `slot(…)` の配列。`slot(text, hint?)` は「受講者が自分の値に置き換える所」(以下、置き換え所)。
-  下線と、図のテーマの強調の色(`accent`)で描く(D4)。`hint` は読み上げ(`describe`)、PPTX の代替の文、コピーの後の知らせ(D6)
+  テーマの薄い色(`soft`)の地と強調の色(`accent`)の下線で描く(D4)。`hint` は読み上げ(`describe`)、PPTX の代替の文、コピーの後の知らせ(D6)
   に入る(図には描かない)。名前は `fill` にしない(`diagram({fill})`・`fit: 'fill'`・tone の `fill` と紛れる)。
   文字列の記法(`<<Taro Yamada>>` など)は使わない。DSL は ADR 0003(`lib/rich.ts`)と同じく型のある部品で書く。JSON の
   `{"slot": …}` は spec に新しく足す形(D9)。`slot()` が返すのも JSON と同じ `{slot, hint}` の形。帯も断片も、コマンド・出力・
@@ -98,7 +98,7 @@ terminal({
 │      # 版を確かめる                            │               │  ← 注釈はコマンドと同じ桁(プロンプトの位置)から
 │ ①   PS> acme --version                        │ 入っているか  │  ← 番号は左の溝、注は右の列
 │ ✓       acme 2.1.0                            │               │  ← OK の印は左の溝。出力はコマンドの桁にそろう
-│ ②   PS> acme config set user.name "Taro Yamada"│ 名前を設定   │  ← 置き換え所は下線と色
+│ ②   PS> acme config set user.name "Taro Yamada"│ 名前を設定   │  ← 置き換え所は薄い地と下線
 │ ③   PS> acme login --host acme.example.com `  │ ブラウザが開く│  ← 長い行は続きの記号で折る(D3)
 │             --browser edge                    │               │
 │ ✓       Logged in as taro                     │               │
@@ -203,7 +203,7 @@ PPTX の組み方:
 - 1 つの `cmd` は 1 つの文字の箱(コマンドの桁の x)で、折った行ごとに 1 段落。続きの記号は段落の最後の字で、後ろに空白を
   付けない(ターミナルの adapter は、左寄せの行の後ろに空白を足す `breakSpaces`(`lib/pptx/text.ts`)を使わない)。続きの行の字下げ 2 字は、段落の `marL`(測った
   2 字分の幅)で付ける。箱の `bodyPr` は `wrap="none"`(PowerPoint に折らせない)。`out` と `comment` も同じ。
-- 置き換え所は、下線(`u="sng"`)と色の run。`lib/pptx/text.ts` の `runXml` に `underline` を足す。
+- 置き換え所は、下線(`u="sng"`。線の色は `accent`)と、`soft` の地(run の `highlight`)の run。`lib/pptx/text.ts` の `runXml` に `underline` を足す。
 - 等幅の face: ターミナルは、設定の `font` があっても `DEFAULT_MONO_FONT`(BIZ UDGothic)を使う(決めること 11)。今の
   `fontsOf(font)` は `font` を等幅にも使うので、ターミナルの adapter だけ等幅の face を固定する。
 - BIZ UDGothic は Windows 10(1809)以降にある。Mac の PowerPoint で無いときは代わりのフォントで描かれ、幅の広いフォントなら
