@@ -276,7 +276,8 @@ test("compare(): a spec {mark: '-'} without a note is still unrated, and an empt
   assert.equal(bad.length, 1);
   assert.equal(bad[0]!.path, 'parts[0].cells[0][0].note');
   const unrated = validateSpec({version: 1, title: 't', parts: [{type: 'compare', rows: ['r'], cols: ['X'], cells: [[{mark: '◎'}]]}]});
-  assert.deepEqual(unrated.map(i => `${i.path}: ${i.message}`), ['parts[0].cells[0][0].note: is required: every rating says why']);
+  assert.deepEqual(unrated.map(i => i.path), ['parts[0].cells[0][0].note']);
+  assert.match(unrated[0]!.message, /every rating says why.*matrix/);
 });
 
 test('compare(): highlight frames the column like harvey and pins a 推奨 badge under its head (ADR 0088 U7)', async () => {

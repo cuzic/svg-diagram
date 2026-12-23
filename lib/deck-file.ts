@@ -31,11 +31,12 @@ export const hasSource = (sources: ReadonlyMap<string, string>, i: number): bool
 const message = (e: unknown): string => e instanceof Error ? e.message : String(e);
 
 /** Resolve figure paths and retain the input used for validation. */
-export function readDeckFile(deckFile: string): DeckFileError | {ok: true; loaded: LoadedDeck; checked: unknown} {
+/** `json`: the deck as read already (and changed: `site --keep-going`, ADR 0134), its paths still taken from `deckFile`'s folder. */
+export function readDeckFile(deckFile: string, json?: unknown): DeckFileError | {ok: true; loaded: LoadedDeck; checked: unknown} {
   const abs = path.resolve(deckFile), dir = path.dirname(abs), rel = path.relative(process.cwd(), abs), shown = rel && !rel.startsWith('..') ? rel : abs;
   const files = [abs];
   let raw: unknown;
-  try { raw = withoutSchemaField(JSON.parse(fs.readFileSync(abs, 'utf8'))); } catch (e) { return {ok: false, errors: [`${shown}: ${message(e)}`]}; }
+  try { raw = withoutSchemaField(json ?? JSON.parse(fs.readFileSync(abs, 'utf8'))); } catch (e) { return {ok: false, errors: [`${shown}: ${message(e)}`]}; }
   const slides = (raw as {slides?: unknown} | null)?.slides;
   // a figure given as a path: a .json spec is read in place; a .ts source is drawn as it is (and left out of the deck). Returns what the
   // figure becomes: the spec, or undefined for a .ts (or a path that failed); `keep` is false when the field is to be dropped
