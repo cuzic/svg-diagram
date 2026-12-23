@@ -302,14 +302,18 @@ PPTX の組み方:
 - 文字の大きさの検査(ADR 0085・ADR 0056 D2 の 9pt)は今のまま当たる。
 - デッキでの幅: ターミナルは帯の幅いっぱいに描く(ほかの帯と同じ。自分だけの幅は持たない)。デッキの既定の `fit: 'fill'` では、
   幅の試し(ADR 0060)が狭い幅で描いて大きく広げる候補を探し、上限は 1.5 倍(`fit: 'width'` では試さず、上限 1.25 倍)。
-- `fit: 'fill'` の幅の試しでは、いちばん広い幅で折れないコマンドが折れる幅は選ばない。`terminal-wrapped` は info で、今の幅の
+- `fit: 'fill'` の幅の試しでは、幅 940 で折れないコマンドが折れる幅は選ばない。`terminal-wrapped` は info で、今の幅の
   試しが比べる flags(`deck-render-figure.ts` の `ruleIds([...verdict.warnings, ...verdict.problems])`。warn と誤りだけ)に入らない
   ので、`lib/deck-layout.ts` に flags を作る関数 `fillFlags(verdict)` を 1 つ置き、flags を作る所をすべてこれに替える:
   `lib/deck-render-figure.ts` の 5 か所(`sized` :18、幅の試し :79、`fillWidthNote` の :142・:146、列の図 :167)と、Worker の
   PPTX デッキの `lib/spec-edge-core.ts` の `planFindings`(info の `cause-line-scale-dropped` を flags に足している前例)。
-  `fillFlags` は今の `ruleIds([...warnings, ...problems])` に、`verdict.findings` の `terminal-wrapped` を足す。flags は id で比べる
-  ので、折れたコマンドごとに別の flag にする: `terminal-wrapped@<部品の場所>.lines[<行>]`(940 で 1 つ折れていても、狭い幅で
-  別のコマンドが折れれば新しい flag になり、その幅は選ばれない)。規則の id で選ぶので、帯の種類の分岐ではない。
+  `fillFlags` は今の `ruleIds([...warnings, ...problems])` の**後ろに**、`verdict.findings` の `terminal-wrapped` から作った id を
+  足す(`ruleIds` には通さない。`ruleIds` は角括弧の中を読むので、角括弧を含む id は潰れる)。flags は文字列が含まれるかで比べる
+  ので、折れたコマンドごとに別の flag にする: `terminal-wrapped@<帯の番号>:<行の番号>`(角括弧を含まない。帯の番号は図の中の
+  帯の順、行の番号は `lines` の番号で、`terminal-wrapped` の finding が `data: {band, line}` として持つ)。940 で 1 つ折れていても、
+  狭い幅で別のコマンドが折れれば新しい flag になり、その幅は選ばれない。Worker の道の `planFindings` は `[rule] message` の
+  文字列を返し、`pptx-deck-edge-core.ts` がそれを `ruleIds` で flags に直すので、`planFindings` は `fillFlags` に置き換えず、同じ
+  id の文字列をそのまま flags に足す形(`pptx-deck-edge-core.ts` の flags を作る所で、`ruleIds` の結果に足す)にする。規則の id で選ぶので、帯の種類の分岐ではない。
   ほかの図の flags は変わらない。文字を大きくする代わりにコマンドを折ることはしない。
 - 目安(skill の説明に書く): 幅 940 で 14px の等幅(Liberation Mono で 1 字 8.4px)なら、1 行に入るのは注の列が無いときおよそ
   95 字、注の列があるときおよそ 65 字。スライドで 1.25〜1.5 倍に広がると、17.5〜21px になる。
@@ -370,12 +374,12 @@ PPTX の組み方:
 | `lint-svg.ts`・`lib/badge.ts`(`badgeSvg` の class) | `coordinate-grid` の除外に `terminal` の class(D2) | U1 |
 | `lib/html-overlay.ts` | `xml:space="preserve"` の `<text>` の空白を縮めない(D2) | U1 |
 | テストのファイル名 | `test/terminal-band*.test.ts`・`test/terminal-wrap.test.ts`(今の `lib/terminal.ts`・`test/terminal.test.ts` は `show` の端末の問い合わせで別物。上書きしない) | U1 |
-| `lib/pptx/bands.ts` の表と adapter(新)、`lib/pptx/text.ts`(`runXml` の `underline`)、`lib/pptx/slide-core.ts`(`DEFAULT_MONO_FONT` を export) | D5 の PPTX | U1 |
+| `lib/pptx/bands.ts` の表と adapter(新)、`lib/pptx/text.ts`(`runXml` の下線・下線の色・地)、`lib/pptx/slide-core.ts`(`DEFAULT_MONO_FONT` を export) | D5 の PPTX | U1 |
 | `lib/rule-ids.ts`・`lib/rules.ts`(規則の説明と範囲)・`lib/term-rules.ts`(`TEXT_KEYS` の `comment`) | D7・D8 | U1 |
 | `test/fixtures/rule-locations.ts`・`dsl-exports.json`・`public-exports.json` | 新しい規則と export | U1 |
 | `lib/spec-parts/terminal.ts`(新)、`lib/spec-parts/rN.ts`(登録)、`lib/spec-parts/selective/terminal.ts`(新)、`lib/spec-cli-parts.ts`、`lib/schema-files.ts`、`package.json`(部品だけの入口の export)、`scripts/check-package-bundles.ts`、`docs/tree-shaking-checklist.md` | D9 | U2 |
 | `lib/deck-rules.ts`(`PART_NOT_TEXT`、`deck-same-form` の扱い) | D8 | U2 |
-| `lib/deck-layout.ts`(`fillFlags`)・`lib/deck-render-figure.ts`(flags の 5 か所)・`lib/spec-edge-core.ts`(`planFindings`) | D7 の幅の試し | U2 |
+| `lib/deck-layout.ts`(`fillFlags`)・`lib/deck-render-figure.ts`(flags の 5 か所)・`lib/spec-edge-core.ts`(`planFindings`)・`lib/pptx-deck-edge-core.ts`(flags に id を足す) | D7 の幅の試し | U2 |
 | `lib/verify-core.ts` | `day` で書く図(medium が slide)でも、`terminal-` の規則を通す一覧に足す | U1 |
 | `lib/present/render-deck.ts`・`lib/present/ui.ts`(層・`loadStatic`・`#copylive`)・`serve-diagram.ts`・`site-diagram.ts`・`lib/site.ts`・`lib/present/publish.ts`(運ばない知らせ) | D6 | U3 |
 | `README.md`・`skills/svg-diagram/references/`・`examples/terminal.ts`・`examples/terminal-deck.json` | 使い方と例(例は架空の `acme`) | U1〜U3 |
@@ -402,13 +406,13 @@ PPTX の組み方:
   空白の並びが消える。bash・PowerShell のコマンドの後ろの `#` 注釈が誤り、cmd の `#` は誤りでない。`$(`・`$'`・`--%` の後で折れない。
 - 空白: 列をそろえた `out` と頭の字下げのある `out` が、SVG・輪郭にした SVG・`build --html` で x の位置を保つ。
 - 幅の試し: 563 で折れて 940 で折れないターミナルは、`fit: 'fill'` で 563 に描かれない(スライド全体の図・列の図・Worker の
-  PPTX デッキの 3 つで)。940 で ① が折れていても、563 で ③ も折れるなら 563 は選ばれない。ほかの図の flags は変わらない。
+  PPTX デッキの 3 つで)。940 で ① が折れていても、563 で ③ も折れるなら 563 は選ばれない(これも 3 つの道で)。ほかの図の flags は変わらない。
 - 色: `theme: 'amber'` で置き換え所の文字が 4.5:1 以上。`.sd-m` に `font-variant-ligatures: none`。ボタンの位置がズームで
   計算し直され、大きさが変わらない。
 - 番号: `n: true` だけを数え、`n: 3` から続く。減る番号は誤り。
 - 配置: 溝と注の列は、要るときだけできる。注は行の 1 行目にそろい、2 行の注で行が高くなる。コマンドはプロンプトの長さが違っても
   同じ x から始まる。ボタンの空きがある。
-- SVG: 置き換え所の下線が `<path>`、OK の印が 1 本の path、色が `ALLOWED_COLORS` の中、`.mono` の規則に
+- SVG: 置き換え所の下線と `soft` の地、注の列の線が `<path>`、OK の印が 1 本の path、色が `ALLOWED_COLORS` の中、`.mono` の規則に
   `font-variant-ligatures: none` がある、`lint-svg --strict` を通る(置き換え所 3 つの 4 行の図と、番号 10 行 + OK 6 行の図で
   `coordinate-grid` も)。
 - 輪郭: 合字を持つ等幅のフォントで `--` が 2 つのグリフになる(テスト用に置けるフォントが無ければ、shape に渡す feature の
@@ -577,3 +581,13 @@ PPTX の組み方:
 | m3 題の帯の文字の色 | `text` にした |
 | m4 `day` の図で規則が働かない | `verify-core.ts` の一覧に `terminal-` の規則を足す(D10) |
 | n(テストの計画の cmd の行など) | テストの計画の cmd の行を直した |
+
+## レビューで直したこと(5 巡目)
+
+`0137-opus-review-round5.md`(Blocker 0・Major 1・Minor 0・nit 4)。レビューは 5 巡で打ち切り(上限)。M1 と nit は文で直し、
+6 巡目は回していない。
+
+| 指摘 | 直したこと |
+|---|---|
+| M1 折れたコマンドごとの id が Worker の道で `ruleIds` に潰れる | id を角括弧の無い `terminal-wrapped@<帯の番号>:<行の番号>` にし、`ruleIds` の後ろに足す形にした。Worker の道(`pptx-deck-edge-core.ts`)の足し方と、finding の `data` を書いた。テストを 3 つの道で |
+| nit | 「いちばん広い幅」を「幅 940」に、D10 の `runXml` の行、テストの計画の `<path>`。4 巡目の nit 2〜6(細かい文の言い回し)は実装の PR で直す |
