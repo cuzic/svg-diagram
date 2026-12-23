@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="716" viewBox="0 0 940 716" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">旅の地図(行きと帰り)</title>
+  <desc id="svg-desc">北が上の地図。1 駅前、2 展望台、3 湖畔の公園、4 宿。行き: 駅前 → 展望台 → 宿(立ち寄る順)。帰り: 宿 → 展望台 → 湖畔の公園 → 駅前(立ち寄る順)。湖の散歩道: 湖畔の公園 → 駅前(道の形)。出典: 輪郭: 例のための架空の線</desc>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/geo-map.ts","sourceSha256":"9a4b8c1d1ae0a8eba549930a886a25e4ab14e88ebcea11003cb481bf0950bdb1","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="940" height="716" fill="#ffffff"/>
+
+  <rect class="geo-map" x="20" y="20" width="900" height="600" fill="none" stroke="#e0d6c5" stroke-width="1"/>
+<polyline class="geo-map" points="142,594.5 273.2,564.1 388,581.2 502.8,550.8 650.4,571.7 798,539.4" fill="none" stroke="#e0d6c5" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline class="geo-map" points="237.1,317 260.1,282.8 297.8,273.3 325.7,301.8 310.9,336.1 269.9,345.6 237.1,317" fill="none" stroke="#e0d6c5" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<line class="geo-map" x1="413.87" y1="490.13" x2="614.68" y2="250.39" stroke="#22201b" stroke-width="3" stroke-dasharray="0 6" stroke-linecap="round"/>
+<line class="geo-map" x1="614.98" y1="231.45" x2="461.08" y2="102.36" stroke="#22201b" stroke-width="3" stroke-dasharray="0 6" stroke-linecap="round"/>
+<line class="geo-map" x1="611.76" y1="235.28" x2="457.86" y2="106.2" stroke="#1d5fa8" stroke-width="3" stroke-dasharray="0 6" stroke-linecap="round"/>
+<line class="geo-map" x1="610.88" y1="244.68" x2="288.13" y2="345.71" stroke="#1d5fa8" stroke-width="3" stroke-dasharray="0 6" stroke-linecap="round"/>
+<line class="geo-map" x1="398.07" y1="490.25" x2="284.45" y2="358.59" stroke="#1d5fa8" stroke-width="3" stroke-dasharray="0 6" stroke-linecap="round"/>
+<polyline class="geo-map" points="283,360.8 304.4,385.5 340.4,414 355.2,444.4 383.1,465.3 401.1,488.1" fill="none" stroke="#6f6659" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect class="geo-map" x="739.1" y="586" width="174.9" height="28" fill="#ffffff"/>
+<rect class="geo-map" x="878.82" y="26" width="35.18" height="24" fill="#ffffff"/>
+<line class="geo-map" x1="741.1" y1="613.25" x2="912" y2="613.25" stroke="#6f6659" stroke-width="1.5"/>
+<line class="geo-map" x1="741.1" y1="614" x2="741.1" y2="608" stroke="#6f6659" stroke-width="1.5"/>
+<line class="geo-map" x1="912" y1="614" x2="912" y2="608" stroke="#6f6659" stroke-width="1.5"/>
+<circle class="geo-map" cx="406.04" cy="499.49" r="11.2" fill="#22201b" stroke="#ffffff" stroke-width="2"/>
+<text x="406.04" y="504.39" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">1</text>
+<circle class="geo-map" cx="622.52" cy="241.03" r="11.2" fill="#22201b" stroke="#ffffff" stroke-width="2"/>
+<text x="622.52" y="245.93" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">2</text>
+<circle class="geo-map" cx="276.48" cy="349.36" r="11.2" fill="#22201b" stroke="#ffffff" stroke-width="2"/>
+<text x="276.48" y="354.26" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">3</text>
+<circle class="geo-map" cx="450.32" cy="96.61" r="11.2" fill="#1d5fa8" stroke="#ffffff" stroke-width="2"/>
+<text x="450.32" y="101.51" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">4</text>
+<line class="geo-map" x1="21.5" y1="638" x2="42.5" y2="638" stroke="#22201b" stroke-width="3" stroke-dasharray="0 6" stroke-linecap="round"/>
+<line class="geo-map" x1="95.5" y1="638" x2="116.5" y2="638" stroke="#1d5fa8" stroke-width="3" stroke-dasharray="0 6" stroke-linecap="round"/>
+<line class="geo-map" x1="169.5" y1="638" x2="190.5" y2="638" stroke="#6f6659" stroke-width="2" stroke-linecap="round"/>
+<text x="826.55" y="600.9" text-anchor="middle" font-size="14" fill="#6f6659">10 km</text>
+<text x="912" y="42.9" text-anchor="end" font-size="14" font-weight="700" fill="#22201b">北 ↑</text>
+<text x="422.24" y="504.39" font-size="14" font-weight="700" fill="#22201b">駅前</text>
+<text x="638.72" y="245.93" font-size="14" font-weight="700" fill="#22201b">展望台</text>
+<text x="260.28" y="380.46" text-anchor="end" font-size="14" font-weight="700" fill="#22201b">湖畔の公園</text>
+<text x="434.12" y="101.51" text-anchor="end" font-size="14" font-weight="700" fill="#22201b">宿</text>
+<text x="50" y="642.9" font-size="14" fill="#22201b">行き</text>
+<text x="124" y="642.9" font-size="14" fill="#22201b">帰り</text>
+<text x="198" y="642.9" font-size="14" fill="#22201b">湖の散歩道</text>
+<text x="20" y="666.9" font-size="14" fill="#6f6659">点線は立ち寄る順で、実際の道の形ではない。実線は道の形</text>
+<text x="20" y="690.9" font-size="14" fill="#6f6659">輪郭: 例のための架空の線</text>
+</svg>

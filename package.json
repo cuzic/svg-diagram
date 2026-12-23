@@ -511,6 +511,7 @@
     "./bands/chat": {"types": "./dist/lib/bands/chat.d.ts", "default": "./dist/lib/bands/chat.js"},
     "./bands/route-strip": {"types": "./dist/lib/bands/route-strip.d.ts", "default": "./dist/lib/bands/route-strip.js"},
     "./bands/calendar": {"types": "./dist/lib/bands/calendar.d.ts", "default": "./dist/lib/bands/calendar.js"},
+    "./bands/geo-map": {"types": "./dist/lib/bands/geo-map.d.ts", "default": "./dist/lib/bands/geo-map.js"},
     "./bands/stacked": {
       "types": "./dist/lib/bands/stacked.d.ts",
       "default": "./dist/lib/bands/stacked.js"

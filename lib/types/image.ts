@@ -6,7 +6,7 @@ import type {Band} from './index.ts';
 export type ImagePoint = readonly [x: number, y: number];
 /** A region as fractions of the picture: [x, y, w, h]. */
 export type ImageRect = readonly [x: number, y: number, w: number, h: number];
-/** Where a mark's `label` (its number) sits: on the outline's top-left corner inside it (default), outside one of its sides, or 'auto' (the first of left, top, right, bottom outside the outline that stays in the picture and clear of the other marks and plates; else inside). */
+/** Where a mark's `label` (its number) sits: on the outline's top-left corner inside it (default), outside one of its sides, or 'auto' (of eight places outside the outline's corners that stay in the picture and clear of the other marks and the plates before it, the one that hides least of the picture's text; else inside). */
 export type ImageBadge = 'inside' | 'auto' | 'outside-left' | 'outside-top' | 'outside-right' | 'outside-bottom';
 /** Which side of its mark a note (or a zoom) goes to. 'auto' tries right, left, below, above and takes the nearest free place. */
 export type ImageSide = 'auto' | 'right' | 'left' | 'below' | 'above';
@@ -32,8 +32,9 @@ export interface ImageMark {
   rect: ImageRect;
   /** The outline's colour (and the label plate's tone). Default 'accent'. */
   tone?: EmphasisTone;
-  /** A word on a plate at the outline's top-left corner. */
-  label?: string;
+  /** A word on a plate at the outline's top-left corner. With the picture's `numbers`: this text instead of the next number (it takes none),
+   *  or `false` for no plate at all. */
+  label?: string | false;
   /** The label's text size (a role: 'note' 14px, 'banner' 16px, 'stat' 34px). Default: the picture's `labelRole`. The plate grows with it. */
   role?: LabelRole;
   /** Where the label sits (default: the picture's `badge`, else 'inside'). */
@@ -60,11 +61,11 @@ export interface ImageZoom {
   reveal?: number;
   until?: number;
 }
-/** A region covered on the picture: 'fill' paints it opaque, 'blur' blurs it. The file's pixels stay in the SVG underneath (warning `image-redact-embedded`): to remove something for good, edit the file. */
+/** A region covered on the picture: 'fill' paints it opaque, 'blur' blurs it, 'pixelate' turns it into coarse squares. Baked into the embedded picture when it is read (ADR 0129): the covered pixels are in no output. A file that cannot be baked (WebP) keeps them (warning `image-redact-embedded`). */
 export interface ImageRedact {
   rect: ImageRect;
   /** Default 'fill'. */
-  style?: 'fill' | 'blur';
+  style?: 'fill' | 'blur' | 'pixelate';
   /** 'fill' only: the colour. Default 'muted' (grey). */
   tone?: EmphasisTone;
 }
@@ -107,6 +108,9 @@ export interface ImageOpts extends RevealOpts, ScopeOpts {
   labels?: readonly ImageLabel[];
   /** Where each mark's label sits, unless the mark says (see ImageMark.badge). Default 'inside'. */
   badge?: ImageBadge;
+  /** Number the marks: each mark without a `label` gets the next number, in the order written, from 1 (`true`) or from `start`
+   *  (an integer >= 0, e.g. 5 for the figure of step 5); `false` numbers none (as when left out). A mark's own `label` text ('5-1', 'A') or `label: false` takes no number. */
+  numbers?: boolean | {start: number};
   /** Where the marks' notes go: 'over' the picture (default: in free space next to their marks), or a column to its 'right' / 'left' (the picture narrows to make room). Zooms follow. */
   notes?: 'over' | 'right' | 'left';
   /** The column's width with notes: 'right' | 'left' (default: 30% of the content width, 160 to 280px). */
@@ -171,6 +175,8 @@ export interface ImageBand {
   clamp?: boolean;
   /** Set when the file was cut to `crop` when it was read: the cut's top-left corner in the original file's pixels, and the original's size. */
   cut?: {x: number; y: number; fileW: number; fileH: number};
+  /** Set when `redact` was baked into `href` when the file was read: the covered pixels are gone from it (ADR 0129). */
+  baked?: true;
   /** Where the picture has content (text, lines, edges), read from its pixels when the file is read: cells of `cell` x `cell` px of the
    *  shown region, row by row, each the share (0 to 1) of its pixels on a sharp edge. Notes, zooms and badges keep off such cells. */
   content?: {cell: number; cols: number; rows: number; cells: number[]};
@@ -188,7 +194,7 @@ export interface LaidOutImagePlate extends Rect, Dimmed {text: string; size: num
 export interface LaidOutImageNote extends Rect, Dimmed {lines: string[]; size: number; tone: EmphasisTone; ink: EmphasisTone; line: [x1: number, y1: number, x2: number, y2: number]; mark: number; reveal?: number; until?: number; clash?: string; /** The share of the note that covers the picture's own content (text, lines), when that is large. */ covers?: number}
 /** A zoom placed (px): the window, the region of the drawn picture it enlarges, and its leader line. */
 export interface LaidOutImageZoom extends Rect, Dimmed {id?: string; src: Rect; tone: EmphasisTone; line: [x1: number, y1: number, x2: number, y2: number]; reveal?: number; until?: number; clash?: string}
-export interface LaidOutImageRedact extends Rect {style: 'fill' | 'blur'; tone: EmphasisTone}
+export interface LaidOutImageRedact extends Rect {style: 'fill' | 'blur' | 'pixelate'; tone: EmphasisTone}
 export interface LaidOutImageClick extends Dimmed {x: number; y: number; tone: EmphasisTone; reveal?: number; until?: number}
 export interface LaidOutImage extends Rect, Dimmed {
   type: 'image';
@@ -204,6 +210,8 @@ export interface LaidOutImage extends Rect, Dimmed {
   zooms: LaidOutImageZoom[];
   redact: LaidOutImageRedact[];
   clicks: LaidOutImageClick[];
+  /** `redact` is baked into `href` (ADR 0129). */
+  baked?: true;
   /** With crop: where the whole file is drawn (px), so that only the picture's rectangle of it shows. */
   file?: Rect;
   /** The drawn width over the file's (or the crop's) width in its pixels. */
@@ -212,8 +220,8 @@ export interface LaidOutImage extends Rect, Dimmed {
   minScale?: number;
   /** Rects cut to the picture (clamp: true). */
   clamped?: string[];
-  /** Mark labels (badges) that cover the picture's own content. */
-  badgesCover?: string[];
+  /** Mark labels (badges) that cover the picture's own content; `free`: for one placed by hand, the place badge 'auto' finds that hides nothing. */
+  badgesCover?: {text: string; free?: string}[];
   /** The whole part's extent: the picture and the notes' column. */
   outer?: Rect;
   anchors: Anchor[];

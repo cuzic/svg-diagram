@@ -76,7 +76,7 @@ Web ページに貼る図は、DSL の `diagram({width: 440, ...})` か JSON spe
 | `stat(value, label, {source, confidence})` | 大きな数字。数字の出典は `source` / `confidence`。タイルの色分けは `tone: 'c1'`〜`'c6'` |
 | `spacer(h)` | 縦の余白 |
 | `chevron(steps, {rows, perRow})` | 横の矢羽根が多いとき（16:9 のスライドに 7 つ以上など）の折り返し。`rows: 2`（段数）か `perRow: 4`（1 段の数）。`rows: 'auto'` は文字が折れない最少の段数。段の間に続きの矢印がつく。縦・`loopBack` とは併用不可。`rows` と `perRow` も同時に書けない |
-| `image(src, {alt, marks, notes, badge, crop, units, zooms})` | 画面写真に番号つきの枠と、枠から線を引いた説明（`marks[].note`）を付ける。説明は写真の空いた所か横の列（`notes: 'right'`）に自動で置く。`units: 'px'` で元の画像のピクセルで書ける。`zooms` で拡大の小窓（README「画面写真に説明を付ける」）。吹き出しを `callout()` で枠に向けると、写真が障害物になって止まるので、`note` を使う |
+| `image(src, {alt, marks, notes, badge, crop, units, zooms})` | 画面写真に番号つきの枠と、枠から線を引いた説明（`marks[].note`）を付ける。説明は写真の空いた所か横の列（`notes: 'right'`）に自動で置く。`units: 'px'` で元の画像のピクセルで書ける。`zooms` で拡大の小窓。図ごとに番号の始まりを変えるなら `numbers: {start: 5}`（`label: false` で番号なし）（README「画面写真に説明を付ける」）。吹き出しを `callout()` で枠に向けると、写真が障害物になって止まるので、`note` を使う |
 | `diagram({spotlight: ['m1']})` | 図の option（import する関数ではない）。指した id（枠・箱・group）以外を薄くする。id 1 つ、id の配列、`{ids, edges, dim}` のどれでも書ける |
 | `focus`（項目を持つ図の option） | 図の中の「今ここ」: `mindmap(root, {focus: 'id'})` / `stateDiagram(..., {focus: 'id'})` / `chevron(steps, {focus: 2})`。その項目を塗り、関係する項目を強調色、ほかを薄くする。`spotlight` は図全体が単位（README「図の中の「今ここ」」） |
 
@@ -116,7 +116,7 @@ bars([                                     // 1 本を目立たせる: tone
 | 作りたい・直したい図 | 開くファイル |
 |---|---|
 | 型の部品を使わず、箱と線で描く図（`row` / `areas` / `group` / `connect` / `branch` / `via` の並べ方・揃え方・つなぎ方） | `references/freeform.md` |
-| 組織図・マインドマップ・状態遷移図・ガント・道のり図(`routeStrip`)・予定カレンダー(`calendar`)・クラス図・BPMN・数値の時間軸・`tree` などの自動配置、幅に収まらない・折れが多い | `references/auto-layout.md` |
+| 組織図・マインドマップ・状態遷移図・ガント・道のり図(`routeStrip`)・簡易地図(`geoMap`)・予定カレンダー(`calendar`)・クラス図・BPMN・数値の時間軸・`tree` などの自動配置、幅に収まらない・折れが多い | `references/auto-layout.md` |
 | TOC（因果ツリー・現状/未来現実/前提条件/移行ツリー・クラウド）、故障の木・なぜなぜ分析の木・ボウタイ図、戻り矢印の交差の見せ方（`hop`） | `references/toc.md` |
 | QC 七つ道具・新 QC 七つ道具（パレート・ヒストグラム・散布図・管理図・親和図・連関図・PDPC・アロー・ダイヤグラム） | `references/qc.md` |
 | 提案書・報告書のデッキ（結論のタイトル、タイトルだけのデッキを先に作る、スライドの型と部品の対応表） | `references/slides.md` |

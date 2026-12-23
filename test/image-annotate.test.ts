@@ -146,12 +146,12 @@ test('a zoom draws the region enlarged in a window tied to it by a line; its id 
   void laidOut;
 });
 
-test('redact covers a region and warns that the pixels stay in the file; a zoom of a redacted region is a problem', async () => {
+test('redact is baked into the picture: a fill keeps its tone over it, a blur needs no filter, and nothing warns (ADR 0129)', async () => {
   const r = await renderDiagram(diagram({theme: 'blue', title: 't'}).add(image(kitchen, {alt: 'x', width: 480, redact: [{rect: [0, 0, 0.3, 0.2]}, {rect: [0.5, 0.5, 0.2, 0.2], style: 'blur'}]})), {name: 'r.svg', budget: 'cacheOnly'});
-  assert.ok(r.verdict.findings.some(f => f.rule === 'image-redact-embedded'));
-  assert.match(r.svg, /<feGaussianBlur/);
-  const {verdict} = await laid({alt: 'x', redact: [{rect: [0, 0, 0.3, 0.2]}], zooms: [{rect: [0.1, 0.05, 0.1, 0.1]}]});
-  assert.ok(verdict.problems.some(p => /redacted region/.test(p)));
+  assert.ok(!r.verdict.findings.some(f => f.rule === 'image-redact-embedded'));
+  assert.doesNotMatch(r.svg, /<feGaussianBlur/);
+  assert.match(r.svg, /<rect x="\d+" y="\d+" width="144" height="64" fill="#/);
+  assert.ok(!r.svg.includes(kitchenPng().toString('base64').slice(40, 120)), 'the file is rebuilt, not embedded as it was');
 });
 
 test('clicks draw a pointer and a ripple at the point', async () => {
@@ -224,4 +224,91 @@ test('the default label inside the outline is not reported as covering the pictu
   fs.writeFileSync(page, makePng(320, 160, (x, y) => ((y % 4 < 2) && x % 3 < 2 ? [0, 0, 0] : [255, 255, 255])));
   const r = await checkDiagram(diagram({theme: 'blue', title: 't'}).add(image(page, {alt: 'x', width: 320, marks: [{rect: [0.3, 0.3, 0.3, 0.3], label: '1'}]})));
   assert.ok(!r.verdict.findings.some(f => f.rule === 'image-note-covers-content'));
+});
+
+test('numbers (ADR 0136 D1): marks without a label are numbered from start; a label of their own or label: false takes no number', async () => {
+  const at = (k: number) => [0.05 + k * 0.22, 0.4, 0.15, 0.2] as const;
+  const {img} = await laid({alt: 'x', width: 600, numbers: {start: 5}, marks: [{rect: at(0)}, {rect: at(1), label: 'A'}, {rect: at(2), label: false}, {rect: at(3)}]});
+  assert.deepEqual(img.plates.map(p => [p.text, p.mark]), [['5', 0], ['A', 1], ['6', 3]]);
+  const one = await laid({alt: 'x', width: 600, numbers: true, marks: [{rect: at(0)}, {rect: at(1)}]});
+  assert.deepEqual(one.img.plates.map(p => p.text), ['1', '2']);
+  const none = await laid({alt: 'x', width: 600, marks: [{rect: at(0)}, {rect: at(1), label: false}, {rect: at(2), label: '2'}]});
+  assert.deepEqual(none.img.plates.map(p => p.text), ['2'], 'without numbers, nothing is numbered');
+  assert.deepEqual((await laid({alt: 'x', width: 600, numbers: false, marks: [{rect: at(0)}]})).img.plates, [], 'numbers: false is as when left out');
+  for (const bad of [{start: -1}, {start: 1.5}, {start: '5'}, {start: 2 ** 60}, 'yes', {}]) assert.throws(() => image(kitchen, {alt: 'x', numbers: bad as never}), /numbers must be true, false or \{start: n\}/);
+  assert.throws(() => image(kitchen, {alt: 'x', marks: [{rect: at(0), label: ''}]}), /label must be text or false/);
+  assert.throws(() => image(kitchen, {alt: 'x', marks: [{rect: at(0), label: true as never}]}), /label must be text or false/);
+});
+
+test('a badge placed by hand on the picture\'s text: the warning names the free place badge: \'auto\' finds (ADR 0136 D2)', async () => {
+  // text (stripes) on the left half; the mark's left side is on it, its right side is blank
+  const page = path.join(dir, 'half.png');
+  fs.writeFileSync(page, makePng(320, 160, (x, y) => (x < 150 && (y % 6 < 2) && x % 4 < 3 ? [0, 0, 0] : [255, 255, 255])));
+  const mark = {rect: [0.5, 0.4, 0.1, 0.2] as const, label: '1'};
+  const warn = async (badge: 'outside-left' | 'auto') => (await checkDiagram(diagram({theme: 'blue', title: 't'}).add(image(page, {alt: 'x', width: 320, marks: [{...mark, badge}]})))).verdict.findings.filter(f => f.rule === 'image-note-covers-content').map(f => f.message);
+  const [msg] = await warn('outside-left');
+  assert.match(msg!, /outside-top is free: badge: 'auto' on that mark alone puts it there/);
+  assert.deepEqual(await warn('auto'), [], 'and auto does put it where it hides nothing');
+  // another mark's plate (placed by hand) already sits there, before or after this one: that place is not offered
+  const above = {rect: [0.5, 0.05, 0.1, 0.1] as const, label: '2', badge: 'outside-bottom' as const};
+  for (const [k, ms] of [[{...mark, badge: 'outside-left' as const}, above], [above, {...mark, badge: 'outside-left' as const}]].entries()) {
+    const r = await checkDiagram(diagram({theme: 'blue', title: 't'}).add(image(page, {alt: 'x', width: 320, marks: ms})));
+    const m = r.verdict.findings.find(f => f.rule === 'image-note-covers-content' && f.message.includes('"1"'))!.message;
+    assert.doesNotMatch(m, /outside-top is free/);
+    // after it: auto (which keeps off only the plates before it) would take that place, so nothing is offered
+    if (k === 0) assert.match(m, /choose its place for that mark alone/);
+  }
+  // nowhere free: the old advice
+  const busy = path.join(dir, 'busy2.png');
+  fs.writeFileSync(busy, makePng(320, 160, (x, y) => ((y % 4 < 2) && x % 3 < 2 ? [0, 0, 0] : [255, 255, 255])));
+  const r = await checkDiagram(diagram({theme: 'blue', title: 't'}).add(image(busy, {alt: 'x', width: 320, marks: [{...mark, badge: 'outside-left'}]})));
+  assert.match(r.verdict.findings.find(f => f.rule === 'image-note-covers-content')!.message, /choose its place for that mark alone/);
+});
+
+test('a note in the column whose line would cross another outline aims at a clear height of its mark (ADR 0136 D3)', async () => {
+  const marks = [{rect: [0.05, 0.4, 0.2, 0.2], note: '左の枠'}, {rect: [0.5, 0.35, 0.2, 0.2]}] as const;
+  for (const notes of ['right', 'left'] as const) {
+    const ms = notes === 'right' ? marks : [{rect: [0.75, 0.4, 0.2, 0.2], note: '右の枠'}, marks[1]] as const;
+    const {img, verdict} = await laid({alt: 'x', width: 600, notes, marks: [...ms]});
+    const n = img.notes[0]!, own = img.marks[0]!, [, y1, , y2] = n.line;
+    assert.ok(!segHits(n.line, img.marks[1]!, 4), `${notes}: the line passes the other outline`);
+    assert.ok(y2 >= own.y && y2 <= own.y + own.h && y1 >= n.y && y1 <= n.y + n.h, 'and still runs from the note to its own mark');
+    assert.ok(!verdict.findings.some(f => f.rule === 'image-note-covers'), 'no warning');
+  }
+  // a thin mark with nothing in the way keeps its level line at its middle
+  const thin = await laid({alt: 'x', width: 600, notes: 'right', marks: [{rect: [0.05, 0.4, 0.2, 0.02], note: '細い枠'}]});
+  const [, ty1, , ty2] = thin.img.notes[0]!.line, tm = thin.img.marks[0]!;
+  assert.equal(ty1, ty2); assert.equal(ty2, tm.y + tm.h / 2);
+  // only the ends of the mark's height are clear: the line aims there (6px off the corner)
+  // (a 42px mark: the 4px steps from the middle reach 9px from the top; the other outline starts 15px below the top, so only 6px clears it by 8px)
+  const probe = await laid({alt: 'x', width: 600, notes: 'right', marks: [{rect: [0.05, 0.3, 0.2, 0.105], note: '端だけ空く'}]});
+  const pm = probe.img.marks[0]!, k = pm.h / 0.105; // drawn px per unit of the picture's height
+  const edge = await laid({alt: 'x', width: 600, notes: 'right', marks: [{rect: [0.05, 0.3, 0.2, 0.105], note: '端だけ空く'}, {rect: [0.5, 0.3 + 15 / k, 0.2, 0.4]}]});
+  const [, , , ey] = edge.img.notes[0]!.line;
+  assert.equal(ey, edge.img.marks[0]!.y + 6, 'the edge height is tried');
+  assert.ok(!edge.verdict.findings.some(f => f.rule === 'image-note-covers'));
+  // the other outline spans the mark's whole height: no clear height, so the line and the warning stay
+  const {verdict} = await laid({alt: 'x', width: 600, notes: 'right', marks: [{rect: [0.05, 0.4, 0.2, 0.2], note: '左の枠'}, {rect: [0.5, 0.3, 0.2, 0.4]}]});
+  assert.ok(verdict.findings.some(f => f.rule === 'image-note-covers'));
+});
+
+test('a zoom of a region inside a mark: its line ends in that mark, which is not "another outline" (ADR 0136 D3)', async () => {
+  for (const notes of ['over', 'right'] as const) {
+    const {verdict} = await laid({alt: 'x', width: 600, notes, marks: [{rect: [0.1, 0.1, 0.5, 0.5]}], zooms: [{rect: [0.15, 0.15, 0.1, 0.1]}]});
+    assert.ok(!verdict.findings.some(f => f.rule === 'image-note-covers'), notes);
+    // a zoom a little larger than the mark it shows: that mark is inside the region, not in the line's way
+    for (const pad of [0.005, 0.015]) {
+      const inner = await laid({alt: 'x', width: 600, notes, marks: [{rect: [0.2, 0.2, 0.1, 0.1]}], zooms: [{rect: [0.2 - pad, 0.2 - pad, 0.1 + 2 * pad, 0.1 + 2 * pad]}]});
+      assert.deepEqual(inner.verdict.findings.filter(f => f.rule === 'image-note-covers').map(f => f.message), [], `${notes} ${pad}`);
+    }
+  }
+  // a mark flush with the region's edge is inside it: a zoom with a side keeps that side
+  for (const side of ['left', 'right'] as const) {
+    const flush = await laid({alt: 'x', width: 600, marks: [{rect: side === 'left' ? [0.4, 0.35, 0.03, 0.12] : [0.49, 0.35, 0.03, 0.12]}], zooms: [{rect: [0.4, 0.35, 0.12, 0.12], side, scale: 1.2}]});
+    const z = flush.img.zooms[0]!;
+    assert.ok(side === 'left' ? z.x + z.w <= z.src.x : z.x >= z.src.x + z.src.w, `side: ${side} is kept`);
+  }
+  // a mark that only overlaps the region, and that the line runs through, is still another outline
+  const {verdict} = await laid({alt: 'x', width: 600, notes: 'right', marks: [{rect: [0.3, 0.1, 0.4, 0.8]}], zooms: [{rect: [0.1, 0.4, 0.25, 0.1]}]});
+  assert.ok(verdict.findings.some(f => f.rule === 'image-note-covers'));
 });
