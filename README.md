@@ -1040,6 +1040,7 @@ geoMap({
 - `outlines`(海岸線・川・境界)は利用者が渡す `[経度, 緯度]` の線だけを、塗らずに細い線で描く。データは同梱せず、通信もしない。GeoJSON の `LineString` / `MultiLineString` / `Polygon` / `MultiPolygon` は、`coordinates` から線の配列を取り出して渡す(`MultiPolygon` なら `coordinates.flat()`)。線は枠で切り取り、描く点が 2000 を超えないよう間引く(`geo-map-simplified`、info)。渡せる点は輪郭と道で合わせて 20000 まで。点の `[緯度, 経度]` の取り違えは、場所つきの誤り(`outlines[0][3]: [35.02, 138.3] の 2 つ目(緯度)138.3 が範囲の外。点は [経度, 緯度] の順で書く`)になる。
 - 図の下に、一覧・凡例(経路が 2 本以上か、`label` のある経路があるとき)・注記(「点線は立ち寄る順で、実際の道の形ではない」)・出典(`source`、書いたとおり)を置く。`legend: false` で凡例と注記を消す(点線があれば `geo-map-unexplained`、警告)。輪郭か道の座標があって `source` が無いと `geo-map-no-source`(info。OpenStreetMap 由来なら出典の表示が要る)。
 - `lang: 'en'` で、北の印("N ↑")・注記・`desc` の文が英語になる。PowerPoint では編集できる図形(番号の入った丸、横か縦に近い区間は印につながった点線、輪郭は自由形の線)になる。
+- JSON spec(deck.json・MCP)では部品 `{"type": "geoMap", "places": [...], "routes"?, "outlines"?, "bounds"?, "units"?, "labels"?, "height"?, "legend"?, "source"?}` で同じ図になる。緯度と経度の取り違えなどの誤りは DSL と同じ文が `parts[0].outlines[0][3]` のような場所つきで返り(schema は型と個数だけを決め、値の範囲は部品の検査が見る)、spec の `lang: "en"` で北の印と注記が英語になる。MCP で手で書くときは、輪郭は書かないか数十点までにする。部品だけの入口は `svg-diagram/spec/parts/geo-map`。道のり図と段に並べたデッキの例は `examples/geo-map-deck.json`。
 - 使い分け: 位置でなく順番だけなら `steps`、時間の長さなら `routeStrip`、軸と目盛りのある座標の図なら `plane`。地図の画像に注記を重ねるなら `image`。例は `examples/geo-map.ts`(幅 940、`bounds` で海岸線まで入れる)と `examples/geo-map-narrow.ts`(幅 440、経路の無い店舗の分布)。
 
 ### クラス図（`classDiagram`）

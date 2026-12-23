@@ -215,6 +215,7 @@
               "pert",
               "timeline",
               "routeStrip",
+              "geoMap",
               "tree",
               "dependencyNetwork",
               "faultTree",
@@ -285,6 +286,7 @@
               "A PERT network (activity on node): tasks with a duration and the tasks that must finish first. The earliest and latest start and finish, the slack and the critical path (zero slack, drawn in red) are worked out. No task may depend on itself, directly or round a circle.",
               "A time axis, in one of two forms. Date form: dates are 'YYYY', 'YYYY-MM' or 'YYYY-MM-DD'. Give any of now (today, always written out), the deadline the figure is about and marks (other dates); with both now and deadline the time left between them is written ('あと 1 年 3 か月'). from and to may be left out: the axis then runs from the first to the last date with a little padding. Number form: unit ('ms', '日' ...), from and to as numbers, lanes (rows), events (dots) and spans (bars, or a dimension line with dim).",
               "A day's route as one vertical line whose length is proportional to time: a stay (a place with until) is a thick bar, a travel a dotted line with its means and its time worked out from the times ('車 2時間20分'). One to three strips on one scale, side by side when each gets 300px, else stacked. Where the words need more room than the time gives, a thin line that is not time is added under the part drawn to scale, and the note under the figure says so. Use steps when the order matters but not the time, gantt for the spans of several tasks, timeline when an axis and rows are needed.",
+              "A simple north-up map from latitudes and longitudes: numbered markers with their names beside them (or in a list under the map when there is no room), the order of visits as dotted lines (a road given as points is drawn as a solid line), outlines you pass, a distance scale and a north mark. Places are named fields (lat, lon); outlines and path are [longitude, latitude] arrays as in GeoJSON. No map data is shipped and nothing is fetched: bring your own outlines and name their source in source. outlines are optional; written by hand through MCP, leave them out or keep them to a few dozen points (thousands of coordinates in a tool call are slow and error-prone). Use steps when only the order matters, routeStrip for how long each stay and travel takes, plane for a chart with axes.",
               "A tree of boxes joined by lines, such as an organization, a breakdown of work (WBS) or a category hierarchy: the root at the top (or the left with dir right), each node with its children below it.",
               "A dependency network: things (services, modules, teams) and typed arrows between them: depends, uses, blocks or relates. A node kind and each arrow type are named in a legend; a weight thickens the arrow.",
               "A fault tree (FTA): the top event (the failure to prevent) at the top, a logic gate under each event (and, or, vote, inhibit) and its inputs below, down to basic events (circles) and undeveloped events (diamonds). An event with no gate needs a kind. `{ref: id}` repeats a basic event that feeds two gates. cutSets marks the events that alone cause the top event; quant works out its probability from every basic event's p.",
@@ -891,6 +893,21 @@
             },
             "then": {
               "$ref": "#/definitions/part.routeStrip"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "geoMap"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "$ref": "#/definitions/part.geoMap"
             }
           },
           {
@@ -2723,6 +2740,79 @@
                   ]
                 }
               ]
+            }
+          },
+          {
+            "label": "geoMap",
+            "description": "A simple north-up map from latitudes and longitudes: numbered markers with their names beside them (or in a list under the map when there is no room), the order of visits as dotted lines (a road given as points is drawn as a solid line), outlines you pass, a distance scale and a north mark. Places are named fields (lat, lon); outlines and path are [longitude, latitude] arrays as in GeoJSON. No map data is shipped and nothing is fetched: bring your own outlines and name their source in source. outlines are optional; written by hand through MCP, leave them out or keep them to a few dozen points (thousands of coordinates in a tool call are slow and error-prone). Use steps when only the order matters, routeStrip for how long each stay and travel takes, plane for a chart with axes.",
+            "body": {
+              "type": "geoMap",
+              "places": [
+                {
+                  "id": "a",
+                  "lat": 35.1,
+                  "lon": 138.2,
+                  "label": "駅前"
+                },
+                {
+                  "id": "b",
+                  "lat": 35.32,
+                  "lon": 138.31,
+                  "label": "展望台"
+                },
+                {
+                  "id": "p",
+                  "lat": 35.24,
+                  "lon": 138.02,
+                  "label": "湖畔の公園"
+                },
+                {
+                  "id": "c",
+                  "lat": 35.45,
+                  "lon": 138.12,
+                  "label": "宿",
+                  "tone": "accent"
+                }
+              ],
+              "routes": [
+                {
+                  "through": [
+                    "a",
+                    "b",
+                    "c"
+                  ],
+                  "label": "行き"
+                },
+                {
+                  "through": [
+                    "c",
+                    "p",
+                    "a"
+                  ],
+                  "label": "帰り"
+                }
+              ],
+              "outlines": [
+                [
+                  [
+                    137.95,
+                    35.12
+                  ],
+                  [
+                    138.08,
+                    35.16
+                  ],
+                  [
+                    138.22,
+                    35.11
+                  ],
+                  [
+                    138.4,
+                    35.15
+                  ]
+                ]
+              ],
+              "source": "輪郭: 例のための架空の線"
             }
           },
           {
@@ -10698,6 +10788,214 @@
       ],
       "additionalProperties": false,
       "description": "A day's route as one vertical line whose length is proportional to time: a stay (a place with until) is a thick bar, a travel a dotted line with its means and its time worked out from the times ('車 2時間20分'). One to three strips on one scale, side by side when each gets 300px, else stacked. Where the words need more room than the time gives, a thin line that is not time is added under the part drawn to scale, and the note under the figure says so. Use steps when the order matters but not the time, gantt for the spans of several tasks, timeline when an axis and rows are needed."
+    },
+    "part.geoMap": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "geoMap"
+        },
+        "places": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "What a route's through names this place by.",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "lat": {
+                "type": "number",
+                "description": "Latitude in degrees, north positive (−85 to 85)."
+              },
+              "lon": {
+                "type": "number",
+                "description": "Longitude in degrees, east positive (−180 to 180)."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20,
+                "description": "The place's name (\"駅前\").",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "accent",
+                  "muted",
+                  "danger"
+                ],
+                "description": "The marker's colour (default: the text colour)."
+              }
+            },
+            "required": [
+              "lat",
+              "lon",
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 30
+        },
+        "routes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "through": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                  "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                },
+                "minItems": 0,
+                "maxItems": 30,
+                "description": "The ids of the places visited, in order (two or more; the same id may come back, not twice in a row)."
+              },
+              "path": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 3,
+                  "description": "[longitude, latitude] as in GeoJSON (a third number, the height, is read and dropped)."
+                },
+                "minItems": 0,
+                "maxItems": 5000,
+                "description": "The road's shape, 2 to 5000 points: drawn as a solid line instead of the dotted order of visits."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20,
+                "description": "The route's name in the legend (\"行き\").",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "accent",
+                  "muted",
+                  "danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
+                ],
+                "description": "The line's colour (default text, accent, muted for the first, second and third route)."
+              }
+            },
+            "required": [
+              "through"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 3
+        },
+        "outlines": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 3,
+              "description": "[longitude, latitude] as in GeoJSON (a third number, the height, is read and dropped)."
+            },
+            "minItems": 0,
+            "maxItems": 5000,
+            "description": "One outline: 2 to 5000 points."
+          },
+          "minItems": 0,
+          "maxItems": 200,
+          "description": "Coastlines, rivers, borders: lines, not filled. From GeoJSON, take the coordinates of each LineString (a Polygon's rings, a Multi*'s parts)."
+        },
+        "bounds": {
+          "type": "object",
+          "properties": {
+            "west": {
+              "type": "number"
+            },
+            "south": {
+              "type": "number"
+            },
+            "east": {
+              "type": "number"
+            },
+            "north": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "west",
+            "south",
+            "east",
+            "north"
+          ],
+          "additionalProperties": false,
+          "description": "The range that must be shown, in degrees (west > east crosses the date line, as a GeoJSON bbox). Default: the places' range."
+        },
+        "units": {
+          "type": "string",
+          "enum": [
+            "km",
+            "mi",
+            "both"
+          ],
+          "description": "The scale bar's units (default km)."
+        },
+        "labels": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "list"
+          ],
+          "description": "list: every name in the list under the map instead of beside its marker (many places, a narrow figure)."
+        },
+        "height": {
+          "type": "number",
+          "description": "The map frame's height in px (120 to 2000). Default from the range's shape."
+        },
+        "legend": {
+          "type": "boolean",
+          "description": "false: no legend and no note under the map (then say in the text that the dotted lines are not roads)."
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Where the outlines and roads come from, written under the map as is (OpenStreetMap data needs it).",
+          "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+          "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+        }
+      },
+      "required": [
+        "type",
+        "places"
+      ],
+      "additionalProperties": false,
+      "description": "A simple north-up map from latitudes and longitudes: numbered markers with their names beside them (or in a list under the map when there is no room), the order of visits as dotted lines (a road given as points is drawn as a solid line), outlines you pass, a distance scale and a north mark. Places are named fields (lat, lon); outlines and path are [longitude, latitude] arrays as in GeoJSON. No map data is shipped and nothing is fetched: bring your own outlines and name their source in source. outlines are optional; written by hand through MCP, leave them out or keep them to a few dozen points (thousands of coordinates in a tool call are slow and error-prone). Use steps when only the order matters, routeStrip for how long each stay and travel takes, plane for a chart with axes."
     },
     "part.tree": {
       "type": "object",
