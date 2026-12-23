@@ -5,7 +5,7 @@ import {prepareDeck} from './deck-prepare.ts';
 import {deckAcceptFor, deckFindings, deckOutline, type DeckFinding} from './deck-rules.ts';
 import {capped} from './spec-validation.ts';
 import type {SpecIssue} from './spec-kit.ts';
-import {autoColumns, cellPaths, columnFallbackWarning, columnFigurePath, columnSpec, figurePath, figureProblemMessages, fitOf, sharedColumns, withAreaColumns, withCalloutObjects, type DeckSpec} from './deck-spec-core.ts';
+import {autoColumns, cellPaths, columnKind, listOf, columnFallbackWarning, columnFigurePath, columnSpec, figurePath, figureProblemMessages, fitOf, sharedColumns, withAreaColumns, withCalloutObjects, type DeckSpec} from './deck-spec-core.ts';
 import {DOC_LAYOUT_WIDTH, chooseColumns, columnWidths, figureRooms, fillSearch, maxScale, ruleIds, type FigureFit} from './deck-layout.ts';
 import {fillWidthMessage, fillWidthNote} from './deck-fill-width.ts';
 import {growFigure, growsText} from './deck-grow.ts';
@@ -13,7 +13,7 @@ import {figureReserve, futureSlideWork} from './edge-deck-work.ts';
 import {deckTooHeavyIssue, edgeBudget, LAYOUT_SLIDE_WORK, LayoutBudgetReached, LayoutTooHeavy, reportEdgeWork, type EdgeWorkReport, type LayoutWork} from './layout-work-budget.ts';
 import {guardedEngine, type EdgeIssue, type TextEngine} from './spec-edge-core.ts';
 import {layoutBudgetWarning, zipPackage, type FigurePlan, type PptxEdgeOptions} from './pptx-edge-core.ts';
-import {figurePartTypes, deckEntries, minTextPt, placeShapes, planDeckSlide, slideIssues, type DeckFigure, type PlannedSlide, type TextWidth} from './pptx/deck.ts';
+import {figurePartTypes, deckEntries, listPath, minTextPt, placeShapes, planDeckSlide, slideIssues, type DeckFigure, type PlannedSlide, type TextWidth} from './pptx/deck.ts';
 import {fontsOf} from './pptx/slide-core.ts';
 
 export interface DeckSlideResult {
@@ -150,7 +150,7 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
         const inner = /<\/p:grpSpPr>([\s\S]*)<\/p:spTree>/.exec(f.plan.xml)?.[1] ?? '';
         return {...drawn(f), minPt: minTextPt(placeShapes(inner, 1, 0, 0))};
       });
-      if (!chosen.ok) { if (!issues.length) issues.push({path: `slides[${i}].columns`, message: chosen.why}); return; }
+      if (!chosen.ok) { if (!issues.length) issues.push({path: chosen.column === undefined ? `slides[${i}].columns` : listPath(`slides[${i}].columns[${chosen.column}]`, chosen.item), message: chosen.why}); return; }
       const bad = chosen.figures.flatMap((f, j) => f ? figureProblemMessages(f.value.problems).map(message => ({path: columnFigurePath(i, j, ''), message})) : []);
       if (bad.length) { issues.push(...bad); return; }
       // ADR 0085 D2: each column's figure planned again with larger labels where its room (now the shares are chosen) makes that worthwhile
@@ -219,13 +219,12 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
   if (issues.length) return none(issues, budgetWarnings);
   const planned: PlannedSlide[] = deck.slides.map(({figure: _spec, columns, ...s}, i) => {
     const f = figures[i];
-    const cols = columns && sharedColumns(columns, shares[i]).map((c, j) => ({caption: c.caption, text: c.text, width: c.width, figure: columnFigures[i]?.[j], ...(c.cell ? {cell: c.cell} : {})}));
+    const cols = columns && sharedColumns(columns, shares[i]).map((c, j) => ({caption: c.caption, text: c.text, ...listOf(c), width: c.width, figure: columnFigures[i]?.[j], ...(c.cell ? {cell: c.cell} : {})}));
     return planDeckSlide({...s, fit: fitOf(deck, deck.slides[i] ?? {}), ...(f ? {figure: f} : {}), ...(cols ? {columns: cols} : {})}, fonts, width);
   });
   const warnings: SpecIssue[] = [...budgetWarnings, ...fallbacks];
   planned.forEach((p, i) => {
-    const slide = deck.slides[i], columns = slide?.columns ?? [];
-    const r = slideIssues(p, i, figures[i] !== undefined, columns.map(c => c.text === undefined ? 'figure' : 'text'), {figure: figurePartTypes(slide?.figure), columns: columns.map(c => figurePartTypes(c.figure)), same: slide?.columnScale === 'same'});
+    const r = slideIssues(p, i, figures[i] !== undefined, (deck.slides[i]?.columns ?? []).map(columnKind), {figure: figurePartTypes(deck.slides[i]?.figure), columns: (deck.slides[i]?.columns ?? []).map(c => figurePartTypes(c.figure)), same: deck.slides[i]?.columnScale === 'same'});
     issues.push(...r.errors);
     warnings.push(...r.warnings);
   });
