@@ -1,8 +1,8 @@
 # ADR 0137: コマンドの手順を、ターミナルの画面の形で描く(`terminal`)
 
-- 状態: 提案。Opus のレビューは 5 巡(`0137-opus-review-round1.md`〜`round5.md`。上限)。5 巡目の Major 1 は文で直し、6 巡目は回していない
+- 状態: 提案。Opus のレビューは 6 巡(`0137-opus-review-round1.md`〜`round6.md`)。6 巡目は 5 巡目の直しの確かめと、main の ADR 0127(スライドの一覧)の実装との突き合わせ
 - 日付: 2026-12-23
-- 基点: `origin/main`(7ab3baf3)
+- 基点: `origin/main`(c1230974。ADR 0127 U1・U2 の実装の後)
 - 関連: ADR 0003(部分強調。文字列の記法を採らなかった)、ADR 0031(純粋な core)、ADR 0055(PPTX のデッキ)、ADR 0056(serve と
   スライドの SVG の許可リスト・文字の輪郭化)、ADR 0060(デッキの図の `fit`)、ADR 0080(帯の定義と hook)、ADR 0085(デッキの図の
   文字の大きさ)、ADR 0095(資料の作法の検査。D2 `deck-same-form`・D9・D24 `text-placeholder`・D30 `deck-term-variant`)、
@@ -303,18 +303,26 @@ PPTX の組み方:
 - デッキでの幅: ターミナルは帯の幅いっぱいに描く(ほかの帯と同じ。自分だけの幅は持たない)。デッキの既定の `fit: 'fill'` では、
   幅の試し(ADR 0060)が狭い幅で描いて大きく広げる候補を探し、上限は 1.5 倍(`fit: 'width'` では試さず、上限 1.25 倍)。
 - `fit: 'fill'` の幅の試しでは、幅 940 で折れないコマンドが折れる幅は選ばない。`terminal-wrapped` は info で、今の幅の
-  試しが比べる flags(`deck-render-figure.ts` の `ruleIds([...verdict.warnings, ...verdict.problems])`。warn と誤りだけ)に入らない
-  ので、`lib/deck-layout.ts` に flags を作る関数 `fillFlags(verdict)` を 1 つ置き、flags を作る所をすべてこれに替える:
-  `lib/deck-render-figure.ts` の 5 か所(`sized` :18、幅の試し :79、`fillWidthNote` の :142・:146、列の図 :167)と、Worker の
-  PPTX デッキの `lib/spec-edge-core.ts` の `planFindings`(info の `cause-line-scale-dropped` を flags に足している前例)。
-  `fillFlags` は今の `ruleIds([...warnings, ...problems])` の**後ろに**、`verdict.findings` の `terminal-wrapped` から作った id を
-  足す(`ruleIds` には通さない。`ruleIds` は角括弧の中を読むので、角括弧を含む id は潰れる)。flags は文字列が含まれるかで比べる
-  ので、折れたコマンドごとに別の flag にする: `terminal-wrapped@<帯の番号>:<行の番号>`(角括弧を含まない。帯の番号は図の中の
-  帯の順、行の番号は `lines` の番号で、`terminal-wrapped` の finding が `data: {band, line}` として持つ)。940 で 1 つ折れていても、
-  狭い幅で別のコマンドが折れれば新しい flag になり、その幅は選ばれない。Worker の道の `planFindings` は `[rule] message` の
-  文字列を返し、`pptx-deck-edge-core.ts` がそれを `ruleIds` で flags に直すので、`planFindings` は `fillFlags` に置き換えず、同じ
-  id の文字列をそのまま flags に足す形(`pptx-deck-edge-core.ts` の flags を作る所で、`ruleIds` の結果に足す)にする。規則の id で選ぶので、帯の種類の分岐ではない。
-  ほかの図の flags は変わらない。文字を大きくする代わりにコマンドを折ることはしない。
+  試しが比べる flags(`deck-render-figure.ts` の `ruleIds([...verdict.warnings, ...verdict.problems])`。warn と誤りだけ)に入らない。
+  そこで、折れたコマンドごとの flag の id を finding に持たせ、flags を作る所でそれを足す:
+  - id は `terminal-wrapped@<帯の番号>:<行の番号>`(角括弧を含まない。`ruleIds` は最初の `[a-z0-9-]` の角括弧の中を読むので、
+    角括弧を含む id は潰れる。角括弧の無い文字列はそのまま返る: 6 巡目のレビューで `ruleIds` を動かして確かめた)。帯の番号は、
+    図の中の帯を `walkDefinedBands`(入れ子の帯も含め、前から深さ優先)で数えた順、行の番号は `lines` の番号。どの幅でも同じになる。
+  - `FindingData`(`lib/types/verdicts.ts`)に `flag?: string`(幅の試しが比べる id)を足す。`terminal-wrapped` の finding は
+    `data: {band: <帯の名前か 'terminal'>, measured: <折った行の数>, threshold: 1, flag: <上の id>}` を持つ(`band` は今のとおり
+    帯の名前で、番号は入れない)。
+  - 図の道: `lib/deck-layout.ts` に `fillFlags(verdict)` を 1 つ置く。中身は `ruleIds([...warnings, ...problems])` の**後ろに**、
+    `verdict.findings` の `data.flag` を足したもの(`ruleIds` には通さない)。`lib/deck-render-figure.ts` の 5 か所(`sized` :18、
+    幅の試し :79、`fillWidthNote` の :142・:146、列の図 :167)を、これに替える。
+  - Worker の PPTX デッキの道: `planFindings`(`lib/spec-edge-core.ts`)は `fillFlags` に替えない。今の戻り値(`[rule] message` の
+    文字列)の後ろに、`findings` の `data.flag` を、角括弧の無い文字列のまま足す(info の `cause-line-scale-dropped` を足している
+    前例と同じ所)。`FigurePlan.findings` を読むのは `pptx-deck-edge-core.ts` の `ruleIds(p.findings)` の 5 か所(:77・:88・:90・:103・
+    :143)だけで、`ruleIds` は角括弧の無い文字列をそのまま返すので、`pptx-deck-edge-core.ts` は変えない(この道には verdict が
+    届かないので、そこで id を作ることはできない)。`FigurePlan.findings` は `svg-diagram/pptx/edge` の公開の型で、説明は
+    「`[rule-id] …`(デッキの `fill` が比べるもの)」なので、説明に「角括弧の無い flag の id も入る」を足す。
+  - flags は文字列が含まれるかで比べるので、940 で ① が折れていても、狭い幅で ③ も折れれば新しい flag になり、その幅は選ばれない。
+    flag は finding の `data` から読むので、規則の名前でも帯の種類でも分岐しない。ほかの図の flags は変わらない(`flag` を持つ
+    finding が無い)。文字を大きくする代わりにコマンドを折ることはしない。
 - 目安(skill の説明に書く): 幅 940 で 14px の等幅(Liberation Mono で 1 字 8.4px)なら、1 行に入るのは注の列が無いときおよそ
   95 字、注の列があるときおよそ 65 字。スライドで 1.25〜1.5 倍に広がると、17.5〜21px になる。
 
@@ -338,7 +346,13 @@ PPTX の組み方:
   ターミナルのスライド = 置き場所(`figure`・列・セル)のどれもが、部品 `terminal` 1 つだけの図であるスライド。
   `terminal | terminal` の 2 列はターミナルのスライド。1 つの図にターミナルを 2 つ入れたもの(`terminal+terminal`)は、
   1 つの図に 1 つの枠を描く使い方ではないので、今のとおり数える。`terminal` と表の 2 列、`terminal` と文だけの列(見せ方 `text`)は、
-  今のとおり数える。
+  今のとおり数える。一覧の列・セル(ADR 0127 の `list`)は図を持たないので、今の `deckFindings` では文の列と同じ `text` と数える
+  (6 巡目のレビューで、`terminal | list` の 6 枚のデッキに `deck-same-form` が「terminal | text」として出ることを確かめた)。
+  この ADR でも `terminal | list` は文の列と同じく数える(ターミナルのスライドにしない)。手順の横に「確かめること」の一覧を置く
+  スライドが 6 割を超えて続けば出るので、比べるための繰り返しなら accept で理由を書く(決めること 6)。
+  外す・数える判定は、`ITEM_LISTS`・`CHARTS` と同じく、部品の種類の名前の文字列の表(図の `kinds` が `['terminal']` だけか)で
+  書く。`specTexts` の `PART_NOT_TEXT` も表を引く形にし、`.type === 'terminal'` は書かない(`deck-rules.ts` は
+  `test/band-type-literals.test.ts` のラチェットで上限 1 を `comic` が使っている。ADR 0080 D2b)。
   `SAME_FORM_MIN`(6 枚)と 6 割は、外した後の枚数で見る。外すことで、今は出ない所で出ることがある(表 6 枚 + ターミナル 5 枚は
   今 6/11 = 55% で出ないが、外すと 6/6 で出る)。表 6 枚が同じ見せ方なのは事実なので、これは正しい知らせとする。
   表 5 枚 + ターミナル 5 枚は、外すと 5 枚で `SAME_FORM_MIN` に届かず、出ない(今も出ない)。
@@ -379,7 +393,7 @@ PPTX の組み方:
 | `test/fixtures/rule-locations.ts`・`dsl-exports.json`・`public-exports.json` | 新しい規則と export | U1 |
 | `lib/spec-parts/terminal.ts`(新)、`lib/spec-parts/rN.ts`(登録)、`lib/spec-parts/selective/terminal.ts`(新)、`lib/spec-cli-parts.ts`、`lib/schema-files.ts`、`package.json`(部品だけの入口の export)、`scripts/check-package-bundles.ts`、`docs/tree-shaking-checklist.md` | D9 | U2 |
 | `lib/deck-rules.ts`(`PART_NOT_TEXT`、`deck-same-form` の扱い) | D8 | U2 |
-| `lib/deck-layout.ts`(`fillFlags`)・`lib/deck-render-figure.ts`(flags の 5 か所)・`lib/spec-edge-core.ts`(`planFindings`)・`lib/pptx-deck-edge-core.ts`(flags に id を足す) | D7 の幅の試し | U2 |
+| `lib/types/verdicts.ts`(`FindingData.flag`)・`lib/deck-layout.ts`(`fillFlags`)・`lib/deck-render-figure.ts`(flags の 5 か所)・`lib/spec-edge-core.ts`(`planFindings` に `data.flag` を足す)・`lib/pptx-edge-core.ts`(`FigurePlan.findings` の説明)。`lib/pptx-deck-edge-core.ts` は変えない | D7 の幅の試し | U2 |
 | `lib/verify-core.ts` | `day` で書く図(medium が slide)でも、`terminal-` の規則を通す一覧に足す | U1 |
 | `lib/present/render-deck.ts`・`lib/present/ui.ts`(層・`loadStatic`・`#copylive`)・`serve-diagram.ts`・`site-diagram.ts`・`lib/site.ts`・`lib/present/publish.ts`(運ばない知らせ) | D6 | U3 |
 | `README.md`・`skills/svg-diagram/references/`・`examples/terminal.ts`・`examples/terminal-deck.json` | 使い方と例(例は架空の `acme`) | U1〜U3 |
@@ -406,7 +420,8 @@ PPTX の組み方:
   空白の並びが消える。bash・PowerShell のコマンドの後ろの `#` 注釈が誤り、cmd の `#` は誤りでない。`$(`・`$'`・`--%` の後で折れない。
 - 空白: 列をそろえた `out` と頭の字下げのある `out` が、SVG・輪郭にした SVG・`build --html` で x の位置を保つ。
 - 幅の試し: 563 で折れて 940 で折れないターミナルは、`fit: 'fill'` で 563 に描かれない(スライド全体の図・列の図・Worker の
-  PPTX デッキの 3 つで)。940 で ① が折れていても、563 で ③ も折れるなら 563 は選ばれない(これも 3 つの道で)。ほかの図の flags は変わらない。
+  PPTX デッキの 3 つで)。940 で ① が折れていても、563 で ③ も折れるなら 563 は選ばれない(これも 3 つの道で)。`planFindings` の
+  戻り値に `terminal-wrapped@0:3` がそのまま入り、`ruleIds` を通しても残る。ほかの図の flags は変わらない。
 - 色: `theme: 'amber'` で置き換え所の文字が 4.5:1 以上。`.sd-m` に `font-variant-ligatures: none`。ボタンの位置がズームで
   計算し直され、大きさが変わらない。
 - 番号: `n: true` だけを数え、`n: 3` から続く。減る番号は誤り。
@@ -425,6 +440,7 @@ PPTX の組み方:
   `deck-term-variant` が出ない。`specTexts` が `parts[0].lines[1].cmd`・`…lines[2].out`・`…lines[3].prompt`・`…cmd[1].slot` を
   返さず、`…lines[0].comment`・`…lines[1].note` を返す。ターミナルのスライドが 6 枚あっても `deck-same-form` が出ない。
   表 6 枚 + ターミナル 5 枚で出る。表 5 枚 + ターミナル 5 枚で出ない。ターミナルと文だけの列のスライドは数える。
+  `terminal | list`(ADR 0127 の一覧の列)が 6 枚で、「terminal | text」として出る。
 - コピー: `renderDeck` の `copies` の割合が、スライド全体・列・`fill` のスライドで、ボタンの空きの矩形と一致する。`pageSlides`・
   `slidesJson`・`loadStatic` が `copies` を運ぶ(`loadStatic` は型の外れたものを捨てる)。ページのスクリプトの振る舞い(層の作り
   直しの条件、`innerHTML` を使わない、Enter・Space がめくらない、ボタンの上のタッチ・ダブルクリック・`mousedown` の扱い、
@@ -441,7 +457,7 @@ PPTX の組み方:
 | A. 今の表(「すること \| コマンド」) | 今すぐ使える。PPTX で表として直せる | プロンプト・置き換え所・OK の印が無い。spec では等幅にもできない。HTML でコピーできない。`deck-same-form` に当たる。コマンドが表記ゆれに数えられる | 表のセルの改善(等幅・インラインのコード・全幅の注の行)は Issue #693〜#695 で進める。手順そのものには使わない |
 | B. 箱(`box`)に `bodyMono` で書く(コードの塊) | 部品を足さない | 行の種類・番号・注・OK の印・置き換え所が無い。折り返しで語を切る。spec に無い | 不採用 |
 | C. 本物のターミナルの画面写真(`image()`) | 本物そっくり | 文字を直せない(版が上がるたびに撮り直し)。スライドで文字が小さい。コピーできない。ユーザー名・パス・トークンが写りやすい(ADR 0129 の塗りつぶしが要る)。灰色の印刷で読みにくい | 実際の画面の確認(エラーの画面など)には今の `image()` を使う。手順には使わない |
-| D. スライドの欄(ADR 0127 の `list` のような `slides[i].terminal`) | デッキでは書く量が少し減る | `.ts` の図・文書の図で使えない。列・セル・`figure` の 3 か所に分岐が要る(ADR 0124 の却下と同じ) | 不採用 |
+| D. 段の欄(ADR 0127 の `list` と同じく、列・セルの `figure`・`text`・`list` と並ぶ `terminal`) | デッキでは書く量が少し減る。図の部品にしなくてよい | `.ts` の図・文書の図で使えない。MCP の `render_deck` は図だけを描き、一覧は描かない(spec の `list` の説明)ので、段の欄では MCP で見られない。幅の試し(D7)・PPTX の adapter(D5)・コピーの矩形(D6)を、図の道とは別にデッキの配置で作り直すことになる(ADR 0127 が一覧に `deck-lists.ts` と配置の測りを足したのと同じ量) | 不採用 |
 | E. **部品 `terminal`(この ADR)** | 図とデッキの両方。spec・PPTX・コピーまで 1 つの形 | 部品が 1 つ増える | 採用 |
 
 文字列の記法(`$ acme --version` の行を Markdown のコードの塊として読む、置き換え所を `<<…>>` で書く)は、ADR 0003 と ADR 0127 の
@@ -470,6 +486,9 @@ PPTX の組み方:
    この規則が防ぎたい「別の話が同じに見える」とは違う。数えると、手順の多いデッキで毎回 accept の理由を書くことになる。
    外すと、ターミナル以外のスライドだけで割合を見る。例えば表 6 枚 + ターミナル 5 枚のデッキは、今は出ないが、外すと
    「表 6 枚が同じ見せ方」と出る(それは正しい知らせ)。ターミナル以外が 6 枚に届かなければ出ない。
+   ターミナルの横に一覧(ADR 0127 の `list`)か文の列を置いたスライドは、ターミナルのスライドにせず、今のとおり数える
+   (一覧の列は見せ方 `text`)。そうしたスライドが 6 割を超えて続けば出る。案 2 として、`terminal | text`(一覧を含む)も
+   外す案がある。推奨は変えない: 文の列の中身はスライドごとに違う話で、同じ形が続くことを知らせる意味があるため。
 7. **1 つの枠に入れてよい行数の目安。**
    推奨: 折った後で 14 行を超えたら警告(`terminal-too-many-lines`)。スライドでは文字が 17.5〜21px に広がり、見出しとリードの
    下に、21px でも 14 行ほどは入る。止めはしない(文書の図ならもっと長くてもよい)。
@@ -591,3 +610,16 @@ PPTX の組み方:
 |---|---|
 | M1 折れたコマンドごとの id が Worker の道で `ruleIds` に潰れる | id を角括弧の無い `terminal-wrapped@<帯の番号>:<行の番号>` にし、`ruleIds` の後ろに足す形にした。Worker の道(`pptx-deck-edge-core.ts`)の足し方と、finding の `data` を書いた。テストを 3 つの道で |
 | nit | 「いちばん広い幅」を「幅 940」に、D10 の `runXml` の行、テストの計画の `<path>`。4 巡目の nit 2〜6(細かい文の言い回し)は実装の PR で直す |
+
+## レビューで直したこと(6 巡目)
+
+`0137-opus-review-round6.md`(Blocker 0・Major 1・Minor 3・nit 3)。
+
+| 指摘 | 直したこと |
+|---|---|
+| M1 Worker の道の id の足し方が食い違い、書いたとおりには作れない | `planFindings` は替えず、戻り値に `data.flag` を足す形に 1 つにした。`pptx-deck-edge-core.ts` は変えない(verdict が届かない)。`FigurePlan.findings` の説明を直す(D7・D10) |
+| m1 `data: {band, line}` が `FindingData` に合わない | `FindingData.flag` を足し、`band` は今のとおり帯の名前、`measured`・`threshold` の中身を書いた(D7・D10) |
+| m2 検討した案 D が ADR 0127 の実装と違う | 一覧は列・セルの欄なので、案 D を「段の欄」に書き直し、却下の理由を直した |
+| m3 一覧の列が `deck-same-form` でどう数えられるか | 一覧の列は `text` と数え、`terminal \| list` はターミナルのスライドにしない、と D8・決めること 6・テストに書いた。推奨は変えない |
+| n1〜n3 | 帯の番号の数え方(`walkDefinedBands`)、`.type ===` を書かないこと(ラチェット)、状態と基点の行 |
+
