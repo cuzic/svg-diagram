@@ -95,7 +95,7 @@ CI で「SVG が最新か」だけ見るなら `svg-diagram check --drift diagra
 **複数のデッキをサイトにする（`svg-diagram site`）**: `svg-diagram site site.json --out dist`（またはデッキを並べて `svg-diagram site a/deck.json b/deck.json --out dist`）は、デッキを静的なサイトに書き出す（ADR 0067）。一覧のページと、デッキごとに `serve` の聴き手と同じ画面（発表者なし）・印刷のページ・スライドの SVG を作る。ノートは書き出さない。ネットワークには触れないので、置くのは自分で行う（Cloudflare なら `npx wrangler deploy`。手順は `docs/deck-site-deploy.md`）。 `--png PNGDIR [--scale N]` を足すと、同じ 1 回の実行で全部のスライドを `PNGDIR/<slug>/001.png`… の PNG にも書き出す（既定 2 倍。`--out` なしなら PNG だけ。前の回の番号の PNG は消し、ほかのファイルには触れない。ADR 0100）。
 
 - 中のリンクはすべて相対なので、サイトの根でも `/slides/` の下でも動く。ページの CSP は `<meta>` に、スライドの CSP と長いキャッシュは `_headers`（Cloudflare・Netlify が読む）に入る。
-- どれか 1 枚でも描けなければ何も書かない。`dist/` は丸ごと置き換えるが、`site` が書いていないファイルがあれば止まる（足したいファイルは `site.json` の `extra`）。
+- どれか 1 枚でも描けなければ何も書かない。`--keep-going` を足すと、描けないスライドを「このスライドは描けませんでした」と理由（1 行、フォルダの名前は除く）の代わりのスライドにして、残りを書く（デッキ全体が読めないときは今までどおり何も書かない）。標準エラーの最後に描けなかったスライドを並べ、終了コードは 1 のまま。`slides.json` の代わりのスライドには `"failed": true`、`manifest.json` のデッキには `failed`（1 からのスライドの番号）が付く（ADR 0134）。`dist/` は丸ごと置き換えるが、`site` が書いていないファイルがあれば止まる（足したいファイルは `site.json` の `extra`）。
 - 同じ入力からは同じバイト列ができる。スライドの名前は中身のハッシュなので、デプロイでは変わったものだけが送られる。
 
 **Markdown から使う**: 図のソースを画像として書く（`![流れ図](./diagrams/flow.diagram.ts)`。パスは Markdown ファイルからの相対）。
@@ -339,7 +339,7 @@ Node.js で TeX を描く場合は `svg-diagram/bands/math` の `math()` を使�
     svg-diagram overlay <in.svg> --text 文字 [--at top-right|X,Y] [--size N] [--weight 400|700] [--color #RRGGBB] [--margin N] [--out FILE.svg]   # できた SVG に 1 行の文字を足す。プロジェクトのフォントで輪郭にするので、フォントのない環境でも同じに見える（ADR 0103）
     svg-diagram serve <deck.json> [--port N] [--host ADDR] [--allow-host NAME]... [--open]   # デッキをブラウザで発表する。保存すると描き直し、つないだ全端末が発表者のスライドに合わせる（ADR 0056）
     svg-diagram serve <deck.json> --publish [ORIGIN] [--new-presenter-token | --revoke-presenter-tokens | --delete]   # 自分でデプロイした Worker（worker/）に送り、会場の外の端末にも見せる
-    svg-diagram site <deck.json>... | <site.json> --out DIR   # 複数のデッキを静的なサイトに書き出す。置くのは自分で（docs/deck-site-deploy.md、ADR 0067）
+    svg-diagram site <deck.json>... | <site.json> --out DIR [--keep-going]   # 複数のデッキを静的なサイトに書き出す。置くのは自分で（docs/deck-site-deploy.md、ADR 0067）
     svg-diagram show <file.svg|file.ts>... [--png FILE] [--scale N] [--width PX] [--engine resvg|chromium]   # ターミナルに sixel で直接表示（.ts は SVG を書かずに作って描く）
 
 型もすべて同じ所から取れる: `import type {WfNode, TableCell, TextTone, RawColorTone} from 'svg-diagram'`。変数に切り出した表のセルは `cell('通る', {tone: 'accent'})` で作ると、tone が文字列に広がらない（`as const` でも可）。`row()` に入れられるのは `box()` と `group()`、`grid()` は `box()` だけ（違うものを入れると実行時エラー）。
@@ -472,7 +472,7 @@ export default function define() {
 | bubble(points, {x, y, sizeTitle, sizeUnit}) | バブルチャート。x・y が数値軸、円の**面積**が 3 つ目の指標（凡例の円つき）。`x.line` / `y.line` で境目の破線。名前は円の中か横、軸は円がはみ出さないよう自動で広がる |
 | butterfly(rows, {leftLabel, rightLabel, unit}) | バタフライチャート。中央の項目名をはさんで、左右の群の棒を同じ目盛りで比べる。`sort: 'left'｜'right'` |
 | combo(categories, series, {y, y2, stack, stackAreas}) | 複合グラフ（縦棒・折れ線・面）。系列ごとに `axis: 'left'｜'right'` を指定できる（棒と面は既定で左、左軸に棒があるときの折れ線は既定で右）。値は単位つきで全部書き、入らないものは `<desc>` に残る |
-| compare(rows, cols, cells, {corner, transpose}) | ○△× と理由を併記した比較表。セルは `[マーク, 理由]`、`null` は未評価。マークはセル左の中央に置き、理由との間を破線で区切る。印のいらないセルは `['-', 理由]`（理由だけを幅いっぱいに書く）。推奨の列は `highlight: [列名]`（枠と塗り、`highlightLabel` の札つき。札は `推奨` が既定で 6 字まで）。`transpose: true` で縦軸と横軸を入れ替えて描く（選択肢を縦、比較軸を横。`cells` の書き方は変わらない。比較軸は 6 つまで、選択肢は 20 まで。`highlight` とは併用できない。`corner` は選択肢の見出しになる） |
+| compare(rows, cols, cells, {corner, transpose}) | ○△× と理由を併記した比較表。セルは `[マーク, 理由]`、`null` は未評価。マークはセル左の中央に置き、理由との間を破線で区切る。印のいらないセルは `['-', 理由]`（理由だけを幅いっぱいに書く）。推奨の列は `highlight: [列名]`（枠と塗り、`highlightLabel` の札つき。札は `推奨` が既定で 6 字まで）。`transpose: true` で縦軸と横軸を入れ替えて描く（選択肢を縦、比較軸を横。`cells` の書き方は変わらない。比較軸は 6 つまで、選択肢は 20 まで。`highlight` とは併用できない。`corner` は選択肢の見出しになる）。評価には必ず理由を書く。理由を本文やノートに書いて印だけを並べるなら `matrix`（JSON spec でも、どのセルにも理由が無い compare は `matrix` を案内する誤りになる。ADR 0128） |
 | harvey(rows, cols, values, {levels, highlight}) | ハーベイボールの評価表。値は 0〜4（四分円の数）、`null` は未評価。形（扇）で段階を示し、凡例つき。`[3, '理由']` と書くと、ボールの横に破線で区切って理由を書く |
 | pyramid / curve | ピラミッド、曲線 |
 | people(total, count, {cols, size, gap, align, tone, alt}) / dots(values, {zones, lowLabel, highLabel, min, max, r}) | 人数の絵（`people(100, 76)` = 100 人中 76 人）、レーン上の点の分布。下の「人数の絵とレーン上の点」 |
@@ -499,7 +499,7 @@ map・video 等は残りの高さを埋める。`overlay` / `overlayRight` で�
 - `table(columns, rows, {cellH})`: 全行（見出しも）を同じ固定高にして、文字を縦中央にそろえる。足りなければ throw（伸ばさない）。未指定の表は従来どおり。`stateMatrix` の `cellH` と同じ意味。
 - 表の行ごとの高さ: 行を `{cells: [...], h: 60}` と書くと、その行だけ固定高にする。見出し行は `table(..., {headerH: 30})`。優先順は 行の `h` > `headerH`（見出し行のみ）> `cellH` > 内容に合わせた高さ。固定した行は文字を縦中央にそろえ、足りなければ `h` / `headerH` / `cellH` のどれが小さいかを書いて throw する（伸ばさない）。
 - `table(..., {dense: true})`: 行の上下の余白を 8px から 4px に詰める（文字は 14px のまま。title の帯は変えない）。`cellH` / `h` / `headerH` と併用でき、固定高が優先される。ただし「その行に必要な高さ」は dense の余白で計算するので、dense なしでは足りない高さでも dense なら通る。`h` / `headerH` / `dense` を使わない表の出力は変わらない。例は `examples/table-row-h.ts`。
-- `table(columns, rows, {rowHeader: true})`: 左端の列を行ラベルにする。行ラベルのセルは**常に `soft` で塗り、太字**にし、右側に太い縦罫線（幅 3、文字色）を引く（塗りに頼らない区別）。見出し行との左上のセルは見出し行のまま。`cellH` / 行の `h` が無いときは本文と同じく上揃え、あるときは縦中央。行ラベルの折り返しも行の必要高さに入り、`h` / `headerH` / `dense` / `cellH` と併用できる。行の `tone` が `accent` / `new`（塗りが `soft`）だと行ラベルと本文が同じ塗りになるので `rowheader-tone-collides` を warn する（`muted` / `removed` は塗りが `code` なので出ない）。列が 1 つだけだと throw。`rowHeader` を使わない表の出力は変わらない。例は `examples/table-row-header.ts`。
+- `table(columns, rows, {rowHeader: true})`: 左端の列を行ラベルにする。行ラベルのセルは**常に `soft` で塗り、太字**にし、右側に太い縦罫線（幅 3、文字色）を引く（塗りに頼らない区別）。見出し行との左上のセルは見出し行のまま。`cellH` / 行の `h` が無いときは本文と同じく上揃え、あるときは縦中央。行ラベルの折り返しも行の必要高さに入り、`h` / `headerH` / `dense` / `cellH` と併用できる。行の `tone` が `accent` / `new`（塗りが `soft`）だと行ラベルと本文が同じ塗りになるので `rowheader-tone-collides` を warn する（`muted` / `removed` は塗りが `code` なので出ない）。列が 1 つだけだと throw。`rowHeader` を使わない表の出力は変わらない。例は `examples/table-row-header.ts`。左上の見出しは空（`label: ''`）にできる（JSON spec でも、`rowHeader: true` のときの左上だけ。HTML では `<th>` でなく `<td>` になる）。空のセル `''` は何も描かない（ダッシュは出ない。「該当なし」を伝えたいなら `—` や `対象外` と書く）。JSON spec の table も `""` で空のセルを書ける（ADR 0128）。
 - `stamp: '架空の例'`: box / banner / group の右下に小さなチップを出す（「架空の例」「イメージ」「要確認」）。内容の下に 1 段ぶんの帯を確保するので、本文に重ならない。枠より幅が広いスタンプは throw せず、折り返してチップを行数ぶん高くする（`note` は最小の文字なので縮めない）。3 行以上になる、または 1 語がチップより広いときは、全行を描いたまま（チップが行数ぶん高くなる）`check` が問題 `stamp-too-wide`（短くする／枠を広げる）として知らせる。画面部品（wf）の `stamp` は従来のまま。
 
 ### 矢印を group の枠で止める（`connect({via})`）
@@ -1457,7 +1457,7 @@ image('./shots/kyodo1.png', {
     {id: 'm2', rect: [0, 80, 380, 16], label: '2', tone: 'danger', note: {text: '対応表に無いコードは「未登録」', side: 'below'}},
   ],
   zooms: [{id: 'z1', rect: [246, 95, 120, 20], scale: 2}],   // ルーペ：範囲を拡大した小窓と、元の範囲を結ぶ線
-  redact: [{rect: [80, 30, 80, 40], style: 'blur'}],          // 塗りつぶし（'fill'）かぼかし（'blur'）
+  redact: [{rect: [80, 30, 80, 40], style: 'blur'}],          // 塗りつぶし（'fill'）・ぼかし（'blur'）・モザイク（'pixelate'）
   clicks: [{at: [300, 110]}],                                 // 「ここを押す」のカーソルと波紋
   avoid: [[0, 130, 720, 20]],                                 // 自動で置く説明・小窓が避ける範囲（焼き込みの字幕など）
 });
@@ -1467,11 +1467,11 @@ image('./shots/kyodo1.png', {
 - **`notes: 'right' | 'left'`**: 説明を写真の横の列（幅 `notesWidth`。既定は本文の幅の 30%、160〜280px）に、それぞれの枠の高さになるべくそろえて並べる。線が間にあるほかの枠を通るときは、枠の中で線が通らない高さに合わせる（どの高さでも通るなら `image-note-covers` の警告。ADR 0136）。写真はその分狭くなる。列に並べるときは `side` と `at` を使わない（列の中で上から順に決まる）。背の低い横長の画面写真では、こちらが読みやすい。`zooms` の小窓も同じ列に入る。
 - **`badge`**（写真全体）と **`marks[].badge`**: 番号の板の置き場所。`'inside'`（既定）・`'outside-left'`・`'outside-top'`・`'outside-right'`・`'outside-bottom'`・`'auto'`（枠の外側の角に沿った 8 か所のうち、写真に収まり、ほかの枠と板に重ならず、写真の中の字やボタンを最も隠さない所。無ければ内側）。手で選んだ板が写真の中の字を隠すときは、`'auto'` なら置ける空いた所を警告の文に書く（ADR 0136）。
 - **`numbers`**: 番号を自動で振る。`numbers: true` は 1 から、`numbers: {start: 5}` は 5 から（手順 5 の図など。0 以上の整数）。`label` を書かない枠に、書いた順に振る。`label: '5-1'` や `label: 'A'` と書いた枠はその文字を出し、`label: false` は番号を出さない（どちらも番号を進めない）。JSON（`svg-diagram annotate`）でも同じに書ける。
-- **`crop` と `units: 'px'`**: `crop: [x, y, w, h]` で見せる範囲を決める。`units: 'px'` にすると、`crop`・`marks[].rect`・`labels[].at`・`note.at`・`zooms`・`redact`・`clicks`・`avoid` を元の画像のピクセル（切り抜き前の左上から）で書ける。範囲が画像や切り抜きの外なら、大きさを添えて誤りにする。**切り抜いた部分だけを PNG にして埋め込む**（元のファイルより小さくなるときだけ。大きくなるなら元のファイルを丸ごと埋め込み、切り抜きの外は見せない）。
+- **`crop` と `units: 'px'`**: `crop: [x, y, w, h]` で見せる範囲を決める。`units: 'px'` にすると、`crop`・`marks[].rect`・`labels[].at`・`note.at`・`zooms`・`redact`・`clicks`・`avoid` を元の画像のピクセル（切り抜き前の左上から）で書ける。範囲が画像や切り抜きの外なら、大きさを添えて誤りにする。**切り抜いた部分だけを PNG にして埋め込む**（元のファイルより小さくなるときだけ。大きくなるなら元のファイルを丸ごと埋め込み、切り抜きの外は見せない。`redact` があるときは大きくなっても作り直す）。
 - **`scale`**: 元の画像の 1 ピクセルを何 px で描くか（`1` で画面と同じ大きさ）。`width` / `height` とは一緒に書けない。`notes: 'right'` で写真が縮むのを避けたいときに使う。入らなければ、図をあと何 px 広げればよいかを添えて誤りにする。
 - **`clamp: true`**: 写真の外に少しはみ出した `marks` / `redact` の枠を、写真の内側に切り詰める（`image-mark-clamped` の警告）。既定でははみ出しは誤り。
 - **`zooms`**: `{rect, scale（既定 2）, side, at, tone, id}`。範囲を拡大した小窓を置き、元の範囲を破線で囲んで線で結ぶ。小窓は同じ画像を参照するので、ファイルは 1 回しか埋め込まない。`id` は spotlight と `connect()` の対象になる。
-- **`redact`**: 見た目を隠すだけ。**元の画素は SVG の中に残る**（`image-redact-embedded` の警告）。名前やアドレスを本当に消すには、元の画像を加工してから使う。隠した範囲を `zooms` で拡大すると誤り。
+- **`redact`**: `{rect, style（'fill'（既定）・'blur'・'pixelate'）, tone（'fill' の色）}`。読み込むときに**埋め込む画像そのものを作り直し、隠した範囲の元の画素を残さない**（ADR 0129）。SVG・PNG・site・pptx のどれでも同じ。`crop` を変えても、`units: 'px'` の座標は元の画像の位置のまま。作り直した画像は PNG になる（JPEG は大きくなることがある。動く GIF は最初の 1 枚になる）。隠した範囲を `zooms` で拡大してもよい（作り直した画素が拡大される）。**中身を消すのは `'fill'` だけ**: `'blur'` と `'pixelate'` は見た目で、字の数や形の手がかりが残り、字体が分かれば推測できることがある。答えの数字や名前には `'fill'` を使う。PNG・JPEG・GIF 以外（WebP など）は作り直せないので、覆うだけになり元の画素が残る（`image-redact-embedded` の警告。隠した範囲の `zooms` は誤り。`'pixelate'` は `'fill'` と同じ覆いで描く）。図の元の `.ts` と `alt` の文は作り直さない。
 - **`clicks`**: `{at, tone（既定 danger）}`。矢印のカーソルと波紋。
 - **spotlight**: `diagram({spotlight: ['m2']})` のように id の配列も書ける（`{ids: [...], edges, dim}` と同じ）。光らない枠の説明・小窓・クリックの印は薄くなる。
 - 手順の番号・文・写真を縦に並べるときは、`steps` などの部品と `image()` を `group` / `row` で組み合わせ、`label` に手順と同じ番号を書く。前と後の比較は `row([image(...), image(...)])`。

@@ -61,11 +61,11 @@ export interface ImageZoom {
   reveal?: number;
   until?: number;
 }
-/** A region covered on the picture: 'fill' paints it opaque, 'blur' blurs it. The file's pixels stay in the SVG underneath (warning `image-redact-embedded`): to remove something for good, edit the file. */
+/** A region covered on the picture: 'fill' paints it opaque, 'blur' blurs it, 'pixelate' turns it into coarse squares. Baked into the embedded picture when it is read (ADR 0129): the covered pixels are in no output. A file that cannot be baked (WebP) keeps them (warning `image-redact-embedded`). */
 export interface ImageRedact {
   rect: ImageRect;
   /** Default 'fill'. */
-  style?: 'fill' | 'blur';
+  style?: 'fill' | 'blur' | 'pixelate';
   /** 'fill' only: the colour. Default 'muted' (grey). */
   tone?: EmphasisTone;
 }
@@ -175,6 +175,8 @@ export interface ImageBand {
   clamp?: boolean;
   /** Set when the file was cut to `crop` when it was read: the cut's top-left corner in the original file's pixels, and the original's size. */
   cut?: {x: number; y: number; fileW: number; fileH: number};
+  /** Set when `redact` was baked into `href` when the file was read: the covered pixels are gone from it (ADR 0129). */
+  baked?: true;
   /** Where the picture has content (text, lines, edges), read from its pixels when the file is read: cells of `cell` x `cell` px of the
    *  shown region, row by row, each the share (0 to 1) of its pixels on a sharp edge. Notes, zooms and badges keep off such cells. */
   content?: {cell: number; cols: number; rows: number; cells: number[]};
@@ -192,7 +194,7 @@ export interface LaidOutImagePlate extends Rect, Dimmed {text: string; size: num
 export interface LaidOutImageNote extends Rect, Dimmed {lines: string[]; size: number; tone: EmphasisTone; ink: EmphasisTone; line: [x1: number, y1: number, x2: number, y2: number]; mark: number; reveal?: number; until?: number; clash?: string; /** The share of the note that covers the picture's own content (text, lines), when that is large. */ covers?: number}
 /** A zoom placed (px): the window, the region of the drawn picture it enlarges, and its leader line. */
 export interface LaidOutImageZoom extends Rect, Dimmed {id?: string; src: Rect; tone: EmphasisTone; line: [x1: number, y1: number, x2: number, y2: number]; reveal?: number; until?: number; clash?: string}
-export interface LaidOutImageRedact extends Rect {style: 'fill' | 'blur'; tone: EmphasisTone}
+export interface LaidOutImageRedact extends Rect {style: 'fill' | 'blur' | 'pixelate'; tone: EmphasisTone}
 export interface LaidOutImageClick extends Dimmed {x: number; y: number; tone: EmphasisTone; reveal?: number; until?: number}
 export interface LaidOutImage extends Rect, Dimmed {
   type: 'image';
@@ -208,6 +210,8 @@ export interface LaidOutImage extends Rect, Dimmed {
   zooms: LaidOutImageZoom[];
   redact: LaidOutImageRedact[];
   clicks: LaidOutImageClick[];
+  /** `redact` is baked into `href` (ADR 0129). */
+  baked?: true;
   /** With crop: where the whole file is drawn (px), so that only the picture's rectangle of it shows. */
   file?: Rect;
   /** The drawn width over the file's (or the crop's) width in its pixels. */

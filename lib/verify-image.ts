@@ -27,7 +27,7 @@ export function imageProblems(band: LaidOutImage): string[] {
     if (o) problems.push(`image: ${noteName(n)} overlaps label "${p.text}" by ${dxdy(o)} (give the note a side or at, or move the label: badge: 'auto')`);
   }
   if (!band.outer) for (const n of [...band.notes, ...band.zooms]) if (outsideBox(n, band)) problems.push(`image: ${'lines' in n ? noteName(n) : 'a zoom'} does not fit inside the picture (move its at, or put it beside the picture: notes: 'right')`);
-  for (const z of band.zooms) for (const r of band.redact) if (overlapOf(z.src, r)) problems.push('image: a zoom enlarges a redacted region — the zoom draws the file as it is, so it would show what the redaction hides');
+  if (!band.baked) for (const z of band.zooms) for (const r of band.redact) if (overlapOf(z.src, r)) problems.push('image: a zoom enlarges a redacted region — the zoom draws the file as it is, so it would show what the redaction hides');
   return problems;
 }
 
@@ -50,7 +50,7 @@ export const IMAGE_MIN_TEXT_PX = 10;
 export function imageSizeFindings(band: ImageBand): Finding[] {
   const message = largeImageWarning(band.bytes);
   const out: Finding[] = message ? [{...at(band), rule: 'image-large', severity: 'warn', message}] : [];
-  if (band.redact?.length) out.push({...at(band), rule: 'image-redact-embedded', severity: 'warn', message: `image: redact (${band.redact.length}) only covers the picture — the file is embedded whole, so the covered pixels are still in the SVG. To remove something for good (a name, an address), edit the file first`});
+  if (band.redact?.length && !band.baked) out.push({...at(band), rule: 'image-redact-embedded', severity: 'warn', message: `image: redact (${band.redact.length}) could not be baked into this picture (only PNG, JPEG and GIF can be, and only where resvg loads), so it only covers it and the covered pixels are still in the SVG. Convert the file to PNG, or edit it first`});
   return out;
 }
 
@@ -83,5 +83,5 @@ export const imageRules = /* @__PURE__ */ Object.freeze({
   'image-note-covers': {doc: '印の説明（marks[].note）や拡大（zooms）が、写真の中に空いた場所を見つけられず、ほかの枠などに重なった。side / at で置き場所を決める、文を短くする、notes: "right" で写真の横に並べる', scope: 'band'},
   'image-note-covers-content': {doc: '印の説明（marks[].note）か番号の板が、写真の中の字や線（画素から読む）を隠している。side / at / badge で置き場所を決める、avoid で避ける、notes: "right" で写真の横に並べる', scope: 'band'},
   'image-mark-clamped': {doc: 'image({clamp: true}) で、写真の外にはみ出した枠（marks / redact）を写真の内側に切り詰めた', scope: 'band'},
-  'image-redact-embedded': {doc: 'redact は写真の上を覆うだけで、元の画素は SVG に埋め込まれたまま残る。名前などを本当に消すには、元の画像ファイルを加工してから使う', scope: 'band'},
+  'image-redact-embedded': {doc: 'redact を画像に焼き込めなかった（PNG・JPEG・GIF 以外の形式か、resvg が使えない）ので、覆うだけになり、元の画素が SVG に残る。PNG に変換するか、元の画像を加工してから使う', scope: 'band'},
 } as const);
