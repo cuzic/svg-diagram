@@ -13,7 +13,7 @@ export function defineTerminalPart<Result>(builder: (input: never) => Result): P
   }, ['slot']);
   const CMD: JsonSchema = {oneOf: [
     {type: 'string', minLength: 1, maxLength: TERMINAL_MAX.cmd, description: 'The command as typed.'},
-    list({oneOf: [{type: 'string', maxLength: TERMINAL_MAX.cmd, description: 'Characters of the command (a space alone is fine).'}, SLOT]}, 20, 1),
+    list({oneOf: [{type: 'string', maxLength: TERMINAL_MAX.cmd, description: 'Characters of the command (a space alone is fine).'}, SLOT]}, TERMINAL_MAX.cmd, 1),
   ], description: 'The command: a string, or strings and {"slot"} pieces in order (quotes may open before a slot and close after it). 300 characters in all.'};
   return {
     type: 'terminal',

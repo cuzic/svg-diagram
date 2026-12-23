@@ -130,10 +130,8 @@ export function specTexts(figure: unknown): {text: string; at: string}[] {
     for (const [k, x] of Object.entries(v)) if (!NOT_TEXT.has(k) && !skip?.has(k)) walk(x, `${at}.${k}`, skip);
   };
   const parts = (figure as {parts?: unknown} | null)?.parts;
-  if (Array.isArray(parts)) parts.forEach((p, i) => {
-    const type = String((p as {type?: unknown} | null)?.type);
-    if (type !== 'comic') walk(p, `parts[${i}]`, PART_NOT_TEXT[type]);
-  });
+  const notText = (p: unknown) => { const type = String((p as {type?: unknown} | null)?.type); return Object.hasOwn(PART_NOT_TEXT, type) ? PART_NOT_TEXT[type] : undefined; };
+  if (Array.isArray(parts)) parts.forEach((p, i) => { if ((p as {type?: unknown} | null)?.type !== 'comic') walk(p, `parts[${i}]`, notText(p)); });
   return out;
 }
 
