@@ -3,6 +3,7 @@
 import test, {before, after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type {Browser, Page} from 'playwright-chromium';
 import {launchChromium} from '../lib/browser.ts';
@@ -50,6 +51,21 @@ test('renderDeck: each command of examples/terminal-deck.json has its copy butto
   const json = JSON.parse(slidesJson('t', r.slides.filter(s => s !== null)));
   assert.deepEqual(json.slides[1].copies, copies[1]);
   assert.equal(json.slides[0].videos, undefined);
+});
+
+test('renderDeck warns of more than 30 commands on one slide (the page shows the first 30)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'terminal-copy-'));
+  try {
+    const term = (n: number) => ({version: 1, title: 't', parts: [{type: 'terminal', shell: 'bash', lines: Array.from({length: n}, (_, i) => ({cmd: `acme step ${i}`}))}]});
+    const f = path.join(dir, 'deck.json');
+    fs.writeFileSync(f, JSON.stringify({slides: [{title: '多い', columns: [{figure: term(16)}, {figure: term(15)}]}]}));
+    const got = loadDeck(f);
+    assert.ok(got.ok, got.ok ? '' : got.errors.join('\n'));
+    if (!got.ok) return;
+    const r = await renderDeck(got.loaded, {measure: 'font', fonts: JA_FONTS});
+    assert.equal(r.slides[0]?.copies?.length, 31);
+    assert.ok(r.warnings.some(w => /31 commands to copy: a page shows the copy buttons of the first 30 only/.test(w)), r.warnings.join('\n'));
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
 
 test('the page script: built with createElement and textContent, Enter and Space press a copy button, its touches and presses are its own', () => {
