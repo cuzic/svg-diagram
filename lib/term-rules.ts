@@ -20,12 +20,12 @@ export function locatedTexts(bands: readonly Band[], withHeadings = false, withC
     const loc = sourceOf(v) ?? parent;
     if (Array.isArray(v)) { for (const x of v) walk(x, text, loc, field, heading); return; }
     for (const [k, x] of Object.entries(v)) {
-      // a monospaced table column or cell is code (a command, an ID): not prose to read for terms
+      // a monospaced table column or cell (a cell's own mono first, as drawn) is code (a command, an ID): not prose to read for terms
       if (!withCode && k === 'rows' && 'columns' in v && Array.isArray(v.columns) && Array.isArray(x)) {
         const cols = v.columns as {mono?: boolean}[];
         for (const row of x as unknown[]) {
           const cells: unknown = Array.isArray(row) ? row : typeof row === 'object' && row !== null && 'cells' in row ? row.cells : undefined;
-          if (Array.isArray(cells)) cells.forEach((c: unknown, j) => { if (!cols[j]?.mono && !(typeof c === 'object' && c !== null && 'mono' in c && c.mono)) walk(c, true, sourceOf(row as object) ?? loc, k); });
+          if (Array.isArray(cells)) cells.forEach((c: unknown, j) => { if (!((typeof c === 'object' && c !== null && 'mono' in c ? c.mono : undefined) ?? cols[j]?.mono)) walk(c, true, sourceOf(row as object) ?? loc, k); });
         }
         continue;
       }
@@ -49,11 +49,13 @@ export function textsOf(bands: readonly Band[]): string[] {
 }
 
 const KATAKANA = /[ァ-ヴー]{3,}/g;
-// words only: an id or a code with digits, - or _ (a12, aws-s3) is not a term, nor a piece of a domain, URL, package ID or path
-// (acme.example.com, AcmeCorp.acme, ~/acme, a@b): next to / \ @, or to . : with more of the token on the other side
-const LATIN = /(?<![A-Za-z0-9_/\\@-]|[A-Za-z0-9_-][.:]+)[A-Za-z]{3,}(?![A-Za-z0-9_/\\@-]|[.:]+[A-Za-z0-9_-])/g;
+// words only: an id or a code with digits, - or _ (a12, aws-s3) is not a term, nor a piece of a domain, package ID or address
+// (acme.example.com, AcmeCorp.acme, a@b): next to @, or to . : with more of the token on the other side
+const LATIN = /(?<![A-Za-z0-9_@-]|[A-Za-z0-9_-][.:]+)[A-Za-z]{3,}(?![A-Za-z0-9_@-]|[.:]+[A-Za-z0-9_-])/g;
+// a URL, a path with \ (C:\acme) and a path that starts with / ~/ ./ (not a prose A/B, which stays words)
+const CODE = /[A-Za-z][A-Za-z0-9+.-]*:\/\/[\w.~:/\\@%?=&#+-]*|[\w.~:/@-]*\\[\w.~:/\\@-]*|(?<![A-Za-z0-9_.~-])(?:~|\.{1,2})?\/[\w.~/@-]+/g;
 const COMMAND = /(?:^|\s)--[A-Za-z]/; // a command line (a long option): its words are spelt as the tool wants
-const latinWords = (t: string): string[] => COMMAND.test(t) ? [] : t.match(LATIN) ?? [];
+const latinWords = (t: string): string[] => COMMAND.test(t) ? [] : t.replace(CODE, ' ').match(LATIN) ?? [];
 /** The words termVariants compares (katakana, then Latin), as they are spelt in `t`. */
 export const termWords = (t: string): string[] => [...(t.match(KATAKANA) ?? []), ...latinWords(t)];
 // all-lowercase and Capitalised are the same class (a word at the start of a sentence); ALLCAPS and camelCase are different classes

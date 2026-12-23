@@ -25,6 +25,8 @@ test('termVariants (#693): a word inside a domain, URL, package ID, path or comm
     assert.deepEqual(termVariants(['AcmeCloud の CLI を入れる', code]), [], code);
   }
   assert.deepEqual(termVariants(['Github で開く', 'GitHub に置く']), [['GitHub', 'Github']]);
+  assert.deepEqual(termVariants(['AWS/Azure を比べる', 'aws の料金']), [['AWS', 'aws']], 'a prose A/B is two words');
+  assert.deepEqual(termVariants(['設定は~/acmecloud/bin に置く', 'AcmeCloud']), []);
   assert.deepEqual(termWords('サーバーの acmecloud.example.com と Acme を見る'), ['サーバー', 'Acme']);
   // a sentence's full stop or a label's colon does not hide the word
   assert.deepEqual(termVariants(['AcmeCloud.', 'ACMECLOUD: 入れる']), [['ACMECLOUD', 'AcmeCloud']]);
@@ -35,6 +37,9 @@ test('termFindings (#693): a monospaced table column or cell is code, not read f
   assert.equal(t([{label: 'コマンド', mono: true}], [['acmecloud sync']]), 0);
   assert.equal(t([{label: 'コマンド'}], [[{text: 'acmecloud sync', mono: true}]]), 0);
   assert.equal(t([{label: '説明'}], [['acmecloud を同期する']]), 1, 'a prose cell still counts');
+  assert.equal(t([{label: 'コマンド', mono: true}], [[{text: 'acmecloud を同期する', mono: false}]]), 1, 'a cell\'s mono: false wins over its column, as drawn');
+  const rows = (cells: string[]) => termFindings([box({title: 'AcmeCloud を入れる'}), table([{label: 'コマンド', mono: true}], [{cells}])], undefined).filter(x => x.rule === 'term-variant').length;
+  assert.equal(rows(['acmecloud sync']), 0, 'a {cells} row');
 });
 
 test('textsOf reads labels and table cells, not ids', () => {
