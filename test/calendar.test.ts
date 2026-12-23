@@ -325,7 +325,7 @@ test('layoutCalendar on its own: the origin goes up to the grid and the height c
     return [...atom].length * size * 0.6;
   };
   assert.equal(stampLineH(ROLES), 20);
-  const env = {x: 21.5, y: 33.3, w: 900, widthOf, roles: ROLES, theme: 'blue' as const, tones: NO_TONES, wrap: 'bunsetsu-soft' as const};
+  const env = {x: 21.5, y: 33.3, w: 900, widthOf, roles: ROLES, theme: 'blue' as const, tones: NO_TONES, wrap: 'phrase' as const};
   const {laid, h} = layoutCalendar(data, env);
   assert.deepEqual([laid.x, laid.y, laid.cw], [24, 36, 128]);
   assert.ok(Math.abs(h - (laid.h + 36 - 33.3)) < 1e-9, String(h));
