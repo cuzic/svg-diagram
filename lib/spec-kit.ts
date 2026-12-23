@@ -198,7 +198,8 @@ export const whyNode = (levels: number): JsonSchema => object({
   ...(levels > 0 ? {because: list(whyNode(levels - 1), 4)} : {}),
 }, ['why']);
 export const whySize = (n: Json): number => 1 + (n['measure'] !== undefined ? 1 : 0) + items(n, 'because').reduce((k, c) => k + whySize(c), 0);
-export const CELL: JsonSchema = {oneOf: [text('A cell.', 120), {type: 'number', minimum: -1e12, maximum: 1e12}]};
+export const CELL_NUMBER: JsonSchema = {type: 'number', minimum: -1e12, maximum: 1e12};
+export const CELL: JsonSchema = {oneOf: [text('A cell.', 120), CELL_NUMBER]};
 
 export const treeSize = (item: Json): number => 1 + items(item, 'children').reduce((n, c) => n + treeSize(c), 0);
 

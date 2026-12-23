@@ -95,7 +95,7 @@ CI で「SVG が最新か」だけ見るなら `svg-diagram check --drift diagra
 **複数のデッキをサイトにする（`svg-diagram site`）**: `svg-diagram site site.json --out dist`（またはデッキを並べて `svg-diagram site a/deck.json b/deck.json --out dist`）は、デッキを静的なサイトに書き出す（ADR 0067）。一覧のページと、デッキごとに `serve` の聴き手と同じ画面（発表者なし）・印刷のページ・スライドの SVG を作る。ノートは書き出さない。ネットワークには触れないので、置くのは自分で行う（Cloudflare なら `npx wrangler deploy`。手順は `docs/deck-site-deploy.md`）。 `--png PNGDIR [--scale N]` を足すと、同じ 1 回の実行で全部のスライドを `PNGDIR/<slug>/001.png`… の PNG にも書き出す（既定 2 倍。`--out` なしなら PNG だけ。前の回の番号の PNG は消し、ほかのファイルには触れない。ADR 0100）。
 
 - 中のリンクはすべて相対なので、サイトの根でも `/slides/` の下でも動く。ページの CSP は `<meta>` に、スライドの CSP と長いキャッシュは `_headers`（Cloudflare・Netlify が読む）に入る。
-- どれか 1 枚でも描けなければ何も書かない。`dist/` は丸ごと置き換えるが、`site` が書いていないファイルがあれば止まる（足したいファイルは `site.json` の `extra`）。
+- どれか 1 枚でも描けなければ何も書かない。`--keep-going` を足すと、描けないスライドを「このスライドは描けませんでした」と理由（1 行、フォルダの名前は除く）の代わりのスライドにして、残りを書く（デッキ全体が読めないときは今までどおり何も書かない）。標準エラーの最後に描けなかったスライドを並べ、終了コードは 1 のまま。`slides.json` の代わりのスライドには `"failed": true`、`manifest.json` のデッキには `failed`（1 からのスライドの番号）が付く（ADR 0134）。`dist/` は丸ごと置き換えるが、`site` が書いていないファイルがあれば止まる（足したいファイルは `site.json` の `extra`）。
 - 同じ入力からは同じバイト列ができる。スライドの名前は中身のハッシュなので、デプロイでは変わったものだけが送られる。
 
 **Markdown から使う**: 図のソースを画像として書く（`![流れ図](./diagrams/flow.diagram.ts)`。パスは Markdown ファイルからの相対）。
@@ -339,7 +339,7 @@ Node.js で TeX を描く場合は `svg-diagram/bands/math` の `math()` を使�
     svg-diagram overlay <in.svg> --text 文字 [--at top-right|X,Y] [--size N] [--weight 400|700] [--color #RRGGBB] [--margin N] [--out FILE.svg]   # できた SVG に 1 行の文字を足す。プロジェクトのフォントで輪郭にするので、フォントのない環境でも同じに見える（ADR 0103）
     svg-diagram serve <deck.json> [--port N] [--host ADDR] [--allow-host NAME]... [--open]   # デッキをブラウザで発表する。保存すると描き直し、つないだ全端末が発表者のスライドに合わせる（ADR 0056）
     svg-diagram serve <deck.json> --publish [ORIGIN] [--new-presenter-token | --revoke-presenter-tokens | --delete]   # 自分でデプロイした Worker（worker/）に送り、会場の外の端末にも見せる
-    svg-diagram site <deck.json>... | <site.json> --out DIR   # 複数のデッキを静的なサイトに書き出す。置くのは自分で（docs/deck-site-deploy.md、ADR 0067）
+    svg-diagram site <deck.json>... | <site.json> --out DIR [--keep-going]   # 複数のデッキを静的なサイトに書き出す。置くのは自分で（docs/deck-site-deploy.md、ADR 0067）
     svg-diagram show <file.svg|file.ts>... [--png FILE] [--scale N] [--width PX] [--engine resvg|chromium]   # ターミナルに sixel で直接表示（.ts は SVG を書かずに作って描く）
 
 型もすべて同じ所から取れる: `import type {WfNode, TableCell, TextTone, RawColorTone} from 'svg-diagram'`。変数に切り出した表のセルは `cell('通る', {tone: 'accent'})` で作ると、tone が文字列に広がらない（`as const` でも可）。`row()` に入れられるのは `box()` と `group()`、`grid()` は `box()` だけ（違うものを入れると実行時エラー）。
@@ -472,7 +472,7 @@ export default function define() {
 | bubble(points, {x, y, sizeTitle, sizeUnit}) | バブルチャート。x・y が数値軸、円の**面積**が 3 つ目の指標（凡例の円つき）。`x.line` / `y.line` で境目の破線。名前は円の中か横、軸は円がはみ出さないよう自動で広がる |
 | butterfly(rows, {leftLabel, rightLabel, unit}) | バタフライチャート。中央の項目名をはさんで、左右の群の棒を同じ目盛りで比べる。`sort: 'left'｜'right'` |
 | combo(categories, series, {y, y2, stack, stackAreas}) | 複合グラフ（縦棒・折れ線・面）。系列ごとに `axis: 'left'｜'right'` を指定できる（棒と面は既定で左、左軸に棒があるときの折れ線は既定で右）。値は単位つきで全部書き、入らないものは `<desc>` に残る |
-| compare(rows, cols, cells, {corner, transpose}) | ○△× と理由を併記した比較表。セルは `[マーク, 理由]`、`null` は未評価。マークはセル左の中央に置き、理由との間を破線で区切る。印のいらないセルは `['-', 理由]`（理由だけを幅いっぱいに書く）。推奨の列は `highlight: [列名]`（枠と塗り、`highlightLabel` の札つき。札は `推奨` が既定で 6 字まで）。`transpose: true` で縦軸と横軸を入れ替えて描く（選択肢を縦、比較軸を横。`cells` の書き方は変わらない。比較軸は 6 つまで、選択肢は 20 まで。`highlight` とは併用できない。`corner` は選択肢の見出しになる） |
+| compare(rows, cols, cells, {corner, transpose}) | ○△× と理由を併記した比較表。セルは `[マーク, 理由]`、`null` は未評価。マークはセル左の中央に置き、理由との間を破線で区切る。印のいらないセルは `['-', 理由]`（理由だけを幅いっぱいに書く）。推奨の列は `highlight: [列名]`（枠と塗り、`highlightLabel` の札つき。札は `推奨` が既定で 6 字まで）。`transpose: true` で縦軸と横軸を入れ替えて描く（選択肢を縦、比較軸を横。`cells` の書き方は変わらない。比較軸は 6 つまで、選択肢は 20 まで。`highlight` とは併用できない。`corner` は選択肢の見出しになる）。評価には必ず理由を書く。理由を本文やノートに書いて印だけを並べるなら `matrix`（JSON spec でも、どのセルにも理由が無い compare は `matrix` を案内する誤りになる。ADR 0128） |
 | harvey(rows, cols, values, {levels, highlight}) | ハーベイボールの評価表。値は 0〜4（四分円の数）、`null` は未評価。形（扇）で段階を示し、凡例つき。`[3, '理由']` と書くと、ボールの横に破線で区切って理由を書く |
 | pyramid / curve | ピラミッド、曲線 |
 | people(total, count, {cols, size, gap, align, tone, alt}) / dots(values, {zones, lowLabel, highLabel, min, max, r}) | 人数の絵（`people(100, 76)` = 100 人中 76 人）、レーン上の点の分布。下の「人数の絵とレーン上の点」 |
@@ -499,7 +499,7 @@ map・video 等は残りの高さを埋める。`overlay` / `overlayRight` で�
 - `table(columns, rows, {cellH})`: 全行（見出しも）を同じ固定高にして、文字を縦中央にそろえる。足りなければ throw（伸ばさない）。未指定の表は従来どおり。`stateMatrix` の `cellH` と同じ意味。
 - 表の行ごとの高さ: 行を `{cells: [...], h: 60}` と書くと、その行だけ固定高にする。見出し行は `table(..., {headerH: 30})`。優先順は 行の `h` > `headerH`（見出し行のみ）> `cellH` > 内容に合わせた高さ。固定した行は文字を縦中央にそろえ、足りなければ `h` / `headerH` / `cellH` のどれが小さいかを書いて throw する（伸ばさない）。
 - `table(..., {dense: true})`: 行の上下の余白を 8px から 4px に詰める（文字は 14px のまま。title の帯は変えない）。`cellH` / `h` / `headerH` と併用でき、固定高が優先される。ただし「その行に必要な高さ」は dense の余白で計算するので、dense なしでは足りない高さでも dense なら通る。`h` / `headerH` / `dense` を使わない表の出力は変わらない。例は `examples/table-row-h.ts`。
-- `table(columns, rows, {rowHeader: true})`: 左端の列を行ラベルにする。行ラベルのセルは**常に `soft` で塗り、太字**にし、右側に太い縦罫線（幅 3、文字色）を引く（塗りに頼らない区別）。見出し行との左上のセルは見出し行のまま。`cellH` / 行の `h` が無いときは本文と同じく上揃え、あるときは縦中央。行ラベルの折り返しも行の必要高さに入り、`h` / `headerH` / `dense` / `cellH` と併用できる。行の `tone` が `accent` / `new`（塗りが `soft`）だと行ラベルと本文が同じ塗りになるので `rowheader-tone-collides` を warn する（`muted` / `removed` は塗りが `code` なので出ない）。列が 1 つだけだと throw。`rowHeader` を使わない表の出力は変わらない。例は `examples/table-row-header.ts`。
+- `table(columns, rows, {rowHeader: true})`: 左端の列を行ラベルにする。行ラベルのセルは**常に `soft` で塗り、太字**にし、右側に太い縦罫線（幅 3、文字色）を引く（塗りに頼らない区別）。見出し行との左上のセルは見出し行のまま。`cellH` / 行の `h` が無いときは本文と同じく上揃え、あるときは縦中央。行ラベルの折り返しも行の必要高さに入り、`h` / `headerH` / `dense` / `cellH` と併用できる。行の `tone` が `accent` / `new`（塗りが `soft`）だと行ラベルと本文が同じ塗りになるので `rowheader-tone-collides` を warn する（`muted` / `removed` は塗りが `code` なので出ない）。列が 1 つだけだと throw。`rowHeader` を使わない表の出力は変わらない。例は `examples/table-row-header.ts`。左上の見出しは空（`label: ''`）にできる（JSON spec でも、`rowHeader: true` のときの左上だけ。HTML では `<th>` でなく `<td>` になる）。空のセル `''` は何も描かない（ダッシュは出ない。「該当なし」を伝えたいなら `—` や `対象外` と書く）。JSON spec の table も `""` で空のセルを書ける（ADR 0128）。
 - `stamp: '架空の例'`: box / banner / group の右下に小さなチップを出す（「架空の例」「イメージ」「要確認」）。内容の下に 1 段ぶんの帯を確保するので、本文に重ならない。枠より幅が広いスタンプは throw せず、折り返してチップを行数ぶん高くする（`note` は最小の文字なので縮めない）。3 行以上になる、または 1 語がチップより広いときは、全行を描いたまま（チップが行数ぶん高くなる）`check` が問題 `stamp-too-wide`（短くする／枠を広げる）として知らせる。画面部品（wf）の `stamp` は従来のまま。
 
 ### 矢印を group の枠で止める（`connect({via})`）

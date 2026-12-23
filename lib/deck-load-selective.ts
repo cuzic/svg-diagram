@@ -20,7 +20,7 @@ async function validateFigure(figure: unknown): Promise<SpecIssue[]> {
 }
 
 /** Resolve a deck and load only the definitions used by each valid JSON figure. */
-export async function loadDeckSelective(deckFile: string): Promise<LoadDeckResult> {
-  const read = readDeckFile(deckFile);
+export async function loadDeckSelective(deckFile: string, json?: unknown): Promise<LoadDeckResult> {
+  const read = readDeckFile(deckFile, json);
   return read.ok ? finishDeckFile(read.loaded, await validateDeckWithAsync(read.checked, validateFigure)) : read;
 }

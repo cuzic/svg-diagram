@@ -2,9 +2,11 @@
 // svg-diagram site <deck.json...|site.json> --out DIR
 // Several decks as a static site (ADR 0067): an index, and for each deck the viewer of `serve` (without a presenter), a print page and the
 // slides as outlined SVGs with hashed names. Plain files only: deploying them (wrangler, CI, any static host) is not this command's job.
-// Nothing is written unless every slide of every deck is drawn; DIR is replaced only when `site` wrote it and nobody added to it since.
+// Nothing is written unless every slide of every deck is drawn (with --keep-going, ADR 0134: a slide that cannot be drawn is written as a
+// placeholder that says why, the rest is written, and the exit code is still 1; a deck that cannot be drawn at all still writes nothing); DIR is replaced only when `site` wrote it and nobody added to it since.
 import {createHash, randomBytes} from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {installResolveHook, recordResolved} from './lib/resolve-hook.ts';
@@ -18,16 +20,16 @@ import {PAGE_CSP_META, PRESENT_CSS, PRESENT_JS, printPage, SITE_CSS, siteIndexPa
 import {rasterize} from './lib/raster.ts';
 import {hashFile} from './lib/deck-file.ts';
 import {mediaFiles, mediaName, mediaReport, pageVideos} from './lib/deck-video.ts';
-import {assignSlugs, extraClash, headersFile, isInside, manifestJson, onlyOsFiles, parseSite, slidesJson, strangers, writtenBefore, type ManifestDeck, type SiteDeck, type SitePlan} from './lib/site.ts';
+import {assignSlugs, extraClash, failedSlides, headersFile, isInside, manifestJson, onlyOsFiles, parseSite, slidesJson, strangers, withPlaceholders, writtenBefore, type ManifestDeck, type SiteDeck, type SitePlan} from './lib/site.ts';
 
 installResolveHook();
-const USAGE = 'Usage: svg-diagram site <deck.json>... --out DIR [--png PNGDIR [--scale N]]\n       svg-diagram site <site.json> --out DIR [--png PNGDIR [--scale N]]\n       svg-diagram site <deck.json>... --png PNGDIR [--scale N]   (only the PNGs: PNGDIR/<slug>/001.png, ...)';
+const USAGE = 'Usage: svg-diagram site <deck.json>... --out DIR [--png PNGDIR [--scale N]] [--keep-going]\n       svg-diagram site <site.json> --out DIR [--png PNGDIR [--scale N]] [--keep-going]\n       svg-diagram site <deck.json>... --png PNGDIR [--scale N]   (only the PNGs: PNGDIR/<slug>/001.png, ...)\n  --keep-going   a slide that cannot be drawn is written as a placeholder that says why, the rest is written,\n                 and the exit code is still 1 (a deck that cannot be drawn at all still writes nothing)';
 const args = process.argv.slice(2);
 const usage = (message?: string): never => { console.error(message ? `✗ ${message}\n${USAGE}` : USAGE); process.exit(2); };
 const VALUED = ['--out', '--png', '--scale'];
 for (const [i, arg] of args.entries()) {
   if (arg === '--help' || arg === '-h') { console.log(USAGE); process.exit(0); }
-  if (arg.startsWith('--') && !VALUED.includes(arg)) usage(`unknown option ${arg}`);
+  if (arg.startsWith('--') && !VALUED.includes(arg) && arg !== '--keep-going') usage(`unknown option ${arg}`);
   if (VALUED.includes(arg) && (args[i + 1] === undefined || args[i + 1]?.startsWith('--'))) usage(`${arg} needs a value`);
 }
 for (const name of VALUED) if (args.filter(a => a === name).length > 1) usage(`${name} is given twice`);
@@ -49,7 +51,8 @@ const real = (p: string): string => {
 };
 if (siteOut && pngOut && isInside(real(pngOut), real(siteOut))) usage(`--png ${pngOut} is inside --out ${siteOut}: the site's folder is replaced at each run, so put the PNGs elsewhere`);
 if (siteOut && pngOut && isInside(real(siteOut), real(pngOut))) usage(`--out ${siteOut} is inside --png ${pngOut}: give them folders apart`);
-const inputs = args.filter((_a, i) => !VALUED.includes(args[i] as string) && !VALUED.includes(args[i - 1] ?? ''));
+const keepGoing = args.includes('--keep-going');
+const inputs = args.filter((a, i) => a !== '--keep-going' && !VALUED.includes(a) && !VALUED.includes(args[i - 1] ?? ''));
 if (!inputs.length) usage('name the decks (deck.json files), or one site.json');
 const failNow = (lines: readonly string[]): never => { for (const l of lines) console.error(l.startsWith('✗') ? l : `✗ ${l}`); process.exit(1); };
 const fail = failNow;
@@ -131,8 +134,8 @@ if (siteOut) checkOut();
 const reads = new Set<string>();
 recordResolved(url => { if (url.startsWith('file:')) reads.add(fileURLToPath(url)); });
 recordImageReads(f => reads.add(path.resolve(f)));
-interface Drawn {deck: SiteDeck; slug: string; title: string; slides: RenderedSlide[]; /** The project's fonts: the emoji left as text are drawn with them in the PNGs. */ fonts: ReturnType<typeof loadConfig>['fonts']}
-const drawn: Drawn[] = [], errors: string[] = [];
+interface Drawn {deck: SiteDeck; slug: string; title: string; slides: RenderedSlide[]; /** ADR 0134: the indexes of the placeholders. */ failed: Set<number>; /** The project's fonts: the emoji left as text are drawn with them in the PNGs. */ fonts: ReturnType<typeof loadConfig>['fonts']}
+const drawn: Drawn[] = [], errors: string[] = [], placeholders: string[] = [];
 let chromium = false;
 for (const [i, d] of plan.decks.entries()) {
   const dir = path.dirname(d.deck), slug = slugs[i] as string, rel = path.relative(process.cwd(), d.deck), shown = rel && !rel.startsWith('..') ? rel : d.deck;
@@ -145,25 +148,49 @@ for (const [i, d] of plan.decks.entries()) {
   for (const f of fonts.files) reads.add(path.resolve(dir, f));
   configureMeasure(cfg);
   if (currentMeasure().backend === 'chromium') chromium = true;
-  const got = await loadDeckSelective(d.deck);
-  if (!got.ok) { errors.push(...got.errors); continue; }
-  for (const f of got.loaded.files) reads.add(f);
-  for (const f of got.loaded.sources.values()) reads.add(f);
+  // ADR 0134: with --keep-going, each slide a problem is about is replaced by a placeholder and the deck read and drawn again, until it is
+  // drawn or a problem is about no single slide (or about a placeholder: the deck is left out)
+  const failed = new Map<number, string>(), bare = new Set<number>(), said: string[] = [], folders = [os.homedir(), process.cwd(), dir, os.tmpdir()];
   const t0 = Date.now();
-  let r: Awaited<ReturnType<typeof renderDeck>>;
-  try { r = await renderDeck(got.loaded, cfg); } catch (e) { errors.push(`${shown}: ${e instanceof Error ? e.stack ?? e.message : String(e)}`); continue; }
+  let json: unknown, got: Awaited<ReturnType<typeof loadDeckSelective>>, r: Awaited<ReturnType<typeof renderDeck>> | null = null, problems: string[] = [];
+  for (;;) {
+    got = await loadDeckSelective(d.deck, failed.size ? withPlaceholders(json, failed, folders, bare) : undefined);
+    if (got.ok) {
+      for (const f of got.loaded.files) reads.add(f);
+      for (const f of got.loaded.sources.values()) reads.add(f);
+      try { r = await renderDeck(got.loaded, cfg); } catch (e) { r = null; problems = [`${shown}: ${e instanceof Error ? e.stack ?? e.message : String(e)}`]; break; }
+      if (!r.errors.length && !r.slides.some(s => s === null)) break;
+      problems = r.errors.map(e => `${shown}: ${e}`);
+    } else problems = got.errors;
+    const more = keepGoing ? failedSlides(got.ok ? r?.errors ?? [] : got.errors, got.ok ? got.loaded.sources : new Map()) : null;
+    // a placeholder that fails again is tried once more without the fields it kept (one of them may be what is wrong)
+    const again = more ? [...more.keys()].filter(k => failed.has(k)) : [];
+    if (!more || !more.size || again.some(k => bare.has(k))) { r = null; break; }
+    for (const k of again) bare.add(k);
+    if (!failed.size) { try { json = JSON.parse(fs.readFileSync(d.deck, 'utf8')); } catch { r = null; break; } }
+    for (const [k, e] of more) if (!failed.has(k)) failed.set(k, e);
+    said.push(...problems);
+  }
+  if (!r) { errors.push(...new Set([...said, ...problems])); continue; }
+  for (const e of new Set(said)) console.error(e.startsWith('✗') ? e : `✗ ${e}`);
+  for (const k of [...failed.keys()].sort((a, b) => a - b)) placeholders.push(`${slug}/ slide ${k + 1}`);
   for (const w of r.warnings) console.error(`⚠ ${shown}: ${w}`);
-  if (r.errors.length || r.slides.some(s => s === null)) { errors.push(...r.errors.map(e => `${shown}: ${e}`)); continue; }
   const slides = r.slides as RenderedSlide[];
-  const title = d.title || r.title || slides[0]?.title || path.basename(d.deck, '.json');
-  drawn.push({deck: d, slug, title, slides, fonts: cfg.fonts});
+  const title = d.title || r.title || slides.find((_s, k) => !failed.has(k))?.title || path.basename(d.deck, '.json'); // a placeholder's title is no deck's
+  drawn.push({deck: d, slug, title, slides, failed: new Set(failed.keys()), fonts: cfg.fonts});
   console.log(`✓ ${slug}/: ${slides.length} slides (${Date.now() - t0} ms)  ${shown}`);
 }
 recordResolved(null);
 recordImageReads(null);
 await closeMeasurer();
 if (chromium) console.error('⚠ a project measures text with Chromium: the result depends on its version, and the outlines come from the font files');
-if (errors.length) fail([...errors, 'nothing was written (the site is written only when every slide is drawn)']);
+// ADR 0134 D4: a deck that cannot be drawn even with placeholders writes nothing, with --keep-going too (leaving it out would delete it from the site)
+if (errors.length) fail([...errors, keepGoing ? 'nothing was written (a problem above is about a deck as a whole, not one slide: --keep-going cannot replace it)' : 'nothing was written (the site is written only when every slide is drawn; --keep-going writes the rest)']);
+/** ADR 0134: the placeholders, said last; the exit code is 1 when there is any. */
+const keptGoing = (): number => {
+  if (placeholders.length) console.error(`✗ ${placeholders.length} slide(s) could not be drawn and are placeholders: ${placeholders.join(', ')}`);
+  return placeholders.length ? 1 : 0;
+};
 
 // nothing read may be inside DIR: replacing DIR would delete it (D10)
 const used = [...reads, ...(siteFile ? [siteFile] : []), ...plan.extra.map(x => x.from)];
@@ -196,7 +223,7 @@ if (pngOut) {
   }
   if (problems.length) fail([...problems, `the PNGs of the decks drawn whole are in ${pngOut}; the others were left as they were`]);
   console.log(`✓ ${pngOut}: ${n} PNGs at ${pngScale}x (${Date.now() - t0} ms)`);
-  if (!siteOut) process.exit(0);
+  if (!siteOut) process.exit(keptGoing());
 }
 
 // --- the files (D2) ---------------------------------------------------------------------------------------------------------------
@@ -217,12 +244,12 @@ for (const d of drawn) {
   for (const w of said.warnings) console.error(`⚠ ${w}`);
   files.set(`${d.slug}/index.html`, viewerPage(d.title, viewerCfg, deckAssets));
   files.set(`${d.slug}/print.html`, printPage(d.title, d.slides.map(s => ({url: `s/${s.hash}.svg`, text: s.text})), deckAssets));
-  files.set(`${d.slug}/slides.json`, slidesJson(d.title, d.slides.map(s => ({...s, ...pageVideos(s.videos, f => urls.get(f) ?? '')}))));
+  files.set(`${d.slug}/slides.json`, slidesJson(d.title, d.slides.map((s, k) => ({...s, ...pageVideos(s.videos, f => urls.get(f) ?? ''), failed: d.failed.has(k)}))));
   for (const s of d.slides) files.set(`${d.slug}/s/${s.hash}.svg`, s.svg);
-  manifestDecks.push({slug: d.slug, title: d.title, slides: d.slides.length, cover: `${d.slug}/s/${(d.slides[0] as RenderedSlide).hash}.svg`});
+  manifestDecks.push({slug: d.slug, title: d.title, slides: d.slides.length, cover: `${d.slug}/s/${(d.slides[0] as RenderedSlide).hash}.svg`, ...(d.failed.size ? {failed: [...d.failed].sort((a, b) => a - b).map(k => k + 1)} : {})});
 }
 const siteTitle = plan.title || (drawn.length === 1 ? (drawn[0] as Drawn).title : 'スライド');
-files.set('index.html', siteIndexPage(siteTitle, manifestDecks.map(m => ({href: `${m.slug}/`, title: m.title, slides: m.slides, cover: m.cover})), {css: siteCss, csp: PAGE_CSP_META}));
+files.set('index.html', siteIndexPage(siteTitle, manifestDecks.map(m => ({href: `${m.slug}/`, title: m.title, slides: m.slides, cover: m.cover, failed: m.failed?.length})), {css: siteCss, csp: PAGE_CSP_META}));
 files.set('_headers', headersFile());
 for (const x of plan.extra) files.set(x.to, fs.readFileSync(x.from));
 files.set('manifest.json', manifestJson(siteTitle, [...files.keys(), ...copies.keys(), 'manifest.json'], manifestDecks));
@@ -272,3 +299,4 @@ for (const [rel, from] of copies) { const n = fs.statSync(from).size; if (n > la
 const mib = (n: number) => `${(n / 1048576).toFixed(n < 1048576 ? 2 : 1)} MiB`;
 console.log(`\n✓ ${out}: ${drawn.length} decks, ${files.size + copies.size} files (largest: ${largest.rel}, ${mib(largest.size)})`);
 console.log('  deploy it, for example to Cloudflare (Workers static assets): npx wrangler deploy   (see docs/deck-site-deploy.md)');
+process.exitCode = keptGoing();
