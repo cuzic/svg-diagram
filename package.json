@@ -160,6 +160,7 @@
     "./dist/lib/spec-parts/selective/forest.js",
     "./dist/lib/spec-parts/selective/funnel.js",
     "./dist/lib/spec-parts/selective/gantt.js",
+    "./dist/lib/spec-parts/selective/geo-map.js",
     "./dist/lib/spec-parts/selective/harvey.js",
     "./dist/lib/spec-parts/selective/heatmap.js",
     "./dist/lib/spec-parts/selective/histogram.js",
@@ -858,6 +859,10 @@
     "./spec/parts/table": {
       "types": "./dist/lib/spec-parts/selective/table.d.ts",
       "default": "./dist/lib/spec-parts/selective/table.js"
+    },
+    "./spec/parts/geo-map": {
+      "types": "./dist/lib/spec-parts/selective/geo-map.d.ts",
+      "default": "./dist/lib/spec-parts/selective/geo-map.js"
     },
     "./spec/parts/route-strip": {
       "types": "./dist/lib/spec-parts/selective/route-strip.d.ts",
