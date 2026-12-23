@@ -61,6 +61,7 @@ export const specPartLoaders: Readonly<Record<string, () => Promise<SelectedPart
   'table': () => import('./spec-parts/selective/table.ts').then(m => m.tablePart),
   'calendar': () => import('./spec-parts/selective/calendar.ts').then(m => m.calendarPart),
   'route-strip': () => import('./spec-parts/selective/route-strip.ts').then(m => m.routeStripPart),
+  'terminal': () => import('./spec-parts/selective/terminal.ts').then(m => m.terminalPart),
   'geo-map': () => import('./spec-parts/selective/geo-map.ts').then(m => m.geoMapPart),
   'timeline': () => import('./spec-parts/selective/timeline.ts').then(m => m.timelinePart),
   'forest': () => import('./spec-parts/selective/forest.ts').then(m => m.forestPart),

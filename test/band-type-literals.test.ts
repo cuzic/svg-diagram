@@ -28,7 +28,6 @@ const ALLOWED: Record<string, {max: number; why: string}> = {
   'compose/selective/affinity.ts': {max: 4, why: BUILDER},
   'compose/selective/arrow-diagram.ts': {max: 1, why: BUILDER},
   'compose/selective/hero.ts': {max: 2, why: BUILDER},
-  'deck-rules.ts': {max: 1, why: NOT_BAND},
   'compose/selective/versus.ts': {max: 6, why: BUILDER},
   'compose/selective/why-why-tree.ts': {max: 1, why: BUILDER},
   'core.ts': {max: 4, why: CORE},

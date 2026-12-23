@@ -111,18 +111,29 @@ export function titleCount(title: string): number | undefined {
  * own fields (a table's rows, a fmea's cause, a why tree's whys) need no list here. An enum value (muted, accent) holds no 。 and spells
  * itself the same way each time, so D9 and D30 do not see it.
  */
+/**
+ * ADR 0137 D8: a part's fields that are not text a reader sees, at any depth inside a part of that type: a terminal's commands, output,
+ * prompts and shell are typed, not read (`shell: "powershell"` against a slide's 「PowerShell」 is no term variant). Keyed by the part's type
+ * as ITEM_LISTS and CHARTS are.
+ */
+const PART_NOT_TEXT: Readonly<Record<string, ReadonlySet<string>>> = {terminal: new Set(['cmd', 'out', 'prompt', 'shell'])};
+/** ADR 0137 D8: the kinds of a figure that is one window of its own; a slide holding only such figures is left out of deck-same-form. */
+const OWN_WINDOW: ReadonlySet<string> = new Set(['terminal']);
 const NOT_TEXT: ReadonlySet<string> = new Set(['type', 'id', 'ids', 'from', 'to', 'ref', 'tone', 'kind', 'shape', 'color', 'colour', 'icon', 'layout', 'align', 'side', 'dir', 'direction', 'style', 'status', 'state', 'level', 'unit', 'format', 'src', 'href', 'url', 'parent', 'group', 'lane', 'current', 'symbol', 'marker']);
 /** D9, D30: the texts of a figure written as a JSON spec, with their places (`parts[0].items[1].body`); a comic's balloons are left out (D9). */
 export function specTexts(figure: unknown): {text: string; at: string}[] {
   const out: {text: string; at: string}[] = [];
-  const walk = (v: unknown, at: string): void => {
+  const walk = (v: unknown, at: string, skip?: ReadonlySet<string>): void => {
     if (typeof v === 'string') { if (v.trim()) out.push({text: v, at}); return; }
-    if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${at}[${i}]`)); return; }
+    if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${at}[${i}]`, skip)); return; }
     if (typeof v !== 'object' || v === null) return;
-    for (const [k, x] of Object.entries(v)) if (!NOT_TEXT.has(k)) walk(x, `${at}.${k}`);
+    for (const [k, x] of Object.entries(v)) if (!NOT_TEXT.has(k) && !skip?.has(k)) walk(x, `${at}.${k}`, skip);
   };
   const parts = (figure as {parts?: unknown} | null)?.parts;
-  if (Array.isArray(parts)) parts.forEach((p, i) => { if ((p as {type?: unknown} | null)?.type !== 'comic') walk(p, `parts[${i}]`); });
+  if (Array.isArray(parts)) parts.forEach((p, i) => {
+    const type = String((p as {type?: unknown} | null)?.type);
+    if (type !== 'comic') walk(p, `parts[${i}]`, PART_NOT_TEXT[type]);
+  });
   return out;
 }
 
@@ -261,7 +272,9 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckS
     const own = holders as {text?: unknown; caption?: unknown}[], said = s as {answer?: unknown; callouts?: {text?: unknown; label?: unknown}[]};
     slideTexts.push([s.title, s.lead, said.answer, ...(said.callouts ?? []).flatMap(c => [c.text, c.label]), ...own.flatMap(h => [h.text, h.caption]), ...figureTexts.map(t => t.text)]
       .filter((t): t is string => typeof t === 'string'));
-    const judged = !isCover(s) && holders.some(h => h.figure !== undefined) && !digests.includes(undefined);
+    // ADR 0137 D8: a slide whose every holder is a figure of one terminal alone is a terminal slide: counted in neither the share nor the whole
+    const ownWindow = holders.length > 0 && digests.every(d => d?.kinds.length === 1 && OWN_WINDOW.has(d.kinds[0] as string));
+    const judged = !isCover(s) && !ownWindow && holders.some(h => h.figure !== undefined) && !digests.includes(undefined);
     forms.push(judged ? digests.map(d => d ? d.kinds.join('+') : 'text').join(' | ') : null);
     // D7: a chart says nothing unless the slide does
     if (!isCover(s) && digests.some(d => d?.kinds.some(k => CHARTS.has(k))) && !s.lead && !(s as {answer?: string}).answer && !s.callouts?.length

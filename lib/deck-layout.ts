@@ -4,6 +4,7 @@
 import {longestUnitWidth, wrapBalanced, wrapText} from './wrap.ts';
 import {splitAtoms} from './atoms.ts';
 import {bare, isEmphasis, isNumbered, kindOf, type ListItem, type ListRow, type ListStat, type ListWhen} from './deck-lists.ts';
+import type {Verdict} from './types/verdicts.ts';
 
 /** The slide, in px at 96 dpi: 13.333 × 7.5 in, PowerPoint's 16:9. */
 export const SLIDE_W = 1280, SLIDE_H = 720;
@@ -710,6 +711,8 @@ export type Drawn<T> = {ok: true; w: number; h: number; value: T; flags: readonl
 
 /** The rule ids of a verdict's findings (`[rule-id] …`). */
 export const ruleIds = (findings: readonly string[]): string[] => [...new Set(findings.map(f => /\[([a-z0-9-]+)\]/.exec(f)?.[1] ?? f))];
+/** What a 'fill' search compares (ADR 0060): the rule ids of the warnings and problems, then the flags findings carry (ADR 0137 D7: a terminal's wrapped command, which is info). */
+export const fillFlags = (v: Pick<Verdict, 'warnings' | 'problems' | 'findings'>): string[] => [...ruleIds([...v.warnings, ...v.problems]), ...v.findings.flatMap(f => f.data?.flag ?? [])];
 export interface FillResult<T> {ok: true; value: T; /** The layout width chosen (past 940 only for a wide room), or null for the figure as it is (940). */ width: number | null; k: number; tried: number; /** Why the first narrower width that failed failed. */ narrower: {width: number; why: string} | null}
 
 type DrawnOk<T> = Extract<Drawn<T>, {ok: true}>;

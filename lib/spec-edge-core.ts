@@ -17,7 +17,8 @@ export const MAX_EDGE_HEIGHT = 6000;
 /** Include the grouped line-scale finding when a height retry lets an edge PPTX plan be drawn. */
 export function planFindings({warnings, problems, findings}: WebRender['verdict'], heightFit?: true): string[] {
   const dropped = heightFit && findings.find(f => f.rule === 'cause-line-scale-dropped');
-  return warnings.concat(problems, dropped ? `[${dropped.rule}] ${dropped.message}` : []);
+  // ADR 0137 D7: the flags of findings that carry one (a terminal's wrapped command), with no brackets: ruleIds() keeps them as they are
+  return warnings.concat(problems, dropped ? `[${dropped.rule}] ${dropped.message}` : [], findings.flatMap(f => f.data?.flag ?? []));
 }
 
 export const nothing = (issues: SpecIssue[]): RenderSpecResult => ({ok: false, svg: null, width: 0, height: 0, issues, problems: [], findings: []});

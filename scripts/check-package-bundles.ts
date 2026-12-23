@@ -130,7 +130,7 @@ try {
     'dependency-network', 'fault-tree', 'flowchart', 'fmea', 'funnel', 'gantt', 'geo-map', 'harvey', 'heatmap', 'histogram', 'is-is-not',
     'journey-map', 'lines', 'matrix', 'mekko', 'mindmap', 'pareto', 'pdpc', 'pert', 'pyramid', 'qfd', 'quadrant', 'raci', 'radar',
     'range-bars', 'relation-diagram', 'route-strip', 'sankey', 'scatter', 'sequence', 'stacked-bars', 'state-diagram', 'steps', 'strategy-canvas',
-    'swimlane', 'table', 'timeline', 'forest', 'tornado', 'tree', 'treemap', 'value-chain', 'venn', 'versus', 'waterfall', 'why-why-table',
+    'swimlane', 'table', 'terminal', 'timeline', 'forest', 'tornado', 'tree', 'treemap', 'value-chain', 'venn', 'versus', 'waterfall', 'why-why-table',
     'why-why-tree',
   ];
   assert.deepEqual([...specParts].sort(), specBandEntries.map(({part}) => part).sort(),
