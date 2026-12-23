@@ -7,12 +7,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {validateDeck} from '../lib/deck-spec.ts';
-import {cellPaths, withAreaColumns, type DeckSpec} from '../lib/deck-spec-core.ts';
+import {cellPaths, columnKind, listOf, withAreaColumns, type DeckSpec} from '../lib/deck-spec-core.ts';
 import {chooseColumns, deckTexts, LIST_STYLE, planDeckLayout, type Block, type TextBlock, type TextWidth} from '../lib/deck-layout.ts';
-import {plainList, withLists} from '../lib/deck-lists.ts';
+import {bare, isEmphasis, plainList, withLists} from '../lib/deck-lists.ts';
 import {prepareDeck} from '../lib/deck-prepare.ts';
 import {deckFindings, LIST_LIMITS} from '../lib/deck-rules.ts';
-import {planDeckSlide, slideIssues} from '../lib/pptx/deck.ts';
+import {listPath, planDeckSlide, slideIssues} from '../lib/pptx/deck.ts';
 import {fontsOf} from '../lib/pptx/slide.ts';
 import {readSlide} from '../lib/slides/read.ts';
 import {renderDeckPptxEdge} from '../lib/pptx-deck-edge.ts';
@@ -60,6 +60,10 @@ test('a .ts figure beside a list is said as figure and list', () => {
 });
 
 test('withLists: each list read out as plain text in its column\'s text, the list kept; {ref:…} replaced; a deck with none as it is', () => {
+  assert.deepEqual([bare('・一'), bare('- 二'), bare('-3'), isEmphasis({text: 'a', emphasis: true}), isEmphasis('a')], ['一', '二', '-3', true, false]);
+  assert.deepEqual([columnKind({list: ['a'], text: '・a'}), columnKind({text: 'a'}), columnKind({figure: {}})], ['list', 'text', 'figure']);
+  assert.deepEqual([listOf({list: ['a'], numbered: true, text: 'x'}), listOf({text: 'x'})], [{list: ['a'], numbered: true}, {}]);
+  assert.deepEqual([listPath('slides[0].columns[1]', 2), listPath('slides[0].columns[1]', undefined)], ['slides[0].columns[1].list[2]', 'slides[0].columns[1].list']);
   assert.equal(plainList(['・一', '- 二', {head: '見出し', text: '説明', sub: ['- 子']}, {head: '見出しだけ'}, {text: '言いたいこと', emphasis: true}]),
     '・一\n・二\n・見出し: 説明\n  ・子\n・見出しだけ\n言いたいこと');
   const plain: DeckSpec = {slides: [{title: 't', columns: [{text: 'a'}, {text: 'b'}]}]};
