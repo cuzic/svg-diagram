@@ -5,6 +5,7 @@ import {PALETTE, runColorOf, type ToneEnv} from './tokens.ts';
 import type {Align, Roles, Theme} from './types/core.ts';
 import type {LaidOutTable, TableBadgeBox} from './types/sequence-table-swimlane.ts';
 import {inkBaseline} from './badge.ts';
+import {CODE_PAD} from './layout-table.ts';
 import {tableBadgeColors, tableBadgeRect} from './table-badge.ts';
 
 // One line of text at an absolute spot: `baseline` is where the glyphs sit (as the SVG <text> y would be), relative to the parent.
@@ -45,20 +46,23 @@ function tablePlain(b: LaidOutTable, day: Theme, tones: ToneEnv, fb: FontBox, ro
     const cells = row.cells.map((c, j) => {
       // a blank heading cell (such as the corner over row headings, ADR 0128) is a <td>: an empty <th> names nothing
       const named = c.lines.some(l => l.trim()) || !!c.badge;
-      const tag = named && (row.header || (b.rowHeader && j === 0)) ? 'th' : 'td';
+      const tag = named && (row.header || (b.rowHeader && !row.note && j === 0)) ? 'th' : 'td';
       const scope = tag === 'th' ? ` scope="${row.header ? 'col' : 'row'}"` : '';
-      const heading = b.rowHeader && !row.header && j === 0;
+      const heading = b.rowHeader && !row.header && !row.note && j === 0;
       const left = c.align === 'center' ? 0 : c.align === 'right' ? 0 : 12;
       const right = c.align === 'right' ? 12 : 0;
       // a collapsed border takes half its width out of the cell on each side it has: shift the text back by that much
       const edge = j === 1 && b.rowHeader && i >= firstBody && firstBody >= 0 ? 3 : j > 0 ? 2 : 0;
       const topRule = i > 0 || b.titleBar ? 2 : 0;
-      const lines = c.lines.map((l, k) => lineDiv({fb, left: left - edge / 2, baseline: c.top - row.y - topRule / 2 + b.bodySize + k * b.bodySize * LH, width: c.w - left - right, align: c.align, size: b.bodySize, weight: c.bold ? 700 : 400, mono: c.mono, color: runColorOf(tones, c.tone, heading ? undefined : row.tone, day), html: esc(l)})).join('');
+      // inline code (ADR 0138): <code> in the monospace face (on a plain cell, on the code ground: 2px past the glyphs, without moving them)
+      const html = (l: string, k: number): string => c.lineSpans ? (c.lineSpans[k] ?? []).map(sp => sp.code ? `<code class="sd-m" style="font-size:inherit${c.codeGround && !b.dim ? `;background:${PALETTE.code};box-shadow:0 0 0 ${CODE_PAD}px ${PALETTE.code};border-radius:3px` : ''}">${esc(sp.text)}</code>` : esc(sp.text)).join('') : esc(l);
+      const lines = c.lines.map((l, k) => lineDiv({fb, left: left - edge / 2, baseline: c.top - row.y - topRule / 2 + b.bodySize + k * b.bodySize * LH, width: c.w - left - right, align: c.align, size: b.bodySize, weight: c.bold ? 700 : 400, mono: c.mono, color: runColorOf(tones, c.tone, heading ? undefined : row.tone, day), html: html(l, k)})).join('');
       // a badge (ADR 0114): its word in a rounded box of its tone, at the place the SVG draws it
       const badge = c.badge ? badgeDiv(c.badge, c.x + edge / 2, row.y + topRule / 2, tableBadgeColors(c.badge.tone, day, tones), fb) : '';
       const style = heading ? `background:${PALETTE[day].soft};` : '';
       const borderL = edge === 3 ? `border-left:3px solid ${PALETTE.text};` : edge ? `border-left:${rule};` : '';
-      return `<${tag}${scope} style="${style}${borderL}">${lines}${badge}</${tag}>`;
+      const span = row.note ? ` colspan="${b.colW.length}"` : '';
+      return `<${tag}${scope}${span} style="${style}${borderL}">${lines}${badge}</${tag}>`;
     }).join('');
     return `<tr style="height:${px(row.h)};background:${bg};${i > 0 || b.titleBar ? `border-top:${rule};` : ''}">${cells}</tr>`;
   }).join('');
