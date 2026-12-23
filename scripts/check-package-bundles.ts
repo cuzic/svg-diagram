@@ -217,7 +217,7 @@ try {
     source: `
       import {renderBands} from 'svg-diagram/core';
       import {calendar} from 'svg-diagram/bands/calendar';
-      export const draw = (measure = ${measure}) => renderBands([calendar({from: '2031-04-01', to: '2031-04-14', events: [{on: '2031-04-03', label: 'Demo'}]})], {width: 480, measure});
+      export const draw = (measure = ${measure}) => renderBands([calendar({from: '2031-04-01', to: '2031-04-14', events: [{on: '2031-04-03', label: 'Review'}]})], {width: 480, measure});
     `,
     include: 'bands/calendar.js', draw: true,
     exclude: [...legacy, 'full-definitions.js', 'dsl-pure.js', 'layout-measure.js', 'layout-connect.js', 'reveal-handlers.js', 'band-ids.js',
