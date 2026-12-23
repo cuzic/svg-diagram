@@ -226,6 +226,15 @@ test('D9 reads every string of a part but ids and enum values: a table\'s rows, 
   assert.deepEqual(specTexts({parts: [{type: 'flowchart', nodes: [{id: 'a', label: 'L', tone: 'accent'}], edges: [{from: 'a', to: 'a'}]}]}).map(t => t.text), ['L']);
 });
 
+test('specTexts (ADR 0138): a table\'s {code} pieces and monospace cells / columns are code, not text; a note row is text', () => {
+  const part = {type: 'table', columns: [{label: '手順'}, {label: 'コマンド', mono: true}], rows: [
+    ['入る', 'acmecloud login'], {cells: [{text: 'acmecloud sync', mono: true}, '同期']}, [{text: [{code: 'acmecloud up'}, ' で上げる']}, {text: '見る', mono: false}],
+    {note: ['ここから ', {code: 'acmecloud'}, ' を使う']}]};
+  assert.deepEqual(specTexts({parts: [part]}).map(t => t.at.replace(/^parts\[0\]\./, '') + '=' + t.text), [
+    'columns[0].label=手順', 'columns[1].label=コマンド', 'rows[0][0]=入る', 'rows[2][0].text[1]= で上げる', 'rows[2][1].text=見る',
+    'rows[3].note[0]=ここから ', 'rows[3].note[2]= を使う']);
+});
+
 test('deckReview (pptx/deck/edge): the findings and outline the drawn deck reports, without drawing it', async () => {
   const {deckReview} = await import('../lib/pptx-deck-edge.ts');
   const selective = await import('../lib/pptx-deck-selective-edge.ts');
