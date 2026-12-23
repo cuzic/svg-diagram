@@ -84,3 +84,11 @@ test('defineCalendarPart hands the builder the options, with lang from the spec 
   assert.deepEqual(part.build({type: 'calendar', from: '2031-04-01', to: '2031-04-07', _lang: 'en'}, 'parts[0]'), {from: '2031-04-01', to: '2031-04-07', lang: 'en'});
   assert.deepEqual(part.build({type: 'calendar', from: '2031-04-01', to: '2031-04-07'}, 'parts[0]'), {from: '2031-04-01', to: '2031-04-07'});
 });
+
+test('the deck example is a valid deck whose calendar is drawn at width 440', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const deck = JSON.parse(await readFile(new URL('../examples/calendar-deck.json', import.meta.url), 'utf8'));
+  const figures = deck.slides.flatMap((s: {columns?: {figure: Record<string, unknown>}[]}) => (s.columns ?? []).map(c => c.figure));
+  for (const f of figures) assert.deepEqual(validateSpec(f), [], String(f['title']));
+  assert.equal(figures.find((f: {parts: {type: string}[]}) => f.parts[0]!.type === 'calendar').width, 440);
+});

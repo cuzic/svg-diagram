@@ -321,7 +321,7 @@ ADR 0125 の D9、ADR 0126 の D10 と同じ足し方。core の配置・矢印�
 | `test/spec.test.ts` の `IN_NO_SPEC_YET` | U1 で `calendar` を足し、U2 で消す | U1・U2 |
 | `lib/spec-parts/calendar.ts`(新)、`lib/spec-parts/r3.ts` | spec の部品(D12)。`routeStrip`・`geoMap` と同じ `r3`(時間の仲間)に足す | U2 |
 | `lib/spec-parts/selective/calendar.ts`(新)、`lib/spec-cli-parts.ts` | 部品だけを読む入口。キーは `'calendar'` | U2 |
-| `test/pptx-groups.test.ts` | `ALLOWED_DIFFERENT` に `calendar` を足す(D11) | U2 |
+| `test/pptx-groups.test.ts` | `ALLOWED_DIFFERENT` に `calendar` を足す(D11)。U2 で見送り(末尾の「実装で変えたこと(U2)」) | U2 |
 | `lib/schema-files.ts` | 日付の欄の `pattern`(編集の補助)を足す(#676 が `routeStrip` の時刻を `EDITOR_ONLY` に足したのと同じ) | U2 |
 | `schema/*.schema.json` | `pnpm schema` で作り直す。U1 は規則の id が `schema/config.schema.json` の `accept` に入るため、U2 は spec の部品のため | U1・U2 |
 | `README.md`、`skills/svg-diagram/SKILL.md`、`skills/svg-diagram/references/` | 使い方と、`gantt`・`table`・`timeline` との使い分け(D13) | U1・U2 |
@@ -353,7 +353,7 @@ ADR 0125 の D9、ADR 0126 の D10 と同じ足し方。core の配置・矢印�
   番号と名前は別の文字になる。どちらでも害は無く、テストでは確かめない)。
 - `data-part` は休みの日から始まる帯で、わざと PowerPoint の図形を変える。`test/pptx-groups.test.ts` は spec の部品の例ごとに
   「`data-part` があっても無くても図形が同じ」ことを求めるので、`calendar` をその例外の一覧(`ALLOWED_DIFFERENT`。今は `combo` だけ)に
-  足す(U2)。
+  足す(U2)。U2 で見送った(部品の表の例では図形が変わらない。末尾の「実装で変えたこと(U2)」)。
 - マスの枠は 1 本ずつの `line`(15 行 × 7 列で、縦横あわせて最大およそ 250 本)。PowerPoint の図形の数は増えるが、上限は設けない。
   外の枠を 1 つの四角にする案は、D9 の 2 の箱の検査の対象を増やすので採らない。
 - 暗い図は、ほかの帯と同じく、`tokens.ts` の色を最後に置き換える。
@@ -585,7 +585,7 @@ U2 の実装(PR #690)で、上の決定から変えたこと・確かめたこ�
 
 | 所 | 変えたこと | 理由 |
 |---|---|---|
-| D8・D12(空白だけの名前) | spec では、空白だけの名前は部品の `check` でなく、spec の 1 行の文字の検査(`must not be empty`)が先に断る。場所(`parts[0].events[2].label`)は同じ | spec の文字の欄は、どれも空白だけを断る共通の検査を持つ(`lib/schema-files.ts` の `ONE_LINE` と同じ考え)。DSL では `calendarIssues` の文のまま |
+| D8・D12(空白だけの名前と日付) | spec では、空白だけの名前と日付は部品の `check` でなく、spec の 1 行の文字の検査(`must not be empty`)が先に断る。場所(`parts[0].events[2].label`)は同じ | spec の文字の欄は、どれも空白だけを断る共通の検査を持つ(`lib/schema-files.ts` の `ONE_LINE` と同じ考え)。DSL では `calendarIssues` の文のまま |
 | D12(エディタの補助) | 日付の欄(`from`・`to`、予定の `on`、帯と休みの `from`・`to`・`on`)に `pattern` と `patternErrorMessage` を足す。実在しない日付(`2031-04-31`)は形が合うので通し、部品の `check` が断る | `routeStrip` の時刻(`EDITOR_ONLY`)と同じ |
 | D10・D11(`test/pptx-groups.test.ts`) | `ALLOWED_DIFFERENT` に `calendar` を足さない | このテストは部品の表の例(`example`)だけを比べる。`calendar` の例には休みの日から始まる帯が無く、`data-part` があっても無くても図形が同じなので、足すとテストを弱めるだけになる(足さずに通ることを確かめた)。`data-part` で図形が変わる形は `test/calendar.test.ts` の PowerPoint のテストが見る。例を変えて休みの日から始まる帯を入れるときに足す |
 | U2(デッキの例) | `examples/calendar-deck.json` は `pptx-deck` で画像を使わずに描け、小さい文字の警告が出ないことを確かめた。`slides` の 24px の知らせは、道のり図のデッキの例と同じく出る(1.25 倍) | `slides` の 24px は `slides` だけの目安で、`MIN_TEXT_PT` の警告ではない |
