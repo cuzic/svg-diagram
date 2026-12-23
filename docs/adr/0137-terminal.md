@@ -70,16 +70,25 @@ terminal({
   下線と、図のテーマの強調の色(`accent`)で描く(D4)。`hint` は読み上げ(`describe`)、PPTX の代替の文、コピーの後の知らせ(D6)
   に入る(図には描かない)。名前は `fill` にしない(`diagram({fill})`・`fit: 'fill'`・tone の `fill` と紛れる)。
   文字列の記法(`<<Taro Yamada>>` など)は使わない。DSL は ADR 0003(`lib/rich.ts`)と同じく型のある部品で書く。JSON の
-  `{"slot": …}` は spec に新しく足す形(D9)。
+  `{"slot": …}` は spec に新しく足す形(D9)。`slot()` が返すのも JSON と同じ `{slot, hint}` の形。帯も断片も、コマンド・出力・
+  プロンプト・置き換え所の文字を `TEXT_KEYS`(`lib/term-rules.ts`。`text`・`label`・`body`・`items`・`rows` など)の名前の
+  キーに入れない(入れると表記ゆれ・仮の文字の検査に読まれる。D8)。
 - `n: true` は、上から順に ①②③… の番号(`n` のある `cmd` の行だけ数える)。`n: 3` で数を決めて書ける(途中から始める手順)。
   `true` と数を混ぜてよく、数を書いた行から続きを数える。番号は上から増えるだけ: 前の番号以下の数は誤り
   (`lines[5].n: 2 は前の ③ 以下: 番号は上から増やす`)。1〜20。
 - `prompt`: `shell` の既定のプロンプト(`PS>`・`$`・`>`)を、図全体(`terminal({prompt})`)か行ごとに替える。20 字まで。
   例: `PS C:\work>`、`(.venv) $`。空の文字列はプロンプト無し。
-- 使えない文字: `cmd`・`out`・`prompt`・`slot` の文字に、制御文字(C0・C1。改行 `\n` `\r` とタブも含む)、双方向の制御文字
-  (U+202A〜202E、U+2066〜2069、U+200E・200F)、幅の無い文字(U+200B〜200D、U+2060、U+FEFF)があれば誤り
+- 使えない文字: `cmd`・`out`・`prompt`・`slot` の文字に、`[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]`(制御文字。改行 `\n` `\r` とタブ、
+  双方向の制御文字、幅の無い文字、U+FEFF、タグの文字を含む)か、U+0020 以外の空白(`\p{Zs}`。ノーブレークスペースなど。
+  見た目は空白でも、シェルは区切りとして読まない)があれば誤り
   (`lines[3].cmd: 見えない文字(U+202E)がある: 消す(描いた文字とコピーした文字が違ってしまう)`)。タブは空白に直さず
   誤りにする(幅が決まらない)。描いた文字とコピーされる文字を必ず同じにするため。
+- 曲がった引用符(“ ” ‘ ’)は `cmd` で誤り(`“ は曲がった引用符: " に直す`)。PowerShell は引用符として読むが D3 の読み取りは
+  読まず、bash・cmd はふつうの文字として読むので、どちらにしても打ち間違いの元になる。
+- 絵文字: `cmd` と `prompt` では誤り(幅が 1 em で桁がずれ、打つ文字でもない)。`out` では、今の絵文字の描き方(`<tspan>` と
+  絵文字のフォント)で描き、帯は自分の断片に字の無い検査(`missingGlyphs` と同じ判定)を当てる(配置の形が `text`・`lines` を
+  持たないので、今の検査は自動では見ない。D7)。
+- 上限: `cmd` は断片の合計で 300 字(DSL でも誤り。D9 と同じ)。
 - 幅: 図の幅は、帯の幅いっぱい(既定)か `width`。デッキでの幅の決まり方は D7。
 
 ### D2: 形
@@ -107,11 +116,16 @@ terminal({
 - コピーボタンの置き場所(D6)として、コマンドの桁の右端に、ボタン 1 つ分(24px)の空きをいつも取る(SVG・PPTX でも空く。
   ページだけで幅を変えると、絵とボタンの位置がずれるため)。
 - 文字: 等幅(`font: 'mono'`)。大きさは `body`(14px)。行の高さは今の係数(`LINE_HEIGHT_EM`)。
+- 番号の板と OK の印の丸は、行の高さ(19.6px)から位置が決まり 4px の格子に乗らないので、`class="terminal"` を付け、
+  `lint-svg` の `coordinate-grid` の数から外す(`route-strip`・`geo-map` と同じ扱い。`lint-svg.ts` の除外の一覧に足す)。
 - 合字(リガチャ)を使わない: 等幅のスタックの先頭の JetBrains Mono は `--`・`->`・`>=`・`!=`・`&&` などを 1 つの形にする。
-  打つ文字と違う形になるので、ターミナルの文字は合字を切る。SVG は `<text>` に `font-variant-ligatures="none"` と
-  `font-feature-settings="'liga' 0, 'calt' 0"`(スライドの SVG の許可リストで通る形で。通らなければ許可リストに足す)。
-  輪郭にするとき(`lib/svg-outline.ts` → `lib/font-metrics.ts` の HarfBuzz の shape)と測るときは、等幅の run に
-  `-liga,-calt` の feature を渡す(測る側と描く側で同じにする)。
+  打つ文字と違う形になるので、**等幅の文字はすべて**(ターミナルに限らず、`bodyMono`・表の `mono` も)合字を切る。
+  - SVG: 今の `<style>` の `.mono` の規則(`lib/emit-svg-core.ts`。HTML の重ねの `lib/html-document.ts` も)に
+    `font-variant-ligatures: none` を足す。`font-variant-ligatures` は SVG の属性としては効かない(CSS の性質)ので、属性にはしない。
+    `font-variant` の属性は輪郭化が再現できない扱い(`lib/svg-outline.ts` の `NOT_REPRODUCED`)でスライドが通らなくなるので使わない。
+    スライドの SVG の許可リストは変えない(輪郭にしたスライドには `<text>` が残らない)。
+  - 輪郭にするとき(`lib/svg-outline.ts` の `shapeIn`)と測るとき(`lib/font-metrics.ts` の `advance`)は、family が `mono` の run に
+    `-liga,-calt,-dlig` を渡す。等幅のフォントでは幅は変わらない(合字も 1 字分ずつの幅を持つ)。
 - 図の題(`diagram({title})`)とは別に、枠の題がある。枠の題は本文の文字(sans)。
 
 ### D3: 長いコマンドの折り返し
@@ -131,13 +145,21 @@ terminal({
 - 引用符の中の別の引用符はふつうの文字(`"it's done"` の `'` は引用符を開かない)。
 - 閉じていない引用符は誤り: `lines[3].cmd: 引用符 " が閉じていない(12 字目): 閉じるか、引用符をエスケープする`。
   `cmd` の `don't` は、`'` がふつうの文字なので誤りにならない。
-- 折った行の終わりに、シェルの続きの記号を付ける。記号は薄い色(`muted`)。記号の前に空白を 1 つ置く。続きの行は、コマンドの桁
-  の始まりから字下げ 2 字(位置で決める。PPTX も D5 のとおり位置で決まる)。記号と空白の幅を先に取ってから折る
-  (`wrapStyledAtoms` を `breakLong: false` と `hang` で呼ぶ)。
+- 折った行の終わりに、シェルの続きの記号を付ける。記号は薄い色(`muted`)。記号の前に空白を 1 つ置き、**記号の後には何も置かない**
+  (PowerShell の `` ` `` も bash の `\` も、行の最後の字でないと続きにならない)。続きの行は、コマンドの桁の始まりから字下げ 2 字
+  (位置で決める。PPTX も D5 のとおり位置で決まる)。
+- 行の幅: 図の中のコマンドの桁の幅を W、「空白 + 記号」の幅を s、字下げ 2 字の幅を i とする。1 行目は W − s、2 行目からは
+  W − i − s まで詰める(最後の行も記号の分を空けたまま。計算が 1 通りで済み、損は 2 字分)。
+- 折り方: `lib/terminal-wrap.ts` が、引用符の読み取りで決まった塊(語・引用符の中・置き換え所)を、上の幅まで前から詰める
+  (自前の 15 行ほどのループ)。`wrapStyledAtoms` は使わない(行ごとに幅を変えられず、禁則・語のつなぎ・最後の行の直しが入り、
+  引用符の読み取りで決めた折れ目を動かすため)。
+- 引用符の読み取りが扱わない書き方(既知の限り): 引用符の外の語の頭の `#` から後は注釈として読む(`acme run  # don't` は閉じて
+  いない引用符にしない)。bash の `$'…'`、`$(…)` の中の入れ子の引用符、PowerShell の `--%` の後は、その所から後ろでは折らない
+  (入りきらなければ 1 つの塊が入らない誤り)。
 - cmd は、続きの行の最初の 1 字をそのまま読む(`^` の後の改行の次の字は、エスケープされた字になる)。だから cmd では、続きの行が
   `"` で始まる所では折らない(その前の空白を探す)。続きの行の頭の空白は、PPTX からコピーしたときも残るように、行の文字に
-  空白 1 つを入れる(cmd だけ)。
-- 1 つの塊が、続きの記号を足した 1 行の幅より長いときは、レイアウトの誤り:
+  空白 1 つを入れる(cmd だけ)。その分、cmd の続きの行は位置の字下げを 1 字にする(見た目は 3 シェルとも 2 字)。
+- 1 つの塊が、続きの行の幅(W − i − s。2 つ目からの塊はどれもそこに来うる)より長いときは、レイアウトの誤り:
   `lines[3].cmd: 「--config-file=…」(52 字)が 1 行に入らない: width を広げるか、コマンドを短くする`。
   デッキの `fit: 'fill'` で幅を試すとき(ADR 0060)は、この誤りは「その幅では入らない」とだけ扱い、その幅の候補を捨てる
   (デッキの誤りにしない)。どの幅でも入らないときだけ誤りにする。
@@ -168,7 +190,8 @@ PPTX の組み方:
 - 枠・題の帯・溝の番号の板・OK の印・注の列の線は図形。
 - プロンプトは、行ごとに別の文字の箱(プロンプトの桁の x)。**コマンドの文字の箱にプロンプトを入れない**(PowerPoint で選んで
   コピーしたとき `PS>` が入らないように)。
-- 1 つの `cmd` は 1 つの文字の箱(コマンドの桁の x)で、折った行ごとに 1 段落。続きの行の字下げ 2 字は、段落の `marL`(測った
+- 1 つの `cmd` は 1 つの文字の箱(コマンドの桁の x)で、折った行ごとに 1 段落。続きの記号は段落の最後の字で、後ろに空白を
+  付けない(ターミナルの adapter は、左寄せの行の後ろに空白を足す `breakSpaces`(`lib/pptx/text.ts`)を使わない)。続きの行の字下げ 2 字は、段落の `marL`(測った
   2 字分の幅)で付ける。箱の `bodyPr` は `wrap="none"`(PowerPoint に折らせない)。`out` と `comment` も同じ。
 - 置き換え所は、下線(`u="sng"`)と色の run。`lib/pptx/text.ts` の `runXml` に `underline` を足す。
 - 等幅の face: ターミナルは、設定の `font` があっても `DEFAULT_MONO_FONT`(BIZ UDGothic)を使う(決めること 11)。今の
@@ -210,15 +233,24 @@ PPTX の組み方:
   (`<button type="button" aria-label="コマンド ③ をコピー">`。番号が無ければ「コマンドをコピー」)を置く。
 - 層は `createElement`・`textContent`・`setAttribute` だけで作る(`innerHTML` を使わない)。位置は `el.style` で付ける
   (CSSOM は `style-src 'self'` で許される)。コマンドの文字はボタンに入れず、押したときに配列から読む。
-- 押すと `navigator.clipboard.writeText(text)`。できたら知らせを出す。知らせは live 領域で読み上げる(発表者ページは今の `#live`、
-  閲覧ページには `#live` を足す)。
+- 押すと `navigator.clipboard.writeText(text)`。できたら知らせを出す。知らせは、コピー用の別の live 領域(`#copylive`、
+  `aria-live="polite"`)で読み上げる。今の `#live`(閲覧・発表者のどちらのページにもある)は、状態のメッセージのたびに書き換わる
+  ので使わない。
+- ボタンの大きさ: 空き(D2)は置き場所の目印で、ボタンの大きさは空きに合わせない。ボタンはいつも 24 × 24 CSS px 以上、
+  `@media (pointer: coarse)`(タッチ)では 44 × 44 CSS px 以上で、空きの中心に置く(枠にかかってよい)。スマートフォンでは
+  スライドが 0.3 倍ほどで描かれ、空きは 11px ほどになるため。ズームでは位置だけを動かし、ボタンの大きさは変えない。
+- ボタンの名前は短く(「コマンド ③ をコピー」)、`aria-describedby` で、見えない要素(`textContent` がコマンド)を指す。
+  ふだんの薄い表示でも、ボタンの輪郭は背景と 3:1 以上の差を保つ(WCAG 1.4.11)。
+- `loadStatic` は、`text` が D1 の使えない文字を含むものも捨てる(古い・手で直した `slides.json` への備え)。
 - `navigator.clipboard` が無い(安全でない `http://`。例: 別の PC から `http://<LAN の IP>` で開いた)か失敗したら、コマンドを
   選んだ状態の `<textarea readonly>` をボタンの横に出し、`document.execCommand('copy')` を試す。それも駄目なら、そのまま
   Ctrl+C で写せる。Esc か外のクリックで閉じる。
 - ボタンはふだん薄く、マウスが図の上にあるとき・焦点があるときにはっきり出す。タッチの端末では常にはっきり出す(決めること 5)。
 - 操作の取り合い(動画と同じ守り): ボタンの上で始まったタッチはスワイプにもダブルタップにも数えない。ボタンの上のダブルクリック
-  はズームしない。ズーム中もボタンの上の `mousedown` はパンにしない。ボタンに焦点があるときの Enter・Space はコピー(めくらない)。
-  ほかのキーは今のまま。
+  はズームしない。ズーム中もボタンの上の `mousedown` はパンにしない。コピーのボタン(`.closest('.copy')`)に焦点があるときの Enter・Space はコピー
+  (めくらない)。ほかのボタンとキーは今のまま。代わりの `<textarea>` には、自分で Esc の listener を付ける(今のキーの処理は
+  `TEXTAREA` を飛ばすため)。
+- 1 枚のスライドのコピーの数が 30 を超えたら、`renderDeck` が警告する(`loadStatic` は 30 で切るので、黙って消えないように)。
 - 層は、スライドの URL と `copies` が変わったときだけ作り直す。次のスライド・一覧・印刷ページには出さない。
 - 文字を選べる透明な文字を重ねる案は採らない(決めること 4)。
 - CSP は変えない(クリップボードの書き込みは CSP の対象外。Chromium の Permissions-Policy の `clipboard-write` は既定で同じ
@@ -252,10 +284,12 @@ PPTX の組み方:
 
 - 文字の大きさの検査(ADR 0085・ADR 0056 D2 の 9pt)は今のまま当たる。
 - デッキでの幅: ターミナルの望む幅は「いちばん長い行(折らずに)+ 溝・プロンプト・注の列・ボタンの空き」で、帯の幅
-  (既定 940)を上限にする。だから短いコマンドだけの図は細くなり、スライドで広げられる(既定の上限 `MAX_FIGURE_SCALE` 1.25、
-  `fit: 'fill'` で 1.5)。
+  (既定 940)を上限にする。だから短いコマンドだけの図は細くなり、スライドで広げられる(デッキの既定は `fit: 'fill'` で上限
+  1.5 倍。`fit: 'width'` のときだけ 1.25 倍)。
+- `fit: 'fill'` の幅の試し(ADR 0060)では、いちばん広い幅で折れないコマンドが折れる幅は選ばない(`terminal-wrapped` を、
+  幅の候補を比べる知らせの一覧に入れる)。文字を大きくする代わりにコマンドを折ることはしない。
 - 目安(skill の説明に書く): 幅 940 で 14px の等幅(Liberation Mono で 1 字 8.4px)なら、1 行に入るのは注の列が無いときおよそ
-  95 字、注の列があるときおよそ 65 字。スライドいっぱい(1168px)に 1.25 倍で広げると 17.5px になる。
+  95 字、注の列があるときおよそ 65 字。スライドで 1.25〜1.5 倍に広がると、17.5〜21px になる。
 
 ### D8: ほかの検査とのかかわり
 
@@ -266,17 +300,20 @@ PPTX の組み方:
 - **`deck-term-variant`・`text-two-sentences`(デッキ。`lib/deck-rules.ts` の `specTexts`)**: `specTexts` は `NOT_TEXT` 以外の
   全部のキーを読む。`shell: "powershell"` を読むと、別のスライドの「PowerShell」と `deck-term-variant` になる(レビューで確かめた)。
   `deck-rules.ts` に、部品の種類ごとの「読まないキー」の表を、`ITEM_LISTS`・`CHARTS` と同じく文字列の鍵の表で置く:
-  `const PART_NOT_TEXT = {terminal: new Set(['cmd', 'out', 'prompt', 'shell'])}`。`walk` は、その種類の部品のそのキーを
-  飛ばす。部品の定義(`PartDef`)は見ない(`deck-rules.ts` から部品の登録を読むと、部品だけの入口の束が大きくなるため)。
+  `const PART_NOT_TEXT = {terminal: new Set(['cmd', 'out', 'prompt', 'shell'])}`。`walk` は、その種類の部品の**中のどの深さでも**
+  そのキーを飛ばす(`parts[0].lines[3].cmd` も。集合を再帰の引数で下へ渡す)。`cmd` の中の `slot` と `hint` も、`cmd` ごと
+  飛ぶので読まない(`hint` は受講者が入れる値の説明で、デッキの言葉ではない)。`comment`・`note`・`title` は読む。部品の定義(`PartDef`)は見ない(`deck-rules.ts` から部品の登録を読むと、部品だけの入口の束が大きくなるため)。
 - **`text-placeholder`(ADR 0095 D24。実装済み)**: `cmd` を読まないので、置き換え所の見本(`Taro Yamada`)は仮の文字として
   言われない。`note`・`title`・`comment` は読むので、注釈に書いた `○○` は言われる(正しい振る舞い)。
 - **`deck-same-form`(ADR 0095 D2)**: 表で書いた手順のスライドが続いて出ていたもの(依頼の 3 つ目)は、手順を `terminal` に
   替えれば表の形の数が減る。ただし、手順のスライドが全部 `terminal` になれば、今度は `terminal` が 6 割を超えうる。
   そこで「ターミナルのスライド」を、見せ方を数える本文のスライドから外す(分子からも分母からも。決めること 6)。
-  ターミナルのスライド = 図を置いた所(`figure`・列・セル)の図が、どれも部品 `terminal` 1 つだけのスライド。
-  `terminal | terminal` の 2 列はターミナルのスライド。`terminal` と表の 2 列は、今のとおり数える。
-  分母から外すことで、今は出ない所で出ることがある(表 5 枚 + ターミナル 5 枚は今 50% で出ないが、外すと表 5 枚の 100%)。
-  表 5 枚が同じ見せ方なのは事実なので、これは正しい知らせとする。`SAME_FORM_MIN`(6 枚)も外した後の枚数で見る。
+  ターミナルのスライド = 置き場所(`figure`・列・セル)のどれもが、部品 `terminal` 1 つだけの図であるスライド。
+  `terminal | terminal` の 2 列はターミナルのスライド。`terminal` と表の 2 列、`terminal` と文だけの列(見せ方 `text`)は、
+  今のとおり数える。
+  `SAME_FORM_MIN`(6 枚)と 6 割は、外した後の枚数で見る。外すことで、今は出ない所で出ることがある(表 6 枚 + ターミナル 5 枚は
+  今 6/11 = 55% で出ないが、外すと 6/6 で出る)。表 6 枚が同じ見せ方なのは事実なので、これは正しい知らせとする。
+  表 5 枚 + ターミナル 5 枚は、外すと 5 枚で `SAME_FORM_MIN` に届かず、出ない(今も出ない)。
 - **`gray-tone-collision`**: 置き換え所は下線があるので当たらない。OK の印は形(チェック)で分かる。
 
 ### D9: JSON の spec(deck.json・MCP)
@@ -303,22 +340,24 @@ PPTX の組み方:
 | 所 | 中身 | 段 |
 |---|---|---|
 | `lib/bands/terminal.ts`(新)、`lib/dsl/terminal.ts`(新)、`lib/dsl.ts` の export、`lib/types/index.ts`(帯の型の和)、`lib/full-definitions.ts` | 帯の定義(配置・SVG・`describe`・`copyTargets`・規則)、`terminal()`・`slot()` | U1 |
-| `lib/terminal-wrap.ts`(新、純粋) | D3 の引用符の読み取りと折り返し。`wrapStyledAtoms` を `breakLong: false`・`hang` で使う | U1 |
+| `lib/terminal-wrap.ts`(新、純粋) | D3 の引用符の読み取りと、自前の折り返しのループ | U1 |
 | `lib/band-def.ts` | `copyTargets?` の hook | U1 |
-| `lib/font-metrics.ts`・`lib/svg-outline.ts` | 等幅の run の shape に `-liga,-calt`(D2) | U1 |
-| `lib/pptx/bands.ts` の表と adapter(新)、`lib/pptx/text.ts`(`runXml` の `underline`) | D5 の PPTX | U1 |
+| `lib/font-metrics.ts`・`lib/svg-outline.ts`・`lib/emit-svg-core.ts`・`lib/html-document.ts` | 等幅の合字を切る(D2) | U1 |
+| `lint-svg.ts` | `coordinate-grid` の除外に `terminal` の class(D2) | U1 |
+| テストのファイル名 | `test/terminal-band*.test.ts`・`test/terminal-wrap.test.ts`(今の `lib/terminal.ts`・`test/terminal.test.ts` は `show` の端末の問い合わせで別物。上書きしない) | U1 |
+| `lib/pptx/bands.ts` の表と adapter(新)、`lib/pptx/text.ts`(`runXml` の `underline`)、`lib/pptx/slide-core.ts`(`DEFAULT_MONO_FONT` を export) | D5 の PPTX | U1 |
 | `lib/rule-ids.ts`・`lib/rules.ts`(規則の説明と範囲)・`lib/term-rules.ts`(`TEXT_KEYS` の `comment`) | D7・D8 | U1 |
 | `test/fixtures/rule-locations.ts`・`dsl-exports.json`・`public-exports.json` | 新しい規則と export | U1 |
 | `lib/spec-parts/terminal.ts`(新)、`lib/spec-parts/rN.ts`(登録)、`lib/spec-parts/selective/terminal.ts`(新)、`lib/spec-cli-parts.ts`、`lib/schema-files.ts`、`package.json`(部品だけの入口の export)、`scripts/check-package-bundles.ts`、`docs/tree-shaking-checklist.md` | D9 | U2 |
 | `lib/deck-rules.ts`(`PART_NOT_TEXT`、`deck-same-form` の扱い) | D8 | U2 |
-| `lib/present/render-deck.ts`・`lib/present/ui.ts`(層・`loadStatic`・`#live`)・`serve-diagram.ts`・`site-diagram.ts`・`lib/site.ts`・`lib/present/publish.ts`(運ばない知らせ) | D6 | U3 |
+| `lib/present/render-deck.ts`・`lib/present/ui.ts`(層・`loadStatic`・`#copylive`)・`serve-diagram.ts`・`site-diagram.ts`・`lib/site.ts`・`lib/present/publish.ts`(運ばない知らせ) | D6 | U3 |
 | `README.md`・`skills/svg-diagram/references/`・`examples/terminal.ts`・`examples/terminal-deck.json` | 使い方と例(例は架空の `acme`) | U1〜U3 |
 
 ## 段階(各段で出荷できる)
 
 - **U1**: DSL の `terminal()`・`slot()`、配置、SVG、PPTX、D7 の規則、図の側の `term-variant` の除外、合字の切り。例
-  `examples/terminal.ts`(SVG と PPTX の golden を足す。既存の golden は変わらない。合字の切りは等幅の run だけに効き、今の等幅の
-  文字(`bodyMono`・表の `mono`)のうち合字になる並びを持つ図があれば、その図の golden は変わる: 実装の PR で調べて書く)。
+  `examples/terminal.ts`(SVG と PPTX の golden を足す)。合字の切りで、等幅の文字を使う既存の図の golden は `<style>` の
+  文字が変わる(絵は Docker の Liberation Mono では変わらない)。どの図が変わるかは実装の PR に一覧で書く。
 - **U2**: spec の部品、スキーマ、部品だけの入口、`specTexts` の除外、`deck-same-form` の扱い、デッキの例。U1 が要る。
 - **U3**: HTML のコピーの層(D6)。U2 が要る(デッキで描けないと試せない)。
 
@@ -328,24 +367,33 @@ PPTX の組み方:
   引用符が `slot` をまたぐ(D1 の例)・`"it's"`・bash の `\"`・PowerShell の `` `" `` と `""` と `''`・cmd の `don't`(誤りに
   ならない)と `""`・閉じていない引用符が誤り・続きの記号の幅を取る(付けてちょうど入る / 1 字はみ出す の境目)・1 塊が長すぎる
   と誤り・cmd で `"` の前では折らない・`out` は空白が無くても折れる・シェルごとの記号。
-- 使えない文字: 改行・C0・C1・双方向の制御文字・幅の無い文字が、それぞれ場所つきの誤りになる。
+- 使えない文字: 改行・タブ・C0・C1・双方向の制御文字・幅の無い文字・タグの文字・ノーブレークスペースが、それぞれ場所つきの
+  誤りになる。曲がった引用符が `cmd` で誤り。絵文字が `cmd`・`prompt` で誤り、`out` では字の無い検査に当たる。DSL でも 300 字を
+  超える `cmd` が誤り。
+- 表記ゆれ: `slot('AcmeCloud')` と `note` の `acmecloud` がある図で、`term-variant` が出ない。
+- 折り返しの幅: 1 行目 W − s、2 行目から W − i − s の境目(ちょうど入る / 1 字はみ出す)。記号の後ろに何も無い。`#` の後の
+  `'` が誤りにならない。`$(`・`$'`・`--%` の後で折れない。
 - 番号: `n: true` だけを数え、`n: 3` から続く。減る番号は誤り。
 - 配置: 溝と注の列は、要るときだけできる。注は行の 1 行目にそろい、2 行の注で行が高くなる。コマンドはプロンプトの長さが違っても
   同じ x から始まる。ボタンの空きがある。
-- SVG: 置き換え所の下線が `<path>`、OK の印が 1 本の path、色が `ALLOWED_COLORS` の中、合字を切る属性がある、`lint-svg --strict`
-  を通る(置き換え所 3 つの 4 行の図で `coordinate-grid` も)。
+- SVG: 置き換え所の下線が `<path>`、OK の印が 1 本の path、色が `ALLOWED_COLORS` の中、`.mono` の規則に
+  `font-variant-ligatures: none` がある、`lint-svg --strict` を通る(置き換え所 3 つの 4 行の図と、番号 10 行 + OK 6 行の図で
+  `coordinate-grid` も)。
 - 輪郭: 合字を持つ等幅のフォントで `--` が 2 つのグリフになる(テスト用に置けるフォントが無ければ、shape に渡す feature の
   一覧を確かめる)。
-- PPTX: どの段落もプロンプトで始まらない、行が段落で `wrap="none"`、続きの行の `marL`、置き換え所の run が `u="sng"`、等幅の
+- PPTX: どの段落もプロンプトで始まらない、折ったコマンドの最後でない段落はどれも続きの記号で終わる(後ろに空白が無い)、行が段落で `wrap="none"`、続きの行の `marL`、置き換え所の run が `u="sng"`、等幅の
   face が設定の `font` にかかわらず `DEFAULT_MONO_FONT`。`pnpm validate:pptx`。
 - 規則: D7 の各規則の当たる・当たらない。空白の無い長い `out` で `text-mid-word-break`・`text-narrow-wrap`・文字の量の上限が
   出ない。`term-variant` が `cmd` の綴り(`AcmeCloud` と `acmecloud`)を数えない。`comment` の綴りは数える。
 - デッキ: `specTexts` が `cmd`・`out`・`prompt`・`shell` を返さない。`shell: "powershell"` と別のスライドの「PowerShell」で
-  `deck-term-variant` が出ない。ターミナルのスライドが 6 枚あっても `deck-same-form` が出ない。表 5 枚 + ターミナル 5 枚で出る。
+  `deck-term-variant` が出ない。`specTexts` が `parts[0].lines[1].cmd`・`…lines[2].out`・`…lines[3].prompt`・`…cmd[1].slot` を
+  返さず、`…lines[0].comment`・`…lines[1].note` を返す。ターミナルのスライドが 6 枚あっても `deck-same-form` が出ない。
+  表 6 枚 + ターミナル 5 枚で出る。表 5 枚 + ターミナル 5 枚で出ない。ターミナルと文だけの列のスライドは数える。
 - コピー: `renderDeck` の `copies` の割合が、スライド全体・列・`fill` のスライドで、ボタンの空きの矩形と一致する。`pageSlides`・
   `slidesJson`・`loadStatic` が `copies` を運ぶ(`loadStatic` は型の外れたものを捨てる)。ページのスクリプトの振る舞い(層の作り
   直しの条件、`innerHTML` を使わない、Enter・Space がめくらない、ボタンの上のタッチ・ダブルクリック・`mousedown` の扱い、
-  `navigator.clipboard` が無いときの `<textarea>` と `execCommand`、置き換え所の知らせ)を文字列で確かめる。
+  `navigator.clipboard` が無いときの `<textarea>` と `execCommand` と Esc、置き換え所の知らせ、ボタンの最小の大きさ
+  (24px と `pointer: coarse` の 44px)、`aria-describedby`、`#copylive`)を文字列で確かめる。1 枚に 31 個のコピーで警告。
   手で: 手元の `serve`(localhost)と、置いた `site`(https)で、コピーして PowerShell に貼れること。
 - 変異: 引用符の判定を外すと、引用符の中で折れるテストが落ちる。`PART_NOT_TEXT` から `shell` を外すと `deck-term-variant` の
   テストが落ちる。PPTX でプロンプトをコマンドの箱に入れると、プロンプトのテストが落ちる。
@@ -384,10 +432,11 @@ PPTX の組み方:
 6. **`deck-same-form`(同じ見せ方のスライドが 6 割を超えると出る知らせ)で、ターミナルのスライドを数えるか。**
    推奨: 数えない(分子からも分母からも外す)。手順のスライドを同じ形で並べるのは、次の手順を同じ所に探せるようにするためで、
    この規則が防ぎたい「別の話が同じに見える」とは違う。数えると、手順の多いデッキで毎回 accept の理由を書くことになる。
-   外すと、ターミナル以外のスライドだけで割合を見るので、表ばかりのデッキでは今より出やすくなる(それは正しい知らせ)。
+   外すと、ターミナル以外のスライドだけで割合を見る。例えば表 6 枚 + ターミナル 5 枚のデッキは、今は出ないが、外すと
+   「表 6 枚が同じ見せ方」と出る(それは正しい知らせ)。ターミナル以外が 6 枚に届かなければ出ない。
 7. **1 つの枠に入れてよい行数の目安。**
-   推奨: 折った後で 14 行を超えたら警告(`terminal-too-many-lines`)。スライドで 17px ほどの文字にすると、見出しとリードの下に
-   入るのが 14 行ほど。止めはしない(文書の図ならもっと長くてもよい)。
+   推奨: 折った後で 14 行を超えたら警告(`terminal-too-many-lines`)。スライドでは文字が 17.5〜21px に広がり、見出しとリードの
+   下に、21px でも 14 行ほどは入る。止めはしない(文書の図ならもっと長くてもよい)。
 8. **表記ゆれの検査(`term-variant`・`deck-term-variant`・用語集の `term-avoid`)から、コマンド・出力・プロンプト・シェルの名前の文字を外すか。**
    推奨: 外す。コマンドの綴り(`acmecloud`)・パッケージの ID・ドメインは、製品名(`AcmeCloud`)と違っていて正しい。`shell` の
    値 `powershell` を読むと、スライドの「PowerShell」と揺れと言われてしまう。注釈(`comment`)・右の注(`note`)・枠の題は地の文
@@ -443,3 +492,25 @@ PPTX の組み方:
 | m7 分母 | D8 に、分子と分母の両方から外すこと、ターミナルのスライドの定義を足した |
 | m8 注の高さとボタンの置き場所 | D2 に、行の高さの決め方と、ボタンの空きを足した |
 | n1〜n7 | 例をそろえた、Menlo と 1809 の注、`fill` を `slot` に改名、cmd の続きの行、番号は増えるだけ、`execCommand` の代わり、`breakLong: false` と JSON の新しい形の注 |
+
+## レビューで直したこと(2 巡目)
+
+`0137-opus-review-round2.md`(Blocker 0・Major 5・Minor 9・nit 7)。
+
+| 指摘 | 直したこと |
+|---|---|
+| M1 `hang` は字下げではない・行ごとの幅 | D3 に行ごとの幅(1 行目 W − s、2 行目から W − i − s)と、自前の折り返しのループを書いた。`wrapStyledAtoms` は使わない |
+| M2 `PART_NOT_TEXT` は `lines[j]` の下に届かない | 部品の中のどの深さでも飛ばす形にし、`hint` を読まないことと、テストの場所を足した |
+| M3 合字の属性はブラウザで効かない | `.mono` の CSS の規則に足す形にし、等幅の文字すべてに広げた。許可リストの文を消した |
+| M4 `deck-same-form` の例が食い違う | 例を表 6 枚 + ターミナル 5 枚にし、5 + 5 が出ないテストも足した。決めること 6 を直した |
+| M5 ボタンがスマートフォンで小さい | ボタンの最小の大きさ(24px、タッチ 44px)を D6 に足した |
+| m1 `slot()` の形 | `{slot, hint}` の形と、`TEXT_KEYS` の名前を使わないことを D1 に書いた |
+| m2 絵文字と字の無い検査 | D1 に絵文字の扱いを足した |
+| m3 番号の板と OK の丸の `coordinate-grid` | `class="terminal"` で除外する(D2・D10) |
+| m4 使えない文字の不足 | `\p{Cc}\p{Cf}\p{Zl}\p{Zp}` と U+0020 以外の空白、曲がった引用符、`loadStatic` の同じ検査 |
+| m5 続きの記号の後ろの空白 | 記号の後に何も置かない、`breakSpaces` を使わない(D3・D5)、PPTX のテスト |
+| m6 既定の `fit` | 既定 1.5 倍に直し、`fill` の幅の試しで折れる幅を選ばないことを足した |
+| m7 `#live` はもうある | コピー用の `#copylive` を別に置く |
+| m8 文だけの列 | ターミナルと文だけの列のスライドは数える(D8)、テストを足した |
+| m9 上限が道ごとに違う | DSL でも 300 字の誤り、1 枚 30 個を超えたら警告 |
+| n1〜n7 | テストのファイル名、`#` と `$(` などの限り、cmd の字下げ、`DEFAULT_MONO_FONT` の export、キーの扱い、`aria-describedby` と 3:1。n6(PowerPoint の自動の引用符の置き換え)は skill の説明の 1 行として実装の PR で足す |
