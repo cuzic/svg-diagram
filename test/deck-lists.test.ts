@@ -2,6 +2,7 @@
 // heads and texts, the emphasis band, sub-items), what does not fit and where that is said, the checks that ask for less, and the same
 // blocks on the slide SVG, the .pptx and Claude's Slides.
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -44,6 +45,8 @@ test('the input: a column or cell holds one of figure, text and list; numbered g
   assert.deepEqual(cols({list: [{head: 'a', sub: [{head: 'b'}]}]}).map(m => m.split(':')[0]), ['slides[0].columns[0].list[0].sub[0]'], 'no list in a list');
   assert.deepEqual(cols({list: Array.from({length: 17}, () => 'a')}), ['slides[0].columns[0].list: has 17 items; the limit is 16']);
   assert.deepEqual(cols({list: []}), ['slides[0].columns[0].list: needs at least 1 item(s)']);
+  assert.deepEqual(cols({list: [{head: 'a', sub: ['子', '・']}]}), ['slides[0].columns[0].list[0].sub[1]: is only a bullet: write the row\'s text']);
+  assert.deepEqual(cols({list: ['・', '- ']}), ['slides[0].columns[0].list[0]: is only a bullet: write the row\'s text', 'slides[0].columns[0].list[1]: is only a bullet: write the row\'s text']);
   assert.deepEqual(cols({list: ['a\nb']}).map(m => m.split(':')[0]), ['slides[0].columns[0].list[0]'], 'no line breaks in a list');
   assert.deepEqual(at({slides: [{title: 't', areas: ['a'], cells: [{area: 'a', list: ['x'], text: 'y'}]}]}), ['slides[0].cells[0]: has both text and list: write one of them']);
   assert.match(at({slides: [{title: 't', areas: ['a', 'b'], cells: [{area: 'a', list: ['x']}]}]}).join(), /write one cell \{area, figure \| text \| list\} per area name/);
@@ -128,7 +131,10 @@ test('a list that does not fit: said at the item, in serve and in the PowerPoint
   const list = Array.from({length: 16}, (_, k) => ({head: `項目 ${k + 1}`, text: '説明の文'}));
   const l = planDeckLayout({title: 'T'}, undefined, width, [{list}, {text: 'x'}]);
   const c = l.columns[0];
-  assert.ok(c?.noRoom && c.noRoomItem !== undefined && c.noRoomItem > 0 && c.noRoomItem < 16);
+  assert.ok(c?.noRoom);
+  // every item is a 19px head and a 16px text (25 + 21px) with 10px between: the first whose bottom passes the room
+  const item = (h: number) => Array.from({length: 16}, (_, k) => k * 56 + 46).findIndex(b => b > h + 0.5);
+  assert.equal(c.noRoomItem, item(c.box.h));
   const p = planDeckSlide({title: 'T', columns: [{list}, {text: 'x'}]}, fontsOf(), width);
   assert.deepEqual(slideIssues(p, 2, false, ['list', 'text']).errors, [{path: `slides[2].columns[0].list[${c.noRoomItem}]`, message: 'the text does not fit the column: shorten the items or split the list into two slides'}]);
   const areaDeck: DeckSpec = {slides: [{title: 'T', areas: ['a'], cells: [{area: 'a', list}]}]};
@@ -148,7 +154,19 @@ test('a list that does not fit: said at the item, in serve and in the PowerPoint
     const got = loadDeck(path.join(dir, 'deck.json'));
     assert.ok(got.ok);
     const r = await renderDeck(got.loaded, {measure: 'font', fonts: JA_FONTS});
-    assert.match(r.errors.join(), /^slides\[0\]\.(cells\[0\]\.list\[\d+\]: the text does not fit the cell|rows: )/);
+    // a row left 'auto' (the one-cell form): the list, not the rows the author did not write, says which item does not fit
+    assert.match(r.errors.join(), /^slides\[0\]\.cells\[0\]\.list\[\d+\]: the text does not fit the cell: shorten the items/);
+    const cell = planDeckLayout({title: 'T', grid: {cols: [1], rows: ['auto']}}, undefined, width, [{list, cell: {col: 0, row: 0, cs: 1, rs: 1}}]);
+    assert.deepEqual([cell.gridError, cell.columns[0]?.noRoomItem], [undefined, item(cell.columns[0]?.box.h ?? 0)]);
+    // two 'auto' rows of lists: the last one gives up the height; a text cell taller than the list in its row keeps the rows error; more
+    // than a row can give up keeps it too
+    const at = (row: number, col = 0) => ({col, row, cs: 1, rs: 1});
+    const two = planDeckLayout({title: 'T', grid: {cols: [1, 1], rows: ['auto', 'auto']}}, undefined, width, [{list: list.slice(0, 6), cell: at(0)}, {list: list.slice(0, 8), cell: at(1)}]);
+    assert.deepEqual([two.gridError, two.columns.map(c => c.noRoom)], [undefined, [false, true]]);
+    const text = planDeckLayout({title: 'T', grid: {cols: [1, 1], rows: ['auto']}}, undefined, width, [{list: list.slice(0, 2), cell: at(0)}, {text: Array.from({length: 40}, (_, k) => `・行 ${k}`).join('\n'), cell: at(0, 1)}]);
+    assert.match(text.gridError ?? '', /^the text of the cells needs/);
+    const lots = planDeckLayout({title: 'T', grid: {cols: [1], rows: ['auto', 'auto']}}, undefined, width, [{list, cell: at(0)}, {list, cell: at(1)}]);
+    assert.match(lots.gridError ?? '', /^the text of the cells needs/);
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
 
@@ -225,4 +243,15 @@ test('the checks (D6): many items, long texts, emphasis, a wall of text; by what
   assert.deepEqual(find(col({text: items(L.wallLines).join('\n')})), []);
   assert.deepEqual(find(col({text: items(L.wallLines + 1).join('\n')})), ['deck-text-wall info slides[0].columns[0].text']);
   assert.deepEqual(find([{title: 't', areas: ['a'], cells: [{area: 'a', text: `・${n(L.wallLine + 1)}`}]}]), ['deck-text-wall info slides[0].cells[0].text']);
+});
+
+test('D7: columns and cells of text are placed and written as before lists came (hashes recorded from main before ADR 0127)', () => {
+  const columns = [{text: '\n・在庫の数字を読む\n・グラフにする、季節の波と分けて見る\n\n'}, {caption: '進め方', text: '普通の行がここに続く、少し長めの文を書く。'.repeat(3)}];
+  const cells = [{text: '・一\n・二', cell: {col: 0, row: 0, cs: 1, rs: 1}}, {caption: 'cap', text: 'あいう', cell: {col: 1, row: 0, cs: 1, rs: 1}}, {text: '下の段', cell: {col: 0, row: 1, cs: 2, rs: 1}}];
+  const h = (x: unknown) => createHash('sha256').update(typeof x === 'string' ? x : JSON.stringify(x)).digest('hex').slice(0, 16);
+  assert.deepEqual([
+    h(planDeckLayout({title: 'T'}, undefined, width, columns)),
+    h(planDeckLayout({title: 'T', grid: {cols: [1, 1], rows: ['auto', 1]}}, undefined, width, cells)),
+    h(planDeckSlide({title: 'T', columns}, fontsOf(), width).xml),
+  ], ['0f9e282be51da0c8', '879e12fa4e311eed', '7306b3dd5e10d103']);
 });

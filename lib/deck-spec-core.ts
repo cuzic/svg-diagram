@@ -11,7 +11,7 @@ import {questionFields, questionIssues} from './deck-question.ts';
 import {deckItemFields, itemDeckOf, itemIssues, itemTableFigure, mapKinds, slideItemFields} from './deck-items.ts';
 import {deckRefFields, refIssues, replaceRefs, slideRefFields} from './deck-refs.ts';
 import type {DeckItem, DeckItemKind} from './deck-items.ts';
-import {KIND_FIELDS, type ListItem} from './deck-lists.ts';
+import {bare, KIND_FIELDS, type ListItem} from './deck-lists.ts';
 import {deckSectionFields, sectionIssues, slideSectionFields, type DeckBreadcrumb, type DeckMap, type DeckSection, type SlideTrail} from './deck-sections.ts';
 
 /** Slides in one deck (ADR 0055 D1, raised from 30 to 300 on 2026-11-15: see the ADR for what the number rests on). */
@@ -258,10 +258,14 @@ function contentIssues(c: Json, at: string): SpecIssue[] {
   if (c['numbered'] !== undefined && c['list'] === undefined) out.push({path: `${at}.numbered`, message: 'is for a list: write list, or leave numbered out'});
   const items = c['list'];
   if (Array.isArray(items)) items.forEach((x: unknown, k) => {
+    // a string that is only its bullet would draw a bullet with nothing after it
+    if (typeof x === 'string' && x.trim() !== '' && bare(x).trim() === '') out.push({path: `${at}.list[${k}]`, message: 'is only a bullet: write the row\'s text'});
     if (typeof x !== 'object' || x === null || Array.isArray(x)) return;
     const item = x as Json, kinds = KIND_FIELDS.filter(f => item[f] !== undefined), here = `${at}.list[${k}]`;
     if (kinds.length > 1) out.push({path: here, message: `has both ${kinds[0]} and ${kinds[1]}: write one kind per item (split it into two items)`});
     else if ((kinds.length === 0 || kinds[0] === 'when') && item['head'] === undefined && item['text'] === undefined) out.push({path: here, message: 'has neither head nor text: write one of them'});
+    const sub = Array.isArray(item['sub']) ? item['sub'] as unknown[] : [];
+    sub.forEach((t, m) => { if (typeof t === 'string' && t.trim() !== '' && bare(t).trim() === '') out.push({path: `${here}.sub[${m}]`, message: 'is only a bullet: write the row\'s text'}); });
   });
   return out;
 }
