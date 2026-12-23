@@ -48,6 +48,15 @@ export function sourceOf(band: ImageBand): Box {
   if (r.x < -0.5 || r.y < -0.5 || r.x + r.w > W + 0.5 || r.y + r.h > H + 0.5) throw new Error(`image(${band.src}): crop ${JSON.stringify(band.crop)} is not inside the file (${W}x${H}px)`);
   return r;
 }
+/** The redact rects in pixels of the shown region `r` (`r.x`, `r.y`: its corner in the file), widened to whole pixels so no covered pixel is half kept, and cut to the region (ADR 0129). */
+export function redactPixels(band: ImageBand, r: Box): (Box & {style: 'fill' | 'blur' | 'pixelate'})[] {
+  return (band.redact ?? []).flatMap(rd => {
+    const [a = 0, b = 0, c = 0, d = 0] = rd.rect;
+    const [fx, fy, fw, fh] = band.units === 'px' ? [a - r.x, b - r.y, c, d] : [a * r.w, b * r.h, c * r.w, d * r.h];
+    const x0 = Math.max(0, Math.floor(fx + 1e-6)), y0 = Math.max(0, Math.floor(fy + 1e-6)), x1 = Math.min(r.w, Math.ceil(fx + fw - 1e-6)), y1 = Math.min(r.h, Math.ceil(fy + fh - 1e-6));
+    return x1 > x0 && y1 > y0 ? [{x: x0, y: y0, w: x1 - x0, h: y1 - y0, style: rd.style ?? 'fill'}] : [];
+  });
+}
 /** The width of the notes' column, or 0 when the notes go over the picture. */
 export function notesColumn(band: ImageBand, cw: number): number {
   if (band.notes !== 'right' && band.notes !== 'left') return 0;
@@ -242,7 +251,7 @@ export function layoutImage(band: ImageBand, x: number, y: number, cw: number, w
     type: 'image', id: band.id, x: ix, y, w, h, href: band.href, alt: band.alt, bytes: band.bytes, reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until}),
     marks: [], plates: [], notes: [], zooms: [], redact: [], clicks: [], anchors: [], scale: Math.min(sx, sy),
     ...(band.textPx === undefined ? {} : {textPx: band.textPx}), ...(band.minScale === undefined ? {} : {minScale: band.minScale}),
-    ...(band.children?.length ? {backdrop: true} : {}),
+    ...(band.children?.length ? {backdrop: true} : {}), ...(band.baked ? {baked: true} : {}),
   };
   if (band.crop && !band.cut) out.file = {x: ix - src.x * sx, y: y - src.y * sy, w: band.naturalW * sx, h: band.naturalH * sy};
   const plateBox = (text: string, role: LabelRole | undefined) => {
