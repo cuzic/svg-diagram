@@ -1,0 +1,55 @@
+{
+  "$schema": "../schema/deck.schema.json",
+  "title": "予定カレンダーの例(作り話の日程)",
+  "slides": [
+    {
+      "title": "4 月は合宿の週と休館日がある",
+      "lead": "合宿の初日に現地まで車で向かう。",
+      "columns": [
+        {
+          "caption": "4 月の日程",
+          "figure": {
+            "version": 1,
+            "title": "4 月の日程",
+            "width": 440,
+            "parts": [
+              {
+                "type": "calendar",
+                "from": "2031-04-01",
+                "to": "2031-04-21",
+                "events": [
+                  {"on": "2031-04-03", "label": "説明会"},
+                  {"on": "2031-04-03", "label": "懇親会", "tone": "c2"},
+                  {"on": "2031-04-11", "label": "見学会"}
+                ],
+                "off": [{"on": "2031-04-09", "label": "休館"}],
+                "spans": [{"from": "2031-04-14", "to": "2031-04-18", "label": "合宿"}]
+              }
+            ]
+          }
+        },
+        {
+          "caption": "合宿の初日(4/14)",
+          "figure": {
+            "version": 1,
+            "title": "合宿の初日の道のり",
+            "parts": [
+              {
+                "type": "routeStrip",
+                "height": 240,
+                "strips": [
+                  {"title": "行き", "leg": "車", "stops": [
+                    {"at": "8:30", "label": "駅前"},
+                    {"at": "10:50", "until": "11:30", "label": "展望台", "note": "休憩"},
+                    {"at": "12:40", "label": "合宿所"}
+                  ]}
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "source": "説明用の作り話の日程"
+    }
+  ]
+}

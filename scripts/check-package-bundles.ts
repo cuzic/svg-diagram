@@ -112,8 +112,8 @@ try {
     tree: ['mindmap', 'tree'],
   };
   const standaloneSpecBands = [
-    'bowtie', 'bubble', 'butterfly', 'chevron', 'cloud', 'combo', 'compare', 'concentric', 'cycle',
-    'forest', 'funnel', 'gantt', 'harvey', 'heatmap', 'pert', 'pyramid', 'quadrant', 'radar', 'route-strip', 'sankey', 'sequence',
+    'bowtie', 'bubble', 'butterfly', 'calendar', 'chevron', 'cloud', 'combo', 'compare', 'concentric', 'cycle',
+    'forest', 'funnel', 'gantt', 'geo-map', 'harvey', 'heatmap', 'pert', 'pyramid', 'quadrant', 'radar', 'route-strip', 'sankey', 'sequence',
     'timeline', 'tornado', 'treemap', 'value-chain', 'venn', 'waterfall',
   ];
   const specBandEntries = [
@@ -125,9 +125,9 @@ try {
   const {exports: published} = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as {exports: Record<string, ExportTarget>};
   // The public spec parts; specBands must list each one so every part gets a catalog bundle case.
   const specParts = [
-    'affinity', 'bars', 'board', 'bowtie', 'boxplot', 'bpmn', 'bubble', 'burndown', 'burnup', 'butterfly', 'causal-loop', 'cause-tree',
+    'affinity', 'bars', 'board', 'bowtie', 'boxplot', 'bpmn', 'bubble', 'burndown', 'burnup', 'butterfly', 'calendar', 'causal-loop', 'cause-tree',
     'check-sheet', 'chevron', 'class-diagram', 'cloud', 'combo', 'compare', 'concentric', 'control-chart', 'cycle', 'decision-ladder',
-    'dependency-network', 'fault-tree', 'flowchart', 'fmea', 'funnel', 'gantt', 'harvey', 'heatmap', 'histogram', 'is-is-not',
+    'dependency-network', 'fault-tree', 'flowchart', 'fmea', 'funnel', 'gantt', 'geo-map', 'harvey', 'heatmap', 'histogram', 'is-is-not',
     'journey-map', 'lines', 'matrix', 'mekko', 'mindmap', 'pareto', 'pdpc', 'pert', 'pyramid', 'qfd', 'quadrant', 'raci', 'radar',
     'range-bars', 'relation-diagram', 'route-strip', 'sankey', 'scatter', 'sequence', 'stacked-bars', 'state-diagram', 'steps', 'strategy-canvas',
     'swimlane', 'table', 'timeline', 'forest', 'tornado', 'tree', 'treemap', 'value-chain', 'venn', 'versus', 'waterfall', 'why-why-table',
@@ -213,6 +213,17 @@ try {
       'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js',
       ...(!browserMeasure ? ['web-measure.js'] : [])],
   }));
+  const calendarDrawCases = [{
+    name: 'Calendar',
+    source: `
+      import {renderBands} from 'svg-diagram/core';
+      import {calendar} from 'svg-diagram/bands/calendar';
+      export const draw = (measure = ${measure}) => renderBands([calendar({from: '2031-04-01', to: '2031-04-14', events: [{on: '2031-04-03', label: 'Review'}]})], {width: 940, measure});
+    `,
+    include: 'bands/calendar.js', draw: true,
+    exclude: [...legacy, 'full-definitions.js', 'dsl-pure.js', 'layout-measure.js', 'layout-connect.js', 'reveal-handlers.js', 'band-ids.js',
+      'emit-html.js', 'emit-figures.js', 'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js', 'web-measure.js'],
+  }];
   const routeStripDrawCases = [{
     name: 'Route strip',
     source: `
@@ -316,6 +327,7 @@ try {
     ...comicDrawCases,
     ...chatDrawCases,
     ...routeStripDrawCases,
+    ...calendarDrawCases,
     ...geoMapDrawCases,
     ...specCases,
     {name: 'HTML box adapter', source: "export {boxHtml} from 'svg-diagram/html/bands/box';",

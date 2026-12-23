@@ -45,3 +45,58 @@ export function fineTickSets(from: number, to: number): {day: number; label: str
   }
   return sets;
 }
+
+// ---- calendar() (ADR 0130 D3): weekdays, month names and dates in ja / en. Tables of words: the output never depends on the machine's locale data. ----
+
+export type CalendarLang = 'ja' | 'en';
+const WEEKDAYS = {ja: ['日', '月', '火', '水', '木', '金', '土'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']} as const;
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
+
+/** 'YYYY-MM-DD' (exactly, a real date) -> days since the epoch, else undefined. */
+export function calendarDay(at: unknown): number | undefined {
+  if (typeof at !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(at)) return undefined;
+  const [y, m, d] = at.split('-').map(Number) as [number, number, number], t = Date.UTC(y, m - 1, d), back = new Date(t);
+  return back.getUTCFullYear() === y && back.getUTCMonth() === m - 1 && back.getUTCDate() === d ? t / MS_DAY : undefined;
+}
+/** Days since the epoch -> 'YYYY-MM-DD'. */
+export const isoDay = (day: number): string => new Date(day * MS_DAY).toISOString().slice(0, 10);
+/** 0 = Sunday … 6 = Saturday (day 0, 1970-01-01, is a Thursday). */
+export const weekdayOf = (day: number): number => ((day + 4) % 7 + 7) % 7;
+/** The weekday heading: 日 … 土 / Sun … Sat. */
+export const weekdayName = (wd: number, lang: CalendarLang): string => must(WEEKDAYS[lang][wd]);
+function ymd(day: number): {y: number; m: number; d: number} {
+  const t = new Date(day * MS_DAY);
+  return {y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate()};
+}
+const shortMonth = (m: number): string => must(MONTHS[m - 1]).slice(0, 3);
+/** A cell's number: '3', or '4/1' / 'Apr 1' with the month (the first cell and every 1st). */
+export function cellLabel(day: number, withMonth: boolean, lang: CalendarLang): string {
+  const {m, d} = ymd(day);
+  return !withMonth ? String(d) : lang === 'en' ? `${shortMonth(m)} ${d}` : `${m}/${d}`;
+}
+/** A date in the list: '4/3(木)' / 'Thu Apr 3'. */
+export function listDate(day: number, lang: CalendarLang): string {
+  const {m, d} = ymd(day), wd = weekdayName(weekdayOf(day), lang);
+  return lang === 'en' ? `${wd} ${shortMonth(m)} ${d}` : `${m}/${d}(${wd})`;
+}
+/** A range in the list: '4/14(月)〜4/18(金)' / 'Mon Apr 14 – Fri Apr 18' (one day: the date). */
+export const listRange = (from: number, to: number, lang: CalendarLang): string =>
+  from === to ? listDate(from, lang) : `${listDate(from, lang)}${lang === 'en' ? ' – ' : '〜'}${listDate(to, lang)}`;
+/** The heading: 2031年4月 / 2031年4月〜5月 / 2031年12月〜2032年1月; April 2031 / April–May 2031 / December 2031 – January 2032. */
+export function calendarHeading(from: number, to: number, lang: CalendarLang): string {
+  const a = ymd(from), b = ymd(to), name = (m: number) => must(MONTHS[m - 1]);
+  if (lang === 'en') {
+    if (a.y !== b.y) return `${name(a.m)} ${a.y} – ${name(b.m)} ${b.y}`;
+    return a.m === b.m ? `${name(a.m)} ${a.y}` : `${name(a.m)}–${name(b.m)} ${a.y}`;
+  }
+  if (a.y !== b.y) return `${a.y}年${a.m}月〜${b.y}年${b.m}月`;
+  return a.m === b.m ? `${a.y}年${a.m}月` : `${a.y}年${a.m}月〜${b.m}月`;
+}
+/** The period in words, for the description: 2031年4月1日〜4月21日 / April 1, 2031 – April 21, 2031. */
+export function calendarPeriod(from: number, to: number, lang: CalendarLang): string {
+  const a = ymd(from), b = ymd(to);
+  if (lang === 'en') return `${must(MONTHS[a.m - 1])} ${a.d}, ${a.y} – ${must(MONTHS[b.m - 1])} ${b.d}, ${b.y}`;
+  return `${a.y}年${a.m}月${a.d}日〜${a.y === b.y ? '' : `${b.y}年`}${b.m}月${b.d}日`;
+}
+/** Whether a day is the 1st of its month. */
+export const isFirstOfMonth = (day: number): boolean => ymd(day).d === 1;

@@ -611,6 +611,16 @@
           "minLength": 1,
           "description": "routeStrip(): 余白の細い線があるのに legend: false で注記を消した。細い線の意味が図に無い。legend を消さないか、本文で説明して accept する（許容する理由を書く）"
         },
+        "calendar-listed": {
+          "type": "string",
+          "minLength": 1,
+          "description": "calendar(): 名前がマスに入らない予定・帯・休み、1 日に入りきらない予定、段に入らない帯を、図の下の番号の一覧に送った。幅を広げるか、名前を短くするか、maxPerDay を増やす（許容する理由を書く）"
+        },
+        "calendar-narrow": {
+          "type": "string",
+          "minLength": 1,
+          "description": "calendar(): 1 マスが 48px(canvas では geometryScale 倍)より狭い。名前はほぼすべて番号になる。図を広くする(幅 440 で 56px)（許容する理由を書く）"
+        },
         "geo-map-listed": {
           "type": "string",
           "minLength": 1,
