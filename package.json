@@ -141,6 +141,7 @@
     "./dist/lib/spec-parts/selective/burndown.js",
     "./dist/lib/spec-parts/selective/burnup.js",
     "./dist/lib/spec-parts/selective/butterfly.js",
+    "./dist/lib/spec-parts/selective/calendar.js",
     "./dist/lib/spec-parts/selective/causal-loop.js",
     "./dist/lib/spec-parts/selective/cause-tree.js",
     "./dist/lib/spec-parts/selective/check-sheet.js",
@@ -859,6 +860,10 @@
     "./spec/parts/table": {
       "types": "./dist/lib/spec-parts/selective/table.d.ts",
       "default": "./dist/lib/spec-parts/selective/table.js"
+    },
+    "./spec/parts/calendar": {
+      "types": "./dist/lib/spec-parts/selective/calendar.d.ts",
+      "default": "./dist/lib/spec-parts/selective/calendar.js"
     },
     "./spec/parts/geo-map": {
       "types": "./dist/lib/spec-parts/selective/geo-map.d.ts",

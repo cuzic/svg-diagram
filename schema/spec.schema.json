@@ -216,6 +216,7 @@
               "timeline",
               "routeStrip",
               "geoMap",
+              "calendar",
               "tree",
               "dependencyNetwork",
               "faultTree",
@@ -287,6 +288,7 @@
               "A time axis, in one of two forms. Date form: dates are 'YYYY', 'YYYY-MM' or 'YYYY-MM-DD'. Give any of now (today, always written out), the deadline the figure is about and marks (other dates); with both now and deadline the time left between them is written ('あと 1 年 3 か月'). from and to may be left out: the axis then runs from the first to the last date with a little padding. Number form: unit ('ms', '日' ...), from and to as numbers, lanes (rows), events (dots) and spans (bars, or a dimension line with dim).",
               "A day's route as one vertical line whose length is proportional to time: a stay (a place with until) is a thick bar, a travel a dotted line with its means and its time worked out from the times ('車 2時間20分'). One to three strips on one scale, side by side when each gets 300px, else stacked. Where the words need more room than the time gives, a thin line that is not time is added under the part drawn to scale, and the note under the figure says so. Use steps when the order matters but not the time, gantt for the spans of several tasks, timeline when an axis and rows are needed.",
               "A simple north-up map from latitudes and longitudes: numbered markers with their names beside them (or in a list under the map when there is no room), the order of visits as dotted lines (a road given as points is drawn as a solid line), outlines you pass, a distance scale and a north mark. Places are named fields (lat, lon); outlines and path are [longitude, latitude] arrays as in GeoJSON. No map data is shipped and nothing is fetched: bring your own outlines and name their source in source. outlines are optional; written by hand through MCP, leave them out or keep them to a few dozen points (thousands of coordinates in a tool call are slow and error-prone). Use steps when only the order matters, routeStrip for how long each stay and travel takes, plane for a chart with axes.",
+              "A schedule calendar: the weeks as rows of seven days (one table even across months; the 1st of a month is written '5/1' (en: 'May 1') and a thick line steps between the months), the day's events as chips, days off as filled cells with a name, and bands of several days cut at each week's end with ▶ / ◀ marks. Two events on one day: write the same `on` twice. Holidays are not built in: write them in `off`. A day off is `{on}` or `{from, to}`, with an optional label. A cell shows `maxPerDay` items (default 3), then 'ほか N 件' (en: '+N more'); what is not written, and names that do not fit a cell (most of them at width 440), go to a numbered list under the table. Use gantt for the spans, dependencies and progress of several tasks, timeline for a time axis without weekdays, routeStrip for the times within one day, table for a table that is not dates.",
               "A tree of boxes joined by lines, such as an organization, a breakdown of work (WBS) or a category hierarchy: the root at the top (or the left with dir right), each node with its children below it.",
               "A dependency network: things (services, modules, teams) and typed arrows between them: depends, uses, blocks or relates. A node kind and each arrow type are named in a legend; a weight thickens the arrow.",
               "A fault tree (FTA): the top event (the failure to prevent) at the top, a logic gate under each event (and, or, vote, inhibit) and its inputs below, down to basic events (circles) and undeveloped events (diamonds). An event with no gate needs a kind. `{ref: id}` repeats a basic event that feeds two gates. cutSets marks the events that alone cause the top event; quant works out its probability from every basic event's p.",
@@ -908,6 +910,21 @@
             },
             "then": {
               "$ref": "#/definitions/part.geoMap"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "calendar"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "$ref": "#/definitions/part.calendar"
             }
           },
           {
@@ -2813,6 +2830,44 @@
                 ]
               ],
               "source": "輪郭: 例のための架空の線"
+            }
+          },
+          {
+            "label": "calendar",
+            "description": "A schedule calendar: the weeks as rows of seven days (one table even across months; the 1st of a month is written '5/1' (en: 'May 1') and a thick line steps between the months), the day's events as chips, days off as filled cells with a name, and bands of several days cut at each week's end with ▶ / ◀ marks. Two events on one day: write the same `on` twice. Holidays are not built in: write them in `off`. A day off is `{on}` or `{from, to}`, with an optional label. A cell shows `maxPerDay` items (default 3), then 'ほか N 件' (en: '+N more'); what is not written, and names that do not fit a cell (most of them at width 440), go to a numbered list under the table. Use gantt for the spans, dependencies and progress of several tasks, timeline for a time axis without weekdays, routeStrip for the times within one day, table for a table that is not dates.",
+            "body": {
+              "type": "calendar",
+              "from": "2031-04-01",
+              "to": "2031-04-21",
+              "weekStart": "sun",
+              "events": [
+                {
+                  "on": "2031-04-03",
+                  "label": "説明会"
+                },
+                {
+                  "on": "2031-04-03",
+                  "label": "懇親会",
+                  "tone": "c2"
+                },
+                {
+                  "on": "2031-04-11",
+                  "label": "見学会"
+                }
+              ],
+              "off": [
+                {
+                  "on": "2031-04-09",
+                  "label": "休館"
+                }
+              ],
+              "spans": [
+                {
+                  "from": "2031-04-14",
+                  "to": "2031-04-18",
+                  "label": "合宿"
+                }
+              ]
             }
           },
           {
@@ -10996,6 +11051,205 @@
       ],
       "additionalProperties": false,
       "description": "A simple north-up map from latitudes and longitudes: numbered markers with their names beside them (or in a list under the map when there is no room), the order of visits as dotted lines (a road given as points is drawn as a solid line), outlines you pass, a distance scale and a north mark. Places are named fields (lat, lon); outlines and path are [longitude, latitude] arrays as in GeoJSON. No map data is shipped and nothing is fetched: bring your own outlines and name their source in source. outlines are optional; written by hand through MCP, leave them out or keep them to a few dozen points (thousands of coordinates in a tool call are slow and error-prone). Use steps when only the order matters, routeStrip for how long each stay and travel takes, plane for a chart with axes."
+    },
+    "part.calendar": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "calendar"
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "The first day: 'YYYY-MM-DD'.",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "patternErrorMessage": "Write a date as YYYY-MM-DD, such as '2031-04-03'."
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "The last day, included (93 days at most, both ends counted): 'YYYY-MM-DD'.",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "patternErrorMessage": "Write a date as YYYY-MM-DD, such as '2031-04-03'."
+        },
+        "weekStart": {
+          "type": "string",
+          "enum": [
+            "sun",
+            "mon"
+          ],
+          "description": "The first column (default sun)."
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "The day: 'YYYY-MM-DD'.",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "patternErrorMessage": "Write a date as YYYY-MM-DD, such as '2031-04-03'."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20,
+                "description": "The event (\"説明会\").",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "accent",
+                  "muted",
+                  "danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
+                ],
+                "description": "The colour (default plain). c1 to c6 have no meaning: say what a colour means in the name."
+              }
+            },
+            "required": [
+              "on",
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 200
+        },
+        "spans": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "The first day: 'YYYY-MM-DD'.",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "patternErrorMessage": "Write a date as YYYY-MM-DD, such as '2031-04-03'."
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "The last day: 'YYYY-MM-DD'.",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "patternErrorMessage": "Write a date as YYYY-MM-DD, such as '2031-04-03'."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20,
+                "description": "The band (\"合宿\").",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "accent",
+                  "muted",
+                  "danger",
+                  "c1",
+                  "c2",
+                  "c3",
+                  "c4",
+                  "c5",
+                  "c6"
+                ],
+                "description": "The colour (default accent). c1 to c6 have no meaning: say what a colour means in the name."
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "off": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "One day off: 'YYYY-MM-DD'.",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "patternErrorMessage": "Write a date as YYYY-MM-DD, such as '2031-04-03'."
+              },
+              "from": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "The first day of a range off: 'YYYY-MM-DD'.",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "patternErrorMessage": "Write a date as YYYY-MM-DD, such as '2031-04-03'."
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "description": "The last day of a range off: 'YYYY-MM-DD'.",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "patternErrorMessage": "Write a date as YYYY-MM-DD, such as '2031-04-03'."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 10,
+                "description": "The name in the cell (default 休み).",
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+              }
+            },
+            "required": [],
+            "additionalProperties": false,
+            "description": "A day off: either on (one day), or from and to (a range), not both."
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "maxPerDay": {
+          "type": "number",
+          "description": "How many items one cell shows before \"ほか N 件\": an integer, 1 to 6 (default 3)."
+        },
+        "labels": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "list"
+          ],
+          "description": "list: every name goes to the numbered list under the table (default auto)."
+        }
+      },
+      "required": [
+        "type",
+        "from",
+        "to"
+      ],
+      "additionalProperties": false,
+      "description": "A schedule calendar: the weeks as rows of seven days (one table even across months; the 1st of a month is written '5/1' (en: 'May 1') and a thick line steps between the months), the day's events as chips, days off as filled cells with a name, and bands of several days cut at each week's end with ▶ / ◀ marks. Two events on one day: write the same `on` twice. Holidays are not built in: write them in `off`. A day off is `{on}` or `{from, to}`, with an optional label. A cell shows `maxPerDay` items (default 3), then 'ほか N 件' (en: '+N more'); what is not written, and names that do not fit a cell (most of them at width 440), go to a numbered list under the table. Use gantt for the spans, dependencies and progress of several tasks, timeline for a time axis without weekdays, routeStrip for the times within one day, table for a table that is not dates."
     },
     "part.tree": {
       "type": "object",
