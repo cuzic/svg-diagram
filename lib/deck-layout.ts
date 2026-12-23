@@ -108,9 +108,13 @@ function wrappedTitle(text: string, size: number, width: number, w: TextWidth, b
   });
 }
 
+/** A callout's label as drawn: a colon after it (as the string form 「ラベル：本文」 and the "here" labels keep), so it does not run into the text. */
+export const calloutLabel = (label: string | undefined): string =>
+  !label ? '' : /[:：]\s*$/u.test(label) ? label : /[\x21-\x7e]$/.test(label) ? `${label}: ` : `${label}：`;
+
 /** A callout's text split into lines, each line's runs: the label's characters plain, the rest bold. */
 function calloutLines(c: DeckCalloutIn, width: number, w: TextWidth): Run[][] {
-  const st = STYLE.callout, label = c.label ?? '', all = label + c.text;
+  const st = STYLE.callout, label = calloutLabel(c.label), all = label + c.text;
   let at = 0;
   return wrapped(all, st.size, width, w, true).map(line => {
     const start = Math.max(at, all.indexOf(line, at));
@@ -607,7 +611,7 @@ export function deckTexts(s: DeckTextIn & {columns?: readonly {caption?: string;
     ...(s.answer ? [{text: s.answer, size: STYLE.answer.size, bold: STYLE.answer.bold}] : []),
     ...(s.lead ? [{text: s.lead, size: STYLE.lead.size, bold: false}] : []),
     ...(s.source ? [{text: s.source, size: STYLE.source.size, bold: false}] : []),
-    ...(s.callouts ?? []).map(c => ({text: (c.label ?? '') + c.text, size: STYLE.callout.size, bold: true})),
+    ...(s.callouts ?? []).map(c => ({text: calloutLabel(c.label) + c.text, size: STYLE.callout.size, bold: true})),
     // the breadcrumb, whole and with its outer names left out (crumbText), every variant measured (ADR 0097 D5)
     ...(s.trail?.crumb ?? []).map((_, k, crumb) => ({text: (k ? [CRUMB.elided, ...crumb.slice(k)] : crumb).join(CRUMB.separator), size: CRUMB.size, bold: CRUMB.bold})),
     ...(s.page ? [{text: s.page, size: PAGE_NUMBER.size, bold: PAGE_NUMBER.bold}] : []),
