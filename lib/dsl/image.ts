@@ -8,6 +8,11 @@ import {assertTextRole, revealOf, scopeOpt, withAnchors, withHandle} from './sha
 type MarkIds<M extends readonly ImageMark[]> = Extract<M[number]['id'], string>;
 type ZoomIds<Z extends readonly ImageZoom[]> = Extract<Z[number]['id'], string>;
 const IMAGE_TONES: readonly string[] = EMPHASIS_TONES;
+/** The marks with their labels settled: the next number for a mark without one (when numbering from `start`), none for `label: false`. */
+function numbered(marks: readonly ImageMark[], start: number | undefined): ImageMark[] {
+  let next = start ?? 0;
+  return marks.map(({label, ...m}) => label === false ? m : label !== undefined ? {...m, label} : start === undefined ? m : {...m, label: String(next++)});
+}
 /**
  * A picture (PNG / JPEG / GIF / WebP) as a part, embedded as a data URI (a file is read when the diagram is drawn or checked) so the SVG stays one file. `marks` outline regions
  * (spotlight and connect() can point at their ids); `labels` put words on opaque plates. Positions are fractions of the picture.
@@ -39,6 +44,8 @@ export function image(src: string | URL, opts: ImageOpts = {}): ImageBand {
   const BADGES = ['inside', 'auto', 'outside-left', 'outside-top', 'outside-right', 'outside-bottom'], SIDES = ['auto', 'right', 'left', 'below', 'above'];
   if (opts.crop !== undefined) rectOk(opts.crop, 'crop');
   oneOf(opts.badge, BADGES, 'badge');
+  const start = opts.numbers === true ? 1 : opts.numbers === false ? undefined : opts.numbers?.start;
+  if (opts.numbers !== undefined && opts.numbers !== false && !(typeof start === 'number' && Number.isSafeInteger(start) && start >= 0)) throw new Error(`image(): numbers must be true, false or {start: n} with an integer n >= 0 (got ${JSON.stringify(opts.numbers)})`);
   oneOf(opts.notes, ['over', 'right', 'left'], 'notes');
   if (opts.notesWidth !== undefined && !(opts.notesWidth >= 80 && Number.isFinite(opts.notesWidth))) throw new Error(`image(): notesWidth must be a number >= 80 (got ${opts.notesWidth})`);
   if (opts.notesWidth !== undefined && opts.notes !== 'right' && opts.notes !== 'left') throw new Error("image(): notesWidth is the width of the notes' column — give notes: 'right' or 'left' too");
@@ -51,7 +58,7 @@ export function image(src: string | URL, opts: ImageOpts = {}): ImageBand {
     rectOk(m.rect, `mark ${i + 1} rect`);
     tone(m.tone, `mark ${i + 1}`);
     assertTextRole(m.role, LABEL_ROLES, `image() mark ${i + 1} role`);
-    if (m.label !== undefined && !m.label.trim()) throw new Error(`image(): mark ${i + 1} label is empty`);
+    if (m.label !== undefined && m.label !== false && (typeof m.label !== 'string' || !m.label.trim())) throw new Error(`image(): mark ${i + 1} label must be text or false (no number; got ${JSON.stringify(m.label)})`);
     oneOf(m.badge, BADGES, `mark ${i + 1} badge`);
     if (m.note !== undefined) {
       const n = typeof m.note === 'string' ? {text: m.note} : m.note;
@@ -91,7 +98,7 @@ export function image(src: string | URL, opts: ImageOpts = {}): ImageBand {
     type: 'image', src: text, ...(file ? {} : {unresolved: true as const}), href: file?.href ?? '', naturalW: file?.w ?? 0, naturalH: file?.h ?? 0, bytes: file?.bytes ?? 0, alt: opts.alt?.trim() ?? '',
     ...(opts.id === undefined ? {} : {id: opts.id}), ...scopeOpt(opts, 'image()'), ...revealOf(opts),
     ...(opts.width === undefined ? {} : {width: opts.width}), ...(opts.height === undefined ? {} : {height: opts.height}), ...(opts.align === undefined ? {} : {align: opts.align}), ...(opts.labelRole === undefined ? {} : {labelRole: opts.labelRole}),
-    ...(opts.marks?.length ? {marks: opts.marks.map(m => ({...m, rect: [...m.rect] as unknown as ImageRect}))} : {}),
+    ...(opts.marks?.length ? {marks: numbered(opts.marks, start).map(m => ({...m, rect: [...m.rect] as unknown as ImageRect}))} : {}),
     ...(opts.labels?.length ? {labels: opts.labels.map(l => ({...l}))} : {}),
     ...(opts.badge === undefined ? {} : {badge: opts.badge}), ...(opts.notes === undefined ? {} : {notes: opts.notes}), ...(opts.notesWidth === undefined ? {} : {notesWidth: opts.notesWidth}),
     ...(opts.crop === undefined ? {} : {crop: [...opts.crop] as unknown as ImageRect}), ...(opts.units === undefined ? {} : {units: opts.units}),
