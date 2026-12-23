@@ -47,6 +47,7 @@ export function resolveCompare(rows: readonly string[], cols: readonly string[],
         if (typeof note === 'string' && !note.trim()) fail('compare', `${where} の説明が空。未評価なら null`);
         return {mark: null, note: checkText('compare', `the note of ${where}`, note)};
       }
+      if (typeof note === 'string' && !note.trim()) fail('compare', `the note of ${where} is empty: every rating says why (for marks alone, use matrix())`);
       return {mark: markIn(m, where), note: checkText('compare', `the note of ${where}`, note)};
     });
   });
