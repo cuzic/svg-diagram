@@ -4,7 +4,7 @@
   <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/table-code-note.ts","sourceSha256":"ea7f0a150e505a11806205b989601218bc3f332a4325a7d9d44fef3dcad78bed","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
-    .mono { font-family: 'JetBrains Mono','SF Mono','Menlo','Consolas','Liberation Mono','Courier New',monospace; }
+    .mono { font-family: 'JetBrains Mono','SF Mono','Menlo','Consolas','Liberation Mono','Courier New',monospace; font-variant-ligatures: none; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
   </style>
   <rect x="0" y="0" width="940" height="218" fill="#ffffff"/>
