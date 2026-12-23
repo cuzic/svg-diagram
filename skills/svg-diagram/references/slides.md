@@ -25,7 +25,8 @@
 | 型 | 使う場面 | 書き方 |
 |---|---|---|
 | 表紙 | 最初の 1 枚 | `layout: "cover"`（`event`・`date`・`presenter`） |
-| エグゼクティブサマリー | 冒頭で答えと根拠を一度に見せる | `columns` に `text` を 2〜3 列（列ごとに `caption` で根拠の見出し）。または `areas` / `cells` で上に答えの帯、下に根拠 |
+| エグゼクティブサマリー | 冒頭で答えと根拠を一度に見せる | `columns` に `list`（または `text`）を 2〜3 列（列ごとに `caption` で根拠の見出し）。または `areas` / `cells` で上に答えの帯、下に根拠 |
+| 学ぶこと・手順・箇条書き | 見出しと説明、言いたい 1 行を描き分ける | 段・セルの `list`（下の「段の一覧」）。1 段なら `"areas": ["main"]` と 1 つのセル |
 | 目次・いまどこ | 章の切れ目 | デッキの `sections` と `breadcrumb`、項目の一覧は `items`（README のデッキの節） |
 | 論点の分解（イシューツリー） | 問いを漏れなく分ける | `tree`（`dir: "right"`）か `mindmap`（`layout: "right"`） |
 | 原因の分解 | 結果の数字を要因に分ける | 数字なら `waterfall`、因果なら `causeTree` / `whyWhyTree` |
@@ -41,6 +42,13 @@
 | 業務の流れ | 部署をまたぐ手順 | `swimlane` |
 | 図 2 つと文 | 大きな図と補足を 1 枚に | `areas` / `cells`。2〜3 つを横に並べるだけなら `columns` |
 | 操作の録画 | スライドの中で動画を再生する | `figure` に `{"video": "media/x.mp4", "poster": "media/x.jpg", "title": "…"}`（下の「動画」） |
+
+### 段の一覧（`list`。ADR 0127）
+
+- 段（`columns[j]`）とセル（`cells[k]`）に、`figure`・`text` の代わりに `list` を書く（3 つのうち 1 つ）。項目は文字列（`・` の 1 行）か `{"head": "見出し", "text": "下の小さい説明"}`。
+- `{"text": "いちばん言いたい 1 行", "emphasis": true}` は色の帯（文字の幅の帯。1 枚に 1 つ）。`"sub": ["子", "子"]` は 1 段の入れ子。`"numbered": true`（段・セルの欄）で行に 1、2 … を振る（強調は数えない）。
+- 短く書く: 項目は 6 つまで、見出し 16 字・説明 50 字・入れ子の行 30 字・強調 40 字まで（超えると `deck-list-many`（警告）・`deck-list-long`・`deck-list-emphasis-long`、強調が 2 つ以上で `deck-list-emphasis-many`（警告））。`text` の段が 7 行以上か 1 行 60 字超なら `deck-text-wall`（`list` に移す案内）。
+- 例: `{"title": "この 90 分で、在庫の数字を自分で読めるようになる", "areas": ["main"], "cells": [{"area": "main", "numbered": true, "list": [{"head": "在庫の 3 つの数字", "text": "手元の量・回転・欠品の率"}, {"head": "グラフの読み方", "text": "季節の波と分けて見る"}, {"text": "持ち帰るのは「明日の会議で使う 1 枚」", "emphasis": true}]}]}`（`examples/lists-deck.json`）。
 
 ### 動画（deck.json のファイルだけ。ADR 0124）
 

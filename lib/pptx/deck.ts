@@ -5,9 +5,10 @@
 // Measuring the text and drawing the PNGs are the shell's (../pptx-deck-edge.ts, ../../pptx-deck.ts).
 import {escapeXml} from '../xml-escape.ts';
 import {must} from '../must.ts';
-import {planDeckLayout, roomMessage, SLIDE_H, SLIDE_W, smallTextWarning, type Block, type CellPlace, type FigureFit, type GridIn, type Run, type TextWidth, type TrailIn} from '../deck-layout.ts';
+import {LIST_NO_ROOM, planDeckLayout, roomMessage, SLIDE_H, SLIDE_W, smallTextWarning, type Block, type CellPlace, type FigureFit, type GridIn, type Run, type TextWidth, type TrailIn} from '../deck-layout.ts';
 import type {Picture} from './image-band.ts';
 import {imageRids, type Entry, type SlidePlan} from './package.ts';
+import type {ListItem} from '../deck-lists.ts';
 import {TEMPLATE} from './template.ts';
 import {WRAP_SLACK_PX, attr, emu, sp, type Fonts} from './xml.ts';
 
@@ -16,7 +17,7 @@ export {deckTexts, figurePartTypes, MAX_FIGURE_SCALE, MIN_FIGURE_TEXT_PX, MIN_TE
 
 export interface DeckFigure {plan: SlidePlan; /** Its laid-out size, px. */ w: number; h: number}
 /** A column of a slide (ADR 0058): its figure (laid out) or its text. */
-export interface DeckColumnIn {caption?: string; figure?: DeckFigure; text?: string; width?: number; /** ADR 0096 D1: a cell of the slide's areas. */ cell?: CellPlace}
+export interface DeckColumnIn {caption?: string; figure?: DeckFigure; text?: string; /** ADR 0127. */ list?: readonly ListItem[]; numbered?: boolean; width?: number; /** ADR 0096 D1: a cell of the slide's areas. */ cell?: CellPlace}
 export interface DeckSlideIn {title?: string; lead?: string; callouts?: {label?: string; text: string}[]; source?: string; notes?: string; figure?: DeckFigure; columns?: DeckColumnIn[]; /** ADR 0096 D1: the columns are the cells of these areas. */ grid?: GridIn; columnScale?: 'each' | 'same'; /** ADR 0060; 'width' when not given. */ fit?: FigureFit; /** A cover (ADR 0066): no figure, columns or callouts. */ layout?: 'cover'; event?: string; date?: string; presenter?: string; /** ADR 0097: the breadcrumb and progress bar. */ trail?: TrailIn; /** ADR 0099: a question slide's answer. */ answer?: string; /** ADR 0111 D6: the page number it shows. */ page?: string}
 export interface PlannedSlide {
   xml: string;
@@ -40,7 +41,7 @@ export interface PlannedSlide {
   /** A cover (ADR 0066): its no-room message is its own. */
   cover?: boolean;
   /** Per column (ADR 0058): how much its figure was scaled and its smallest text after (null for a text column), and whether its content has no room. */
-  columns?: {scale: number | null; minTextPt: number | null; minText?: string; noRoom: boolean}[];
+  columns?: {scale: number | null; minTextPt: number | null; minText?: string; noRoom: boolean; /** ADR 0127 D5: its list's first item that does not fit. */ noRoomItem?: number}[];
 }
 
 const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
@@ -152,12 +153,12 @@ export function renumberShapes(xml: string, ids: number, pictures: number): stri
 
 /** A slide of columns (ADR 0058): each column's figure placed as the one figure of a slide is, its ids and pictures renumbered after the ones before. */
 function planColumnSlide(s: DeckSlideIn, columns: DeckColumnIn[], fonts: Fonts, w: TextWidth): PlannedSlide {
-  const layout = planDeckLayout(s, undefined, w, columns.map(c => ({caption: c.caption, figure: c.figure ? {w: c.figure.w, h: c.figure.h} : undefined, text: c.text, width: c.width, ...(c.cell ? {cell: c.cell} : {})})), s.columnScale, s.fit ?? 'width');
+  const layout = planDeckLayout(s, undefined, w, columns.map(c => ({caption: c.caption, figure: c.figure ? {w: c.figure.w, h: c.figure.h} : undefined, text: c.text, ...(c.list ? {list: c.list, numbered: c.numbered} : {}), width: c.width, ...(c.cell ? {cell: c.cell} : {})})), s.columnScale, s.fit ?? 'width');
   let next = 1, pictureCount = 0;
   const pictures: Picture[] = [], stats: PlannedSlide['columns'] = [];
   const placed = columns.map((c, j) => {
     const place = layout.columns[j], fig = c.figure;
-    if (!fig || !place?.figure) { stats.push({scale: null, minTextPt: null, noRoom: place?.noRoom ?? true}); return null; }
+    if (!fig || !place?.figure) { stats.push({scale: null, minTextPt: null, noRoom: place?.noRoom ?? true, ...(place?.noRoomItem === undefined ? {} : {noRoomItem: place.noRoomItem})}); return null; }
     const own = renumberShapes(fig.plan.xml, next - 1, pictureCount);
     next = Math.max(next, ...[...own.matchAll(/<p:cNvPr id="(\d+)"/g)].map(m => Number(m[1])));
     pictureCount += fig.plan.pictures.length;
@@ -255,11 +256,14 @@ export function deckEntries(slides: readonly PlannedSlide[], pngs: readonly (rea
   return out.sort((a, b) => (a.name === '[Content_Types].xml' ? -1 : b.name === '[Content_Types].xml' ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
+/** Where a list that does not fit is said (ADR 0127 D5): its item when known, else the list. */
+export const listPath = (column: string, item: number | undefined): string => `${column}.list${item === undefined ? '' : `[${item}]`}`;
+
 /**
  * What stops a planned slide (no room), and what it is warned about (small text), each with its place: the slide's figure, or each column's
  * (ADR 0058). `kinds`: what each column holds.
  */
-export function slideIssues(p: PlannedSlide, i: number, hasFigure: boolean, kinds: readonly ('figure' | 'text')[] = [], parts: {figure?: readonly string[]; columns?: readonly (readonly string[])[]; /** columnScale 'same' (ADR 0102). */ same?: boolean} = {}): {errors: {path: string; message: string}[]; warnings: {path: string; message: string}[]} {
+export function slideIssues(p: PlannedSlide, i: number, hasFigure: boolean, kinds: readonly ('figure' | 'text' | 'list')[] = [], parts: {figure?: readonly string[]; columns?: readonly (readonly string[])[]; /** columnScale 'same' (ADR 0102). */ same?: boolean} = {}): {errors: {path: string; message: string}[]; warnings: {path: string; message: string}[]} {
   const errors: {path: string; message: string}[] = [], warnings: {path: string; message: string}[] = [];
   if (p.sourceError) return {errors: [{path: `slides[${i}].source`, message: p.sourceError}], warnings};
   if (p.gridError) return {errors: [{path: `slides[${i}].rows`, message: p.gridError}], warnings};
@@ -270,7 +274,9 @@ export function slideIssues(p: PlannedSlide, i: number, hasFigure: boolean, kind
   }
   (p.columns ?? []).forEach((c, j) => {
     const at = `slides[${i}].columns[${j}]`;
-    if (c.noRoom) errors.push(kinds[j] === 'text'
+    if (c.noRoom) errors.push(kinds[j] === 'list'
+      ? {path: listPath(at, c.noRoomItem), message: LIST_NO_ROOM}
+      : kinds[j] === 'text'
       ? {path: `${at}.text`, message: 'the text does not fit the column: shorten it, or give the column a larger width'}
       : {path: at, message: 'the heading, lead, callouts and source leave the column\'s figure no room: shorten them, or split the slide'});
     else { const w = smallTextWarning({...c, sourceLines: p.sourceLines, parts: parts.columns?.[j], column: true, same: parts.same === true}); if (w) warnings.push({path: `${at}.figure`, message: w}); }

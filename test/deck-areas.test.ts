@@ -39,7 +39,7 @@ test('the input: areas with one cell per name; cols and rows one per track; figu
   // cells and the template
   assert.deepEqual(at({areas: ['a b'], cells: [{area: 'a', text: 'x'}, {area: 'c', text: 'y'}]}), [
     'slides[0].cells[1].area "c" is not a name in areas (a, b)',
-    'slides[0].cells has no cell for "b": write one cell {area, figure | text} per area name']);
+    'slides[0].cells has no cell for "b": write one cell {area, figure | text | list} per area name']);
   assert.match(at({areas: ['a'], cells: [{area: 'a', text: 'x'}, {area: 'a', text: 'y'}]})[0] ?? '', /cells\[1\]\.area "a" has a cell already \(cells\[0\]\)/);
   assert.match(at({areas: ['a b'], cols: [1], cells: [{area: 'a', text: 'x'}, {area: 'b', text: 'y'}]})[0] ?? '', /^slides\[0\]\.cols has 1 shares but areas has 2 columns/);
   assert.match(at({areas: ['a'], cells: [{area: 'a', figure: spec('flowchart'), text: 'x'}]})[0] ?? '', /^slides\[0\]\.cells\[0\] has both figure and text/);

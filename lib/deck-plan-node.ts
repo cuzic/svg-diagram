@@ -5,14 +5,14 @@ import path from 'node:path';
 import {loadConfig} from './config.ts';
 import {chooseColumns, columnWidths, figureRooms, maxScale, type FigureFit} from './deck-layout.ts';
 import {configureMeasure, measureAll, splitAtoms, textWidth} from './measure.ts';
-import {autoColumns, cellPaths, columnFigurePath, figurePath, figureProblemErrors, fitOf, sharedColumns, withAreaColumns} from './deck-spec-core.ts';
+import {autoColumns, cellPaths, columnKind, listOf, columnFigurePath, figurePath, figureProblemErrors, fitOf, sharedColumns, withAreaColumns} from './deck-spec-core.ts';
 import {figureKey} from './deck-file.ts';
 import {deckFindings, figureAccept} from './deck-rules.ts';
 import {loadDeckSelective} from './deck-load-selective.ts';
 import {drawColumnFigure, fillWidthWarning, growColumnFigure, renderDeckFigure, seedVideos} from './deck-render-figure.ts';
 import {withVideoNotes} from './deck-video.ts';
 import {figureMinPt} from './pptx/deck-figure.ts';
-import {figurePartTypes, deckTexts, planDeckSlide, slideIssues, type DeckFigure, type PlannedSlide, type TextWidth} from './pptx/deck.ts';
+import {figurePartTypes, deckTexts, listPath, planDeckSlide, slideIssues, type DeckFigure, type PlannedSlide, type TextWidth} from './pptx/deck.ts';
 import {fontsOf} from './pptx/slide.ts';
 import type {Fonts} from './pptx/xml.ts';
 import type {SlidePlan} from './pptx/package.ts';
@@ -70,7 +70,7 @@ export async function planDeckFile(deckFile: string, opts: DeckPlanOptions): Pro
         if (!d.ok && w === null && d.errors) failures[j] = d.errors;
         return d;
       });
-      if (!chosen.ok) { errors.push(...failures.flat(), ...(failures.length ? [] : [`slides[${i}].columns: ${chosen.why}`])); figures.push(undefined); columnFigures.push([]); shares.push(undefined); continue; }
+      if (!chosen.ok) { errors.push(...failures.flat(), ...(failures.length ? [] : [`${chosen.column === undefined ? `slides[${i}].columns` : listPath(`slides[${i}].columns[${chosen.column}]`, chosen.item)}: ${chosen.why}`])); figures.push(undefined); columnFigures.push([]); shares.push(undefined); continue; }
       const bad = chosen.figures.flatMap((f, j) => f ? figureProblemErrors(columnFigurePath(i, j, null), f.value.verdict.problems) : []);
       if (bad.length) { errors.push(...bad); figures.push(undefined); columnFigures.push([]); shares.push(undefined); continue; }
       figures.push(undefined);
@@ -95,10 +95,10 @@ export async function planDeckFile(deckFile: string, opts: DeckPlanOptions): Pro
   if (errors.length) return {ok: false, errors: errors.map(placed)};
   const planned = deck.slides.map(({figure: _f, columns, ...s}, i) => {
     const f = figures[i];
-    const cols = columns && sharedColumns(columns, shares[i]).map((c, j) => ({caption: c.caption, text: c.text, width: c.width, figure: columnFigures[i]?.[j], ...(c.cell ? {cell: c.cell} : {})}));
+    const cols = columns && sharedColumns(columns, shares[i]).map((c, j) => ({caption: c.caption, text: c.text, ...listOf(c), width: c.width, figure: columnFigures[i]?.[j], ...(c.cell ? {cell: c.cell} : {})}));
     return planDeckSlide({...s, fit: fitOf(deck, deck.slides[i] ?? {}), ...(f ? {figure: f} : {}), ...(cols ? {columns: cols} : {})}, fonts, width);
   });
-  const reports = planned.map((p, i) => slideIssues(p, i, figures[i] !== undefined, (deck.slides[i]?.columns ?? []).map(c => c.text === undefined ? 'figure' : 'text'), {figure: figurePartTypes(deck.slides[i]?.figure), columns: (deck.slides[i]?.columns ?? []).map(c => figurePartTypes(c.figure))}));
+  const reports = planned.map((p, i) => slideIssues(p, i, figures[i] !== undefined, (deck.slides[i]?.columns ?? []).map(columnKind), {figure: figurePartTypes(deck.slides[i]?.figure), columns: (deck.slides[i]?.columns ?? []).map(c => figurePartTypes(c.figure))}));
   const noRoom = reports.flatMap(r => r.errors.map(e => `${e.path}: ${e.message}`));
   if (noRoom.length) return {ok: false, errors: noRoom.map(placed)};
   for (const r of reports) for (const w of r.warnings) opts.warn(placed(`${w.path}: ${w.message}`));
