@@ -1,5 +1,6 @@
 // terminal()'s layout (ADR 0137 D2, D3, D7): the gutter (numbers, OK marks), the prompt column, the command column with the copy button's
 // gap at its right, the note column; each line's rows (a long command broken with the continuation mark), and the notices.
+import {oneLine} from './diagram-description.ts';
 import type {PublicEnv} from './band-def.ts';
 import {graphemes, textWidth} from './atoms.ts';
 import {chunksOf} from './dsl/terminal.ts';
@@ -110,7 +111,7 @@ export function layoutTerminal(data: TerminalBand, env: PublicEnv): {laid: LaidO
         message: `${who}コマンドの「${SLOT_LIKE.exec(like)?.[0]}」は置き換える所に見える。slot(…) で印を付ける`});
       if (scanned.slotSpace) found.push({rule: 'terminal-slot-space', severity: 'info', line: i, measured: 1, threshold: 0,
         message: `${who}コマンドの置き換える所の見本に空白がある。引用符で囲む(空白を入れて写すと 2 つの引数になる)`});
-      copies.push({text: commandText(line), slots: chunks.flatMap(c => typeof c === 'string' ? [] : [c.hint ?? c.slot]), ...(n === undefined ? {} : {n}), line: i,
+      copies.push({text: commandText(line), slots: chunks.flatMap(c => typeof c === 'string' ? [] : [c.hint === undefined ? c.slot : oneLine(c.hint)]), ...(n === undefined ? {} : {n}), line: i,
         rect: {x: cmdX + Wc, y: top, w: button, h: lh}});
     } else if (line.out !== undefined) {
       rowKind = 'out';
