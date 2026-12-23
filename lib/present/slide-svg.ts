@@ -45,8 +45,9 @@ function textSvg(b: TextBlock, box: TextBoxFn): string {
   }).join('');
 }
 
+// a rectangle without a radius or a line (all but a list's frames, ADR 0127) is written as before, attribute for attribute
 const blockSvg = (b: Block, box: TextBoxFn): string => b.kind === 'text' ? textSvg(b, box)
-  : `<rect x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" fill="#${b.fill}"/>`;
+  : `<rect x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}"${b.radius ? ` rx="${n(b.radius)}"` : ''} fill="#${b.fill}"${b.stroke ? ` stroke="#${b.stroke}" stroke-width="1"` : ''}/>`;
 
 /**
  * The figure's SVG as the content of a nested <svg> at `place`: no XML declaration, no <metadata>, and (ADR 0056 D2) the light side of an

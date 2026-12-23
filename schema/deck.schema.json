@@ -655,6 +655,138 @@
                   "items": {
                     "oneOf": [
                       {
+                        "type": "object",
+                        "properties": {
+                          "stat": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 10,
+                            "description": "A number, drawn large (40px) in the accent colour, such as \"120\" or \"+15%\". Numbers written one after another stand side by side, up to 4 in a row.",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          },
+                          "unit": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 8,
+                            "description": "Its unit, beside it on the same baseline, smaller (19px), such as 「社」.",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 30,
+                            "description": "A small text under the number.",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          }
+                        },
+                        "required": [
+                          "stat"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A large number."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "when": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 12,
+                            "description": "A year, a date or a time, such as \"2020\" or \"10:00\", drawn in a column on the left (as wide as the widest of the events written one after another).",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          },
+                          "head": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "description": "What happened, bold.",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "description": "A text under the head, smaller (or the event itself, without a head).",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          }
+                        },
+                        "required": [
+                          "when"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A dated event (write a head or a text)."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "flow": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 20,
+                              "description": "A step.",
+                              "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                              "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                            },
+                            "minItems": 2,
+                            "maxItems": 8,
+                            "description": "The steps, joined by arrows, in rounded frames; onto the next line after an arrow where the column ends."
+                          },
+                          "head": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "description": "A small bold head over the flow.",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          }
+                        },
+                        "required": [
+                          "flow"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A flow of 2 to 8 steps."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "chips": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 24,
+                              "description": "A short word.",
+                              "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                              "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                            },
+                            "minItems": 1,
+                            "maxItems": 16,
+                            "description": "Short words side by side in rounded frames (such as qualifications), onto the next line where the column ends."
+                          },
+                          "head": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "description": "A small bold head over the chips.",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          }
+                        },
+                        "required": [
+                          "chips"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Chips."
+                      },
+                      {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 120,
@@ -708,11 +840,11 @@
                   },
                   "minItems": 1,
                   "maxItems": 16,
-                  "description": "A list in place of a figure or text: each item a string (a plain row) or a row {head, text, emphasis, sub}. Keep it short: up to 6 items, heads up to 16 characters, texts up to 50."
+                  "description": "A list in place of a figure or text: each item a string (a plain row), a row {head, text, emphasis, sub}, a number {stat, unit, text}, a dated event {when, head, text}, a flow {flow, head} or chips {chips, head}: one kind per item. Keep it short: up to 6 items, heads up to 16 characters, texts up to 50. render_deck draws only the figures of the slides: see a list in export_deck_pptx."
                 },
                 "numbered": {
                   "type": "boolean",
-                  "description": "With list: number the rows 1, 2, … in place of the bullets (the emphasised row is not counted)."
+                  "description": "With list: number the rows 1, 2, … in place of the bullets (the emphasised row, numbers, events, flows and chips are not counted)."
                 },
                 "width": {
                   "oneOf": [
@@ -859,6 +991,138 @@
                   "items": {
                     "oneOf": [
                       {
+                        "type": "object",
+                        "properties": {
+                          "stat": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 10,
+                            "description": "A number, drawn large (40px) in the accent colour, such as \"120\" or \"+15%\". Numbers written one after another stand side by side, up to 4 in a row.",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          },
+                          "unit": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 8,
+                            "description": "Its unit, beside it on the same baseline, smaller (19px), such as 「社」.",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 30,
+                            "description": "A small text under the number.",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          }
+                        },
+                        "required": [
+                          "stat"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A large number."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "when": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 12,
+                            "description": "A year, a date or a time, such as \"2020\" or \"10:00\", drawn in a column on the left (as wide as the widest of the events written one after another).",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          },
+                          "head": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "description": "What happened, bold.",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "description": "A text under the head, smaller (or the event itself, without a head).",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          }
+                        },
+                        "required": [
+                          "when"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A dated event (write a head or a text)."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "flow": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 20,
+                              "description": "A step.",
+                              "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                              "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                            },
+                            "minItems": 2,
+                            "maxItems": 8,
+                            "description": "The steps, joined by arrows, in rounded frames; onto the next line after an arrow where the column ends."
+                          },
+                          "head": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "description": "A small bold head over the flow.",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          }
+                        },
+                        "required": [
+                          "flow"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A flow of 2 to 8 steps."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "chips": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 24,
+                              "description": "A short word.",
+                              "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                              "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                            },
+                            "minItems": 1,
+                            "maxItems": 16,
+                            "description": "Short words side by side in rounded frames (such as qualifications), onto the next line where the column ends."
+                          },
+                          "head": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40,
+                            "description": "A small bold head over the chips.",
+                            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+                            "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                          }
+                        },
+                        "required": [
+                          "chips"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Chips."
+                      },
+                      {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 120,
@@ -912,11 +1176,11 @@
                   },
                   "minItems": 1,
                   "maxItems": 16,
-                  "description": "A list in place of a figure or text: each item a string (a plain row) or a row {head, text, emphasis, sub}. Keep it short: up to 6 items, heads up to 16 characters, texts up to 50."
+                  "description": "A list in place of a figure or text: each item a string (a plain row), a row {head, text, emphasis, sub}, a number {stat, unit, text}, a dated event {when, head, text}, a flow {flow, head} or chips {chips, head}: one kind per item. Keep it short: up to 6 items, heads up to 16 characters, texts up to 50. render_deck draws only the figures of the slides: see a list in export_deck_pptx."
                 },
                 "numbered": {
                   "type": "boolean",
-                  "description": "With list: number the rows 1, 2, … in place of the bullets (the emphasised row is not counted)."
+                  "description": "With list: number the rows 1, 2, … in place of the bullets (the emphasised row, numbers, events, flows and chips are not counted)."
                 }
               },
               "required": [

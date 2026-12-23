@@ -11,7 +11,7 @@ import {questionFields, questionIssues} from './deck-question.ts';
 import {deckItemFields, itemDeckOf, itemIssues, itemTableFigure, mapKinds, slideItemFields} from './deck-items.ts';
 import {deckRefFields, refIssues, replaceRefs, slideRefFields} from './deck-refs.ts';
 import type {DeckItem, DeckItemKind} from './deck-items.ts';
-import type {ListItem} from './deck-lists.ts';
+import {KIND_FIELDS, type ListItem} from './deck-lists.ts';
 import {deckSectionFields, sectionIssues, slideSectionFields, type DeckBreadcrumb, type DeckMap, type DeckSection, type SlideTrail} from './deck-sections.ts';
 
 /** Slides in one deck (ADR 0055 D1, raised from 30 to 300 on 2026-11-15: see the ADR for what the number rests on). */
@@ -76,7 +76,26 @@ export const fitOf = (deck: DeckSpec, slide: DeckSlide): 'fill' | 'width' => sli
 export const LIST_MAX = 16, SUB_MAX = 6;
 /** A column's or cell's list (ADR 0127 D1, D2). */
 const listFields = (): Record<string, JsonSchema> => ({
+  // the kinds with a field of their own first: the check takes the first form whose required fields are there, and a row requires none
   list: {...list({oneOf: [
+    object({
+      stat: text('A number, drawn large (40px) in the accent colour, such as "120" or "+15%". Numbers written one after another stand side by side, up to 4 in a row.', 10),
+      unit: text('Its unit, beside it on the same baseline, smaller (19px), such as 「社」.', 8),
+      text: text('A small text under the number.', 30),
+    }, ['stat'], 'A large number.'),
+    object({
+      when: text('A year, a date or a time, such as "2020" or "10:00", drawn in a column on the left (as wide as the widest of the events written one after another).', 12),
+      head: text('What happened, bold.', 40),
+      text: text('A text under the head, smaller (or the event itself, without a head).', 120),
+    }, ['when'], 'A dated event (write a head or a text).'),
+    object({
+      flow: {...list(text('A step.', 20), 8, 2), description: 'The steps, joined by arrows, in rounded frames; onto the next line after an arrow where the column ends.'},
+      head: text('A small bold head over the flow.', 40),
+    }, ['flow'], 'A flow of 2 to 8 steps.'),
+    object({
+      chips: {...list(text('A short word.', 24), 16, 1), description: 'Short words side by side in rounded frames (such as qualifications), onto the next line where the column ends.'},
+      head: text('A small bold head over the chips.', 40),
+    }, ['chips'], 'Chips.'),
     text('A row of plain text, drawn as a ・ line of text is (a ・ or "- " at its start is taken off).', 120),
     object({
       head: text('The row\'s head, bold.', 40),
@@ -84,8 +103,8 @@ const listFields = (): Record<string, JsonSchema> => ({
       emphasis: {type: 'boolean', description: 'true: the row is the one line to remember, drawn bold in a tinted band as wide as its text, with no bullet or number. One per slide.'},
       sub: {...list(text('A sub-item.', 60), SUB_MAX, 1), description: 'Sub-items under the row, one level, drawn smaller and indented.'},
     }, [], 'A row: a bold head and a small text under it (write at least one).'),
-  ]}, LIST_MAX, 1), description: 'A list in place of a figure or text: each item a string (a plain row) or a row {head, text, emphasis, sub}. Keep it short: up to 6 items, heads up to 16 characters, texts up to 50.'},
-  numbered: {type: 'boolean', description: 'With list: number the rows 1, 2, … in place of the bullets (the emphasised row is not counted).'},
+  ]}, LIST_MAX, 1), description: 'A list in place of a figure or text: each item a string (a plain row), a row {head, text, emphasis, sub}, a number {stat, unit, text}, a dated event {when, head, text}, a flow {flow, head} or chips {chips, head}: one kind per item. Keep it short: up to 6 items, heads up to 16 characters, texts up to 50. render_deck draws only the figures of the slides: see a list in export_deck_pptx.'},
+  numbered: {type: 'boolean', description: 'With list: number the rows 1, 2, … in place of the bullets (the emphasised row, numbers, events, flows and chips are not counted).'},
 });
 
 const slideShape = (figure: JsonSchema): JsonSchema => object({
@@ -222,12 +241,15 @@ function deckIssues<T>(input: unknown, validateFigure: (figure: unknown, at: Fig
       if (has('figure')) checkFigure(col['figure'], path => columnFigurePath(i, j, path), issues, validateFigure);
     });
   });
-  return issues;
+  // an item with two kinds was checked as the first form it matched: its other kind's fields are not that form's, which says nothing more
+  const mixed = issues.flatMap(x => isIssue(x) && x.message.endsWith('write one kind per item (split it into two items)') ? [`${x.path}.`] : []);
+  return mixed.length ? issues.filter(x => !(isIssue(x) && mixed.some(p => x.path.startsWith(p)))) : issues;
 }
+const isIssue = (x: unknown): x is SpecIssue => typeof x === 'object' && x !== null && typeof (x as SpecIssue).path === 'string' && typeof (x as SpecIssue).message === 'string';
 
 /**
  * What is wrong with what a column or cell holds (ADR 0127 D2): it holds exactly one of figure, text and list; `numbered` goes with a list;
- * each row of the list has a head or a text.
+ * each item of the list is of one kind, and a row or an event has a head or a text.
  */
 function contentIssues(c: Json, at: string): SpecIssue[] {
   const kinds = (['figure', 'text', 'list'] as const).filter(k => c[k] !== undefined), out: SpecIssue[] = [];
@@ -236,7 +258,10 @@ function contentIssues(c: Json, at: string): SpecIssue[] {
   if (c['numbered'] !== undefined && c['list'] === undefined) out.push({path: `${at}.numbered`, message: 'is for a list: write list, or leave numbered out'});
   const items = c['list'];
   if (Array.isArray(items)) items.forEach((x: unknown, k) => {
-    if (typeof x === 'object' && x !== null && !Array.isArray(x) && (x as Json)['head'] === undefined && (x as Json)['text'] === undefined) out.push({path: `${at}.list[${k}]`, message: 'has neither head nor text: write one of them'});
+    if (typeof x !== 'object' || x === null || Array.isArray(x)) return;
+    const item = x as Json, kinds = KIND_FIELDS.filter(f => item[f] !== undefined), here = `${at}.list[${k}]`;
+    if (kinds.length > 1) out.push({path: here, message: `has both ${kinds[0]} and ${kinds[1]}: write one kind per item (split it into two items)`});
+    else if ((kinds.length === 0 || kinds[0] === 'when') && item['head'] === undefined && item['text'] === undefined) out.push({path: here, message: 'has neither head nor text: write one of them'});
   });
   return out;
 }

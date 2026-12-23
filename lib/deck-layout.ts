@@ -3,7 +3,7 @@
 // (lib/present/slide-svg.ts), so a slide shown by `serve` and the same slide in the .pptx sit the same. Pure: the widths come in as a function.
 import {longestUnitWidth, wrapBalanced, wrapText} from './wrap.ts';
 import {splitAtoms} from './atoms.ts';
-import {bare, isEmphasis, type ListItem} from './deck-lists.ts';
+import {bare, isEmphasis, isNumbered, kindOf, type ListItem, type ListRow, type ListStat, type ListWhen} from './deck-lists.ts';
 
 /** The slide, in px at 96 dpi: 13.333 × 7.5 in, PowerPoint's 16:9. */
 export const SLIDE_W = 1280, SLIDE_H = 720;
@@ -58,7 +58,7 @@ export interface ColumnPlace {x: number; width: number; caption: TextBlock | nul
 export interface Run {text: string; bold: boolean; color: string}
 /** A text box: lines of runs, each line `pitch` px below the last, inside an inset; `align` 'center' puts each line in the middle of the box (ADR 0066). */
 export interface TextBlock {kind: 'text'; name: string; x: number; y: number; width: number; size: number; pitch: number; lines: Run[][]; inset: {x: number; y: number}; align?: 'center' | 'right'; /** 'none': the lines are already broken (a cover, the source): the box does not wrap them again. */ wrap?: 'none'; /** ADR 0111 D6: the text is the slide's number (a slide-number field in the .pptx). */ field?: 'slidenum'}
-export interface RectBlock {kind: 'rect'; name: string; x: number; y: number; w: number; h: number; fill: string}
+export interface RectBlock {kind: 'rect'; name: string; x: number; y: number; w: number; h: number; fill: string; /** ADR 0127: rounded corners of this radius, and a 1px line of this colour; left out, a plain filled rectangle as before. */ radius?: number; stroke?: string}
 export type Block = TextBlock | RectBlock;
 export interface FigurePlace {x: number; y: number; w: number; h: number; k: number}
 
@@ -338,8 +338,8 @@ function planColumns(columns: readonly ColumnIn[], top: number, height: number, 
       const fw = k.c.figure.w * kk, fh = k.c.figure.h * kk;
       return {x: k.x, width: k.width, caption: k.caption, figure: {x: k.x + (k.width - fw) / 2, y: contentTop, w: fw, h: fh, k: kk}, text: [], noRoom: false, box: {w: k.width, h: contentH}};
     }
-    const body = columnBody(k.c, k.x, contentTop, k.width, w), limit = contentTop + contentH;
-    return {x: k.x, width: k.width, caption: k.caption, figure: null, text: body.blocks, noRoom: body.bottom > limit, ...noRoomItem(body, limit), box: {w: k.width, h: contentH}};
+    const body = columnBody(k.c, k.x, contentTop, k.width, w);
+    return {x: k.x, width: k.width, caption: k.caption, figure: null, text: body.blocks, ...roomOf(body, contentTop + contentH), box: {w: k.width, h: contentH}};
   });
 }
 
@@ -359,18 +359,18 @@ function columnText(text: string, x: number, top: number, width: number, w: Text
   return {blocks, bottom: yy - 4};
 }
 
-/** A column's text, or its list (ADR 0127) where it has one: its blocks from `top`, where they end, and (a list) where each item ends. */
-function columnBody(c: ColumnIn, x: number, top: number, width: number, w: TextWidth): {blocks: Block[]; bottom: number; ends?: number[]} {
+/** A column's text, or its list (ADR 0127) where it has one: its blocks from `top`, where they end, (a list) where each item ends, and its first item with a word wider than the column. */
+function columnBody(c: ColumnIn, x: number, top: number, width: number, w: TextWidth): {blocks: Block[]; bottom: number; ends?: number[]; wide?: number} {
   return c.list ? columnList(c.list, c.numbered === true, x, top, width, w) : columnText(c.text ?? '', x, top, width, w);
 }
 
-/** The first item of a list that ends past `limit` (ADR 0127 D5), as the field of a ColumnPlace. */
-const noRoomItem = (body: {ends?: number[]}, limit: number): {noRoomItem?: number} => {
-  const k = body.ends?.findIndex(e => e > limit) ?? -1;
-  return k >= 0 ? {noRoomItem: k} : {};
+/** Whether a column's body runs past `limit` or has a word wider than the column (ADR 0127 D5), and which item of its list, as the fields of a ColumnPlace. */
+const roomOf = (body: {bottom: number; ends?: number[]; wide?: number}, limit: number): {noRoom: boolean; noRoomItem?: number} => {
+  const k = body.wide ?? body.ends?.findIndex(e => e > limit) ?? -1;
+  return {noRoom: body.bottom > limit || body.wide !== undefined, ...(k >= 0 ? {noRoomItem: k} : {})};
 };
 
-/** How a list is drawn (ADR 0127 D3), px and RRGGBB: the sizes of the slide's text, the band of the callouts. */
+/** How a list is drawn (ADR 0127 D3), px and RRGGBB: the sizes of the slide's text, the band of the callouts, and the frames of a flow and of chips. */
 export const LIST_STYLE = {
   plain: {size: 19, bold: false, color: '1F2328'},
   head: {size: 19, bold: true, color: '1F2328'},
@@ -378,16 +378,29 @@ export const LIST_STYLE = {
   number: {size: 19, bold: true, color: '1F5FA8', gap: 10},
   sub: {size: 16, bold: false, color: '1F2328', dash: '5B6370'},
   band: {size: 19, bold: true, color: '1A2A3A', fill: STYLE.callout.fill, bar: STYLE.callout.bar, barW: 4, padX: 16, padY: 8},
-  /** Between items; between two string items, as between the paragraphs of a text. */
-  gap: 10, stringGap: 4,
+  /** A large number, its unit (on the number's baseline: 0.8 of a line down, as lib/pptx/shapes.ts reads a line), tiles side by side. */
+  stat: {size: 40, bold: true, color: '1F5FA8', unit: 19, unitGap: 4, baseline: 0.8, tileGap: 16, perRow: 4},
+  when: {size: 19, bold: true, color: '1F5FA8', gap: 12},
+  /** The head over a flow or chips. */
+  label: {size: 16, bold: true, color: '1F2328', gap: 4},
+  /** A step of a flow and a chip: a word in a rounded frame. */
+  box: {size: 16, bold: false, color: '1F2328', padX: 10, padY: 4, stroke: 'C9D3DF'},
+  flow: {fill: 'EEF4FB', radius: 6, arrow: {size: 19, bold: true, color: '1F5FA8'}, arrowGap: 6, lineGap: 6},
+  chips: {fill: 'F3F6FA', gap: 8},
+  /** Between items; between two string items, as between the paragraphs of a text; where the kind changes (a row, then numbers). */
+  gap: 10, stringGap: 4, kindGap: 16,
 } as const;
 
 /**
  * A list (ADR 0127 D3) from `top`: each row its bullet (or number), its bold head and its smaller text under it, or a band as wide as its
- * text (the emphasised row); sub-items under a row, indented one character. Every item is placed, fit or not (deckTexts records them all).
+ * text (the emphasised row); sub-items under a row, indented one character; numbers written one after another as tiles side by side; dated
+ * events with their dates in one column; a flow's steps and chips in rounded frames, broken onto more lines where the column ends. Every
+ * item is placed, fit or not (deckTexts records them all). `wide`: the first item with a word (a number, a date, a step, a chip) wider than the column.
  */
-function columnList(list: readonly ListItem[], numbered: boolean, x: number, top: number, width: number, w: TextWidth): {blocks: Block[]; bottom: number; ends: number[]} {
+function columnList(list: readonly ListItem[], numbered: boolean, x: number, top: number, width: number, w: TextWidth): {blocks: Block[]; bottom: number; ends: number[]; wide?: number} {
   const L = LIST_STYLE, blocks: Block[] = [], ends: number[] = [];
+  let wide: number | undefined;
+  const tooWide = (k: number, need: number, room: number) => { if (need > room + 0.5 && wide === undefined) wide = k; };
   const run = (text: string, st: {bold: boolean; color: string}): Run => ({text, bold: st.bold, color: st.color});
   /** Lines of `text` in a box at (bx, y) `bw` wide in style `st`; the y under it. */
   const put = (name: string, text: string, st: {size: number; bold: boolean; color: string}, bx: number, y: number, bw: number): number => {
@@ -395,8 +408,11 @@ function columnList(list: readonly ListItem[], numbered: boolean, x: number, top
     blocks.push(b);
     return y + lines.length * b.pitch;
   };
+  /** One word at (bx, y) in a box as wide as it (wrap "none": a wider font in PowerPoint does not break it onto a second line). */
+  const word = (name: string, text: string, st: {size: number; bold: boolean; color: string}, bx: number, y: number, inset = {x: 0, y: 0}): TextBlock =>
+    ({...textBlock(name, bx, y, w(text, st.size, st.bold) + 2 * inset.x, st.size, [[run(text, st)]], inset), wrap: 'none'});
   let count = 0;
-  const numbers = list.map(it => isEmphasis(it) ? 0 : ++count);
+  const numbers = list.map(it => isNumbered(it) ? ++count : 0);
   const markW = numbered ? Math.max(0, ...numbers.filter(n => n > 0).map(n => w(String(n), L.number.size, L.number.bold))) + L.number.gap : w('・', L.plain.size, false);
   /** A row's sub-items under `y`, one character in from `left`; the y under them. */
   const subs = (items: readonly string[] | undefined, left: number, y: number): number => {
@@ -409,10 +425,79 @@ function columnList(list: readonly ListItem[], numbered: boolean, x: number, top
     }
     return yy;
   };
+  /** Words in rounded frames from (x, y), side by side, onto the next line where the column ends; `between` draws what goes between two (a flow's arrow). The y under the last line. */
+  const frames = (k: number, words: readonly string[], name: string, fill: string, radius: (h: number) => number, y: number, between?: (cx: number, yy: number) => number): number => {
+    const st = L.box, h = Math.round(st.size * LINE) + 2 * st.padY, right = x + width;
+    let cx = x, yy = y;
+    words.forEach((t, i) => {
+      const bw = w(t, st.size, st.bold) + 2 * st.padX;
+      tooWide(k, bw, width);
+      if (i && between) cx = between(cx, yy);
+      else if (i) cx += L.chips.gap;
+      if (i && cx + bw > right + 0.5) { cx = x; yy += h + (between ? L.flow.lineGap : L.chips.gap); }
+      blocks.push({kind: 'rect', name, x: cx, y: yy, w: bw, h, fill, radius: radius(h), stroke: st.stroke}, word(`${name} text`, t, st, cx, yy, {x: st.padX, y: st.padY}));
+      cx += bw;
+    });
+    return yy + h;
+  };
+  const labelled = (head: string | undefined, y: number): number => head ? put('list head', head, L.label, x, y, width) + L.label.gap : y;
   let y = top;
   list.forEach((it, k) => {
-    if (k) y += typeof it === 'string' && typeof list[k - 1] === 'string' ? L.stringGap : L.gap;
-    if (isEmphasis(it) && typeof it === 'object') {
+    const kind = kindOf(it), prev = k ? list[k - 1] : undefined;
+    if (prev !== undefined) y += kindOf(prev) !== kind ? L.kindGap : typeof it === 'string' && typeof prev === 'string' ? L.stringGap : kind === 'stat' ? 0 : L.gap;
+    if (typeof it === 'object' && 'stat' in it) {
+      // numbers one after another are tiles of one row (up to perRow), the row as tall as its tallest tile: each is placed with the first of its row
+      let first = k;
+      while (first > 0 && kindOf(list[first - 1] as ListItem) === 'stat') first--;
+      let last = k;
+      while (last + 1 < list.length && kindOf(list[last + 1] as ListItem) === 'stat') last++;
+      if ((k - first) % L.stat.perRow !== 0) return;
+      const st = L.stat, perRow = Math.min(st.perRow, last - first + 1), tileW = (width - st.tileGap * (perRow - 1)) / perRow;
+      const row = list.slice(k, Math.min(last + 1, k + perRow)) as ListStat[];
+      if (k > first) y += L.gap;
+      const bottoms = row.map((t, j) => {
+        const tx = x + j * (tileW + st.tileGap), num = word('list stat', t.stat, st, tx, y), numW = num.width;
+        blocks.push(num);
+        const unitW = t.unit ? w(t.unit, st.unit, st.bold) : 0;
+        if (t.unit) blocks.push(word('list unit', t.unit, {size: st.unit, bold: st.bold, color: st.color}, tx + numW + st.unitGap, y + st.baseline * (num.pitch - Math.round(st.unit * LINE))));
+        tooWide(k + j, numW + (t.unit ? st.unitGap + unitW : 0), tileW);
+        return t.text ? put('list text', t.text, L.text, tx, y + num.pitch, tileW) : y + num.pitch;
+      });
+      y = Math.max(...bottoms);
+      for (const _ of row) ends.push(y);
+      return;
+    }
+    if (typeof it === 'object' && 'when' in it) {
+      // the dates of events written one after another in one column, as wide as the widest of them
+      let first = k, last = k;
+      while (first > 0 && kindOf(list[first - 1] as ListItem) === 'when') first--;
+      while (last + 1 < list.length && kindOf(list[last + 1] as ListItem) === 'when') last++;
+      const st = L.when, whenW = Math.max(...(list.slice(first, last + 1) as ListWhen[]).map(t => w(t.when, st.size, st.bold)));
+      tooWide(k, whenW, width);
+      const when = word('list when', it.when, st, x, y), bx = x + whenW + st.gap, bw = width - whenW - st.gap;
+      blocks.push(when);
+      let yy = y;
+      if (it.head) yy = put('list head', it.head, L.head, bx, yy, bw);
+      if (it.text) yy = put('list text', it.text, it.head ? L.text : L.plain, bx, yy, bw);
+      y = Math.max(yy, y + when.pitch);
+      ends.push(y);
+      return;
+    }
+    if (typeof it === 'object' && 'flow' in it) {
+      const a = L.flow.arrow, arrowW = w('→', a.size, a.bold), boxH = Math.round(L.box.size * LINE) + 2 * L.box.padY;
+      y = frames(k, it.flow, 'list flow', L.flow.fill, () => L.flow.radius, labelled(it.head, y), (cx, yy) => {
+        blocks.push(word('list arrow', '→', a, cx + L.flow.arrowGap, yy + (boxH - Math.round(a.size * LINE)) / 2));
+        return cx + 2 * L.flow.arrowGap + arrowW;
+      });
+      ends.push(y);
+      return;
+    }
+    if (typeof it === 'object' && 'chips' in it) {
+      y = frames(k, it.chips, 'list chip', L.chips.fill, h => h / 2, labelled(it.head, y));
+      ends.push(y);
+      return;
+    }
+    if (isEmphasis(it)) {
       const st = L.band, inner = width - st.barW - 2 * st.padX;
       const lines = [it.head, it.text].flatMap(t => t ? wrapped(t, st.size, inner, w, true) : []);
       // as wide as its text when each part is one line (wrap "none": a wider font in PowerPoint does not break it out of the band)
@@ -432,13 +517,14 @@ function columnList(list: readonly ListItem[], numbered: boolean, x: number, top
     const bx = x + markW, bw = width - markW;
     if (typeof it === 'string') y = put('list text', bare(it), L.plain, bx, y, bw);
     else {
-      if (it.head) y = put('list head', it.head, L.head, bx, y, bw);
-      if (it.text) y = put('list text', it.text, it.head ? L.text : L.plain, bx, y, bw);
-      y = subs(it.sub, bx, y);
+      const r = it as ListRow;
+      if (r.head) y = put('list head', r.head, L.head, bx, y, bw);
+      if (r.text) y = put('list text', r.text, r.head ? L.text : L.plain, bx, y, bw);
+      y = subs(r.sub, bx, y);
     }
     ends.push(y);
   });
-  return {blocks, bottom: ends.at(-1) ?? top, ends};
+  return {blocks, bottom: ends.at(-1) ?? top, ends, ...(wide === undefined ? {} : {wide})};
 }
 
 /** A caption over a cell or column `width` wide at (x, top), and the height it takes (with the space under it). */
@@ -481,8 +567,8 @@ function planCells(columns: readonly ColumnIn[], grid: GridIn, top: number, heig
       const fw = k.c.figure.w * kk, fh = k.c.figure.h * kk;
       return {x: k.x, width: k.width, caption: k.caption, figure: {x: k.x + (k.width - fw) / 2, y: k.contentTop, w: fw, h: fh, k: kk}, text: [], noRoom: false, box: {w: k.width, h: k.contentH}};
     }
-    const body = columnBody(k.c, k.x, k.contentTop, k.width, w), limit = k.contentTop + k.contentH + 0.5;
-    return {x: k.x, width: k.width, caption: k.caption, figure: null, text: body.blocks, noRoom: body.bottom > limit, ...noRoomItem(body, limit), box: {w: k.width, h: Math.max(0, k.contentH)}};
+    const body = columnBody(k.c, k.x, k.contentTop, k.width, w);
+    return {x: k.x, width: k.width, caption: k.caption, figure: null, text: body.blocks, ...roomOf(body, k.contentTop + k.contentH + 0.5), box: {w: k.width, h: Math.max(0, k.contentH)}};
   });
   return {places, short};
 }
