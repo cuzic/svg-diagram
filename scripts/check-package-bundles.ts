@@ -155,6 +155,7 @@ try {
         ...(!bands.includes('fta.js') ? ['fta-rules.js'] : []),
         ...(!bands.includes('forest.js') ? ['forest-rules.js'] : []),
         ...(!bands.includes('route-strip.js') ? ['route-strip-rules.js', 'emit-route-strip.js', 'clock.js'] : []),
+        ...(!bands.includes('geo-map.js') ? ['geo-map-rules.js', 'emit-geo-map.js', 'geo.js'] : []),
         ...(!bands.includes('table.js') ? ['table-rules.js', 'table-number-rules.js'] : []),
         ...(!bands.includes('swimlane.js') ? ['swimlane-rules.js'] : []),
         ...(!bands.some(band => ['box.js', 'group.js', 'grid.js', 'row.js', 'quadrant.js'].includes(band)) ? ['layout-metrics.js'] : [])],
@@ -222,6 +223,18 @@ try {
     include: 'bands/route-strip.js', draw: true,
     exclude: [...legacy, 'full-definitions.js', 'dsl-pure.js', 'layout-measure.js', 'layout-connect.js', 'reveal-handlers.js', 'band-ids.js',
       'emit-html.js', 'emit-figures.js', 'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js', 'web-measure.js'],
+  }];
+  const geoMapDrawCases = [{
+    name: 'Geo map',
+    source: `
+      import {renderBands} from 'svg-diagram/core';
+      import {geoMap} from 'svg-diagram/bands/geo-map';
+      export const draw = (measure = ${measure}) => renderBands([geoMap({places: [{id: 'a', lat: 35.1, lon: 138.2, label: 'Review'}, {id: 'b', lat: 35.3, lon: 138.3, label: 'View'}], routes: [{through: ['a', 'b']}]})], {width: 480, measure});
+    `,
+    include: 'bands/geo-map.js', draw: true,
+    exclude: [...legacy, 'full-definitions.js', 'dsl-pure.js', 'layout-measure.js', 'layout-connect.js', 'reveal-handlers.js', 'band-ids.js',
+      'emit-html.js', 'emit-figures.js', 'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js', 'web-measure.js',
+      'bands/route-strip.js'],
   }];
   const browserDrawCases = [
     {name: './browser', source: `
@@ -303,6 +316,7 @@ try {
     ...comicDrawCases,
     ...chatDrawCases,
     ...routeStripDrawCases,
+    ...geoMapDrawCases,
     ...specCases,
     {name: 'HTML box adapter', source: "export {boxHtml} from 'svg-diagram/html/bands/box';",
       include: 'box-style.js',

@@ -44,6 +44,9 @@ const internalExports = {
     detachData: 'copies diagram data for the renderer',
     layoutFitted: 'lays out a diagram for the renderer',
   },
+  './dsl/geo-map.ts': {
+    geoMapIssues: 'checks a simple map input for the DSL and the spec part (ADR 0126 D8)',
+  },
   './dsl/route-strip.ts': {
     routeStripIssues: 'checks a route strip input for the DSL and the spec part (ADR 0125 D3)',
   },
