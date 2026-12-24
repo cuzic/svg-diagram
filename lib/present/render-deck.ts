@@ -92,9 +92,15 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
     const lo = r.result.laidOut;
     return {svg: r.result.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: [...(r.fallback ? [r.fallback] : []), ...(r.fillWidth ? [r.fillWidth] : []), ...r.result.verdict.warnings]};
   };
+  /** ADR 0140 D3: slide by slide, back to the event loop after each one drawn: the native memory of what resvg drew is freed only from there. */
+  const eachSlide = async <S, T>(list: readonly S[], f: (s: S, i: number) => Promise<T> | T): Promise<T[]> => {
+    const out: T[] = [];
+    for (const [i, s] of list.entries()) { out.push(await f(s, i)); if (!hit[i]) await new Promise(r => setImmediate(r)); }
+    return out;
+  };
   // the columns' shares chosen from what they hold where they are left to choice (ADR 0061)
   const shares: (number[] | undefined)[] = deck.slides.map(() => undefined);
-  const chosenFigures: ((DrawnFigure | undefined)[] | null | undefined)[] = await Promise.all(deck.slides.map(async (s, i) => {
+  const chosenFigures: ((DrawnFigure | undefined)[] | null | undefined)[] = await eachSlide(deck.slides, async (s, i) => {
     if (hit[i] || !s.columns || !autoColumns(deck, s)) return undefined;
     const columns = s.columns, failures: string[][] = [];
     const chosen = await chooseColumns({...s, columns}, width, maxScale(fitOf(deck, s)), async (j, w) => {
@@ -116,16 +122,16 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
       const lo = r.laidOut, note = said[j];
       return {svg: r.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: [...(note ? [note] : []), ...r.verdict.warnings]};
     });
-  }));
+  });
   const shared = deck.slides.map((s, i) => ({...s, columns: s.columns && sharedColumns(s.columns, shares[i])}));
   const rooms = shared.map(s => figureRooms(s, width));
-  const figures = await Promise.all(deck.slides.map((s, i) => hit[i] || chosenFigures[i] !== undefined ? undefined : draw(i, s.figure, fitOf(deck, s), rooms[i]?.figure ?? null)));
-  const columnFigures = await Promise.all(shared.map((s, i) => {
+  const figures = await eachSlide(deck.slides, (s, i) => hit[i] || chosenFigures[i] !== undefined ? undefined : draw(i, s.figure, fitOf(deck, s), rooms[i]?.figure ?? null));
+  const columnFigures = await eachSlide(shared, (s, i) => {
     const chosen = chosenFigures[i];
     if (chosen === null) return [null];
     if (chosen) return chosen;
     return hit[i] ? [] : Promise.all((s.columns ?? []).map((c, j, all) => c.text === undefined ? draw(i, c.figure, fitOf(deck, s), rooms[i]?.columns[j] ?? null, j, columnWidths(all, s.grid)[j]) : undefined));
-  }));
+  });
   const font = outlineFontFromFiles(cfg.fonts);
   const box = (t: string, family: Parameters<typeof textBox>[1], size: number, weight: number) => textBox(t, family, size, weight, cfg.fonts);
   const pptxFonts = fontsOf(undefined);
