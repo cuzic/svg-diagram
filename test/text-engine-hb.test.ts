@@ -89,10 +89,9 @@ test('monospaced runs are shaped without ligatures: -- and -> stay two glyphs, a
 
 test('a borrowed glyph is the sans one, scaled to the monospaced font\'s units, and shaped as the Node path\'s outlines', () => {
   for (const [text, weight] of [['aあ。b', 400], ['設定 --dry-run', 700]] as const) {
-    // the Node path numbers its fonts as they are first used, so the ids differ in their slot; the glyphs and their outlines are the same
+    // both paths number a borrowed font by the same fixed table (ADR 0140 D2a: sans is slot 1), so the ids are the same too
     const node = outlineFontFromFiles(JA_FONTS), got = engine.font.shape(text, 'mono', weight), want = node.shape(text, 'mono', weight);
-    const placed = (s: typeof got) => ({upem: s.upem, glyphs: s.glyphs.map(g => ({...g, id: g.id % 0x10000}))});
-    assert.deepEqual(placed(got), placed(want), text);
+    assert.deepEqual(got, want, text);
     got.glyphs.forEach((g, i) => assert.equal(engine.font.path(g.id, 'mono', weight), node.path(want.glyphs[i]?.id ?? -1, 'mono', weight), `${text}: glyph ${i}`));
   }
   const [a, ja] = engine.font.shape('aあ', 'mono', 400).glyphs;

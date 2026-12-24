@@ -193,12 +193,14 @@ export function measureWithFonts(requests: Map<string, MeasureRequest>, specs?: 
  * The font files as the outlines of `serve`'s slides (ADR 0056 D2): the same file per family and weight as the measuring above, the same
  * `wght`, and a glyph the primary font lacks taken from the same fallbacks in the same order (a color font is left out: its glyphs are
  * pictures, not outlines, so such a character stays live text). A fallback's glyph is scaled to the primary font's units, and its id
- * carries which font it is from (outlineText keys glyphs by family, weight and id).
+ * carries which font it is from (outlineText keys glyphs by family, weight and id) by a fixed table, not the order the fonts were first
+ * used in, so a slide's SVG does not depend on the slides drawn before it (ADR 0140 D2a): 0 the family's own font, 1 sans, 2 emoji.
  */
 export function outlineFontFromFiles(specs?: FontSpecs): OutlineFont {
   const hb = harfbuzz();
-  const slots: Loaded[] = [];
-  const slotOf = (f: Loaded): number => { let i = slots.indexOf(f); if (i < 0) { slots.push(f); i = slots.length - 1; } return i; };
+  // the fonts a glyph id's slot (id / 0x10000) names, for a family and weight: the slot is unique within them, which is all outlineText needs
+  const slots = (family: FontFamily, weight: number): (Loaded | null)[] =>
+    [must(fontFor(family, weight, specs)), fontFor('sans', weight, specs, false), fontFor('emoji', weight, specs, false)];
   const outlined = (f: Loaded) => !(f.face.hasColorPng() || f.face.hasColorLayers());
   const fontOf = (family: FontFamily, weight: number, cp: number): Loaded | null => {
     const f = must(fontFor(family, weight, specs));
@@ -220,7 +222,7 @@ export function outlineFontFromFiles(specs?: FontSpecs): OutlineFont {
       let run = '', runFont: Loaded = primary;
       const flush = () => {
         if (!run) return;
-        const k = primary.upem / runFont.upem, slot = slotOf(runFont);
+        const k = primary.upem / runFont.upem, slot = slots(family, weight).indexOf(runFont);
         for (const g of shapeIn(runFont, run, weight, runFont === primary ? family : undefined)) glyphs.push({id: slot * 0x10000 + g.id, xAdvance: g.xAdvance * k, xOffset: g.xOffset * k, yOffset: g.yOffset * k});
         run = '';
       };
@@ -233,7 +235,7 @@ export function outlineFontFromFiles(specs?: FontSpecs): OutlineFont {
       return {upem: primary.upem, glyphs};
     },
     path(id, family, weight) {
-      const primary = must(fontFor(family, weight, specs)), f = must(slots[Math.floor(id / 0x10000)]);
+      const primary = must(fontFor(family, weight, specs)), f = must(slots(family, weight)[Math.floor(id / 0x10000)]);
       f.font.setVariations([new hb.Variation('wght', weight)]);
       const d = f.font.glyphToPath(id % 0x10000);
       if (f === primary || f.upem === primary.upem) return d;
