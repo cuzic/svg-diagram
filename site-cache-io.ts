@@ -8,7 +8,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {fontEnvHash, toolHash} from './drift-cache-io.ts';
 import type {Probe, ReadFile} from './lib/drift-cache.ts';
 import {readingImage} from './lib/image-file.ts';
-import {inLoader, recordEdges, type ResolveEdge} from './lib/resolve-hook.ts';
+import {inLoader, recordEdges, recordLoads, type ResolveEdge} from './lib/resolve-hook.ts';
 import type {LoadedDeck} from './lib/deck-file.ts';
 import {depsOf, depsSha256} from './lib/source-deps.ts';
 import {currentMeasure} from './lib/measure.ts';
@@ -32,11 +32,12 @@ let rawRead: Fn = () => null, rawList: Fn = () => null;
 const bytesHash = (f: string): string | null => { try { return sha(rawRead.call(fs, f) as Uint8Array); } catch { return null; } };
 /** The names under a folder (all the way down when `recursive`), hashed; null when it cannot be read. */
 export const listingOf = (f: string, recursive: boolean): string | null => { try { return listingHash((rawList.call(fs, f, {recursive}) as string[]).map(String)); } catch { return null; } };
-const noteRead = (p: unknown): void => {
+/** `got`: what the read returned (bytes are hashed as they are; decoded text, by reading the bytes again). */
+const noteRead = (p: unknown, got?: unknown): void => {
   const f = now && pathOf(p);
   if (!f) return;
   // a file read once as data stays data, whoever reads it after (the loader, readImage)
-  const n = {sha256: bytesHash(f), own: (all.reads.get(f)?.own ?? true) && (inLoader() || readingImage() || ownFile(f))};
+  const n = {sha256: got instanceof Uint8Array ? sha(got) : bytesHash(f), own: (all.reads.get(f)?.own ?? true) && (inLoader() || readingImage() || ownFile(f))};
   (now as typeof all).reads.set(f, n); all.reads.set(f, n);
 };
 const noteListing = (p: unknown, opts: unknown): void => {
@@ -55,27 +56,30 @@ function patch(): void {
   const rd = F['readFileSync'] as Fn, ex = F['existsSync'] as Fn, ls = F['readdirSync'] as Fn, ard = F['readFile'] as Fn, als = F['readdir'] as Fn, prd = P['readFile'] as Fn, pls = P['readdir'] as Fn;
   rawRead = rd; rawList = ls;
   // each read is noted as the file is now (hashed from its bytes again: the result may be decoded text)
-  F['readFileSync'] = (...a) => { try { return rd.apply(fs, a); } finally { noteRead(a[0]); } };
+  F['readFileSync'] = (...a) => { let r: unknown; try { return r = rd.apply(fs, a); } finally { noteRead(a[0], r); } };
   F['existsSync'] = (...a) => { const r = ex.apply(fs, a) as boolean, f = now && pathOf(a[0]); if (f && now) { now.probes.set(f, r); all.probes.set(f, r); } return r; };
   F['readdirSync'] = (...a) => { try { return ls.apply(fs, a); } finally { noteListing(a[0], a[1]); } };
   // the callback forms: the last argument is the callback
-  const viaCallback = (orig: Fn, note: (p: unknown, opts: unknown) => void) => (...a: unknown[]) => {
+  const viaCallback = (orig: Fn, note: (p: unknown, r: unknown, opts: unknown) => void) => (...a: unknown[]) => {
     const cb = a[a.length - 1] as Fn, at = a[0], opts = a.length > 2 ? a[1] : undefined;
-    return orig.apply(fs, [...a.slice(0, -1), (err: unknown, r: unknown) => { note(at, opts); cb(err, r); }]);
+    return orig.apply(fs, [...a.slice(0, -1), (err: unknown, r: unknown) => { note(at, r, opts); cb(err, r); }]);
   };
-  F['readFile'] = viaCallback(ard, noteRead);
-  F['readdir'] = viaCallback(als, noteListing);
-  P['readFile'] = async (...a) => { try { return await prd.apply(fs.promises, a); } finally { noteRead(a[0]); } };
+  F['readFile'] = viaCallback(ard, (p, r) => noteRead(p, r));
+  F['readdir'] = viaCallback(als, (p, _r, opts) => noteListing(p, opts));
+  P['readFile'] = async (...a) => { let r: unknown; try { return r = await prd.apply(fs.promises, a); } finally { noteRead(a[0], r); } };
   P['readdir'] = async (...a) => { try { return await pls.apply(fs.promises, a); } finally { noteListing(a[0], a[1]); } };
   syncBuiltinESMExports(); // a figure's `import {readFileSync} from 'node:fs'` is bound to the original until the exports are synced
 }
 
 // ---- the modules: importer -> target, for the whole process (ADR 0140 D1) ------------------------------------------------------------
 const edges = new Map<string, ResolveEdge[]>();
+/** Each module file's hash when the loader loaded it: what the figures ran (a save later in the run must not be taken for it). */
+const loadedHash = new Map<string, string | null>();
 const seenEdge = new Set<string>();
 /** Start noting the modules resolved: before the first figure is read, so no slide misses what an earlier one loaded. */
 export function startSiteCache(): void {
   patch();
+  recordLoads(url => { const f = fileURLToPath(url); if (!loadedHash.has(f)) loadedHash.set(f, bytesHash(f)); });
   recordEdges(e => {
     const k = `${e.from}\0${e.specifier}\0${e.to}`;
     if (seenEdge.has(k)) return;
@@ -194,7 +198,7 @@ export function openSiteCache(cacheDir: string): {ok: true; cache: SiteCache} | 
           for (const [f, n] of mine.reads) read.set(f, n.sha256);
           for (const [f, n] of all.reads) if (!n.own && !keyed.has(f) && !read.has(f)) read.set(f, n.sha256);
           // the modules its .ts figures reach, as they are now
-          for (const [fk, f] of loaded.sources) if (slideOf(fk) === i && !loaded.videos?.has(fk)) for (const m of moduleFiles(f)) if (!read.has(m)) read.set(m, world.hashOf(m));
+          for (const [fk, f] of loaded.sources) if (slideOf(fk) === i && !loaded.videos?.has(fk)) for (const m of moduleFiles(f)) if (!read.has(m)) read.set(m, loadedHash.has(m) ? loadedHash.get(m) ?? null : world.hashOf(m));
           const probes: Probe[] = [...all.probes].map(([p, e]) => ({path: p, exists: e}));
           const listings: Listing[] = [...all.listings].map(([p, h]) => ({path: p, sha256: h}));
           const entry = makeSiteEntry(k, slide, [...read].map(([p, s]): ReadFile => ({path: p, sha256: s})), probes, listings);

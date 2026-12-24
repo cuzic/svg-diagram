@@ -281,3 +281,40 @@ test('a file read as data by a helper: also when a later slide imports it, and w
   const listed = await run(dir, deck, '--out', 'listed');
   assert.match(listed.stdout, /✓ 3 slides: [23] drawn/, 'a file added deep in a folder listed recursively');
 });
+
+// review 2 of PR #712: imageFile() reads its picture when it is called (once a process), not at each drawing like image()
+test('a picture read by imageFile(), on two slides', async () => {
+  const dir = path.join(base, 'imagefile');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, '.svg-diagram.json'), JSON.stringify({measure: 'font', fonts: JA_FONTS}));
+  fs.writeFileSync(path.join(dir, 'a.png'), await png('#c00'));
+  fs.writeFileSync(path.join(dir, 'F.ts'), `import {diagram} from 'svg-diagram';\nimport {imageFile} from 'svg-diagram/bands/image/node';\nexport default () => diagram({theme: 'blue', title: 'F'}).add(imageFile(new URL('./a.png', import.meta.url), {alt: 'a'}));\n`);
+  const deck = path.join(dir, 'deck.json');
+  fs.writeFileSync(deck, JSON.stringify({slides: [{title: '一', figure: 'F.ts'}, {title: '二', figure: 'F.ts'}]}));
+  assert.equal((await run(dir, deck, '--out', 'o1')).status, 0);
+  fs.writeFileSync(path.join(dir, 'a.png'), await png('#00c'));
+  const [a, b] = await Promise.all([run(dir, deck, '--out', 'o2'), run(dir, deck, '--out', 'o3', '--no-cache')]);
+  assert.equal(a.status, 0, a.stderr);
+  assert.equal(b.status, 0, b.stderr);
+  assert.deepEqual(slidesOf(path.join(dir, 'o2')), slidesOf(path.join(dir, 'o3')));
+  assert.equal(drawnOf(a.stdout), 2);
+});
+
+// review 2 of PR #712: a module changed while the run goes on is kept with the content the figures ran, not the content at the end
+test('a module saved during the run', async () => {
+  const dir = path.join(base, 'during');
+  fs.mkdirSync(path.join(dir, 'shared'), {recursive: true});
+  fs.writeFileSync(path.join(dir, '.svg-diagram.json'), JSON.stringify({measure: 'font', fonts: JA_FONTS}));
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({name: 'p', type: 'module', imports: {'#shared/*': './shared/*'}}));
+  fs.writeFileSync(path.join(dir, 'shared', 'h.ts'), `export default 'h1';\n`);
+  // the first figure stands for a save made while the run goes on: it rewrites h.ts after loading it
+  fs.writeFileSync(path.join(dir, 'S0.ts'), `${fig('S0', `import h from '#shared/h.ts';\nimport {writeFileSync} from 'node:fs';\nwriteFileSync(new URL('./shared/h.ts', import.meta.url), "export default 'h2';\\n");`, 'h')}`);
+  fs.writeFileSync(path.join(dir, 'S1.ts'), fig('S1', `import h from '#shared/h.ts';`, 'h'));
+  const deck = path.join(dir, 'deck.json');
+  fs.writeFileSync(deck, JSON.stringify({slides: [{title: 'S0', figure: 'S0.ts'}, {title: 'S1', figure: 'S1.ts'}]}));
+  assert.equal((await run(dir, deck, '--out', 'o1')).status, 0);
+  const a = await run(dir, deck, '--out', 'o2'), b = await run(dir, deck, '--out', 'o3', '--no-cache');
+  assert.equal(a.status, 0, a.stderr);
+  assert.equal(b.status, 0, b.stderr);
+  assert.deepEqual(slidesOf(path.join(dir, 'o2')), slidesOf(path.join(dir, 'o3')), 'S1 was drawn with h1: it is not reused once h.ts is h2');
+});

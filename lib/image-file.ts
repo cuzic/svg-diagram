@@ -18,7 +18,7 @@ let onRead: ((file: string) => void) | null = null;
 export function recordImageReads(fn: ((file: string) => void) | null): void { onRead = fn; }
 
 let reading = 0;
-/** Whether readImage is reading a picture now (ADR 0140 D1: a picture is read again at each drawing, so it is the drawing slide's only). */
+/** Whether a drawing is reading its pictures now (resolveImages; ADR 0140 D1: those are read again at each drawing, so they are the drawing slide's only. imageFile() reads at its call, once: not this). */
 export const readingImage = (): boolean => reading > 0;
 
 /** `src`: a file path (relative: from `baseDir` — the folder of the diagram source, else the working folder), a file: URL (`new URL('./a.png', import.meta.url)`), or a ready `data:image/…;base64,` URI. */
@@ -27,8 +27,7 @@ export function readImage(src: string | URL, baseDir: string = process.cwd()): I
   const file = src instanceof URL ? fileURLToPath(src) : src.startsWith('file:') ? fileURLToPath(src) : path.resolve(baseDir, String(src));
   onRead?.(file);
   let buf: Buffer;
-  reading++;
-  try { buf = fs.readFileSync(file); } catch (e) { throw new Error(`image(): cannot read ${file} (${(e as NodeJS.ErrnoException).code ?? (e as Error).message})`); } finally { reading--; }
+  try { buf = fs.readFileSync(file); } catch (e) { throw new Error(`image(): cannot read ${file} (${(e as NodeJS.ErrnoException).code ?? (e as Error).message})`); }
   return describeImage(buf);
 }
 
@@ -158,5 +157,6 @@ export function contentMap(rgba: Uint8Array | Buffer, w: number, h: number): {ce
 
 /** Read the pictures image() left for later, relative to the diagram's source. */
 export function resolveImages(bands: readonly Band[], baseDir: string): void {
-  for (const band of bands) if (band.type === 'image') resolveImageBand(band, baseDir);
+  reading++;
+  try { for (const band of bands) if (band.type === 'image') resolveImageBand(band, baseDir); } finally { reading--; }
 }
