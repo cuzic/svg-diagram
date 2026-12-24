@@ -54,7 +54,9 @@ if (siteOut && pngOut && isInside(real(siteOut), real(pngOut))) usage(`--out ${s
 const keepGoing = args.includes('--keep-going');
 const inputs = args.filter((a, i) => a !== '--keep-going' && !VALUED.includes(a) && !VALUED.includes(args[i - 1] ?? ''));
 if (!inputs.length) usage('name the decks (deck.json files), or one site.json');
-const failNow = (lines: readonly string[]): never => { for (const l of lines) console.error(l.startsWith('✗') ? l : `✗ ${l}`); process.exit(1); };
+/** ADR 0140 D4: once the decks are drawn, the summary line comes before the errors of any later failure too. */
+let beforeFail = (): void => {};
+const failNow = (lines: readonly string[]): never => { beforeFail(); for (const l of lines) console.error(l.startsWith('✗') ? l : `✗ ${l}`); process.exit(1); };
 const fail = failNow;
 
 // --- what to draw: deck files, or one site.json (D1, D5) ---------------------------------------------------------------------------
@@ -136,7 +138,9 @@ recordResolved(url => { if (url.startsWith('file:')) reads.add(fileURLToPath(url
 recordImageReads(f => reads.add(path.resolve(f)));
 interface Drawn {deck: SiteDeck; slug: string; title: string; slides: RenderedSlide[]; /** ADR 0134: the indexes of the placeholders. */ failed: Set<number>; /** The project's fonts: the emoji left as text are drawn with them in the PNGs. */ fonts: ReturnType<typeof loadConfig>['fonts']}
 const drawn: Drawn[] = [], errors: string[] = [], placeholders: string[] = [];
-let chromium = false;
+let chromium = false, slideCount = 0;
+/** ADR 0140 D4: the last line on stdout: every deck's slides, the time from the start of the process (stage 1a: no cache yet, so all drawn). */
+const summary = (): void => console.log(`✓ ${slideCount} slides: ${slideCount} drawn, 0 reused, ${(performance.now() / 1000).toFixed(1)} s`);
 for (const [i, d] of plan.decks.entries()) {
   const dir = path.dirname(d.deck), slug = slugs[i] as string, rel = path.relative(process.cwd(), d.deck), shown = rel && !rel.startsWith('..') ? rel : d.deck;
   reads.add(d.deck);
@@ -171,6 +175,7 @@ for (const [i, d] of plan.decks.entries()) {
     for (const [k, e] of more) if (!failed.has(k)) failed.set(k, e);
     said.push(...problems);
   }
+  if (got.ok) slideCount += got.loaded.deck.slides.length;
   if (!r) { errors.push(...new Set([...said, ...problems])); continue; }
   for (const e of new Set(said)) console.error(e.startsWith('✗') ? e : `✗ ${e}`);
   for (const k of [...failed.keys()].sort((a, b) => a - b)) placeholders.push(`${slug}/ slide ${k + 1}`);
@@ -185,6 +190,7 @@ recordImageReads(null);
 await closeMeasurer();
 if (chromium) console.error('⚠ a project measures text with Chromium: the result depends on its version, and the outlines come from the font files');
 // ADR 0134 D4: a deck that cannot be drawn even with placeholders writes nothing, with --keep-going too (leaving it out would delete it from the site)
+beforeFail = summary;
 if (errors.length) fail([...errors, keepGoing ? 'nothing was written (a problem above is about a deck as a whole, not one slide: --keep-going cannot replace it)' : 'nothing was written (the site is written only when every slide is drawn; --keep-going writes the rest)']);
 /** ADR 0134: the placeholders, said last; the exit code is 1 when there is any. */
 const keptGoing = (): number => {
@@ -215,6 +221,7 @@ if (pngOut) {
     for (const [k, s] of d.slides.entries()) {
       try { pngs.push((await rasterize(s.svg, {scale: pngScale, png: true, engine: 'resvg', ...(d.fonts ? {fonts: d.fonts} : {})})).png as Uint8Array); }
       catch (e) { problems.push(`${d.slug} slide ${k + 1}: ${e instanceof Error ? e.message : String(e)}`); }
+      await new Promise(r => setImmediate(r)); // ADR 0140 D3: resvg's native memory is freed only from the event loop
     }
     if (pngs.length !== d.slides.length) continue;
     fs.mkdirSync(dir, {recursive: true});
@@ -223,7 +230,7 @@ if (pngOut) {
   }
   if (problems.length) fail([...problems, `the PNGs of the decks drawn whole are in ${pngOut}; the others were left as they were`]);
   console.log(`✓ ${pngOut}: ${n} PNGs at ${pngScale}x (${Date.now() - t0} ms)`);
-  if (!siteOut) process.exit(keptGoing());
+  if (!siteOut) { summary(); process.exit(keptGoing()); }
 }
 
 // --- the files (D2) ---------------------------------------------------------------------------------------------------------------
@@ -299,4 +306,5 @@ for (const [rel, from] of copies) { const n = fs.statSync(from).size; if (n > la
 const mib = (n: number) => `${(n / 1048576).toFixed(n < 1048576 ? 2 : 1)} MiB`;
 console.log(`\n✓ ${out}: ${drawn.length} decks, ${files.size + copies.size} files (largest: ${largest.rel}, ${mib(largest.size)})`);
 console.log('  deploy it, for example to Cloudflare (Workers static assets): npx wrangler deploy   (see docs/deck-site-deploy.md)');
+summary();
 process.exitCode = keptGoing();

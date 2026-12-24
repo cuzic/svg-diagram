@@ -44,3 +44,14 @@ test('a .ts figure is never taken from the cache', async () => {
   await renderDeck(write([{title: 'T', figure: 'fig.ts'}, {title: 'U'}]), cfg, {cache});
   assert.equal(cache.size, 1, 'only the slide without a .ts figure');
 });
+
+test('ADR 0140 D3: the slides are drawn one at a time, back to the event loop after each (resvg\'s native memory is freed only there)', async () => {
+  const deck = write(Array.from({length: 6}, (_, i) => ({title: `S${i}`, figure: figure(`入口${i}`)})));
+  let ticks = 0, on = true;
+  const tick = () => { if (on) { ticks++; setImmediate(tick); } };
+  setImmediate(tick);
+  const r = await renderDeck(deck, cfg);
+  on = false;
+  assert.deepEqual(r.errors, []);
+  assert.ok(ticks >= 18, `the event loop ran ${ticks} times while 6 slides were drawn (once a slide in each of the 3 drawing steps)`);
+});

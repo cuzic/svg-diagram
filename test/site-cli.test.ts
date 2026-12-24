@@ -29,6 +29,7 @@ const tree = (dir: string): Record<string, string> => Object.fromEntries((fs.rea
 test('two decks: index, viewer, print, slides.json, hashed slides, _headers, manifest, extra; no notes', () => {
   const r = run(site, '--out', out);
   assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /\n✓ 4 slides: 4 drawn, 0 reused, \d+\.\d s\n$/, 'ADR 0140 D4: the last line, every deck\'s slides');
   const files = tree(out);
   const m = JSON.parse(files['manifest.json'] as string) as {title: string; files: string[]; decks: {slug: string; title: string; slides: number; cover: string}[]};
   assert.deepEqual(m.decks.map(d => [d.slug, d.title, d.slides]), [['one', 'ひとつめ', 2], ['second', '二つめの最初', 2]]);
@@ -57,6 +58,7 @@ test('a slide that cannot be drawn: nothing written, DIR as it was', () => {
   write('two/talk.json', {slides: [{title: '二つめの最初'}, {title: '次', lead: 'リード'}]});
   assert.equal(r.status, 1);
   assert.match(r.stderr, /nothing was written/);
+  assert.match(r.stdout, /\n✓ 2 slides: 2 drawn, 0 reused, \d+\.\d s\n$/, 'ADR 0140 D4: said when nothing is written too (the deck that cannot be read has no slides drawn)');
   assert.deepEqual(tree(out), before);
 });
 
@@ -77,6 +79,7 @@ test('--keep-going (ADR 0134): a broken slide is a placeholder, the rest is writ
   const r = run(deck, '--out', dir, '--keep-going');
   assert.equal(r.status, 1, r.stderr);
   assert.match(r.stderr, /2 slide\(s\) could not be drawn and are placeholders: talk\/ slide 2, talk\/ slide 4\n$/);
+  assert.match(r.stdout, /\n✓ 4 slides: 4 drawn, 0 reused, \d+\.\d s\n$/, 'a slide drawn again as a placeholder is counted once');
   const files = tree(dir);
   const m = JSON.parse(files['manifest.json'] as string) as {decks: {slug: string; slides: number; failed?: number[]}[]};
   assert.deepEqual(m.decks.map(d => [d.slug, d.slides, d.failed]), [['talk', 4, [2, 4]]]);
