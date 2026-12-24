@@ -5,7 +5,7 @@
 - 基点: `origin/main`(b3bd0aea。ADR 0137 の PR #704・#705・#706 と ADR 0138 の PR #703 のマージの後)。MCP のサーバーは `cuzic/svg-diagram-mcp-plugin` の main(520ff3f)
 - 関連: ADR 0137(`terminal`。D2 の合字を切ること、D7 の幅の試し)、ADR 0138(表のインラインのコード `em.code` と spec の表の `mono`)、
   ADR 0056 D2(`serve` の輪郭化。`outlineFontFromFiles`)、ADR 0094(MCP に core を入れ直す順番)
-- レビュー: Opus 1 回目(`0139-opus-review-round1.md`。Blocker 0・Major 6)、2 回目(`0139-opus-review-round2.md`。Blocker 0・Major 2)、3 回目(`0139-opus-review-round3.md`。Blocker 0・Major 1)。下の「レビューで直したこと」
+- レビュー: Opus 1 回目(`0139-opus-review-round1.md`。Blocker 0・Major 6)、2 回目(`0139-opus-review-round2.md`。Blocker 0・Major 2)、3 回目(`0139-opus-review-round3.md`。Blocker 0・Major 1)、4 回目(`0139-opus-review-round4.md`。Blocker 0・Major 0)。下の「レビューで直したこと」
 
 ## 背景
 
@@ -53,6 +53,10 @@ Noto Sans JP の比例幅で測り、その字形で輪郭にする。
   なので、edge と Node の幅と字形が CI で一致する。スタックのほかのフォント(JetBrains Mono・Courier New 0.600 em、Menlo 0.602 em、
   SF Mono・Consolas)とも幅はほぼ同じ。斜体は入れない(等幅の斜体は描かない)。ファイルは上流(`liberationfonts/liberation-fonts`
   の 2.1.5 の `liberation-fonts-ttf-2.1.5.tar.gz`)から取り、sha256 を MCP の README と CI に書いて固定する(下の「決めてほしいこと」2)。
+  取る所は `https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz`(sha256 `7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0`)。
+  CI は tar.gz の sha256 を確かめてから 2 つの TTF を取り出し、MCP の README には中の TTF の sha256 を書く(Regular
+  `f2b83c763e8afd21709333370bed4774337fae82267937e2b5aea7e2fbd922c1`、Bold `bd62a0672d0b9b6710b01df434c80ad54fa5f0835207eb7b17b7a761463067bb`)。
+  CI の Node の道が fontconfig で読む Debian のファイルとはバイト列が違うが、Regular の 2,305 字の字形の輪郭は harfbuzzjs で比べてすべて同じだった。
 - D2. **間引き(サブセット)はしない。** OFL では間引いたものは「改変版」で、予約フォント名を名乗れない(名前を変える手間と説明が
   要る)。大きさは上限に対して十分小さい。間引くと、Node が等幅で描く字(ギリシャ・キリル・罫線)が edge では Noto Sans JP に
   落ちて、幅が食い違う。
@@ -153,7 +157,8 @@ Noto Sans JP の比例幅で測り、その字形で輪郭にする。
   読まない)、`test/side-effects.test.ts`、`scripts/check-package-bundles.ts` の `./spec/edge` の項(`exclude` に `font-metrics` を足し、
   束に入らないことを確かめる)、`test/package.test.ts`(公開の形)。
 - `covers`: sans の `Ą`(U+0104)は「無い」、mono の `Ą` は「有る」(CI の Noto Sans JP は U+2212 を持つので、U+2212 では
-  区別できない。`test/helpers/text-engine.ts` の「Noto Sans JP に無い U+2212」の注も実装の PR で直す)。高さ: 等幅の 21px で Node と同じ `h`。
+  区別できない。`test/helpers/text-engine.ts` の「Noto Sans JP に無い U+2212」の注も実装の PR で直す)。高さ: 等幅の 21px で、`measure` の `h` と
+  `textBox` の `ascent`・`descent` が Node と同じ(D3 は両方を丸める。21px は 8〜72px で 1px 違う大きさの 1 つ。14px では違いが出ない)。
 - `pptx/edge`: `{code}` と等幅の列の表、ターミナルを PowerPoint にして、生の文字の箱の幅が Node の `pptx` と同じ(輪郭にしないので
   画素の比べでは出ない)。
 - `test/spec-edge.test.ts`: ラテンだけのターミナルを画素の比べに足す(D6)。
@@ -202,3 +207,10 @@ Noto Sans JP の比例幅で測り、その字形で輪郭にする。
 | m2 `realEngine` を使う試しは 35 ファイル | D6 の数を直した |
 | m3 1px 違う大きさの一覧が足りない | D3 と「決めてほしいこと」7 に 8〜72px で測った一覧を書いた |
 | n1 | 背景の MCP の道具に `export_deck_pptx` を足した |
+
+## レビューで直したこと(Opus 4 回目、docs/adr/0139-opus-review-round4.md)
+
+| 指摘 | 直したこと |
+| --- | --- |
+| m1 取る所の URL と sha256 を付ける先が書かれていない(2 回目の m1 の残り) | D1 に tar.gz の URL と sha256、CI は tar.gz を、MCP の README は中の TTF を確かめると書いた |
+| m2 等幅の `textBox` の丸めを確かめる試しが無い(`measure` の `h` だけ) | 確かめ方の高さの試しに、21px の `textBox` の `ascent`・`descent` を足した |
