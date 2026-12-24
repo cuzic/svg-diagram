@@ -201,6 +201,8 @@ const WIDGET_ELEMENTS: ReadonlySet<string> = new Set(['svg', 'g', 'defs', 'path'
 
 const richSpecs = () => [
   ...partCatalog().map(p => spec(p.example)),
+  // monospaced text in Latin alone (ADR 0139 D6): the engine draws it in the same Liberation Mono as the Node path
+  spec({type: 'terminal', shell: 'bash', lines: [{cmd: 'acme deploy --env staging --tag v2.1.0'}, {out: 'deployed: v2.1.0 -> staging (12 files)'}, {cmd: 'acme status'}]}),
   {version: 1, title: '全部', theme: 'teal', showTitle: true, sourceLine: '出典: 例', parts: [{type: 'swimlane', lanes: [{id: 'a', label: '申請者'}, {id: 'b', label: '上長', tone: 'muted'}], steps: [{id: 's', lane: 'a', title: '申請する', body: '内容を記入', col: 1, tag: '当日'}, {id: 't', lane: 'b', title: '確認する', tone: 'accent', col: 2}], flows: [{from: 's', to: 't', label: '依頼'}], phases: [{label: '段階', from: 1, to: 2}], boundaries: [{after: 'a', label: '線'}]}]},
   {version: 1, title: '暗', appearance: 'dark', parts: [{type: 'flowchart', nodes: [{id: 'a', kind: 'terminator', label: 'Start ABC 123'}, {id: 'q', kind: 'decision', label: '長い質問の文章は折り返されますか？'}, {id: 'b', label: '処理', sub: '補足', tone: 'danger'}], edges: [{from: 'a', to: 'q'}, {from: 'q', to: 'b', label: 'Yes', line: 'dashed', tone: 'accent'}]}]},
   spec({type: 'sequence', actors: [{id: 'u', label: '利用者'}, {id: 'a', label: 'API'}], steps: [{divider: '認証'}, {from: 'u', to: 'a', label: '全角　スペース'}, {self: 'a', label: '検証'}, {note: '注記', over: ['a']}]}),
@@ -241,17 +243,23 @@ test('the TOC trees, the cloud and the value chain outline with no feature lost'
 
 test('the outlines land where the text was, in its colour: the pictures match in every channel', async () => {
   const engine = realEngine();
-  // a terminal is left out: the engine has no monospaced font (a Worker bundles Noto Sans JP alone), so it lays the commands out in that,
-  // while the Node path measures them with the system's monospace (ADR 0137: the edge entries draw a terminal in proportional type)
-  for (const s of richSpecs().filter(x => (x.parts as {type?: string}[])[0]?.type !== 'terminal')) {
+  // the catalog's terminal is compared by its layout alone: it draws a Japanese comment in monospaced type, and the Node side's resvg draws
+  // such a line in bold Noto Sans JP (the Node layout measures it regular), so the pixels differ there (ADR 0139 D6)
+  const catalogTerminal = spec(partCatalog().find(p => p.type === 'terminal')?.example);
+  let compared = 0;
+  for (const s of richSpecs()) {
     const edge = await renderSpecEdge(s, engine), node = await renderSpec(s, {config: {measure: 'font', fonts: JA_FONTS}});
     assert.deepEqual(edge.issues, [], JSON.stringify(s).slice(0, 80));
+    assert.deepEqual([edge.width, edge.height], [node.width, node.height], JSON.stringify(s).slice(0, 80));
+    if (JSON.stringify(s) === JSON.stringify(catalogTerminal)) continue;
+    compared++;
     const a = await rasterizeWithResvg(edge.svg as string), b = await rasterizeWithResvg(node.svg as string, {fonts: JA_FONTS});
     assert.deepEqual([a.width, a.height], [b.width, b.height]);
     let diff = 0;
     for (let i = 0; i < a.rgba.length; i += 4) if ([0, 1, 2].some(c => Math.abs((a.rgba[i + c] as number) - (b.rgba[i + c] as number)) > 64)) diff++;
     assert.ok(diff / (a.width * a.height) < 0.0005, `${s.title}: ${diff} of ${a.width * a.height} pixels differ`);
   }
+  assert.equal(compared, richSpecs().length - 1, 'every spec but the catalog\'s terminal, the Latin terminal included');
 });
 
 test('a full-width space keeps its width', async () => {

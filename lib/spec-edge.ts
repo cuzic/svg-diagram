@@ -12,6 +12,8 @@ import type {Diagram} from './types/core.ts';
 export {guardedEngine, MAX_EDGE_HEIGHT, missingIssues, TextEngineError} from './spec-edge-core.ts';
 export {lightSideOf} from './appearance-auto.ts';
 export type {TextEngine} from './spec-edge-core.ts';
+export {harfbuzzTextEngine} from './text-engine-hb.ts';
+export type {EngineFonts, FontData, HarfBuzzLike} from './text-engine-hb.ts';
 export type {OutlineFont} from './svg-outline.ts';
 export type {RenderSpecResult} from './spec-result.ts';
 

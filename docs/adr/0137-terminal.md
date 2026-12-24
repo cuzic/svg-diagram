@@ -381,6 +381,7 @@ PPTX の組み方:
 - `{"slot": …}` は spec に新しく足す形(今の spec に、文の断片の配列は無い)。
 - `lib/spec-parts/terminal.ts` と、部品だけを読む入口(`lib/spec-parts/selective/terminal.ts`、キー `'terminal'`)。`pnpm schema`。
 - デッキでは、今の図と同じく `figure`・列・セルに置く。
+- edge の道(MCP)でも等幅で測って描く(ADR 0139。core の `harfbuzzTextEngine` が Liberation Mono で測り、日本語は Noto Sans JP に借りる)。
 
 ### D10: 足す所
 

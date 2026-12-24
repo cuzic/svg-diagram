@@ -271,10 +271,11 @@ try {
     `, include: 'lib/spec.js', alsoInclude: ['brand-palette.js'], exclude: ['emit-html.js', 'math-tex.js'],
     check: reviewDrawing},
     {name: './spec/edge', source: `
-      import {renderSpecEdge} from 'svg-diagram/spec/edge';
+      import {harfbuzzTextEngine, renderSpecEdge} from 'svg-diagram/spec/edge';
       ${edgeEngine}
       export const draw = () => renderSpecEdge(${edgeTable}, engine);
-    `, include: 'spec-edge.js', alsoInclude: ['brand-palette.js'], exclude: ['emit-html.js', 'math-tex.js'],
+      export {harfbuzzTextEngine};
+    `, include: 'spec-edge.js', alsoInclude: ['brand-palette.js', 'text-engine-hb.js'], exclude: ['emit-html.js', 'math-tex.js', 'font-metrics.js'],
     check: (result: {ok: boolean; svg: string}, label: string) => {
       assert.equal(result.ok, true, label);
       assert.match(result.svg, /<svg\b[\s\S]*aria-label="Review"[\s\S]*<use href="#sd-glyph-/, label);
