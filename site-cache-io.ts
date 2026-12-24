@@ -16,27 +16,35 @@ import type {SlideStore} from './lib/present/render-deck.ts';
 import {listingHash, makeSiteEntry, parseSiteEntry, siteEntryHolds, slideKey, type Listing} from './lib/site-cache.ts';
 
 const sha = (data: string | Uint8Array): string => crypto.createHash('sha256').update(data).digest('hex');
-const OWN_ROOT = import.meta.dirname + path.sep; // svg-diagram's own files: in toolHash
+/** svg-diagram's own files: those toolHash covers (lib/ and the CLI files beside it). */
+const ownFile = (f: string): boolean => f.startsWith(path.join(import.meta.dirname, 'lib') + path.sep) || (path.dirname(f) === import.meta.dirname && /\.(ts|js)$/.test(f));
 const strip = (u: string): string => u.replace(/[?#].*$/, '');
 
 // ---- what a slide reads ------------------------------------------------------------------------------------------------------
-interface Noted {sha256: string | null; /** read by the module loader, or by readImage: not a figure's data (ADR 0140 D1 (2)) */ own: boolean}
-/** Every read while slides were drawn (the process so far), and those of the slide being drawn now. */
+interface Noted {sha256: string | null; /** only ever read by the module loader or by readImage, or svg-diagram's own: not a figure's data (ADR 0140 D1 (2)) */ own: boolean}
+/** Every read while slides were drawn (the process so far), and those of the slide being drawn now. Listings by `recursive|path`. */
 const all = {reads: new Map<string, Noted>(), probes: new Map<string, boolean>(), listings: new Map<string, string | null>()};
 let now: typeof all | null = null;
 const fresh = (): typeof all => ({reads: new Map(), probes: new Map(), listings: new Map()});
 const pathOf = (p: unknown): string | null => typeof p === 'string' ? path.resolve(p) : p instanceof URL ? (p.protocol === 'file:' ? fileURLToPath(p) : null) : Buffer.isBuffer(p) ? path.resolve(p.toString()) : null;
-const noteRead = (p: unknown, data: string | Uint8Array | null): void => {
+let rawRead: Fn = () => null, rawList: Fn = () => null;
+/** The file's bytes hashed as a check will hash them (whatever the encoding it was read with), null when it is not there. */
+const bytesHash = (f: string): string | null => { try { return sha(rawRead.call(fs, f) as Uint8Array); } catch { return null; } };
+/** The names under a folder (all the way down when `recursive`), hashed; null when it cannot be read. */
+export const listingOf = (f: string, recursive: boolean): string | null => { try { return listingHash((rawList.call(fs, f, {recursive}) as string[]).map(String)); } catch { return null; } };
+const noteRead = (p: unknown): void => {
   const f = now && pathOf(p);
   if (!f) return;
-  const n = {sha256: data === null ? null : sha(data), own: inLoader() || readingImage() || f.startsWith(OWN_ROOT)};
+  // a file read once as data stays data, whoever reads it after (the loader, readImage)
+  const n = {sha256: bytesHash(f), own: (all.reads.get(f)?.own ?? true) && (inLoader() || readingImage() || ownFile(f))};
   (now as typeof all).reads.set(f, n); all.reads.set(f, n);
 };
-const noteListing = (p: unknown, names: unknown[] | null): void => {
+const noteListing = (p: unknown, opts: unknown): void => {
   const f = now && pathOf(p);
   if (!f) return;
-  const h = names && listingHash(names.map(x => typeof x === 'string' ? x : Buffer.isBuffer(x) ? x.toString() : (x as {name: string}).name));
-  (now as typeof all).listings.set(f, h); all.listings.set(f, h);
+  const recursive = typeof opts === 'object' && opts !== null && (opts as {recursive?: unknown}).recursive === true, k = `${recursive}|${f}`;
+  const h = listingOf(f, recursive);
+  (now as typeof all).listings.set(k, h); all.listings.set(k, h);
 };
 type Fn = (...a: unknown[]) => unknown;
 let patched = false;
@@ -45,18 +53,20 @@ function patch(): void {
   patched = true;
   const F = fs as unknown as Record<string, Fn>, P = fs.promises as unknown as Record<string, Fn>;
   const rd = F['readFileSync'] as Fn, ex = F['existsSync'] as Fn, ls = F['readdirSync'] as Fn, ard = F['readFile'] as Fn, als = F['readdir'] as Fn, prd = P['readFile'] as Fn, pls = P['readdir'] as Fn;
-  F['readFileSync'] = (...a) => { try { const r = rd.apply(fs, a) as string | Uint8Array; noteRead(a[0], r); return r; } catch (e) { noteRead(a[0], null); throw e; } };
+  rawRead = rd; rawList = ls;
+  // each read is noted as the file is now (hashed from its bytes again: the result may be decoded text)
+  F['readFileSync'] = (...a) => { try { return rd.apply(fs, a); } finally { noteRead(a[0]); } };
   F['existsSync'] = (...a) => { const r = ex.apply(fs, a) as boolean, f = now && pathOf(a[0]); if (f && now) { now.probes.set(f, r); all.probes.set(f, r); } return r; };
-  F['readdirSync'] = (...a) => { try { const r = ls.apply(fs, a) as unknown[]; noteListing(a[0], r); return r; } catch (e) { noteListing(a[0], null); throw e; } };
+  F['readdirSync'] = (...a) => { try { return ls.apply(fs, a); } finally { noteListing(a[0], a[1]); } };
   // the callback forms: the last argument is the callback
-  const viaCallback = (orig: Fn, note: (p: unknown, r: never) => void) => (...a: unknown[]) => {
-    const cb = a[a.length - 1] as Fn, at = a[0];
-    return orig.apply(fs, [...a.slice(0, -1), (err: unknown, r: unknown) => { note(at, (err ? null : r) as never); cb(err, r); }]);
+  const viaCallback = (orig: Fn, note: (p: unknown, opts: unknown) => void) => (...a: unknown[]) => {
+    const cb = a[a.length - 1] as Fn, at = a[0], opts = a.length > 2 ? a[1] : undefined;
+    return orig.apply(fs, [...a.slice(0, -1), (err: unknown, r: unknown) => { note(at, opts); cb(err, r); }]);
   };
   F['readFile'] = viaCallback(ard, noteRead);
   F['readdir'] = viaCallback(als, noteListing);
-  P['readFile'] = async (...a) => { try { const r = await prd.apply(fs.promises, a) as string | Uint8Array; noteRead(a[0], r); return r; } catch (e) { noteRead(a[0], null); throw e; } };
-  P['readdir'] = async (...a) => { try { const r = await pls.apply(fs.promises, a) as unknown[]; noteListing(a[0], r); return r; } catch (e) { noteListing(a[0], null); throw e; } };
+  P['readFile'] = async (...a) => { try { return await prd.apply(fs.promises, a); } finally { noteRead(a[0]); } };
+  P['readdir'] = async (...a) => { try { return await pls.apply(fs.promises, a); } finally { noteListing(a[0], a[1]); } };
   syncBuiltinESMExports(); // a figure's `import {readFileSync} from 'node:fs'` is bound to the original until the exports are synced
 }
 
@@ -110,7 +120,7 @@ const DAY = 86_400_000;
 export interface SiteCacheStats {drawn: number; reused: number}
 export interface SiteCache {
   dir: string;
-  /** The store for one deck: `failed`, the placeholders of --keep-going (never kept); `keyed`, the files whose content is in the key. */
+  /** The store for one deck: `failed`, the placeholders of --keep-going (never kept); `keyed`, the font files (their content is in the key). */
   storeFor(loaded: LoadedDeck, deckDir: string, settingsFonts: string, failed: ReadonlySet<number>, keyed: ReadonlySet<string>, reads: Set<string>): SlideStore;
   /** At the end: entries unused for 30 days are deleted (once a day). */
   finish(): void;
@@ -134,7 +144,7 @@ export function openSiteCache(cacheDir: string): {ok: true; cache: SiteCache} | 
   const world = {
     hashOf: (p: string): string | null => { if (!hashed.has(p)) { try { hashed.set(p, sha(fs.readFileSync(p))); } catch { hashed.set(p, null); } } return hashed.get(p) ?? null; },
     exists: (p: string): boolean => fs.existsSync(p),
-    listingOf: (p: string): string | null => { if (!listed.has(p)) { try { listed.set(p, listingHash(fs.readdirSync(p))); } catch { listed.set(p, null); } } return listed.get(p) ?? null; },
+    listingOf: (k: string): string | null => { if (!listed.has(k)) { const bar = k.indexOf('|'); listed.set(k, listingOf(k.slice(bar + 1), k.slice(0, bar) === 'true')); } return listed.get(k) ?? null; },
   };
   const fileOf = (key: string): string => path.join(dir, `${key}.json`);
   const env = {tool: toolHash(), fontEnv: fontEnvHash(), cwd: process.cwd()};
@@ -178,7 +188,7 @@ export function openSiteCache(cacheDir: string): {ok: true; cache: SiteCache} | 
         },
         put(i, slidePart, slide) {
           const k = keyOf(i, slidePart), mine = readBy.get(i);
-          if (!k || !mine || broken) return;
+          if (!k || !mine || broken || currentMeasure().backend !== 'font') return; // a fall back to Chromium on the way: nothing is kept
           const read = new Map<string, string | null>();
           // (1) what this slide read, (2) what the process read before that is not the loader's, a picture's or in the key
           for (const [f, n] of mine.reads) read.set(f, n.sha256);

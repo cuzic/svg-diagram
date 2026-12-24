@@ -30,7 +30,7 @@ export function slideKey(p: SlideKeyParts): string {
   return sha(JSON.stringify([SITE_CACHE_VERSION, p.tool, p.fonts, p.slide, p.deckDir, p.sources, p.videos, p.cwd, p.measure]));
 }
 
-/** A folder read for its names (readdir): the hash of the sorted names, null when it could not be read. */
+/** A folder read for its names (readdir): `path` is `recursive|folder` (true: all the way down), the hash of the sorted names, null when it could not be read. */
 export interface Listing {path: string; sha256: string | null}
 export interface SiteEntry {version: number; key: string; slide: CachedSlide; reads: ReadFile[]; probes: Probe[]; listings: Listing[]}
 

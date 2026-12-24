@@ -173,8 +173,9 @@ test('pictures, data a helper reads, icons, videos, settings; broken entries; th
   // broken entries are drawn again: unreadable, and an SVG that is not the one stored
   const site = path.join(dir, '.svg-diagram-cache', 'site'), entries = fs.readdirSync(site).filter(f => f.endsWith('.json')).map(f => path.join(site, f));
   const ofTitle = (t: string) => entries.find(f => (JSON.parse(fs.readFileSync(f, 'utf8')) as {slide: {slide: {title: string}}}).slide.slide.title === t) as string;
-  fs.writeFileSync(ofTitle('I2'), '{');
-  const j = ofTitle('T'), e = JSON.parse(fs.readFileSync(j, 'utf8')) as {slide: {slide: {svg: string}}};
+  const i2 = ofTitle('I2'), j = ofTitle('T');
+  fs.writeFileSync(i2, '{');
+  const e = JSON.parse(fs.readFileSync(j, 'utf8')) as {slide: {slide: {svg: string}}};
   e.slide.slide.svg = e.slide.slide.svg.replace('</svg>', '<g/></svg>');
   fs.writeFileSync(j, JSON.stringify(e));
   await check(['I2', 'T']);
@@ -245,4 +246,38 @@ test('the key holds every part; an entry holds only when what it read and its SV
   assert.ok(!siteEntryHolds(e, k, {...world, exists: () => true}));
   assert.ok(!siteEntryHolds(e, k, {...world, listingOf: () => listingHash(['a', 'b'])}));
   assert.ok(!siteEntryHolds({...e, slide: {...e.slide, slide: {...e.slide.slide, svg: '<svg></svg>'}}}, k, world), 'an SVG that is not the one stored');
+});
+
+// review 1 of PR #712: a file read as data stays data when the loader reads it after; the deck itself is not in a slide's key
+test('a file read as data by a helper: also when a later slide imports it, and when it is the deck', async () => {
+  const dir = path.join(base, 'data');
+  fs.mkdirSync(dir);
+  const listing = `import {diagram, box} from 'svg-diagram';\nimport {readFileSync} from 'node:fs';\nconst code = readFileSync(new URL('./snippet.ts', import.meta.url), 'utf8').trim();\nconst titles = JSON.parse(readFileSync(new URL('./deck.json', import.meta.url), 'utf8')).slides.map(s => s.title).join(' / ');\nimport {readdirSync} from 'node:fs';\nconst more = readFileSync(new URL('./snippet.ts', import.meta.url), 'base64').length + readdirSync(new URL('./parts/', import.meta.url), {recursive: true}).length;\nexport default () => diagram({theme: 'blue', title: 'L'}).add(box({id: 'a', title: code}), box({id: 'b', title: titles + more}));\n`;
+  fs.writeFileSync(path.join(dir, '.svg-diagram.json'), JSON.stringify({measure: 'font', fonts: JA_FONTS}));
+  fs.writeFileSync(path.join(dir, 'L.ts'), listing);
+  fs.writeFileSync(path.join(dir, 'snippet.ts'), `export const s = 'one';\n`);
+  fs.mkdirSync(path.join(dir, 'parts', 'sub'), {recursive: true});
+  fs.writeFileSync(path.join(dir, 'parts', 'sub', 'a.txt'), '');
+  fs.writeFileSync(path.join(dir, 'M.ts'), fig('M', `import {s} from './snippet.ts';`, 's'));
+  const deck = path.join(dir, 'deck.json'), slides = (m: string) => JSON.stringify({slides: [{title: 'L1', figure: 'L.ts'}, {title: m, figure: 'M.ts'}, {title: 'L2', columns: [{figure: 'L.ts'}, {text: '右'}]}]});
+  fs.writeFileSync(deck, slides('M'));
+  let n = 0;
+  const same = async (): Promise<void> => {
+    n++;
+    const [a, b] = await Promise.all([run(dir, deck, '--out', `c${n}`), run(dir, deck, '--out', `n${n}`, '--no-cache')]);
+    assert.equal(a.status, 0, a.stderr);
+    assert.equal(b.status, 0, b.stderr);
+    if (n > 1) assert.deepEqual(slidesOf(path.join(dir, `c${n}`)), slidesOf(path.join(dir, `n${n}`)), `run ${n}: with the cache as without`);
+  };
+  await same();
+  fs.writeFileSync(path.join(dir, 'snippet.ts'), `export const s = 'two';\n`);
+  await same();
+  fs.writeFileSync(deck, slides('M を直した'));
+  await same();
+  // a text read with another encoding, and a recursive listing, hold as they were read: nothing changed, nothing is drawn
+  const again = await run(dir, deck, '--out', 'again');
+  assert.equal(drawnOf(again.stdout), 0, again.stdout);
+  fs.writeFileSync(path.join(dir, 'parts', 'sub', 'b.txt'), '');
+  const listed = await run(dir, deck, '--out', 'listed');
+  assert.match(listed.stdout, /✓ 3 slides: [23] drawn/, 'a file added deep in a folder listed recursively');
 });

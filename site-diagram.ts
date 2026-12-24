@@ -178,7 +178,7 @@ for (const [i, d] of plan.decks.entries()) {
   configureMeasure(cfg);
   const byChromium = currentMeasure().backend === 'chromium'; // ADR 0140 D1: a browser's version is in no key, so nothing is kept
   if (byChromium) chromium = true;
-  const configs = [...reads].filter(f => path.basename(f) === '.svg-diagram.json'), fontFiles = fonts.files.map(f => path.resolve(dir, f)), fontKey = cache && !byChromium ? fontsHash(fontFiles) : '';
+  const fontFiles = fonts.files.map(f => path.resolve(dir, f)), fontKey = cache && !byChromium ? fontsHash(fontFiles) : '';
   // ADR 0134: with --keep-going, each slide a problem is about is replaced by a placeholder and the deck read and drawn again, until it is
   // drawn or a problem is about no single slide (or about a placeholder: the deck is left out)
   const failed = new Map<number, string>(), bare = new Set<number>(), said: string[] = [], folders = [os.homedir(), process.cwd(), dir, os.tmpdir()];
@@ -192,7 +192,7 @@ for (const [i, d] of plan.decks.entries()) {
     if (got.ok) {
       for (const f of got.loaded.files) reads.add(f);
       for (const f of got.loaded.sources.values()) reads.add(f);
-      const store = cache && !byChromium ? cache.storeFor(got.loaded, dir, fontKey, new Set(failed.keys()), new Set([d.deck, ...got.loaded.files, ...configs, ...fontFiles]), reads) : undefined;
+      const store = cache && !byChromium ? cache.storeFor(got.loaded, dir, fontKey, new Set(failed.keys()), new Set(fontFiles), reads) : undefined;
       try { r = await renderDeck(got.loaded, cfg, store ? {store} : {}); } catch (e) { r = null; problems = [`${shown}: ${e instanceof Error ? e.stack ?? e.message : String(e)}`]; break; }
       const reusedNow = new Set(r.reused);
       for (const k of r.slides.keys()) if (!reusedNow.has(k)) drawnHere.add(k);
