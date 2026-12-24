@@ -224,9 +224,11 @@ if (pngOut) {
       await new Promise(r => setImmediate(r)); // ADR 0140 D3: resvg's native memory is freed only from the event loop
     }
     if (pngs.length !== d.slides.length) continue;
-    fs.mkdirSync(dir, {recursive: true});
-    for (const f of fs.readdirSync(dir)) if (/^\d{3,}\.png$/.test(f)) fs.rmSync(path.join(dir, f));
-    for (const [k, png] of pngs.entries()) { fs.writeFileSync(path.join(dir, `${String(k + 1).padStart(width, '0')}.png`), png); n++; }
+    try {
+      fs.mkdirSync(dir, {recursive: true});
+      for (const f of fs.readdirSync(dir)) if (/^\d{3,}\.png$/.test(f)) fs.rmSync(path.join(dir, f));
+      for (const [k, png] of pngs.entries()) { fs.writeFileSync(path.join(dir, `${String(k + 1).padStart(width, '0')}.png`), png); n++; }
+    } catch (e) { fail([`cannot write the PNGs to ${dir}: ${e instanceof Error ? e.message : String(e)}`]); }
   }
   if (problems.length) fail([...problems, `the PNGs of the decks drawn whole are in ${pngOut}; the others were left as they were`]);
   console.log(`✓ ${pngOut}: ${n} PNGs at ${pngScale}x (${Date.now() - t0} ms)`);
