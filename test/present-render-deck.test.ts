@@ -55,3 +55,23 @@ test('ADR 0140 D3: the slides are drawn one at a time, back to the event loop af
   assert.deepEqual(r.errors, []);
   assert.ok(ticks >= 18, `the event loop ran ${ticks} times while 6 slides were drawn (once a slide in each of the 3 drawing steps)`);
 });
+
+test('ADR 0140 D2b: a slide is the same bytes in the whole deck, alone, and after another slide', async () => {
+  const terminal = {version: 1, title: '入れる', parts: [{type: 'terminal', shell: 'powershell', title: '入れる', lines: [{comment: '入れて、版を確かめる'}, {cmd: 'acme --version', n: true, note: '入っているか'}, {out: 'acme 2.1.0', ok: true}]}]};
+  const url = 'https://example.com/very/long/path/to/the/configuration/file';
+  const slides = [
+    {title: '等幅の中の日本語', figure: terminal},
+    {title: '絵文字 🚀 と ✅', lead: '日本語の文と `--dry-run`'},
+    {title: '長い一覧', columns: [{list: Array.from({length: 12}, (_, k) => `項目 ${k + 1} の説明を少し長めに書く`)}, {text: '右の段'}]},
+    {title: '狭い段で折り返す', columns: [{text: `設定は ${url} を開く`, width: 1}, {text: '右の段', width: 3}]},
+  ];
+  // outlines the fonts in another order (monospaced first), and asks for the pieces the narrow column breaks the address into
+  const before = {lead: url.split(/(?<=\/)/).join(' '), figure: terminal};
+  const whole = await renderDeck(write([...slides, before]), cfg);
+  assert.deepEqual(whole.errors, []);
+  for (const [i, s] of slides.entries()) {
+    const alone = await renderDeck(write([s]), cfg), after = await renderDeck(write([before, s]), cfg);
+    assert.equal(alone.slides[0]?.svg, whole.slides[i]?.svg, `${s.title}: alone`);
+    assert.equal(after.slides[1]?.svg, whole.slides[i]?.svg, `${s.title}: after another slide`);
+  }
+});

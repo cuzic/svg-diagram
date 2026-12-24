@@ -7,8 +7,8 @@ import {autoColumns, cellPaths, listOf, columnFigurePath, figurePath, figureProb
 import {figureKey, hasSource, type LoadedDeck} from '../deck-file.ts';
 import {drawColumnFigure, fillWidthWarning, growColumnFigure, renderDeckFigure, seedVideos} from '../deck-render-figure.ts';
 import {figureMinPt} from '../pptx/deck-figure.ts';
-import {measureAll, splitAtoms, textWidth} from '../measure.ts';
-import {outlineFontFromFiles, textBox} from '../font-metrics.ts';
+import {currentMeasure, defaultMeasureSettings, measureAll, splitAtoms, textWidth} from '../measure.ts';
+import {measureWithFonts, outlineFontFromFiles, textBox} from '../font-metrics.ts';
 import {listPath, minTextPt, minTextRun, placeShapes} from '../pptx/deck.ts';
 import {fontsOf, planSlide} from '../pptx/slide.ts';
 import type {Diagram, MeasureRequest} from '../types/core.ts';
@@ -79,8 +79,20 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
   // the slide's own text is measured as `pptx-deck` measures it: in one batch, by atoms (only the slides to draw)
   const requests = new Map<string, MeasureRequest>();
   deck.slides.forEach((s, i) => { if (!hit[i]) for (const t of deckTexts(s)) for (const atom of splitAtoms(t.text)) requests.set(key(atom, t.size, t.bold ? 700 : 400), {text: atom, size: t.size, weight: t.bold ? 700 : 400}); });
-  const measured = await measureAll(requests);
-  const widthOf = (atom: string, size: number, weight: number): number => measured.get(key(atom, size, weight))?.w ?? atom.length * size;
+  // the settings at the start: a .ts figure's loadDiagram may configureMeasure() on the way
+  const measuring = defaultMeasureSettings(), measured = await measureAll(requests, measuring), byFonts = currentMeasure(measuring).backend === 'font';
+  // ADR 0140 D2a′: an atom no slide asked for (a smaller size tried to fit) is measured on the spot, as the batch would have, so a slide's
+  // widths do not depend on what the other slides asked for. Chromium is batched only, so there it keeps the guess (and nothing is cached).
+  const widthOf = (atom: string, size: number, weight: number): number => {
+    const k = key(atom, size, weight);
+    if (!measured.has(k) && byFonts) {
+      try {
+        const m = measureWithFonts(new Map([[k, {text: atom, size, weight}]]), measuring.fonts).get(k);
+        if (m) measured.set(k, m);
+      } catch (e) { if (measuring.explicit) throw e; } // no font file (the batch had nothing to measure, so it did not fall back): the guess, as Chromium
+    }
+    return measured.get(k)?.w ?? atom.length * size;
+  };
   const width: TextWidth = (text, size, bold) => textWidth(widthOf, text, size, bold ? 700 : 400);
   /** A figure drawn: slide i's own, or its column j's (ADR 0058); undefined when there is none, null when it failed. */
   const draw = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number): Promise<DrawnFigure | undefined | null> => {
