@@ -37,6 +37,23 @@ let onResolved: ((url: string) => void) | null = null;
 /** Have every local file a source imports reported to `fn` (null: stop), as a file: URL with no query: what `serve` watches (ADR 0056 D5). */
 export function recordResolved(fn: ((url: string) => void) | null): void { onResolved = fn; }
 
+/** ADR 0140 D1: a resolution by a local module: the importer, what it asked for, and the file it got (`missing`: a file that was not there; null: it failed without naming one). file: URLs with no query. */
+export interface ResolveEdge {from: string; specifier: string; to: string | null; missing?: boolean}
+let onEdge: ((e: ResolveEdge) => void) | null = null;
+/** Have every resolution a local module makes reported to `fn` (null: stop), failed ones too (ADR 0140 D1: the modules a slide's figures reach). */
+export function recordEdges(fn: ((e: ResolveEdge) => void) | null): void { onEdge = fn; }
+const local = (url: string): boolean => url.startsWith('file:') && !url.includes('/node_modules/') && !url.startsWith(OWN);
+function edge(specifier: string, context: ResolveContext, url: string | null, missing = false): void {
+  const from = context.parentURL?.replace(/[?#].*$/, '');
+  if (!onEdge || !from || !local(from) || (url !== null && !local(url))) return;
+  onEdge({from, specifier, to: url && url.replace(/[?#].*$/, ''), ...(missing ? {missing} : {})});
+}
+/** The error's file, when resolving failed because a file was not there (ERR_MODULE_NOT_FOUND names it). */
+const missingUrl = (e: unknown): string | null => { const u = (e as {url?: unknown}).url; return typeof u === 'string' && u.startsWith('file:') ? u : null; };
+let loading = 0;
+/** Whether the module loader is reading a module's file now (ADR 0140 D1: those reads are not a figure's data). */
+export const inLoader = (): boolean => loading > 0;
+
 /** The two hook flavours differ only in how `next` answers (a value, or a promise of one), so the tag rewrite is shared. */
 function tagged(resolved: ResolveResult, context: ResolveContext): ResolveResult {
   if (onResolved && resolved.url.startsWith('file:') && !resolved.url.includes('/node_modules/') && !resolved.url.startsWith(OWN)) onResolved(resolved.url.replace(/[?#].*$/, ''));
@@ -54,6 +71,14 @@ export async function resolve(specifier: string, context: ResolveContext, next: 
 /** The same hook, in-thread. `module.register` starts a loader thread that loads the type stripper again: about two seconds per process, for every CLI run. */
 export function installResolveHook(): void {
   registerHooks({
-    resolve: (specifier, context, next) => resolvePackage(specifier) ?? tagged(next(specifier, context) as ResolveResult, context),
+    resolve: (specifier, context, next) => {
+      const own = resolvePackage(specifier);
+      if (own) return own;
+      let r: ResolveResult;
+      try { r = next(specifier, context) as ResolveResult; } catch (e) { const u = missingUrl(e); edge(specifier, context, u, u !== null); throw e; }
+      edge(specifier, context, r.url);
+      return tagged(r, context);
+    },
+    load: (url, context, next) => { loading++; try { return next(url, context); } finally { loading--; } },
   });
 }

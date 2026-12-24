@@ -53,7 +53,7 @@ test('ADR 0140 D3: the slides are drawn one at a time, back to the event loop af
   const r = await renderDeck(deck, cfg);
   on = false;
   assert.deepEqual(r.errors, []);
-  assert.ok(ticks >= 18, `the event loop ran ${ticks} times while 6 slides were drawn (once a slide in each of the 3 drawing steps)`);
+  assert.ok(ticks >= 6, `the event loop ran ${ticks} times while 6 slides were drawn (once a slide, each drawn through every stage)`);
 });
 
 test('ADR 0140 D2b: a slide is the same bytes in the whole deck, alone, and after another slide', async () => {

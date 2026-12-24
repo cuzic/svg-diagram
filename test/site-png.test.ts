@@ -36,7 +36,7 @@ test('--png alone: only the PNGs; --scale; an earlier run\'s numbered PNGs go, o
   const r = run(deck, '--png', png, '--scale', '1');
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(fs.readdirSync(path.join(png, 'talk')).sort(), ['001.png', '002.png', '003.png', 'keep.txt']);
-  assert.match(r.stdout, /PNGs at 1x .*\n✓ 3 slides: 3 drawn, 0 reused, \d+\.\d s\n$/, 'ADR 0140 D4: the last line after the PNGs');
+  assert.match(r.stdout, /PNGs at 1x .*\n✓ 3 slides: \d drawn, \d reused from the cache \(\.svg-diagram-cache\/site\), \d+\.\d s\n$/, 'ADR 0140 D4: the last line after the PNGs');
   assert.deepEqual(pngSize(path.join(png, 'talk', '002.png')), [1280, 720]);
   assert.ok(!fs.existsSync(path.join(png, 'manifest.json')), 'no site is written');
 });

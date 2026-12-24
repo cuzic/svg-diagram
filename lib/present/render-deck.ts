@@ -40,6 +40,8 @@ export interface RenderedDeck {
   /** Problems, each with its place: a slide with one is not drawn. */
   errors: string[];
   warnings: string[];
+  /** The slides taken from a cache, not drawn (ADR 0140 D4). */
+  reused: number[];
 }
 
 const sha256 = (s: string): string => createHash('sha256').update(s).digest('hex');
@@ -49,6 +51,15 @@ const key = (atom: string, size: number, weight: number) => `${size}|${weight}|$
 export interface CachedSlide {slide: Omit<RenderedSlide, 'notes'>; warnings: {at: string; text: string}[]}
 /** Drawn slides kept by what they were drawn from, so a save redraws only the slides it changed (ADR 0056 D5). */
 export type SlideCache = Map<string, CachedSlide>;
+/**
+ * ADR 0140 D1: slides kept across runs (`site`'s cache), a .ts figure's slide too. `part` is the slide as drawn (no notes), its fit and the
+ * settings, hashed; the store adds what else the slide depends on and what it read while it was drawn (`drawing`).
+ */
+export interface SlideStore {
+  get(i: number, part: string): CachedSlide | null;
+  drawing<T>(i: number, draw: () => Promise<T>): Promise<T>;
+  put(i: number, part: string, slide: CachedSlide): void;
+}
 
 interface DrawnFigure {svg: string; w: number; h: number; title: string; laidOut: LaidOutDiagram; warnings: string[]}
 
@@ -63,19 +74,16 @@ const WORDART_HINT: Readonly<Record<string, string>> = {
   rotate: ' (a WordArt with `arc` is one: all WordArt presets work on slides, but not `arc`)',
 };
 
-export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fresh?: boolean; cache?: SlideCache; fontStamp?: string} = {}): Promise<RenderedDeck> {
+export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fresh?: boolean; cache?: SlideCache; fontStamp?: string; store?: SlideStore} = {}): Promise<RenderedDeck> {
   // ADR 0095 C6: the deck's accept over the project's, its figure rules handed to every figure (a .ts one has no spec to hold them)
   const accept = {...project.accept, ...loaded.deck.accept}, cfg: Config = {...project, accept: figureAccept(accept)};
   const {sources} = loaded, deck = withAreaColumns(loaded.deck), paths = cellPaths(loaded.deck); // ADR 0096 D1: cells drawn as placed columns
   const errors: string[] = [], warnings: string[] = [];
   const read = seedVideos(new Map<string, Promise<Diagram>>(), loaded.videos, cfg); // ADR 0106 D1: each .ts figure read once in this render
-  const cache = opts.cache, settings = JSON.stringify([cfg, opts.fontStamp ?? '']);
-  const keys = deck.slides.map((s, i) => {
-    if (!cache || hasSource(sources, i)) return null;
-    const {notes: _n, ...drawn} = s;
-    return sha256(JSON.stringify([drawn, fitOf(deck, s), settings]));
-  });
-  const hit = keys.map(k => (k && cache?.get(k)) || null);
+  const {cache, store} = opts, settings = JSON.stringify([cfg, opts.fontStamp ?? '']);
+  const parts = deck.slides.map(s => { const {notes: _n, ...drawn} = s; return sha256(JSON.stringify([drawn, fitOf(deck, s), settings])); });
+  const keys = parts.map((p, i) => cache && !hasSource(sources, i) ? p : null);
+  const hit = keys.map((k, i) => (k && cache?.get(k)) || store?.get(i, parts[i] as string) || null);
   // the slide's own text is measured as `pptx-deck` measures it: in one batch, by atoms (only the slides to draw)
   const requests = new Map<string, MeasureRequest>();
   deck.slides.forEach((s, i) => { if (!hit[i]) for (const t of deckTexts(s)) for (const atom of splitAtoms(t.text)) requests.set(key(atom, t.size, t.bold ? 700 : 400), {text: atom, size: t.size, weight: t.bold ? 700 : 400}); });
@@ -104,46 +112,6 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
     const lo = r.result.laidOut;
     return {svg: r.result.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: [...(r.fallback ? [r.fallback] : []), ...(r.fillWidth ? [r.fillWidth] : []), ...r.result.verdict.warnings]};
   };
-  /** ADR 0140 D3: slide by slide, back to the event loop after each one drawn: the native memory of what resvg drew is freed only from there. */
-  const eachSlide = async <S, T>(list: readonly S[], f: (s: S, i: number) => Promise<T> | T): Promise<T[]> => {
-    const out: T[] = [];
-    for (const [i, s] of list.entries()) { out.push(await f(s, i)); if (!hit[i]) await new Promise(r => setImmediate(r)); }
-    return out;
-  };
-  // the columns' shares chosen from what they hold where they are left to choice (ADR 0061)
-  const shares: (number[] | undefined)[] = deck.slides.map(() => undefined);
-  const chosenFigures: ((DrawnFigure | undefined)[] | null | undefined)[] = await eachSlide(deck.slides, async (s, i) => {
-    if (hit[i] || !s.columns || !autoColumns(deck, s)) return undefined;
-    const columns = s.columns, failures: string[][] = [];
-    const chosen = await chooseColumns({...s, columns}, width, maxScale(fitOf(deck, s)), async (j, w) => {
-      const d = await drawColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, w, figureMinPt, opts.fresh, read);
-      if (!d.ok && w === null && d.errors) failures[j] = d.errors;
-      return d;
-    });
-    if (!chosen.ok) { errors.push(...failures.flat(), ...(failures.length ? [] : [`${chosen.column === undefined ? `slides[${i}].columns` : listPath(`slides[${i}].columns[${chosen.column}]`, chosen.item)}: ${chosen.why}`])); return null; }
-    shares[i] = chosen.shares;
-    const bad = chosen.figures.flatMap((f, j) => f ? figureProblemErrors(columnFigurePath(i, j, null), f.value.verdict.problems) : []);
-    if (bad.length) { errors.push(...bad); return null; }
-    // ADR 0085 D2: each column's figure drawn again with larger labels where its room (now the shares are chosen) makes that worthwhile
-    const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
-    const results = await Promise.all(chosen.figures.map((f, j) => f ? growColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, room.columns[j] ?? null, maxScale(fitOf(deck, s)), opts.fresh) : undefined));
-    // ADR 0106 D5: a column figure that keeps the width it gives, in the room its chosen share leaves
-    const said = await Promise.all(chosen.figures.map((f, j) => { const box = room.columns[j]; return f && box ? fillWidthWarning(i, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, {box, cap: maxScale(fitOf(deck, s))}, {fresh: opts.fresh, column: j, loaded: read}) : undefined; }));
-    return results.map((r, j) => {
-      if (!r) return undefined;
-      const lo = r.laidOut, note = said[j];
-      return {svg: r.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: [...(note ? [note] : []), ...r.verdict.warnings]};
-    });
-  });
-  const shared = deck.slides.map((s, i) => ({...s, columns: s.columns && sharedColumns(s.columns, shares[i])}));
-  const rooms = shared.map(s => figureRooms(s, width));
-  const figures = await eachSlide(deck.slides, (s, i) => hit[i] || chosenFigures[i] !== undefined ? undefined : draw(i, s.figure, fitOf(deck, s), rooms[i]?.figure ?? null));
-  const columnFigures = await eachSlide(shared, (s, i) => {
-    const chosen = chosenFigures[i];
-    if (chosen === null) return [null];
-    if (chosen) return chosen;
-    return hit[i] ? [] : Promise.all((s.columns ?? []).map((c, j, all) => c.text === undefined ? draw(i, c.figure, fitOf(deck, s), rooms[i]?.columns[j] ?? null, j, columnWidths(all, s.grid)[j]) : undefined));
-  });
   const font = outlineFontFromFiles(cfg.fonts);
   const box = (t: string, family: Parameters<typeof textBox>[1], size: number, weight: number) => textBox(t, family, size, weight, cfg.fonts);
   const pptxFonts = fontsOf(undefined);
@@ -153,11 +121,37 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
     const placed = placeShapes(inner, k, 0, 0), run = minTextRun(placed)?.text;
     return smallTextWarning({scale: k, minTextPt: minTextPt(placed), ...(run ? {minText: run} : {}), sourceLines, parts: figurePartTypes(spec), column, same});
   };
-  const slides = shared.map((s, i): RenderedSlide | null => {
+  /** Slide i's columns' shares chosen from what they hold and their figures drawn (ADR 0061): undefined when its columns are not left to choice, null when that failed. */
+  const choose = async (s: typeof deck.slides[number], i: number): Promise<{shares: number[]; figures: (DrawnFigure | undefined)[]} | undefined | null> => {
+    if (!s.columns || !autoColumns(deck, s)) return undefined;
+    const columns = s.columns, failures: string[][] = [];
+    const chosen = await chooseColumns({...s, columns}, width, maxScale(fitOf(deck, s)), async (j, w) => {
+      const d = await drawColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, w, figureMinPt, opts.fresh, read);
+      if (!d.ok && w === null && d.errors) failures[j] = d.errors;
+      return d;
+    });
+    if (!chosen.ok) { errors.push(...failures.flat(), ...(failures.length ? [] : [`${chosen.column === undefined ? `slides[${i}].columns` : listPath(`slides[${i}].columns[${chosen.column}]`, chosen.item)}: ${chosen.why}`])); return null; }
+    const bad = chosen.figures.flatMap((f, j) => f ? figureProblemErrors(columnFigurePath(i, j, null), f.value.verdict.problems) : []);
+    if (bad.length) { errors.push(...bad); return null; }
+    // ADR 0085 D2: each column's figure drawn again with larger labels where its room (now the shares are chosen) makes that worthwhile
+    const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
+    const results = await Promise.all(chosen.figures.map((f, j) => f ? growColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, room.columns[j] ?? null, maxScale(fitOf(deck, s)), opts.fresh) : undefined));
+    // ADR 0106 D5: a column figure that keeps the width it gives, in the room its chosen share leaves
+    const said = await Promise.all(chosen.figures.map((f, j) => { const box = room.columns[j]; return f && box ? fillWidthWarning(i, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, {box, cap: maxScale(fitOf(deck, s))}, {fresh: opts.fresh, column: j, loaded: read}) : undefined; }));
+    return {shares: chosen.shares, figures: results.map((r, j) => {
+      if (!r) return undefined;
+      const lo = r.laidOut, note = said[j];
+      return {svg: r.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: [...(note ? [note] : []), ...r.verdict.warnings]};
+    })};
+  };
+  /** ADR 0140 D3: one slide through every stage (its columns' shares, its figures, its layout), so what it reads is its own (D1) and the next one waits. */
+  const drawSlide = async (s0: typeof deck.slides[number], i: number): Promise<CachedSlide | null> => {
     const here = `slides[${i}]`;
-    const cached = hit[i];
-    if (cached) { for (const w of cached.warnings) warnings.push(`${here}${w.at}: ${w.text}`); return {...cached.slide, notes: s.notes ?? ''}; }
-    const f = figures[i], cols = columnFigures[i] ?? [];
+    const chosen = await choose(s0, i);
+    if (chosen === null) return null;
+    const s = {...s0, columns: s0.columns && sharedColumns(s0.columns, chosen?.shares)}, room = figureRooms(s, width);
+    const f = chosen ? undefined : await draw(i, s.figure, fitOf(deck, s), room.figure ?? null);
+    const cols = chosen ? chosen.figures : await Promise.all((s.columns ?? []).map((c, j, all) => c.text === undefined ? draw(i, c.figure, fitOf(deck, s), room.columns[j] ?? null, j, columnWidths(all, s.grid)[j]) : undefined));
     if (f === null || cols.some(c => c === null)) return null;
     const said: {at: string; text: string}[] = [...(f?.warnings ?? []).map(text => ({at: '.figure', text})),
       ...cols.flatMap((c, j) => (c?.warnings ?? []).map(text => ({at: `.columns[${j}].figure`, text})))];
@@ -183,7 +177,6 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
       ? copiesOnSlide(d.laidOut, b => definitionOfBand(b as Band)?.copyTargets?.(b as never), place, {w: SLIDE_W, h: SLIDE_H}) : [];
     const copies = [...copiesOf(f, layout.figure), ...layout.columns.flatMap((c, j) => copiesOf(cols[j], c.figure))];
     if (copies.length > MAX_SLIDE_COPIES) said.push({at: '', text: `${copies.length} commands to copy: a page shows the copy buttons of the first ${MAX_SLIDE_COPIES} only. Split the slide`});
-    for (const w of said) warnings.push(`${here}${w.at}: ${w.text}`);
     const firstTitle = f?.title ?? cols.find(c => c)?.title;
     const video = (k: string, d: DrawnFigure | null | undefined, place: {x: number; y: number; k: number} | null | undefined) => {
       const v = loaded.videos?.get(k);
@@ -191,11 +184,23 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
     };
     const videos = [...video(figureKey(i), f, layout.figure), ...layout.columns.flatMap((c, j) => video(figureKey(i, j), cols[j], c.figure))];
     const slide = {svg: out.svg, hash: sha256(out.svg), text: slideText(s, f?.title, cols.map(c => c?.title)), title: s.title ?? firstTitle ?? '', ...(videos.length ? {videos} : {}), ...(copies.length ? {copies} : {})};
-    const k = keys[i];
-    if (k && cache) cache.set(k, {slide, warnings: said});
-    return {...slide, notes: s.notes ?? ''};
-  });
+    return {slide, warnings: said};
+  };
+  const slides: (RenderedSlide | null)[] = [], reused: number[] = [];
+  for (const [i, s] of deck.slides.entries()) {
+    const here = `slides[${i}]`, cached = hit[i];
+    if (cached) reused.push(i);
+    const got = cached ?? await (store ? store.drawing(i, () => drawSlide(s, i)) : drawSlide(s, i));
+    if (got) {
+      for (const w of got.warnings) warnings.push(`${here}${w.at}: ${w.text}`);
+      const k = keys[i];
+      if (!cached && k) cache?.set(k, got);
+      if (!cached) store?.put(i, parts[i] as string, got);
+    }
+    slides.push(got ? {...got.slide, notes: s.notes ?? ''} : null);
+    if (!cached) await new Promise(r => setImmediate(r)); // the native memory of what resvg drew is freed only from the event loop
+  }
   if (cache) { const live = new Set(keys.filter((k): k is string => k !== null)); for (const k of cache.keys()) if (!live.has(k)) cache.delete(k); }
   for (const f of deckFindings(loaded.deck, accept, loaded.written)) warnings.push(`[${f.rule}] ${f.path}: ${f.message}`);
-  return {title: deck.title ?? '', slides, errors: errors.map(paths.line), warnings: warnings.map(paths.line)};
+  return {title: deck.title ?? '', slides, errors: errors.map(paths.line), warnings: warnings.map(paths.line), reused};
 }

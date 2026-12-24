@@ -17,13 +17,18 @@ let onRead: ((file: string) => void) | null = null;
 /** Have every picture file read from now on reported to `fn` (null: stop): what `serve` watches (ADR 0056 D5). */
 export function recordImageReads(fn: ((file: string) => void) | null): void { onRead = fn; }
 
+let reading = 0;
+/** Whether readImage is reading a picture now (ADR 0140 D1: a picture is read again at each drawing, so it is the drawing slide's only). */
+export const readingImage = (): boolean => reading > 0;
+
 /** `src`: a file path (relative: from `baseDir` — the folder of the diagram source, else the working folder), a file: URL (`new URL('./a.png', import.meta.url)`), or a ready `data:image/…;base64,` URI. */
 export function readImage(src: string | URL, baseDir: string = process.cwd()): ImageFile {
   if (typeof src === 'string' && src.startsWith('data:')) return readDataImage(src);
   const file = src instanceof URL ? fileURLToPath(src) : src.startsWith('file:') ? fileURLToPath(src) : path.resolve(baseDir, String(src));
   onRead?.(file);
   let buf: Buffer;
-  try { buf = fs.readFileSync(file); } catch (e) { throw new Error(`image(): cannot read ${file} (${(e as NodeJS.ErrnoException).code ?? (e as Error).message})`); }
+  reading++;
+  try { buf = fs.readFileSync(file); } catch (e) { throw new Error(`image(): cannot read ${file} (${(e as NodeJS.ErrnoException).code ?? (e as Error).message})`); } finally { reading--; }
   return describeImage(buf);
 }
 
