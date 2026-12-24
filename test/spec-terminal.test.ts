@@ -154,7 +154,7 @@ test('the Worker\'s PowerPoint deck: the same fill search does not pick a width 
     return [r.slides[0]?.scale, r.slides[1]?.columns[0]?.scale] as number[];
   };
   const short = await scales(wide(['acme init', 'acme status']));
-  // the Worker measures commands in the same monospaced font as the Node path (ADR 0139), so the commands of the test above
+  // the Worker measures commands in the same monospaced font as the Node path (ADR 0139), so it is tested with the commands of the test above (LONG)
   for (const fig of [wide(['acme init', LONG]), wide([LONG + ' --verbose --retry 3', LONG])]) {
     const got = await scales(fig);
     // a short terminal is laid out narrower and drawn larger; one whose command would break there is not

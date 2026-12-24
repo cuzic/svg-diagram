@@ -32,7 +32,7 @@ interface HbBufferLike {
 /** A font file's bytes, and which face of a collection (.ttc) to open. */
 export interface FontData {data: ArrayBuffer; index?: number}
 /** The files the engine draws with: sans (Japanese), and monospaced (else monospaced text is measured in sans). Static fonts, one file per
- *  weight: no `wght` is applied, as the Node path does to a variable font. */
+ *  weight: no `wght` is applied (the Node path applies it to a variable font). */
 export interface EngineFonts {sans: {regular: FontData; bold: FontData}; mono?: {regular: FontData; bold: FontData}}
 
 /**
