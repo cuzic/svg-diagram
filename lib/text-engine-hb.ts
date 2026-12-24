@@ -9,7 +9,7 @@ import {must} from './must.ts';
 /** The features a monospaced run is shaped with (ADR 0137 D2): no ligatures, so `--` and `->` are the characters typed. */
 export const NO_LIGATURES = ['-liga', '-calt', '-dlig'] as const;
 /** The characters a font that lacks them is measured as 1em wide (0.5em otherwise) on the Node path. */
-export const WIDE = /[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹯＀-｠￠-￦\u{1f300}-\u{1faff}\u{20000}-\u{3fffd}]/u;
+export const WIDE = /[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff\ua000-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{1f300}-\u{1faff}\u{20000}-\u{3fffd}]/u;
 
 /** A glyph's outline from a font of `k` times fewer units per em than the one it is drawn with, in that one's units (2 decimals). */
 export const scalePath = (d: string, k: number): string => d.replace(/-?\d*\.?\d+(?:e-?\d+)?/gi, v => String(Math.round(Number(v) * k * 100) / 100));

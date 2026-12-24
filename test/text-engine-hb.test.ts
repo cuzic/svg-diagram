@@ -8,11 +8,13 @@ import {renderBrowserDiagramWithCore} from '../lib/legacy-core.ts';
 import {planSlide, fontsOf} from '../lib/pptx/slide.ts';
 import {specToDiagram} from '../lib/spec.ts';
 import {closeMeasurer} from '../lib/dsl.ts';
-import type {FontFamily, MeasureRequest} from '../lib/types/core.ts';
+import type {FontFamily, MeasureRequest, Measured} from '../lib/types/core.ts';
 import {JA_FONTS, PINNED_MONO, realEngine} from './helpers/text-engine.ts';
 
 test.after(() => closeMeasurer());
 const engine = realEngine();
+// the engine answers synchronously
+const measured = (e: typeof engine, r: Required<MeasureRequest>) => e.measure(r) as Measured;
 const nodeH = (text: string, font: FontFamily, size: number, weight: number) => measureWithFonts(new Map([['k', {text, size, weight, font}]]), JA_FONTS).get('k')?.h;
 const read = (family: FontFamily, weight: number): FontData => {
   const r = resolveFontFile(family, weight, JA_FONTS);
@@ -33,7 +35,7 @@ test('widths are the Node path\'s, monospaced text with Japanese in it too (a bo
     for (const family of ['mono', 'sans'] as const) for (const weight of [400, 700]) for (const size of [9, 14, 21, 40]) {
       const got = engine.textBox(text, family, size, weight).w, want = textBox(text, family, size, weight, JA_FONTS).w;
       assert.ok(Math.abs(got - want) < 1e-9, `${text} ${family} ${weight} ${size}px: ${got} vs ${want}`);
-      assert.equal(engine.measure({text, size, weight, font: family}).w, got);
+      assert.equal(measured(engine, {text, size, weight, font: family}).w, got);
     }
   }
   assert.ok(engine.textBox('ログイン。', 'mono', 14, 400).w > engine.textBox('ログイン。', 'sans', 14, 400).w, 'kerned in sans, not in mono');
@@ -43,21 +45,21 @@ test('monospaced heights are the Node path\'s, ascent and descent each rounded (
   for (const size of [14, 21, 25]) for (const weight of [400, 700]) {
     const want = textBox('ab', 'mono', size, weight, JA_FONTS), got = engine.textBox('ab', 'mono', size, weight);
     assert.deepEqual([got.ascent, got.descent], [want.ascent, want.descent], `${size}px`);
-    assert.equal(engine.measure({text: 'ab', size, weight, font: 'mono'}).h, nodeH('ab', 'mono', size, weight), `${size}px`);
+    assert.equal(measured(engine, {text: 'ab', size, weight, font: 'mono'}).h, nodeH('ab', 'mono', size, weight), `${size}px`);
   }
-  if (PINNED_MONO) assert.equal(engine.measure({text: 'ab', size: 21, weight: 400, font: 'mono'}).h, 23); // the rounded sum is 24
+  if (PINNED_MONO) assert.equal(measured(engine, {text: 'ab', size: 21, weight: 400, font: 'mono'}).h, 23); // the rounded sum is 24
 });
 
 test('without a monospaced font, monospaced text is measured and drawn as sans, and sans keeps its rounding of the sum', () => {
   const e = sansOnly();
   for (const text of ['acme --version', 'ログイン。']) {
     assert.deepEqual(e.textBox(text, 'mono', 15, 400), e.textBox(text, 'sans', 15, 400));
-    assert.deepEqual(e.measure({text, size: 15, weight: 400, font: 'mono'}), e.measure({text, size: 15, weight: 400, font: 'sans'}));
+    assert.deepEqual(measured(e, {text, size: 15, weight: 400, font: 'mono'}), measured(e, {text, size: 15, weight: 400, font: 'sans'}));
     assert.deepEqual(e.font.shape(text, 'mono', 700), e.font.shape(text, 'sans', 700));
   }
   // Noto Sans JP at 15px: the sum rounded once (1.448em × 15 = 21.72 → 22), the Node path rounds each (17 + 4 = 21): kept as it was
-  assert.equal(e.measure({text: 'a', size: 15, weight: 400, font: 'sans'}).h, 22);
-  assert.equal(engine.measure({text: 'a', size: 15, weight: 400, font: 'sans'}).h, 22);
+  assert.equal(measured(e, {text: 'a', size: 15, weight: 400, font: 'sans'}).h, 22);
+  assert.equal(measured(engine, {text: 'a', size: 15, weight: 400, font: 'sans'}).h, 22);
   const box = engine.textBox('a', 'sans', 15, 400);
   assert.ok(!Number.isInteger(box.ascent) && !Number.isInteger(box.descent), 'sans ascent and descent are not rounded');
 });
