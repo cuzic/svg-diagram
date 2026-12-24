@@ -9,7 +9,7 @@ import {loadSpecPartsFor} from '../lib/spec-cli-parts.ts';
 import {TextEngineError, guardedEngine, lightSideOf, renderSpecEdge, type OutlineFont} from '../lib/spec-edge.ts';
 import {checkSpecRendering} from '../lib/spec-render-checks.ts';
 import type {LocatedMessage} from '../lib/spec-result.ts';
-import {JA_FONTS, realEngine} from './helpers/text-engine.ts';
+import {JA_FONTS, PINNED_MONO, realEngine} from './helpers/text-engine.ts';
 import {renderSpec, svgToPng} from '../lib/spec-render.ts';
 import {rasterizeWithResvg} from '../lib/raster.ts';
 import {outlineText} from '../lib/svg-outline.ts';
@@ -246,12 +246,16 @@ test('the outlines land where the text was, in its colour: the pictures match in
   // the catalog's terminal is compared by its layout alone: it draws a Japanese comment in monospaced type, and the Node side's resvg draws
   // such a line in bold Noto Sans JP (the Node layout measures it regular), so the pixels differ there (ADR 0139 D6)
   const catalogTerminal = spec(partCatalog().find(p => p.type === 'terminal')?.example);
+  // the Latin terminal's pixels are compared in the pinned Liberation Mono (CI); another machine's monospace (DejaVu Sans Mono) is drawn
+  // by resvg a little off its outlines
+  const latinTerminal = richSpecs().find(x => (x.parts as {type?: string}[])[0]?.type === 'terminal' && JSON.stringify(x) !== JSON.stringify(catalogTerminal));
+  const skipped = PINNED_MONO ? [catalogTerminal] : [catalogTerminal, latinTerminal];
   let compared = 0;
   for (const s of richSpecs()) {
     const edge = await renderSpecEdge(s, engine), node = await renderSpec(s, {config: {measure: 'font', fonts: JA_FONTS}});
     assert.deepEqual(edge.issues, [], JSON.stringify(s).slice(0, 80));
     assert.deepEqual([edge.width, edge.height], [node.width, node.height], JSON.stringify(s).slice(0, 80));
-    if (JSON.stringify(s) === JSON.stringify(catalogTerminal)) continue;
+    if (skipped.some(x => JSON.stringify(x) === JSON.stringify(s))) continue;
     compared++;
     const a = await rasterizeWithResvg(edge.svg as string), b = await rasterizeWithResvg(node.svg as string, {fonts: JA_FONTS});
     assert.deepEqual([a.width, a.height], [b.width, b.height]);
@@ -259,7 +263,7 @@ test('the outlines land where the text was, in its colour: the pictures match in
     for (let i = 0; i < a.rgba.length; i += 4) if ([0, 1, 2].some(c => Math.abs((a.rgba[i + c] as number) - (b.rgba[i + c] as number)) > 64)) diff++;
     assert.ok(diff / (a.width * a.height) < 0.0005, `${s.title}: ${diff} of ${a.width * a.height} pixels differ`);
   }
-  assert.equal(compared, richSpecs().length - 1, 'every spec but the catalog\'s terminal, the Latin terminal included');
+  assert.equal(compared, richSpecs().length - skipped.length, 'every spec but the catalog\'s terminal, the Latin terminal included where the font is pinned');
 });
 
 test('a full-width space keeps its width', async () => {

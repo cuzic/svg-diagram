@@ -3,11 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {harfbuzz, measureWithFonts, outlineFontFromFiles, resolveFontFile, textBox} from '../lib/font-metrics.ts';
-import {harfbuzzTextEngine, scalePath, type FontData} from '../lib/text-engine-hb.ts';
+import {harfbuzzTextEngine, scalePath, WIDE, type FontData} from '../lib/text-engine-hb.ts';
 import {renderBrowserDiagramWithCore} from '../lib/legacy-core.ts';
 import {planSlide, fontsOf} from '../lib/pptx/slide.ts';
 import {specToDiagram} from '../lib/spec.ts';
 import {closeMeasurer} from '../lib/dsl.ts';
+import {renderPptxEdge} from '../lib/pptx-edge.ts';
+import {unzipEntry} from './helpers/pptx/unzip.ts';
 import type {FontFamily, MeasureRequest, Measured} from '../lib/types/core.ts';
 import {JA_FONTS, PINNED_MONO, realEngine} from './helpers/text-engine.ts';
 
@@ -32,7 +34,7 @@ test('the pinned Liberation Mono: 14 characters at 14px are 117.6px, 0.6em each'
 test('widths are the Node path\'s, monospaced text with Japanese in it too (a borrowed character measured on its own: no kerning)', () => {
   // ログイン。 is kerned in Noto Sans JP when shaped as one run: the Node path measures each borrowed character on its own
   for (const text of ['acme --version', 'ログイン。', 'a -> b != c', 'ls −la ─┤', 'Ωмир…→', 'ｱｲｳ 漢字 ok']) {
-    for (const family of ['mono', 'sans'] as const) for (const weight of [400, 700]) for (const size of [9, 14, 21, 40]) {
+    for (const family of ['mono', 'sans'] as const) for (const weight of [400, 600, 700]) for (const size of [9, 14, 21, 40]) {
       const got = engine.textBox(text, family, size, weight).w, want = textBox(text, family, size, weight, JA_FONTS).w;
       assert.ok(Math.abs(got - want) < 1e-9, `${text} ${family} ${weight} ${size}px: ${got} vs ${want}`);
       assert.equal(measured(engine, {text, size, weight, font: family}).w, got);
@@ -114,7 +116,16 @@ test('pptx/edge: a table with {code} and a monospaced column, and a terminal, ar
   ]};
   const plan = async (measure: (r: Required<MeasureRequest>) => {w: number; h: number}) =>
     planSlide((await renderBrowserDiagramWithCore(specToDiagram(spec), {measure})).laidOut, fontsOf(undefined)).xml;
-  const edge = await plan(r => engine.measure(r) as {w: number; h: number}), node = await plan(nodeMeasure);
+  // the entry itself (guardedEngine, the pictures outlined with textBox), its slide against the Node path's plan of the same layout
+  const r = await renderPptxEdge(spec, engine, {rasterize: () => new Uint8Array([0x89, 0x50, 0x4e, 0x47])});
+  assert.deepEqual(r.issues, []);
+  const edge = unzipEntry(Buffer.from(r.pptx as Uint8Array), 'ppt/slides/slide1.xml').toString(), node = await plan(nodeMeasure);
   assert.match(edge, /acme --version/);
   assert.equal(edge, node);
+  assert.notEqual(await plan(measured.bind(null, sansOnly())), node, 'measured in sans, the boxes differ');
+});
+
+test('WIDE is the Node path\'s range of wide characters (a character no font has is 1em in it, 0.5em outside)', () => {
+  assert.deepEqual(['\u3042', '\uF900', '\uFAFF', '\u{20000}'].map(c => WIDE.test(c)), [true, true, true, true]);
+  assert.deepEqual(['a', '\uD7A4', '\uE000', '\uFB00'].map(c => WIDE.test(c)), [false, false, false, false]);
 });
