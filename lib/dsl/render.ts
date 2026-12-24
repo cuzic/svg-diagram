@@ -18,7 +18,7 @@ function detach<D extends DiagramData>(d: D, slide = false): D {
   out.measure ??= defaultMeasureSettings();
   return out;
 }
-type RenderOptions = {name: string; budget: 'measure' | 'cacheOnly'; html?: boolean; /** `data-node="id"` on the outline of each author-named node (ADR 0034) */ nodeIds?: boolean; /** @internal ADR 0140 D1: a deck drawing a slide's figure (its pictures are read again at each drawing, so they are that slide's only) */ slidePictures?: boolean} & EmbedOptions;
+type RenderOptions = {name: string; budget: 'measure' | 'cacheOnly'; html?: boolean; /** `data-node="id"` on the outline of each author-named node (ADR 0034) */ nodeIds?: boolean} & EmbedOptions;
 
 // Everything build() does short of the disk: layout (with the slide budget and the fill / font scale search), verification,
 // the SVG, its XML well-formedness. It does not throw for a failed verification or a malformed SVG — it reports them in
@@ -34,9 +34,14 @@ export function renderWithStages(input: Diagram, opts: RenderOptions, maxHeight?
   return render(input, opts, maxHeight).catch(e => throwAtDiagram(e, input));
 }
 
-async function render(input: Diagram, opts: RenderOptions, maxHeight?: number) {
+/** @internal A deck drawing a slide's figure (ADR 0140 D1: its pictures are read again at each drawing, so they are that slide's only). Not on renderDiagram's options: a helper's own drawing must stay data. */
+export async function renderSlideFigure(input: Diagram, opts: RenderOptions): Promise<RenderResult> {
+  return (await render(input, opts, undefined, true).catch(e => throwAtDiagram(e, input))).result;
+}
+
+async function render(input: Diagram, opts: RenderOptions, maxHeight?: number, slidePictures = false) {
   if (opts.idPrefix !== undefined) normalizeIdPrefix(opts.idPrefix); // before the layout, not after it
-  const d = detach(input, opts.slidePictures);
+  const d = detach(input, slidePictures);
   const notes: string[] = [];
   let budget: SlideBudget | null = null;
   let budgetSource: RenderResult['budgetSource'] = null;

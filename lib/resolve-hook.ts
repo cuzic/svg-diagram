@@ -51,7 +51,7 @@ function edge(specifier: string, context: ResolveContext, url: string | null, mi
 /** The error's file, when resolving failed because a file was not there (ERR_MODULE_NOT_FOUND names it). */
 const missingUrl = (e: unknown): string | null => { const u = (e as {url?: unknown}).url; return typeof u === 'string' && u.startsWith('file:') ? u : null; };
 let onLoaded: ((url: string, source: unknown) => void) | null = null;
-/** Have every local module file loaded reported to `fn` (null: stop) with the source the loader got (null for CommonJS), as it is loaded (ADR 0140 D1: its content then, not when the slide is stored). */
+/** Have every local module file loaded reported to `fn` (null: stop) with the source the loader got (bytes for import; decoded text or null for require), as it is loaded (ADR 0140 D1: its content then, not when the slide is stored). */
 export function recordLoads(fn: ((url: string, source: unknown) => void) | null): void { onLoaded = fn; }
 let loading = 0;
 /** Whether the module loader is reading a module's file now (ADR 0140 D1: those reads are not a figure's data). */

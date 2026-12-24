@@ -81,7 +81,7 @@ export function startSiteCache(): void {
   patch();
   recordLoads((url, source) => {
     const f = fileURLToPath(url);
-    if (!loadedHash.has(f)) loadedHash.set(f, typeof source === 'string' || source instanceof Uint8Array ? sha(source) : bytesHash(f));
+    if (!loadedHash.has(f)) loadedHash.set(f, source instanceof Uint8Array ? sha(source) : bytesHash(f));
   });
   recordEdges(e => {
     const k = `${e.from}\0${e.specifier}\0${e.to}`;
