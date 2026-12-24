@@ -23,6 +23,7 @@ import type {FontSpecs} from './types/project.ts';
 import type {OutlineFont, ShapedGlyph} from './svg-outline.ts';
 
 import {must} from './must.ts';
+import {NO_LIGATURES, scalePath, WIDE} from './text-engine-hb.ts';
 interface Loaded {file: string; index: number; name: string; face: HB.Face; font: HB.Font; upem: number; covered: Set<number>; ascender: number; descender: number}
 
 // HarfBuzz is optional (a machine that only has a browser, such as ChatGPT's Code Interpreter, has none): the import is tried once, here, and
@@ -94,13 +95,11 @@ function fontFor(family: FontFamily, weight: number, specs?: FontSpecs, required
   return f;
 }
 
-const WIDE = /[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹯＀-｠￠-￦\u{1f300}-\u{1faff}\u{20000}-\u{3fffd}]/u;
-
 /** The features a monospaced run is shaped with (ADR 0137 D2): no ligatures, so `--` and `->` are the characters typed. The widths of a
  *  monospaced font do not change (a ligature keeps one advance per character). */
 let noLigatures: HB.Feature[] | undefined;
 export const monoFeatures = (family: FontFamily): HB.Feature[] | undefined =>
-  family !== 'mono' ? undefined : noLigatures ??= ['-liga', '-calt', '-dlig'].map(s => must(harfbuzz().Feature.fromString(s)));
+  family !== 'mono' ? undefined : noLigatures ??= NO_LIGATURES.map(s => must(harfbuzz().Feature.fromString(s)));
 
 function advance(f: Loaded, text: string, size: number, weight: number, family?: FontFamily): number {
   const hb = harfbuzz();
@@ -238,8 +237,7 @@ export function outlineFontFromFiles(specs?: FontSpecs): OutlineFont {
       f.font.setVariations([new hb.Variation('wght', weight)]);
       const d = f.font.glyphToPath(id % 0x10000);
       if (f === primary || f.upem === primary.upem) return d;
-      const k = primary.upem / f.upem;
-      return d.replace(/-?\d*\.?\d+(?:e-?\d+)?/gi, v => String(Math.round(Number(v) * k * 100) / 100));
+      return scalePath(d, primary.upem / f.upem);
     },
     covers: (cp, family, weight) => fontOf(family, weight, cp) !== null,
   };
