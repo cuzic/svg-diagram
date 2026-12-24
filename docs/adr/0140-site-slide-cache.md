@@ -336,6 +336,7 @@ resvg(napi)のオブジェクトを解放する後始末は event loop の番を
   - `diagram({slide})` で、スライドの位置で名前が変わる寸法を使う。
   - 中に状態(連番、覚えておく値)を持つ補助のモジュールや、トップレベルでほかの図に効く大域の状態を変えるモジュール。当たったスライドの `define()` を呼ばないので、後のスライドの結果が `--no-cache` と変わりうる。
 - 輪郭の文字の id の番号の 2 番(emoji)は、色でない絵文字のフォントから借りたときだけ使う。edge の道(`text-engine-hb.ts`)は sans だけを 1 番で借りるので、Node の道と id が揃うのは sans から借りた字だけ(段階 1b の前からの違い。絵には効かない)。
+- 別のプロセスやスレッドが読んだもの(`child_process` で動かすスクリプト、`worker_threads`)。ネットワークと同じく記録しない。そういう図は `--no-cache` で描く。
 - 記録しない fs の呼び方(上の `statSync` などのほか): `accessSync`・`lstatSync`・`realpathSync`、`readdir` の `withFileTypes` の種類だけの変化(名前の一覧は記録する)。`package.json` を変えずに bare の指定が解決できるようになったとき(`npm i --no-save`、workspace の symlink を足す。`node_modules` の中は辿らない)。
 - 5 GB の原因は合成デッキで測ったもので、利用者のデッキでは確かめていない(オーナーに決めてもらうこと 7)。
 - 合成デッキは架空の内容で、作り方はリポジトリの例のデッキ 7 本のスライドと `examples/*.ts` の図(絵を読まないもの)、乱数で作った PNG 60 枚。

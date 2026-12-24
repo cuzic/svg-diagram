@@ -79,7 +79,10 @@ const seenEdge = new Set<string>();
 /** Start noting the modules resolved: before the first figure is read, so no slide misses what an earlier one loaded. */
 export function startSiteCache(): void {
   patch();
-  recordLoads(url => { const f = fileURLToPath(url); if (!loadedHash.has(f)) loadedHash.set(f, bytesHash(f)); });
+  recordLoads((url, source) => {
+    const f = fileURLToPath(url);
+    if (!loadedHash.has(f)) loadedHash.set(f, typeof source === 'string' || source instanceof Uint8Array ? sha(source) : bytesHash(f));
+  });
   recordEdges(e => {
     const k = `${e.from}\0${e.specifier}\0${e.to}`;
     if (seenEdge.has(k)) return;

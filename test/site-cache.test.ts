@@ -318,3 +318,22 @@ test('a module saved during the run', async () => {
   assert.equal(b.status, 0, b.stderr);
   assert.deepEqual(slidesOf(path.join(dir, 'o2')), slidesOf(path.join(dir, 'o3')), 'S1 was drawn with h1: it is not reused once h.ts is h2');
 });
+
+// review 3 of PR #712: a helper's own renderDiagram() at import reads its picture once, for the first slide only: data, not the slide's picture
+test('a picture drawn by a helper with renderDiagram(), on two slides', async () => {
+  const dir = path.join(base, 'helper-render');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, '.svg-diagram.json'), JSON.stringify({measure: 'font', fonts: JA_FONTS}));
+  fs.writeFileSync(path.join(dir, 'a.png'), await png('#c00'));
+  fs.writeFileSync(path.join(dir, 'pic.ts'), `import {createHash} from 'node:crypto';\nimport {diagram, image, renderDiagram} from 'svg-diagram';\nconst {svg} = await renderDiagram(diagram({theme: 'blue', title: 'sub'}).add(image(new URL('./a.png', import.meta.url), {alt: 'a'})), {name: 'sub', budget: 'cacheOnly'});\nexport const tag = createHash('sha1').update(svg).digest('hex').slice(0, 8);\n`);
+  fs.writeFileSync(path.join(dir, 'F0.ts'), fig('F0', `import {tag} from './pic.ts';`, 'tag'));
+  fs.writeFileSync(path.join(dir, 'F1.ts'), fig('F1', `import {tag} from './pic.ts';`, 'tag'));
+  const deck = path.join(dir, 'deck.json');
+  fs.writeFileSync(deck, JSON.stringify({slides: [{title: '一', figure: 'F0.ts'}, {title: '二', figure: 'F1.ts'}]}));
+  assert.equal((await run(dir, deck, '--out', 'o1')).status, 0);
+  fs.writeFileSync(path.join(dir, 'a.png'), await png('#00c'));
+  const [a, b] = await Promise.all([run(dir, deck, '--out', 'o2'), run(dir, deck, '--out', 'o3', '--no-cache')]);
+  assert.equal(a.status, 0, a.stderr);
+  assert.equal(b.status, 0, b.stderr);
+  assert.deepEqual(slidesOf(path.join(dir, 'o2')), slidesOf(path.join(dir, 'o3')));
+});
