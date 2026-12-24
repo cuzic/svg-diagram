@@ -86,8 +86,10 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
   const widthOf = (atom: string, size: number, weight: number): number => {
     const k = key(atom, size, weight);
     if (!measured.has(k) && byFonts) {
-      const m = measureWithFonts(new Map([[k, {text: atom, size, weight}]]), measuring.fonts).get(k);
-      if (m) measured.set(k, m);
+      try {
+        const m = measureWithFonts(new Map([[k, {text: atom, size, weight}]]), measuring.fonts).get(k);
+        if (m) measured.set(k, m);
+      } catch (e) { if (measuring.explicit) throw e; } // no font file (the batch had nothing to measure, so it did not fall back): the guess, as Chromium
     }
     return measured.get(k)?.w ?? atom.length * size;
   };

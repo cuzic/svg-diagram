@@ -216,13 +216,13 @@ export function outlineFontFromFiles(specs?: FontSpecs): OutlineFont {
   };
   return {
     shape(text, family, weight) {
-      const primary = must(fontFor(family, weight, specs));
+      const primary = must(fontFor(family, weight, specs)), table = slots(family, weight);
       const glyphs: ShapedGlyph[] = [];
       // runs of characters that one font draws, as measureText splits them
       let run = '', runFont: Loaded = primary;
       const flush = () => {
         if (!run) return;
-        const k = primary.upem / runFont.upem, slot = slots(family, weight).indexOf(runFont);
+        const k = primary.upem / runFont.upem, slot = table.indexOf(runFont);
         for (const g of shapeIn(runFont, run, weight, runFont === primary ? family : undefined)) glyphs.push({id: slot * 0x10000 + g.id, xAdvance: g.xAdvance * k, xOffset: g.xOffset * k, yOffset: g.yOffset * k});
         run = '';
       };
