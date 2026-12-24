@@ -3,7 +3,7 @@
 - 状態: 提案
 - 日付: 2026-12-24
 - 基点: `origin/main`(1fb92345。ADR 0139 の PR #708 のマージの後)
-- レビュー: Opus 1 回目(`0140-opus-review-round1.md`。Blocker 1・Major 5)、2 回目(`0140-opus-review-round2.md`。Blocker 0・Major 2)、3 回目(`0140-opus-review-round3.md`。Blocker 0・Major 1)、4 回目(`0140-opus-review-round4.md`。Blocker 0・Major 1。3 回目の直しを動かして確かめた)。下の「レビューで直したこと」
+- レビュー: Opus 1 回目(`0140-opus-review-round1.md`。Blocker 1・Major 5)、2 回目(`0140-opus-review-round2.md`。Blocker 0・Major 2)、3 回目(`0140-opus-review-round3.md`。Blocker 0・Major 1)、4 回目(`0140-opus-review-round4.md`。Blocker 0・Major 1。3 回目の直しを動かして確かめた)、5 回目(`0140-opus-review-round5.md`。Blocker 0・Major 1。4 回目の直しを動かして確かめた)。下の「レビューで直したこと」
 - 関連: ADR 0067(`site`)、ADR 0134(`site --keep-going`)、ADR 0100(`site --png`)、ADR 0056 D5(`serve` のメモリの中のスライドのキャッシュ `SlideCache`)、
   ADR 0038(`check --drift --rebuild` のキャッシュ。`toolHash`・`fontEnvHash`・`recordReads`・`entryHolds` を使い回す)
 
@@ -139,7 +139,14 @@ resvg(napi)のオブジェクトを解放する後始末は event loop の番を
   不変の条件として「`renderDeck` より前に、スライドの出力に効くものを覚えておく処理は無い。あるものは鍵に入れる」を置き、テストで守る(今は JSON の図のアイコンが同梱だけなので成り立つ)。
 - **ローカルのモジュールは、ローダーの解決の「辺」で記録する**: `lib/resolve-hook.ts` の `recordResolved`(どの Node の版でも、`node_modules` と svg-diagram 自身を除くローカルのモジュールの解決をすべて知らせる)の知らせに、
   import した側(`context.parentURL`。`?` 以降を除く)も渡す形に広げる。知らされた「import した側 → 先」の辺をプロセスで全部覚えておき、スライドを描き終えたら、
-  そのスライドの `.ts` の図のソースから辺を辿って着くファイルを全部、そのときの中身のハッシュと一緒に項目に入れる。
+  そのスライドの `.ts` の図のソースから辺を辿って着くファイルを全部、そのときの中身のハッシュと一緒に項目に入れる(輪になった import は、一度辿ったファイルで止める)。
+  辺は記録する範囲(スライドを描く間)に関わらず、最初のソースを読み込む前から覚える。
+  **辿り始めは、ローダーが解決したソースの URL**(`import.meta.resolve(pathToFileURL(ソース).href)`)にする。`sources` のパスから作った URL ではない。
+  ローダーは symlink を辿った実体のパスで解決し、辺の「import した側」もその URL になる。デッキのフォルダ(またはその上のフォルダ、`.ts` の図そのもの)が symlink を通るとき、
+  `sources` のパスから辿ると辺が 1 本も見つからず、`#` で import した補助を変えても古いスライドを使い回す(レビュー 5 回目 M1⁗)。
+  **解決に失敗した指定も記録する**(`try { await import('#shared/opt.ts') } catch {}` のように、無ければ別の絵にする図のため):
+  フックで `next()` が投げたとき、誤りに行き先(`ERR_MODULE_NOT_FOUND` の `url`)があれば、そのパスを「無いパス」として、無ければ import した側に最も近い `package.json` を、
+  import した側からの辺として覚える(後でそのファイルを作ると描き直す。レビュー 5 回目 m1⁗)。
   `./` `../` 以外で import したモジュール(package.json の `imports` の `#shared/x.ts`、自分のパッケージの名前、symlink の workspace のパッケージ、絶対パス、`file:` の URL)は
   `depsOf` が辿らない(`source-deps.ts` の `SPEC`)ので、これで拾う。
   知らせを (1)+(2) に入れるだけでは足りない: ESM は 1 つの `import` の指定を 1 度しか解決しないので、ほかのスライドが先に読み込んだモジュールが import するものは、後のスライドを描く間には知らされない。
@@ -311,6 +318,8 @@ resvg(napi)のオブジェクトを解放する後始末は event loop の番を
   `#imports` で import した補助のモジュールを変えると、それを使うスライドを描き直す(CI の Node 22 と、手元の Node 26 で回す)。
   補助 G を図 A が `./shared/g.ts` で、図 B が `#shared/g.ts` で import し、G が `./h.ts` を import するとき、A を先に描いた回の後で H を変えると B も描き直す(M1‴)。
   package.json の `imports` の行き先を別のファイルに替えると描き直す。
+  デッキのフォルダを symlink を通して渡したとき(と、`.ts` の図そのものが symlink のとき)も、`#` で import した補助を変えると描き直す(M1⁗)。
+  `catch` で囲んだ `import()` の先が無かった回の後でそのファイルを作ると描き直す(m1⁗)。輪になった import と、ひし形の import(2 本の道で同じファイル)で止まり、全部が項目に入る。
   途中の 1 枚を直した回(当たりと外れが混ざる)と `--no-cache` の出力が `diff -r` で同じ。`.ts` の図を 1 枚直すと、そのスライドだけ描き直す(後のスライドは外れない)。
   アイコンの定義を変えると、それを使う 2 枚目以降も描き直す。別のフォルダから同じ `--cache-dir` で回すと、アイコンを使うスライドは使い回さない。動画の題・ポスターを替えると描き直す。
   壊れた項目・ハッシュの合わない SVG は描き直す。`--cache-dir` が `--out` の中なら誤り。印の無い空でない `site/` は誤りで、何も消さない。`--keep-going` の代わりは保存しないこと。D2b の 3 通りで同じバイト。
@@ -321,6 +330,8 @@ resvg(napi)のオブジェクトを解放する後始末は event loop の番を
 - 次の `.ts` の図は、キャッシュが古いままの絵を出す。`--no-cache` を使う:
   - 実行の時刻・乱数・環境変数(`SVG_DIAGRAM_*` 以外)・ネットワークで描くものを変える。
   - ファイルを `statSync`・`createReadStream`・`openSync` + `readSync`・`fs.promises.open` + `FileHandle.readFile`・`fs.globSync` で調べる・読む(記録しない読み方)。
+  - `#imports`・`exports`・bare の指定の行き先にあるフォルダの symlink を別のフォルダに替える(辺は実体のパスで覚えるので、前の実体が残っていれば当たる。相対の指定は `depsSha256` が symlink を通して読むので描き直す)。
+  - `createRequire` の `require` で拡張子やフォルダを省いた指定(`require('./f')`)に、後から優先されるファイル(`f/index.js` しか無かったところに `f.js`)を足す。
   - 利用者のプロジェクトの `node_modules` のパッケージを使い、その版が変わる(`depsSha256` は辿らない。`toolHash` は svg-diagram 自身の依存だけ)。symlink で `node_modules` の外を指す workspace のパッケージは、辺で記録するので当たらない。
   - `diagram({slide})` で、スライドの位置で名前が変わる寸法を使う。
   - 中に状態(連番、覚えておく値)を持つ補助のモジュールや、トップレベルでほかの図に効く大域の状態を変えるモジュール。当たったスライドの `define()` を呼ばないので、後のスライドの結果が `--no-cache` と変わりうる。
@@ -353,3 +364,9 @@ resvg(napi)のオブジェクトを解放する後始末は event loop の番を
 - M1‴ 3 回目の直し(知らせを (1)+(2) に入れ、(2) からいずれかの図の `depsOf` を除く)では、ほかのスライドが先に読み込んだ補助が import するファイルが、`#` で import した後のスライドの項目から消える
   → 解決の辺(import した側 → 先)をプロセスで覚え、スライドごとにソースから辿ったものを項目に入れる。(2) からはローダーの読み込みを全部除く。テストを足した。
 - m1‴ `#imports`・`exports` の写し替え → 相対以外の辺では、最も近い `package.json` も項目に入れる。n1‴〜n3‴ も直した。推奨は変えていない。
+
+## レビューで直したこと(Opus 5 回目、docs/adr/0140-opus-review-round5.md)
+
+- M1⁗ 辺を辿り始める URL が `sources` のパスのままだと、symlink を通るデッキで辺が 1 本も見つからない → ローダーが解決したソースの URL から辿る。テストを足した。
+- m1⁗ 解決に失敗した指定(`catch` で囲んだ `import()`)の先を後で作っても気づかない → 失敗も「無いパス」か `package.json` として記録する。
+  m2⁗ `#` の行き先のフォルダの symlink の付け替えと、`require` の省いた指定に後から足したファイルを「限界」に。n1⁗・n2⁗ も直した。推奨は変えていない。
