@@ -17,6 +17,10 @@ let onRead: ((file: string) => void) | null = null;
 /** Have every picture file read from now on reported to `fn` (null: stop): what `serve` watches (ADR 0056 D5). */
 export function recordImageReads(fn: ((file: string) => void) | null): void { onRead = fn; }
 
+let reading = 0;
+/** Whether a deck's drawing of a slide's figure is reading its pictures now (ADR 0140 D1: those are read again at each drawing, so they are the drawing slide's only. imageFile(), or a helper's own renderDiagram(), reads once: not this). */
+export const readingImage = (): boolean => reading > 0;
+
 /** `src`: a file path (relative: from `baseDir` — the folder of the diagram source, else the working folder), a file: URL (`new URL('./a.png', import.meta.url)`), or a ready `data:image/…;base64,` URI. */
 export function readImage(src: string | URL, baseDir: string = process.cwd()): ImageFile {
   if (typeof src === 'string' && src.startsWith('data:')) return readDataImage(src);
@@ -151,7 +155,8 @@ export function contentMap(rgba: Uint8Array | Buffer, w: number, h: number): {ce
   return {cell: C, cols, rows, cells: counts.map((n, k) => Math.round(100 * n / Math.max(1, sizes[k] ?? 1)) / 100)};
 }
 
-/** Read the pictures image() left for later, relative to the diagram's source. */
-export function resolveImages(bands: readonly Band[], baseDir: string): void {
-  for (const band of bands) if (band.type === 'image') resolveImageBand(band, baseDir);
+/** Read the pictures image() left for later, relative to the diagram's source. `slide`: a deck drawing a slide's figure (readingImage() is true meanwhile). */
+export function resolveImages(bands: readonly Band[], baseDir: string, slide = false): void {
+  if (slide) reading++;
+  try { for (const band of bands) if (band.type === 'image') resolveImageBand(band, baseDir); } finally { if (slide) reading--; }
 }

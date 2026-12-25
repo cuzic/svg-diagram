@@ -18,18 +18,19 @@ import {loadDeckSelective} from './lib/deck-load-selective.ts';
 import {renderDeck, type RenderedSlide} from './lib/present/render-deck.ts';
 import {PAGE_CSP_META, PRESENT_CSS, PRESENT_JS, printPage, SITE_CSS, siteIndexPage, viewerPage, type PageConfig} from './lib/present/ui.ts';
 import {rasterize} from './lib/raster.ts';
+import {openSiteCache, startSiteCache, type SiteCache} from './site-cache-io.ts';
 import {hashFile} from './lib/deck-file.ts';
 import {mediaFiles, mediaName, mediaReport, pageVideos} from './lib/deck-video.ts';
 import {assignSlugs, extraClash, failedSlides, headersFile, isInside, manifestJson, onlyOsFiles, parseSite, slidesJson, strangers, withPlaceholders, writtenBefore, type ManifestDeck, type SiteDeck, type SitePlan} from './lib/site.ts';
 
 installResolveHook();
-const USAGE = 'Usage: svg-diagram site <deck.json>... --out DIR [--png PNGDIR [--scale N]] [--keep-going]\n       svg-diagram site <site.json> --out DIR [--png PNGDIR [--scale N]] [--keep-going]\n       svg-diagram site <deck.json>... --png PNGDIR [--scale N]   (only the PNGs: PNGDIR/<slug>/001.png, ...)\n  --keep-going   a slide that cannot be drawn is written as a placeholder that says why, the rest is written,\n                 and the exit code is still 1 (a deck that cannot be drawn at all still writes nothing)';
+const USAGE = 'Usage: svg-diagram site <deck.json>... --out DIR [--png PNGDIR [--scale N]] [--keep-going] [--cache-dir DIR | --no-cache]\n       svg-diagram site <site.json> --out DIR [--png PNGDIR [--scale N]] [--keep-going] [--cache-dir DIR | --no-cache]\n       svg-diagram site <deck.json>... --png PNGDIR [--scale N]   (only the PNGs: PNGDIR/<slug>/001.png, ...)\n  --keep-going   a slide that cannot be drawn is written as a placeholder that says why, the rest is written,\n                 and the exit code is still 1 (a deck that cannot be drawn at all still writes nothing)\n  --cache-dir DIR  where the slides drawn are kept for the next run: DIR/site (default .svg-diagram-cache, from the working folder)\n  --no-cache     neither read nor write the kept slides';
 const args = process.argv.slice(2);
 const usage = (message?: string): never => { console.error(message ? `✗ ${message}\n${USAGE}` : USAGE); process.exit(2); };
-const VALUED = ['--out', '--png', '--scale'];
+const VALUED = ['--out', '--png', '--scale', '--cache-dir'], FLAGS = ['--keep-going', '--no-cache'];
 for (const [i, arg] of args.entries()) {
   if (arg === '--help' || arg === '-h') { console.log(USAGE); process.exit(0); }
-  if (arg.startsWith('--') && !VALUED.includes(arg) && arg !== '--keep-going') usage(`unknown option ${arg}`);
+  if (arg.startsWith('--') && !VALUED.includes(arg) && !FLAGS.includes(arg)) usage(`unknown option ${arg}`);
   if (VALUED.includes(arg) && (args[i + 1] === undefined || args[i + 1]?.startsWith('--'))) usage(`${arg} needs a value`);
 }
 for (const name of VALUED) if (args.filter(a => a === name).length > 1) usage(`${name} is given twice`);
@@ -51,8 +52,15 @@ const real = (p: string): string => {
 };
 if (siteOut && pngOut && isInside(real(pngOut), real(siteOut))) usage(`--png ${pngOut} is inside --out ${siteOut}: the site's folder is replaced at each run, so put the PNGs elsewhere`);
 if (siteOut && pngOut && isInside(real(siteOut), real(pngOut))) usage(`--out ${siteOut} is inside --png ${pngOut}: give them folders apart`);
-const keepGoing = args.includes('--keep-going');
-const inputs = args.filter((a, i) => a !== '--keep-going' && !VALUED.includes(a) && !VALUED.includes(args[i - 1] ?? ''));
+const keepGoing = args.includes('--keep-going'), noCache = args.includes('--no-cache'), cacheArg = optionOf('--cache-dir');
+if (noCache && cacheArg !== undefined) usage('--cache-dir and --no-cache: give one');
+// ADR 0140 D5: the slides kept for the next run, in <cache-dir>/site; never inside a folder this run replaces
+const cacheSite = noCache ? null : path.join(path.resolve(cacheArg ?? '.svg-diagram-cache'), 'site');
+for (const [name, dir] of [['--out', siteOut], ['--png', pngOut]] as const) {
+  if (cacheSite && dir && (isInside(real(cacheSite), real(dir)) || isInside(real(dir), real(cacheSite)))) usage(`--cache-dir ${path.dirname(cacheSite)} and ${name} ${dir} overlap (the cache is ${cacheSite}): give them folders apart`);
+}
+if (cacheSite) startSiteCache(); // before any figure is read: the modules an earlier slide loads are noted for the later ones too
+const inputs = args.filter((a, i) => !FLAGS.includes(a) && !VALUED.includes(a) && !VALUED.includes(args[i - 1] ?? ''));
 if (!inputs.length) usage('name the decks (deck.json files), or one site.json');
 /** ADR 0140 D4: once the decks are drawn, the summary line comes before the errors of any later failure too. */
 let beforeFail = (): void => {};
@@ -131,6 +139,13 @@ function checkOut(again = false, cleanUp?: () => void): void {
     : `⚠ ${path.join(parent, n)} is what an earlier run left half-written: delete it`);
 }
 if (siteOut) checkOut();
+let cache: SiteCache | null = null, cacheOff = noCache ? '--no-cache' : '';
+if (cacheSite) {
+  const opened = openSiteCache(path.dirname(cacheSite));
+  if (opened.ok) cache = opened.cache;
+  else if ('usage' in opened) usage(opened.usage);
+  else { console.error(`⚠ ${opened.warning}`); cacheOff = 'the cache cannot be used'; }
+}
 
 // --- drawing, one deck after another (D11: a project's settings are the whole process's) --------------------------------------------
 const reads = new Set<string>();
@@ -138,9 +153,19 @@ recordResolved(url => { if (url.startsWith('file:')) reads.add(fileURLToPath(url
 recordImageReads(f => reads.add(path.resolve(f)));
 interface Drawn {deck: SiteDeck; slug: string; title: string; slides: RenderedSlide[]; /** ADR 0134: the indexes of the placeholders. */ failed: Set<number>; /** The project's fonts: the emoji left as text are drawn with them in the PNGs. */ fonts: ReturnType<typeof loadConfig>['fonts']}
 const drawn: Drawn[] = [], errors: string[] = [], placeholders: string[] = [];
-let chromium = false, slideCount = 0;
+let chromium = false, slideCount = 0, drawnCount = 0, reusedCount = 0;
 /** ADR 0140 D4: the last line on stdout: every deck's slides, the time from the start of the process (stage 1a: no cache yet, so all drawn). */
-const summary = (): void => console.log(`✓ ${slideCount} slides: ${slideCount} drawn, 0 reused, ${(performance.now() / 1000).toFixed(1)} s`);
+const summary = (): void => {
+  const rel = cache && path.relative(process.cwd(), cache.dir), where = cache ? ` from the cache (${rel && !rel.startsWith('..') ? rel : cache.dir})` : ` (cache off: ${chromium && !cacheOff ? 'Chromium measuring' : cacheOff})`;
+  console.log(`✓ ${slideCount} slides: ${drawnCount} drawn, ${reusedCount} reused${where}, ${(performance.now() / 1000).toFixed(1)} s`);
+};
+const fontHashes = new Map<string, string>();
+/** The content of the fonts the slides are outlined with (ADR 0140 D1: in the key), hashed once a run. */
+const fontsHash = (files: readonly string[]): string => {
+  const id = files.join('\0');
+  if (!fontHashes.has(id)) { const h = createHash('sha256'); for (const f of files) h.update(f).update('\0').update(fs.readFileSync(f)).update('\0'); fontHashes.set(id, h.digest('hex')); }
+  return fontHashes.get(id) as string;
+};
 for (const [i, d] of plan.decks.entries()) {
   const dir = path.dirname(d.deck), slug = slugs[i] as string, rel = path.relative(process.cwd(), d.deck), shown = rel && !rel.startsWith('..') ? rel : d.deck;
   reads.add(d.deck);
@@ -151,18 +176,27 @@ for (const [i, d] of plan.decks.entries()) {
   if (!fonts.ok) { errors.push(`${shown}: the slides are drawn with the text outlined, from the font files, and these are missing: ${fonts.missing.join(', ')} (name them in .svg-diagram.json "fonts", relative to it)`); continue; }
   for (const f of fonts.files) reads.add(path.resolve(dir, f));
   configureMeasure(cfg);
-  if (currentMeasure().backend === 'chromium') chromium = true;
+  const byChromium = currentMeasure().backend === 'chromium'; // ADR 0140 D1: a browser's version is in no key, so nothing is kept
+  if (byChromium) chromium = true;
+  const fontFiles = fonts.files.map(f => path.resolve(dir, f)), fontKey = cache && !byChromium ? fontsHash(fontFiles) : '';
   // ADR 0134: with --keep-going, each slide a problem is about is replaced by a placeholder and the deck read and drawn again, until it is
   // drawn or a problem is about no single slide (or about a placeholder: the deck is left out)
   const failed = new Map<number, string>(), bare = new Set<number>(), said: string[] = [], folders = [os.homedir(), process.cwd(), dir, os.tmpdir()];
   const t0 = Date.now();
+  // ADR 0140 D4: a slide drawn in any round counts once as drawn; reused, only what the last round took from the cache and no round drew
+  const drawnHere = new Set<number>();
+  let reusedHere = new Set<number>();
   let json: unknown, got: Awaited<ReturnType<typeof loadDeckSelective>>, r: Awaited<ReturnType<typeof renderDeck>> | null = null, problems: string[] = [];
   for (;;) {
     got = await loadDeckSelective(d.deck, failed.size ? withPlaceholders(json, failed, folders, bare) : undefined);
     if (got.ok) {
       for (const f of got.loaded.files) reads.add(f);
       for (const f of got.loaded.sources.values()) reads.add(f);
-      try { r = await renderDeck(got.loaded, cfg); } catch (e) { r = null; problems = [`${shown}: ${e instanceof Error ? e.stack ?? e.message : String(e)}`]; break; }
+      const store = cache && !byChromium ? cache.storeFor(got.loaded, dir, fontKey, new Set(failed.keys()), new Set(fontFiles), reads) : undefined;
+      try { r = await renderDeck(got.loaded, cfg, store ? {store} : {}); } catch (e) { r = null; problems = [`${shown}: ${e instanceof Error ? e.stack ?? e.message : String(e)}`]; break; }
+      const reusedNow = new Set(r.reused);
+      for (const k of r.slides.keys()) if (!reusedNow.has(k)) drawnHere.add(k);
+      reusedHere = reusedNow;
       if (!r.errors.length && !r.slides.some(s => s === null)) break;
       problems = r.errors.map(e => `${shown}: ${e}`);
     } else problems = got.errors;
@@ -176,6 +210,8 @@ for (const [i, d] of plan.decks.entries()) {
     said.push(...problems);
   }
   if (got.ok) slideCount += got.loaded.deck.slides.length;
+  drawnCount += drawnHere.size;
+  reusedCount += [...reusedHere].filter(k => !drawnHere.has(k)).length;
   if (!r) { errors.push(...new Set([...said, ...problems])); continue; }
   for (const e of new Set(said)) console.error(e.startsWith('✗') ? e : `✗ ${e}`);
   for (const k of [...failed.keys()].sort((a, b) => a - b)) placeholders.push(`${slug}/ slide ${k + 1}`);
@@ -232,7 +268,7 @@ if (pngOut) {
   }
   if (problems.length) fail([...problems, `the PNGs of the decks drawn whole are in ${pngOut}; the others were left as they were`]);
   console.log(`✓ ${pngOut}: ${n} PNGs at ${pngScale}x (${Date.now() - t0} ms)`);
-  if (!siteOut) { summary(); process.exit(keptGoing()); }
+  if (!siteOut) { cache?.finish(); summary(); process.exit(keptGoing()); }
 }
 
 // --- the files (D2) ---------------------------------------------------------------------------------------------------------------
@@ -308,5 +344,6 @@ for (const [rel, from] of copies) { const n = fs.statSync(from).size; if (n > la
 const mib = (n: number) => `${(n / 1048576).toFixed(n < 1048576 ? 2 : 1)} MiB`;
 console.log(`\n✓ ${out}: ${drawn.length} decks, ${files.size + copies.size} files (largest: ${largest.rel}, ${mib(largest.size)})`);
 console.log('  deploy it, for example to Cloudflare (Workers static assets): npx wrangler deploy   (see docs/deck-site-deploy.md)');
+cache?.finish();
 summary();
 process.exitCode = keptGoing();

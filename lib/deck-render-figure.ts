@@ -49,10 +49,10 @@ export async function renderDeckFigure(i: number, spec: unknown, source: string 
         const selected = await renderDeckSpec(s, cfg, wide, textSize);
         if (selected) return {ok: true, result: forSlide(selected)};
       }
-      const {renderDiagram} = await import('./dsl/render.ts');
+      const {renderSlideFigure} = await import('./dsl/render.ts');
       const d: Diagram = source ? await sourceAt(source, sourceWidth ?? undefined)
         : applyConfig(askedDiagram(widenDiagram((await import('./spec.ts')).specToDiagram(s), wide), textSize), cfg);
-      return {ok: true, result: forSlide(await renderDiagram(d, {name: `slide${i + 1}${j === undefined ? '' : `-${j + 1}`}.svg`, budget: 'cacheOnly'}))};
+      return {ok: true, result: forSlide(await renderSlideFigure(d, {name: `slide${i + 1}${j === undefined ? '' : `-${j + 1}`}.svg`, budget: 'cacheOnly'}))};
     } catch (e) {
       if (e instanceof SpecError) return {ok: false, errors: e.issues.map(x => `${at(x.path)}: ${x.message}`), why: e.issues[0]?.message ?? ''};
       return {ok: false, errors: [formatBuildError(source ?? at(''), source ? e : new Error(layoutIssue(s, e).message))], why: e instanceof Error ? e.message : String(e)};
