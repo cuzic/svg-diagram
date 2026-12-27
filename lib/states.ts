@@ -2,6 +2,7 @@
 // node; a transition is an orthogonal arrow routed through the layers it skips; a label sits on the arrow in a white chip.
 import {chipH, textWidth} from './atoms.ts';
 import {fitOrThrow, isNoFit, type NoFit, planFit} from './fit-width.ts';
+import {LayoutBudgetReached} from './layout-work-budget.ts';
 import {statesProblems} from './verify-base.ts';
 import {faceEnds, gapFor, laneStepOf, layeredAttempt, stubOf} from './layered-route.ts';
 import type {Faces} from './layered-route.ts';
@@ -106,7 +107,11 @@ function withOuterHint(band: StatesBand, out: LaidOutStates, from: HintSeed | un
   const pick = new Set(from.cands);
   const trialBand: StatesBand = {...band, dir: from.dir, ...(from.maxNodeW === undefined ? {} : {maxNodeW: from.maxNodeW}), transitions: band.transitions.map((t, i) => pick.has(i) ? {...t, route: 'outer' as const} : t)};
   let trial: LaidOutStates | NoFit;
-  try { trial = layoutStatesBandAt(trialBand, x, y, w, widthOf, roles, env, heightBudget); } catch { return out; }
+  try { trial = layoutStatesBandAt(trialBand, x, y, w, widthOf, roles, env, heightBudget); }
+  catch (error) {
+    if (error instanceof LayoutBudgetReached) throw error;
+    return out;
+  }
   if (isNoFit(trial)) return out;
   const after = tangle(trial.edges.filter(e => e.from !== e.to).map(e => e.points));
   if (after.crossings + after.runs >= from.crossings + from.runs || statesProblems(trial).length > statesProblems(out).length) return out;
@@ -375,7 +380,7 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
   }
   for (const p of pending) addLabel(p.edge, p.text, p.at, p.on, p.approval, p.lane);
   // ADR 0123 D5: a tangled state diagram notes what a trial with route: 'outer' starts from (withOuterHint)
-  if (note && !band.flavor && !band.arrange && band.hint !== false) {
+  if (note && !env.budget?.simplified && !band.flavor && !band.arrange && band.hint !== false) {
     const arrows = lay.edges.flatMap((e, k) => e.self ? [] : [{e, pts: must(out.edges[k]).points}]), now = tangle(arrows.map(a => a.pts));
     if (now.crossings + now.runs > 0) {
       const layerOf = (id: string): number => must(lay.layers.get(id));
