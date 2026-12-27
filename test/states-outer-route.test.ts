@@ -347,3 +347,20 @@ test('ADR 0123 D3.2 (review round 3 M3-1): a side-form turn does not lie along t
     assert.equal(runs(t), 0, `width ${width}`);
   }
 });
+
+// #670: returns: 'outer' left the label 延長申請 above the picture; the check passed and svg-lint stopped the build
+test('#670 returns: outer: every label stays inside the picture, and the check passes (density compact too)', async () => {
+  for (const density of [undefined, 'compact'] as const) {
+    const {laidOut, verdict} = await checkDiagram(diagram({theme: 'blue', ...(density ? {density} : {})}).add(stateDiagram(LIB, libT({}), {returns: 'outer'})));
+    const t = laidOut.laidOut.find(b => b.type === 'states') as LaidOutStates;
+    for (const l of t.labels) assert.ok(l.y >= 0 && l.y + l.h <= laidOut.canvasHeight, `${density}: label ${l.text} at y ${l.y}..${l.y + l.h} of ${laidOut.canvasHeight}`);
+    assert.deepEqual(verdict.problems, [], String(density));
+  }
+});
+
+test('#670 the check stops a label past the top of the picture, as svg-lint does in the build', async () => {
+  // no margin above and three labels between two states: one chip has no clear spot inside, and the first choice is above the band
+  const ts: Transition[] = [0, 1, 2].map(i => ({from: 'a', to: 'b', label: `遷移その${i}の名前`}));
+  const {verdict} = await checkDiagram(diagram({theme: 'blue', title: '例', pad: {x: 20, y: 0}}).add(stateDiagram([S('a', 'A'), S('b', 'B')], ts)));
+  assert.deepEqual(verdict.problems, ['states: label "遷移その0の名前" runs outside the picture above or below (raise pad.y, shorten the label, or change dir)']);
+});

@@ -55,7 +55,7 @@ CI で「SVG が最新か」だけ見るなら `svg-diagram check --drift diagra
 `canvas.minText` を 14 未満に下げた図は、`build` が書き出すたびに標準エラーへ 1 行出す（`⚠ svg/x.svg: 文字の下限を 10px に下げている(fontFloor 10。投影には向かない)`。ビルドは失敗しない。`lint-svg` のお知らせは、`build` が呼ぶときは終了コード 0 で捨てられるので、別に出す）。`build` が `lint-svg` を呼ぶときは、自分が読んだ `.svg-diagram.json` を `--config` で渡すので、出力先の近くに別の設定があっても、許可が食い違わない。詳しくは「スライド 1 枚のキャンバス」と「共通設定」。
 動作確認: `pnpm test`、`svg-diagram build examples/inventory-wireframe.ts --out /tmp/x.svg`。
 
-**複数の図をまとめて見る（`svg-diagram deck`）**: `svg-diagram deck a.ts b.svg --out deck.html` は、複数の図を、前へ・次へで見られる 1 つの自己完結 HTML にする（`--out` の既定は `deck.html`）。人が見る・人に渡す用の完成品で、図 1 枚の断片を書く `build --html` や、文書に埋める `md` の代わりではない。
+**複数の図をまとめて見る（`svg-diagram deck`）**: `svg-diagram deck a.ts b.svg --out deck.html` は、複数の図を、前へ・次へで見られる 1 つの自己完結 HTML にする（`--out` の既定は `deck.html`）。人が見る・人に渡す用の完成品で、図 1 枚の断片を書く `build --html` や、文書に埋める `md` の代わりではない。`build --html` のファイルは断片だが、単体で開いても日本語が化けないよう、先頭に `<meta charset="utf-8">` を書く（`renderDiagram(d, {html: true})` の `html` や `md --html` の埋め込みには付けない）。ほかのページに貼るときは、この 1 行を除いてよい（残してもブラウザは無視する）。
 - 入力は `.ts` と `.svg` を混ぜてよく、**引数の順がスライドの順**。`.ts` はメモリ上で描く（中間ファイルを作らない）。`deck` は `lint-svg` を走らせない: `build` / `check` を通した図を見る道で、検査の代わりではない。
 - `--title TEXT` は文書の題、`--cols N`（1 以上の整数）は一覧の列数（既定は幅で自動）、`--csp` は `style-src` / `script-src` を SHA-256 で名指しする `<meta http-equiv="Content-Security-Policy">` を埋める（既定は出さない）。`--render svg` が既定で、`--render html` はまだない（終了コード 2）。
 - 操作: `←` `→` / `PageUp` `PageDown` / `Space`（`Shift+Space` で戻る）/ `Home` `End`、`g` で一覧（`Esc` で閉じる。一覧は SVG を複製せず、同じ図を格子に縮める。縮小のボタンで 1 枚に移る）、`z` または図のクリックで等倍（一覧では効かない）。`input` や `Ctrl` / `Alt` / `Meta` 付きのキー、ボタン・リンクにフォーカスがある間の `Space` は奪わない。
@@ -327,7 +327,7 @@ Node.js で TeX を描く場合は `svg-diagram/bands/math` の `math()` を使�
     svg-diagram build <source.ts> --dark --transparent   # 暗い配色／背景の矩形なしで描く（図の appearance / transparent を上書き）
     svg-diagram build <source.ts> --no-source-line       # diagram({sourceLine}) を描かない（スライド用と文書用を 1 つのソースで使い分ける。ソースは変えない。deck も同じフラグを受ける）
     svg-diagram build|check [--today YYYY-MM-DD] <source.ts>...   # gantt({today: 'auto'}) の日付を渡す（環境変数 SVG_DIAGRAM_TODAY、.svg-diagram.json の "today" でも可。「ガントチャート」の節）
-    svg-diagram build <source.ts> --html                 # <name>.html も書く（文字・箱・表・線・矢印・曲線を HTML/CSS で。docs/adr/0006）
+    svg-diagram build <source.ts> --html                 # <name>.html も書く（文字・箱・表・線・矢印・曲線を HTML/CSS で。先頭に <meta charset="utf-8">。docs/adr/0006）
     svg-diagram build <source.ts>... --id-prefix <p|auto>   # 複数の図を 1 つの HTML に貼るとき、SVG/HTML の内側の id（svg-title・dsl-arrow など）と参照に <p>-<id> を付ける。ソースが複数なら <p>-<ソース名>-<id>、auto は内容ハッシュ（sd<8 桁>）。<metadata id="svg-diagram"> は書き換えない（check --drift・--stale が読む）。付けなければ出力は 1 バイトも変わらない。`--inline` を足すと、書き出す SVG から width / height を除いて viewBox だけにする（CSS で大きさを決めるページ向け。`check --drift --rebuild` は viewBox を大きさとして見るので、見た目の変化とは言わない）。--stale とは併用しても毎回作り直す（docs/adr/0012 D2）
     svg-diagram check [--strict] [--verbose] <source.ts>...        # ルール検査（SVG は書かない）
     svg-diagram check --forbid-draft <source.ts>...      # diagram({status: 'draft'}) の図を warn にする（公開ジョブだけが付ける。「下書きバッジ」の節）
@@ -670,7 +670,7 @@ stateDiagram(
 
 - 座標は書かない。状態を、遷移の向きに沿って層に分け（循環は、戻る遷移として逆向きに扱う）、交差が減るように並べる。`dir: 'right'`（既定）は左から右、`'down'` は上から下。
 - `initial` は、黒い点と、そこから入る矢印。`final: true` の状態は二重の枠。`tone` は箱と同じ（`danger` のほか、主役の `'solid'` と異常の `'solid-danger'` は、塗りつぶして白い文字になる）。戻る遷移は同じ層の間で別の帯を通り、絡まない。
-- 幅を超えるとき、`dir` を省略するか `dir: 'auto'` にすると、状態を狭め、`right` ⇄ `down` を替えて収める（書いた `dir` / `maxNodeW` は変えない。「幅に収まらない自動配置の図」）。層を 2 つ以上飛ぶ戻りの遷移は、`returns: 'outer'`（既定 `'inline'`）で状態の外側のレーンに回せる（`dir: 'down'` で自己ループがあると、レーンと重なることがある。`route` を書いた帯では重ならない）。1 本ずつ回すのは遷移の `route: 'outer'`（下）。
+- 幅を超えるとき、`dir` を省略するか `dir: 'auto'` にすると、状態を狭め、`right` ⇄ `down` を替えて収める（書いた `dir` / `maxNodeW` は変えない。「幅に収まらない自動配置の図」）。層を 2 つ以上飛ぶ戻りの遷移は、`returns: 'outer'`（既定 `'inline'`）で状態の外側のレーンに回せる（`dir: 'down'` で自己ループがあると、レーンと重なることがある。`route` を書いた帯では重ならない）。1 本ずつ回すのは遷移の `route: 'outer'`（下）。遷移のラベルは、空いた所があれば帯の上下から図の余白（`pad.y`）より外には出さない。それでも図の上下に出るラベルは、`check` も（build の `svg-lint` と同じく）止める。
 - 遷移は、直角に折れる矢印で、層を飛ばすものは間の状態を避けて迂回する。同じ 2 状態の間の行き来や、同じ側に出入りする矢印は、位置をずらして重ならないようにする（1 つから出る矢印は遠い行き先ほど先に、1 つへ入る矢印は近い尾ほど先に曲がり、互いに交差しない）。自己ループは、`dir: 'right'` では状態の上、`'down'` では右に出る。
 - ラベルは、矢印の直線部分の脇に置く。矢印の先や、状態・ほかのラベルに重なるときは、矢印に沿って場所を探し、それでも入らなければ矢印の脇に動かす。それも無理なら `check` / `build` が、どのラベルが何に重なるかを書いて止まる。矢印が無関係の状態を貫くときも止まる。ラベルが長いと層の間隔が広がるので、図の幅を超えたら、幅と直し方（`dir: 'down'`、`maxNodeW`、ラベルを短く）を書いて止まる。
 - 矢じりはマーカーではなく図形で描く（resvg は、左向きの終端マーカーを回さないため）。状態の `id` は `connect()` の端点で、`t.anchors.<id>` でも取れる。例は `examples/state-diagram.ts`。
@@ -2197,3 +2197,16 @@ CI と同じフォントの Docker で、検査と作り直しをする（Docker
 - `--write` のあとは、`git diff --stat examples/out` で変わった図を確かめ、`contact-sheet.ts` で前後を並べて目で見てからコミットする（前の版は `git show HEAD:examples/out/x.svg > /tmp/old.svg` で取り出す。`svg-diagram diff /tmp/old.svg examples/out/x.svg` は違いを言葉で説明する）。意図しない図が変わっていたら、作り直さずに原因を調べる。
 - コンテナの `node_modules` と pnpm のストアは `.cache/golden-docker/` に置く（手元の `node_modules` は別の OS 用のことがあるため使わない）。`docker` に sudo が要るなら `DOCKER="sudo docker" scripts/golden-docker.sh`。
 - PowerPoint の golden（`examples/out/pptx-golden.json`、`pnpm golden:pptx`）も、同じ測り方（同じ Noto Sans JP）で決まる。CI の `golden (examples/out)` のジョブが、PR ごとに `pnpm golden:pptx` で比べる（違えば落ちる）。作り直しは手で動かす workflow `pptx-golden`（`update=true`）で行い、artifact の `pptx-golden.json` をコミットする（ADR 0027）。Docker でも `pnpm golden:pptx` で比べられる。
+
+### 非公開ラベルのガード（開発者向け）
+
+このリポジトリは公開なので、手元の非公開の図の文言（ラベル）を commit・PR・Issue に書かない。`scripts/label-guard/` がこれを機械的に止める。
+
+    node scripts/label-guard/build-dict.ts [--public <file>]... <ディレクトリかファイル>...   # 辞書を作る
+
+- 辞書は `~/.config/svg-diagram/private-labels.txt`（リポジトリの外、mode 0600）。元は、渡したパスの下の `*.diagram.ts`・`deck.json`・`*.spec.json`（ファイルを直に渡せば任意の `.ts` / `.json`）の文字列。パスを省くと `~/.config/svg-diagram/label-sources.txt`（1 行 1 パス）を読む。表示するのは件数だけで、語そのものは出さない。
+- 誤検知を抑えるため、語を漢字・カタカナ・英字のかたまりに分け、公開済みの文章に無いかたまりを 1 つも持たない語は入れない。公開済みの文章は、このリポジトリの追跡ファイル、commit メッセージ、`--public` のファイル（省くと `~/.config/svg-diagram/public-bodies.txt` があればそれ。PR・Issue の本文を `gh pr list --state all --json body -q '.[].body'` などで書き出しておく）。公開済みの文章に無いかたまり（和文は 4 文字以上、英字は 6 文字以上）も、それだけで辞書に入れる（別の言い回しで漏れても当たる）。4 文字未満の和文、空白を含む 12 文字以上でない英語、数字・記号だけの語は入れない。
+- `node scripts/label-guard/check.ts --staged | --file <path> | --hook` が検査する。照合は NFKC・大文字小文字・空白の数を区別しない。当たると、語の id（sha256 の先頭 10 桁）と位置だけを出して失敗する（語を含むファイル名は伏せる）。誤検知なら、その id を `~/.config/svg-diagram/private-labels-allow.txt` に 1 行ずつ足す。辞書が無ければ何も検査しない。
+- Claude Code は `.claude/settings.json` の PreToolUse hook が、`git` の `commit`・`merge`・`tag` などを含むコマンド（コマンドの文字、staged・未 stage・追跡していないファイルの中身と名前。`cd` と `-C` の先も）と、`gh` を含むコマンド（コマンドの文字、`--body-file`・`-F`・`<` のファイル）を止める。`bash -c "…"` や heredoc の中の `git`・`gh` も対象。コマンドの中で実在するファイルを指す語（`$(< f)`・`cat "f" | gh …` など。引用符の中も）は、そのファイルも読む（改行をまたぐ照合は、コマンドの文字と `--body-file` などで指した本文だけ）。`~/.config/svg-diagram/` の下のファイルは読まず、引数として使われたら止める。`--body-file` などで指した本文のファイルが読めなければ止める。hook が効くのは、Claude Code を起動した checkout にこのスクリプトがあるときだけ。
+- 検査しないもの: `git push`、変数に入れた本文、コマンドの外で作られて読めない場所にある本文、追跡していない 1 MB 超のファイルとバイナリ（`.pptx` など）の中身。引用符と heredoc の中は本文として検査するが、そこの `<`・`-F`・`cd` はファイルやディレクトリとして扱わない。
+- git の hook は任意: `git config core.hooksPath .githooks`（pre-commit が staged diff、commit-msg がメッセージを見る）。

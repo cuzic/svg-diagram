@@ -88,6 +88,8 @@ export interface VerifyCtx {
   readonly appearance?: Appearance;
   readonly rcaCheck?: DiagramData['rcaCheck'];
   readonly dimFill?: boolean;
+  /** The whole picture (0, 0, width, height). */
+  readonly canvas: Readonly<Rect>;
   readonly connects: readonly {
     readonly fromId: string;
     readonly toId: string;

@@ -385,7 +385,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
   const stage = opts.stage ?? last;
   const reveal = authored && opts.stage === undefined && stage === 0 ? undefined : stage;
   const ink = toneEnv(tones, palette);
-  const ctx = {theme, tones: ink, dimFill: spotlighter?.dim(placed) === 'fill', appearance: placed.appearance, rcaCheck: placed.rcaCheck, connects: placed.connects.map(c => ({fromId: c.fromId, toId: c.toId, segments: c.pathSegments}))};
+  const ctx = {theme, tones: ink, dimFill: spotlighter?.dim(placed) === 'fill', appearance: placed.appearance, rcaCheck: placed.rcaCheck, canvas: {x: 0, y: 0, w: placed.width, h: placed.canvasHeight}, connects: placed.connects.map(c => ({fromId: c.fromId, toId: c.toId, segments: c.pathSegments}))};
   const leaves = (figure: LaidOutDiagram) => figure.laidOut.flatMap(band => placedDefinition(band)?.verify?.targets?.(band as never) ?? ('h' in band ? [band] : []));
   const bandFindings = inputChecks.flatMap(check => check(ctx));
   if (!canvas) {

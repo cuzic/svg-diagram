@@ -2,22 +2,24 @@ import type {FigureFit} from './deck-layout.ts';
 import {LAYOUT_PART_WORK, LAYOUT_SLIDE_WORK, placementWork} from './layout-work-budget.ts';
 
 // Medians of simplified deck layouts, normalized by the placement charge (bench/edge-budget).
-// For each fit, the median is grouped by whether rooms share the slide. The two- and three-column medians
-// round to the same factor. Count each column separately when adding the reserves.
+// Slots: width (single, columns), fill (single, columns). A3-2 measurements include wideSearch
+// after a failed first plan and count each width once across chooseColumns' seven candidates.
+// Neither fillWidth nor the state diagram hint runs after simplification.
 const reserveFactors: Record<string, readonly number[]> = {
-  causeTree: [54, 69, 145, 89],
-  pdpc: [3, 5, 54, 3],
-  flowchart: [51, 103, 184, 51],
-  whyWhyTree: [5, 5, 14, 43],
+  causeTree: [54, 88, 89, 54],
+  pdpc: [5, 11, 55, 5],
+  flowchart: [103, 206, 235, 103],
+  whyWhyTree: [5, 5, 5, 5],
   relationDiagram: [4, 4, 7, 32],
   classDiagram: [2, 2, 6, 19],
 };
 const basicReserveFactors = [1, 1, 3, 5];
 
 export function figureReserve(spec: unknown, fit: FigureFit, columns: number): number {
-  const {parts} = (spec ?? {}) as {parts?: {type: string; nodes?: unknown[]; links?: {from?: unknown}[]; edges?: {from?: unknown}[]}[]};
+  const {parts, width} = (spec ?? {}) as {width?: number; parts?: {type: string; nodes?: unknown[]; links?: {from?: unknown}[]; edges?: {from?: unknown}[]}[]};
   if (!Array.isArray(parts)) return 0;
-  const slot = (fit === 'fill' && (spec as {width?: number} | undefined)?.width === undefined ? 2 : 0) + Number(columns > 1);
+  // A written width also bypasses the column-width attempt and its document-width fallback.
+  const slot = width !== undefined ? 0 : (fit === 'fill' ? 2 : 0) + Number(columns > 1);
   let units = 0;
   for (const part of parts) {
     const {type, nodes, links, edges} = part ?? {};

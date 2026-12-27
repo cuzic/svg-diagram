@@ -80,6 +80,7 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
   const fallbacks: SpecIssue[] = [];
   const work = mode ?? undefined;
   let simplifiedFrom = work?.simplified ? 0 : undefined;
+  const acceptDefault = (spec: unknown) => !!work?.simplified && figurePartTypes(spec).some(kind => kind === 'causeTree' || kind === 'whyWhyTree');
   const draw = (spec: unknown, at?: number, size?: number) => services.plan(spec, engine, at, size, work);
   const drawAt = (spec: unknown, at: number | null = null, size?: number) => at === null ? draw(spec, undefined, size)
     : at > DOC_LAYOUT_WIDTH ? draw(spec, at, size) : draw({...spec as object, width: at}, undefined, size);
@@ -96,6 +97,8 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
   };
   /** ADR 0106 D5: the `deck-fill-width` warning for a spec that gives its own width, planned as `f` in `room` on a 'fill' slide (no `accept` here: the project's is not read). */
   const fillWidth = async (spec: unknown, f: FigurePlan, room: {w: number; h: number}, cap: number, path: string): Promise<void> => {
+    // ADR 0094 A3-2: until simplification, drawAt charges the same trials (including bisection) as the main search.
+    if (work?.simplified) return;
     if (typeof spec !== 'object' || spec === null || Array.isArray(spec) || (spec as {width?: unknown}).width === undefined) return;
     const {width: _own, ...rest} = spec as Record<string, unknown>;
     const note = await fillWidthNote(room, cap, {w: f.width, h: f.height, flags: ruleIds(f.findings)}, async w => {
@@ -115,7 +118,7 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
         const f = await drawAt(spec, w);
         if ('issues' in f) { if (w === null || w > DOC_LAYOUT_WIDTH) firstIssues = f.issues; return {ok: false, why: f.issues[0]?.message ?? ''}; }
         return drawn(f);
-      });
+      }, undefined, acceptDefault(spec));
       if (!found.ok) { report(firstIssues, place); return undefined; }
       if (j !== undefined && found.width === null && found.narrower) fallbacks.push({path: place(''), message: columnFallbackWarning(found.narrower.width, found.narrower.why)});
       f = await grownPlan(spec, found.value, room, maxScale(fit), found.width ?? undefined);
@@ -149,29 +152,29 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
         if ('issues' in f) { if (w === null) report(f.issues, p => columnFigurePath(i, j, p)); return {ok: false, why: f.issues[0]?.message ?? ''}; }
         const inner = /<\/p:grpSpPr>([\s\S]*)<\/p:spTree>/.exec(f.plan.xml)?.[1] ?? '';
         return {...drawn(f), minPt: minTextPt(placeShapes(inner, 1, 0, 0))};
-      });
+      }, j => acceptDefault(columns[j]?.figure));
       if (!chosen.ok) { if (!issues.length) issues.push({path: chosen.column === undefined ? `slides[${i}].columns` : listPath(`slides[${i}].columns[${chosen.column}]`, chosen.item), message: chosen.why}); return; }
       const bad = chosen.figures.flatMap((f, j) => f ? figureProblemMessages(f.value.problems).map(message => ({path: columnFigurePath(i, j, ''), message})) : []);
       if (bad.length) { issues.push(...bad); return; }
       // ADR 0085 D2: each column's figure planned again with larger labels where its room (now the shares are chosen) makes that worthwhile
       const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
-      // A shared counter and line-scale state must see the columns in deck order, even with an asynchronous text engine.
-      let previous = Promise.resolve();
-      const grownColumns = await Promise.allSettled(chosen.figures.map((f, j) => {
-        if (!f) return;
-        const grow = () => grownPlan(columns[j]?.figure, f.value, room.columns[j] ?? null, maxScale(fit), f.value.width);
-        if (!work) return grow();
-        const next = previous.then(grow);
-        previous = next.then(() => {}, () => {});
-        return next;
-      }));
-      // Finish all columns before changing the shared mode. An engine failure still takes precedence over the budget signal.
-      const failure = grownColumns.find(r => r.status === 'rejected' && !(r.reason instanceof LayoutBudgetReached));
-      if (failure?.status === 'rejected') throw failure.reason;
-      columnFigures[i] = grownColumns.map(r => {
-        if (r.status === 'rejected') throw r.reason;
-        return r.value && deckFigure(r.value);
-      });
+      const grow = async (f: typeof chosen.figures[number], j: number) => f
+        ? deckFigure(await grownPlan(columns[j]?.figure, f.value, room.columns[j] ?? null, maxScale(fit), f.value.width))
+        : undefined;
+      if (work) {
+        // Keep figure state in column order. As before, an engine error takes precedence over a budget signal.
+        const grown = [];
+        let signal: LayoutBudgetReached | undefined;
+        for (const [j, f] of chosen.figures.entries()) {
+          try { grown.push(await grow(f, j)); }
+          catch (error) {
+            if (!(error instanceof LayoutBudgetReached)) throw error;
+            signal ??= error;
+          }
+        }
+        if (signal) throw signal;
+        columnFigures[i] = grown;
+      } else columnFigures[i] = await Promise.all(chosen.figures.map(grow));
       // ADR 0106 D5: a column figure that keeps the width it gives, in the room its chosen share leaves
       for (const [j, f] of chosen.figures.entries()) { const box = room.columns[j]; if (f && box) await fillWidth(columns[j]?.figure, f.value, box, maxScale(fit), columnFigurePath(i, j, '')); }
       shares[i] = chosen.shares;
@@ -215,7 +218,8 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
     if (!(error instanceof LayoutTooHeavy) && !work?.tooHeavy) throw error;
     return none([deckTooHeavyIssue(reportEdgeWork(work))]);
   }
-  const budgetWarnings = simplifiedFrom === undefined ? [] : [layoutBudgetWarning(simplifiedFrom, deck.slides.length - 1)];
+  const lastFigure = deck.slides.findLastIndex(s => s.figure !== undefined || s.columns?.some(c => c.figure !== undefined));
+  const budgetWarnings = simplifiedFrom === undefined || lastFigure < simplifiedFrom ? [] : [layoutBudgetWarning(simplifiedFrom, lastFigure)];
   if (issues.length) return none(issues, budgetWarnings);
   const planned: PlannedSlide[] = deck.slides.map(({figure: _spec, columns, ...s}, i) => {
     const f = figures[i];

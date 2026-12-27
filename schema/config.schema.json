@@ -714,7 +714,7 @@
         "density-compact-restored": {
           "type": "string",
           "minLength": 1,
-          "description": "diagram({density: 'compact'}) の因果ツリー・状態遷移で、詰めた図のほうが検査の問題(箱を通る矢印・ラベルの重なり)が多いので、通常の間隔で描いた（情報）（許容する理由を書く）"
+          "description": "diagram({density: 'compact'}) の因果ツリー・状態遷移で、詰めた図のほうが検査の問題(箱を通る矢印・ラベルの重なり・図の上下に出るラベル)が多いので、通常の間隔で描いた（情報）（許容する理由を書く）"
         },
         "density": {
           "type": "string",
