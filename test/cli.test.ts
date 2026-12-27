@@ -73,6 +73,7 @@ test('build --id-prefix: ids and references are prefixed in the SVG and the HTML
   assert.match(svg, /<metadata id="svg-diagram">/);
   assert.equal(svg.replace(/s1-/g, ''), base); // the only difference is the prefix
   const html = fs.readFileSync(path.join(proj, 'idp-pre.html'), 'utf8');
+  assert.ok(html.startsWith('<meta charset="utf-8">\n<style>'), 'the .html file declares its charset first (issue #375)');
   assert.match(html, /<div id="s1" class="sd"/);
   assert.doesNotMatch(html, /\sid="(?!s1)/);
   // a second figure with another prefix on the same page: no id twice
