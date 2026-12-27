@@ -1,6 +1,6 @@
 # ADR 0141: gray-tone-collision で、塗りの差が小さくても枠の明度の差で見分けられるトーンの組を外す
 
-- 状態: 提案
+- 状態: 決定(オーナー承認 2026-12-27: Opus 3 回目で Major 0。U1 はまだ)
 - 日付: 2026-12-27
 - 基点: `origin/main`
 - 関連: `lib/verify-gray-tones.ts`(`gray-tone-collision`)、`lib/legacy-core.ts`(`samples` と `marks` の集め方)、`lib/tokens.ts` の `TONES` と `PALETTE`、
