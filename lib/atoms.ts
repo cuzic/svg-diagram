@@ -37,5 +37,6 @@ export function textWidth(widthOf: WidthOf, text: string, size: number, weight: 
 }
 
 /** The characters a person sees (an emoji with its modifiers, or a joined family, is one). */
-const segmenter = new Intl.Segmenter('ja', {granularity: 'grapheme'});
-export const graphemes = (text: string): string[] => Array.from(segmenter.segment(text), x => x.segment);
+// made on first use, so importing this module has no side effect (test/side-effects.test.ts); one Segmenter, as making one per call was slow
+let segmenter: Intl.Segmenter | undefined;
+export const graphemes = (text: string): string[] => Array.from((segmenter ??= new Intl.Segmenter('ja', {granularity: 'grapheme'})).segment(text), x => x.segment);
