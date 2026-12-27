@@ -54,7 +54,22 @@ node bench/edge-budget/calibrate.ts parity heavy
 
 部品ごとに `mandatory / (1000 + 80 × 節数 + 60 × 辺数 + 2 × 辺数²)` の中央値を丸めて係数にする。AND は入力元ごとに辺を数える。係数は `width` の単独と列、`fill` の単独と列の順で、列の値には 2 列と 3 列の測定を合わせる。その他の部品は表の測定値を使い、文字を大きくする描き直しができる図は 1 回分を追加する。
 
-`parity decks` は原因ツリー、4 部品の PDPC、本文、これらを順に繰り返す混合のデッキを測る。A3-1 のケースでは幅を書いた図、領域、地図、自動の列、ヒントを出す状態遷移図も比較する。`reserveOnly` は探索の上限に届く前に予備で簡易描画になった要求。`simpleRetry` は作業量で断られたデッキを、同じ全部の上限で最初から簡易描画した結果。
+`parity decks` は原因ツリー、4 部品の PDPC、本文、これらを順に繰り返す混合のデッキと、下の A3 のデッキを測る。`reserveOnly` は探索の上限に届く前に予備で簡易描画になった要求。`simpleRetry` は作業量で断られたデッキを、同じ全部の上限で最初から簡易描画した結果。
+
+## A3-2・A3-5 のデッキの比較
+
+`parity.ts --examples` と `calibrate.ts parity decks` はどちらも `a3.jsonl` の 9 件を含む。前者は `--baseline` で図の計画にも計数器を渡さず、後者は上限に当たらなかった結果を警告や所見、PPTX も含めて比較する。計数器の報告 `work` はハッシュに入れない。
+
+```sh
+EDGE_BUDGET_CASE='^A3 ' node bench/edge-budget/calibrate.ts parity decks
+node --test --test-name-pattern='0094 A3-[25]' test/edge-work-budget.test.ts
+```
+
+- `fillWidth search` は幅 500 の原因ツリー。警告のために 940 より広い側の二分法まで試す。`fillWidth reserve` は幅 940 の木で、同じ作業量の配置を 4 回行う。`future reserve` は前の枚で探索し、後の枚で幅を指定した木を描く。テストはそれぞれの入力から探索量と予備の境目を求め、上限を差し替えて確かめる。
+- `areas`、`map`、`auto columns` は領域、地図、自動の列。`states hint` は外回りのヒントを出す状態遷移図。
+- `phrase retry` は `wrap` を省いた原因ツリーと循環図。循環図の「申請書の内容を…」が文節では収まらず、図全体を `phrase` で描き直す。`wide flow` は原因ツリーと 1 行のフローで、940 では収まらず 1056 で描ける。
+
+A1-7 の予備は `simple reserve` で、簡易描画に移った後の回数を使う。自動の列は 7 通りの割合で同じ幅の配置を使い回す。幅を書いた図は列でも単独の `width` の係数を使う。簡易描画では `fillWidth` と状態遷移図のヒントの配置を省くため、予備にも足さない。
 
 ## 追記 A2 の較正
 

@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {setImmediate} from 'node:timers/promises';
 import {test} from 'node:test';
 import {causeTree} from '../lib/bands/cause.ts';
-import {validateDeck} from '../lib/deck-spec.ts';
+import {validateDeck, type DeckSpec} from '../lib/deck-spec.ts';
 import {figureReserve, futureSlideWork} from '../lib/edge-deck-work.ts';
 import {fitLineScale} from '../lib/layout-cause-fit.ts';
 import {createLayoutWith} from '../lib/layout-core.ts';
@@ -294,7 +294,7 @@ for (const path of ['fill', 'auto columns', 'document width']) {
   });
 }
 
-test('0094 D3: 並行の列すべての終了を待ってから枚を描き直す', async () => {
+test('0094 D3: 列を順に描き直し、中断の合図よりエンジンのエラーを優先する', async () => {
   const engine = realEngine();
   const planned = await planFigureEdge(emptySpec, engine);
   assert.ok(!('issues' in planned));
@@ -797,4 +797,181 @@ test('0094 D1: 合図が吸収されても入口は描画後に超過を確認�
     assert.deepEqual(result.issues, []);
     assert.deepEqual(result.warnings, [layoutBudgetWarning(0)]);
   }
+});
+
+// The same real plans are hashed by parity.ts and calibrate.ts. The limits below put the
+// fixtures at the two stopping points without depending on the provisional edge limits.
+const a3 = new Map(readFileSync(new URL('../bench/edge-budget/a3.jsonl', import.meta.url), 'utf8').trim().split('\n').map(line => {
+  const {name, call} = JSON.parse(line) as {name: string; call: [string, DeckSpec]};
+  return [name, call[1]];
+}));
+const a3Deck = (name: string) => a3.get(`A3 ${name}`)!;
+const a3Figure = (name: string) => a3Deck(name).slides[0]!.figure as {parts: unknown[]};
+function drawDeck(input: unknown, budget: LayoutWork | null, widths: (number | null)[] = []) {
+  return renderDeckPptxEdgeWith(input, realEngine(), pptxOptions, {
+    validate: validateDeck,
+    plan(spec, engine, width, size, work) {
+      widths.push(width ?? (spec as {width?: number}).width ?? null);
+      return planFigureWithWork(spec, engine, {}, width, size, work);
+    },
+  }, budget);
+}
+
+test('0094 A3-2: fillWidth の探索と広い側の二分法まで used に数え、超過した枚の警告を省く', async () => {
+  const input = a3Deck('fillWidth search');
+  const budget = new LayoutWorkBudget(Infinity);
+  const widths: (number | null)[] = [];
+  const original = await drawDeck(input, budget, widths);
+  assert.ok(original.pptx);
+  assert.ok(original.warnings.some(w => w.message.includes('[deck-fill-width]')));
+  assert.deepEqual(widths.slice(0, 4), [500, null, 1056, 1168]);
+  assert.ok(widths.slice(4).some(w => w && w > 1056 && w < 1168));
+  const own = new LayoutWorkBudget(Infinity);
+  await drawDeck({...input, fit: 'width'}, own);
+  // The default and wider plans all have the same geometry for this tree.
+  const one = new LayoutWorkBudget(Infinity);
+  const {width: _width, ...unbounded} = input.slides[0]!.figure as Record<string, unknown>;
+  await drawDeck({fit: 'width', slides: [{figure: unbounded}]}, one);
+  assert.equal(budget.used, own.used + (widths.length - 1) * one.used);
+  assert.equal(budget.total, own.total + (widths.length - 1) * (one.total - LAYOUT_SLIDE_WORK));
+  const short = new LayoutWorkBudget(budget.used - 1);
+  const result = await drawDeck(input, short);
+  assert.ok(result.pptx);
+  assert.deepEqual(result.warnings[0], layoutBudgetWarning(0));
+  assert.ok(!result.warnings.some(w => w.message.includes('[deck-fill-width]')));
+  const simple: (number | null)[] = [];
+  await drawDeck(input, new LayoutWorkBudget(Infinity, Infinity, true), simple);
+  assert.deepEqual(simple, [500]);
+});
+
+test('0094 A3-2: fillWidth の探索を必須作業の予備に含めない', async () => {
+  // All four layouts have the same cost here. Only one placement's mandatory work is reserved.
+  const input = a3Deck('fillWidth reserve');
+  const one = new LayoutWorkBudget(Infinity);
+  await drawDeck({...input, fit: 'width'}, one);
+  const total = LAYOUT_SLIDE_WORK + 4 * (one.total - LAYOUT_SLIDE_WORK);
+  const limit = total + one.total - LAYOUT_SLIDE_WORK - one.used;
+  const budget = new LayoutWorkBudget(Infinity, limit);
+  const result = await drawDeck(input, budget);
+  assert.equal(budget.simplified, false);
+  assert.equal(budget.used, 4 * one.used);
+  assert.equal(result.work.total, total);
+  assert.deepEqual(withoutWork(result), withoutWork(await drawDeck(input, null)));
+  const short = new LayoutWorkBudget(Infinity, limit - 1);
+  await drawDeck(input, short);
+  assert.equal(short.simplified, true);
+});
+
+test('0094 A3-2: 後の枚の幅指定の図に fillWidth の予備を取らない', async () => {
+  const input = a3Deck('future reserve');
+  const first = new LayoutWorkBudget(Infinity);
+  await drawDeck({slides: input.slides.slice(0, 1)}, first);
+  assert.ok(first.used > 0);
+  const written = input.slides[1]!.figure;
+  const future = LAYOUT_SLIDE_WORK + figureReserve(written, 'width', 1);
+  const limit = first.total + first.total - LAYOUT_SLIDE_WORK - first.used + future;
+  const budget = new LayoutWorkBudget(Infinity, limit);
+  const result = await drawDeck(input, budget);
+  assert.equal(budget.simplified, false);
+  assert.ok(result.pptx);
+  assert.deepEqual(withoutWork(result), withoutWork(await drawDeck(input, null)));
+});
+
+test('0094 A3-2: 列の図に幅を書いたときの予備は指定幅での配置 1 回分', () => {
+  const written = a3Figure('fillWidth reserve');
+  assert.equal(figureReserve(written, 'fill', 2), figureReserve(written, 'width', 1));
+});
+
+test('0094 A3-2: 地図の図と領域の図を展開してから後の枚の予備を数える', async () => {
+  const input = a3Deck('map');
+  const area = {title: '領域', areas: ['a b'], cells: [{area: 'a', figure: emptySpec}, {area: 'b', figure: emptySpec}]};
+  const budget = new LayoutWorkBudget(Infinity);
+  const future: number[] = [];
+  const add = budget.add.bind(budget);
+  budget.add = units => {
+    if (units === LAYOUT_SLIDE_WORK) future.push(budget.future);
+    add(units);
+  };
+  const result = await drawDeck({...input, fit: 'width', slides: [...input.slides, area]}, budget);
+  assert.ok(result.pptx, JSON.stringify(result.issues));
+  const cells = LAYOUT_SLIDE_WORK + 2 * figureReserve(emptySpec, 'width', 2);
+  assert.deepEqual(future, [cells + LAYOUT_SLIDE_WORK + LAYOUT_PART_WORK, cells, 0]);
+});
+
+test('0094 A3-2: 簡易描画は原因ツリーと whyWhyTree を既定幅だけで描き、自動の列でも他の図の探索を保つ', async () => {
+  const figure = {...emptySpec, parts: [partCatalog().find(p => p.type === 'whyWhyTree')!.example]};
+  const widths: (number | null)[] = [];
+  const input = {slides: [{figure}, ...a3Deck('auto columns').slides]};
+  const result = await drawDeck(input, new LayoutWorkBudget(Infinity, Infinity, true), widths);
+  assert.ok(result.pptx, JSON.stringify(result.issues));
+  // whyWhyTree, causeTree, then PDPC (one plan per width, shared by the seven choices of shares).
+  assert.deepEqual(widths.slice(0, 4), [null, null, null, 827]);
+  assert.equal(new Set(widths.slice(2)).size, widths.length - 2);
+});
+
+test('0094 A3-5: 簡易描画でも原因ツリーと 940 で描けない 1 行のフローは広い幅で描く', async () => {
+  const input = {slides: [a3Deck('future reserve').slides[0], ...a3Deck('wide flow').slides]};
+  const widths: (number | null)[] = [];
+  const result = await drawDeck(input, new LayoutWorkBudget(0), widths);
+  assert.ok(result.pptx, JSON.stringify(result.issues));
+  assert.deepEqual(result.warnings[0], layoutBudgetWarning(0, 1));
+  assert.deepEqual(widths.slice(-2), [null, 1056]);
+  assert.deepEqual(result.slides[1], (await drawDeck(input, null)).slides[1]);
+});
+
+test('0094 A3-2 n1: 簡易描画の警告は図のある最後の枚で終わる', async () => {
+  const result = await drawDeck({slides: [a3Deck('future reserve').slides[0], ...a3Deck('auto columns').slides,
+    {title: 'まとめ', lead: '本文'}]}, new LayoutWorkBudget(0));
+  assert.ok(result.pptx);
+  assert.deepEqual(result.warnings[0], layoutBudgetWarning(0, 1));
+});
+
+function drawSpec(spec: unknown, budget: LayoutWork) {
+  return renderEdgeResult(spec, guardedEngine(realEngine()), 6000, (measure, maxHeight, work) =>
+    renderBrowserDiagramWithCore(specToDiagram(spec), {measure, maxHeight}, work), budget);
+}
+
+test('0094 A3-2: wrap なしで文節が収まらなければ再試行し、中断時は phrase の分を足さない', async () => {
+  const spec = a3Figure('phrase retry');
+  const normal = new LayoutWorkBudget(Infinity);
+  let passes = 0;
+  const begin = normal.beginPass.bind(normal);
+  normal.beginPass = bands => { passes++; begin(bands); };
+  const result = await drawSpec(spec, normal);
+  assert.ok(result.svg);
+  assert.equal(passes, 2);
+  assert.ok(normal.used > 0);
+  const stopped = await drawSpec(spec, new LayoutWorkBudget(Infinity, 0));
+  assert.equal(stopped.svg, null);
+  assert.equal(stopped.work.total, LAYOUT_PART_WORK);
+});
+
+test('0094 A3-2: 状態遷移図のヒントは total だけに数え、簡易描画では配置を省く', async () => {
+  const spec = a3Figure('states hint');
+  const normal = new LayoutWorkBudget(Infinity);
+  const before = await drawSpec(spec, normal);
+  assert.ok(before.findings.some(f => f.rule === 'states-outer-hint'));
+  assert.equal(normal.used, 0);
+  const after = await drawSpec(spec, new LayoutWorkBudget(Infinity, Infinity, true));
+  assert.equal(after.svg, before.svg);
+  assert.ok(!after.findings.some(f => f.rule === 'states-outer-hint'));
+  assert.ok(after.work.total < before.work.total);
+});
+
+test('0094 A3-2 m1: 状態遷移図のヒントの中断後は次の帯の作業量を足さない', async () => {
+  const states = a3Figure('states hint');
+  const spec = {...states, parts: [...states.parts, ...emptySpec.parts]};
+  const simple = await drawSpec(spec, new LayoutWorkBudget(Infinity, Infinity, true));
+  // Two bands: while still placing the first, the reserve is twice its mandatory work.
+  const budget = new LayoutWorkBudget(Infinity, 3 * (simple.work.total - LAYOUT_PART_WORK));
+  let stoppedAt = 0;
+  const check = budget.check.bind(budget);
+  budget.check = () => {
+    if (budget.exceeded && !stoppedAt) stoppedAt = budget.total;
+    check();
+  };
+  const result = await drawSpec(spec, budget);
+  assert.ok(stoppedAt > simple.work.total - LAYOUT_PART_WORK);
+  assert.ok(result.svg);
+  assert.equal(result.work.total, stoppedAt + simple.work.total);
 });
