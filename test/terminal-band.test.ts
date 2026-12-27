@@ -114,6 +114,20 @@ test('the notices (D7) and the flags of the wrapped commands: by terminal and li
   assert.deepEqual(rules(day.verdict), ['terminal-slot-like']);
 });
 
+test('glyph-missing warns on slide (day) figures as on theme figures; supported glyphs stay silent (#717)', async () => {
+  const glyphWarnings = async (d: ReturnType<typeof diagram>) => (await checkDiagram(d)).verdict.warnings.filter(w => w.startsWith('[glyph-missing]'));
+  const term = (out: string) => terminal({shell: 'bash', lines: [{cmd: 'acme deploy --env staging'}, {out}]});
+  const card = (mark: string) => box({title: `${mark} 完了`, body: `${mark} acme deploy`, bodyMono: true});
+  const day = () => diagram({title: 'デプロイの確認', day: 1});
+  const themed = () => diagram({title: 'デプロイの確認', theme: 'blue'});
+  for (const make of [day, themed]) {
+    assert.equal((await glyphWarnings(make().add(term('✅ deployed to staging')))).length, 1);
+    assert.equal((await glyphWarnings(make().add(card('✅')))).length, 1);
+  }
+  assert.deepEqual(await glyphWarnings(day().add(term('✓ deployed to staging'))), []);
+  assert.deepEqual(await glyphWarnings(day().add(card('🚀'))), []);
+});
+
 test('the generic text checks do not read a terminal; the spellings of commands are not term variants, comments are', async () => {
   const long = {shell: 'bash' as const, lines: [{out: 'x'.repeat(190)}, {out: 'イベントログのエクスポートを完了しました'.repeat(5)}]};
   const {verdict} = await run(long, {width: 320});
