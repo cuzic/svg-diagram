@@ -13,15 +13,17 @@ export function renderSwimlane(b: LaidOutSwimlane, day: Theme, roles: Roles): st
   let mark = '';
   const parts = {push: (...xs: string[]) => all.push(...xs.map(x => marked(x, mark)))};
   const R = 8, n = b.lanes.length, hasPh = b.phaseH > 0;
-  // outside a spotlight (#532): lines and words turn muted, the fills stay pale (a muted fill would hide the lane names and the titles of the events on it)
-  const ink = (c: string) => b.dim ? PALETTE.muted : c, paper = (c: string) => b.dim && c === PALETTE[day].soft ? PALETTE.code : c;
+  // outside a spotlight (#532): the frame and the words turn muted, the fills stay pale (a muted fill would hide the lane names and the
+  // titles of the events on it) and the pale dividers stay as they are
+  const ink = (c: string) => b.dim ? PALETTE.muted : c;
+  const paper = (c: string) => b.dim && c === PALETTE[day].soft ? PALETTE.code : c;
   const X1 = b.x + b.w;
   if (hasPh) {
     parts.push(`<path d="${rrPath(b.bodyX, b.y, X1 - b.bodyX, b.phaseH, {tr: R})}" fill="${paper(PALETTE[day].soft)}"/>`);
     parts.push(`<path d="${rrPath(b.x, b.y, b.labelW, b.phaseH, {tl: R})}" fill="${PALETTE.code}"/>`);
     for (const [i, ph] of b.phases.entries()) {
       mark = partAttr(on, partStep('phase', i, ph.lines.join('')));
-      parts.push(`<path d="M${Math.round(ph.x)},${Math.round(b.y)} V${Math.round(b.y + b.phaseH)}" stroke="${ink(PALETTE.border)}" stroke-width="2"/>`);
+      parts.push(`<path d="M${Math.round(ph.x)},${Math.round(b.y)} V${Math.round(b.y + b.phaseH)}" stroke="${PALETTE.border}" stroke-width="2"/>`);
       parts.push(textLines(ph.lines, {x: ph.x + ph.w / 2, top: b.y + 8, size: roles.note, weight: 700, anchor: 'middle', fill: ink(PALETTE[day].accent)}));
     }
   }
@@ -32,7 +34,7 @@ export function renderSwimlane(b: LaidOutSwimlane, day: Theme, roles: Roles): st
     const labelFill = ln.tone === 'accent' ? PALETTE[day].soft : PALETTE.code;
     parts.push(`<path d="${rrPath(b.x, ln.y, b.labelW, ln.h, {tl: first ? R : 0, bl: last ? R : 0})}" fill="${paper(labelFill)}"/>`);
     parts.push(`<path d="${rrPath(b.bodyX, ln.y, X1 - b.bodyX, ln.h, {tr: first ? R : 0, br: last ? R : 0})}" fill="${bodyFill}"/>`);
-    if (i > 0 || hasPh) parts.push(`<path d="M${Math.round(b.x)},${Math.round(ln.y)} H${Math.round(X1)}" stroke="${ink(PALETTE.border)}" stroke-width="2"/>`);
+    if (i > 0 || hasPh) parts.push(`<path d="M${Math.round(b.x)},${Math.round(ln.y)} H${Math.round(X1)}" stroke="${PALETTE.border}" stroke-width="2"/>`);
     parts.push(textLines(ln.labelLines, {x: b.x + b.labelW / 2, top: ln.labelTop, size: roles.title, weight: 700, anchor: 'middle', fill: ink(ln.tone === 'accent' ? PALETTE[day].accent : PALETTE.text)}));
   });
   mark = '';
