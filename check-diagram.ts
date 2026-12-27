@@ -66,7 +66,7 @@ const {checkDiagram, build, closeMeasurer, groupFindings} = await import('./lib/
 const {depsSha256} = await import('./lib/source-deps.ts');
 const {RULE_DOCS, acceptHint} = await import('./lib/rules.ts');
 const {selectChanged} = await import('./lib/changed.ts');
-const {scanPngRefs, scanRasterUses, cleanRef, scanMarkdown, compareNotes, notesOf, formatMap, checkFigures, chapterOf, globToRegExp, matchesAny} = await import('./lib/docs-check.ts');
+const {scanPngRefs, scanRasterUses, scanSvgUses, cleanRef, scanMarkdown, compareNotes, notesOf, formatMap, checkFigures, chapterOf, globToRegExp, matchesAny} = await import('./lib/docs-check.ts');
 const {explainChange} = await import('./lib/svg-diff.ts');
 const {loadConfig, svgDirOf} = await import('./lib/config.ts');
 const {checkToday} = await import('./lib/today.ts');
@@ -276,6 +276,10 @@ try {
     const pngReferenced = new Set<string>(), pngDirs = new Set<string>(), noSourceSeen = new Set<string>();
     const real = (f: string): string => { try { return fs.realpathSync.native(f); } catch { return path.resolve(f); } };
     const use = (abs: string): void => { if (fs.existsSync(abs)) { pngReferenced.add(real(abs)); pngDirs.add(path.dirname(abs)); } };
+    // a hand-made SVG may load a picture with <image href>: that picture is used too
+    const svgImages = (svg: string): void => {
+      try { for (const m of fs.readFileSync(svg, 'utf8').matchAll(/<image\b[^>]*?\s(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) { const ref = cleanRef((m[1] ?? m[2] ?? '').replace(/&amp;/g, '&')); if (ref) use(path.resolve(path.dirname(svg), ref)); } } catch { /* unreadable: nothing to add */ }
+    };
     const pages = new Set<string>();
     let scoped = only.length > 0;
     for (const p of docsDirs) {
@@ -293,6 +297,7 @@ try {
       const figs = scanMarkdown(text);
       for (const f of checkFigures(text, figs, chapterOf(path.basename(md)))) add({file: rel, ...f});
       for (const ref of scanRasterUses(text)) use(path.resolve(path.dirname(md), ref));
+      for (const ref of scanSvgUses(text)) svgImages(path.resolve(path.dirname(md), ref));
       for (const png of scanPngRefs(text)) {
         const ref = cleanRef(png.ref);
         if (ref === null) continue;
@@ -320,8 +325,7 @@ try {
         referenced.add(abs);
         pngDirs.add(path.dirname(abs)); // a folder of figures holds their stale raster copies too (ADR 0142 D2)
         // annotate draws its picture into the SVG: the picture is used, though no page names it (ADR 0142 D2)
-        // a hand-made SVG may load a picture with <image href>: that picture is used too
-        try { for (const m of fs.readFileSync(abs, 'utf8').matchAll(/<image\b[^>]*?\s(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) { const ref = cleanRef((m[1] ?? m[2] ?? '').replace(/&amp;/g, '&')); if (ref) use(path.resolve(path.dirname(abs), ref)); } } catch { /* unreadable: nothing to add */ }
+        svgImages(abs);
         const madeFrom = readProvenance(abs);
         // the annotate config: where build ran from (locateSource), else next to the SVG or in --src-dir (ADR 0142 D2)
         const jsonName = madeFrom?.source?.toLowerCase().endsWith('.json') ? path.basename(madeFrom.source) : null;

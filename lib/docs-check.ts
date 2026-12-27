@@ -23,7 +23,7 @@ const isRaster = (ref: string): boolean => /\.(?:png|jpe?g)$/i.test(ref);
 /** A reference as written, cleaned: null for a remote or inline one; the #fragment / ?query dropped, %-escapes decoded. */
 export function cleanRef(ref: string): string | null {
   if (/^(?:[a-z][a-z0-9+.-]+:|\/\/)/i.test(ref)) return null; // a scheme has 2 letters or more: C:/x.png is a path
-  const bare = ref.replace(/[#?].*$/, '');
+  const bare = ref.replace(/\\([!-/:-@[-`{-~])/g, '$1').replace(/[#?].*$/, ''); // a Markdown escape (fig\(1\).png) is its character
   try { return decodeURI(bare); } catch { return bare; } // a stray % stays as written
 }
 // fenced code and HTML comments hold no references: blanked, keeping every newline so line numbers stay
@@ -31,16 +31,14 @@ function visible(text: string): string {
   let fence = ''; // the opening fence: closed only by a run of the same character, at least as long (CommonMark)
   const lines = text.split('\n').map(ln => {
     const m = /^ {0,3}(`{3,}|~{3,})/.exec(ln);
-    if (m && !fence) { fence = must(m[1]); return ''; }
+    if (m && !fence && !(m[1]?.[0] === '`' && ln.slice(ln.indexOf(must(m[1])) + must(m[1]).length).includes('`'))) { fence = must(m[1]); return ''; }
     if (m && m[1]?.[0] === fence[0] && must(m[1]).length >= fence.length && /^ {0,3}[`~]+\s*$/.test(ln)) { fence = ''; return ''; }
     return fence ? '' : ln;
   });
   const t = lines.join('\n');
   // comments are found with code spans masked (a `<!--` quoted in backticks opens none), then blanked in the text itself
-  const masked = t.replace(/(`+)[^`]*?\1/g, c => c.replace(/[^\n]/g, ' '));
-  let out = t;
-  for (const m of masked.matchAll(/<!--[\s\S]*?-->/g)) out = out.slice(0, m.index) + m[0].replace(/[^\n]/g, ' ') + out.slice(m.index + m[0].length);
-  return out;
+  // one pass from the left: a code span (not across a blank line) or a comment, whichever starts first; only comments are blanked
+  return t.replace(/(`+)(?:[^`\n]|\n(?![ \t]*\n))*?\1(?!`)|<!--[\s\S]*?-->/g, c => c.startsWith('<!--') ? c.replace(/[^\n]/g, ' ') : c);
 }
 const lineAt = (text: string, i: number): number => text.slice(0, i).split('\n').length;
 
@@ -52,6 +50,13 @@ export function scanPngRefs(text: string): {line: number; alt: string; ref: stri
 
 /** Every PNG / JPG a page uses, in any form (ADR 0142 D1): ![](…), a link's target, a used [id]: definition, <img src>, <source srcset>. Cleaned (cleanRef); remote ones left out. */
 export function scanRasterUses(text: string): string[] {
+  return imageUses(text).filter(isRaster);
+}
+/** The SVGs a page uses through a definition or an <img> / <source> (the ![](x.svg) form is scanMarkdown's). Cleaned. */
+export function scanSvgUses(text: string): string[] {
+  return imageUses(text).filter(r => /\.svg$/i.test(r));
+}
+function imageUses(text: string): string[] {
   const t = visible(text), out: string[] = [];
   for (const m of t.matchAll(LINK)) out.push(must(m[1]));
   for (const m of t.matchAll(INLINE)) out.push(must(m[2] ?? m[3])); // a <wrapped path> may hold spaces, which LINK does not take
@@ -62,14 +67,15 @@ export function scanRasterUses(text: string): string[] {
     const ref = defs.get(label(m[3] ?? (m[2] ? m[2] : must(m[1]))));
     if (ref) out.push(ref);
   }
-  for (const [tag] of t.matchAll(TAG)) {
+  // a tag with an unbalanced quote (alt='Bob's photo') is still read as far as its first >
+  for (const [tag] of [...t.matchAll(TAG), ...t.matchAll(/<(?:img|source)\b[^>]*>/gi)]) {
     for (const a of tag.matchAll(/\s(src|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)) {
       const v = (a[2] ?? a[3] ?? a[4] ?? '').replace(/&amp;/g, '&');
       if (a[1]?.toLowerCase() === 'src') out.push(v.trim());
       else for (const item of v.split(',')) { const first = item.trim().split(/\s+/)[0]; if (first) out.push(first); }
     }
   }
-  return out.map(cleanRef).filter((r): r is string => r !== null && isRaster(r));
+  return out.map(cleanRef).filter((r): r is string => r !== null);
 }
 const norm = (s: unknown): string => String(s ?? '').replace(/\s+/g, '').replace(/：/g, ':');
 

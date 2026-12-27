@@ -452,3 +452,21 @@ test('check --docs (PR #729 review): a picture a referenced SVG loads is used; k
   put(a, 'svg/shot.svg', `<svg xmlns="http://www.w3.org/2000/svg"><metadata id="svg-diagram">${JSON.stringify({source: 'elsewhere/shot.json'}).replace(/"/g, '&quot;')}</metadata></svg>`);
   assert.deepEqual(orphans(run(a).stdout), []);
 });
+
+test('scanRasterUses (PR #729 round 2): a backtick in a comment, unbalanced quotes, escapes, a fence info string with a backtick', () => {
+  const uses = (md: string) => [...new Set(scanRasterUses(md))].sort();
+  assert.deepEqual(uses('<!-- a ` b -->\n\n![used](u.png)\n\nlater `code`\n\n<!-- c -->\n'), ['u.png'], 'a backtick inside a comment does not pair with a later one');
+  assert.deepEqual(uses("<img alt='Bob's photo' src=\"bob.png\"> <img alt=it's src=x.jpg>"), ['bob.png', 'x.jpg']);
+  assert.deepEqual(uses("<img alt='Bob's photo' src=\"bob.png\">\n"), ['bob.png'], 'an unbalanced quote, alone');
+  assert.deepEqual(uses('a stray ` here\n\n<!-- ![h](h.png) -->\n\nend `x`\n'), [], 'a code span does not cross a blank line, so the comment is still a comment');
+  assert.deepEqual(uses('![a](img/fig\\(1\\).png)'), ['img/fig(1).png']);
+  assert.deepEqual(uses('```js`\n![a](a.png)\n'), ['a.png'], 'an info string with a backtick opens no fence');
+});
+
+test('check --docs (PR #729 round 2): an SVG used through <img src> also lends its <image href> pictures', () => {
+  const root = project(`${GOOD}\n<img src="../svg/hand.svg" alt="手描き">\n`);
+  put(root, 'svg/hand.svg', '<svg xmlns="http://www.w3.org/2000/svg"><image href="bg.png"/></svg>');
+  put(root, 'svg/bg.png');
+  const r = run(root);
+  assert.doesNotMatch(r.stdout, /bg\.png \[doc-orphan-png\]/, r.stdout);
+});
