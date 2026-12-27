@@ -5,7 +5,7 @@
 - 基点: `origin/main`
 - 関連: `lib/verify-gray-tones.ts`(`gray-tone-collision`)、`lib/legacy-core.ts`(`samples` と `marks` の集め方)、`lib/tokens.ts` の `TONES` と `PALETTE`、
   `BandDef.verify.toneMarks`(`lib/band-def.ts`)
-- レビュー: Opus 1 回目(`0141-opus-review-round1.md`。Blocker 0・Major 4)。下の「レビューで直したこと」
+- レビュー: Opus 1 回目(`0141-opus-review-round1.md`。Blocker 0・Major 4)、2 回目(`0141-opus-review-round2.md`。Blocker 0・Major 1)。下の「レビューで直したこと」
 
 ## 背景
 
@@ -42,12 +42,12 @@
 2. 両方のトーンで、枠が見える(今のコードの `visible`: 枠の色が塗りの色と違う)。`solid`・`solid-danger` は枠を塗りの色で描くので、この外し方に入らない。
 3. 枠の明度差が `GRAY_OUTLINE_MIN_DL = 20` 以上。
 
-標準テーマの明るい `plain` と `accent` / `new` は、塗りの差 7.3〜9.1・枠の差 27.7〜36.5 で、閾値に対して 7 以上の余裕がある。
+標準テーマの明るい `plain` と `accent` / `new` は、塗りの差 7.3〜9.1(閾値 5 に対して 2.3〜4.1 の余裕)・枠の差 27.7〜36.5(閾値 20 に対して 7.7 以上の余裕)。
 
-外れないまま警告が残る組(今までどおり。テストで固定する):
+標準のトーンの組を 5 テーマ・明るい/ダークで総当たりすると、D1 で外れるのは**明るいテーマの `plain` と `accent` / `new` の組だけ**。
+ほかの組は今までどおり警告する(テストで固定するもの):
 
 - `changed` と `new` / `accent`: 枠が同じ色(テーマの accent)なので、枠の差は 0。差分を示す図は、今までどおり `accept` か破線などの手がかりが要る。
-- `c1`〜`c6` どうしで塗りの差が小さい組は、枠の差もほとんどが 20 未満。
 - 標準で D1.2 だけが外れを止める組: テーマ `teal` の明るい `solid`(塗りと枠が同じ L* 42.3)と `c6`(塗り 34.0・枠 21.9)。塗りの差 8.3・枠の差 20.3。
 
 ### D2: 枠を描く部品の塗りだけが、D1 の対象になる
@@ -57,13 +57,16 @@
 
 | 部品 | 報告の仕方 | トーンの枠を描くか |
 | --- | --- | --- |
-| `box` | `tones`・`toneMarks` | 描く(`resolveBoxStyle(...).stroke`、2.5px)。ただし `frame: false` の箱は描かない |
+| `box` | `tones`・`toneMarks` | 描く(`resolveBoxStyle(...).stroke`、2.5px)。ただし枠の無い箱(`node()` の既定・`frame: false`)は枠も塗りも描かない |
 | `emblem` | `tones` | 描く(どの形も `resolveBoxStyle(...).stroke`、2px) |
 | `bars` | `tones`(`c1`〜`c6` だけ) | 細い棒・薄くした棒では描かない |
 | `route-strip` | `tones`・`layoutTones` | 描かない(テーマの accent そのもので塗る平らな帯) |
 | `table` | `layoutTones` | 描かない(行の塗りだけ) |
 
-- `BandDef.verify.toneMarks` の戻り値に `outlined?: boolean` を足す。`box` は `frame` が `false` でなければ `true`、`emblem` は `true` を返す
+- 枠も塗りも描かない箱(`node()` の既定・`frame: false`)は、トーンを報告しない(`verify.tones` が空を返す)。白黒で見比べる塗りが
+  無いので、この規則の対象でない(`group({frame: false})` がトーンを受け付けないのと同じ考え)。今は `plain` を報告していて、
+  `node()` と `plain` の箱と `accent` の箱を並べた図が、D1 のあとも警告されてしまう。
+- `BandDef.verify.toneMarks` の戻り値に `outlined?: boolean` を足す。枠を描く `box` と、`emblem` は `true` を返す
   (`emblem` は `toneMarks` を新しく持つ)。ほかの部品は返さない(= 描かない)。
 - `layoutTones` から来た sample は、`marks` の鍵にならないので、常に「描かない」。
 - 組の両方のトーンについて、そのトーンを使う sample が**すべて** `outlined: true` のときだけ、D1 で外す。1 つでも描かない部品
@@ -87,7 +90,10 @@
 `test/gray-png.test.ts`・`test/slide-figure-warnings.test.ts`・`test/tone-override.test.ts`・`test/legacy-core.test.ts` の約 11 件と、
 `test/rule-locations.test.ts` の `column-grid`)。これらは、破線の上書き・タグ・トーンの上書き・位置の報告など、ほかの仕組みを
 確かめるための対照で、組そのものに意味はない。U1 で、D1 のあとも警告が出る組(`changed` と `accent`)に移す。
-`rule-locations` の例も同じ組に変える。
+
+`test/rule-locations.test.ts` は `examples/column-grid.ts` を使って、この規則が指す位置を確かめている。D1 のあと、`examples/` に
+この警告を出す図は無くなる。例の図を変えると golden が変わるので、例は変えず、テストの中に `changed` と `accent` の図を書いて
+位置を確かめる形に移す(`column-grid` の期待する規則の一覧から `gray-tone-collision` を外す)。
 
 ## 実装の順
 
@@ -97,7 +103,8 @@
   - 塗りの差が 5 未満の組は警告する(`tones` で `accent` の塗りを白に近づける)。
   - 枠の差が 20 未満の組は警告する(`tones` で `accent` の枠を本文の色に近づける)。
   - `changed` と `accent` は警告する(枠が同じ色)。
-  - 表の行で `accent` を使い、箱が `plain` の図は警告する。`frame: false` の `accent` の箱と `plain` の箱も警告する。
+  - 表の行で `accent` を使い、箱が `plain` の図は警告する。
+  - `node()`(枠なし)と `plain` の箱と `accent` の箱を並べた図は警告しない。
   - テーマ `teal` で `solid` の `emblem` と `c6` の箱は警告する(D1.2 を外すと落ちる)。
   - 上の D4 の既存のテストを `changed` と `accent` に移し、通ること。
 
@@ -119,3 +126,6 @@
 | A7 | 枠の太さ(2〜2.5px)と、`visible` の判定に直した |
 | A8 | `frame: false` の箱は `outlined` にしない |
 | A9 | テーマを 5 つと書いた |
+| R2-1 | 枠も塗りも描かない箱はトーンを報告しない、とした(`node()` の既定で誤って警告が残っていた)。U1 のテストを直した |
+| R2-2 | 「`c1`〜`c6` どうし」の文を消し、総当たりの結果(外れるのは明るい `plain` と `accent` / `new` だけ)を書いた。余裕の数字を塗りと枠に分けた |
+| R2-3 | `rule-locations` は例を変えず、テストの中の図で位置を確かめる(golden は変わらない) |
