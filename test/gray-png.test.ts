@@ -8,7 +8,8 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {box, checkDiagram, closeMeasurer, diagram, emblem, node, table} from '../lib/dsl.ts';
 import {THEMES} from '../lib/tokens.ts';
-import type {BandInput, DiagramOpts} from '../lib/types/index.ts';
+import type {BandInput, Theme} from '../lib/types/index.ts';
+import type {ToneOverrides} from '../lib/tokens.ts';
 import {grayscaleSvg, rasterize} from '../lib/raster.ts';
 
 test.after(() => closeMeasurer());
@@ -35,15 +36,14 @@ test('gray-tone-collision: one tone, same-fill tones (new / accent) and dashed-v
 });
 
 // ---- ADR 0141: an outline of a different lightness tells plain from accent ----
-const grayOf = async (opts: Omit<DiagramOpts, 'fill'>, ...parts: BandInput[]) =>
-  (await checkDiagram(diagram({title: 't', legend: false, ...opts}).add(...parts as never[]))).verdict.findings.filter(f => f.rule === 'gray-tone-collision');
+const grayOf = async (opts: {theme: Theme; tones?: ToneOverrides}, ...parts: BandInput[]) =>
+  (await checkDiagram(diagram({title: 't', legend: false, theme: opts.theme, ...(opts.tones ? {tones: opts.tones} : {})}).add(...parts as never[]))).verdict.findings.filter(f => f.rule === 'gray-tone-collision');
 const plainAccent = () => [box({id: 'a', title: 'a'}), box({id: 'b', title: 'b', tone: 'accent'})];
 
 test('gray-tone-collision (ADR 0141): plain next to accent / new does not fire on any light theme: the outlines differ', async () => {
-  assert.equal(THEMES.length, 5);
   for (const theme of THEMES) {
-    assert.deepEqual(await grayOf({theme: theme as 'blue'}, ...plainAccent()), [], theme);
-    assert.deepEqual(await grayOf({theme: theme as 'blue'}, box({id: 'a', title: 'a'}), box({id: 'b', title: 'b', tone: 'new'})), [], `${theme} new`);
+    assert.deepEqual(await grayOf({theme: theme as Theme}, ...plainAccent()), [], theme);
+    assert.deepEqual(await grayOf({theme: theme as Theme}, box({id: 'a', title: 'a'}), box({id: 'b', title: 'b', tone: 'new'})), [], `${theme} new`);
   }
   assert.deepEqual(await grayOf({theme: 'blue'}, emblem([{id: 'a', label: 'a'}]), box({id: 'b', title: 'b', tone: 'accent'})), [], 'an emblem draws its outline too');
   assert.deepEqual(await grayOf({theme: 'blue'}, node({id: 'n', icon: 'vm', label: 'n'}), ...plainAccent()), [], 'a frameless node draws no fill: it is not a plain sample');
@@ -54,6 +54,7 @@ test('gray-tone-collision (ADR 0141): the outline cue needs both thresholds, and
   assert.equal((await grayOf({theme: 'blue', tones: {accent: {stroke: '#3a3833'}}}, ...plainAccent())).length, 1, 'outlines under L* 20 apart');
   const rows = table([{label: '項目'}, {label: '値'}], [{cells: ['a', 'b'], tone: 'accent'}]);
   assert.equal((await grayOf({theme: 'blue'}, rows, box({id: 'a', title: 'a'}))).length, 1, 'a table row draws no outline');
+  assert.equal((await grayOf({theme: 'blue'}, ...plainAccent(), rows)).length, 1, 'accent on a framed box and on a table row: not every accent part draws the outline');
   // teal's solid draws its outline in its fill colour: no visible outline, though the lightness gaps would pass
   assert.equal((await grayOf({theme: 'teal'}, emblem([{id: 'a', label: 'a', tone: 'solid'}]), box({id: 'b', title: 'b', tone: 'c6'}))).length, 1, 'teal solid vs c6');
 });
