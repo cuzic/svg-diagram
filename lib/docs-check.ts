@@ -13,27 +13,34 @@ import type {WfNote} from './types/wireframe.ts';
 import {must} from './must.ts';
 const IMG = /!\[([^\]]*)\]\(([^)\s]+\.svg)\)/g;
 // ![alt](x.png), with an optional "title", a <wrapped path> and a #fragment / ?query after the extension (ADR 0142 D1)
-const INLINE = /!\[([^\]]*)\]\(\s*(?:<([^>\n]+?\.(?:png|jpe?g))(?:[#?][^>\n]*)?>|([^)\s<>]+?\.(?:png|jpe?g))(?:[#?][^)\s]*)?)(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/gi;
-const LINK = /\]\(\s*<?([^)\s<>]+?\.(?:png|jpe?g))(?:[#?][^)\s>]*)?>?(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)/gi;
-const DEF = /^ {0,3}\[([^\]\n]+)\]:[ \t]*<?([^\s>]+)>?/gm;
+const INLINE = /!\[([^\]]*)\]\(\s*(?:<([^>\n]+?\.(?:png|jpe?g))(?:[#?][^>\n]*)?>|((?:[^()\s<>]|\([^()\s]*\))+?\.(?:png|jpe?g))(?:[#?][^)\s]*)?)(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/gi;
+const LINK = /\]\(\s*<?((?:[^()\s<>]|\([^()\s]*\))+?\.(?:png|jpe?g))(?:[#?][^)\s>]*)?>?(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)/gi;
+const DEF = /^ {0,3}\[([^\]\n]+)\]:[ \t]*(?:<([^>\n]+)>|([^\s<>]+))/gm;
 const USE = /\[([^\]\n]*)\]\[([^\]\n]*)\]|\[([^\]\n]+)\](?![[(:])/g;
-const TAG = /<(?:img|source)\b[^>]*>/gi;
+const TAG = /<(?:img|source)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
 const label = (s: string): string => s.trim().replace(/\s+/g, ' ').toLowerCase();
 const isRaster = (ref: string): boolean => /\.(?:png|jpe?g)$/i.test(ref);
 /** A reference as written, cleaned: null for a remote or inline one; the #fragment / ?query dropped, %-escapes decoded. */
 export function cleanRef(ref: string): string | null {
-  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(ref)) return null;
+  if (/^(?:[a-z][a-z0-9+.-]+:|\/\/)/i.test(ref)) return null; // a scheme has 2 letters or more: C:/x.png is a path
   const bare = ref.replace(/[#?].*$/, '');
   try { return decodeURI(bare); } catch { return bare; } // a stray % stays as written
 }
 // fenced code and HTML comments hold no references: blanked, keeping every newline so line numbers stay
 function visible(text: string): string {
-  let fence = false;
+  let fence = ''; // the opening fence: closed only by a run of the same character, at least as long (CommonMark)
   const lines = text.split('\n').map(ln => {
-    if (/^\s*(```|~~~)/.test(ln)) { fence = !fence; return ''; }
+    const m = /^ {0,3}(`{3,}|~{3,})/.exec(ln);
+    if (m && !fence) { fence = must(m[1]); return ''; }
+    if (m && m[1]?.[0] === fence[0] && must(m[1]).length >= fence.length && /^ {0,3}[`~]+\s*$/.test(ln)) { fence = ''; return ''; }
     return fence ? '' : ln;
   });
-  return lines.join('\n').replace(/<!--[\s\S]*?-->/g, c => c.replace(/[^\n]/g, ' '));
+  const t = lines.join('\n');
+  // comments are found with code spans masked (a `<!--` quoted in backticks opens none), then blanked in the text itself
+  const masked = t.replace(/(`+)[^`]*?\1/g, c => c.replace(/[^\n]/g, ' '));
+  let out = t;
+  for (const m of masked.matchAll(/<!--[\s\S]*?-->/g)) out = out.slice(0, m.index) + m[0].replace(/[^\n]/g, ' ') + out.slice(m.index + m[0].length);
+  return out;
 }
 const lineAt = (text: string, i: number): number => text.slice(0, i).split('\n').length;
 
@@ -49,15 +56,15 @@ export function scanRasterUses(text: string): string[] {
   for (const m of t.matchAll(LINK)) out.push(must(m[1]));
   for (const m of t.matchAll(INLINE)) out.push(must(m[2] ?? m[3])); // a <wrapped path> may hold spaces, which LINK does not take
   const defs = new Map<string, string>();
-  for (const m of t.matchAll(DEF)) if (!defs.has(label(must(m[1])))) defs.set(label(must(m[1])), must(m[2]));
+  for (const m of t.matchAll(DEF)) if (!defs.has(label(must(m[1])))) defs.set(label(must(m[1])), must(m[2] ?? m[3]));
   const withoutDefs = t.replace(DEF, '');
   for (const m of withoutDefs.matchAll(USE)) {
     const ref = defs.get(label(m[3] ?? (m[2] ? m[2] : must(m[1]))));
     if (ref) out.push(ref);
   }
   for (const [tag] of t.matchAll(TAG)) {
-    for (const a of tag.matchAll(/\b(src|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
-      const v = a[2] ?? a[3] ?? '';
+    for (const a of tag.matchAll(/\s(src|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)) {
+      const v = (a[2] ?? a[3] ?? a[4] ?? '').replace(/&amp;/g, '&');
       if (a[1]?.toLowerCase() === 'src') out.push(v.trim());
       else for (const item of v.split(',')) { const first = item.trim().split(/\s+/)[0]; if (first) out.push(first); }
     }

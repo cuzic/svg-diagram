@@ -320,8 +320,12 @@ try {
         referenced.add(abs);
         pngDirs.add(path.dirname(abs)); // a folder of figures holds their stale raster copies too (ADR 0142 D2)
         // annotate draws its picture into the SVG: the picture is used, though no page names it (ADR 0142 D2)
+        // a hand-made SVG may load a picture with <image href>: that picture is used too
+        try { for (const m of fs.readFileSync(abs, 'utf8').matchAll(/<image\b[^>]*?\s(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) { const ref = cleanRef((m[1] ?? m[2] ?? '').replace(/&amp;/g, '&')); if (ref) use(path.resolve(path.dirname(abs), ref)); } } catch { /* unreadable: nothing to add */ }
         const madeFrom = readProvenance(abs);
-        const annotateJson = madeFrom?.source?.toLowerCase().endsWith('.json') ? locateBuiltSource(madeFrom, {svgPath: abs}) : null;
+        // the annotate config: where build ran from (locateSource), else next to the SVG or in --src-dir (ADR 0142 D2)
+        const jsonName = madeFrom?.source?.toLowerCase().endsWith('.json') ? path.basename(madeFrom.source) : null;
+        const annotateJson = jsonName && madeFrom ? locateBuiltSource(madeFrom, {svgPath: abs}) ?? [path.dirname(abs), srcDir].filter((d): d is string => !!d).map(d => path.join(d, jsonName)).find(f => fs.existsSync(f)) ?? null : null;
         if (annotateJson) { try { const image: unknown = JSON.parse(fs.readFileSync(annotateJson, 'utf8')).image; if (typeof image === 'string' && image) use(path.resolve(path.dirname(annotateJson), image)); } catch { /* not an annotate config: nothing to add */ } }
         if (fidelity) {
           const older = fidelityBase ? gitShow(fidelityBase, md) : undefined;
@@ -371,6 +375,7 @@ try {
     const keeps = Object.entries(config.docImages?.keep ?? {}).map(([key, reason]) => ({key, reason, re: globToRegExp(key.replace(/^\.\//, '')), outside: key.replace(/^\.\//, '').startsWith('../'), used: false}));
     const keptFor = (abs: string): string | undefined => {
       const rel = path.relative(configDir, abs).split(path.sep).join('/');
+      if (path.isAbsolute(rel)) return undefined; // another drive: no pattern reaches it
       const hit = keeps.find(k => (k.outside || !rel.startsWith('../')) && k.re.test(rel));
       if (hit) hit.used = true;
       return hit?.reason;

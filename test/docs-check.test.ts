@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {scanPngRefs, scanMarkdown, parseItem, compareNotes, formatNotes, formatMap, checkFigures, chapterOf, globToRegExp, matchesAny} from '../lib/docs-check.ts';
+import {scanPngRefs, scanRasterUses, scanMarkdown, parseItem, compareNotes, formatNotes, formatMap, checkFigures, chapterOf, globToRegExp, matchesAny} from '../lib/docs-check.ts';
 import {checkFidelity} from '../lib/covers.ts';
 import {explainChange} from '../lib/svg-diff.ts';
 import {loadConfig, applyConfig, readConfigFile} from '../lib/config.ts';
@@ -423,4 +423,32 @@ test('.svg-diagram.json docImages: a wrong shape is an error, not a silent no-op
   assert.throws(bad({keep: ['a']}), /docImages\.keep must be an object/);
   assert.throws(bad({keep: {'a.png': ' '}}), /non-empty reason/);
   assert.doesNotThrow(bad({keep: {'a.png': '理由'}}));
+});
+
+test('scanRasterUses (PR #729 review): code spans, fences, parentheses, HTML attributes, definitions', () => {
+  const uses = (md: string) => [...new Set(scanRasterUses(md))].sort();
+  // a `<!--` quoted in backticks opens no comment
+  assert.deepEqual(uses('Write `<!--` to start a comment.\n\n![a](a.png)\n\n<!-- ![b](b.png) -->\n'), ['a.png']);
+  // a fence closes only with the same character, at least as long
+  assert.deepEqual(uses('````\n```\n![x](x.png)\n````\n![y](y.png)\n~~~\n![z](z.png)\n```\n~~~\n'), ['y.png']);
+  assert.deepEqual(uses('![a](img/fig(1).png) [l](img/b(2).jpg)'), ['img/b(2).jpg', 'img/fig(1).png']);
+  assert.deepEqual(uses('<img src=img/u.png> <img alt="a > b" src="img/g.png"> <img src="q.png?a=1&amp;b=2">'), ['img/g.png', 'img/u.png', 'q.png']);
+  assert.deepEqual(uses('![s][s] ![d][d]\n[s]: <img/s p.png>\n[d]: first.png\n[d]: second.png\n'), ['first.png', 'img/s p.png'], 'the first definition wins');
+  assert.deepEqual(uses('![w](C:/pics/w.png) ![h](https://x/h.png)'), ['C:/pics/w.png'], 'a drive letter is not a URL scheme');
+});
+
+test('check --docs (PR #729 review): a picture a referenced SVG loads is used; keep wins over accept; the annotate config next to the SVG is found', () => {
+  const root = project(`${GOOD}\n![手描き](../svg/hand.svg)\n`);
+  put(root, 'svg/hand.svg', '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><image xlink:href="photo.jpg" width="1" height="1"/><image href=\'p2.png\'/></svg>');
+  put(root, 'svg/photo.jpg'); put(root, 'svg/p2.png'); put(root, 'svg/stale.png');
+  fs.writeFileSync(path.join(root, '.svg-diagram.json'), JSON.stringify({accept: {'doc-orphan-png': '全体の理由'}, docImages: {keep: {'svg/stale.png': '個別の理由'}}}));
+  const r = run(root, '--verbose');
+  assert.deepEqual(orphans(r.stdout), ['svg/stale.png'], r.stdout);
+  assert.match(r.stdout, /stale\.png \[doc-orphan-png\] 受け入れ済み: 個別の理由/);
+  // annotate config recorded as built from another folder, now beside the SVG
+  const a = project(`${GOOD}\n![注釈](../svg/shot.svg)\n`);
+  put(a, 'svg/shot.json', JSON.stringify({image: 'kitchen.png', alt: 'a', marks: []}));
+  put(a, 'svg/kitchen.png');
+  put(a, 'svg/shot.svg', `<svg xmlns="http://www.w3.org/2000/svg"><metadata id="svg-diagram">${JSON.stringify({source: 'elsewhere/shot.json'}).replace(/"/g, '&quot;')}</metadata></svg>`);
+  assert.deepEqual(orphans(run(a).stdout), []);
 });
