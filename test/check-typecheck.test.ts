@@ -54,4 +54,13 @@ test('typecheck with files checks just those files (no TS5042), with the project
   const none = spawnSync(BIN, ['typecheck', 'diagrams/nope.ts'], {cwd: dir, encoding: 'utf8'});
   assert.equal(none.status, 2);
   assert.match(none.stderr, /見つからない: diagrams\/nope\.ts/);
+  const withP = spawnSync(BIN, ['typecheck', '-p', 'tsconfig.json', 'diagrams/bad.ts'], {cwd: dir, encoding: 'utf8'});
+  assert.equal(withP.status, 2, 'a -p of the caller would silently drop the files');
+  assert.match(withP.stderr, /-p \/ --project/);
+  // a global declaration that no file imports stays visible
+  fs.writeFileSync(path.join(dir, 'diagrams', 'globals.d.ts'), 'declare const BOOK_TITLE: string;\n');
+  fs.writeFileSync(path.join(dir, 'diagrams', 'uses.ts'), 'export const t: string = BOOK_TITLE;\n');
+  const decl = spawnSync(BIN, ['typecheck', 'diagrams/uses.ts'], {cwd: dir, encoding: 'utf8'});
+  assert.equal(decl.status, 0, decl.stdout + decl.stderr);
+  assert.deepEqual(fs.readdirSync(dir).filter(f => f.startsWith('.svg-diagram-tsconfig')), [], 'the temporary config is removed');
 });

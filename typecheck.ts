@@ -59,6 +59,8 @@ const files = process.argv.slice(2).filter(isSource);
 const missing = files.filter(f => !fs.existsSync(f));
 if (missing.length) { console.error(`✗ typecheck: ファイルが見つからない: ${missing.join(', ')}（パスを確かめる。引数なしならプロジェクト全体を検査する）`); process.exit(2); }
 const tscArgs = process.argv.slice(2).filter(a => !isSource(a));
+// a -p of the caller's would come after ours and win, dropping the files silently
+if (files.length && tscArgs.some(a => a === '-p' || a === '--project' || a.startsWith('--project='))) { console.error('✗ typecheck: ファイルと -p / --project は一緒に使えない（ファイルを渡すと、案件の tsconfig.json の設定でそのファイルだけを検査する。別の tsconfig を使うなら、ファイルを渡さずに -p だけを渡す）'); process.exit(2); }
 let config = '.';
 let temp: string | null = null;
 if (!hasConfig) console.error('ℹ tsconfig.json がないので、既定の設定で型検査する（`svg-diagram init` で tsconfig.json を作ると、エディタと同じ設定になる）');
@@ -84,7 +86,8 @@ if (!hasConfig || files.length || Object.keys(paths).length || typeRoots.length)
     const mine = project.typeRoots?.map(t => path.resolve(t)) ?? [path.resolve('node_modules', '@types')].filter(t => fs.existsSync(t));
     compilerOptions['typeRoots'] = [...mine, ...typeRoots];
   }
-  const only = files.length ? {files: files.map(f => path.resolve(f)), include: []} : {};
+  // only the given files (and what they import), plus the project's declaration files, which nothing imports
+  const only = files.length ? {files: files.map(f => path.resolve(f)), include: ['**/*.d.ts'], exclude: ['node_modules', 'dist']} : {};
   fs.writeFileSync(temp, JSON.stringify(hasConfig ? {extends: './tsconfig.json', compilerOptions, ...only} : {
     compilerOptions: {...DEFAULT_OPTIONS, ...compilerOptions},
     include: fs.existsSync('diagrams') ? ['diagrams/**/*.ts'] : ['**/*.ts'],
