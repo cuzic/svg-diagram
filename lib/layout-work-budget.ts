@@ -1,4 +1,4 @@
-// ADR 0094: a counter belongs to one edge request. Figure and trial scopes are synchronous, even in a deck with concurrent column plans.
+// ADR 0094: a counter belongs to one edge request. Deck columns sharing a counter are planned in order.
 export class LayoutBudgetReached extends Error {}
 export class LayoutTooHeavy extends LayoutBudgetReached {}
 
