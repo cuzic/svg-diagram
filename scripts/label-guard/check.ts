@@ -71,10 +71,9 @@ const fileText = (p: string, label = p): Text[] =>
     .split('\n')
     .map((body, i) => ({ where: `${label}:${i + 1}`, body }));
 
-const stagedTexts = (cwd: string): Text[] => [
-  ...names(git(cwd, ['diff', '--cached', '--name-only', '-z'])),
-  ...addedLines(git(cwd, ['diff', '--cached', '-U0'])),
-];
+// concat, not push(...): a spread of a huge diff overflows the stack.
+const stagedTexts = (cwd: string): Text[] =>
+  names(git(cwd, ['diff', '--cached', '--name-only', '-z'])).concat(addedLines(git(cwd, ['diff', '--cached', '-U0'])));
 
 // Everything a commit made by this command could contain: the hook runs before `git add … && git commit`,
 // so staged, unstaged and untracked (non-ignored) changes are all checked.
@@ -85,21 +84,31 @@ function worktreeTexts(dir: string): Text[] {
   } catch {
     base = git(dir, ['hash-object', '-t', 'tree', '/dev/null']).trim(); // no commits yet
   }
-  const texts = [...names(git(dir, ['diff', base, '--name-only', '-z'])), ...addedLines(git(dir, ['diff', base, '-U0']))];
   const untracked = git(dir, ['ls-files', '-o', '--exclude-standard', '-z']);
-  texts.push(...names(untracked));
+  let texts = names(git(dir, ['diff', base, '--name-only', '-z']))
+    .concat(addedLines(git(dir, ['diff', base, '-U0'])))
+    .concat(names(untracked));
   for (const f of untracked.split('\0').filter(Boolean)) {
     const p = join(dir, f);
     try {
       if (statSync(p).size > 1 << 20) continue;
       const buf = readFileSync(p);
-      if (!buf.includes(0)) texts.push(...fileText(p, f));
+      if (!buf.includes(0)) texts = texts.concat(fileText(p, f));
     } catch {}
   }
   return texts;
 }
 
 const unquote = (s: string): string => s.replace(/^(["'])(.*)\1$/, '$2');
+// Heredoc bodies and quoted strings are text, not arguments: they are checked as command text, but a `<`, `-F`
+// or `cd` inside them must not be taken for a file or directory. Quoted strings become \0n\0 placeholders.
+const noHeredocs = (cmd: string): string =>
+  cmd.replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\n|$)/g, (m) => m.slice(0, m.indexOf('\n')));
+function shellArgs(cmd: string): { bare: string; arg: (token: string) => string } {
+  const quoted: string[] = [];
+  const bare = noHeredocs(cmd).replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, (q) => `\0${quoted.push(q.slice(1, -1)) - 1}\0`);
+  return { bare, arg: (t) => t.replace(/\0(\d+)\0/g, (_, i: string) => quoted[Number(i)] ?? '') };
+}
 const expand = (s: string, cwd: string): string =>
   resolve(
     cwd,
@@ -112,34 +121,43 @@ const TOKEN = String.raw`("[^"]*"|'[^']*'|[^\s;&|)<>]+)`;
 function hookTexts(input: { tool_input?: { command?: unknown }; cwd?: unknown }): { texts: Text[]; unread: number } {
   const cmd = typeof input.tool_input?.command === 'string' ? input.tool_input.command : '';
   const cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd();
-  const isGit = /\bgit\b/.test(cmd) && /\b(commit|merge|tag|revert|cherry-pick)\b/.test(cmd);
+  const { bare, arg } = shellArgs(cmd);
+  // `git [global options] <commit|merge|…>`; `git diff -- merge.ts` is not a commit.
+  const isGit = /\bgit(?:\s+(?:-[Cc]\s+\S+|--(?:git-dir|work-tree|namespace)\s+\S+|-\S+))*\s+(?:commit|merge|tag|revert|cherry-pick)\b/.test(
+    bare,
+  );
   // Any gh call can publish text (pr/issue/release bodies, review comments); the whole command is checked.
-  const isGh = /\bgh\b/.test(cmd);
-  const texts: Text[] = [];
+  const isGh = /\bgh\b/.test(bare);
   let unread = 0;
-  if (!isGit && !isGh) return { texts, unread };
-  texts.push(...cmd.split('\n').map((body, i) => ({ where: `command:${i + 1}`, body })));
+  if (!isGit && !isGh) return { texts: [], unread };
+  let texts = cmd.split('\n').map((body, i) => ({ where: `command:${i + 1}`, body }));
   // shortcut: `cd` / `-C` targets are tried in order as possible working directories, not tracked per sub-command.
   const dirs = [cwd];
-  for (const m of cmd.matchAll(new RegExp(String.raw`(?:\bcd|\s-C)\s+${TOKEN}`, 'g'))) dirs.push(expand(m[1] ?? '', cwd));
+  for (const m of bare.matchAll(new RegExp(String.raw`(?:\bcd|\s-C)\s+${TOKEN}`, 'g'))) dirs.push(expand(arg(m[1] ?? ''), cwd));
   const written = new Set<string>();
-  for (const m of cmd.matchAll(new RegExp(String.raw`>>?\s*${TOKEN}`, 'g'))) written.add(unquote(m[1] ?? ''));
+  for (const m of bare.matchAll(new RegExp(String.raw`>>?\s*${TOKEN}`, 'g'))) written.add(arg(m[1] ?? ''));
   const files = new RegExp(
     String.raw`(?:--(?:body-file|notes-file|file|template)(?:=|\s+)|\s-F\s*|\$\(\s*cat\s+|(?<!<)<(?![<(])\s*)${TOKEN}`,
     'g',
   );
-  for (const m of cmd.matchAll(files)) {
-    const f = m[1] ?? '';
-    if (f === '-' || written.has(unquote(f))) continue; // stdin, or written by this command (its text is in the command)
+  // `$(cat f)` is read even inside double quotes (the shell expands it there).
+  const catFiles = [...noHeredocs(cmd).matchAll(/\$\(\s*cat\s+("[^"]*"|'[^']*'|[^\s;&|)<>"]+)\s*\)/g)].map((m) => unquote(m[1] ?? ''));
+  const bareFiles = [...bare.matchAll(files)].map((m) => arg(m[1] ?? '')).filter((f) => !/^[\w.-]+=/.test(f)); // gh api -F k=v
+  for (const f of new Set([...catFiles, ...bareFiles])) {
+    if (f === '-' || written.has(f)) continue; // stdin, or written by this command (its text is in the command)
     const p = dirs.map((d) => expand(f, d)).find((x) => existsSync(x) && statSync(x).isFile());
-    if (p) texts.push(...fileText(p, unquote(f)));
+    if (p) texts = texts.concat(fileText(p, f));
     else unread++;
   }
   if (isGit)
-    for (const d of new Set(dirs))
+    for (const d of new Set(dirs)) {
       try {
-        texts.push(...worktreeTexts(d));
-      } catch {} // not a git work tree
+        git(d, ['rev-parse', '--is-inside-work-tree']);
+      } catch {
+        continue; // not a git work tree
+      }
+      texts = texts.concat(worktreeTexts(d)); // other failures propagate and block
+    }
   return { texts, unread };
 }
 
@@ -156,18 +174,24 @@ function main(argv: string[]): number {
   if (mode === '--staged') texts = stagedTexts(process.cwd());
   else if (mode === '--file') texts = fileText(argv[1] ?? '');
   else ({ texts, unread } = hookTexts(JSON.parse(readFileSync(0, 'utf8') || '{}')));
-  const hitIn = (s: string): Word[] => {
-    const n = norm(s);
-    return words.filter((w) => n.includes(w.word));
-  };
+  // One pass over the whole text per word (fast, and catches a label wrapped over lines); lines only for hits.
+  const whole = norm(texts.map((t) => t.body).join('\n'));
+  const found = words.filter((w) => whole.includes(w.word));
+  const lines = found.length ? texts.map((t) => norm(t.body)) : [];
+  const hidden = (where: string): boolean => words.some((w) => norm(where).includes(w.word));
   let hits = 0;
-  for (const t of texts)
-    for (const w of hitIn(t.body)) {
+  for (const w of found) {
+    let shown = false;
+    texts.forEach((t, i) => {
+      if (!lines[i]?.includes(w.word)) return;
       // A path can itself hold a word: then only its line number is shown.
-      const where = hitIn(t.where).length ? `(伏せた名前):${t.where.split(':').pop()}` : t.where;
+      const where = hidden(t.where) ? `(伏せた名前):${t.where.split(':').pop()}` : t.where;
       console.error(`label-guard: 非公開ラベル id=${w.id} が ${where} にあります`);
-      hits++;
-    }
+      shown = true;
+    });
+    if (!shown) console.error(`label-guard: 非公開ラベル id=${w.id} が複数行にまたがってあります`);
+    hits++;
+  }
   if (unread)
     console.error(`label-guard: 本文のファイルを ${unread} 件読めませんでした。中身を検査できないので止めます。ファイルを作ってから実行してください`);
   if (hits === 0 && unread === 0) return 0;

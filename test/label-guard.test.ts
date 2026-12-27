@@ -54,7 +54,7 @@ test('build-dict: collects labels and their private runs, drops short words and 
   const bodies = join(dir, 'bodies.txt');
   writeFileSync(bodies, 'ゼータ社の台帳\n');
   const out = join(dir, 'out', 'labels.txt');
-  const r = run(BUILD, ['--out', out, '--repo', pub, '--public', bodies, src]);
+  const r = run(BUILD, ['--out', out, '--repo', pub, '--public', bodies, src], { env: { ...process.env, HOME: dir } });
   assert.equal(r.status, 0, r.stderr);
   const words = readFileSync(out, 'utf8').trim().split('\n');
   for (const w of [WORD, 'ゼータ商事の受注', 'ゼータ商事', 'ワンダミー社', 'Zetaquix Dummy Ledger', 'Zetaquix', 'ダミー仕様カッパ']) assert.ok(words.includes(w), w);
@@ -193,4 +193,61 @@ test('build-dict: without --public, ~/.config/svg-diagram/public-bodies.txt coun
   const r = run(BUILD, ['--out', out, '--repo', pub, src], { env: { ...process.env, HOME: home } });
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(readFileSync(out, 'utf8').trim().split('\n'), [WORD]);
+});
+
+test('check --hook: text inside quotes and heredocs is not taken for file arguments (no false block)', () => {
+  const { dir, env } = setup();
+  const r = repo(dir);
+  for (const c of [
+    "git commit -m 'feat: x\n\nCo-Authored-By: A <noreply@example.invalid>'",
+    "git commit -F- <<'EOF'\nfeat: x\n\nCo-Authored-By: A <noreply@example.invalid>\nEOF",
+    "gh pr create --title t --body-file - <<'EOF'\n<details>use --file <path> and grep -F x</details>\nEOF",
+    "git commit -m 'use grep -F and cd nowhere'",
+    "gh pr list --json number --jq 'select(.number < 100)'",
+    'gh api repos/o/r/issues -F title=x -f body=y',
+    'gh pr view 1',
+  ])
+    assert.equal(hook(env, r, c).status, 0, c);
+  writeFileSync(join(dir, 'my msg.txt'), `${WORD}\n`);
+  assert.equal(hook(env, r, `git commit -F "${join(dir, 'my msg.txt')}"`).status, 2);
+  assert.equal(hook(env, r, `gh pr create --body-file - <<'EOF'\n${WORD}\nEOF`).status, 2, 'heredoc text is still checked');
+});
+
+test('check --hook: only git subcommands that make commits trigger the work-tree check', () => {
+  const { dir, env } = setup();
+  const r = repo(dir);
+  writeFileSync(join(r, 'new.md'), `${WORD}\n`);
+  assert.equal(hook(env, r, 'git diff -- lib/merge.ts').status, 0);
+  assert.equal(hook(env, r, 'git -c core.pager=cat tag v1').status, 2);
+});
+
+test('check --hook: a large change set is still checked (no stack overflow passing silently)', () => {
+  const { dir, env } = setup();
+  const r = repo(dir);
+  const big = `${'x\n'.repeat(5000)}`;
+  for (let i = 0; i < 30; i++) writeFileSync(join(r, `f${i}.txt`), big);
+  writeFileSync(join(r, 'f30.txt'), `${WORD}\n`);
+  assert.equal(hook(env, r, 'git add -A && git commit -m ok').status, 2);
+});
+
+test('check --file: a label wrapped over two lines still hits', () => {
+  const { dir, env } = setup(['Zetaquix Dummy Ledger']);
+  const msg = join(dir, 'msg.txt');
+  writeFileSync(msg, 'about Zetaquix Dummy\nLedger here\n');
+  const r = run(CHECK, ['--file', msg], { env });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /複数行/);
+});
+
+test('build-dict: public text is compared case-insensitively', () => {
+  const { dir } = setup();
+  const src = join(dir, 'src');
+  mkdirSync(src);
+  writeFileSync(join(src, 'a.diagram.ts'), "box('ZETAQUIX Board Label');");
+  const pub = repo(dir);
+  writeFileSync(join(pub, 'README.md'), 'zetaquix board label\n');
+  git(pub, 'add', '.');
+  const out = join(dir, 'labels.txt');
+  assert.equal(run(BUILD, ['--out', out, '--repo', pub, src], { env: { ...process.env, HOME: dir } }).status, 0);
+  assert.equal(readFileSync(out, 'utf8'), '');
 });

@@ -2201,5 +2201,5 @@ CI と同じフォントの Docker で、検査と作り直しをする（Docker
 - 誤検知を抑えるため、語を漢字・カタカナ・英字のかたまりに分け、公開済みの文章に無いかたまりを 1 つも持たない語は入れない。公開済みの文章は、このリポジトリの追跡ファイル、commit メッセージ、`--public` のファイル（省くと `~/.config/svg-diagram/public-bodies.txt` があればそれ。PR・Issue の本文を `gh pr list --state all --json body -q '.[].body'` などで書き出しておく）。公開済みの文章に無いかたまり（和文は 4 文字以上、英字は 6 文字以上）も、それだけで辞書に入れる（別の言い回しで漏れても当たる）。4 文字未満の和文、空白を含む 12 文字以上でない英語、数字・記号だけの語は入れない。
 - `node scripts/label-guard/check.ts --staged | --file <path> | --hook` が検査する。照合は NFKC・大文字小文字・空白の数を区別しない。当たると、語の id（sha256 の先頭 10 桁）と位置だけを出して失敗する（語を含むファイル名は伏せる）。誤検知なら、その id を `~/.config/svg-diagram/private-labels-allow.txt` に 1 行ずつ足す。辞書が無ければ何も検査しない。
 - Claude Code は `.claude/settings.json` の PreToolUse hook が、`git` の `commit`・`merge`・`tag` などを含むコマンド（コマンドの文字、staged・未 stage・追跡していないファイルの中身と名前。`cd` と `-C` の先も）と、`gh` を含むコマンド（コマンドの文字、`--body-file`・`-F`・`$(cat …)`・`<` のファイル）を止める。読めない本文のファイルがあれば止める。hook が効くのは、Claude Code を起動した checkout にこのスクリプトがあるときだけ。
-- 検査しないもの: `git push`、`gh api`、変数に入れた本文、コマンドの外で作られて読めない場所にある本文。
+- 検査しないもの: `git push`、変数に入れた本文、コマンドの外で作られて読めない場所にある本文、追跡していない 1 MB 超のファイルとバイナリ（`.pptx` など）の中身。引用符と heredoc の中は本文として検査するが、そこの `<`・`-F`・`cd` はファイルやディレクトリとして扱わない。
 - git の hook は任意: `git config core.hooksPath .githooks`（pre-commit が staged diff、commit-msg がメッセージを見る）。
