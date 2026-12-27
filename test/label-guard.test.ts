@@ -130,13 +130,21 @@ test('check --hook: blocks gh bodies, body files and other gh text with exit 2, 
     'gh issue comment 1 --body-file body.md',
     'gh pr create -Fbody.md',
     'gh pr create --body "$(cat body.md)"',
+    'gh pr create --body "$(< body.md)"',
+    'gh pr create --body "$(cat -- body.md | head -n 5)"',
+    'gh pr create --body "$(sed -n 1,9p body.md)"',
+    'cat body.md | gh pr create --body-file -',
     `cd ${dir} && gh pr create --body-file ./body.md`,
-    `gh pr create --body-file - < ${join(dir, 'body.md')}`,
   ]) {
-    const f = hook(env, '/', c);
+    const f = hook(env, c.startsWith('cd') ? '/' : dir, c);
     assert.equal(f.status, 2, c);
+    assert.ok(f.stderr.includes('body.md:2'), c);
     noWord(f);
   }
+  for (const c of [`bash -c "gh pr comment 1 --body '${WORD}'"`, `bash <<'EOF'\ngh pr comment 1 --body '${WORD}'\nEOF`])
+    assert.equal(hook(env, dir, c).status, 2, c);
+  assert.equal(hook(env, dir, "gh pr create --body-file /dev/stdin <<'EOF'\nok\nEOF").status, 0);
+  assert.equal(hook(env, dir, 'gh pr list | grep -F -l x').status, 0);
   assert.ok(hook(env, dir, 'gh issue comment 1 --body-file body.md').stderr.includes('body.md:2'));
   assert.equal(hook(env, dir, `ls ${WORD}`).status, 0);
   assert.equal(hook(env, dir, "gh pr create --body-file - <<'EOF'\nok\nEOF").status, 0);
@@ -209,7 +217,9 @@ test('check --hook: text inside quotes and heredocs is not taken for file argume
   ])
     assert.equal(hook(env, r, c).status, 0, c);
   writeFileSync(join(dir, 'my msg.txt'), `${WORD}\n`);
-  assert.equal(hook(env, r, `git commit -F "${join(dir, 'my msg.txt')}"`).status, 2);
+  const quoted = hook(env, r, `git commit -F "${join(dir, 'my msg.txt')}"`);
+  assert.equal(quoted.status, 2);
+  assert.ok(quoted.stderr.includes('my msg.txt:1'));
   assert.equal(hook(env, r, `gh pr create --body-file - <<'EOF'\n${WORD}\nEOF`).status, 2, 'heredoc text is still checked');
 });
 
@@ -237,6 +247,9 @@ test('check --file: a label wrapped over two lines still hits', () => {
   const r = run(CHECK, ['--file', msg], { env });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /複数行/);
+  const ja = setup([WORD]);
+  writeFileSync(msg, 'ダミー顧客\n台帳ゼータ\n');
+  assert.equal(run(CHECK, ['--file', msg], { env: ja.env }).status, 1);
 });
 
 test('build-dict: public text is compared case-insensitively', () => {
@@ -250,4 +263,12 @@ test('build-dict: public text is compared case-insensitively', () => {
   const out = join(dir, 'labels.txt');
   assert.equal(run(BUILD, ['--out', out, '--repo', pub, src], { env: { ...process.env, HOME: dir } }).status, 0);
   assert.equal(readFileSync(out, 'utf8'), '');
+});
+
+test('check --hook: a git failure inside a work tree blocks instead of passing', () => {
+  const { dir, env } = setup();
+  const r = repo(dir);
+  writeFileSync(join(r, 'bad-index'), 'not an index');
+  const res = hook({ ...env, GIT_INDEX_FILE: join(r, 'bad-index') }, r, 'git commit -m ok');
+  assert.equal(res.status, 2);
 });

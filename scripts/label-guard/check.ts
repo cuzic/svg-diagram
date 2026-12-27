@@ -122,12 +122,13 @@ function hookTexts(input: { tool_input?: { command?: unknown }; cwd?: unknown })
   const cmd = typeof input.tool_input?.command === 'string' ? input.tool_input.command : '';
   const cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd();
   const { bare, arg } = shellArgs(cmd);
+  // Decided on the raw command, so `bash -c "gh …"` and heredoc scripts count too.
   // `git [global options] <commit|merge|…>`; `git diff -- merge.ts` is not a commit.
   const isGit = /\bgit(?:\s+(?:-[Cc]\s+\S+|--(?:git-dir|work-tree|namespace)\s+\S+|-\S+))*\s+(?:commit|merge|tag|revert|cherry-pick)\b/.test(
-    bare,
+    cmd,
   );
   // Any gh call can publish text (pr/issue/release bodies, review comments); the whole command is checked.
-  const isGh = /\bgh\b/.test(bare);
+  const isGh = /\bgh\b/.test(cmd);
   let unread = 0;
   if (!isGit && !isGh) return { texts: [], unread };
   let texts = cmd.split('\n').map((body, i) => ({ where: `command:${i + 1}`, body }));
@@ -137,17 +138,31 @@ function hookTexts(input: { tool_input?: { command?: unknown }; cwd?: unknown })
   const written = new Set<string>();
   for (const m of bare.matchAll(new RegExp(String.raw`>>?\s*${TOKEN}`, 'g'))) written.add(arg(m[1] ?? ''));
   const files = new RegExp(
-    String.raw`(?:--(?:body-file|notes-file|file|template)(?:=|\s+)|\s-F\s*|\$\(\s*cat\s+|(?<!<)<(?![<(])\s*)${TOKEN}`,
+    String.raw`(?:--(?:body-file|notes-file|file|template)(?:=|\s+)|\s-F\s*|(?<!<)<(?![<(])\s*)${TOKEN}`,
     'g',
   );
-  // `$(cat f)` is read even inside double quotes (the shell expands it there).
-  const catFiles = [...noHeredocs(cmd).matchAll(/\$\(\s*cat\s+("[^"]*"|'[^']*'|[^\s;&|)<>"]+)\s*\)/g)].map((m) => unquote(m[1] ?? ''));
-  const bareFiles = [...bare.matchAll(files)].map((m) => arg(m[1] ?? '')).filter((f) => !/^[\w.-]+=/.test(f)); // gh api -F k=v
-  for (const f of new Set([...catFiles, ...bareFiles])) {
-    if (f === '-' || written.has(f)) continue; // stdin, or written by this command (its text is in the command)
-    const p = dirs.map((d) => expand(f, d)).find((x) => existsSync(x) && statSync(x).isFile());
-    if (p) texts = texts.concat(fileText(p, f));
+  const find = (f: string): string | undefined =>
+    dirs.map((d) => expand(f, d)).find((x) => existsSync(x) && statSync(x).isFile() && statSync(x).size <= 1 << 20);
+  const read = new Set<string>();
+  const add = (p: string, label: string): void => {
+    if (read.has(p)) return;
+    read.add(p);
+    const buf = readFileSync(p);
+    if (!buf.includes(0)) texts = texts.concat(fileText(p, label));
+  };
+  // Explicit body files must be readable, or the command is blocked.
+  for (const m of bare.matchAll(files)) {
+    const f = arg(m[1] ?? '');
+    // stdin, options (`grep -F -l`), gh api fields (`-F k=v`), or a file this command writes (its text is in the command)
+    if (f === '-' || f.startsWith('-') || f.startsWith('/dev/') || /^[\w.-]+=/.test(f) || written.has(f)) continue;
+    const p = find(f);
+    if (p) add(p, f);
     else unread++;
+  }
+  // Any other word that names an existing file may feed the text (`$(< f)`, `"$(sed … f)"`, `cat f | gh …`): read it too.
+  for (const t of noHeredocs(cmd).split(/[\s;&|()<>"'`$=]+/)) {
+    const p = t && !t.startsWith('-') ? find(t) : undefined;
+    if (p) add(p, t);
   }
   if (isGit)
     for (const d of new Set(dirs)) {
@@ -176,7 +191,8 @@ function main(argv: string[]): number {
   else ({ texts, unread } = hookTexts(JSON.parse(readFileSync(0, 'utf8') || '{}')));
   // One pass over the whole text per word (fast, and catches a label wrapped over lines); lines only for hits.
   const whole = norm(texts.map((t) => t.body).join('\n'));
-  const found = words.filter((w) => whole.includes(w.word));
+  const joined = norm(texts.map((t) => t.body).join('')); // a Japanese label wrapped with no space at the break
+  const found = words.filter((w) => whole.includes(w.word) || joined.includes(w.word));
   const lines = found.length ? texts.map((t) => norm(t.body)) : [];
   const hidden = (where: string): boolean => words.some((w) => norm(where).includes(w.word));
   let hits = 0;
