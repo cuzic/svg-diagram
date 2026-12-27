@@ -37,3 +37,21 @@ test('check --typecheck is not silently ignored with --format json: a type error
   assert.doesNotThrow(() => JSON.parse(typed.stdout), typed.stdout);
   assert.match(typed.stderr, /TS2353.*bogus/);
 });
+
+test('typecheck with files checks just those files (no TS5042), with the project options', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-files-'));
+  fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}\n');
+  assert.equal(spawnSync(BIN, ['init'], {cwd: dir, encoding: 'utf8'}).status, 0);
+  fs.mkdirSync(path.join(dir, 'diagrams'));
+  fs.writeFileSync(path.join(dir, 'diagrams', 'good.ts'), src(''));
+  fs.writeFileSync(path.join(dir, 'diagrams', 'bad.ts'), src(', {bogus: 1}'));
+  const good = spawnSync(BIN, ['typecheck', 'diagrams/good.ts'], {cwd: dir, encoding: 'utf8'});
+  assert.equal(good.status, 0, good.stdout + good.stderr);
+  assert.doesNotMatch(good.stdout + good.stderr, /TS5042/);
+  const bad = spawnSync(BIN, ['typecheck', 'diagrams/bad.ts'], {cwd: dir, encoding: 'utf8'});
+  assert.equal(bad.status, 1);
+  assert.match(bad.stdout + bad.stderr, /bad\.ts.*TS2353.*bogus/);
+  const none = spawnSync(BIN, ['typecheck', 'diagrams/nope.ts'], {cwd: dir, encoding: 'utf8'});
+  assert.equal(none.status, 2);
+  assert.match(none.stderr, /見つからない: diagrams\/nope\.ts/);
+});
