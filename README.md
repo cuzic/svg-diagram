@@ -320,6 +320,7 @@ Node.js で TeX を描く場合は `svg-diagram/bands/math` の `math()` を使�
 
     svg-diagram init [dir]                               # 案件の初期設定（package.json の type、tsconfig.json）
     svg-diagram typecheck                                # 図のソースの型検査
+    svg-diagram typecheck <ソース.ts>...                  # 渡したファイルだけを型検査（案件の tsconfig の設定で。ファイルが import する先も見る）
     svg-diagram check --typecheck <ソース.ts>...           # check に型検査も足す（build と check は型を読まないので、実行時に無視される誤った引数・キーが素通りする。tsc が約 3 秒/250 本）
     svg-diagram build <source.ts>... [--out file.svg | --out-dir DIR] [--stale] [--no-lint] [--png DIR [--scale N]]   # 既定の出力: ./svg/<name>.svg（.svg-diagram.json の "outDir" で変えられる）。--png: SVG と同時に PNG も DIR に書く（既定の倍率 2）。透明の図（`transparent: true` / `--transparent`）の PNG は背景も透明
     svg-diagram build <source.ts>... [--locations FILE | --locations-dir DIR]  # 部品の四角とソース位置を JSON で書く
@@ -2058,7 +2059,7 @@ diagram({
 })
 ```
 
-`layoutCheck: 'strict'` は文書向けの図（`theme:`）だけで使える。スライド向け（`day:`）の図は `density` 以外の規則を検査しないので、警告にならないまま素通りしないよう throw する。
+`layoutCheck: 'strict'` は文書向けの図（`theme:`）だけで使える。スライド向け（`day:`）の図は一部の規則（`density`・`glyph-missing`・`terminal-` で始まる規則など）しか検査せず `layout-*` も検査しないので、警告にならないまま素通りしないよう throw する。
 
 文書向けの図の SVG には `role="img"`・`<title>`・`<desc>`・生成元（ソースの SHA-256）が入る。`pnpm test` でルールの単体テスト。
 
