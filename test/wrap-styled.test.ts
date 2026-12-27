@@ -31,6 +31,7 @@ test('random text, several widths: no character is lost, kinsoku holds, and a li
       assert.equal(got.join('').replace(/\s/g, ''), text.replace(/\s/g, ''), `no text lost ${at}`);
       got.forEach((l, k) => {
         const chars = [...l];
+        assert.ok(!/^\s/.test(l), `no line starts with white space ${at}`);
         if (k > 0 && chars.length && !new RegExp(`\\n[ \\t]*${inSource(l)}`).test(text)) assert.ok(!CANNOT_START_LINE.has(chars[0]!), `no line starts with a closing mark ${at}`);
         if (k < got.length - 1 && chars.length > 1 && !new RegExp(`${inSource(l)}[ \\t]*\\n`).test(text)) assert.ok(!CANNOT_END_LINE.has(chars.at(-1)!) || chars.every(c => CANNOT_END_LINE.has(c) || /\s/.test(c)), `no line ends with an opening bracket ${at}`);
         // past the width only by opening brackets carried to the line's start with what follows them, or a mark hung on a unit alone
@@ -49,6 +50,7 @@ test('an opening bracket does not end a line when white space stands after it (#
   assert.deepEqual(wrap('a。（ 「 api', 54), ['a。', '（ 「api'], 'brackets with white space between them go to the next line together');
   assert.deepEqual(wrap('}_[（ あ漢', 66), ['}_[（ あ', '漢'], 'the orphan fix does not leave 「（」 at the end of the line above');
   assert.deepEqual(wrap('(}「 **（ }a（', 92), ['(}「 **（ }a', '（']);
+  assert.deepEqual(wrap('あい （ 「 漢', 40), ['あい', '（', '「漢'], 'brackets alone wider than the line: the last goes on with the text');
 });
 
 test('wrapStyledAtoms keeps what an atom carries on its line and drops trailing whitespace atoms', () => {

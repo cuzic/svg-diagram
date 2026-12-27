@@ -214,8 +214,8 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
   /** Opening brackets at the end of the line go to the next line with what follows them. */
   function bracketsOut(): {carry: A[]; at: number[]} {
     while (starts.length > 1 && isWhitespace(must(cur[must(starts.at(-1))]).text)) cur.length = must(starts.pop());
+    if (cur.every(a => CANNOT_END_LINE.has(a.text))) return {carry: [], at: []}; // a line of brackets only: nothing to carry them with
     const bracketOrSpace = (t: string): boolean => CANNOT_END_LINE.has(t) || isWhitespace(t);
-    if (cur.every(a => bracketOrSpace(a.text))) return {carry: [], at: []}; // a line of brackets only: nothing to carry them with
     let b = starts.length;
     while (b > 1 && bracketOrSpace(must(cur[must(starts[b - 1])]).text)) b--; // (over white space between brackets: '（ 「')
     while (b < starts.length && isWhitespace(must(cur[must(starts[b])]).text)) b++; // (the carried line does not start with white space)
