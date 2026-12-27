@@ -1,6 +1,6 @@
 # PR #716 のレビュー(Opus、1 回目)
 
-対象: 1 回目のコミット `6e190ab1`(issue #375、`build --html` のファイルに `<meta charset="utf-8">` を書く)。`test/cli.test.ts` は TEST_RESULT。
+対象: 1 回目のコミット `6e190ab1`(issue #375、`build --html` のファイルに `<meta charset="utf-8">` を書く)。`test/cli.test.ts` の `build --id-prefix: ids and references …` は通る(手元で `--test-name-pattern` で回した。ファイル全体は、ほかのセッションと重なって 300 秒で打ち切られた)。
 
 ## 確かめたこと
 
