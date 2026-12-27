@@ -774,9 +774,10 @@ async function wideSearch<T>(box: {w: number; h: number}, cap: number, from: Dra
  * raises a check the figure as it is does not (a narrower box breaking a word in the middle, text crowding: a larger figure that reads worse
  * is not wanted). The scale is min(box width / figure width, box height / figure height, cap); another width is taken only when it draws
  * the figure at least 1 % larger. `baseline`: the checks a width may raise without being passed over, in place of the figure as it is
- * (ADR 0106 D5: those of the figure drawn at its own width).
+ * (ADR 0106 D5: those of the figure drawn at its own width). In simplified edge layouts (ADR 0094 A3-2),
+ * acceptDefault stops after a successful first drawing, still trying wider widths on failure.
  */
-export async function fillSearch<T>(box: {w: number; h: number}, cap: number, draw: (width: number | null) => Promise<Drawn<T>>, baseline?: readonly string[]): Promise<FillResult<T> | {ok: false; why: string}> {
+export async function fillSearch<T>(box: {w: number; h: number}, cap: number, draw: (width: number | null) => Promise<Drawn<T>>, baseline?: readonly string[], acceptDefault = false): Promise<FillResult<T> | {ok: false; why: string}> {
   const scale = (d: {w: number; h: number}) => Math.min(box.w / d.w, box.h / d.h, cap);
   const heightBound = (d: {w: number; h: number}) => box.h / d.h <= box.w / d.w;
   const first = await draw(null);
@@ -788,7 +789,7 @@ export async function fillSearch<T>(box: {w: number; h: number}, cap: number, dr
     return found ? {ok: true, value: found.d.value, width: found.width, k: found.k, tried, narrower: null} : first;
   }
   let best: FillResult<T> = {ok: true, value: first.value, width: null, k: scale(first), tried: 1, narrower: null};
-  if (best.k >= cap) return best;
+  if (acceptDefault || best.k >= cap) return best;
   if (heightBound(first)) {
     // held back by its height: a wider layout is flatter, and its text (which does not change with the layout width) is drawn larger
     const found = await wideSearch(box, cap, first, draw, count, baseline);
@@ -852,7 +853,7 @@ export interface ChosenColumns<T> {
  * is left out. `draw(j, width)` lays out column j's figure (memoised here: the same width is drawn once).
  */
 export async function chooseColumns<T>(s: DeckTextIn & {columns: readonly {caption?: string; text?: string; list?: readonly ListItem[]; numbered?: boolean}[]}, w: TextWidth, cap: number,
-  draw: (j: number, width: number | null) => Promise<DrawnFigure<T>>): Promise<ChosenColumns<T> | {ok: false; why: string; /** ADR 0127 D5: a list column that fits no shares, and its first item that does not fit at its largest share. */ column?: number; item?: number}> {
+  draw: (j: number, width: number | null) => Promise<DrawnFigure<T>>, acceptDefault?: (j: number) => boolean): Promise<ChosenColumns<T> | {ok: false; why: string; /** ADR 0127 D5: a list column that fits no shares, and its first item that does not fit at its largest share. */ column?: number; item?: number}> {
   const n = s.columns.length, candidates = COLUMN_SHARES[n] ?? [Array.from({length: n}, () => 1)];
   const memo = new Map<string, Promise<DrawnFigure<T>>>();
   const drawn = (j: number, width: number | null) => { const key = `${j}:${width}`; let p = memo.get(key); if (!p) { p = draw(j, width); memo.set(key, p); } return p; };
@@ -883,7 +884,12 @@ export async function chooseColumns<T>(s: DeckTextIn & {columns: readonly {capti
       }
       let pt: number | null | undefined;
       // a column's room is under 940 (at most 858), so no wide layout is tried here: the callers build `{...spec, width}`, which a width past 940 would break
-      const fit = await fillSearch(place.box, cap, async width => { if (width !== null && width > DOC_LAYOUT_WIDTH) return {ok: false as const, why: 'a column is narrower than the document width'}; const d = await drawn(j, width); if (d.ok) pt = d.minPt; return d; });
+      const fit = await fillSearch(place.box, cap, async width => {
+        if (width !== null && width > DOC_LAYOUT_WIDTH) return {ok: false as const, why: 'a column is narrower than the document width'};
+        const d = await drawn(j, width);
+        if (d.ok) pt = d.minPt;
+        return d;
+      }, undefined, acceptDefault?.(j));
       if (!fit.ok) { failed = true; lastWhy = fit.why; break; }
       // the minPt of the width chosen: drawn again from the memo
       const chosen = await drawn(j, fit.width);
