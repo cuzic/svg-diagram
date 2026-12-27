@@ -64,16 +64,21 @@ function pointAt(pts: Pt[], t: number): Pt {
   return must(pts[0]);
 }
 
+/** #670: how far a label may reach past the band above or below: the diagram's margin (padY; absent = 20). */
+const labelRoom = (env: WrapEnv): number => (env.margins?.y ?? 40) / 2;
+
 export function layoutStatesBand(band: StatesBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: WrapEnv, heightBudget?: number): LaidOutStates {
   const seeds = new Map<LaidOutStates, HintSeed>(), note = (out: LaidOutStates, seed: HintSeed): void => { seeds.set(out, seed); };
   const hinted = (out: LaidOutStates, env: WrapEnv): LaidOutStates => withOuterHint(band, out, seeds.get(out), x, y, w, widthOf, roles, env, heightBudget);
   const out = fitOrThrow(layoutStatesBandAt(band, x, y, w, widthOf, roles, env, heightBudget, note));
   if (env.space === undefined || env.space === 1) return hinted(out, env);
   // `density: 'compact'` must not make the check find more wrong in a state diagram (a label on another label or arrow, an arrow through a state): then it is drawn at the normal gaps
-  const bad = statesProblems(out).length;
+  // #670: a label past the band by more than the margin (padY) runs past the picture, so it counts as one too
+  const room = labelRoom(env), picture = (o: LaidOutStates) => ({x: o.x, y: o.y - room, w: o.w, h: o.h + 2 * room});
+  const bad = statesProblems(out, picture(out)).length;
   if (bad === 0) return hinted(out, env);
   const normal = layoutStatesBandAt(band, x, y, w, widthOf, roles, {...env, space: 1}, heightBudget, note);
-  if (isNoFit(normal) || statesProblems(normal).length >= bad) return hinted(out, env);
+  if (isNoFit(normal) || statesProblems(normal, picture(normal)).length >= bad) return hinted(out, env);
   normal.densityRestored = true;
   return hinted(normal, {...env, space: 1});
 }
@@ -265,6 +270,8 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
     }));
     // ADR 0123 D3.7: an outer arrow's label stays inside the band on all four sides (its lane's room is in the band)
     const outside = (b: ReturnType<typeof boxAt>): boolean => !!lane && (b.x < out.x - 0.5 || b.x + b.w > out.x + out.w + 0.5 || b.y < out.y - 0.5 || b.y + b.h > out.y + out.h + 0.5);
+    // #670: a chip reaches past the band above or below at most into the diagram's margin (padY), if any clear spot does: a chip further out ran past the picture
+    const room = labelRoom(env), offBand = (b: ReturnType<typeof boxAt>): boolean => b.y < out.y - room - 0.5 || b.y + b.h > out.y + out.h + room + 0.5;
     const free = (b: ReturnType<typeof boxAt>): boolean => !out.labels.some(o => hit(b, o)) && !out.nodes.some(n => hit(b, n)) && !(tip && hit(b, tip)) && !onOther(b) && !outside(b);
     // first choice: beside the arrow's straight runs, last run first (above a horizontal one, to the right of a vertical one)
     const runs: Pt[] = [];
@@ -303,7 +310,7 @@ function layoutStatesBandAt(band: StatesBand, x: number, y: number, w: number, w
     cands.sort((u, v) => u.cost - v.cost);
     // none is clear (a crowded figure): the least bad one, a chip on another chip counting most, so two labels are never stacked while a spot beside a node or an arrow is left
     const crowd = (k: {p: Pt}): number => { const bx = boxAt(k.p); return out.labels.filter(o => hit(bx, o)).length * 4 + out.nodes.filter(n => hit(bx, n)).length * 2 + (tip && hit(bx, tip) ? 2 : 0) + (onOther(bx) ? 1 : 0) + (bx.x < out.x || bx.x + bx.w > out.x + out.w ? 5 : 0) + (outside(bx) ? 100 : 0); };
-    const c = must(cands.find(k => free(boxAt(k.p))) ?? cands.reduce((a, k) => (crowd(k) < crowd(a) ? k : a), must(cands[0]))).p;
+    const c = must(cands.find(k => free(boxAt(k.p)) && !offBand(boxAt(k.p))) ?? cands.find(k => free(boxAt(k.p))) ?? cands.reduce((a, k) => (crowd(k) < crowd(a) ? k : a), must(cands[0]))).p;
     const b = boxAt(c);
     out.labels.push({text, ...b, tx: c.x, ty: b.y + S + 2, size: S, edge: own, ...(approval ? {approval} : {})});
     out.labelBoxes.push({label: text, ...b});
