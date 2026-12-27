@@ -12,6 +12,7 @@ import type {LaidOutBpmn} from '../lib/types/diagrams.ts';
 import type {LaidOutSwimlane, SwimlaneOpts} from '../lib/types/sequence-table-swimlane.ts';
 import type {SwimlaneStepIn as SwimlaneStep} from '../lib/strict.ts';
 import {unzipEntry} from './helpers/pptx/unzip.ts';
+import {geometryChecks} from '../lib/geometry-checks.ts';
 
 test.after(() => closeMeasurer());
 
@@ -211,6 +212,15 @@ test('D7: spotlight reaches an event / gateway by its id: it is lit, the rest di
   const {laidOut: boxLit} = await checkDiagram(fig(STEPS, {flows: FLOWS}, {theme: 'blue', spotlight: 'chk'}));
   assert.equal(markOf(boxLit, 'g').dim, true, 'a box in focus leaves a mark dimmed');
   await assert.rejects(() => checkDiagram(fig(STEPS, {flows: FLOWS}, {theme: 'blue', spotlight: 'nope'})), /spotlight/);
+});
+
+test('#532: a dimmed frame keeps its lane fills pale, so the lane names and the titles of the dimmed marks on them stay readable', async () => {
+  for (const spotlight of ['g', 'ship']) {
+    const {svg, laidOut} = await renderDiagram(fig(STEPS, {flows: FLOWS}, {theme: 'blue', spotlight}), {name: 's.svg', budget: 'cacheOnly'});
+    assert.equal((laidOut.laidOut.find(b => b.type === 'swimlane') as LaidOutSwimlane).dim, true, 'the frame is outside the spotlight');
+    // the rendered text against what is painted under it, at the repo's contrast threshold
+    assert.deepEqual(geometryChecks(svg)?.contrast, [], spotlight);
+  }
 });
 
 test('D7: focus fills the focused marks (solid) and mutes the others; the flows into them are accent / muted', async () => {
