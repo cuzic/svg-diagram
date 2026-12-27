@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Build the private label dictionary from local (non-public) diagrams and decks.
-// Usage: node scripts/label-guard/build-dict.ts [--out <file>] [--repo <dir>] <path>...
+// Usage: node scripts/label-guard/build-dict.ts [--out <file>] [--repo <dir>] [--public <file>]... <path>...
 // Without <path>, reads ~/.config/svg-diagram/label-sources.txt (one path per line).
 // Prints counts only, never the words themselves.
 import { execFileSync } from 'node:child_process';
@@ -37,7 +37,11 @@ function stringsOfTs(src: string): string[] {
   for (const m of src.matchAll(re)) {
     const s = m[1] ?? m[2] ?? m[3] ?? '';
     if (m[3] !== undefined && s.includes('${')) continue;
-    out.push(s.replace(/\\n/g, '\n').replace(/\\(.)/g, '$1'));
+    out.push(
+      s.replace(/\\u\{([0-9a-fA-F]+)\}|\\u([0-9a-fA-F]{4})|\\(.)/g, (_, cp?: string, u?: string, c?: string) =>
+        cp || u ? String.fromCodePoint(Number.parseInt(cp ?? u ?? '', 16)) : c === 'n' ? '\n' : (c ?? ''),
+      ),
+    );
   }
   return out;
 }
@@ -90,7 +94,7 @@ function repoText(repo: string): string {
 const chunksOf = (w: string): string[] =>
   w.split(/[\p{Script=Hiragana}\p{N}\p{P}\p{S}\s]+/u).filter((c) => [...c].length >= 2);
 
-function buildDict(paths: string[], repo: string) {
+function buildDict(paths: string[], repo: string, extra: string[]) {
   const files: string[] = [];
   for (const p of paths) collect(p, true, files);
   let parseErrors = 0;
@@ -108,26 +112,35 @@ function buildDict(paths: string[], repo: string) {
     } else strings.push(...stringsOfTs(src));
     for (const s of strings) for (const w of wordsOf(s)) candidates.add(w);
   }
-  const pub = repoText(repo);
+  const pub = [repoText(repo), ...extra.map((f) => readFileSync(f, 'utf8').normalize('NFKC'))].join('\n').toLowerCase(); // matching in check.ts is case-insensitive
   const known = new Map<string, boolean>();
   const isPublic = (c: string): boolean => {
     let v = known.get(c);
-    if (v === undefined) known.set(c, (v = pub.includes(c)));
+    if (v === undefined) known.set(c, (v = pub.includes(c.toLowerCase())));
     return v;
   };
   // Keep a word only if it has a run never seen in public text: generic phrases made of public runs are dropped.
-  const words = [...candidates].filter((w) => chunksOf(w).some((c) => !isPublic(c))).sort();
-  return { files: files.length, parseErrors, candidates: candidates.size, words };
+  const words = new Set<string>();
+  for (const w of candidates) {
+    const novel = chunksOf(w).filter((c) => !isPublic(c));
+    if (novel.length === 0) continue;
+    words.add(w);
+    // The private part alone (e.g. a customer name) catches a leak in other wording.
+    for (const c of novel) if (/[^ -~]/.test(c) ? [...c].length >= 4 : c.length >= 6) words.add(c);
+  }
+  return { files: files.length, parseErrors, candidates: candidates.size, words: [...words].sort() };
 }
 
 function main(argv: string[]): number {
   let out = join(CONFIG, 'private-labels.txt');
   let repo = '';
+  const extra: string[] = [];
   const paths: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? '';
     if (a === '--out') out = expandHome(argv[++i] ?? '');
     else if (a === '--repo') repo = argv[++i] ?? '';
+    else if (a === '--public') extra.push(expandHome(argv[++i] ?? ''));
     else paths.push(expandHome(a));
   }
   if (paths.length === 0) {
@@ -140,17 +153,19 @@ function main(argv: string[]): number {
   }
   if (paths.length === 0) {
     console.error(
-      '使い方: node scripts/label-guard/build-dict.ts [--out <file>] [--repo <dir>] <path>...(または ~/.config/svg-diagram/label-sources.txt に 1 行 1 パスで書く)',
+      '使い方: node scripts/label-guard/build-dict.ts [--out <file>] [--repo <dir>] [--public <file>]... <path>...(または ~/.config/svg-diagram/label-sources.txt に 1 行 1 パスで書く)',
     );
     return 1;
   }
+  const bodies = join(CONFIG, 'public-bodies.txt');
+  if (extra.length === 0 && existsSync(bodies)) extra.push(bodies);
   if (!repo) repo = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
-  const r = buildDict(paths, repo);
+  const r = buildDict(paths, repo, extra);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, r.words.length ? `${r.words.join('\n')}\n` : '', { mode: 0o600 });
   chmodSync(out, 0o600);
   console.log(
-    `files=${r.files} parse_errors=${r.parseErrors} candidates=${r.candidates} excluded=${r.candidates - r.words.length} words=${r.words.length}`,
+    `files=${r.files} parse_errors=${r.parseErrors} candidates=${r.candidates} words=${r.words.length}`,
   );
   return 0;
 }

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Fail when a word of the private label dictionary appears in a commit, a staged diff or a PR / issue body.
+// Fail when a word of the private label dictionary appears in a commit, a staged diff or a gh body.
 // Usage: node scripts/label-guard/check.ts --staged | --file <path> | --hook (Claude Code PreToolUse JSON on stdin)
 // Reports only the word's id (sha256 prefix) and position, never the word itself.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -12,9 +12,12 @@ const CONFIG = join(homedir(), '.config', 'svg-diagram');
 const DICT = process.env.LABEL_GUARD_DICT || join(CONFIG, 'private-labels.txt');
 const ALLOW = process.env.LABEL_GUARD_ALLOW || join(CONFIG, 'private-labels-allow.txt');
 
-type Text = { where: string; body: string; lines?: number[] };
+type Text = { where: string; body: string };
+type Word = { id: string; word: string };
 
 const idOf = (w: string): string => createHash('sha256').update(w.normalize('NFKC')).digest('hex').slice(0, 10);
+// Case- and spacing-insensitive, so ASCII labels match however they are typed.
+const norm = (s: string): string => s.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ');
 
 const readLines = (p: string): string[] =>
   existsSync(p)
@@ -24,17 +27,24 @@ const readLines = (p: string): string[] =>
         .filter(Boolean)
     : [];
 
-function loadWords(): { id: string; word: string }[] {
+function loadWords(): Word[] {
   const allow = new Set(readLines(ALLOW));
   return existsSync(DICT)
     ? readFileSync(DICT, 'utf8')
         .split('\n')
-        .map((l) => l.trim().normalize('NFKC'))
+        .map((l) => l.trim())
         .filter(Boolean)
-        .map((word) => ({ id: idOf(word), word }))
+        .map((w) => ({ id: idOf(w), word: norm(w) }))
         .filter((w) => !allow.has(w.id))
     : [];
 }
+
+const git = (cwd: string, args: string[]): string =>
+  execFileSync('git', ['-C', cwd, '-c', 'core.quotePath=false', ...args], {
+    encoding: 'utf8',
+    maxBuffer: 1 << 28,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
 
 // Added lines of a unified diff, with "<file>:<new line>" positions.
 function addedLines(diff: string): Text[] {
@@ -42,7 +52,7 @@ function addedLines(diff: string): Text[] {
   let file = '';
   let line = 0;
   for (const l of diff.split('\n')) {
-    if (l.startsWith('+++ ')) file = l.slice(4).replace(/^b\//, '');
+    if (l.startsWith('+++ ')) file = l.slice(4).replace(/^b\//, '').replace(/\t$/, '');
     else if (l.startsWith('@@')) line = Number(/\+(\d+)/.exec(l)?.[1] ?? 0);
     else if (l.startsWith('+')) out.push({ where: `${file}:${line++}`, body: l.slice(1) });
     else if (l.startsWith(' ')) line++;
@@ -50,37 +60,87 @@ function addedLines(diff: string): Text[] {
   return out;
 }
 
-const gitDiff = (cwd: string, args: string[]): Text[] =>
-  addedLines(execFileSync('git', ['-C', cwd, 'diff', '-U0', ...args], { encoding: 'utf8', maxBuffer: 1 << 28 }));
+const names = (list: string): Text[] =>
+  list
+    .split('\0')
+    .filter(Boolean)
+    .map((body) => ({ where: 'ファイル名', body }));
 
 const fileText = (p: string, label = p): Text[] =>
   readFileSync(p, 'utf8')
     .split('\n')
     .map((body, i) => ({ where: `${label}:${i + 1}`, body }));
 
-function hookTexts(input: { tool_input?: { command?: unknown }; cwd?: unknown }): Text[] {
-  const cmd = typeof input.tool_input?.command === 'string' ? input.tool_input.command : '';
-  const cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd();
-  const gitCommit = /\bgit\b((?:\s+-[Cc]\s+\S+)*)\s+commit\b/.exec(cmd);
-  const gh = /\bgh\s+(pr|issue)\s+(create|edit|comment)\b/.test(cmd);
-  if (!gitCommit && !gh) return [];
-  const texts: Text[] = cmd.split('\n').map((body, i) => ({ where: `command:${i + 1}`, body }));
-  for (const m of cmd.matchAll(/(?:--body-file|--file|-F)(?:=|\s+)("[^"]*"|'[^']*'|[^\s;&|)]+)/g)) {
-    const f = (m[1] ?? '').replace(/^["']|["']$/g, '');
-    if (f === '-') continue;
-    try {
-      texts.push(...fileText(resolve(cwd, f), f));
-    } catch {}
+const stagedTexts = (cwd: string): Text[] => [
+  ...names(git(cwd, ['diff', '--cached', '--name-only', '-z'])),
+  ...addedLines(git(cwd, ['diff', '--cached', '-U0'])),
+];
+
+// Everything a commit made by this command could contain: the hook runs before `git add … && git commit`,
+// so staged, unstaged and untracked (non-ignored) changes are all checked.
+function worktreeTexts(dir: string): Text[] {
+  let base = 'HEAD';
+  try {
+    git(dir, ['rev-parse', '--verify', 'HEAD']);
+  } catch {
+    base = git(dir, ['hash-object', '-t', 'tree', '/dev/null']).trim(); // no commits yet
   }
-  if (gitCommit) {
-    const dir = /-C\s+("[^"]*"|'[^']*'|\S+)/.exec(gitCommit[1] ?? '')?.[1]?.replace(/^["']|["']$/g, '');
-    const repo = dir ? resolve(cwd, dir) : cwd;
+  const texts = [...names(git(dir, ['diff', base, '--name-only', '-z'])), ...addedLines(git(dir, ['diff', base, '-U0']))];
+  const untracked = git(dir, ['ls-files', '-o', '--exclude-standard', '-z']);
+  texts.push(...names(untracked));
+  for (const f of untracked.split('\0').filter(Boolean)) {
+    const p = join(dir, f);
     try {
-      texts.push(...gitDiff(repo, ['--cached']));
-      if (/\s(-a|--all|-[a-zA-Z]*a[a-zA-Z]*)\b/.test(cmd.slice(gitCommit.index))) texts.push(...gitDiff(repo, []));
+      if (statSync(p).size > 1 << 20) continue;
+      const buf = readFileSync(p);
+      if (!buf.includes(0)) texts.push(...fileText(p, f));
     } catch {}
   }
   return texts;
+}
+
+const unquote = (s: string): string => s.replace(/^(["'])(.*)\1$/, '$2');
+const expand = (s: string, cwd: string): string =>
+  resolve(
+    cwd,
+    unquote(s)
+      .replace(/^~(?=\/|$)/, homedir())
+      .replace(/\$\{?(\w+)\}?/g, (_, v: string) => process.env[v] ?? ''),
+  );
+const TOKEN = String.raw`("[^"]*"|'[^']*'|[^\s;&|)<>]+)`;
+
+function hookTexts(input: { tool_input?: { command?: unknown }; cwd?: unknown }): { texts: Text[]; unread: number } {
+  const cmd = typeof input.tool_input?.command === 'string' ? input.tool_input.command : '';
+  const cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd();
+  const isGit = /\bgit\b/.test(cmd) && /\b(commit|merge|tag|revert|cherry-pick)\b/.test(cmd);
+  // Any gh call can publish text (pr/issue/release bodies, review comments); the whole command is checked.
+  const isGh = /\bgh\b/.test(cmd);
+  const texts: Text[] = [];
+  let unread = 0;
+  if (!isGit && !isGh) return { texts, unread };
+  texts.push(...cmd.split('\n').map((body, i) => ({ where: `command:${i + 1}`, body })));
+  // shortcut: `cd` / `-C` targets are tried in order as possible working directories, not tracked per sub-command.
+  const dirs = [cwd];
+  for (const m of cmd.matchAll(new RegExp(String.raw`(?:\bcd|\s-C)\s+${TOKEN}`, 'g'))) dirs.push(expand(m[1] ?? '', cwd));
+  const written = new Set<string>();
+  for (const m of cmd.matchAll(new RegExp(String.raw`>>?\s*${TOKEN}`, 'g'))) written.add(unquote(m[1] ?? ''));
+  const files = new RegExp(
+    String.raw`(?:--(?:body-file|notes-file|file|template)(?:=|\s+)|\s-F\s*|\$\(\s*cat\s+|(?<!<)<(?![<(])\s*)${TOKEN}`,
+    'g',
+  );
+  for (const m of cmd.matchAll(files)) {
+    const f = m[1] ?? '';
+    if (f === '-' || written.has(unquote(f))) continue; // stdin, or written by this command (its text is in the command)
+    const p = dirs.map((d) => expand(f, d)).find((x) => existsSync(x) && statSync(x).isFile());
+    if (p) texts.push(...fileText(p, unquote(f)));
+    else unread++;
+  }
+  if (isGit)
+    for (const d of new Set(dirs))
+      try {
+        texts.push(...worktreeTexts(d));
+      } catch {} // not a git work tree
+  return { texts, unread };
 }
 
 function main(argv: string[]): number {
@@ -91,26 +151,37 @@ function main(argv: string[]): number {
   }
   const words = loadWords();
   if (words.length === 0) return 0;
-  const texts =
-    mode === '--staged'
-      ? gitDiff(process.cwd(), ['--cached'])
-      : mode === '--file'
-        ? fileText(argv[1] ?? '')
-        : hookTexts(JSON.parse(readFileSync(0, 'utf8') || '{}'));
+  let texts: Text[];
+  let unread = 0;
+  if (mode === '--staged') texts = stagedTexts(process.cwd());
+  else if (mode === '--file') texts = fileText(argv[1] ?? '');
+  else ({ texts, unread } = hookTexts(JSON.parse(readFileSync(0, 'utf8') || '{}')));
+  const hitIn = (s: string): Word[] => {
+    const n = norm(s);
+    return words.filter((w) => n.includes(w.word));
+  };
   let hits = 0;
-  for (const t of texts) {
-    const body = t.body.normalize('NFKC');
-    for (const w of words)
-      if (body.includes(w.word)) {
-        console.error(`label-guard: 非公開ラベル id=${w.id} が ${t.where} にあります`);
-        hits++;
-      }
-  }
-  if (hits === 0) return 0;
-  console.error(
-    'label-guard: 文言を伏せるか一般的な言い方に変えてください。誤検知なら id を ~/.config/svg-diagram/private-labels-allow.txt に足してください',
-  );
+  for (const t of texts)
+    for (const w of hitIn(t.body)) {
+      // A path can itself hold a word: then only its line number is shown.
+      const where = hitIn(t.where).length ? `(伏せた名前):${t.where.split(':').pop()}` : t.where;
+      console.error(`label-guard: 非公開ラベル id=${w.id} が ${where} にあります`);
+      hits++;
+    }
+  if (unread)
+    console.error(`label-guard: 本文のファイルを ${unread} 件読めませんでした。中身を検査できないので止めます。ファイルを作ってから実行してください`);
+  if (hits === 0 && unread === 0) return 0;
+  if (hits)
+    console.error(
+      'label-guard: 文言を伏せるか一般的な言い方に変えてください。誤検知なら id を ~/.config/svg-diagram/private-labels-allow.txt に足してください',
+    );
   return mode === '--hook' ? 2 : 1;
 }
 
-process.exit(main(process.argv.slice(2)));
+try {
+  process.exit(main(process.argv.slice(2)));
+} catch {
+  // Never print the error: its message can quote the input (and so a word).
+  console.error('label-guard: 検査できませんでした(入力が読めないか git が失敗しました)。止めます');
+  process.exit(process.argv[2] === '--hook' ? 2 : 1);
+}
