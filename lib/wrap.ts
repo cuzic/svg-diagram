@@ -296,8 +296,9 @@ function breakOverlongUnits<A extends {text: string; glue?: boolean}>(atoms: A[]
     while (j < atoms.length && must(atoms[j]).glue) j++;
     const unit = atoms.slice(i, j);
     i = j;
+    if (unit.reduce((s, a) => s + atomWidth(a), 0) <= maxWidth) { out.push(...unit); continue; }
     const chars = unit.flatMap((a, k) => isWhitespace(a.text) || a.text === '\n' ? [] : graphemes(a.text).map(g => ({g, k})));
-    if (chars.length < 2 || chars.length !== unit.reduce((n, a) => n + graphemes(a.text).length, 0) || unit.reduce((s, a) => s + atomWidth(a), 0) <= maxWidth) { out.push(...unit); continue; }
+    if (chars.length < 2 || chars.length !== unit.reduce((n, a) => n + graphemes(a.text).length, 0)) { out.push(...unit); continue; }
     // the atoms of chars[from, to), one per source atom
     const piece = (from: number, to: number): A[] => {
       const res: A[] = [];
