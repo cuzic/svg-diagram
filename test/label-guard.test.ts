@@ -153,6 +153,24 @@ test('check --hook: blocks gh bodies, body files and other gh text with exit 2, 
   }
   const dictNamed = hook(env, dir, `gh pr comment 1 --body "see ${env.LABEL_GUARD_DICT}"`);
   assert.equal(dictNamed.status, 0, 'the dictionary itself is never scanned');
+  for (const c of [
+    `gh pr comment 1 --body-file ${env.LABEL_GUARD_DICT}`,
+    `cat ${env.LABEL_GUARD_DICT} | gh gist create -`,
+    `gh pr comment 1 --body "$(cat ${env.LABEL_GUARD_DICT})"`,
+  ]) {
+    const d = hook(env, dir, c);
+    assert.equal(d.status, 2, c);
+    assert.match(d.stderr, /辞書か許可リスト/);
+    noWord(d);
+  }
+  assert.equal(hook(env, '/', `sh -c 'cd ${dir} && gh pr create --body-file body.md'`).status, 2, 'body file in a quoted script');
+  for (const c of [
+    'gh run view 1 --log | grep -F "Error:"',
+    "gh pr list | awk -F'\\t' '{print $1}'",
+    'git diff --cached | grep -F TODO; git commit -m ok',
+    'gh pr create --template bug.md --title t --body x',
+  ])
+    assert.equal(hook(env, dir, c).status, 0, c);
   for (const c of [`bash -c "gh pr comment 1 --body '${WORD}'"`, `bash <<'EOF'\ngh pr comment 1 --body '${WORD}'\nEOF`])
     assert.equal(hook(env, dir, c).status, 2, c);
   assert.equal(hook(env, dir, "gh pr create --body-file /dev/stdin <<'EOF'\nok\nEOF").status, 0);
@@ -244,6 +262,7 @@ test('check --hook: only git subcommands that make commits trigger the work-tree
   const spaced = join(dir, 'a dir');
   mkdirSync(spaced);
   assert.equal(hook(env, dir, `git -C "${spaced}" commit -m '${WORD}'`).status, 2);
+  assert.equal(hook(env, dir, `git -c user.name="A B" commit -m '${WORD}'`).status, 2);
 });
 
 test('check --hook: a large change set is still checked (no stack overflow passing silently)', () => {
