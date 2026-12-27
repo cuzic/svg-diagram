@@ -15,7 +15,7 @@ test.after(() => closeMeasurer());
 
 const pair = async (opts: Opts = {}) => {
   const d = diagram({theme: 'blue', ...opts});
-  d.add(box({id: 'a', title: 'a'}), box({id: 'b', title: 'b', tone: 'accent'}));
+  d.add(box({id: 'a', title: 'a', tone: 'changed'}), box({id: 'b', title: 'b', tone: 'accent'}));
   return d;
 };
 const svgOf = async (opts?: Opts) => (await renderDiagram(await pair(opts), {name: 'd.svg', budget: 'cacheOnly'})).svg;

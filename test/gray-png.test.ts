@@ -6,7 +6,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {box, checkDiagram, closeMeasurer, diagram} from '../lib/dsl.ts';
+import {box, checkDiagram, closeMeasurer, diagram, emblem, node, table} from '../lib/dsl.ts';
+import {THEMES} from '../lib/tokens.ts';
+import type {BandInput, DiagramOpts} from '../lib/types/index.ts';
 import {grayscaleSvg, rasterize} from '../lib/raster.ts';
 
 test.after(() => closeMeasurer());
@@ -17,11 +19,11 @@ const gray = async (...tones: (string | undefined)[]) => {
   return (await checkDiagram(d)).verdict.findings.filter(f => f.rule === 'gray-tone-collision');
 };
 
-test('gray-tone-collision: plain next to accent (soft fill) warns; solid next to plain does not', async () => {
-  const hit = await gray(undefined, 'accent');
+test('gray-tone-collision: changed next to accent (white and soft fills, one outline colour) warns; solid next to plain does not', async () => {
+  const hit = await gray('changed', 'accent');
   assert.equal(hit.length, 1);
   assert.equal(hit[0]!.severity, 'warn');
-  assert.match(hit[0]!.message, /plain・accent/);
+  assert.match(hit[0]!.message, /changed・accent/);
   assert.deepEqual(await gray(undefined, 'solid'), []);
 });
 
@@ -32,9 +34,33 @@ test('gray-tone-collision: one tone, same-fill tones (new / accent) and dashed-v
   assert.deepEqual(await gray(undefined, 'danger'), []); // white fill, but a dashed outline
 });
 
+// ---- ADR 0141: an outline of a different lightness tells plain from accent ----
+const grayOf = async (opts: Omit<DiagramOpts, 'fill'>, ...parts: BandInput[]) =>
+  (await checkDiagram(diagram({title: 't', legend: false, ...opts}).add(...parts as never[]))).verdict.findings.filter(f => f.rule === 'gray-tone-collision');
+const plainAccent = () => [box({id: 'a', title: 'a'}), box({id: 'b', title: 'b', tone: 'accent'})];
+
+test('gray-tone-collision (ADR 0141): plain next to accent / new does not fire on any light theme: the outlines differ', async () => {
+  assert.equal(THEMES.length, 5);
+  for (const theme of THEMES) {
+    assert.deepEqual(await grayOf({theme: theme as 'blue'}, ...plainAccent()), [], theme);
+    assert.deepEqual(await grayOf({theme: theme as 'blue'}, box({id: 'a', title: 'a'}), box({id: 'b', title: 'b', tone: 'new'})), [], `${theme} new`);
+  }
+  assert.deepEqual(await grayOf({theme: 'blue'}, emblem([{id: 'a', label: 'a'}]), box({id: 'b', title: 'b', tone: 'accent'})), [], 'an emblem draws its outline too');
+  assert.deepEqual(await grayOf({theme: 'blue'}, node({id: 'n', icon: 'vm', label: 'n'}), ...plainAccent()), [], 'a frameless node draws no fill: it is not a plain sample');
+});
+
+test('gray-tone-collision (ADR 0141): the outline cue needs both thresholds, and every part of both tones to draw the outline (controls)', async () => {
+  assert.equal((await grayOf({theme: 'blue', tones: {accent: {fill: '#f8f8f8'}}}, ...plainAccent())).length, 1, 'fills under L* 5 apart');
+  assert.equal((await grayOf({theme: 'blue', tones: {accent: {stroke: '#3a3833'}}}, ...plainAccent())).length, 1, 'outlines under L* 20 apart');
+  const rows = table([{label: '項目'}, {label: '値'}], [{cells: ['a', 'b'], tone: 'accent'}]);
+  assert.equal((await grayOf({theme: 'blue'}, rows, box({id: 'a', title: 'a'}))).length, 1, 'a table row draws no outline');
+  // teal's solid draws its outline in its fill colour: no visible outline, though the lightness gaps would pass
+  assert.equal((await grayOf({theme: 'teal'}, emblem([{id: 'a', label: 'a', tone: 'solid'}]), box({id: 'b', title: 'b', tone: 'c6'}))).length, 1, 'teal solid vs c6');
+});
+
 test('gray-tone-collision: accept turns it into info', async () => {
   const d = diagram({theme: 'blue', accept: {'gray-tone-collision': 'colour print only'}});
-  d.add(box({id: 'a', title: 'a'}), box({id: 'b', title: 'b', tone: 'accent'}));
+  d.add(box({id: 'a', title: 'a', tone: 'changed'}), box({id: 'b', title: 'b', tone: 'accent'}));
   const f = (await checkDiagram(d)).verdict.findings.find(x => x.rule === 'gray-tone-collision');
   assert.equal(f?.severity, 'info');
 });

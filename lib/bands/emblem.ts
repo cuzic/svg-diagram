@@ -20,7 +20,7 @@ const definition = {
   layout: (data, env) => placeFlow(data, env, layoutEmblem),
   emit: emitFlow,
   nameNodes: nameFlowShapeNodes,
-  verify: {...verifyFlow, rects: emblemRects, tones: data => data.items.map(item => item.tone ?? 'plain')},
+  verify: {...verifyFlow, rects: emblemRects, tones: data => data.items.map(item => item.tone ?? 'plain'), toneMarks: () => ({outlined: true})},
 } satisfies BandDef<EmblemBand, LaidOutFlowShape>;
 
 export function emblem(items: string | readonly EmblemItem[], opts?: (Omit<EmblemItem, 'label'> & EmblemOpts)): WithBandDef<EmblemBand, LaidOutFlowShape> {

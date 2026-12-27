@@ -113,7 +113,7 @@ test('the core appends automatic items to an existing legend', async () => {
 
 test('the core keeps the grayscale, missing legend and tall document findings', async () => {
   const d = diagram({theme: 'blue', width: 320, gap: 480}).add(
-    box({title: '通常'}), box({title: '強調', tone: 'accent'}),
+    box({title: '通常', tone: 'changed'}), box({title: '強調', tone: 'accent'}),
   );
   const legacy = await renderInBrowser(d, {measure});
   const core = await renderLegacyDiagramWithCore(d, {measure});

@@ -51,8 +51,9 @@ export const boxDefinition: BandDef<BoxBand, LaidOutBox> = {
     return renderBox(laid, theme, tones, roles);
   },
   verify: {
-    tones: data => [data.tone ?? 'plain'],
-    toneMarks: data => ({dashed: data.dashed}),
+    // a frameless box (node()'s default) draws neither fill nor outline: no grey to compare
+    tones: data => data.frame === false ? [] : [data.tone ?? 'plain'],
+    toneMarks: data => ({dashed: data.dashed, outlined: data.frame !== false}),
     legendNotation: data => data,
     diagramFindings: boxDiagramFindings,
     rects: ownRect,
