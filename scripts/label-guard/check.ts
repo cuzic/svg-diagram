@@ -6,13 +6,14 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 
 const CONFIG = join(homedir(), '.config', 'svg-diagram');
 const DICT = process.env.LABEL_GUARD_DICT || join(CONFIG, 'private-labels.txt');
 const ALLOW = process.env.LABEL_GUARD_ALLOW || join(CONFIG, 'private-labels-allow.txt');
 
-type Text = { where: string; body: string };
+// wrap: a label may be wrapped over lines here (command text, body files, messages), not in diffs or other files.
+type Text = { where: string; body: string; wrap?: boolean };
 type Word = { id: string; word: string };
 
 const idOf = (w: string): string => createHash('sha256').update(w.normalize('NFKC')).digest('hex').slice(0, 10);
@@ -66,10 +67,10 @@ const names = (list: string): Text[] =>
     .filter(Boolean)
     .map((body) => ({ where: 'ファイル名', body }));
 
-const fileText = (p: string, label = p): Text[] =>
+const fileText = (p: string, label = p, wrap = false): Text[] =>
   readFileSync(p, 'utf8')
     .split('\n')
-    .map((body, i) => ({ where: `${label}:${i + 1}`, body }));
+    .map((body, i) => ({ where: `${label}:${i + 1}`, body, wrap }));
 
 // concat, not push(...): a spread of a huge diff overflows the stack.
 const stagedTexts = (cwd: string): Text[] =>
@@ -104,10 +105,14 @@ const unquote = (s: string): string => s.replace(/^(["'])(.*)\1$/, '$2');
 // or `cd` inside them must not be taken for a file or directory. Quoted strings become \0n\0 placeholders.
 const noHeredocs = (cmd: string): string =>
   cmd.replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\n|$)/g, (m) => m.slice(0, m.indexOf('\n')));
-function shellArgs(cmd: string): { bare: string; quoted: string[]; arg: (token: string) => string } {
+function shellArgs(cmd: string): { bare: string; quoted: string[]; double: string[]; arg: (token: string) => string } {
   const quoted: string[] = [];
-  const bare = noHeredocs(cmd).replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, (q) => `\0${quoted.push(q.slice(1, -1)) - 1}\0`);
-  return { bare, quoted, arg: (t) => t.replace(/\0(\d+)\0/g, (_, i: string) => quoted[Number(i)] ?? '') };
+  const double: string[] = []; // the shell expands $(…) and `…` only here and outside quotes
+  const bare = noHeredocs(cmd).replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, (q) => {
+    if (q[0] === '"') double.push(q.slice(1, -1));
+    return `\0${quoted.push(q.slice(1, -1)) - 1}\0`;
+  });
+  return { bare, quoted, double, arg: (t) => t.replace(/\0(\d+)\0/g, (_, i: string) => quoted[Number(i)] ?? '') };
 }
 const expand = (s: string, cwd: string): string =>
   resolve(
@@ -121,7 +126,7 @@ const TOKEN = String.raw`("[^"]*"|'[^']*'|[^\s;&|)<>]+)`;
 function hookTexts(input: { tool_input?: { command?: unknown }; cwd?: unknown }): { texts: Text[]; unread: number; dict: number } {
   const cmd = typeof input.tool_input?.command === 'string' ? input.tool_input.command : '';
   const cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd();
-  const { bare, quoted, arg } = shellArgs(cmd);
+  const { bare, quoted, double, arg } = shellArgs(cmd);
   // Decided on the raw command, so `bash -c "gh …"` and heredoc scripts count too.
   // `git [global options] <commit|merge|…>`; `git diff -- merge.ts` is not a commit.
   const isGit = /\bgit(?:\s+(?:-[Cc]\s+(?:[^\s"']|"[^"]*"|'[^']*')+|--(?:git-dir|work-tree|namespace)\s+\S+|-\S+))*\s+(?:commit|merge|tag|revert|cherry-pick)\b/.test(
@@ -132,7 +137,7 @@ function hookTexts(input: { tool_input?: { command?: unknown }; cwd?: unknown })
   let unread = 0;
   let dict = 0;
   if (!isGit && !isGh) return { texts: [], unread, dict };
-  let texts = cmd.split('\n').map((body, i) => ({ where: `command:${i + 1}`, body }));
+  let texts: Text[] = cmd.split('\n').map((body, i) => ({ where: `command:${i + 1}`, body, wrap: true }));
   // shortcut: `cd` / `-C` targets are tried in order as possible working directories, not tracked per sub-command.
   const dirs = [cwd];
   for (const m of bare.matchAll(new RegExp(String.raw`(?:\bcd|\s-C)\s+${TOKEN}`, 'g'))) dirs.push(expand(arg(m[1] ?? ''), cwd));
@@ -141,18 +146,22 @@ function hookTexts(input: { tool_input?: { command?: unknown }; cwd?: unknown })
   const files = new RegExp(String.raw`(?:--(?:body-file|notes-file|file)(?:=|\s+)|\s-F\s*|(?<!<)<(?![<(])\s*)${TOKEN}`, 'g');
   const find = (f: string): string | undefined =>
     dirs.map((d) => expand(f, d)).find((x) => existsSync(x) && statSync(x).isFile() && statSync(x).size <= 1 << 20);
-  const secret = new Set([resolve(DICT), resolve(ALLOW)]); // used as a body: block without scanning (no id flood)
+  // The dictionary, the allowlist and the rest of ~/.config/svg-diagram (sources list, public bodies) are never
+  // scanned (ids would flood the output); used as an argument they block instead.
+  const secretSet = new Set([resolve(DICT), resolve(ALLOW)]);
+  const secret = { has: (p: string): boolean => secretSet.has(p) || p.startsWith(CONFIG + sep) };
   const read = new Set<string>();
-  const add = (p: string, label: string): void => {
-    if (secret.has(p)) dict++;
+  const add = (p: string, label: string, wrap = false): void => {
     if (read.has(p) || secret.has(p)) return;
     read.add(p);
     const buf = readFileSync(p);
-    if (!buf.includes(0)) texts = texts.concat(fileText(p, label));
+    if (!buf.includes(0)) texts = texts.concat(fileText(p, label, wrap));
   };
-  // Explicit body files must be readable, or the command is blocked. Only in a `gh …` / `git …` segment, so
-  // `| grep -F x` or `awk -F,` elsewhere is not a body file; quoted strings count too (`sh -c 'gh … -F f'`).
-  for (const text of [bare, ...quoted])
+  // Explicit body files must be readable, or the command is blocked. Looked for outside quotes and in `sh -c '…'`
+  // scripts, and only in a `gh …` / `git …` segment (`| grep -F x` or `awk -F,` elsewhere is not a body file;
+  // a quoted message that shows such a command is text, not a command).
+  const scripts = [...bare.matchAll(/\b(?:ba|z)?sh\s+-c\s+\0(\d+)\0/g)].map((m) => quoted[Number(m[1])] ?? '');
+  for (const text of [bare, ...scripts])
     for (const seg of text.split(/[;&|\n]+/)) {
       if (!/^\s*(?:\w+=\S*\s+)*(?:gh|git)\b/.test(seg)) continue;
       for (const m of seg.matchAll(files)) {
@@ -160,21 +169,30 @@ function hookTexts(input: { tool_input?: { command?: unknown }; cwd?: unknown })
         // stdin, options (`grep -F -l`), gh api fields (`-F k=v`), or a file this command writes (its text is in the command)
         if (f === '-' || f.startsWith('-') || f.startsWith('/dev/') || /^[\w.-]+=/.test(f) || written.has(f)) continue;
         const p = find(f);
-        if (p) add(p, f);
+        if (p && secret.has(p)) dict++;
+        else if (p) add(p, f, true);
         else unread++;
       }
     }
-  // Other words that name an existing file may feed the text (`$(< f)`, `"$(sed … f)"`, `cat f | gh …`): read them too.
-  // Only outside quotes and inside $(…) / `…` (plain quoted text that mentions a path is not an argument).
-  // $VAR is expanded first (`"$(cat $HOME/b.md)"`); `=@` splits `gh api -F body=@b.md`.
-  const subs = [...noHeredocs(cmd).matchAll(/\$\(([^()]*)\)|`([^`]*)`/g)].map((m) => m[1] ?? m[2] ?? '');
-  for (const text of [bare, ...subs]) {
-    const vars = text.replace(/\0\d+\0/g, ' ').replace(/\$\{?(\w+)\}?/g, (_, v: string) => process.env[v] ?? '');
-    for (const t of vars.split(/[\s;&|()<>"'`$=@]+/)) {
-      const p = t && !t.startsWith('-') ? find(t) : undefined;
-      if (p) add(p, t);
-    }
+  const words = (text: string): string[] =>
+    text
+      .replace(/\0\d+\0/g, ' ')
+      .replace(/\$\{?(\w+)\}?/g, (_, v: string) => process.env[v] ?? '')
+      .split(/[\s;&|()<>"'`$=@]+/)
+      .filter((t) => t && !t.startsWith('-'));
+  // Any word anywhere (quotes included) that names an existing file may feed the text (`cat "b.md" | gh …`,
+  // `"$(< b.md)"`, `gh api -F 'body=@b.md'`): read it. Reading a file that is only mentioned costs time, not a false block.
+  for (const t of words(noHeredocs(cmd))) {
+    const p = find(t);
+    if (p) add(p, t);
   }
+  // Arguments: words outside quotes, inside $(…) / `…`, a quoted string with no space, or a quoted word after
+  // cat / < / --body-file / -F / @. A quoted sentence that only mentions its path does not count.
+  const subs = [bare, ...double].flatMap((t) => [...t.matchAll(/\$\(([^()]*)\)|`([^`]*)`/g)].map((m) => m[1] ?? m[2] ?? ''));
+  const argWords = [bare, ...subs, ...quoted.filter((q) => !/\s/.test(q))].flatMap(words);
+  for (const q of quoted)
+    for (const m of q.matchAll(/(?:\bcat\s+(?:--\s+)?|<\s*|--body-file[=\s]+|-F\s*|@)(\S+)/g)) argWords.push(...words(m[1] ?? ''));
+  if (argWords.some((t) => secret.has(find(t) ?? ''))) dict++;
   if (isGit)
     for (const d of new Set(dirs)) {
       try {
@@ -199,12 +217,16 @@ function main(argv: string[]): number {
   let unread = 0;
   let dict = 0;
   if (mode === '--staged') texts = stagedTexts(process.cwd());
-  else if (mode === '--file') texts = fileText(argv[1] ?? '');
+  else if (mode === '--file') texts = fileText(argv[1] ?? '', argv[1], true);
   else ({ texts, unread, dict } = hookTexts(JSON.parse(readFileSync(0, 'utf8') || '{}')));
   // One pass over the whole text per word (fast, and catches a label wrapped over lines); lines only for hits.
-  const whole = norm(texts.map((t) => t.body).join('\n'));
-  const joined = norm(texts.map((t) => t.body).join('')); // a Japanese label wrapped with no space at the break
-  const found = words.filter((w) => whole.includes(w.word) || joined.includes(w.word));
+  // \u0001 keeps lines apart (norm does not fold it); wrapped text is also joined with a space and with nothing
+  // (a Japanese label wrapped with no space at the break).
+  const perLine = texts.map((t) => norm(t.body)).join('\u0001');
+  const wrapped = texts.filter((t) => t.wrap).map((t) => t.body);
+  const whole = norm(wrapped.join('\n'));
+  const joined = norm(wrapped.join(''));
+  const found = words.filter((w) => perLine.includes(w.word) || whole.includes(w.word) || joined.includes(w.word));
   const lines = found.length ? texts.map((t) => norm(t.body)) : [];
   const hidden = (where: string): boolean => words.some((w) => norm(where).includes(w.word));
   let hits = 0;
@@ -222,7 +244,7 @@ function main(argv: string[]): number {
   }
   if (unread)
     console.error(`label-guard: 本文のファイルを ${unread} 件読めませんでした。中身を検査できないので止めます。ファイルを作ってから実行してください`);
-  if (dict) console.error('label-guard: 辞書か許可リストのファイルを本文に使おうとしています。止めます');
+  if (dict) console.error('label-guard: 辞書・許可リスト・~/.config/svg-diagram のファイルを本文に使おうとしています。止めます');
   if (hits === 0 && unread === 0 && dict === 0) return 0;
   if (hits)
     console.error(

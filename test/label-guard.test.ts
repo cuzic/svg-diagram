@@ -160,10 +160,34 @@ test('check --hook: blocks gh bodies, body files and other gh text with exit 2, 
   ]) {
     const d = hook(env, dir, c);
     assert.equal(d.status, 2, c);
-    assert.match(d.stderr, /辞書か許可リスト/);
+    assert.match(d.stderr, /辞書・許可リスト/);
     noWord(d);
   }
   assert.equal(hook(env, '/', `sh -c 'cd ${dir} && gh pr create --body-file body.md'`).status, 2, 'body file in a quoted script');
+  for (const c of [
+    'cat "body.md" | gh pr create --body-file -',
+    'cat "$LG_BODY_DIR/body.md" | gh pr create -F -',
+    'gh gist create "body.md"',
+    "gh api repos/o/r/issues/1/comments -F 'body=@body.md'",
+    'gh api repos/o/r/issues/1/comments --input "body.md"',
+    "sh -c 'cat body.md | gh pr comment 1 -F -'",
+  ]) {
+    const q = hook({ ...env, LG_BODY_DIR: dir }, dir, c);
+    assert.equal(q.status, 2, c);
+    assert.ok(q.stderr.includes('body.md:2'), c);
+  }
+  for (const c of [`cat "${env.LABEL_GUARD_DICT}" | gh gist create -`, `sh -c 'cat ${env.LABEL_GUARD_DICT} | gh gist create -'`]) {
+    const d = hook(env, dir, c);
+    assert.equal(d.status, 2, c);
+    assert.match(d.stderr, /辞書・許可リスト/);
+  }
+  const shown = hook(env, dir, 'gh pr comment 1 --body "run:\ngh pr create --body-file missing.md\nand git commit -F missing2.txt"');
+  assert.equal(shown.status, 0, 'a quoted message that shows a command is text');
+  const md = hook(env, dir, `gh pr comment 1 --body 'the dictionary is \`${env.LABEL_GUARD_DICT}\` (0600)'`);
+  assert.equal(md.status, 0, 'backticks in single quotes are markdown, not command substitution');
+  writeFileSync(join(dir, 'wrapped.md'), 'ダミー顧客\n台帳ゼータ\n');
+  assert.equal(hook(env, dir, 'gh pr create --body-file wrapped.md').status, 2, 'a body file is matched across lines');
+  assert.equal(hook(env, dir, 'gh pr comment 1 --body "see wrapped.md"').status, 0, 'a file only named is matched per line');
   for (const c of [
     'gh run view 1 --log | grep -F "Error:"',
     "gh pr list | awk -F'\\t' '{print $1}'",
@@ -305,4 +329,16 @@ test('check --hook: a git failure inside a work tree blocks instead of passing',
   writeFileSync(join(r, 'bad-index'), 'not an index');
   const res = hook({ ...env, GIT_INDEX_FILE: join(r, 'bad-index') }, r, 'git commit -m ok');
   assert.equal(res.status, 2);
+});
+
+test('check --hook: other files in ~/.config/svg-diagram are not scanned when mentioned, and block when used', () => {
+  const { dir, env } = setup();
+  const conf = join(dir, '.config', 'svg-diagram');
+  mkdirSync(conf, { recursive: true });
+  writeFileSync(join(conf, 'label-sources.txt'), `/somewhere/${WORD}\n`);
+  const e = { ...env, HOME: dir };
+  assert.equal(hook(e, dir, "gh pr comment 1 --body 'sources are in ~/.config/svg-diagram/label-sources.txt'").status, 0);
+  const used = hook(e, dir, 'cat ~/.config/svg-diagram/label-sources.txt | gh gist create -');
+  assert.equal(used.status, 2);
+  noWord(used);
 });
