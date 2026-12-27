@@ -98,3 +98,8 @@ test('D2 in phrase: the bunsetsu is not carried across an ASCII bracket, nor whe
 test('D2 in phrase: no line ends with an ASCII quote because of the carry', () => {
   assert.deepEqual(wrap('これは"確認されて、"です', 90), ['これは"確認され', 'て、"です']);
 });
+
+test('a unit that fits is kept without splitting it, and white space and \\n are never measured for the long-word cut', () => {
+  const widths = (t: string) => { if (t === '\n') throw new Error(`measured ${JSON.stringify(t)}`); return t.length * 10; };
+  assert.deepEqual(wrapStyledAtoms([{text: 'ab'}, {text: '\n'}, {text: 'cd'}], {maxWidth: 100, atomWidth: a => widths(a.text), mode: 'phrase'}).map(l => l.map(a => a.text)), [['ab'], ['cd']]);
+});
