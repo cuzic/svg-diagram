@@ -291,4 +291,9 @@ test('combo(): a line value over a pale bar or area keeps its contrast on the da
     // render-check measures every text against what is painted under it, at the repo's contrast threshold
     assert.deepEqual(r.problems.filter(p => /low contrast/.test(p.message)), [], appearance);
   }
+  // the plate is in its value's part, so the PowerPoint export keeps them in the series' group
+  const {chart} = await chartOf(combo(['2023', '2024', '2025'], [{label: '売上', type: 'bar', values: [120, 150, 180]}, {label: '利益率', type: 'line', values: [8, 10, 12]}]));
+  const plated = chart.items.flatMap((it, i) => it.k === 'rect' && it.fill === 'bg' && chart.items[i + 1]?.k === 'text' ? [[it, chart.items[i + 1]!] as const] : []);
+  assert.ok(plated.length >= 2);
+  for (const [plate, label] of plated) assert.ok(plate.part !== undefined && plate.part === label.part, JSON.stringify([plate, label]));
 });
