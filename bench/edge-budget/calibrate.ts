@@ -8,7 +8,7 @@ import {installResolveHook} from '../../lib/resolve-hook.ts';
 import {renderLegacyDiagramWithCore} from '../../lib/legacy-core.ts';
 import {EDGE_TOTAL_BUDGET, EDGE_WORK_BUDGET, LAYOUT_SLIDE_WORK, LayoutWorkBudget} from '../../lib/layout-work-budget.ts';
 import {partCatalog} from '../../lib/spec.ts';
-import {fixtures, guarded, run, type Example} from './measure.ts';
+import {fixtures, guarded, inputs, run, type Example} from './measure.ts';
 
 const [mode = 'sample', corpus = 'random', repeats = '1'] = process.argv.slice(2);
 const searchLimit = Number(process.env['EDGE_BUDGET_SAMPLE'] ?? EDGE_WORK_BUDGET);
@@ -117,27 +117,8 @@ function deckExample(kind: DeckKind, count: number): Example {
 
 function deckJobs(): Job[] {
   const counts = [1, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25, 30, 35, 40, 300];
-  const part = (type: string) => {
-    const found = partCatalog().find(p => p.type === type);
-    if (!found) throw new Error(`missing catalog part ${type}`);
-    return {version: 1, title: type, parts: [found.example]};
-  };
-  const cause = part('causeTree');
-  const states = {version: 1, title: '図', parts: [{type: 'stateDiagram', dir: 'right',
-    states: [{id: 'a', label: '予約受付'}, {id: 'b', label: '取り置き'}, {id: 'c', label: '貸出中'}],
-    transitions: [{from: 'a', to: 'b', label: '在庫あり'}, {from: 'b', to: 'c', label: '来館'}, {from: 'a', to: 'c', label: '窓口で即貸出'},
-      {from: 'c', to: 'b', label: '延長申請'}, {from: 'c', to: 'a', label: '返却後に再予約'}]}]};
-  const areas: unknown = JSON.parse(readFileSync(new URL('../../examples/areas-deck.json', import.meta.url), 'utf8'));
-  const a3: [string, unknown][] = [
-    ['fillWidth', {slides: [{title: '幅を指定した図', figure: {...cause, width: 500}}]}],
-    ['areas', areas],
-    ['map', {sections: [{id: 'a', title: '第1部'}, {id: 'b', title: '第2部'}],
-      slides: [{title: '図', section: 'a', figure: cause}, {title: '地図', section: 'b', map: {}}]}],
-    ['auto columns', {slides: [{title: '列の図', columns: [{figure: cause}, {figure: part('pdpc')}]}]}],
-    ['states hint', {slides: [{title: '状態遷移図', figure: states}]}],
-  ];
   return [...deckKinds.flatMap(kind => counts.map(count => asJob(deckExample(kind, count)))),
-    ...a3.map(([name, input]) => asJob({name: `A3 ${name}`, call: ['export_deck_pptx', input]}))];
+    ...inputs('a3.jsonl').map(asJob)];
 }
 
 function reserveJobs(): Job[] {

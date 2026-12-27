@@ -8,7 +8,8 @@ import type {LayoutWork} from '../../lib/layout-work-budget.ts';
 import {emitPptx, rasterize} from '../../lib/pptx/emit.ts';
 import {validateDeck} from '../../lib/deck-spec.ts';
 import {renderDeckPptxEdgeWith} from '../../lib/pptx-deck-edge-core.ts';
-import {planFigureEdge} from '../../lib/pptx-edge.ts';
+import {planFigureWithWork} from '../../lib/pptx-edge-plan.ts';
+import {inputs} from './measure.ts';
 import {renderLegacyDiagramWithCore} from '../../lib/legacy-core.ts';
 import {loadDiagram} from '../../lib/load-source.ts';
 import {causeTree, diagram} from '../../lib/dsl-pure.ts';
@@ -21,7 +22,7 @@ const fixtures = ['crt-random-pins.json', 'crt-layer-order-pins.json'].map(file 
 const figures = randomCrts(550);
 const engine = realEngine();
 const {measure} = engine;
-// --baseline also runs on the main source tree, which has no counter module yet.
+// --baseline draws without a counter, including the individual plans in a deck.
 const baselineOnly = process.argv.includes('--baseline');
 const {LayoutWorkBudget} = baselineOnly ? {LayoutWorkBudget: undefined} : await import('../../lib/layout-work-budget.ts');
 const fonts = fontsOf();
@@ -62,20 +63,20 @@ if (process.argv.includes('--examples')) {
       compared++;
     }
   }
-  const plan = baselineOnly ? planFigureEdge : (await import('../../lib/pptx-edge-plan.ts')).planFigureWithWork;
   const opts = {rasterize: (svg: string, scale: number) => rasterize(svg, [], scale)};
   const services = {validate: validateDeck, plan: (spec: unknown, text: typeof engine, width?: number, size?: number, work?: LayoutWork) =>
-    plan(spec, text, opts, width, size, work)};
+    planFigureWithWork(spec, text, opts, width, size, work)};
   const decks = readdirSync(dir).filter(file => file.endsWith('-deck.json')).sort();
-  for (const file of decks) {
-    const input: unknown = JSON.parse(readFileSync(new URL(file, dir), 'utf8'));
+  const cases = decks.map(file => ({file, input: JSON.parse(readFileSync(new URL(file, dir), 'utf8')) as unknown}));
+  for (const {name, call} of inputs('a3.jsonl')) cases.push({file: name, input: call[1]});
+  for (const {file, input} of cases) {
     const before = await renderDeckPptxEdgeWith(input, engine, opts, services, null);
     const after = LayoutWorkBudget ? await renderDeckPptxEdgeWith(input, engine, opts, services, new LayoutWorkBudget(Infinity)) : before;
     const beforeHash = hash(before);
     assert.equal(hash(after), beforeHash, file);
     console.log(JSON.stringify({file, hash: beforeHash}));
   }
-  console.log(JSON.stringify({examples: compared, rejected, decks: decks.length}));
+  console.log(JSON.stringify({examples: compared, rejected, decks: cases.length}));
   process.exit(0);
 }
 if (!LayoutWorkBudget) throw new Error('--baseline needs --examples');
