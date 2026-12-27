@@ -16,8 +16,13 @@ const ALPHABET = ['a', 'B', 'api', 'Claude', '12', '/', '*', '**', '{', '}', ' '
 const randomText = (r: () => number): string => Array.from({length: Math.floor(r() * 40)}, () => ALPHABET[Math.floor(r() * ALPHABET.length)]).join('');
 const width = (a: string): number => [...a].reduce((s, ch) => s + (ch.codePointAt(0)! > 0x2000 ? 14 : /\s/.test(ch) ? 4 : 8), 0);
 
+// a line as it stands in the source, white space between its characters aside (a break drops white space)
+const inSource = (l: string): string => [...l.replace(/\s/g, '')].map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[ \\t]*');
+
 test('random text, several widths: no character is lost, kinsoku holds, and a line runs past the width only by a mark hung on a one-character line (ADR 0120 D1/D2)', () => {
-  const r = rng(7);
+  // seed 7, and 101-112, where the wrap ended lines with an opening bracket before #655
+  for (const seed of [7, ...Array.from({length: 12}, (_, k) => 101 + k)]) {
+  const r = rng(seed);
   for (let n = 0; n < 600; n++) {
     const text = randomText(r), maxWidth = 20 + Math.floor(r() * 160);
     const atoms = splitAtoms(text);
@@ -26,16 +31,24 @@ test('random text, several widths: no character is lost, kinsoku holds, and a li
       assert.equal(got.join('').replace(/\s/g, ''), text.replace(/\s/g, ''), `no text lost ${at}`);
       got.forEach((l, k) => {
         const chars = [...l];
-        if (k > 0 && chars.length && !new RegExp(`\\n[ \\t]*${l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(text)) assert.ok(!CANNOT_START_LINE.has(chars[0]!), `no line starts with a closing mark ${at}`);
-        if (k < got.length - 1 && chars.length > 1 && !new RegExp(`${l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[ \\t]*\\n`).test(text)) assert.ok(!CANNOT_END_LINE.has(chars.at(-1)!) || chars.every(c => CANNOT_END_LINE.has(c)), `no line ends with an opening bracket ${at}`);
+        if (k > 0 && chars.length && !new RegExp(`\\n[ \\t]*${inSource(l)}`).test(text)) assert.ok(!CANNOT_START_LINE.has(chars[0]!), `no line starts with a closing mark ${at}`);
+        if (k < got.length - 1 && chars.length > 1 && !new RegExp(`${inSource(l)}[ \\t]*\\n`).test(text)) assert.ok(!CANNOT_END_LINE.has(chars.at(-1)!) || chars.every(c => CANNOT_END_LINE.has(c) || /\s/.test(c)), `no line ends with an opening bracket ${at}`);
         // past the width only by opening brackets carried to the line's start with what follows them, or a mark hung on a unit alone
         let body = l;
-        while ([...body].length > 1 && CANNOT_END_LINE.has([...body][0]!)) body = [...body].slice(1).join('');
+        while ([...body].length > 1 && (CANNOT_END_LINE.has([...body][0]!) || /\s/.test([...body][0]!))) body = [...body].slice(1).join('');
         while ([...body].length > 1 && CANNOT_START_LINE.has([...body].at(-1)!)) body = [...body].slice(0, -1).join('');
         assert.ok(width(body) <= maxWidth || splitAtoms(body.trim()).length <= 1, `within the width ${at} (${l}: ${width(l)})`);
       });
     }
   }
+  }
+});
+
+test('an opening bracket does not end a line when white space stands after it (#655)', () => {
+  const wrap = (text: string, maxWidth: number) => wrapAtoms(splitAtoms(text), {maxWidth, atomWidth: width, mode: 'char'});
+  assert.deepEqual(wrap('a。（ 「 api', 54), ['a。', '（ 「api'], 'brackets with white space between them go to the next line together');
+  assert.deepEqual(wrap('}_[（ あ漢', 66), ['}_[（ あ', '漢'], 'the orphan fix does not leave 「（」 at the end of the line above');
+  assert.deepEqual(wrap('(}「 **（ }a（', 92), ['(}「 **（ }a', '（']);
 });
 
 test('wrapStyledAtoms keeps what an atom carries on its line and drops trailing whitespace atoms', () => {
