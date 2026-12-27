@@ -2058,7 +2058,7 @@ diagram({
 })
 ```
 
-`layoutCheck: 'strict'` は文書向けの図（`theme:`）だけで使える。スライド向け（`day:`）の図は `density` 以外の規則を検査しないので、警告にならないまま素通りしないよう throw する。
+`layoutCheck: 'strict'` は文書向けの図（`theme:`）だけで使える。スライド向け（`day:`）の図は一部の規則（`density`・`glyph-missing`・`terminal-` で始まる規則など）しか検査せず `layout-*` も検査しないので、警告にならないまま素通りしないよう throw する。
 
 文書向けの図の SVG には `role="img"`・`<title>`・`<desc>`・生成元（ソースの SHA-256）が入る。`pnpm test` でルールの単体テスト。
 
