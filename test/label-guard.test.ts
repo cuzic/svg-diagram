@@ -126,7 +126,7 @@ test('check --hook: blocks gh bodies, body files and other gh text with exit 2, 
   ])
     assert.equal(hook(env, dir, c).status, 2, c);
   writeFileSync(join(dir, 'body.md'), `x\n${WORD}\n`);
-  writeFileSync(join(dir, 'my body.md'), `x\n${WORD}\n`);
+  writeFileSync(join(dir, 'my note.md'), `x\n${WORD}\n`);
   for (const c of [
     'gh issue comment 1 --body-file body.md',
     'gh pr create -Fbody.md',
@@ -172,11 +172,11 @@ test('check --hook: blocks gh bodies, body files and other gh text with exit 2, 
     "gh api repos/o/r/issues/1/comments -F 'body=@body.md'",
     'gh api repos/o/r/issues/1/comments --input "body.md"',
     "sh -c 'cat body.md | gh pr comment 1 -F -'",
-    'cat "my body.md" | gh pr create --body-file -',
+    'cat "my note.md" | gh pr create --body-file -',
   ]) {
     const q = hook({ ...env, LG_BODY_DIR: dir }, dir, c);
     assert.equal(q.status, 2, c);
-    assert.ok(q.stderr.includes('body.md:2'), c);
+    assert.ok(q.stderr.includes(c.includes('my note') ? 'my note.md:2' : 'body.md:2'), c);
   }
   for (const c of [`cat "${env.LABEL_GUARD_DICT}" | gh gist create -`, `sh -c 'cat ${env.LABEL_GUARD_DICT} | gh gist create -'`]) {
     const d = hook(env, dir, c);
