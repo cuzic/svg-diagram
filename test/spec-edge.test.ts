@@ -146,18 +146,33 @@ for (const [entry, render] of [
   ['Edge', (input: unknown) => renderSpecEdge(input, realEngine())],
   ['Node', (input: unknown) => renderSpec(input, {config: {measure: 'font', fonts: JA_FONTS}})],
 ] as const) {
-  test(`${entry} reports the combo example's dark-only rendering problems in auto`, async () => {
+  // the combo example was dark-only unreadable until #540; no catalog example is now, so the dark-only path is checked on a crafted SVG below
+  test(`${entry} checks the combo example's auto rendering on both sides`, async () => {
     const input = {...spec(partCatalog().find(p => p.type === 'combo')?.example), title: '@media (prefers-color-scheme: dark) { example }'};
     const light = await render({...input, appearance: 'light'});
     const dark = await render({...input, appearance: 'dark'});
     const auto = await render({...input, appearance: 'auto'});
-    assert.equal(light.ok, true);
-    assert.equal(auto.ok, false);
-    const darkProblems = dark.problems.filter(p => p.rule === 'render-check');
-    assert.ok(darkProblems.length > 0);
-    assert.deepEqual(auto.problems, darkProblems.map(p => ({...p, message: `${p.message} (暗い配色)`})));
+    assert.equal(light.ok && dark.ok, true);
+    assert.equal(auto.ok, true);
+    assert.deepEqual(auto.problems, []);
   });
 }
+
+test('an auto render-check problem only on the dark side is reported once, marked', () => {
+  // light: #101010 on the white page; dark: the block turns it into #2a2a2a, on the built-in dark page
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" data-appearance="auto" data-assumed-bg="#ffffff">
+    <style>
+      @media (prefers-color-scheme: dark) {
+        svg[data-appearance="auto"] [fill="#101010" i] { fill: #2a2a2a }
+      }
+    </style>
+    <text x="10" y="30" font-size="10" fill="#101010">Dark</text>
+  </svg>`;
+  const problems: LocatedMessage[] = [];
+  checkSpecRendering(spec(), svg, source => lintGeometry(source, fakeBox), problems, []);
+  assert.equal(problems.length, 1, JSON.stringify(problems));
+  assert.match(problems[0]!.message, /^low contrast: "Dark" .* \(暗い配色\)$/);
+});
 
 test('an auto render-check problem shared by light and dark appears once', () => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" data-appearance="auto" data-assumed-bg="#ffffff">
