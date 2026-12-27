@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// svg-diagram typecheck [tsc args...] — run tsc over the project's tsconfig.json.
+// svg-diagram typecheck [files...] [tsc args...] — run tsc over the project's tsconfig.json (or, given .ts files, over just those, with its options).
 // The compiler comes from the project when it has one (so editor and CI agree), else a `tsc` on PATH (a global install: `pnpm add -g typescript`).
 // `import ... from 'svg-diagram'` and @types/node are resolved from the project when installed there; when they are not (this tool run globally,
 // nothing installed next to the diagrams), the check goes through a temporary tsconfig that extends the project's and points them at this tool's own copies.
@@ -53,10 +53,18 @@ if (!resolves('@types/node/package.json')) {
   try { typeRoots.push(path.dirname(path.dirname(createRequire(path.join(root, 'package.json')).resolve('@types/node/package.json')))); } catch { /* not available either: tsc says so */ }
 }
 
+// Source files on the command line: tsc refuses them next to -p (TS5042), so they go into the temporary config's `files` instead.
+const isSource = (a: string) => !a.startsWith('-') && /\.[cm]?tsx?$/.test(a);
+const files = process.argv.slice(2).filter(isSource);
+const missing = files.filter(f => !fs.existsSync(f));
+if (missing.length) { console.error(`✗ typecheck: ファイルが見つからない: ${missing.join(', ')}（パスを確かめる。引数なしならプロジェクト全体を検査する）`); process.exit(2); }
+const tscArgs = process.argv.slice(2).filter(a => !isSource(a));
+// a -p of the caller's would come after ours and win, dropping the files silently
+if (files.length && tscArgs.some(a => /^(-p|--project)(=.*)?$/i.test(a))) { console.error('✗ typecheck: ファイルと -p / --project は一緒に使えない（ファイルを渡すと、案件の tsconfig.json の設定でそのファイルだけを検査する。別の tsconfig を使うなら、ファイルを渡さずに -p だけを渡す）'); process.exit(2); }
 let config = '.';
 let temp: string | null = null;
 if (!hasConfig) console.error('ℹ tsconfig.json がないので、既定の設定で型検査する（`svg-diagram init` で tsconfig.json を作ると、エディタと同じ設定になる）');
-if (!hasConfig || Object.keys(paths).length || typeRoots.length) {
+if (!hasConfig || files.length || Object.keys(paths).length || typeRoots.length) {
   // a run killed before it could clean up leaves its file behind: drop the ones untouched for an hour (a live run finishes in seconds; going by age, not pid, since a pid means nothing across containers)
   for (const f of fs.readdirSync('.')) {
     if (!/^\.svg-diagram-tsconfig\.[\w-]+\.json$/.test(f)) continue;
@@ -78,10 +86,14 @@ if (!hasConfig || Object.keys(paths).length || typeRoots.length) {
     const mine = project.typeRoots?.map(t => path.resolve(t)) ?? [path.resolve('node_modules', '@types')].filter(t => fs.existsSync(t));
     compilerOptions['typeRoots'] = [...mine, ...typeRoots];
   }
-  fs.writeFileSync(temp, JSON.stringify(hasConfig ? {extends: './tsconfig.json', compilerOptions} : {
+  // only the given files (and what they import), plus the project's declaration files, which nothing imports
+  // (with a tsconfig its own exclude still applies; without one, the defaults below)
+  const only = files.length ? {files: files.map(f => path.resolve(f)), include: ['**/*.d.ts'], ...(hasConfig ? {} : {exclude: ['node_modules', 'dist']})} : {};
+  fs.writeFileSync(temp, JSON.stringify(hasConfig ? {extends: './tsconfig.json', compilerOptions, ...only} : {
     compilerOptions: {...DEFAULT_OPTIONS, ...compilerOptions},
     include: fs.existsSync('diagrams') ? ['diagrams/**/*.ts'] : ['**/*.ts'],
     exclude: ['node_modules', 'dist'],
+    ...only,
   }));
   config = temp;
 }
@@ -89,6 +101,6 @@ if (!hasConfig || Object.keys(paths).length || typeRoots.length) {
 if (temp) process.on('SIGINT', () => {});
 // a `tsc.cmd` on Windows only starts through the shell (quoted: it may sit under "Program Files")
 const shell = process.platform === 'win32' && !tsc.args.length;
-const r = spawnSync(shell ? `"${tsc.cmd}"` : tsc.cmd, [...tsc.args, '-p', config, '--noEmit', ...process.argv.slice(2)], {stdio: 'inherit', shell});
+const r = spawnSync(shell ? `"${tsc.cmd}"` : tsc.cmd, [...tsc.args, '-p', config, '--noEmit', ...tscArgs], {stdio: 'inherit', shell});
 if (temp) fs.rmSync(temp, {force: true});
 process.exit(r.status ?? 1);
