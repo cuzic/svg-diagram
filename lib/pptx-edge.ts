@@ -3,42 +3,17 @@
 // other bands pictures (SVG with a PNG fallback). What the Node shell does with resvg and node:zlib is the caller's here: it hands in the
 // text engine (as for renderSpecEdge) and a function that turns an SVG into a PNG. The pictures' text is turned into outlines first, so
 // neither the PNG nor the SVG depends on fonts.
-import {renderBrowserDiagramWithCore} from './legacy-core.ts';
-import {SpecError, layoutIssue, specToDiagram, type SpecIssue} from './spec.ts';
-import {MAX_EDGE_HEIGHT, TextEngineError, guardedEngine, planFindings, type TextEngine} from './spec-edge-core.ts';
-import {planSlide, fontsOf} from './pptx/slide.ts';
-import {packageEntries} from './pptx/package.ts';
-import {noPptx, outlinePptxPictures, zipPackage, type PptxEdgeOptions, type PptxEdgeResult, type FigurePlan} from './pptx-edge-core.ts';
-import type {Diagram} from './types/core.ts';
-import {widenDiagram} from './deck-layout.ts';
-import {askTextSize} from './flow-grow.ts';
-import {definitionFor} from './full-definitions.ts';
+import {planFigureWithWork, type FigureOptions} from './pptx-edge-plan.ts';
+import {planEdgeWithBudget, renderPptxEdgeWith, type PptxEdgeOptions, type PptxEdgeResult} from './pptx-edge-core.ts';
+import {guardedEngine, type TextEngine} from './spec-edge-core.ts';
 
 export {zipPackage, type PptxEdgeOptions, type PptxEdgeResult, type FigurePlan} from './pptx-edge-core.ts';
 
 export {TextEngineError, type TextEngine} from './spec-edge-core.ts';
 
 /** The spec as a slide plan, or the issues that stop it (with their places in the spec). Throws TextEngineError as renderPptxEdge does. */
-export async function planFigureEdge(spec: unknown, engine: TextEngine, opts: {font?: string; maxHeight?: number} = {}, width?: number, textSize?: number): Promise<FigurePlan | {issues: SpecIssue[]}> {
-  let d: Diagram;
-  try { d = widenDiagram(specToDiagram(spec), width); askTextSize(d.bands, textSize, definitionFor); }
-  catch (e) {
-    if (e instanceof SpecError) return {issues: [...e.issues]};
-    throw e;
-  }
-  const maxHeight = opts.maxHeight ?? MAX_EDGE_HEIGHT;
-  let r: Awaited<ReturnType<typeof renderBrowserDiagramWithCore>>;
-  try { r = await renderBrowserDiagramWithCore(d, {measure: engine.measure, maxHeight}); }
-  catch (e) {
-    if (e instanceof TextEngineError) throw e;
-    return {issues: [layoutIssue(spec, e)]};
-  }
-  if (r.height > maxHeight) return {issues: [{path: '', message: `the figure is ${r.height}px tall; the limit is ${maxHeight}px`}]};
-  const plan = planSlide(r.laidOut, fontsOf(opts.font));
-  const missing = outlinePptxPictures(spec, plan, engine);
-  if (missing.length) return {issues: missing};
-  const {laidOut, verdict} = r;
-  return {plan, width: Math.max(96, r.width), height: Math.max(96, r.height), native: laidOut.laidOut.length - plan.pictures.length, findings: planFindings(verdict, laidOut.heightFit), problems: verdict.problems};
+export async function planFigureEdge(spec: unknown, engine: TextEngine, opts: FigureOptions = {}, width?: number, textSize?: number) {
+  return planEdgeWithBudget(work => planFigureWithWork(spec, engine, opts, width, textSize, work));
 }
 
 /**
@@ -47,11 +22,5 @@ export async function planFigureEdge(spec: unknown, engine: TextEngine, opts: {f
  */
 export async function renderPptxEdge(spec: unknown, givenEngine: TextEngine, opts: PptxEdgeOptions): Promise<PptxEdgeResult> {
   const engine = guardedEngine(givenEngine);
-  const pngScale = opts.pngScale ?? 2;
-  if (!(Number.isFinite(pngScale) && pngScale > 0)) throw new Error(`pngScale must be a positive number (got ${String(pngScale)})`);
-  const f = await planFigureEdge(spec, engine, opts);
-  if ('issues' in f) return noPptx(f.issues);
-  const pngs: Uint8Array[] = [];
-  for (const p of f.plan.pictures) pngs.push(await opts.rasterize(p.pngSvg, pngScale));
-  return {pptx: await zipPackage(packageEntries(f.plan, pngs)), issues: [], native: f.native, pictures: f.plan.pictures.length};
+  return renderPptxEdgeWith(opts, work => planFigureWithWork(spec, engine, opts, undefined, undefined, work));
 }

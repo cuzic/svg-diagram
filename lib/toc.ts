@@ -7,6 +7,7 @@
 import {CAUSE_ROLES, CORE_BADGE_H, CORE_BADGE_W, CORE_BADGE_GAP, DOUBLE_INSET} from './cause-roles.ts';
 export {CAUSE_ROLES, CORE_BADGE_H, CORE_BADGE_W, CORE_BADGE_GAP, DOUBLE_INSET} from './cause-roles.ts';
 import {orderCrossings, type LayeredOpts} from './graph-layout.ts';
+import type {LayoutWork} from './layout-work-budget.ts';
 import type {RowSearchResult} from './layer-order-search.ts';
 import {andClashes} from './cause-clash.ts';
 import {routesThroughNodes} from './verify-base.ts';
@@ -46,67 +47,86 @@ const swap = (p: Pt): Pt => ({x: p.y, y: p.x});
 export const causesOf = (l: {from: string | readonly string[]}): string[] => typeof l.from === 'string' ? [l.from] : [...l.from];
 
 type CauseDir = 'up' | 'down' | 'right' | 'left';
-type CauseEnv = WrapEnv & {routeMemo?: RouteMemo};
+type CauseEnv = WrapEnv & {routeMemo?: RouteMemo; work?: LayoutWork | undefined};
 
 /**
  * A cause tree. When the arrows into an effect with an AND cross each other, or any two arrows cross, the order the entities are written in is tried again
  * in a few fixed ways (ADR 0019 D4); a figure with no crossing is never touched. Only a cause tree (not pdpc() / relationDiagram()).
  */
 export function layoutCauseBand(band: CauseBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: CauseEnv, heightBudget?: number, canvasBound = false): LaidOutCause {
+  env.work?.check();
   if (!env.routeMemo) env = {...env, routeMemo: routeMemos.create()};
   // ADR 0070 D7: the scaled lines make a figure taller; one that then fits no way the old lines fit is drawn with the old lines (the scale never turns a figure that was drawn into an error)
-  let laid = layoutCauseBandAt(band, x, y, w, widthOf, roles, env, heightBudget, canvasBound);
+  const work = env.work;
+  const useOldLines = work?.simplified && work.unscaled && env.lineScale !== undefined;
+  const draw = (at: CauseEnv) => layoutCauseBandAt(band, x, y, w, widthOf, roles, at, heightBudget, canvasBound);
+  const oldLines = () => {
+    const {lineScale: _scale, ...old} = env;
+    return old;
+  };
+  if (useOldLines) env = oldLines();
+  let laid = draw(env);
   // (a figure that fits this budget can still overflow the canvas with the bands around it: layoutWith retries the whole diagram then, see `fitLineScale`)
   if (isNoFit(laid) && env.lineScale !== undefined) {
-    const {lineScale: _scale, ...old} = env;
-    const plain = layoutCauseBandAt(band, x, y, w, widthOf, roles, old, heightBudget, canvasBound);
+    const old = oldLines();
+    if (work?.simplified) { work.unscaled = true; env = old; }
+    const plain = draw(old);
     if (!isNoFit(plain)) { laid = plain; plain.lineScaleDropped = true; }
   }
   const out = fitOrThrow(laid);
+  if (useOldLines) out.lineScaleDropped = true;
   if (env.space === undefined || env.space === 1) return out;
   // `density: 'compact'` must not make an arrow run through a box (the check calls that an error): the narrower gaps between the layers can do that, so this band is drawn at the normal gaps then
   const through = (t: LaidOutCause): number => routesThroughNodes(t.edges, t.anchors, () => '').length;
   const bad = through(out);
   if (bad === 0) return out;
   // the normal gaps may not fit the width or the height that the compact figure fits: the compact figure stays then (the check says what is wrong with it)
-  const normal = layoutCauseBandAt(band, x, y, w, widthOf, roles, {...env, space: 1}, heightBudget, canvasBound);
+  const normal = draw({...env, space: 1});
   if (isNoFit(normal) || through(normal) >= bad) return out;
   normal.densityRestored = true;
+  if (work?.simplified && out.lineScaleDropped) normal.lineScaleDropped = true;
   return normal;
 }
 
 
 function layoutCauseBandAt(band: CauseBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: CauseEnv, heightBudget?: number, canvasBound = false): LaidOutCause | NoFit {
-  const once = (order?: readonly string[], plainRoutes = false, noDetour = false, sameFit?: {width: number; folded: boolean}, tailOff = false, rows?: RowsCtl) => (searchStats.layouts++, tryLayoutCause(prep, band, x, y, w, widthOf, roles, env, heightBudget, canvasBound, order, plainRoutes, noDetour, sameFit, tailOff, rows));
+  const budget = band.base === undefined ? env.work : undefined;
+  const trial = <T>(run: () => T): T => budget ? budget.trial(run) : run();
+  const once = (order?: readonly string[], noDetour = false, sameFit?: {width: number; folded: boolean}, tailOff = false, rows?: RowsCtl, finalDetour = false) => (searchStats.layouts++, tryLayoutCause(prep, band, x, y, w, widthOf, roles, env, heightBudget, canvasBound, order, false, noDetour, sameFit, tailOff, rows, finalDetour));
   const prep = prepareCause(band);
   const sep = bandSep(band, env); // one lane step for the search's score and for `better()` (ADR 0073 D2)
   const first = once();
   if (isNoFit(first)) return first;
   // the search is for a figure whose AND arrows cross as first laid out: judged before the side-by-side runs are moved aside (ADR 0016 D12/D13), which also clears crossings
   // a crossing of any two arrows also starts it: the order only wins when it is strictly better in (AND crossings, AND side-by-side, crossings, bends)
-  if (band.base !== undefined) return first;
+  if (band.base !== undefined || env.work?.simplified) return first;
   if (crossingsOf_(first) === 0 && scoreOf(first.edges.map(e => e.points)).crossings === 0) return first;
   const ids = band.nodes.map(n => n.id);
   // The search scores the figures without the detours of the long arrows (route-search.ts: slow, and the search lays a figure out up to MAX_ORDERS times); the order it
   // finds is laid out once more with them, and replaces the first figure only if it is strictly better in the same score.
   // ADR 0075: a cause tree's own band that searches (not whyWhyTree, not `straighten: false`) also searches the order of the rows, once, in this first placement
   const rowSearchOn = band.straighten !== false && band.layerFrom === undefined;
-  const search1: RowsCtl['search'] = {andTo: new Set(prep.groups.map(g => must(prep.arrows[must(g.arrows[0])]).to))};
-  const base = band.straighten === false ? first : once(undefined, false, true, undefined, true, rowSearchOn ? {search: search1} : undefined);
+  const onSearch = () => { searchStats.rowSearchCalls++; };
+  const search1: RowsCtl['search'] = {budget, onSearch, andTo: new Set(prep.groups.map(g => must(prep.arrows[must(g.arrows[0])]).to))};
+  const base = band.straighten === false ? first : trial(() => once(undefined, true, undefined, true, rowSearchOn ? {search: search1} : undefined));
   if (isNoFit(base)) return base;
-  // the written order reversed, then the written order turned by 1, 2, ... places (at most 6 of them)
-  const orders = [ids.toReversed(), ...Array.from({length: Math.min(ids.length - 1, 6)}, (_, k) => [...ids.slice(k + 1), ...ids.slice(0, k + 1)])];
   const axisOf = (t: LaidOutCause): number[] => t.nodes.map(n => band.dir === 'left' || band.dir === 'right' ? n.x : n.y);
   // ADR 0073 D1: a cause tree's own band (not whyWhyTree) may take a taller order that crosses less, and the height is the last key of the score
   const own = band.layerFrom === undefined, exchange = own && env.exchange !== false;
   const baseRank = layerRank(axisOf(base));
   const baseFrame = {layers: baseRank, loose: base.loose.length, fits: base.fitApplied?.length};
+  const frame = {...baseFrame, h: base.h};
+  const viewOf = (t: LaidOutCause): Judged => ({h: t.h, score: scoreOfCause(t, own, sep), layers: layerRank(axisOf(t)), loose: t.loose.length, fits: t.fitApplied?.length});
+  // the written order reversed, then the written order turned by 1, 2, ... places (at most 6 of them)
+  const orders = [ids.toReversed(), ...Array.from({length: Math.min(ids.length - 1, 6)}, (_, k) => [...ids.slice(k + 1), ...ids.slice(0, k + 1)])];
   // the orders are ranked by how many links cross between the layers before any is laid out: an order whose layers cross more than the best one's is not laid out (ADR 0053).
   // It is a forecast: the routes, the lanes and the AND arcs come only with the whole layout, which still decides
   const declaredBack = prep.arrows.flatMap((a, k) => a.back ? [k] : []), alapOpt = alapOf(band);
-  const proxyOf = (order: readonly string[]): number => orderCrossings(rankedIds(prep, band, order).map(id => ({id, size: {w: 1, h: 1}})), prep.arrows.map(a => ({from: a.from, to: a.to})),
-    {dir: 'right', transpose: true, coord: 'bk', ...(declaredBack.length ? {back: declaredBack} : {}), ...(alapOpt ? {alap: alapOpt} : {})});
-  let bestProxy = proxyOf(ids);
+  const proxyOf = (order: readonly string[]): number => {
+    return orderCrossings(rankedIds(prep, band, order).map(id => ({id, size: {w: 1, h: 1}})), prep.arrows.map(a => ({from: a.from, to: a.to})),
+    {dir: 'right', transpose: true, coord: 'bk', budget, ...(declaredBack.length ? {back: declaredBack} : {}), ...(alapOpt ? {alap: alapOpt} : {})});
+  };
+  let bestProxy = trial(() => proxyOf(ids));
   // the node width and folding the base fitted with: another order is laid out with the same, as any other would be set aside below (ADR 0053)
   const baseWidth = base.fitApplied?.find(a => a.what === 'maxNodeW')?.to;
   const sameFit = {width: typeof baseWidth === 'number' ? baseWidth : (band.maxNodeW === undefined || band.maxNodeW === 'auto' ? NARROWING[0] as number : band.maxNodeW), folded: !!base.fitApplied?.some(a => a.what === 'fold')};
@@ -117,7 +137,7 @@ function layoutCauseBandAt(band: CauseBand, x: number, y: number, w: number, wid
   // ADR 0075 D2/D3: a candidate is the figure laid out with the rows the search found forced in. It joins the pool like any order: the same frame, the same height rule, the same score; and never with more sub-4px overlaps than the pick so far.
   const overlapsOf = (t: LaidOutCause): number => parallelRuns(t.edges.map(e => e.points), 4).length;
   const tryRows = (rows: string[][], seedOrder?: readonly string[]): void => {
-    const force: NonNullable<LayeredOpts['forceRows']> = {rows}, t = once(seedOrder, false, true, sameFit, true, {force, layers: baseRank});
+    const force: NonNullable<LayeredOpts['forceRows']> = {rows}, t = trial(() => once(seedOrder, true, sameFit, true, {force, layers: baseRank}));
     searchStats.rowCandidates++;
     if (!force.took || isNoFit(t)) return; // the last layoutLayered call did not take the rows (other layers or nodes): not a candidate
     if (!inFrame({layers: layerRank(axisOf(t)), loose: t.loose.length, fits: t.fitApplied?.length}, baseFrame)) return;
@@ -146,11 +166,11 @@ function layoutCauseBandAt(band: CauseBand, x: number, y: number, w: number, wid
     // give up when nothing has got better for a while (counted in the orders tried, the ones set aside too: each is a layout): sooner once no AND arrows cross
     if (++tried > MAX_ORDERS || tried - lastBetter > (bestScore[0] === 0 ? PATIENCE_QUIET : PATIENCE)) break;
     const order = must(queue.shift());
-    const proxy = proxyOf(order);
+    const proxy = trial(() => proxyOf(order));
     // the forecast does not see the arrows of an AND, which only the routes show: while some of them cross, every order is laid out
     if (bestScore[0] === 0 && proxy > bestProxy) continue;
     searchStats.laid++;
-    const t = once(order, false, true, sameFit, true, {layers: baseRank});
+    const t = trial(() => once(order, true, sameFit, true, {layers: baseRank}));
     if (isNoFit(t)) continue; // this order misses the fit or has already been rejected for its layers
     // the same layers (a different order must not change which edge of a cycle is cut, or fold the figure), the same size limits, no AND the first drew left undrawn (ADR 0073 D1 (a)-(c))
     if (!inFrame({layers: layerRank(axisOf(t)), loose: t.loose.length, fits: t.fitApplied?.length}, baseFrame)) continue;
@@ -166,8 +186,8 @@ function layoutCauseBandAt(band: CauseBand, x: number, y: number, w: number, wid
   if (rowSearchOn && found0) { searchStats.rowSearches++; searchStats.moves += found0.moves; if (forecastOk(found0)) tryRows(found0.rows); }
   // the second search: the rows the sweeps leave for the best order the search found are its start (one more placement)
   if (rowSearchOn && found0 && bestOrder) {
-    const read: RowsCtl = {search: {andTo: search1.andTo}, layers: []};
-    once(bestOrder, false, true, sameFit, true, read); // Only the rows of this fitting placement are read.
+    const read: RowsCtl = {search: {budget, onSearch, andTo: search1.andTo}, layers: []};
+    trial(() => once(bestOrder, true, sameFit, true, read)); // Only the rows of this fitting placement are read.
     const found1 = read.search?.result;
     if (read.fitted && found1) { searchStats.rowSearches++; searchStats.moves += found1.moves; if (forecastOk(found1)) tryRows(found1.rows, bestOrder); }
   }
@@ -175,14 +195,13 @@ function layoutCauseBandAt(band: CauseBand, x: number, y: number, w: number, wid
   if (band.straighten === false) { if (best.h > base.h + 0.5) env.tallerSeen?.(); return best; }
   // the final pick, in two stages (D3): M is main's own pick; R the best rows candidate, which replaces M only when the window of ADR 0073 D2 over [M, R] selects it
   const detour = (order: readonly string[] | undefined, rows?: string[][]): LaidOutCause | undefined => {
-    const force: NonNullable<LayeredOpts['forceRows']> | undefined = rows ? {rows} : undefined, f = once(order, false, false, undefined, false, force ? {force} : undefined);
+    const force: NonNullable<LayeredOpts['forceRows']> | undefined = rows ? {rows} : undefined, f = once(order, false, undefined, false, force ? {force} : undefined, true);
     return isNoFit(f) || (force && !force.took) ? undefined : f;
   };
   const foundMain = mainOrder ? detour(mainOrder) : undefined;
   const rowsWon = must(pool.best.item) !== mainPick;
   const foundRows = rowsWon ? detour(bestOrder, bestRows) : undefined;
-  const viewOf = (t: LaidOutCause): Judged => ({h: t.h, score: scoreOfCause(t, own, sep), layers: layerRank(axisOf(t)), loose: t.loose.length, fits: t.fitApplied?.length});
-  const picked = pickTwoStage(first, [foundMain, mainPick.t], rowsWon ? [foundRows, best] : [], {h: base.h, layers: baseRank, loose: base.loose.length, fits: base.fitApplied?.length}, exchange, viewOf, overlapsOf, (m, r) => { searchStats.replaced++; searchHooks.onReplace?.({score: viewOf(m).score, overlaps: overlapsOf(m)}, {score: viewOf(r).score, overlaps: overlapsOf(r)}); });
+  const picked = pickTwoStage(first, [foundMain, mainPick.t], rowsWon ? [foundRows, best] : [], frame, exchange, viewOf, overlapsOf, (m, r) => { searchStats.replaced++; searchHooks.onReplace?.({score: viewOf(m).score, overlaps: overlapsOf(m)}, {score: viewOf(r).score, overlaps: overlapsOf(r)}); });
   if (picked.h > base.h + 0.5) env.tallerSeen?.();
   return picked;
 }
@@ -257,7 +276,8 @@ export function windowPool<T>(first: T, score: readonly number[]): {readonly bes
 /** A count of the orders the search laid out (a measure of its cost that does not depend on the load of the machine; read by the tests and by scripts/crt-u6-measure). */
 export const searchStats = {laid: 0,
   /** Every placement `layoutCauseBandAt` made (the cost of ADR 0075 D5: it does not depend on the load of the machine). */ layouts: 0,
-  /** The row searches run, the candidates laid out, the ones that won the pool, the figures a rows candidate replaced main's pick in, and the annealing moves tried. */ rowSearches: 0, rowCandidates: 0, rowsWon: 0, replaced: 0, moves: 0};
+  /** Calls to the row search, including ones whose result is never laid out. */ rowSearchCalls: 0,
+  /** The row searches considered for a candidate, the candidates laid out, the ones that won the pool, the figures a rows candidate replaced main's pick in, and the annealing moves tried. */ rowSearches: 0, rowCandidates: 0, rowsWon: 0, replaced: 0, moves: 0};
 /** @internal Tests of the search's final pick and early rejection. */
 export const searchHooks: {
   onReplace?: (m: {score: readonly number[]; overlaps: number}, r: {score: readonly number[]; overlaps: number}) => void;
@@ -380,7 +400,7 @@ function alapOf(band: CauseBand): {keep: string[]} | undefined {
 }
 
 /** One whole layout of a cause tree; the figure that fits none of the ways is returned as `NoFit`; a mistake of the author's or a broken invariant still throws. */
-function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: CauseEnv, heightBudget?: number, canvasBound = false, anotherOrder?: readonly string[], plainRoutes = false, noDetour = false, sameFit?: {width: number; folded: boolean}, tailOff = false, rows?: RowsCtl): LaidOutCause | NoFit {
+function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, w: number, widthOf: WidthOf, roles: Roles, env: CauseEnv, heightBudget?: number, canvasBound = false, anotherOrder?: readonly string[], plainRoutes = false, noDetour = false, sameFit?: {width: number; folded: boolean}, tailOff = false, rows?: RowsCtl, finalDetour = false): LaidOutCause | NoFit {
   const {arrows, groups} = prep;
   // a cause tree's own band (not pdpc / relationDiagram / whyWhyTree, ADR 0070 D1/M1): the AND arc of D8, the room before the heads that it
   // needs (`headRun` = AND_END + 1, and the old 4px more for a last turn), and the ports of D3
@@ -420,6 +440,7 @@ function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, 
     };
   };
   const build = (dir: CauseDir, maxW: number, floor: boolean, fold?: number) => {
+    if (env.work) env.work.place(band.nodes.length, arrows.length);
     const vertical = dir === 'up' || dir === 'down', flip = dir === 'up' || dir === 'left';
     const pad = padOf(vertical);
     const iw = w - 2 * pad.x; // the width the figure itself has: the badge room at both ends of the arrows' axis is kept free
@@ -470,8 +491,9 @@ function tryLayoutCause(prep: CausePrep, band: CauseBand, x: number, y: number, 
     // (U5: the ADR's `2 x LANE x unit` made the real CRT wider than its canvas at s = 1.29 and the straightened layout lost; see the PR)
     const boxGap = Math.max(Math.round(GAP * (env.space ?? 1)), laneStepOf((env.space ?? 1) * s));
     const straighten = band.straighten !== false;
+    const improveRoutes = !plainRoutes && (band.base !== undefined || !env.work?.simplified);
     const attemptWith = (returns: 'all' | 'declared' | undefined) => layeredAttempt(nodes, arrows.map(a => ({from: a.from, to: a.to})), {dir: 'right', gap: boxGap, levelGap: Math.max(Math.round(LEVEL * (env.space ?? 1)), gapFor(degree, 0, env.space, s)), ...(declared.length ? {back: declared} : {}), ...(alap ? {alap} : {}), ...(fold === undefined ? {} : {fold}), ...(rows?.search ? {rowSearch: rows.search} : {}), ...(rows?.force ? {forceRows: rows.force} : {})}, {
-      portStep: PORT_S, space: env.space ?? 1, ...(s > 1 ? {scale: s} : {}), groupOf: k => groupIndex.get(k), round: id => hexIds.has(id), transpose: vertical, maxAcross: iw + 0.5, place: placeIn, ...(returns ? {returns} : {}), ...(heads ? {heads, heightKey: true, pairsKey: true} : {}), tracks: !!heads && straighten, routeMemo: env.routeMemo, straighten, detour: straighten && !noDetour, aside: !plainRoutes, apart: !plainRoutes && straighten, ...(drop ? {drop} : {}),
+      portStep: PORT_S, space: env.space ?? 1, ...(s > 1 ? {scale: s} : {}), groupOf: k => groupIndex.get(k), round: id => hexIds.has(id), transpose: vertical, maxAcross: iw + 0.5, place: placeIn, ...(returns ? {returns} : {}), ...(heads ? {heads, heightKey: true, pairsKey: true} : {}), tracks: !!heads && straighten, routeMemo: env.routeMemo, budget: env.work, optionalMoves: band.base === undefined && !finalDetour, straighten, detour: straighten && !noDetour, aside: improveRoutes, apart: improveRoutes && straighten, ...(drop ? {drop} : {}),
       looseOf: (rts, ly) => {
         const route = new Map<number, Pt[]>();
         ly.edges.forEach((e, i) => { if (!e.self) route.set(e.index, must(rts.get(i))); });

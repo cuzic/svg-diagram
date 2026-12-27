@@ -22,9 +22,9 @@ export function measureChart(data: ChartBand, {atoms, roles}: MeasureEnv, texts:
   for (const [text, weight] of texts) atoms(text, size, weight);
 }
 
-export function layoutSelectiveChart(data: ChartBand, {x, y, w, widthOf, roles, wrap, tones, appearance, geometryScale = 1}: PublicEnv, layout: (g: ChartGeom) => LaidOutChartPart) {
+export function layoutSelectiveChart(data: ChartBand, {x, y, w, widthOf, roles, wrap, budget, tones, appearance, geometryScale = 1}: PublicEnv, layout: (g: ChartGeom) => LaidOutChartPart) {
   const colors = tones.palette?.[isDarkAppearance(appearance) ? 'dark' : 'light'];
-  const placed = placeChart(data, x, snapGrid(y), w, widthOf, roles, wrap, geometryScale, layout, colors);
+  const placed = placeChart(data, x, snapGrid(y), w, widthOf, roles, wrap, geometryScale, geom => layout({...geom, budget}), colors);
   const scope = scopeOf(data);
   const laid = scope ? {...placed, scope} : placed;
   return {laid, h: laid.h, anchors: laid.anchors};

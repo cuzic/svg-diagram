@@ -11,6 +11,7 @@ import {analyzeDocumentFit, smallTextSources} from './fit.ts';
 import type {layoutBoxLike} from './layout-box-like.ts';
 import type {fitLineScale} from './layout-cause-fit.ts';
 import {createLayoutWith} from './layout-core.ts';
+import type {LayoutWork} from './layout-work-budget.ts';
 import {layoutFitted} from './layout-fit-width.ts';
 import {basicExtentOf, figureMetricsForExtent, layoutFinding, unionOf} from './figure-metrics.ts';
 import {addScoped, emptyScopes} from './scope-table.ts';
@@ -107,7 +108,7 @@ function size(name: string, value: number, min: number): number {
 const keyOf = (text: string, size: number, weight: number, font: string): string => JSON.stringify([text, size, weight, font]);
 
 /** @internal Shared layout and SVG emission for selective output formats. */
-export async function prepareBands(bands: readonly DefinedBand[], opts: PreparationOptions, entry = 'renderBands') {
+export async function prepareBands(bands: readonly DefinedBand[], opts: PreparationOptions, entry = 'renderBands', work?: LayoutWork) {
   let palette = opts.diagramData?.palette;
   if (opts.palette !== undefined && opts.palette !== false) {
     if (!opts.paletteMaker) throw new Error(`${entry}: palette には svg-diagram/palette の paletteMaker を paletteMaker に指定してください`);
@@ -277,7 +278,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
       if (def.internal) return def.layout;
       const place = def.layout;
       return (_band, ctx, x, w) => {
-        const {laid, h, anchors} = place(input, {x, y: ctx.y, w, widthOf: ctx.widthOf, roles: ctx.roles, theme, tones: ctx.tones, appearance: ctx.d.appearance, wrap: def.nodeBoxes ? ctx.nodeWrap ?? ctx.wrap : ctx.wrap, keepWords: ctx.keepWords, space: ctx.space, today, canvas, geometryScale, padX: ctx.d.padX, padY: ctx.d.padY});
+        const {laid, h, anchors} = place(input, {x, y: ctx.y, w, widthOf: ctx.widthOf, roles: ctx.roles, theme, tones: ctx.tones, appearance: ctx.d.appearance, wrap: def.nodeBoxes ? ctx.nodeWrap ?? ctx.wrap : ctx.wrap, keepWords: ctx.keepWords, space: ctx.space, budget: ctx.routing.work, today, canvas, geometryScale, padX: ctx.d.padX, padY: ctx.d.padY});
         const scope = scopeOf(input);
         if ('id' in input && input.id) ctx.register(input.id, laid, 'each band needs a unique id');
         for (const anchor of anchors ?? []) {
@@ -336,7 +337,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     // each side keeps PAD_FLOOR, unscaled (a line's width does not grow with the text); every reader of padX / padY gets these numbers
     const spacing = {padX: Math.max(PAD_FLOOR, grown(padX)), padY: Math.max(PAD_FLOOR, grown(padY)), gap: grown(gap)};
     return () => {
-      try { return layout({...data, ...spacing}, roles, widthOf, opts.maxHeight); } catch (e) {
+      try { return layout({...data, ...spacing}, roles, widthOf, opts.maxHeight, work); } catch (e) {
         // a figure that does not fit (lib/fit-width.ts): say its width again as the diagram's less the margins (a part that wrapped the message keeps its words)
         const failure = (e as {failure?: (frame?: {width: number; margins: number; canvas: boolean}) => string}).failure;
         if (failure) (e as Error).message = (e as Error).message.replace(failure(), () => failure({width: data.width, margins: 2 * spacing.padX, canvas: !!canvas}));
@@ -480,8 +481,8 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
 }
 
 /** Render a vertical stack of bands whose definitions are carried by their values. */
-export async function renderBands(bands: readonly DefinedBand[], opts: Options) {
-  const {placed, verdict, emit, fit, fontScale} = await prepareBands(bands, opts);
+export async function renderBands(bands: readonly DefinedBand[], opts: Options, work?: LayoutWork) {
+  const {placed, verdict, emit, fit, fontScale} = await prepareBands(bands, opts, undefined, work);
   const svg = emit(placed);
   return {svg, width: placed.width, height: placed.canvasHeight, xml: xmlProblems(svg), verdict, fit, fontScale, laidOut: placed};
 }

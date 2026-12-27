@@ -96,7 +96,7 @@ export function networkCanvas(g: ChartGeom, nodes: {id: string; label: string; w
   const contentH = (size: {w: number; h: number}): number => size.h * scaleOf(size) + 16 + legendH + top;
   const oyOf = (size: {w: number; h: number}): number => g.y + 8 + top + Math.floor(Math.max(0, (g.height ?? 0) - contentH(size)) / 2 / 4) * 4;
   const placeIn = (size: {w: number; h: number}) => (p: Pt): Pt => { const scale = scaleOf(size), ox = oxOf(size), oy = oyOf(size); return vertical ? {x: ox + p.y * scale, y: oy + p.x * scale} : {x: ox + p.x * scale, y: oy + p.y * scale}; };
-  const {lay, routes: paths, size: natural} = layeredAttempt(nodes.map(n => ({id: n.id, size: vertical ? {w: n.h, h: n.w} : {w: n.w, h: n.h}})), edges, {dir: 'right', gap: 28, levelGap: 76}, {transpose: vertical, place: placeIn, tighten: true, straighten});
+  const {lay, routes: paths, size: natural} = layeredAttempt(nodes.map(n => ({id: n.id, size: vertical ? {w: n.h, h: n.w} : {w: n.w, h: n.h}})), edges, {dir: 'right', gap: 28, levelGap: 76}, {budget: g.budget, transpose: vertical, place: placeIn, tighten: true, straighten});
   const naturalH = natural.h, scale = scaleOf(natural), ox = oxOf(natural), oy = oyOf(natural);
   const positions = new Map<string, {x: number; y: number; w: number; h: number}>();
   for (const [id, p] of lay.nodes) positions.set(id, vertical ? {x: ox + p.y * scale, y: oy + p.x * scale, w: p.h * scale, h: p.w * scale} : {x: ox + p.x * scale, y: oy + p.y * scale, w: p.w * scale, h: p.h * scale});

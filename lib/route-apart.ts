@@ -6,6 +6,7 @@ import {bendsOf, crossingsWith, gainsRunPairs, runsTogether} from './polyline-me
 import type {RoutedRuns} from './polyline-metrics.ts';
 import type {Pt} from './graph-layout.ts';
 import {must} from './must.ts';
+import type {LayoutWorkBudget} from './layout-work-budget.ts';
 
 export interface ApartEdge {from: string; to: string; self?: boolean; outer?: boolean}
 export interface ApartIn {
@@ -19,6 +20,7 @@ export interface ApartIn {
   sep?: number;
   /** ADR 0070 D7: the scale of the lines (a cause tree's own band on a canvas): `CLEAR`, `JOG` and the steps are multiplied by it. Default 1. */
   scale?: number;
+  budget?: LayoutWorkBudget | undefined;
 }
 
 /** A moved run keeps this clear of every box that is not an end of its arrow (the pierce test then counts a run that comes nearer). */
@@ -30,7 +32,7 @@ const STEPS0 = [8, -8, 16, -16, 24, -24];
 /** Arrows from one tail or into one head merge on purpose (the ones into an AND are D11-D13's): only arrows with no end in common are counted as beside. An AND's arrow may move, but never next to another arrow (`near`). */
 const related = (a: ApartEdge, b: ApartEdge): boolean => a.from === b.from || a.to === b.to;
 
-export function moveApart({routes, edges, rects, headRun, sep, scale = 1}: ApartIn): Map<number, Pt[]> {
+export function moveApart({routes, edges, rects, headRun, sep, scale = 1, budget}: ApartIn): Map<number, Pt[]> {
   const CLEAR = Math.round(CLEAR0 * scale), JOG = Math.round(JOG0 * scale), STEPS = STEPS0.map(d => Math.round(d * scale));
   const out = new Map(routes);
   const runCache = new WeakMap<Pt[], RoutedRuns>();
@@ -96,6 +98,7 @@ export function moveApart({routes, edges, rects, headRun, sep, scale = 1}: Apart
       if (!movable(i)) continue;
       const r = out.get(i);
       if (!r || r.length < 4) continue;
+      if (budget) budget.route((r.length - 1) * Math.ceil(Math.sqrt(out.size)));
       const now = beside(i, r);
       if (!now.length) continue;
       const rest = [...out].filter(([j]) => j !== i).map(([, p]) => p), baseX = crossingsWith(r, rest), baseP = pierces(i, r), baseN = near(i, r);
