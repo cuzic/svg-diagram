@@ -2190,3 +2190,15 @@ CI と同じフォントの Docker で、検査と作り直しをする（Docker
 - `--write` のあとは、`git diff --stat examples/out` で変わった図を確かめ、`contact-sheet.ts` で前後を並べて目で見てからコミットする（前の版は `git show HEAD:examples/out/x.svg > /tmp/old.svg` で取り出す。`svg-diagram diff /tmp/old.svg examples/out/x.svg` は違いを言葉で説明する）。意図しない図が変わっていたら、作り直さずに原因を調べる。
 - コンテナの `node_modules` と pnpm のストアは `.cache/golden-docker/` に置く（手元の `node_modules` は別の OS 用のことがあるため使わない）。`docker` に sudo が要るなら `DOCKER="sudo docker" scripts/golden-docker.sh`。
 - PowerPoint の golden（`examples/out/pptx-golden.json`、`pnpm golden:pptx`）も、同じ測り方（同じ Noto Sans JP）で決まる。CI の `golden (examples/out)` のジョブが、PR ごとに `pnpm golden:pptx` で比べる（違えば落ちる）。作り直しは手で動かす workflow `pptx-golden`（`update=true`）で行い、artifact の `pptx-golden.json` をコミットする（ADR 0027）。Docker でも `pnpm golden:pptx` で比べられる。
+
+### 非公開ラベルのガード（開発者向け）
+
+このリポジトリは公開なので、手元の非公開の図の文言（ラベル）を commit・PR・Issue に書かない。`scripts/label-guard/` がこれを機械的に止める。
+
+    node scripts/label-guard/build-dict.ts <ディレクトリかファイル>...   # 辞書を作る
+
+- 辞書は `~/.config/svg-diagram/private-labels.txt`（リポジトリの外、mode 0600）。元は、渡したパスの下の `*.diagram.ts`・`deck.json`・`*.spec.json`（ファイルを直に渡せば任意の `.ts` / `.json`）の文字列。パスを省くと `~/.config/svg-diagram/label-sources.txt`（1 行 1 パス）を読む。
+- 誤検知を抑えるため、4 文字未満の和文、空白を含む 12 文字以上でない英語、数字・記号だけの語、このリポジトリの追跡ファイルに既にある語は辞書に入れない。表示するのは件数だけで、語そのものは出さない。
+- `node scripts/label-guard/check.ts --staged | --file <path> | --hook` が検査する。当たると、語の id（sha256 の先頭 10 桁）と位置だけを出して失敗する。誤検知なら、その id を `~/.config/svg-diagram/private-labels-allow.txt` に 1 行ずつ足す。辞書が無ければ何も検査しない。
+- Claude Code は `.claude/settings.json` の PreToolUse hook が、`git commit`（staged diff とメッセージ）と `gh pr|issue create|edit|comment`（本文と `--body-file`）を止める。
+- git の hook は任意: `git config core.hooksPath .githooks`（pre-commit が staged diff、commit-msg がメッセージを見る）。
