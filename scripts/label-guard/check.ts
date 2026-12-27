@@ -124,7 +124,7 @@ function hookTexts(input: { tool_input?: { command?: unknown }; cwd?: unknown })
   const { bare, arg } = shellArgs(cmd);
   // Decided on the raw command, so `bash -c "gh …"` and heredoc scripts count too.
   // `git [global options] <commit|merge|…>`; `git diff -- merge.ts` is not a commit.
-  const isGit = /\bgit(?:\s+(?:-[Cc]\s+\S+|--(?:git-dir|work-tree|namespace)\s+\S+|-\S+))*\s+(?:commit|merge|tag|revert|cherry-pick)\b/.test(
+  const isGit = /\bgit(?:\s+(?:-[Cc]\s+(?:"[^"]*"|'[^']*'|\S+)|--(?:git-dir|work-tree|namespace)\s+\S+|-\S+))*\s+(?:commit|merge|tag|revert|cherry-pick)\b/.test(
     cmd,
   );
   // Any gh call can publish text (pr/issue/release bodies, review comments); the whole command is checked.
@@ -143,7 +143,7 @@ function hookTexts(input: { tool_input?: { command?: unknown }; cwd?: unknown })
   );
   const find = (f: string): string | undefined =>
     dirs.map((d) => expand(f, d)).find((x) => existsSync(x) && statSync(x).isFile() && statSync(x).size <= 1 << 20);
-  const read = new Set<string>();
+  const read = new Set([resolve(DICT), resolve(ALLOW)]); // never scan the dictionary itself
   const add = (p: string, label: string): void => {
     if (read.has(p)) return;
     read.add(p);
@@ -160,7 +160,9 @@ function hookTexts(input: { tool_input?: { command?: unknown }; cwd?: unknown })
     else unread++;
   }
   // Any other word that names an existing file may feed the text (`$(< f)`, `"$(sed … f)"`, `cat f | gh …`): read it too.
-  for (const t of noHeredocs(cmd).split(/[\s;&|()<>"'`$=]+/)) {
+  // $VAR is expanded first (`"$(cat $HOME/b.md)"`); `=@` splits `gh api -F body=@b.md`.
+  const vars = noHeredocs(cmd).replace(/\$\{?(\w+)\}?/g, (_, v: string) => process.env[v] ?? '');
+  for (const t of vars.split(/[\s;&|()<>"'`$=@]+/)) {
     const p = t && !t.startsWith('-') ? find(t) : undefined;
     if (p) add(p, t);
   }

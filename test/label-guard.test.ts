@@ -141,6 +141,17 @@ test('check --hook: blocks gh bodies, body files and other gh text with exit 2, 
     assert.ok(f.stderr.includes('body.md:2'), c);
     noWord(f);
   }
+  for (const c of [
+    'gh pr create --body "$(cat $LG_BODY_DIR/body.md)"',
+    'gh pr create --body "$(cat "${LG_BODY_DIR}/body.md")"',
+    'gh api repos/o/r/pulls/1/comments -F body=@body.md',
+  ]) {
+    const f = hook({ ...env, LG_BODY_DIR: dir }, dir, c);
+    assert.equal(f.status, 2, c);
+    assert.ok(f.stderr.includes('body.md:2'), c);
+  }
+  const dictNamed = hook(env, dir, `gh pr comment 1 --body "see ${env.LABEL_GUARD_DICT}"`);
+  assert.equal(dictNamed.status, 0, 'the dictionary itself is never scanned');
   for (const c of [`bash -c "gh pr comment 1 --body '${WORD}'"`, `bash <<'EOF'\ngh pr comment 1 --body '${WORD}'\nEOF`])
     assert.equal(hook(env, dir, c).status, 2, c);
   assert.equal(hook(env, dir, "gh pr create --body-file /dev/stdin <<'EOF'\nok\nEOF").status, 0);
@@ -229,6 +240,9 @@ test('check --hook: only git subcommands that make commits trigger the work-tree
   writeFileSync(join(r, 'new.md'), `${WORD}\n`);
   assert.equal(hook(env, r, 'git diff -- lib/merge.ts').status, 0);
   assert.equal(hook(env, r, 'git -c core.pager=cat tag v1').status, 2);
+  const spaced = join(dir, 'a dir');
+  mkdirSync(spaced);
+  assert.equal(hook(env, dir, `git -C "${spaced}" commit -m '${WORD}'`).status, 2);
 });
 
 test('check --hook: a large change set is still checked (no stack overflow passing silently)', () => {
