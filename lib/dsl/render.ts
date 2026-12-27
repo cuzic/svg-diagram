@@ -11,10 +11,10 @@ import {throwAtDiagram} from '../source-ref.ts';
 import {normalizeIdPrefix, prepareForEmbedding, prepareHtmlForEmbedding} from '../svg-ids.ts';
 import type {EmbedOptions} from '../svg-ids.ts';
 
-/** detachData() plus the pictures image() left unread, read from the source's folder. */
-function detach<D extends DiagramData>(d: D): D {
+/** detachData() plus the pictures image() left unread, read from the source's folder (`slide`: a deck's own drawing of a slide's figure, ADR 0140 D1). */
+function detach<D extends DiagramData>(d: D, slide = false): D {
   const out = detachData(d);
-  resolveImages(walkBands(out.bands), out.sourceDir ?? process.cwd());
+  resolveImages(walkBands(out.bands), out.sourceDir ?? process.cwd(), slide);
   out.measure ??= defaultMeasureSettings();
   return out;
 }
@@ -34,9 +34,14 @@ export function renderWithStages(input: Diagram, opts: RenderOptions, maxHeight?
   return render(input, opts, maxHeight).catch(e => throwAtDiagram(e, input));
 }
 
-async function render(input: Diagram, opts: RenderOptions, maxHeight?: number) {
+/** @internal A deck drawing a slide's figure (ADR 0140 D1: its pictures are read again at each drawing, so they are that slide's only). Not on renderDiagram's options: a helper's own drawing must stay data. */
+export async function renderSlideFigure(input: Diagram, opts: RenderOptions): Promise<RenderResult> {
+  return (await render(input, opts, undefined, true).catch(e => throwAtDiagram(e, input))).result;
+}
+
+async function render(input: Diagram, opts: RenderOptions, maxHeight?: number, slidePictures = false) {
   if (opts.idPrefix !== undefined) normalizeIdPrefix(opts.idPrefix); // before the layout, not after it
-  const d = detach(input);
+  const d = detach(input, slidePictures);
   const notes: string[] = [];
   let budget: SlideBudget | null = null;
   let budgetSource: RenderResult['budgetSource'] = null;

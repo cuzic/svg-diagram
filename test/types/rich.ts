@@ -1,5 +1,5 @@
 // Type-level tests for rich text (ADR 0003): which fields take em.* parts, and that a band never holds them. Never executed (see ids.ts).
-import {banner, box, caption, diagram, em, group, row, stat, swimlane, wf} from '../../lib/dsl.ts';
+import {banner, box, caption, diagram, em, group, row, stat, swimlane, table, wf} from '../../lib/dsl.ts';
 import type {GroupBand} from '../../lib/types/containers.ts';
 import type {SwimlaneStepBand} from '../../lib/types/sequence-table-swimlane.ts';
 import type {BannerBand, BoxBand, BoxLine, CaptionBand, RichText, Styled} from '../../lib/types/text-bands.ts';
@@ -62,4 +62,13 @@ export function richCases(): void {
   // @ts-expect-error the same for a banner
   diagram({theme: 'blue'}).add({type: 'banner', tone: 'accent', headline: [em.b('x')]});
   row([box({title: ['a', em.b('b')]})]);
+}
+
+// ADR 0138: em.code() goes in a table cell's text (and a note row), nowhere else; a cell takes no other em.* part.
+export function codeCases(): void {
+  table([{label: 'a'}, {label: 'b'}], [['x', {text: [em.code('acme --version'), ' を打つ']}], {note: ['y ', em.code('pwsh')]}]);
+  // @ts-expect-error em.code() is not rich text in a box
+  box({body: ['a ', em.code('x')]});
+  // @ts-expect-error em.b() is not inline code in a cell
+  table([{label: 'a'}], [[{text: [em.b('x')]}]]);
 }

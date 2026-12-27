@@ -124,9 +124,8 @@ export function configureMeasure(cfg: Pick<Config, 'measure' | 'fonts'>): void {
 /** The process default settings (read from the cwd's config the first time). */
 export function defaultMeasureSettings(): MeasureSettings { return defaults ??= measureSettingsOf(loadConfig()); }
 
-/** Which engine measures by default now, and whether the person chose it (`measure` / SVG_DIAGRAM_MEASURE) rather than it being the default. */
-export function currentMeasure(): {backend: 'chromium' | 'font'; explicit: boolean} {
-  const s = defaultMeasureSettings();
+/** Which engine measures by default now (or with these settings), and whether the person chose it (`measure` / SVG_DIAGRAM_MEASURE) rather than it being the default. */
+export function currentMeasure(s: MeasureSettings = defaultMeasureSettings()): {backend: 'chromium' | 'font'; explicit: boolean} {
   return {backend: engineOf(s), explicit: s.explicit};
 }
 

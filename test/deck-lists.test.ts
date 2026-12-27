@@ -28,7 +28,7 @@ const width: TextWidth = (t, size, bold) => [...t].length * size * (bold ? 1.05 
 const EXAMPLE = path.join(import.meta.dirname, '..', 'examples', 'lists-deck.json');
 const example = (): DeckSpec => JSON.parse(fs.readFileSync(EXAMPLE, 'utf8')) as DeckSpec;
 /** ADR 0127 D9 example 2: numbered heads and texts, one emphasis, in one cell. */
-const LEARN = example().slides[0] as DeckSpec['slides'][number];
+const LEARN_AT = example().slides.findIndex(s => s.title?.startsWith('この 90 分')), LEARN = example().slides[LEARN_AT] as DeckSpec['slides'][number];
 const texts = (bs: readonly Block[]) => bs.filter((b): b is TextBlock => b.kind === 'text');
 const lineOf = (b: TextBlock) => b.lines.map(l => l.map(r => r.text).join('')).join('|');
 
@@ -203,8 +203,8 @@ test('the same blocks on the slide SVG, the .pptx and Claude\'s Slides: the band
   const got = loadDeck(EXAMPLE);
   assert.ok(got.ok, JSON.stringify(got));
   const r = await renderDeck(got.loaded, {measure: 'font', fonts: JA_FONTS});
-  assert.match(r.slides[0]?.svg ?? '', /<rect [^>]*fill="#EEF4FB"\/><rect [^>]*width="4"[^>]*fill="#1F5FA8"\/>/);
-  assert.match(r.slides[0]?.text ?? '', /・在庫の 3 つの数字: 手元の量/, 'the alt text reads the list');
+  assert.match(r.slides[LEARN_AT]?.svg ?? '', /<rect [^>]*fill="#EEF4FB"\/><rect [^>]*width="4"[^>]*fill="#1F5FA8"\/>/);
+  assert.match(r.slides[LEARN_AT]?.text ?? '', /・在庫の 3 つの数字: 手元の量/, 'the alt text reads the list');
 });
 
 test('examples/lists-deck.json: drawn by serve and the PowerPoint writer with no error, warning or finding', async () => {

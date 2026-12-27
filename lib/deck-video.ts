@@ -42,6 +42,17 @@ export function videoOnSlide(v: DeckVideo, laidOut: LaidOutDiagram, place: {x: n
     x: f((place.x + r.x * place.k) / slide.w), y: f((place.y + r.y * place.k) / slide.h), w: f(r.w * place.k / slide.w), h: f(r.h * place.k / slide.h)};
 }
 
+/** ADR 0137 D6: a command's copy button over a slide: what it copies, its slots' hints (or samples), its number, and its room as fractions of the slide. */
+export interface SlideCopy {text: string; slots: string[]; n?: number; x: number; y: number; w: number; h: number}
+/** More copy buttons than this on one slide are warned about, and a page drops the rest (ADR 0137 D6). */
+export const MAX_SLIDE_COPIES = 30;
+/** The copy targets of a figure's bands (`targets` of each laid-out band: a band definition's copyTargets), placed as videoOnSlide places a video. */
+export function copiesOnSlide(laidOut: LaidOutDiagram, targets: (band: LaidOutDiagram['laidOut'][number]) => readonly {text: string; slots: readonly string[]; n?: number; rect: {x: number; y: number; w: number; h: number}}[] | undefined, place: {x: number; y: number; k: number}, slide: {w: number; h: number}): SlideCopy[] {
+  const f = (n: number) => Math.round(n * 1e4) / 1e4;
+  return laidOut.laidOut.flatMap(b => targets(b) ?? []).map(t => ({text: t.text, slots: [...t.slots], ...(t.n === undefined ? {} : {n: t.n}),
+    x: f((place.x + t.rect.x * place.k) / slide.w), y: f((place.y + t.rect.y * place.k) / slide.h), w: f(t.rect.w * place.k / slide.w), h: f(t.rect.h * place.k / slide.h)}));
+}
+
 /** The content types of the files a slide's video may name. */
 export const MEDIA_TYPES: Readonly<Record<string, string>> = {'.mp4': 'video/mp4', '.webm': 'video/webm', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg'};
 /** Where a media file is served, relative to the deck's page (ADR 0124 D5): m/<16 hex of its SHA-256>.<extension>. */

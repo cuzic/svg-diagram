@@ -206,7 +206,12 @@ test('D30: a spelling that differs across slides, words compared whole; within o
   assert.deepEqual(said([{title: 'ユーザーとユーザ'}, {title: '声'}]), [], 'only one slide holds them');
   assert.equal(said([{title: 'ユーザーとユーザ'}, {title: 'ユーザの声'}]).length, 1, 'a slide holding both does not hide the deck\'s');
   assert.equal(said([{title: '表', columns: [{text: 'ユーザーの声'}, {text: 'x'}]}, {title: 'z', answer: 'ユーザの声'}]).length, 1, 'a column\'s text and an answer count');
-  assert.equal(said([{title: 'x', figure: {version: 1, title: 'f', parts: [{type: 'pyramid', layers: ['サーバー', 'b']}]}}, {title: 'サーバの数'}]).length, 1, 'a figure\'s text counts');});
+  assert.equal(said([{title: 'x', figure: {version: 1, title: 'f', parts: [{type: 'pyramid', layers: ['サーバー', 'b']}]}}, {title: 'サーバの数'}]).length, 1, 'a figure\'s text counts');
+  // #693: a command, a package ID and a domain in a table are spelt as the tool wants
+  const table = {version: 1, title: 'AcmeCloud の入れ方', parts: [{type: 'table', columns: [{label: 'すること'}, {label: 'コマンド'}],
+    rows: [['AcmeCloud の CLI を入れる', 'winget install AcmeCorp.acmecloud'], ['ログインする', 'acmecloud login --host acmecloud.example.com']]}]};
+  assert.deepEqual(said([{title: '入れ方を確かめる', figure: table}, {title: 'AcmeCloud の印が出る'}]), []);
+  assert.equal(said([{title: 'Github で開く'}, {title: 'GitHub に置く'}]).length, 1, 'a prose variant still counts');});
 
 test('review round 1 of the D2/D3/D7 PR: a "here" map is not the title\'s count; D7 reads ず, 〜合い, nested brackets and a word that starts with は / が', () => {
   const deck = {sections: ['3つの課題', '打ち手', 'まとめ', '付録'].map((title, k) => ({id: `s${k}`, title, short: title})), slides: [{layout: 'here', section: 's0'}, {title: 'x', section: 's1'}]};
@@ -219,6 +224,15 @@ test('D9 reads every string of a part but ids and enum values: a table\'s rows, 
   const fig = {version: 1, title: 'f', parts: [{type: 'table', columns: [{label: 'a'}], rows: [['止める。次へ。']], tone: 'muted'}]};
   assert.deepEqual(rules({slides: [{title: '表', figure: fig}]} as DeckSpec).filter(r => r.startsWith('text-two')), ['text-two-sentences slides[0].figure.parts[0].rows[0][0]']);
   assert.deepEqual(specTexts({parts: [{type: 'flowchart', nodes: [{id: 'a', label: 'L', tone: 'accent'}], edges: [{from: 'a', to: 'a'}]}]}).map(t => t.text), ['L']);
+});
+
+test('specTexts (ADR 0138): a table\'s {code} pieces and monospace cells / columns are code, not text; a note row is text', () => {
+  const part = {type: 'table', columns: [{label: '手順'}, {label: 'コマンド', mono: true}], rows: [
+    ['入る', 'acmecloud login'], {cells: [{text: 'acmecloud sync', mono: true}, '同期']}, [{text: [{code: 'acmecloud up'}, ' で上げる']}, {text: '見る', mono: false}],
+    {note: ['ここから ', {code: 'acmecloud'}, ' を使う']}]};
+  assert.deepEqual(specTexts({parts: [part]}).map(t => t.at.replace(/^parts\[0\]\./, '') + '=' + t.text), [
+    'columns[0].label=手順', 'columns[1].label=コマンド', 'rows[0][0]=入る', 'rows[2][0].text[1]= で上げる', 'rows[2][1].text=見る',
+    'rows[3].note[0]=ここから ', 'rows[3].note[2]= を使う']);
 });
 
 test('deckReview (pptx/deck/edge): the findings and outline the drawn deck reports, without drawing it', async () => {

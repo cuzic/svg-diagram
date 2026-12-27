@@ -30,6 +30,7 @@ export * from './chat.ts';
 export * from './route-strip.ts';
 export * from './calendar.ts';
 export * from './geo-map.ts';
+export * from './terminal.ts';
 export * from './image.ts';
 export * from './sequence-table-swimlane.ts';
 export * from './wireframe.ts';
@@ -49,6 +50,7 @@ import type {ChatBand, LaidOutChat} from './chat.ts';
 import type {LaidOutRouteStrip, RouteStripBand} from './route-strip.ts';
 import type {CalendarBand, LaidOutCalendar} from './calendar.ts';
 import type {GeoMapBand, LaidOutGeoMap} from './geo-map.ts';
+import type {LaidOutTerminal, TerminalBand} from './terminal.ts';
 import type {BowtieBand, LaidOutBowtie, BpmnBand, FtaBand, LaidOutFta, CauseBand, ClassesBand, CloudBand, LaidOutBpmn, LaidOutCause, LaidOutClasses, LaidOutCloud, LaidOutStates, LaidOutTree, StatesBand, TreeBand} from './diagrams.ts';
 import type {DiscussionBand} from './discussion.ts';
 import type {CurveBand, LaidOutCurve, LaidOutPlane, LaidOutPyramid, PlaneBand, PyramidBand} from './figures.ts';
@@ -65,12 +67,12 @@ import type {LaidOutScreens, LaidOutWireframe, ScreensBand, WireframeBand} from 
 export type Band =
   | ChartBand
   | CaptionBand | BoxBand | BannerBand | GroupBand | LegendBand | SpacerBand | RawBand | StatusBand
-  | RowBand | GroupRowBand | GridBand | AreasBand | ConnectBand | PyramidBand | CurveBand | PlaneBand | BarsBand | PeopleBand | DotsBand | MathBand | TimelineBand | NumericTimelineBand | TreeBand | StatesBand | CauseBand | CloudBand | GanttBand | ClassesBand | BpmnBand | FtaBand | BowtieBand | ComicBand | ChatBand | RouteStripBand | GeoMapBand | CalendarBand | ImageBand | QuadrantBand | FlowShapeBand | WordArtBand
+  | RowBand | GroupRowBand | GridBand | AreasBand | ConnectBand | PyramidBand | CurveBand | PlaneBand | BarsBand | PeopleBand | DotsBand | MathBand | TimelineBand | NumericTimelineBand | TreeBand | StatesBand | CauseBand | CloudBand | GanttBand | ClassesBand | BpmnBand | FtaBand | BowtieBand | ComicBand | ChatBand | RouteStripBand | GeoMapBand | CalendarBand | TerminalBand | ImageBand | QuadrantBand | FlowShapeBand | WordArtBand
   | SequenceBand | TableBand | SwimlaneBand | WireframeBand | ScreensBand | DiscussionBand;
 export type LaidOutBand = (
   | LaidOutChart
   | LaidOutCaption | LaidOutBox | LaidOutBanner | LaidOutGroup | LaidOutLegend | LaidOutRow | LaidOutGrid
-  | LaidOutRaw | LaidOutStatus | LaidOutPyramid | LaidOutCurve | LaidOutPlane | LaidOutBars | LaidOutImage | LaidOutPeople | LaidOutDots | LaidOutMath | LaidOutQuadrant | LaidOutFlowShape | LaidOutWordArt | LaidOutTimeline | LaidOutTree | LaidOutStates | LaidOutCause | LaidOutCloud | LaidOutGantt | LaidOutClasses | LaidOutBpmn | LaidOutFta | LaidOutBowtie | LaidOutComic | LaidOutChat | LaidOutRouteStrip | LaidOutGeoMap | LaidOutCalendar | LaidOutSwimlane | LaidOutSequence | LaidOutTable
+  | LaidOutRaw | LaidOutStatus | LaidOutPyramid | LaidOutCurve | LaidOutPlane | LaidOutBars | LaidOutImage | LaidOutPeople | LaidOutDots | LaidOutMath | LaidOutQuadrant | LaidOutFlowShape | LaidOutWordArt | LaidOutTimeline | LaidOutTree | LaidOutStates | LaidOutCause | LaidOutCloud | LaidOutGantt | LaidOutClasses | LaidOutBpmn | LaidOutFta | LaidOutBowtie | LaidOutComic | LaidOutChat | LaidOutRouteStrip | LaidOutGeoMap | LaidOutCalendar | LaidOutTerminal | LaidOutSwimlane | LaidOutSequence | LaidOutTable
   | LaidOutWireframe | LaidOutScreens) & Dimmed;
 /** layoutDiagram() output: the diagram data plus everything layout computed. */
 export interface LaidOutDiagram extends DiagramData {

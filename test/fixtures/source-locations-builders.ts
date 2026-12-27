@@ -116,6 +116,7 @@ export const calls = {
   bowtie: () => dsl.bowtie({top: 'A', threats: [item], consequences: [item]}),
   comic: () => dsl.comic({version: 1, title: 'A', layout: '1x2', cast: {}, panels: []}),
   calendar: () => dsl.calendar({from: '2031-04-01', to: '2031-04-07'}),
+  terminal: () => dsl.terminal({shell: 'bash', lines: [{cmd: 'acme --version'}]}),
   routeStrip: () => dsl.routeStrip([{stops: [{at: '9:10', label: 'A'}, {at: '9:40', label: 'B'}]}]),
   geoMap: () => dsl.geoMap({places: [{lat: 35, lon: 138, label: 'A'}]}),
   chat: () => dsl.chat({version: 1, title: 'A', cast: {}, dialogue: []}),

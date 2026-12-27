@@ -1,7 +1,7 @@
 // A deck slide as one 1280 × 720 SVG with every text outlined (ADR 0056 D2): the blocks of lib/deck-layout.ts (the same places as the
 // .pptx), the figure's own SVG nested where the layout puts it. Pure: the font comes in as a port (lib/svg-outline.ts), so the same code
 // runs wherever a font can be handed in.
-import {SLIDE_H, SLIDE_W, type Block, type DeckLayout, type TextBlock} from '../deck-layout.ts';
+import {SLIDE_H, SLIDE_W, calloutLabel, type Block, type DeckLayout, type TextBlock} from '../deck-layout.ts';
 import {stripAutoBlock} from '../appearance-auto.ts';
 import {prefixTagIds} from '../svg-ids.ts';
 import {outlineText, type OutlineFont} from '../svg-outline.ts';
@@ -45,8 +45,9 @@ function textSvg(b: TextBlock, box: TextBoxFn): string {
   }).join('');
 }
 
+// a rectangle without a radius or a line (all but a list's frames, ADR 0127) is written as before, attribute for attribute
 const blockSvg = (b: Block, box: TextBoxFn): string => b.kind === 'text' ? textSvg(b, box)
-  : `<rect x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" fill="#${b.fill}"/>`;
+  : `<rect x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}"${b.radius ? ` rx="${n(b.radius)}"` : ''} fill="#${b.fill}"${b.stroke ? ` stroke="#${b.stroke}" stroke-width="1"` : ''}/>`;
 
 /**
  * The figure's SVG as the content of a nested <svg> at `place`: no XML declaration, no <metadata>, and (ADR 0056 D2) the light side of an
@@ -88,5 +89,5 @@ export function slideText(s: {title?: string; answer?: string; lead?: string; ca
   const cols = (s.columns ?? []).flatMap((c, j) => [c.caption, columnTitles[j], c.text]);
   // a cover's fields in the order they are seen (ADR 0066 D10)
   if (s.layout === 'cover') return [s.event, s.title, s.lead, s.date, s.presenter, s.source].filter((t): t is string => !!t).join('\n');
-  return [s.title, s.answer, s.lead, figureTitle, ...cols, ...(s.callouts ?? []).map(c => (c.label ?? '') + c.text), s.source].filter((t): t is string => !!t).join('\n');
+  return [s.title, s.answer, s.lead, figureTitle, ...cols, ...(s.callouts ?? []).map(c => calloutLabel(c.label) + c.text), s.source].filter((t): t is string => !!t).join('\n');
 }

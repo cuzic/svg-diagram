@@ -67,7 +67,7 @@ const HELP = `<div id="help" class="help" hidden role="dialog" aria-label="シ�
  * a swipe, the wheel, the overview, a slide number); the bar shows where the presenter is and brings the viewer back there.
  */
 export function viewerPage(title: string, cfg: PageConfig, assets: PageAssets = SERVED): string {
-  return page(title, cfg, `<main class="stage" id="stage"><div class="zbox" id="zbox"><img id="slide" alt="" draggable="false"><div id="vids" class="vids"></div></div><div id="spot" class="spot" hidden></div><div id="laser" class="laser" hidden></div></main>`
+  return page(title, cfg, `<main class="stage" id="stage"><div class="zbox" id="zbox"><img id="slide" alt="" draggable="false"><div id="vids" class="vids"></div><div id="copies" class="copies"></div></div><div id="spot" class="spot" hidden></div><div id="laser" class="laser" hidden></div></main>`
     + `<div id="progress" class="progress"><div id="progressbar"></div></div>`
     + `<nav id="nav" class="nav" aria-label="スライドの操作">`
     + `<button id="prev" type="button" title="前 (←)" aria-label="前のスライド">‹</button><span id="pos" class="pos">-</span>`
@@ -76,14 +76,14 @@ export function viewerPage(title: string, cfg: PageConfig, assets: PageAssets = 
     + `<button id="ov" type="button" title="一覧 (o)">一覧</button><button id="fs" type="button" title="全画面 (f)">全画面</button>`
     + `${cfg.print ? `<a id="print" href="${esc(cfg.print)}" target="_blank" rel="noopener" title="全スライドを印刷・PDF に">印刷</a>` : ''}`
     + `<button id="helpbtn" type="button" title="ショートカットキー (?)" aria-label="ショートカットキー">?</button><button id="follow" type="button" class="follow" hidden></button></nav>`
-    + `<div id="status" class="status" role="status" hidden></div><div id="live" class="sr" aria-live="polite"></div>`
+    + `<div id="status" class="status" role="status" hidden></div><div id="live" class="sr" aria-live="polite"></div><div id="copylive" class="sr" aria-live="polite"></div>`
     + `<div id="hint" class="hint" hidden>横にすると大きく見えます</div>${OVERVIEW}${HELP}`, assets);
 }
 
 /** The presenter's page: the current and next slides, the notes, the timer and pace, linking, the laser, the count of viewers, the QR, the problems. */
 export function presenterPage(title: string, cfg: PageConfig): string {
   return page(title, cfg, `<div class="pgrid">`
-    + `<section class="cur"><div class="curwrap zbox" id="stage"><img id="slide" alt="" draggable="false"><div id="vids" class="vids"></div><div id="spot" class="spot" hidden></div><div id="laser" class="laser" hidden></div></div><div id="live" class="sr" aria-live="polite"></div>`
+    + `<section class="cur"><div class="curwrap zbox" id="stage"><img id="slide" alt="" draggable="false"><div id="vids" class="vids"></div><div id="copies" class="copies"></div><div id="spot" class="spot" hidden></div><div id="laser" class="laser" hidden></div></div><div id="live" class="sr" aria-live="polite"></div><div id="copylive" class="sr" aria-live="polite"></div>`
     + `<div class="pnav"><button id="prev" type="button" aria-label="前のスライド">‹ 前</button><span id="pos" class="pos">-</span><button id="next" type="button" aria-label="次のスライド">次 ›</button>`
     + `<span class="zctl"><button id="zout" type="button" title="縮小 (-)" aria-label="縮小">－</button><button id="zreset" type="button" title="元の大きさ (0)。連動中は聴き手にも見える">100%</button><button id="zin" type="button" title="拡大 (+)" aria-label="拡大">＋</button></span></div></section>`
     + `<aside class="side"><div class="nextslide"><div class="label">次</div><img id="nextimg" alt=""></div>`
@@ -137,11 +137,19 @@ body.viewer{overflow:hidden}
 button,.nav a{font:inherit;background:#333;color:#fff;border:0;border-radius:6px;padding:4px 10px;cursor:pointer;text-decoration:none}
 button:focus-visible,.nav a:focus-visible{outline:2px solid #60a5fa;outline-offset:2px}
 .stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;touch-action:none;overflow:hidden}
-.zbox{position:relative;overflow:hidden;touch-action:none}
+.zbox{position:relative;overflow:hidden;overflow:clip;touch-action:none}
 .stage .zbox{width:100vw;max-height:100vh;aspect-ratio:16/9}
 @media (min-aspect-ratio:16/9){.stage .zbox{width:auto;height:100vh}}
 .zbox img{display:block;width:100%;height:100%;background:#fff;transition:opacity .18s;transform-origin:0 0;user-select:none;-webkit-user-drag:none}
 .vids{position:absolute;inset:0;transform-origin:0 0;pointer-events:none}.vids video{position:absolute;display:block;object-fit:contain;background:#000;pointer-events:auto}
+.copies{position:absolute;inset:0;pointer-events:none;z-index:2}
+.copies .copy{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;padding:0;pointer-events:auto;background:#ffffffb3;border:1.5px solid #6f6659;border-radius:6px;cursor:pointer}
+.copies .copy::before,.copies .copy::after{content:'';position:absolute;width:8px;height:9px;border:1.5px solid #6f6659;border-radius:2px;background:#fff}
+.copies .copy::before{left:5px;top:5px}.copies .copy::after{left:9px;top:9px}
+.zbox:hover .copies .copy,.copies .copy:focus-visible{background:#fff;border-color:#1d5fa8}.zbox:hover .copies .copy::after,.copies .copy:focus-visible::after{border-color:#1d5fa8}
+@media (pointer:coarse){.copies .copy{width:44px;height:44px;margin:-22px 0 0 -22px;background:#fff;border-color:#1d5fa8}.copies .copy::before{left:13px;top:13px}.copies .copy::after{left:18px;top:18px}}
+.copies .said{position:absolute;transform:translateY(-50%);background:#22201b;color:#fff;font-size:13px;padding:3px 8px;border-radius:6px;white-space:normal;max-width:calc(100% - 8px);pointer-events:none}
+.copies .copyta{position:absolute;transform:translateY(-50%);width:min(90%,480px);height:4.5em;pointer-events:auto;font:13px ui-monospace,monospace}
 body.zoomed .zbox{cursor:grab}body.zoomed .stage .zbox{overflow:visible}body.zoomed.panning .zbox{cursor:grabbing}
 .zctl{display:inline-flex;gap:4px;margin-left:12px}.zctl button{font-size:15px;padding:6px 10px}
 img.fading{opacity:.15}
@@ -236,6 +244,7 @@ function draw() {
   if (zoom.shown !== i) { zoom.shown = i; zoom.z = 1; zoom.x = 0.5; zoom.y = 0.5; zoom.own = false; applyZoom(); }
   setImg($('slide'), s.url, s.text);
   showVideos(s);
+  showCopies(s);
   var n = total();
   $('pos').textContent = (i + 1) + ' / ' + n;
   $('live').textContent = (i + 1) + ' / ' + n + (s.text ? ': ' + s.text.split('\n')[0] : '');
@@ -273,6 +282,77 @@ function showVideos(s) {
   });
 }
 
+// ADR 0137 D6: each command's copy button over the slide (the slide's SVG is a picture: its text cannot be selected)
+var copyList = [], closeBox = null;
+function showCopies(s) {
+  var list = (s.copies || []).slice(0, 30), key = s.url + ' ' + JSON.stringify(list), layer = $('copies');
+  if (!layer || layer.getAttribute('data-for') === key) return;
+  if (closeBox) closeBox(false);
+  layer.textContent = ''; layer.setAttribute('data-for', key); copyList = list;
+  list.forEach(function (c, k) {
+    var b = document.createElement('button'), d = document.createElement('span');
+    b.type = 'button'; b.className = 'copy';
+    b.setAttribute('aria-label', c.n ? 'コマンド ' + String.fromCodePoint(0x2460 + c.n - 1) + ' をコピー' : 'コマンドをコピー');
+    d.id = 'copyd' + k; d.className = 'sr'; d.textContent = c.text; b.setAttribute('aria-describedby', d.id);
+    // pressed with the mouse or a finger (detail > 0), the button lets the focus go: Space and Enter turn the slides again
+    b.onclick = function (e) { copyText(k, b, e.detail === 0); if (e.detail > 0) b.blur(); };
+    layer.appendChild(b); layer.appendChild(d);
+  });
+  placeCopies();
+}
+/** The buttons at the centres of their rooms: placed again at each zoom, their size kept. */
+function placeCopies() {
+  var layer = $('copies'); if (!layer) return;
+  if (closeBox) closeBox(false); // the box would stay where the button was
+  var f = frame(), w = f.width, h = f.height, z = zoom.z, tx = z === 1 ? 0 : w / 2 - z * zoom.x * w, ty = z === 1 ? 0 : h / 2 - z * zoom.y * h;
+  [].forEach.call(layer.querySelectorAll('.copy'), function (b, k) {
+    var c = copyList[k]; if (!c) return;
+    b.style.left = (tx + z * (c.x + c.w / 2) * w) + 'px'; b.style.top = (ty + z * (c.y + c.h / 2) * h) + 'px';
+  });
+}
+/** The element beside the button, inside the slide: to its right, or to its left where the right has no room; its middle at the button's, kept off the top and bottom edges. */
+function beside(el, b) {
+  var layer = $('copies'), w = layer.clientWidth, h = layer.clientHeight, bx = parseFloat(b.style.left) || 0, by = parseFloat(b.style.top) || 0;
+  var half = b.offsetWidth / 2 + 4, ew = el.offsetWidth, eh = el.offsetHeight;
+  el.style.left = Math.max(0, bx + half + ew <= w ? bx + half : bx - half - ew) + 'px';
+  el.style.top = Math.max(eh / 2, Math.min(h - eh / 2, by)) + 'px';
+}
+/** Said in #copylive (emptied first, so a screen reader reads the same words again). */
+function say(text) { var l = $('copylive'); l.textContent = ''; setTimeout(function () { l.textContent = text; }, 30); }
+function copied(k, b) {
+  var c = copyList[k], hint = c && c.slots && c.slots.length ? '置き換える所があります: ' + c.slots.join('、') : '';
+  say('コピーしました' + (hint ? '。' + hint : ''));
+  if (!hint) return;
+  [].forEach.call($('copies').querySelectorAll('.said'), function (x) { x.parentNode.removeChild(x); });
+  var said = document.createElement('div');
+  said.className = 'said'; said.textContent = hint;
+  $('copies').appendChild(said); beside(said, b);
+  setTimeout(function () { if (said.parentNode) said.parentNode.removeChild(said); }, 4000);
+}
+function copyText(k, b, fromKey) {
+  var c = copyList[k]; if (!c) return;
+  var fallback = function () {
+    // no clipboard (http:// from another computer) or refused: the command selected in a box, copied by execCommand or by the viewer's own Ctrl+C
+    if (closeBox) closeBox(false);
+    var ta = document.createElement('textarea');
+    ta.className = 'copyta'; ta.readOnly = true; ta.value = c.text; ta.setAttribute('aria-label', 'コマンド (Ctrl+C で写す。Esc で閉じる)');
+    var outside = function (e) { if (e.target !== ta) closeBox(false); };
+    closeBox = function (back) {
+      if (ta.parentNode) ta.parentNode.removeChild(ta);
+      document.removeEventListener('mousedown', outside, true); closeBox = null;
+      // back to the button only when it was pressed from the keyboard: after a click, Space turns the slide (m1)
+      if (back && fromKey) b.focus({preventScroll: true});
+    };
+    ta.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeBox(true); } });
+    $('copies').appendChild(ta); beside(ta, b); ta.focus({preventScroll: true}); ta.select();
+    document.addEventListener('mousedown', outside, true);
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    if (ok) copied(k, b); else say('コピーできませんでした。選んである文字を Ctrl+C で写す');
+  };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(c.text).then(function () { copied(k, b); }, fallback);
+  else fallback();
+}
+
 // --- zoom ------------------------------------------------------------------------------------------------------------------------
 var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 // the frame's exact size (offsetWidth / offsetHeight round to whole pixels, and the error grows with every step of a gesture)
@@ -282,6 +362,7 @@ function applyZoom() {
   zoom.x = clamp(zoom.x, 0.5 / z, 1 - 0.5 / z); zoom.y = clamp(zoom.y, 0.5 / z, 1 - 0.5 / z);
   img.style.transform = z === 1 ? '' : 'translate(' + (w / 2 - z * zoom.x * w) + 'px,' + (h / 2 - z * zoom.y * h) + 'px) scale(' + z + ')';
   if ($('vids')) $('vids').style.transform = img.style.transform;
+  placeCopies();
   document.body.classList.toggle('zoomed', z > 1);
   var r = $('zreset'); if (r) r.textContent = Math.round(z * 100) + '%';
   showLaser();
@@ -474,6 +555,8 @@ wake();
 document.addEventListener('keydown', function (e) {
   if (e.altKey || e.ctrlKey || e.metaKey || (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) return;
   var k = e.key, o = $('overview'), hp = $('help');
+  // a copy button with the focus: Enter and Space press it (they do not turn the slide); a click leaves it no focus (below)
+  if ((k === 'Enter' || k === ' ') && e.target && e.target.closest && e.target.closest('.copy')) return;
   // a video with the focus keeps its keys (space: play / pause, arrows: seek and volume); a clicker's PageDown / PageUp still turn the slides, Esc gives the keys back to the page
   if (e.target && e.target.tagName === 'VIDEO') { if (k === 'Escape') { e.target.blur(); return; } if (k !== 'PageDown' && k !== 'PageUp') return; }
   if (k === '?' || (k === 'Escape' && !hp.hidden)) { toggleHelp(); e.preventDefault(); return; }
@@ -506,7 +589,8 @@ var touchedAt = 0, sx = null, sy = null, pinch = null, panFrom = null, tapAt = 0
 var dist = function (t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); };
 var mid = function (t) { return {x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2}; };
 var pinchOf = function (t) { return {d: dist(t), z: zoom.z, m: mid(t)}; };
-var onVideo = function (e) { return !!(e.target && e.target.closest && e.target.closest('video')); };
+// a video's controls and a copy button (or its box) keep their own touches, double clicks and presses: no swipe, no zoom, no pan
+var onVideo = function (e) { return !!(e.target && e.target.closest && e.target.closest('video,.copy,.copyta')); };
 $('stage').addEventListener('touchstart', function (e) {
   if (onVideo(e)) { sx = null; panFrom = null; return; } // the video's own controls: no swipe, no pan
   if (e.touches.length >= 2) { pinch = pinchOf(e.touches); sx = null; panFrom = null; return; }
@@ -664,13 +748,25 @@ if (!presenter) window.addEventListener('hashchange', function () {
   var h = /^#(\d+)$/.exec(location.hash), n = h ? Number(h[1]) : 0;
   if (n >= 1 && n <= total() && n - 1 !== pos) goto(n - 1);
 });
+/** ADR 0137 D6: the copy buttons of a slide in slides.json, the ones of the wrong shape dropped (an old or hand-edited file): 30 at most. */
+// the invisible characters and spaces terminal() refuses (lib/terminal-wrap.ts): controls, format characters, line and paragraph separators, a space
+// other than U+0020 (curly quotes and emoji, which it refuses too, are visible and pass here)
+var BAD_TEXT = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|[^\P{Zs} ]/u;
+var unit = function (v) { return typeof v === 'number' && isFinite(v) && v >= 0 && v <= 1; };
+function copiesOf(list) {
+  return (Array.isArray(list) ? list : []).filter(function (c) {
+    return c && typeof c.text === 'string' && c.text.length > 0 && c.text.length <= 300 && !BAD_TEXT.test(c.text)
+      && Array.isArray(c.slots) && c.slots.every(function (t) { return typeof t === 'string' && t.length <= 60 && !BAD_TEXT.test(t); })
+      && (c.n === undefined || (Number.isInteger(c.n) && c.n >= 1 && c.n <= 20)) && unit(c.x) && unit(c.y) && unit(c.w) && unit(c.h) && c.x + c.w <= 1 && c.y + c.h <= 1;
+  }).slice(0, 30).map(function (c) { return {text: c.text, slots: c.slots.slice(0, 10), n: c.n, x: c.x, y: c.y, w: c.w, h: c.h}; });
+}
 /** A static site (ADR 0067 D4): the slides from slides.json, no presenter to follow; the viewer starts at #n (1..total) or the first slide. */
 function loadStatic() {
   var base;
   try { base = new URL(cfg.slides, location.href); } catch (e) { status('スライドを読めませんでした', true); return; }
   fetch(base.href, {credentials: 'same-origin'}).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then(function (j) {
     if (!j || !Array.isArray(j.slides) || !j.slides.length) throw new Error('no slides');
-    deck = {type: 'deck', slides: j.slides.map(function (s) { return {url: new URL(String(s.url), base).href, title: String(s.title || ''), text: String(s.text || ''), videos: (Array.isArray(s.videos) ? s.videos : []).map(function (v) { return {src: new URL(String(v.src), base).href, poster: v.poster ? new URL(String(v.poster), base).href : '', title: String(v.title || ''), x: +v.x, y: +v.y, w: +v.w, h: +v.h}; })}; })};
+    deck = {type: 'deck', slides: j.slides.map(function (s) { return {url: new URL(String(s.url), base).href, title: String(s.title || ''), text: String(s.text || ''), videos: (Array.isArray(s.videos) ? s.videos : []).map(function (v) { return {src: new URL(String(v.src), base).href, poster: v.poster ? new URL(String(v.poster), base).href : '', title: String(v.title || ''), x: +v.x, y: +v.y, w: +v.w, h: +v.h}; }), copies: copiesOf(s.copies)}; })};
     var h = /^#(\d+)$/.exec(location.hash), n = h ? Number(h[1]) : 0;
     pos = n >= 1 && n <= deck.slides.length ? n - 1 : 0; following = false;
     draw();

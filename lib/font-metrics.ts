@@ -23,6 +23,7 @@ import type {FontSpecs} from './types/project.ts';
 import type {OutlineFont, ShapedGlyph} from './svg-outline.ts';
 
 import {must} from './must.ts';
+import {NO_LIGATURES, scalePath, WIDE} from './text-engine-hb.ts';
 interface Loaded {file: string; index: number; name: string; face: HB.Face; font: HB.Font; upem: number; covered: Set<number>; ascender: number; descender: number}
 
 // HarfBuzz is optional (a machine that only has a browser, such as ChatGPT's Code Interpreter, has none): the import is tried once, here, and
@@ -94,15 +95,19 @@ function fontFor(family: FontFamily, weight: number, specs?: FontSpecs, required
   return f;
 }
 
-const WIDE = /[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹯＀-｠￠-￦\u{1f300}-\u{1faff}\u{20000}-\u{3fffd}]/u;
+/** The features a monospaced run is shaped with (ADR 0137 D2): no ligatures, so `--` and `->` are the characters typed. The widths of a
+ *  monospaced font do not change (a ligature keeps one advance per character). */
+let noLigatures: HB.Feature[] | undefined;
+export const monoFeatures = (family: FontFamily): HB.Feature[] | undefined =>
+  family !== 'mono' ? undefined : noLigatures ??= NO_LIGATURES.map(s => must(harfbuzz().Feature.fromString(s)));
 
-function advance(f: Loaded, text: string, size: number, weight: number): number {
+function advance(f: Loaded, text: string, size: number, weight: number, family?: FontFamily): number {
   const hb = harfbuzz();
   f.font.setVariations([new hb.Variation('wght', weight)]);
   const buf = new hb.Buffer();
   buf.addText(text);
   buf.guessSegmentProperties();
-  hb.shape(f.font, buf);
+  hb.shape(f.font, buf, family && monoFeatures(family));
   let units = 0;
   for (const p of buf.getGlyphPositions()) units += p.xAdvance;
   return units / f.upem * size;
@@ -116,7 +121,7 @@ function fallbackFonts(family: FontFamily, weight: number, specs?: FontSpecs): L
 
 function measureText(f: Loaded, family: FontFamily, text: string, size: number, weight: number, specs?: FontSpecs): {w: number} {
   let w = 0, run = '';
-  const flush = () => { if (run) { w += advance(f, run, size, weight); run = ''; } };
+  const flush = () => { if (run) { w += advance(f, run, size, weight, family); run = ''; } };
   for (const ch of text) {
     const cp = must(ch.codePointAt(0));
     if (f.covered.has(cp)) { run += ch; continue; }
@@ -188,35 +193,37 @@ export function measureWithFonts(requests: Map<string, MeasureRequest>, specs?: 
  * The font files as the outlines of `serve`'s slides (ADR 0056 D2): the same file per family and weight as the measuring above, the same
  * `wght`, and a glyph the primary font lacks taken from the same fallbacks in the same order (a color font is left out: its glyphs are
  * pictures, not outlines, so such a character stays live text). A fallback's glyph is scaled to the primary font's units, and its id
- * carries which font it is from (outlineText keys glyphs by family, weight and id).
+ * carries which font it is from (outlineText keys glyphs by family, weight and id) by a fixed table, not the order the fonts were first
+ * used in, so a slide's SVG does not depend on the slides drawn before it (ADR 0140 D2a): 0 the family's own font, 1 sans, 2 emoji.
  */
 export function outlineFontFromFiles(specs?: FontSpecs): OutlineFont {
   const hb = harfbuzz();
-  const slots: Loaded[] = [];
-  const slotOf = (f: Loaded): number => { let i = slots.indexOf(f); if (i < 0) { slots.push(f); i = slots.length - 1; } return i; };
+  // the fonts a glyph id's slot (id / 0x10000) names, for a family and weight: the slot is unique within them, which is all outlineText needs
+  const slots = (family: FontFamily, weight: number): (Loaded | null)[] =>
+    [must(fontFor(family, weight, specs)), fontFor('sans', weight, specs, false), fontFor('emoji', weight, specs, false)];
   const outlined = (f: Loaded) => !(f.face.hasColorPng() || f.face.hasColorLayers());
   const fontOf = (family: FontFamily, weight: number, cp: number): Loaded | null => {
     const f = must(fontFor(family, weight, specs));
     if (f.covered.has(cp)) return f;
     return fallbackFonts(family, weight, specs).find(x => x.covered.has(cp) && outlined(x)) ?? null;
   };
-  const shapeIn = (f: Loaded, text: string, weight: number) => {
+  const shapeIn = (f: Loaded, text: string, weight: number, family?: FontFamily) => {
     f.font.setVariations([new hb.Variation('wght', weight)]);
     const buf = new hb.Buffer();
-    buf.addText(text); buf.guessSegmentProperties(); hb.shape(f.font, buf);
+    buf.addText(text); buf.guessSegmentProperties(); hb.shape(f.font, buf, family && monoFeatures(family));
     const pos = buf.getGlyphPositions();
     return buf.getGlyphInfos().map((g, i) => ({id: g.codepoint, xAdvance: pos[i]?.xAdvance ?? 0, xOffset: pos[i]?.xOffset ?? 0, yOffset: pos[i]?.yOffset ?? 0}));
   };
   return {
     shape(text, family, weight) {
-      const primary = must(fontFor(family, weight, specs));
+      const primary = must(fontFor(family, weight, specs)), table = slots(family, weight);
       const glyphs: ShapedGlyph[] = [];
       // runs of characters that one font draws, as measureText splits them
       let run = '', runFont: Loaded = primary;
       const flush = () => {
         if (!run) return;
-        const k = primary.upem / runFont.upem, slot = slotOf(runFont);
-        for (const g of shapeIn(runFont, run, weight)) glyphs.push({id: slot * 0x10000 + g.id, xAdvance: g.xAdvance * k, xOffset: g.xOffset * k, yOffset: g.yOffset * k});
+        const k = primary.upem / runFont.upem, slot = table.indexOf(runFont);
+        for (const g of shapeIn(runFont, run, weight, runFont === primary ? family : undefined)) glyphs.push({id: slot * 0x10000 + g.id, xAdvance: g.xAdvance * k, xOffset: g.xOffset * k, yOffset: g.yOffset * k});
         run = '';
       };
       for (const ch of text) {
@@ -228,12 +235,11 @@ export function outlineFontFromFiles(specs?: FontSpecs): OutlineFont {
       return {upem: primary.upem, glyphs};
     },
     path(id, family, weight) {
-      const primary = must(fontFor(family, weight, specs)), f = must(slots[Math.floor(id / 0x10000)]);
+      const primary = must(fontFor(family, weight, specs)), f = must(slots(family, weight)[Math.floor(id / 0x10000)]);
       f.font.setVariations([new hb.Variation('wght', weight)]);
       const d = f.font.glyphToPath(id % 0x10000);
       if (f === primary || f.upem === primary.upem) return d;
-      const k = primary.upem / f.upem;
-      return d.replace(/-?\d*\.?\d+(?:e-?\d+)?/gi, v => String(Math.round(Number(v) * k * 100) / 100));
+      return scalePath(d, primary.upem / f.upem);
     },
     covers: (cp, family, weight) => fontOf(family, weight, cp) !== null,
   };

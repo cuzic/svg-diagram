@@ -211,7 +211,7 @@ export function outlineText(svg: string, font: OutlineFont, measure: TextBoxFn, 
   });
   let i = 0;
   const body = svg.replace(/<text\b[^>]*?(?:\/>|>[\s\S]*?<\/text>)/g, () => replacement[i++] as string)
-    .replace(/<style>([\s\S]*?)<\/style>/g, (_, css: string) => `<style>${css.replace(/\s*(?:text|\.emoji)\s*\{[^{}]*font-family[^{}]*\}/g, '')}</style>`) // no text is left for the font rules to apply to
+    .replace(/<style>([\s\S]*?)<\/style>/g, (_, css: string) => `<style>${css.replace(/\s*(?:text|\.emoji|\.mono)\s*\{[^{}]*font-family[^{}]*\}/g, '')}</style>`) // no text is left for the font rules to apply to
     .replace(/\s*<style>\s*<\/style>/g, '');
   const glyphs = [...defs].filter(([, d]) => d).map(([key, d]) => `<path id="${GLYPH_PREFIX}${key}" d="${d}"/>`).join('');
   return {svg: glyphs ? body.replace(/<svg\b[^>]*>/, m => `${m}<defs>${glyphs}</defs>`) : body, missing, unsupported: [...unsupported]};

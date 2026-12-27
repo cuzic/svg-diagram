@@ -4,7 +4,7 @@ import type {Approval, ApprovalChip, LaidOutApproval} from '../approval.ts';
 import type {IconName} from '../icons.ts';
 import type {Align, Arrow, Bend, Dimmed, LineStyle, Rect, RevealOpts, RcaInfo, ScopeOpts, TextTone, FocusOpts} from './core.ts';
 import type {BpmnFlow, BpmnNode} from './diagrams.ts';
-import type {BoxBand, BoxOpts, BoxTone, LaidOutBox} from './text-bands.ts';
+import type {BoxBand, BoxOpts, BoxTone, CellText, LaidOutBox, Span} from './text-bands.ts';
 import type {Owner} from '../owners.ts';
 
 export interface SequenceActor {
@@ -93,6 +93,8 @@ export interface TableColumn {
 export type CellMark = 'ok' | 'mid' | 'ng' | 'best';
 export interface TableCellSpec {
   text?: string; tone?: TextTone; bold?: boolean; mono?: boolean; align?: Align;
+  /** Internal: the inline code of `text` (ADR 0138), set by table() from an array text; concatenates to `text`. */
+  spans?: Span[];
   /** Vertical alignment in a fixed-height row. The default is center. */
   vAlign?: 'top' | 'center';
   /** Draws the symbol + a default tone before `text` (an explicit `tone` / `bold` wins); without `text` the cell is the symbol alone. */
@@ -113,8 +115,15 @@ export interface TableBadgeCell {
   vAlign?: 'top' | 'center';
 }
 export type TableCell = string | number | TableCellSpec | TableBadgeCell;
+/** A cell as written: its text may hold em.code() parts (ADR 0138). */
+export type TableCellSpecIn = Omit<TableCellSpec, 'text' | 'spans'> & {text?: CellText};
+export type TableCellIn = string | number | TableCellSpecIn | TableBadgeCell;
+/** A note across all the columns (ADR 0138): one line of muted text on a `code` ground, or the row's tone. */
+export interface TableNoteRow {note: string; tone?: BoxTone; /** Internal: its inline code, set by table(). */ spans?: Span[]}
 /** `h`: this row's fixed height (wins over `cellH`; text centred vertically; throws when a cell needs more). */
-export type TableRow = readonly TableCell[] | {cells: readonly TableCell[]; tone?: BoxTone; h?: number};
+export type TableRow = readonly TableCell[] | {cells: readonly TableCell[]; tone?: BoxTone; h?: number} | TableNoteRow;
+/** A row as written: cells (or `{note}`) whose text may hold em.code() parts. */
+export type TableRowIn = readonly TableCellIn[] | {cells: readonly TableCellIn[]; tone?: BoxTone; h?: number} | {note: CellText; tone?: BoxTone};
 export interface TableOpts extends RevealOpts {
   /** Accent bar on top (an ER entity name, a caption). */
   title?: string;
@@ -156,7 +165,7 @@ export interface TableBand {
   rowCurve?: {row: number; values: readonly number[]; min: number; max: number};
 }
 /** cellOf(): a cell with column defaults applied. */
-export interface ResolvedCell {text: string; tone?: TextTone; bold: boolean; mono: boolean; align: Align; vAlign?: 'top' | 'center'; icon?: CellIcon; /** A badge cell (ADR 0114): `text` is the badge's word, drawn in the badge, not as lines. */ badge?: {tone: BoxTone}}
+export interface ResolvedCell {text: string; spans?: Span[]; tone?: TextTone; bold: boolean; mono: boolean; align: Align; vAlign?: 'top' | 'center'; icon?: CellIcon; /** A badge cell (ADR 0114): `text` is the badge's word, drawn in the badge, not as lines. */ badge?: {tone: BoxTone}}
 /** The icon of a table cell: what to draw and in which tone. */
 export interface CellIcon {name: string; glyph: IconGlyph; tone?: TextTone}
 export interface SwimlaneLane {
@@ -332,7 +341,7 @@ export interface LaidOutSequence extends Rect {
   titleSize: number;
   size: number;
 }
-export interface LaidOutTableCell {text: string; tone?: TextTone; bold: boolean; mono: boolean; align: Align; vAlign?: 'top' | 'center'; lines: string[]; x: number; w: number; top: number; icon?: CellIcon; /** A badge cell (ADR 0114): its rounded box and the baseline of its word. */ badge?: TableBadgeBox; /** With an icon and centred / right-aligned text: the first line's width (the icon goes just before it). */ lineW?: number}
+export interface LaidOutTableCell {text: string; tone?: TextTone; bold: boolean; mono: boolean; align: Align; vAlign?: 'top' | 'center'; lines: string[]; /** With inline code (ADR 0138): each line's pieces; a code piece's `x` is its glyphs' left edge from the line's start. */ lineSpans?: (Span & {x: number; w: number})[][]; /** The width of each line (with lineSpans). */ lineWs?: number[]; /** The code pieces sit on a `code` ground: only on the page's own fill (a plain body cell), where the ground shows and keeps the cell's text colour readable. */ codeGround?: true; x: number; w: number; top: number; icon?: CellIcon; /** A badge cell (ADR 0114): its rounded box and the baseline of its word. */ badge?: TableBadgeBox; /** With an icon and centred / right-aligned text: the first line's width (the icon goes just before it). */ lineW?: number}
 /** Where a table cell's badge is drawn (ADR 0114). */
 export interface TableBadgeBox extends Rect {
   tone: BoxTone; /** Its word, wrapped when the column is narrower than it; drawn at the cell's `top`, as a cell's text. */ lines: string[]; size: number;
@@ -340,7 +349,7 @@ export interface TableBadgeBox extends Rect {
    *  row's rule, its outline included): what `tableBadgeRect` places the drawn box from (ADR 0118 D4). */
   top: number; minY: number;
 }
-export interface LaidOutTableRow {y: number; h: number; cells: LaidOutTableCell[]; header?: boolean; tone?: BoxTone}
+export interface LaidOutTableRow {y: number; h: number; cells: LaidOutTableCell[]; header?: boolean; tone?: BoxTone; /** A note row (ADR 0138): its one cell spans every column. */ note?: true}
 export interface LaidOutTable extends Rect, Dimmed {
   type: 'table';
   id?: string;

@@ -58,7 +58,7 @@ export function arrowEnds(arrow: 'start' | 'end' | 'both' | 'none' | undefined, 
 const nameAttr = (name: string): string => attr([...name].filter(c => { const k = c.codePointAt(0) ?? 0; return k >= 32 || k === 9 || k === 10 || k === 13; }).join(''));
 
 /** The `p:sp` / `p:cxnSp` wrappers every shape of the slide shares. */
-export const sp = (id: number, name: string, spPr: string, txBody: string): string =>
-  `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${nameAttr(name)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${spPr}</p:spPr><p:txBody>${txBody}</p:txBody></p:sp>`;
+export const sp = (id: number, name: string, spPr: string, txBody: string, descr?: string): string =>
+  `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${nameAttr(name)}"${descr ? ` descr="${nameAttr(descr)}"` : ''}/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${spPr}</p:spPr><p:txBody>${txBody}</p:txBody></p:sp>`;
 export const cxnSp = (id: number, name: string, glue: string | undefined, spPr: string): string =>
   `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id}" name="${nameAttr(name)}"/>${!glue ? '<p:cNvCxnSpPr/>' : `<p:cNvCxnSpPr>${glue}</p:cNvCxnSpPr>`}<p:nvPr/></p:nvCxnSpPr><p:spPr>${spPr}</p:spPr></p:cxnSp>`;

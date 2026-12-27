@@ -1,9 +1,10 @@
-import {textWidth} from './atoms.ts';
+import {splitAtoms, textWidth} from './atoms.ts';
+import {wrapStyledAtoms} from './wrap.ts';
 import {BOX_TONES, CELL_MARKS} from './tokens.ts';
 import {must} from './must.ts';
 import type {TextRequest, WidthOf, Roles, WrapMode} from './types/core.ts';
 import type {TableBadgeBox, TableBadgeCell, TableBand, TableCell, TableCellSpec, TableColumn, ResolvedCell, LaidOutTable, LaidOutTableRow, LaidOutTableCell} from './types/sequence-table-swimlane.ts';
-import type {BoxTone} from './types/text-bands.ts';
+import type {BoxTone, Span} from './types/text-bands.ts';
 import {lineH, wrap} from './seq-table-text.ts';
 import {BADGE_MAX_CHARS} from './table-badge.ts';
 import {INK_MID} from './badge.ts';
@@ -14,15 +15,46 @@ export function tableTexts(band: TableBand, roles: Roles): TextRequest[] {
   band.columns.forEach((c) => {
     if (c.label) out.push([c.label, roles.body, 700, 'sans']);
   });
-  for (const row of band.rows) ('cells' in row ? row.cells : row).forEach((cell, i) => {
+  for (const row of band.rows) {
+    if ('note' in row) { for (const sp of row.spans ?? [{text: row.note}]) out.push([sp.text, roles.body, 400, sp.code ? 'mono' : 'sans']); continue; }
+    ('cells' in row ? row.cells : row).forEach((cell, i) => {
     const c = cellOf(cell, band.columns[i]);
-    out.push([c.text, roles.body, c.bold || (band.rowHeader && i === 0) ? 700 : 400, c.mono ? 'mono' : 'sans']);
+    const weight = c.bold || (band.rowHeader && i === 0) ? 700 : 400;
+    out.push([c.text, roles.body, weight, c.mono ? 'mono' : 'sans']);
+    for (const sp of c.spans ?? []) out.push([sp.text, roles.body, weight, sp.code ? 'mono' : 'sans']);
     // and every piece of a badge's word (at most 12 letters): badgeBox checks each letter, and cutToFit measures the pieces it cuts
     // a Latin word into (a Latin word is one atom otherwise)
     const g = c.badge ? [...c.text] : [];
     g.forEach((_, i) => { for (let j = i + 1; j <= g.length; j++) out.push([g.slice(i, j).join(''), roles.body, 700, 'sans']); });
-  });
+    });
+  }
   return out;
+}
+
+/** Inline code's ground reaches this far past its glyphs on each side (ADR 0138; not counted in the line's width). */
+export const CODE_PAD = 2;
+
+/**
+ * A cell's text with inline code (ADR 0138) wrapped: a code piece is one unit (never broken between lines unless it is wider than
+ * the cell: then as a long word, #639), measured monospace. Each line's pieces carry their offset from the line's start and width.
+ */
+function wrapCode(spans: readonly Span[], size: number, weight: number, maxW: number, widthOf: WidthOf, mode: WrapMode): {lines: string[]; lineSpans: (Span & {x: number; w: number})[][]; lineWs: number[]} {
+  const width = (a: {text: string; code: boolean}): number => textWidth(widthOf, a.text, size, weight, a.code ? 'mono' : 'sans');
+  // a code piece wider than the cell breaks at its spaces (and its long words as any long word): its atoms, each still code
+  const atoms = spans.flatMap(sp => !sp.code ? splitAtoms(sp.text).map(text => ({text, code: false}))
+    : width({text: sp.text, code: true}) <= maxW ? [{text: sp.text, code: true}] : splitAtoms(sp.text).map(text => ({text, code: true})));
+  const atomLines = wrapStyledAtoms(atoms, {maxWidth: Math.max(20, maxW), atomWidth: width, mode});
+  const lineSpans = atomLines.map(line => {
+    const out: (Span & {x: number; w: number})[] = [];
+    let x = 0;
+    for (const a of line) {
+      const w = width(a), last = out[out.length - 1];
+      if (last && !!last.code === a.code) { last.text += a.text; last.w += w; } else out.push({text: a.text, ...(a.code ? {code: true as const} : {}), x, w});
+      x += w;
+    }
+    return out;
+  });
+  return {lines: lineSpans.map(l => l.map(sp => sp.text).join('')), lineSpans, lineWs: lineSpans.map(l => l.reduce((n, sp) => n + sp.w, 0))};
 }
 
 export const TBL = {padX: 12, padY: 8, padYDense: 4, iconSize: 18, iconGap: 6};
@@ -51,7 +83,7 @@ export function cellOf(cell: TableCell, col: TableColumn = {}): ResolvedCell {
   if (c.mark && !mark) throw new Error(`table cell: unknown mark "${c.mark}" (use ${Object.keys(CELL_MARKS).join(' | ')})`);
   const text = mark ? (c.text ? `${mark.glyph} ${c.text}` : mark.glyph) : c.text ?? '';
   const icon = c.icon !== undefined ? {name: c.icon, glyph: c.iconGlyph as NonNullable<typeof c.iconGlyph>, ...(c.iconTone ? {tone: c.iconTone} : {})} : undefined;
-  return {text, tone: c.tone ?? mark?.tone, bold: c.bold ?? mark?.bold ?? col.bold ?? false, mono: c.mono ?? col.mono ?? false, align: c.align ?? col.align ?? 'left', vAlign: c.vAlign, ...(icon ? {icon} : {})};
+  return {text, ...(c.spans ? {spans: mark ? [{text: `${mark.glyph} `}, ...c.spans] : c.spans} : {}), tone: c.tone ?? mark?.tone, bold: c.bold ?? mark?.bold ?? col.bold ?? false, mono: c.mono ?? col.mono ?? false, align: c.align ?? col.align ?? 'left', vAlign: c.vAlign, ...(icon ? {icon} : {})};
 }
 
 /**
@@ -87,6 +119,7 @@ export function layoutTable(band: TableBand, x: number, y: number, w: number, wi
   const colW = cols.map(c => tw * (c.flex ?? 1) / flexSum);
   const colX: number[] = []; let ax = left;
   for (const cw of colW) { colX.push(ax); ax += cw; }
+  const colX0 = colX, colW0 = colW;
 
   const padY = band.dense ? TBL.padYDense : TBL.padY;
   let cy = y;
@@ -97,15 +130,26 @@ export function layoutTable(band: TableBand, x: number, y: number, w: number, wi
     titleBar = {y: cy, h, lines};
     cy += h;
   }
-  const rowOf = (cells: readonly (TableColumn | TableCell)[], header: boolean, tone?: BoxTone, rowH?: number, curve = false): LaidOutTableRow => {
+  // note: the row's one cell spans the whole table (ADR 0138), plain (no column's defaults, no row heading)
+  const rowOf = (cells: readonly (TableColumn | TableCell)[], header: boolean, tone?: BoxTone, rowH?: number, curve = false, note = false): LaidOutTableRow => {
+    const colX = note ? [left] : colX0, colW = note ? [tw] : colW0;
+    const rowTone = tone; // (`tone` below is a badge's)
     const placed = cells.map((cell, i): LaidOutTableCell => {
       // header rows pass the column specs themselves (see the call below)
-      const c: ResolvedCell = header ? {text: (cell as TableColumn).label ?? '', bold: true, mono: false, align: (cell as TableColumn).align ?? 'left'} : cellOf(cell as TableCell, cols[i]);
-      if (band.rowHeader && !header && i === 0) c.bold = true;
+      const c: ResolvedCell = header ? {text: (cell as TableColumn).label ?? '', bold: true, mono: false, align: (cell as TableColumn).align ?? 'left'} : cellOf(cell as TableCell, note ? {} : cols[i]);
+      if (band.rowHeader && !header && !note && i === 0) c.bold = true;
       const size = roles.body;
       const {badge: tone, ...rc} = c;
       if (tone) return {...rc, lines: [], x: must(colX[i]), w: must(colW[i]), top: 0, badge: badgeBox(c.text, tone.tone, c.align, must(colX[i]), must(colW[i]), size, widthOf, mode)};
-      const lines = c.text === '' ? [] : wrap(c.text, size, c.bold ? 700 : 400, c.mono ? 'mono' : 'sans', must(colW[i]) - 2 * TBL.padX - (c.icon ? TBL.iconSize + TBL.iconGap : 0), widthOf, mode);
+      const maxW = must(colW[i]) - 2 * TBL.padX - (c.icon ? TBL.iconSize + TBL.iconGap : 0);
+      if (c.spans) {
+        const {spans: _, ...plain} = rc;
+        const wrapped = wrapCode(c.spans, size, c.bold ? 700 : 400, maxW, widthOf, mode);
+        // the ground only on a plain body cell: on a tone's fill or the soft heading it would hide (a code fill) or break the text's contrast (c5 / c6)
+        const ground = !header && !rowTone && !(band.rowHeader && !note && i === 0);
+        return {...plain, ...wrapped, ...(ground ? {codeGround: true as const} : {}), x: must(colX[i]), w: must(colW[i]), top: 0, ...(c.icon && c.align !== 'left' && wrapped.lineWs.length ? {lineW: wrapped.lineWs[0]} : {})};
+      }
+      const lines = c.text === '' ? [] : wrap(c.text, size, c.bold ? 700 : 400, c.mono ? 'mono' : 'sans', maxW, widthOf, mode);
       // an icon beside centred / right-aligned text sits just before its first line (left-aligned: at the cell's left edge)
       const lineW = c.icon && lines.length && c.align !== 'left' ? textWidth(widthOf, must(lines[0]), size, c.bold ? 700 : 400, c.mono ? 'mono' : 'sans') : undefined;
       return {...rc, lines, x: must(colX[i]), w: must(colW[i]), top: 0, ...(lineW !== undefined ? {lineW} : {})};
@@ -128,7 +172,7 @@ export function layoutTable(band: TableBand, x: number, y: number, w: number, wi
       // (the 2px rule at the row's top and the box's 2px outline: the box starts at least 3px below the rule's middle, so 1px stays clear)
       if (c.badge) c.badge = {...c.badge, y: c.top + c.badge.size * (1 - INK_MID) + (c.badge.lines.length - 1) * lineH(c.badge.size) / 2 - c.badge.h / 2, top: c.top, minY: cy + 3};
     }
-    const row: LaidOutTableRow = {y: cy, h, cells: placed, header, tone};
+    const row: LaidOutTableRow = {y: cy, h, cells: placed, header, tone, ...(note ? {note: true as const} : {})};
     cy += h;
     return row;
   };
@@ -136,6 +180,7 @@ export function layoutTable(band: TableBand, x: number, y: number, w: number, wi
   const hasHeader = cols.some(c => c.label) && band.header !== false;
   if (hasHeader) rows.push(rowOf(cols, true));
   for (const [i, r] of band.rows.entries()) {
+    if ('note' in r) { rows.push(rowOf([{text: r.note, ...(r.spans ? {spans: r.spans} : {}), ...((r.tone ?? 'muted') === 'muted' ? {tone: 'muted' as const} : {})}], false, r.tone ?? 'muted', undefined, false, true)); continue; }
     const cells = 'cells' in r ? r.cells : r;
     rows.push(rowOf(cells, false, 'cells' in r ? r.tone : undefined, 'cells' in r ? r.h : undefined, band.rowCurve?.row === i));
   }

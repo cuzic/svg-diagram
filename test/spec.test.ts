@@ -262,8 +262,9 @@ test('a table and a why-why spec draw the same SVG as the DSL', async () => {
 
 test('tables, journeys and RACI charts must be as wide as their headings, and RACI letters are checked', () => {
   assert.deepEqual(pathsOf(spec({type: 'table', columns: [{label: 'a'}, {label: 'b'}], rows: [['1', '2'], ['1'], {cells: ['1', '2', '3']}]})), ['parts[0].rows[1]', 'parts[0].rows[2]']);
-  // the only object a spec table cell takes is a badge (ADR 0114): an object cell is read as one
-  assert.deepEqual(pathsOf(spec({type: 'table', columns: [{label: 'a'}], rows: [[{text: 'x'}]]})), ['parts[0].rows[0][0].badge', 'parts[0].rows[0][0].text']);
+  // an object cell is a badge (ADR 0114) or {text, mono} (ADR 0138): anything else is refused
+  assert.deepEqual(pathsOf(spec({type: 'table', columns: [{label: 'a'}], rows: [[{text: 'x'}]]})), []);
+  assert.ok(pathsOf(spec({type: 'table', columns: [{label: 'a'}], rows: [[{text: 'x', bold: true}]]})).length > 0);
   assert.deepEqual(pathsOf(spec({type: 'table', columns: [{label: 'a'}], rows: ['x']})), ['parts[0].rows[0]']);
   assert.deepEqual(pathsOf(spec({type: 'journeyMap', stages: ['a', 'b'], lanes: [{id: 'x', label: 'X', cells: ['1']}, {id: 'emotion', label: 'F', cells: [0, 3]}]})), ['parts[0].lanes[0].cells', 'parts[0].lanes[1].cells[1]']);
   assert.deepEqual(pathsOf(spec({type: 'journeyMap', stages: ['a', 'b'], lanes: [{id: 'emotion', label: 'F', cells: [0, 'ok']}]})), ['parts[0].lanes[0].cells[1]']);
@@ -769,7 +770,7 @@ test('the spec entry reaches no node: module, directly or through what it import
 // A new builder must be decided on: add it to lib/spec.ts, or say here that specs do not have it yet.
 const IN_NO_SPEC_YET = new Set(['analyzeCausalLoops', 'analyzeCriticalPath', 'arrowDiagram', 'banner', 'barplot', 'bracket', 'branch', 'callout', 'canvas', 'catplot', 'cell', 'chat', 'clustermap', 'comic', 'curve', 'diagram', 'discussionMap', 'displot', 'dots', 'ecdfplot', 'emblem', 'facet', 'fillScaleLimit', 'grid', 'groupFindings', 'hero', 'hist2d', 'histplot', 'iconRow', 'isIsNotTests', 'isType', 'jointplot', 'kde2d', 'kdeplot', 'legend', 'node', 'pairplot', 'people', 'plane', 'pointplot', 'raw', 'regplot', 'residplot', 'rewrite', 'row', 'rugplot', 'screens', 'spacer', 'speechBubble', 'stat', 'stateMatrix', 'stateRow', 'stripplot', 'styled', 'swarmplot', 'tally', 'transitionUnits', 'violinplot', 'when', 'wireframe', 'within', 'wordart', 'xbarR']);
 /** Builders a spec reaches through a part of another name: board's nodes and links (ADR 0069 D4). */
-const THROUGH_A_PART: Readonly<Record<string, string>> = {areas: 'board', box: 'board', group: 'board', caption: 'board', connect: 'board'};
+const THROUGH_A_PART: Readonly<Record<string, string>> = {slot: 'terminal', areas: 'board', box: 'board', group: 'board', caption: 'board', connect: 'board'};
 
 test('every builder is either in the spec or listed as not in it yet', () => {
   const types = new Set(partCatalog().map(p => p.type));

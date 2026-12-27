@@ -1,0 +1,71 @@
+{
+  "$schema": "../schema/deck.schema.json",
+  "title": "acme を入れる(作り話の CLI)",
+  "slides": [
+    {
+      "title": "acme を入れて、版を確かめる",
+      "lead": "PowerShell を開いて、上から順に打つ。",
+      "figure": {
+        "version": 1,
+        "title": "acme を入れる",
+        "parts": [
+          {
+            "type": "terminal",
+            "shell": "powershell",
+            "title": "acme を入れる",
+            "lines": [
+              {"comment": "入れて、版を確かめる"},
+              {"cmd": "winget install Acme.Cli", "n": true, "note": "数分かかる"},
+              {"cmd": "acme --version", "n": true, "note": "入っているか"},
+              {"out": "acme 2.1.0", "ok": true}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "title": "自分の名前で設定して、ログインする",
+      "columns": [
+        {
+          "figure": {
+            "version": 1,
+            "title": "設定してログインする",
+            "parts": [
+              {
+                "type": "terminal",
+                "shell": "powershell",
+                "lines": [
+                  {"cmd": ["acme config set user.name \"", {"slot": "Taro Yamada", "hint": "自分の名前"}, "\""], "n": 3, "note": "名前を設定"},
+                  {"cmd": "acme login --host acme.example.com", "n": true, "note": "ブラウザが開く"},
+                  {"out": "Logged in as taro", "ok": true}
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "list": ["名前は自分のものに替える", "ブラウザでログインを許す", "Logged in と出れば終わり"],
+          "numbered": true
+        }
+      ]
+    },
+    {
+      "title": "bash では続きの記号が \\ になる",
+      "figure": {
+        "version": 1,
+        "title": "bash で配る",
+        "parts": [
+          {
+            "type": "terminal",
+            "shell": "bash",
+            "prompt": "(.venv) $",
+            "lines": [
+              {"cmd": "acme deploy --env staging --tag v2.1.0 --message \"first deploy of the training app\" --wait --timeout 600 --retry 3", "n": true, "note": "10 分ほど"},
+              {"out": "deployed web-1", "ok": true}
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

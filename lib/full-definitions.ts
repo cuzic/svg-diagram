@@ -22,6 +22,7 @@ import {chatDefinition} from './bands/chat.ts';
 import {routeStripDefinition} from './bands/route-strip.ts';
 import {calendarDefinition} from './bands/calendar.ts';
 import {geoMapDefinition} from './bands/geo-map.ts';
+import {terminalDefinition} from './bands/terminal.ts';
 import {comicDefinition} from './bands/comic.ts';
 import {compareDefinition} from './bands/compare.ts';
 import {concentricDefinition} from './bands/concentric.ts';
@@ -127,6 +128,7 @@ export const FULL_DEFINITIONS: FullDefinitions = {
   routeStrip: routeStripDefinition,
   calendar: calendarDefinition,
   geoMap: geoMapDefinition,
+  terminal: terminalDefinition,
   comic: comicDefinition,
   concentric: concentricDefinition,
   connect: connectDefinition,

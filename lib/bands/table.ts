@@ -8,7 +8,7 @@ import {table as build} from '../dsl/table.ts';
 import {renderTable} from '../emit-table.ts';
 import {tableItems} from '../inventory-table.ts';
 import {snapGrid} from '../layout-util.ts';
-import {rowHeaderFindings, semanticTableFindings, tableRules} from '../table-rules.ts';
+import {noteRowFindings, rowHeaderFindings, semanticTableFindings, tableRules} from '../table-rules.ts';
 import {layoutTable, tableTexts} from '../layout-table.ts';
 import type {LaidOutTable, TableBand, TableColumn, TableOpts, TableRow} from '../types/sequence-table-swimlane.ts';
 
@@ -30,11 +30,12 @@ export const tableDefinition: BandDef<TableBand, LaidOutTable> = {
   inventory: tableItems,
   verify: {
     acceptHint: rule => Object.hasOwn(tableRules, rule) ? findingAcceptanceHint(rule) : undefined,
-    findings: (data, {rcaCheck}) => [...analysisFindings(data, data.rca?.findings ?? [], rcaCheck === 'strict' ? 'warn' : 'info'), ...semanticTableFindings(data), ...tableNumberFindings(data)],
-    layoutTones: laid => laid.rows.flatMap(row => !row.header && row.tone ? [row.tone] : []),
+    findings: (data, {rcaCheck}) => [...analysisFindings(data, data.rca?.findings ?? [], rcaCheck === 'strict' ? 'warn' : 'info'), ...semanticTableFindings(data), ...tableNumberFindings(data), ...noteRowFindings(data)],
+    // a note row's muted look is its default, not a tone the author chose (ADR 0138)
+    layoutTones: laid => laid.rows.flatMap(row => !row.header && row.tone && !(row.note && row.tone === 'muted') ? [row.tone] : []),
     layoutFindings: (laid, {tones}) => rowHeaderFindings(laid, tones),
   },
-  svgDefs: laid => ({mono: laid.rows.some(row => row.cells.some(cell => cell.mono && cell.lines.length))}),
+  svgDefs: laid => ({mono: laid.rows.some(row => row.cells.some(cell => (cell.mono && cell.lines.length) || cell.lineSpans?.some(l => l.some(sp => sp.code))))}),
 };
 
 function attachTable<D extends TableBand>(data: D): WithBandDef<D, LaidOutTable> {

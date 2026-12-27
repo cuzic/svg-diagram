@@ -150,8 +150,8 @@ export function manifestJson(title: string, files: readonly string[], decks: rea
 }
 
 /** A deck's slides.json (D4): the fields the page reads, as `serve` sends them; the URLs relative to slides.json. No notes (D9). */
-export function slidesJson(title: string, slides: readonly {hash: string; title: string; text: string; /** ADR 0124: as the page reads them, the URLs relative to slides.json. */ videos?: readonly object[]; /** ADR 0134: a placeholder. */ failed?: boolean}[]): string {
-  return `${JSON.stringify({version: 1, title, slides: slides.map(s => ({url: `s/${s.hash}.svg`, title: s.title, text: s.text, ...(s.videos?.length ? {videos: s.videos} : {}), ...(s.failed ? {failed: true} : {})}))})}\n`;
+export function slidesJson(title: string, slides: readonly {hash: string; title: string; text: string; /** ADR 0124: as the page reads them, the URLs relative to slides.json. */ videos?: readonly object[]; /** ADR 0137 D6: the commands' copy buttons. */ copies?: readonly object[]; /** ADR 0134: a placeholder. */ failed?: boolean}[]): string {
+  return `${JSON.stringify({version: 1, title, slides: slides.map(s => ({url: `s/${s.hash}.svg`, title: s.title, text: s.text, ...(s.videos?.length ? {videos: s.videos} : {}), ...(s.copies?.length ? {copies: s.copies} : {}), ...(s.failed ? {failed: true} : {})}))})}\n`;
 }
 
 // --- `--keep-going` (ADR 0134): a slide that cannot be drawn becomes a placeholder slide -----------------------------------------------

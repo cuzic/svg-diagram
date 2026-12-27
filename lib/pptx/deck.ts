@@ -102,11 +102,16 @@ function textShape(id: number, b: Extract<Block, {kind: 'text'}>, fonts: Fonts):
   return sp(id, b.name, spPr, txBody);
 }
 
-const rectShape = (id: number, name: string, x: number, y: number, w: number, h: number, fill: string): string =>
-  sp(id, name, `<a:xfrm><a:off x="${emu(x)}" y="${emu(y)}"/><a:ext cx="${emu(w)}" cy="${emu(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="${fill}"/></a:solidFill><a:ln><a:noFill/></a:ln>`,
+/** A filled rectangle; with `radius` (ADR 0127) a roundRect whose corners are that many px, with `stroke` a 1px line of that colour (else none, as before). */
+const rectShape = (id: number, name: string, x: number, y: number, w: number, h: number, fill: string, radius?: number, stroke?: string): string => {
+  // roundRect's adj is the corner radius over the shorter side, in 1/100000 (at most half of it)
+  const geom = radius ? `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${Math.round(Math.min(50000, radius / Math.max(1e-9, Math.min(w, h)) * 100000))}"/></a:avLst></a:prstGeom>` : '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>';
+  const line = stroke ? `<a:ln w="${emu(1)}"><a:solidFill><a:srgbClr val="${stroke}"/></a:solidFill></a:ln>` : '<a:ln><a:noFill/></a:ln>';
+  return sp(id, name, `<a:xfrm><a:off x="${emu(x)}" y="${emu(y)}"/><a:ext cx="${emu(w)}" cy="${emu(h)}"/></a:xfrm>${geom}<a:solidFill><a:srgbClr val="${fill}"/></a:solidFill>${line}`,
     '<a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="ja-JP" dirty="0"/></a:p>');
+};
 
-const blockShape = (id: number, b: Block, fonts: Fonts): string => b.kind === 'text' ? textShape(id, b, fonts) : rectShape(id, b.name, b.x, b.y, b.w, b.h, b.fill);
+const blockShape = (id: number, b: Block, fonts: Fonts): string => b.kind === 'text' ? textShape(id, b, fonts) : rectShape(id, b.name, b.x, b.y, b.w, b.h, b.fill, b.radius, b.stroke);
 
 /** One slide: the heading and lead from the top, the source and callouts from the bottom, the figure scaled into what is left (lib/deck-layout.ts). */
 export function planDeckSlide(s: DeckSlideIn, fonts: Fonts, w: TextWidth): PlannedSlide {

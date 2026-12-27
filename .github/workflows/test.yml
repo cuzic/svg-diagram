@@ -52,6 +52,15 @@ jobs:
           SUMS
           )
           echo "SVG_DIAGRAM_JA_FONTS=$d" >> "$GITHUB_ENV"
+      # and with the monospaced font a Worker bundles, Liberation Mono 2.1.5 from the upstream release (ADR 0139 D1, D6), outside fontconfig
+      # too: the engine and the Node path it is compared with both read it (test/helpers/text-engine.ts reads SVG_DIAGRAM_MONO_FONTS)
+      - name: Liberation Mono for the edge entries
+        run: |
+          d="$RUNNER_TEMP/mono-fonts"; mkdir -p "$d"
+          curl -sSfL -o "$RUNNER_TEMP/liberation.tar.gz" https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz
+          echo "7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0  $RUNNER_TEMP/liberation.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/liberation.tar.gz" -C "$d" --strip-components=1 liberation-fonts-ttf-2.1.5/LiberationMono-Regular.ttf liberation-fonts-ttf-2.1.5/LiberationMono-Bold.ttf
+          echo "SVG_DIAGRAM_MONO_FONTS=$d" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
       # the schemas the ooxml-xsd job cached: with them and xmllint the PPTX schema checks run; under CI they fail rather than skip without them
       # (test/helpers/pptx/xsd.ts schemaCheckSkipped). Downloaded here only if the cache could not be restored.

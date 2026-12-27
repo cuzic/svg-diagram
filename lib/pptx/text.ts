@@ -29,9 +29,11 @@ export function breakSpaces(text: string, lines: readonly string[]): string[] {
   return out;
 }
 
-export function runXml(text: string, size: number, bold: boolean, mono: boolean, color: string, fonts: Fonts): string {
+/** `mark` (ADR 0137 D5): an underline in its colour and a highlight behind the run (a terminal's slot), in DrawingML's order. */
+export function runXml(text: string, size: number, bold: boolean, mono: boolean, color: string, fonts: Fonts, mark?: {underline: string; highlight: string}): string {
   const face = mono ? fonts.mono : fonts.sans;
-  const rpr = `<a:rPr lang="ja-JP" sz="${Math.round(size * 75)}" b="${bold ? 1 : 0}" kern="0" dirty="0">${solidFill(color)}<a:latin typeface="${attr(face)}"/><a:ea typeface="${attr(face)}"/></a:rPr>`;
+  const deco = mark ? `<a:highlight><a:srgbClr val="${hex(mark.highlight)}"/></a:highlight><a:uFill>${solidFill(mark.underline)}</a:uFill>` : '';
+  const rpr = `<a:rPr lang="ja-JP" sz="${Math.round(size * 75)}" b="${bold ? 1 : 0}"${mark ? ' u="sng"' : ''} kern="0" dirty="0">${solidFill(color)}${deco}<a:latin typeface="${attr(face)}"/><a:ea typeface="${attr(face)}"/></a:rPr>`;
   return `<a:r>${rpr}<a:t>${escapeXml(text)}</a:t></a:r>`;
 }
 

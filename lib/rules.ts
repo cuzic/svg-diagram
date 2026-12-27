@@ -4,6 +4,7 @@ import {forestRules} from './forest-rules.ts';
 import {routeStripRules} from './route-strip-rules.ts';
 import {calendarRules} from './calendar-rules.ts';
 import {geoMapRules} from './geo-map-rules.ts';
+import {terminalRules} from './terminal-rules.ts';
 import {imageRules} from './verify-image.ts';
 import {swimlaneRules} from './swimlane-rules.ts';
 import {edgeBendRules} from './verify-edge-bends.ts';
@@ -130,6 +131,7 @@ export const RULE_DOCS = {
   'text-placeholder': '図の文字に、埋めていない仮の文字（TBD・TODO・XXX・xx%・○○ など）が残っている',
   'table-sum-mismatch': tableRules['table-sum-mismatch'].doc,
   'table-share-not-100': tableRules['table-share-not-100'].doc,
+  'table-note-rows': tableRules['table-note-rows'].doc,
   'arrow-labels': connectorRules['arrow-labels'].doc,
   'canvas-region-empty': gridRules['canvas-region-empty'].doc,
   'one-story': swimlaneRules['one-story'].doc,
@@ -166,6 +168,12 @@ export const RULE_DOCS = {
   'geo-map-unexplained': geoMapRules['geo-map-unexplained'].doc,
   'geo-map-routes-alike': geoMapRules['geo-map-routes-alike'].doc,
   'geo-map-no-source': geoMapRules['geo-map-no-source'].doc,
+  'terminal-long-command': terminalRules['terminal-long-command'].doc,
+  'terminal-note-long': terminalRules['terminal-note-long'].doc,
+  'terminal-slot-like': terminalRules['terminal-slot-like'].doc,
+  'terminal-slot-space': terminalRules['terminal-slot-space'].doc,
+  'terminal-too-many-lines': terminalRules['terminal-too-many-lines'].doc,
+  'terminal-wrapped': terminalRules['terminal-wrapped'].doc,
   'auto-fit-applied': layoutFitRules['auto-fit-applied'].doc,
   'cause-line-scale-dropped': densityRules['cause-line-scale-dropped'].doc,
   'density-compact-restored': densityRules['density-compact-restored'].doc,
@@ -295,6 +303,7 @@ export const RULE_LOCATION = {
   'text-placeholder': 'band-grouped',
   'table-sum-mismatch': tableRules['table-sum-mismatch'].scope,
   'table-share-not-100': tableRules['table-share-not-100'].scope,
+  'table-note-rows': tableRules['table-note-rows'].scope,
   'arrow-labels': connectorRules['arrow-labels'].scope,
   'canvas-region-empty': gridRules['canvas-region-empty'].scope,
   'one-story': swimlaneRules['one-story'].scope,
@@ -331,6 +340,12 @@ export const RULE_LOCATION = {
   'geo-map-unexplained': geoMapRules['geo-map-unexplained'].scope,
   'geo-map-routes-alike': geoMapRules['geo-map-routes-alike'].scope,
   'geo-map-no-source': geoMapRules['geo-map-no-source'].scope,
+  'terminal-long-command': terminalRules['terminal-long-command'].scope,
+  'terminal-note-long': terminalRules['terminal-note-long'].scope,
+  'terminal-slot-like': terminalRules['terminal-slot-like'].scope,
+  'terminal-slot-space': terminalRules['terminal-slot-space'].scope,
+  'terminal-too-many-lines': terminalRules['terminal-too-many-lines'].scope,
+  'terminal-wrapped': terminalRules['terminal-wrapped'].scope,
   'auto-fit-applied': layoutFitRules['auto-fit-applied'].scope,
   'cause-line-scale-dropped': densityRules['cause-line-scale-dropped'].scope,
   'layout-budget-reached': 'diagram',

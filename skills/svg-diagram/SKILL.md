@@ -68,7 +68,7 @@ Web ページに貼る図は、DSL の `diagram({width: 440, ...})` か JSON spe
 | `{owners: [{id, label, tone}]}` とノードの `by` | 担い手の色分け（「AI の作業」と「人の確認」など）。steps・flowchart・swimlane・sequence と JSON spec で使え、`legend: 'auto'` が担い手の名前で凡例に載せる |
 | `steps(items, {approvals: [{after: 2, label: '確認', by: 'human'}]})` | 矢印の上の承認の札（関所のアイコンと 16 字までの 1 行）。「ここで人が確かめる」所に。札のある間隔だけが広がり、入らないと要る幅を添えた誤り。JSON spec も同じ形（README「矢印の上の承認の札」） |
 | `flowchart` の `edges[i].approval` / `swimlane` の `flows[i].approval` / `sequence` の通信の `approval` | 同じ承認の札を矢印 1 本に（`{label, icon, by, tone}`、`label` とは両方書けない）。swimlane の列を書いた形では `colGap` を広げる（README「流れ図・レーン図・シーケンス図の札」） |
-| `table(columns, rows, {title})` / `cell(text, {mark})` | 見出し付き表（列の幅は `flex` 1〜12 の比）。`mark: 'ok' / 'mid' / 'ng' / 'best'` で ○△×◎。状態の札は `{badge: '承認済', tone: 'new'}`（箱のトーン、12 字まで、セルに札だけ）。箱を並べて表に見せる（カード・矢羽根の見出し・セル間の矢印）なら `areas`（`references/freeform.md` の「箱の表」） |
+| `table(columns, rows, {title})` / `cell(text, {mark})` | 見出し付き表（列の幅は `flex` 1〜12 の比）。`mark: 'ok' / 'mid' / 'ng' / 'best'` で ○△×◎。状態の札は `{badge: '承認済', tone: 'new'}`（箱のトーン、12 字まで、セルに札だけ）。コマンドやファイル名は `{text: [em.code('acme --version'), ' を打つ']}` で等幅に（表のセルだけ。空白は 1 つずつ）。全部の列にまたがる注は行を `{note: 'ここから先は管理者で打つ'}` に。箱を並べて表に見せる（カード・矢羽根の見出し・セル間の矢印）なら `areas`（`references/freeform.md` の「箱の表」） |
 | `banner({text, tone})` | 帯（章の見出しや結論の 1 行） |
 | `versus(left, right, {shared})` | 左右の対比。各側は `{title, children, tone, id}` |
 | `discussionMap(nodes, edges, {form})` | 会議の論点・案・賛否・決定のマップ。ノード `{id, kind, label, evidence}`（kind: issue / position / argument / decision / condition / question / action）、エッジ `{from, to, kind}`（responds_to / supports / objects_to / resolves / adopts / assigns / sub_issue_of / evidence）。採用した案は `adopts`、決める前の推す案は案のノードに `recommended: true`。既定はグラフ（余った幅は箱に配る。スライドでは `width` を書かずにデッキの探索に任せる）で、描けない幅・20 項目超はツリー（README「会議の論点・賛否マップ」） |
@@ -116,7 +116,7 @@ bars([                                     // 1 本を目立たせる: tone
 | 作りたい・直したい図 | 開くファイル |
 |---|---|
 | 型の部品を使わず、箱と線で描く図（`row` / `areas` / `group` / `connect` / `branch` / `via` の並べ方・揃え方・つなぎ方） | `references/freeform.md` |
-| 組織図・マインドマップ・状態遷移図・ガント・道のり図(`routeStrip`)・簡易地図(`geoMap`)・予定カレンダー(`calendar`)・クラス図・BPMN・数値の時間軸・`tree` などの自動配置、幅に収まらない・折れが多い | `references/auto-layout.md` |
+| 組織図・マインドマップ・状態遷移図・ガント・道のり図(`routeStrip`)・簡易地図(`geoMap`)・予定カレンダー(`calendar`)・ターミナルの画面(`terminal`)・クラス図・BPMN・数値の時間軸・`tree` などの自動配置、幅に収まらない・折れが多い | `references/auto-layout.md` |
 | TOC（因果ツリー・現状/未来現実/前提条件/移行ツリー・クラウド）、故障の木・なぜなぜ分析の木・ボウタイ図、戻り矢印の交差の見せ方（`hop`） | `references/toc.md` |
 | QC 七つ道具・新 QC 七つ道具（パレート・ヒストグラム・散布図・管理図・親和図・連関図・PDPC・アロー・ダイヤグラム） | `references/qc.md` |
 | 提案書・報告書のデッキ（結論のタイトル、タイトルだけのデッキを先に作る、スライドの型と部品の対応表） | `references/slides.md` |

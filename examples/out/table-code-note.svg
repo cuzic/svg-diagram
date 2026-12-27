@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="218" viewBox="0 0 940 218" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">acme の設定の手順</title>
+  <desc id="svg-desc">表: 列 すること、コマンド、OK の目安</desc>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/table-code-note.ts","sourceSha256":"ea7f0a150e505a11806205b989601218bc3f332a4325a7d9d44fef3dcad78bed","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .mono { font-family: 'JetBrains Mono','SF Mono','Menlo','Consolas','Liberation Mono','Courier New',monospace; font-variant-ligatures: none; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="940" height="218" fill="#ffffff"/>
+
+  <path d="M28,20 H912 A8,8 0 0 1 920,28 V56  H20  V28 A8,8 0 0 1 28,20 Z" fill="#dce9f7"/>
+  <path d="M20,56 H920  V92  H20  V56  Z" fill="#ffffff"/>
+  <path d="M20,56 H245  V92  H20  V56  Z" fill="#dce9f7"/>
+  <path d="M20,56 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M20,91 H920  V127  H20  V91  Z" fill="#ffffff"/>
+  <path d="M20,91 H245  V127  H20  V91  Z" fill="#dce9f7"/>
+  <path d="M20,91 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M20,127 H920  V163  H20  V127  Z" fill="#f6f8fa"/>
+  <path d="M20,127 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M20,162 H920  V190 A8,8 0 0 1 912,198 H28 A8,8 0 0 1 20,190 V162  Z" fill="#ffffff"/>
+  <path d="M20,162 H245  V198  H28 A8,8 0 0 1 20,190 V162  Z" fill="#dce9f7"/>
+  <path d="M20,162 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M245,20 V127" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M245,162 V198" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M695,20 V127" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M695,162 V198" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M245,56 V127" stroke="#22201b" stroke-width="3"/>
+  <path d="M245,162 V198" stroke="#22201b" stroke-width="3"/>
+  <text x="32" y="42" font-size="14" font-weight="700" fill="#22201b">すること</text>
+  <text x="257" y="42" font-size="14" font-weight="700" fill="#22201b">コマンド</text>
+  <text x="707" y="42" font-size="14" font-weight="700" fill="#22201b">OK の目安</text>
+  <text x="32" y="78" font-size="14" font-weight="700" fill="#22201b">版を見る</text>
+  <path d="M258,64 H374 A3,3 0 0 1 377,67 V79 A3,3 0 0 1 374,82 H258 A3,3 0 0 1 255,79 V67 A3,3 0 0 1 258,64 Z" fill="#f6f8fa"/>
+  <text x="257" y="78" font-size="14" font-weight="400" fill="#22201b"><tspan x="257" class="mono">acme --version</tspan><tspan x="374.62"> を打つ</tspan></text>
+  <text x="707" y="78" class="mono" font-size="14" font-weight="400" fill="#22201b">acme 2.1.0</text>
+  <text x="32" y="113" font-size="14" font-weight="700" fill="#22201b">設定を書く</text>
+  <path d="M258,99 H416 A3,3 0 0 1 419,102 V114 A3,3 0 0 1 416,117 H258 A3,3 0 0 1 255,114 V102 A3,3 0 0 1 258,99 Z" fill="#f6f8fa"/>
+  <text x="257" y="113" font-size="14" font-weight="400" fill="#22201b"><tspan x="257" class="mono">~/.acme/config.toml</tspan><tspan x="416.63"> に名前を書く</tspan></text>
+  <text x="707" y="113" class="mono" font-size="14" font-weight="400" fill="#22201b">name = "demo"</text>
+  <text x="32" y="149" font-size="14" font-weight="400" fill="#6f6659"><tspan x="32">ここから先は </tspan><tspan x="119.14" class="mono">pwsh</tspan><tspan x="152.74"> を開き直してから打つ</tspan></text>
+  <text x="32" y="184" font-size="14" font-weight="700" fill="#22201b">ログインする</text>
+  <path d="M258,170 H340 A3,3 0 0 1 343,173 V185 A3,3 0 0 1 340,188 H258 A3,3 0 0 1 255,185 V173 A3,3 0 0 1 258,170 Z" fill="#f6f8fa"/>
+  <text x="257" y="184" font-size="14" font-weight="400" fill="#22201b"><tspan x="257" class="mono">acme login</tspan><tspan x="341.01"> で、ブラウザが開く</tspan></text>
+  <text x="707" y="184" class="mono" font-size="14" font-weight="400" fill="#22201b">Logged in</text>
+  <path d="M28,20 H912 A8,8 0 0 1 920,28 V190 A8,8 0 0 1 912,198 H28 A8,8 0 0 1 20,190 V28 A8,8 0 0 1 28,20 Z" fill="none" stroke="#22201b" stroke-width="2.5"/>
+</svg>

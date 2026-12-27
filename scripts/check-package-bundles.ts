@@ -114,7 +114,7 @@ try {
   const standaloneSpecBands = [
     'bowtie', 'bubble', 'butterfly', 'calendar', 'chevron', 'cloud', 'combo', 'compare', 'concentric', 'cycle',
     'forest', 'funnel', 'gantt', 'geo-map', 'harvey', 'heatmap', 'pert', 'pyramid', 'quadrant', 'radar', 'route-strip', 'sankey', 'sequence',
-    'timeline', 'tornado', 'treemap', 'value-chain', 'venn', 'waterfall',
+    'terminal', 'timeline', 'tornado', 'treemap', 'value-chain', 'venn', 'waterfall',
   ];
   const specBandEntries = [
     ...Object.entries(specBands).flatMap(([bands, parts]) => parts.map(part => ({
@@ -130,7 +130,7 @@ try {
     'dependency-network', 'fault-tree', 'flowchart', 'fmea', 'funnel', 'gantt', 'geo-map', 'harvey', 'heatmap', 'histogram', 'is-is-not',
     'journey-map', 'lines', 'matrix', 'mekko', 'mindmap', 'pareto', 'pdpc', 'pert', 'pyramid', 'qfd', 'quadrant', 'raci', 'radar',
     'range-bars', 'relation-diagram', 'route-strip', 'sankey', 'scatter', 'sequence', 'stacked-bars', 'state-diagram', 'steps', 'strategy-canvas',
-    'swimlane', 'table', 'timeline', 'forest', 'tornado', 'tree', 'treemap', 'value-chain', 'venn', 'versus', 'waterfall', 'why-why-table',
+    'swimlane', 'table', 'terminal', 'timeline', 'forest', 'tornado', 'tree', 'treemap', 'value-chain', 'venn', 'versus', 'waterfall', 'why-why-table',
     'why-why-tree',
   ];
   assert.deepEqual([...specParts].sort(), specBandEntries.map(({part}) => part).sort(),
@@ -235,6 +235,17 @@ try {
     exclude: [...legacy, 'full-definitions.js', 'dsl-pure.js', 'layout-measure.js', 'layout-connect.js', 'reveal-handlers.js', 'band-ids.js',
       'emit-html.js', 'emit-figures.js', 'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js', 'web-measure.js'],
   }];
+  const terminalDrawCases = [{
+    name: 'Terminal',
+    source: `
+      import {renderBands} from 'svg-diagram/core';
+      import {slot, terminal} from 'svg-diagram/bands/terminal';
+      export const draw = (measure = ${measure}) => renderBands([terminal({shell: 'bash', title: 'Review', lines: [{cmd: ['acme login --user ', slot('taro')], n: true}, {out: 'OK', ok: true}]})], {width: 480, measure});
+    `,
+    include: 'bands/terminal.js', draw: true,
+    exclude: [...legacy, 'full-definitions.js', 'dsl-pure.js', 'layout-measure.js', 'layout-connect.js', 'reveal-handlers.js', 'band-ids.js',
+      'emit-html.js', 'emit-figures.js', 'lib/spec.js', 'lib/pptx.js', 'lib/measure.js', 'font-metrics.js', 'icon-registry.js', 'icon-builtins.js', 'web-measure.js'],
+  }];
   const geoMapDrawCases = [{
     name: 'Geo map',
     source: `
@@ -260,10 +271,11 @@ try {
     `, include: 'lib/spec.js', alsoInclude: ['brand-palette.js'], exclude: ['emit-html.js', 'math-tex.js'],
     check: reviewDrawing},
     {name: './spec/edge', source: `
-      import {renderSpecEdge} from 'svg-diagram/spec/edge';
+      import {harfbuzzTextEngine, renderSpecEdge} from 'svg-diagram/spec/edge';
       ${edgeEngine}
       export const draw = () => renderSpecEdge(${edgeTable}, engine);
-    `, include: 'spec-edge.js', alsoInclude: ['brand-palette.js'], exclude: ['emit-html.js', 'math-tex.js'],
+      export {harfbuzzTextEngine};
+    `, include: 'spec-edge.js', alsoInclude: ['brand-palette.js', 'text-engine-hb.js'], exclude: ['emit-html.js', 'math-tex.js', 'font-metrics.js'],
     check: (result: {ok: boolean; svg: string}, label: string) => {
       assert.equal(result.ok, true, label);
       assert.match(result.svg, /<svg\b[\s\S]*aria-label="Review"[\s\S]*<use href="#sd-glyph-/, label);
@@ -327,6 +339,7 @@ try {
     ...comicDrawCases,
     ...chatDrawCases,
     ...routeStripDrawCases,
+    ...terminalDrawCases,
     ...calendarDrawCases,
     ...geoMapDrawCases,
     ...specCases,

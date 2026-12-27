@@ -214,7 +214,8 @@ for (const f of files) {
   // (chat() draws a speaker's face in its own head-local frame inside a nested <svg data-avatar-face viewBox>: its features are the face's, not placed shapes)
   // (routeStrip() draws its marks and lines at y proportional to time: off the 4px grid by design, so they are not authored placements)
   // (geoMap() draws its shapes where latitudes and longitudes put them: off the grid by design too)
-  const shapes = src.replace(/<g data-math=""[\s\S]*?<\/g><!--\/math-->/g, '').replace(/<svg data-avatar-face\b[\s\S]*?<\/svg>/g, '').replace(/<(?:rect|circle|line) class="(?:route-strip|geo-map)"[^>]*>/g, '');
+  // (terminal() draws its number badges on its 19.6px rows: off the grid by design too)
+  const shapes = src.replace(/<g data-math=""[\s\S]*?<\/g><!--\/math-->/g, '').replace(/<svg data-avatar-face\b[\s\S]*?<\/svg>/g, '').replace(/<(?:rect|circle|line) class="(?:route-strip|geo-map|terminal)"[^>]*>/g, '');
   if (/<g(?![^>]*\bdata-icon=)[^>]*\btransform\s*=/.test(shapes)) {
     advisoryFindings.push({file: f, check: 'group-transform', detail: '<g transform="..."> wrapping children — bake the offset into each child\'s own coordinates instead'});
   }

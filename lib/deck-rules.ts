@@ -3,8 +3,8 @@
 // deck (C6): the deck's rules accepted here, the figures' rules handed to each figure's spec.
 import {FIGURE_ACCEPT_MAX} from './spec-kit.ts';
 import type {DeckSpec} from './deck-spec-core.ts';
-import {termVariants} from './term-rules.ts';
-import {bare as unbulleted, type ListItem} from './deck-lists.ts';
+import {termVariants, termWords} from './term-rules.ts';
+import {bare as unbulleted, isEmphasis, kindOf, type ListItem} from './deck-lists.ts';
 
 /** The rules of a deck, apart from the figures' RULE_DOCS (C3): what each says, as `check --explain` shows a figure's. */
 export const DECK_RULE_DOCS = {
@@ -22,6 +22,11 @@ export const DECK_RULE_DOCS = {
   'deck-list-emphasis-many': '1 枚のスライドに一覧の強調（emphasis）が 2 つ以上ある。いちばん言いたい 1 つにする',
   'deck-list-emphasis-long': '一覧の強調の行が 40 字を超える。1 文、40 字までにする',
   'deck-text-wall': '段の文字（text）が 7 行以上か、1 行が 60 字を超える。list で見出しと説明に分けるか、短くする',
+  'deck-list-stat-text': '一覧の数字（stat）に数字（0〜9）が無い。数字にするか、ふつうの行にする',
+  'deck-list-stat-many': '一覧に数字（stat）が 5 つ以上続く。いちばん効く 4 つまでにする',
+  'deck-list-flow-long': '一覧の流れ（flow）が 6 段以上ある。長い流れは steps か chevron の図にする',
+  'deck-list-when-many': '一覧に年や時刻（when）の項目が 7 つ以上続く。長い年表は timeline の図にする',
+  'deck-list-chips-many': '一覧のチップ（chips）が 11 個以上ある。10 個までに絞る',
 } as const;
 export type DeckRuleId = keyof typeof DECK_RULE_DOCS;
 
@@ -106,18 +111,41 @@ export function titleCount(title: string): number | undefined {
  * own fields (a table's rows, a fmea's cause, a why tree's whys) need no list here. An enum value (muted, accent) holds no 。 and spells
  * itself the same way each time, so D9 and D30 do not see it.
  */
-const NOT_TEXT: ReadonlySet<string> = new Set(['type', 'id', 'ids', 'from', 'to', 'ref', 'tone', 'kind', 'shape', 'color', 'colour', 'icon', 'layout', 'align', 'side', 'dir', 'direction', 'style', 'status', 'state', 'level', 'unit', 'format', 'src', 'href', 'url', 'parent', 'group', 'lane', 'current', 'symbol', 'marker']);
+/**
+ * ADR 0137 D8: a part's fields that are not text a reader sees, at any depth inside a part of that type: a terminal's commands, output,
+ * prompts and shell are typed, not read (`shell: "powershell"` against a slide's 「PowerShell」 is no term variant). Keyed by the part's type
+ * as ITEM_LISTS and CHARTS are.
+ */
+const PART_NOT_TEXT: Readonly<Record<string, ReadonlySet<string>>> = {terminal: new Set(['cmd', 'out', 'prompt', 'shell'])};
+/** ADR 0137 D8: the kinds of a figure that is one window of its own; a slide holding only such figures is left out of deck-same-form. */
+const OWN_WINDOW: ReadonlySet<string> = new Set(['terminal']);
+const NOT_TEXT: ReadonlySet<string> = new Set(['type', 'id', 'ids', 'from', 'to', 'ref', 'tone', 'kind', 'shape', 'color', 'colour', 'icon', 'layout', 'align', 'side', 'dir', 'direction', 'style', 'status', 'state', 'level', 'unit', 'format', 'src', 'href', 'url', 'parent', 'group', 'lane', 'current', 'symbol', 'marker', 'code']);
 /** D9, D30: the texts of a figure written as a JSON spec, with their places (`parts[0].items[1].body`); a comic's balloons are left out (D9). */
 export function specTexts(figure: unknown): {text: string; at: string}[] {
   const out: {text: string; at: string}[] = [];
-  const walk = (v: unknown, at: string): void => {
+  const walk = (v: unknown, at: string, skip?: ReadonlySet<string>): void => {
     if (typeof v === 'string') { if (v.trim()) out.push({text: v, at}); return; }
-    if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${at}[${i}]`)); return; }
+    if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${at}[${i}]`, skip)); return; }
     if (typeof v !== 'object' || v === null) return;
-    for (const [k, x] of Object.entries(v)) if (!NOT_TEXT.has(k)) walk(x, `${at}.${k}`);
+    // a table's monospace cells and columns are code, as the figure's term-variant reads them (ADR 0138; {code} pieces are NOT_TEXT)
+    const cols = 'columns' in v && Array.isArray(v.columns) ? v.columns as {mono?: unknown}[] : undefined;
+    for (const [k, x] of Object.entries(v)) {
+      if (NOT_TEXT.has(k) || skip?.has(k)) continue;
+      if (cols && k === 'rows' && Array.isArray(x)) {
+        x.forEach((row: unknown, r) => {
+          const cells = Array.isArray(row) ? row : typeof row === 'object' && row !== null && 'cells' in row && Array.isArray(row.cells) ? row.cells as unknown[] : undefined;
+          if (!cells) { walk(row, `${at}.rows[${r}]`, skip); return; }
+          const base = Array.isArray(row) ? `${at}.rows[${r}]` : `${at}.rows[${r}].cells`;
+          cells.forEach((c: unknown, j) => { if (((typeof c === 'object' && c !== null && 'mono' in c ? c.mono : undefined) ?? cols[j]?.mono) !== true) walk(c, `${base}[${j}]`, skip); });
+        });
+        continue;
+      }
+      walk(x, `${at}.${k}`, skip);
+    }
   };
   const parts = (figure as {parts?: unknown} | null)?.parts;
-  if (Array.isArray(parts)) parts.forEach((p, i) => { if ((p as {type?: unknown} | null)?.type !== 'comic') walk(p, `parts[${i}]`); });
+  const notText = (p: unknown) => { const type = String((p as {type?: unknown} | null)?.type); return Object.hasOwn(PART_NOT_TEXT, type) ? PART_NOT_TEXT[type] : undefined; };
+  if (Array.isArray(parts)) parts.forEach((p, i) => { if ((p as {type?: unknown} | null)?.type !== 'comic') walk(p, `parts[${i}]`, notText(p)); });
   return out;
 }
 
@@ -134,7 +162,7 @@ export function sentenceCount(text: string): number {
 }
 
 /** ADR 0127 D6: how long a list and its texts may be before the deck says so (characters without spaces), and a text column's lines. */
-export const LIST_LIMITS = {items: 6, head: 16, text: 50, sub: 30, emphasis: 40, wallLines: 6, wallLine: 60} as const;
+export const LIST_LIMITS = {items: 6, head: 16, text: 50, sub: 30, emphasis: 40, wallLines: 6, wallLine: 60, stats: 4, flow: 5, whens: 6, chips: 10} as const;
 /** The characters of a text, spaces left out (「在庫の 3 つの数字」 is 9). */
 const chars = (t: string): number => [...t.replace(/\s/gu, '')].length;
 const clip = (t: string): string => t.length > 30 ? `${t.slice(0, 30)}…` : t;
@@ -147,9 +175,42 @@ function listFindings(list: readonly ListItem[], at: string, out: DeckFinding[])
     texts.push({text: t, at: where});
     if (chars(t) > limit) out.push({rule: 'deck-list-long', severity: 'info', path: where, message: `「${clip(t)}」は ${chars(t)} 字。${what}は ${limit} 字までを目安に短くし、残りはノートへ`});
   };
+  /** How many items of `kind` run one after another from item k (counted at the first of a run only). */
+  const runAt = (k: number, kind: string) => {
+    if (k > 0 && kindOf(list[k - 1] as ListItem) === kind) return 0;
+    let n = 0;
+    while (k + n < list.length && kindOf(list[k + n] as ListItem) === kind) n++;
+    return n;
+  };
+  const many = (rule: 'deck-list-stat-many' | 'deck-list-when-many', n: number, here: string, message: string) => out.push({rule, severity: 'info', path: here, message: message.replace('N', String(n))});
   list.forEach((it, k) => {
     const here = `${at}.list[${k}]`;
     if (typeof it === 'string') { long(unbulleted(it), here, L.text, '行'); return; }
+    if ('stat' in it) {
+      // a number is a number when it has a digit (「+15%」「¥3億」「約 200」); 「多数」「十分」 are not
+      if (!/[0-9０-９]/u.test(it.stat)) out.push({rule: 'deck-list-stat-text', severity: 'warn', path: `${here}.stat`, message: `「${clip(it.stat)}」は数字でない。数字にするか、ふつうの行にする`});
+      const n = runAt(k, 'stat');
+      if (n > L.stats) many('deck-list-stat-many', n, here, `数字が N つ並ぶ。いちばん効く ${L.stats} つまでにする`);
+      for (const [f, t] of [['unit', it.unit], ['text', it.text]] as const) if (t) texts.push({text: t, at: `${here}.${f}`});
+      return;
+    }
+    if ('when' in it) {
+      const n = runAt(k, 'when');
+      if (n > L.whens) many('deck-list-when-many', n, here, '年表が N 行ある。timeline の図にする');
+      if (it.head) long(it.head, `${here}.head`, L.head, '見出し');
+      if (it.text) long(it.text, `${here}.text`, L.text, '説明');
+      return;
+    }
+    if ('flow' in it) {
+      if (it.flow.length > L.flow) out.push({rule: 'deck-list-flow-long', severity: 'info', path: `${here}.flow`, message: `流れが ${it.flow.length} 段ある。steps か chevron の図にする`});
+      if (it.head) long(it.head, `${here}.head`, L.head, '見出し');
+      return;
+    }
+    if ('chips' in it) {
+      if (it.chips.length > L.chips) out.push({rule: 'deck-list-chips-many', severity: 'info', path: `${here}.chips`, message: `チップが ${it.chips.length} 個ある。${L.chips} 個までに絞る`});
+      if (it.head) long(it.head, `${here}.head`, L.head, '見出し');
+      return;
+    }
     if (it.emphasis) {
       const all = [it.head, it.text].filter((t): t is string => !!t);
       for (const [f, t] of [['head', it.head], ['text', it.text]] as const) if (t) texts.push({text: t, at: `${here}.${f}`});
@@ -212,7 +273,7 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckS
     let emphases = 0;
     (holders as {text?: string; list?: ListItem[]}[]).forEach((h, k) => {
       if (h.list) {
-        emphases += h.list.filter(it => typeof it === 'object' && it.emphasis).length;
+        emphases += h.list.filter(isEmphasis).length;
         for (const t of listFindings(h.list, holderBase(k), out)) if (sentenceCount(t.text) >= 2) out.push({rule: 'text-two-sentences', severity: 'info', path: t.at, message: `「${clip(t.text)}」に 2 文以上ある。要点の 1 文にし、説明はノートか次の項目へ`});
       } else if (typeof h.text === 'string' && (s.columns || cells) && (writtenHolders?.columns ?? writtenHolders?.cells)?.[k]?.list === undefined) {
         const wall = textWall(h.text, `${holderBase(k)}.text`);
@@ -223,7 +284,9 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckS
     const own = holders as {text?: unknown; caption?: unknown}[], said = s as {answer?: unknown; callouts?: {text?: unknown; label?: unknown}[]};
     slideTexts.push([s.title, s.lead, said.answer, ...(said.callouts ?? []).flatMap(c => [c.text, c.label]), ...own.flatMap(h => [h.text, h.caption]), ...figureTexts.map(t => t.text)]
       .filter((t): t is string => typeof t === 'string'));
-    const judged = !isCover(s) && holders.some(h => h.figure !== undefined) && !digests.includes(undefined);
+    // ADR 0137 D8: a slide whose every holder is a figure of one terminal alone is a terminal slide: counted in neither the share nor the whole
+    const ownWindow = holders.length > 0 && digests.every(d => d?.kinds.length === 1 && OWN_WINDOW.has(d.kinds[0] as string));
+    const judged = !isCover(s) && !ownWindow && holders.some(h => h.figure !== undefined) && !digests.includes(undefined);
     forms.push(judged ? digests.map(d => d ? d.kinds.join('+') : 'text').join(' | ') : null);
     // D7: a chart says nothing unless the slide does
     if (!isCover(s) && digests.some(d => d?.kinds.some(k => CHARTS.has(k))) && !s.lead && !(s as {answer?: string}).answer && !s.callouts?.length
@@ -252,7 +315,7 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckS
   });
   // D30: a spelling that differs across slides (one slide's own variants are its figure's term-variant)
   // the words of each slide whole (「ユーザー」 does not hold 「ユーザ」), as termVariants reads them
-  const words = slideTexts.map(ts => new Set(ts.flatMap(t => t.match(/[ァ-ヴー]{3,}|(?<![A-Za-z0-9_-])[A-Za-z]{3,}(?![A-Za-z0-9_-])/gu) ?? [])));
+  const words = slideTexts.map(ts => new Set(ts.flatMap(termWords)));
   for (const v of termVariants(slideTexts.flat())) {
     const on = (w: string) => words.flatMap((ws, i) => ws.has(w) ? [i + 1] : []);
     // within one slide only: a figure's term-variant, or the writer's own choice on that slide
