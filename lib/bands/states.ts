@@ -39,7 +39,7 @@ export const statesDefinition: BandDef<StatesBand, LaidOutStates> = {
     diagramFindings: [densityRestorationFindings, edgeBendFindings],
     rects: laid => anchorRects(laid),
     layoutFindings: laid => [...layoutFitFindings(laid), ...flowchartFindings(laid), ...statesOuterFindings(laid)],
-    check: laid => statesProblems(laid).map(message => ({rule: 'states', severity: 'problem', message})),
+    check: (laid, ctx) => statesProblems(laid, ctx.canvas).map(message => ({rule: 'states', severity: 'problem', message})),
   },
 };
 
