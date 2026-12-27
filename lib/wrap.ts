@@ -35,14 +35,15 @@ export type {WrapMode} from './types/core.ts';
 const isHiragana = (atom: string): boolean => { if ([...atom].length !== 1) return false; const c = must(atom.codePointAt(0)); return c >= 0x3041 && c <= 0x309f; };
 const CLAUSE_END: ReadonlySet<string> = new Set('、。，．！？'.split(''));
 
-/** Per atom: does it continue the atom before it (one unit for breaking) because of the script runs ('phrase' / 'bunsetsu') or, in 'bunsetsu', a hiragana that follows a character? */
+/** Per atom: does it continue the atom before it (one unit for breaking) because of the script runs ('phrase' / 'bunsetsu') or, in 'bunsetsu', a hiragana that follows a
+ *  character? (Not an opening bracket: a bracket is a unit of its own, which the kinsoku carries on with what follows it, #720.) */
 function runGlueOf(atoms: {text: string}[], mode: WrapMode): boolean[] {
   const phrase = mode === 'phrase' || mode === 'bunsetsu';
   return atoms.map((a, i) => {
     if (!phrase || i === 0) return false;
     const prev = must(atoms[i - 1]).text;
     if (scriptRun(a.text) !== '' && scriptRun(a.text) === scriptRun(prev)) return true;
-    return mode === 'bunsetsu' && isHiragana(a.text) && !isWhitespace(prev) && prev !== '\n' && !CLAUSE_END.has(prev);
+    return mode === 'bunsetsu' && isHiragana(a.text) && !isWhitespace(prev) && prev !== '\n' && !CLAUSE_END.has(prev) && !CANNOT_END_LINE.has(prev);
   });
 }
 
@@ -245,9 +246,10 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
         last.unshift(moved, ...between); // ... which both go to the front of the last line
       } else if (moved && HANGS.has(moved.text) && at >= 3 && prev.reduce((w, a) => w + atomWidth(a), 0) > maxWidth) {
         // a line that ends with a hung 「、」: the character before the mark comes down with it ('…け、' / 'こ' -> '…く' / 'け、こ'),
-        // not out of what the mode keeps whole (a katakana / kanji run, a bunsetsu: 'テスト、' stays whole, ADR 0120 D2)
+        // not out of what the mode keeps whole (a katakana / kanji run, a bunsetsu: 'テスト、' stays whole, ADR 0120 D2), and not a space
+        // before the mark ('あ（ ( 。' / 'B' stays: moving the space would start the last line with it, #720)
         const ch = must(prev[at - 1]), before = must(prev[at - 2]);
-        if (!ch.glue && !runGlued.has(ch) && !CANNOT_START_LINE.has(ch.text) && !CANNOT_END_LINE.has(before.text) && !isWhitespace(before.text)
+        if (!ch.glue && !runGlued.has(ch) && !isWhitespace(ch.text) && !CANNOT_START_LINE.has(ch.text) && !CANNOT_END_LINE.has(before.text) && !isWhitespace(before.text)
           && atomWidth(ch) + atomWidth(moved) + between.reduce((w, a) => w + atomWidth(a), 0) + atomWidth(must(last[0])) <= maxWidth) {
           prev.length = at - 1;
           last.unshift(ch, moved, ...between);
