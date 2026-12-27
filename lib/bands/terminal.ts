@@ -25,9 +25,9 @@ const terminalFindings: DiagramFindings = d => {
       out.push({...at(b), rule: n.rule, severity: n.severity, message: n.message,
         data: {band: b.id ?? 'terminal', measured: n.measured, threshold: n.threshold, ...(n.rule === 'terminal-wrapped' ? {flag: `terminal-wrapped@${k}:${n.line}`} : {})}});
     }
-    // output is drawn as it is: a pictograph outside the emoji set has no glyph in the text font (D1)
-    const glyphs = missingGlyphs(b.outs.map(text => ({text})));
-    if (glyphs.length) out.push({...at(b), rule: 'glyph-missing', severity: 'warn', message: `ターミナルの出力に、絵文字として扱われない絵記号がある（${glyphs.map(g => `「${g}」`).join('')}）。通常の文字のフォントで描かれ、字形が無いと空白になる。✓ ✗ などの字に置き換える`});
+    // every drawn row (output, comment, note; commands and prompts already refuse pictographs): one outside the emoji set has no glyph in the text font (D1)
+    const glyphs = missingGlyphs(b.drawn.flatMap(r => r.pieces.map(p => ({text: p.s}))));
+    if (glyphs.length) out.push({...at(b), rule: 'glyph-missing', severity: 'warn', message: `ターミナルの文字に、絵文字として扱われない絵記号がある（${glyphs.map(g => `「${g}」`).join('')}）。通常の文字のフォントで描かれ、字形が無いと空白になる。✓ ✗ などの字に置き換える`});
     k++;
   }
   return out;

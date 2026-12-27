@@ -128,6 +128,21 @@ test('glyph-missing warns on slide (day) figures as on theme figures; supported 
   assert.deepEqual(await glyphWarnings(day().add(card('🚀'))), []);
 });
 
+test('glyph-missing reads the drawn comment, note and title of a terminal too; the copy hints are not drawn', async () => {
+  const glyphWarnings = async (d: ReturnType<typeof diagram>) => (await checkDiagram(d)).verdict.warnings.filter(w => w.startsWith('[glyph-missing]'));
+  const day = () => diagram({title: 'デプロイの確認', day: 1});
+  const themed = () => diagram({title: 'デプロイの確認', theme: 'blue'});
+  const cases: TerminalInput[] = [
+    {shell: 'bash', lines: [{comment: '✅ staging に出す'}, {cmd: 'acme deploy'}]},
+    {shell: 'bash', lines: [{cmd: 'acme deploy', note: '✅ 出す'}]},
+    {shell: 'bash', lines: [{out: 'ok', note: '❌ 出ない'}]},
+    {shell: 'bash', title: '✅ デプロイ', lines: [{cmd: 'acme deploy'}]},
+  ];
+  for (const make of [day, themed]) for (const c of cases) assert.equal((await glyphWarnings(make().add(terminal(c)))).length, 1, JSON.stringify(c));
+  const silent: TerminalInput = {shell: 'bash', lines: [{comment: '✓ staging に出す'}, {cmd: ['acme deploy ', slot('ENV', '✅ 出す先')], note: '🚀 ✗ 出す'}]};
+  for (const make of [day, themed]) assert.deepEqual(await glyphWarnings(make().add(terminal(silent))), []);
+});
+
 test('the generic text checks do not read a terminal; the spellings of commands are not term variants, comments are', async () => {
   const long = {shell: 'bash' as const, lines: [{out: 'x'.repeat(190)}, {out: 'イベントログのエクスポートを完了しました'.repeat(5)}]};
   const {verdict} = await run(long, {width: 320});
