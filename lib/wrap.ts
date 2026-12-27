@@ -215,8 +215,10 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
   function bracketsOut(): {carry: A[]; at: number[]} {
     while (starts.length > 1 && isWhitespace(must(cur[must(starts.at(-1))]).text)) cur.length = must(starts.pop());
     if (cur.every(a => CANNOT_END_LINE.has(a.text))) return {carry: [], at: []}; // a line of brackets only: nothing to carry them with
+    const bracketOrSpace = (t: string): boolean => CANNOT_END_LINE.has(t) || isWhitespace(t);
     let b = starts.length;
-    while (b > 1 && CANNOT_END_LINE.has(must(cur[must(starts[b - 1])]).text)) b--;
+    while (b > 1 && bracketOrSpace(must(cur[must(starts[b - 1])]).text)) b--; // (over white space between brackets: '（ 「')
+    while (b < starts.length && isWhitespace(must(cur[must(starts[b])]).text)) b++; // (the carried line does not start with white space)
     const from = starts[b];
     return from === undefined ? {carry: [], at: []} : {carry: cur.splice(from), at: starts.splice(b).map(s => s - from)};
   }
@@ -232,10 +234,12 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
     if (solo) {
       let at = prev.length - 1;
       while (at >= 0 && isWhitespace(must(prev[at]).text)) at--;
+      let keep = at - 1; // the last atom the line keeps: a bracket there would end it ('（ ' + '}a')
+      while (keep >= 0 && isWhitespace(must(prev[keep]).text)) keep--;
       // The orphan stood after a space in the source when the atom before it there is white space (a wrap at a space drops it): 'G' + ' ' + 'H', not 'GH'.
       const sep = atoms[lastLineStart - 1], moved = prev[at], gap = prev.slice(at + 1);
       const between = gap.length ? gap : (sep && isWhitespace(sep.text) ? [sep] : []);
-      if (moved && at >= 2 && !moved.glue && !prev[at + 1]?.glue && !runGlued.has(moved) && !CANNOT_END_LINE.has(must(prev[at - 1]).text) && !CANNOT_START_LINE.has(moved.text)
+      if (moved && at >= 2 && !moved.glue && !prev[at + 1]?.glue && !runGlued.has(moved) && keep >= 0 && !CANNOT_END_LINE.has(must(prev[keep]).text) && !CANNOT_START_LINE.has(moved.text)
         && atomWidth(moved) + between.reduce((w, a) => w + atomWidth(a), 0) + atomWidth(must(last[0])) <= maxWidth) {
         prev.length = at;            // drops the moved atom and the white space after it ...
         last.unshift(moved, ...between); // ... which both go to the front of the last line
