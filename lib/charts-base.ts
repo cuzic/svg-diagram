@@ -132,6 +132,8 @@ export class Canvas {
   readonly segs: ChartSeg[] = [];
   readonly anchors: {id: string; x: number; y: number; w: number; h: number}[] = [];
   readonly omitted: string[] = [];
+  /** Each plate drawn by text() with its label. */
+  private readonly plates: [ChartItem, ChartItem][] = [];
   /** The arrows drawn between two different nodes (semnet-common's arrow()), for LaidOutChartPart.edges. */
   readonly edges: {from: string; to: string; points: {x: number; y: number}[]}[] = [];
   /** Small marks (a line chart's markers) a label placed by place() keeps off; verify does not check them (two may share a spot). */
@@ -159,6 +161,8 @@ export class Canvas {
    */
   partsByOf(byOf: ReadonlyMap<string, string>): void {
     for (const it of this.items) if (it.part === undefined && typeof it.of === 'string') { const p = byOf.get(it.of); if (p) it.part = p; }
+    // a plate has no `of` (a dimmed `of` rect is drawn as an outline): it joins its label's part, so PowerPoint keeps them together
+    for (const [plate, label] of this.plates) if (plate.part === undefined && label.part !== undefined) plate.part = label.part;
   }
   /** Draws one entry of the chart's legend: its sample and name are a part inside the legend's (ADR 0054). */
   legendEntry<T>(i: number, label: string, draw: () => T): T { return this.withPart(LEGEND, () => this.withPart(partStep('entry', i, label), draw)); }
@@ -192,8 +196,11 @@ export class Canvas {
   /** Draws a label and registers its box. Coordinates are whole pixels, so the box is exactly what is drawn. */
   text(s: string, x: number, base: number, anchor: 'start' | 'middle' | 'end', fill: ColorKey, o: {bold?: boolean; of?: string; on?: ChartBg; host?: number; plate?: boolean} = {}): ChartBox {
     x = Math.round(x); base = Math.round(base);
-    if (o.plate) { const p = this.boxOf(s, x, base, anchor, o.bold); this.items.push({k: 'rect', x: p.x - 2, y: p.y, w: p.w + 4, h: p.h, fill: 'bg'}); }
-    this.items.push({k: 'text', s, x, y: base, anchor, fill, size: this.size, ...(o.bold ? {bold: true} : {}), ...(o.of ? {of: o.of} : {})});
+    const plate: ChartItem | undefined = o.plate ? (p => ({k: 'rect' as const, x: p.x - 2, y: p.y, w: p.w + 4, h: p.h, fill: 'bg' as const}))(this.boxOf(s, x, base, anchor, o.bold)) : undefined;
+    if (plate) this.items.push(plate);
+    const item: ChartItem = {k: 'text', s, x, y: base, anchor, fill, size: this.size, ...(o.bold ? {bold: true} : {}), ...(o.of ? {of: o.of} : {})};
+    this.items.push(item);
+    if (plate) this.plates.push([plate, item]);
     const b: ChartBox = {label: s, ...this.boxOf(s, x, base, anchor, o.bold), ...(o.on ? {on: o.on} : {}), ...(o.plate ? {plate: true} : {}), ...(o.host !== undefined && o.host >= 0 ? {host: o.host} : {}), ...(o.of ? {of: o.of} : {})};
     this.boxes.push(b);
     return b;

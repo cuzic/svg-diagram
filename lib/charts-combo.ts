@@ -1,6 +1,6 @@
 // A shared category axis with columns, lines and filled areas on either value axis.
 import {axisPart, partStep} from './parts.ts';
-import {Canvas, checkIds, checkText, fail, finiteNum, niceScale, numText, thinTicks} from './charts-base.ts';
+import {Canvas, checkIds, checkText, fail, finiteNum, niceScale, numText, overlaps, thinTicks} from './charts-base.ts';
 import type {ChartGeom, ChartOpts, ChartTone, LaidOutChartPart} from './charts-base.ts';
 import {must} from './must.ts';
 import type {ColorKey} from './types/core.ts';
@@ -275,6 +275,10 @@ export function layoutCombo(s: ComboSpec, g: ChartGeom): LaidOutChartPart {
       const cs = [{x: cx, y: top - 6, anchor: 'middle' as const}].filter(k => inPlot(c.boxOf(t, k.x, k.y, k.anchor, true)));
       if (!c.place(t, cs, 'text', {bold: true})) c.omitted.push(`合計 ${s.categories[i]} ${t}`);
     });
+    // the pale fills a value may sit on: each bar, and the box round each piece of an area (a little more than the area: a plate on the page is harmless)
+    const fills = [...barGeo.flatMap(row => row.flatMap(q => q ? [{x: q.cx - bw / 2, y: q.top, w: bw, h: q.h}] : [])),
+      ...areaGeo.flatMap(({pts}) => pts.slice(1).flatMap((b, i) => { const a = pts[i]; return a && b ? [{x: a.x, y: Math.min(a.y, b.y), w: b.x - a.x, h: Math.max(a.base, b.base) - Math.min(a.y, b.y)}] : []; }))];
+    const onFill = (b: {x: number; y: number; w: number; h: number}) => fills.some(f => overlaps(b, f));
     for (const L of [...lineGeo, ...areaGeo]) for (const p of L.pts) {
       if (!p) continue;
       const t = text(L.x, p.v), r = 7;
@@ -283,7 +287,11 @@ export function layoutCombo(s: ComboSpec, g: ChartGeom): LaidOutChartPart {
         {x: p.x + r + 4, y: c.mid(p.y), anchor: 'start' as const}, {x: p.x - r - 4, y: c.mid(p.y), anchor: 'end' as const},
         {x: p.x + r, y: p.y - r - 3, anchor: 'start' as const}, {x: p.x - r, y: p.y - r - 3, anchor: 'end' as const},
       ];
-      if (!c.place(t, cands.filter(k => inPlot(c.boxOf(t, k.x, k.y, k.anchor, true))), L.x.tone === 'muted' ? 'text' : L.x.tone, {bold: true, of: L.key})) c.omitted.push(`${L.x.label} ${s.categories[p.i]} ${t}`);
+      const box = (k: typeof cands[number]) => c.boxOf(t, Math.round(k.x), Math.round(k.y), k.anchor, true);
+      const pick = cands.find(k => inPlot(c.boxOf(t, k.x, k.y, k.anchor, true)) && c.free(box(k)));
+      // a coloured value over a pale bar or area loses contrast on the dark side (#540): it gets a plate of the page colour there
+      if (pick) c.text(t, pick.x, pick.y, pick.anchor, L.x.tone === 'muted' ? 'text' : L.x.tone, {bold: true, of: L.key, plate: onFill(box(pick))});
+      else c.omitted.push(`${L.x.label} ${s.categories[p.i]} ${t}`);
     }
   }
   c.withPart(axisPart('x'), () => { for (const [i, ls] of cats.entries()) c.lines(ls, plotL + (i + 0.5) * slot, plotB + Math.ceil(S * 0.36) + S + 8, 'middle', 'text'); });

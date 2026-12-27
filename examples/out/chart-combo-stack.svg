@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="456" viewBox="0 0 940 456" role="img" aria-labelledby="svg-title svg-desc">
   <title id="svg-title">地域別売上と営業利益率</title>
   <desc id="svg-desc">コンボチャート: 棒 国内（2022 620億円、2023 660億円、2024 700億円、2025 740億円）、棒 海外（2022 180億円、2023 260億円、2024 340億円、2025 430億円）、折れ線 営業利益率（2022 7%、2023 9%、2024 11%、2025 13%）</desc>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/chart-combo-stack.ts","sourceSha256":"5636059c1dacc2ddeff3741c27ccdd70c8db22e7202b5710e51bc344434862ba"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/chart-combo-stack.ts","sourceSha256":"5636059c1dacc2ddeff3741c27ccdd70c8db22e7202b5710e51bc344434862ba","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
@@ -75,9 +75,13 @@
   <text x="172" y="172" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">800億円</text>
   <text x="377" y="144" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">920億円</text>
   <text x="582" y="116" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">1,040億円</text>
+  <path d="M159.13,242 H184.87 V260 H159.13 Z" fill="#ffffff"/>
   <text x="172" y="256" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">7%</text>
+  <path d="M364.13,214 H389.87 V232 H364.13 Z" fill="#ffffff"/>
   <text x="377" y="228" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">9%</text>
+  <path d="M565,187 H599 V205 H565 Z" fill="#ffffff"/>
   <text x="582" y="201" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">11%</text>
+  <path d="M771,159 H805 V177 H771 Z" fill="#ffffff"/>
   <text x="788" y="173" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">13%</text>
   <text x="172" y="392" text-anchor="middle" font-size="14" fill="#22201b">2022</text>
   <text x="377" y="392" text-anchor="middle" font-size="14" fill="#22201b">2023</text>
