@@ -35,15 +35,14 @@ export type {WrapMode} from './types/core.ts';
 const isHiragana = (atom: string): boolean => { if ([...atom].length !== 1) return false; const c = must(atom.codePointAt(0)); return c >= 0x3041 && c <= 0x309f; };
 const CLAUSE_END: ReadonlySet<string> = new Set('、。，．！？'.split(''));
 
-/** Per atom: does it continue the atom before it (one unit for breaking) because of the script runs ('phrase' / 'bunsetsu') or, in 'bunsetsu', a hiragana that follows a
- *  character? (Not an opening bracket: a bracket is a unit of its own, which the kinsoku carries on with what follows it, #720.) */
+/** Per atom: does it continue the atom before it (one unit for breaking) because of the script runs ('phrase' / 'bunsetsu') or, in 'bunsetsu', a hiragana that follows a character? */
 function runGlueOf(atoms: {text: string}[], mode: WrapMode): boolean[] {
   const phrase = mode === 'phrase' || mode === 'bunsetsu';
   return atoms.map((a, i) => {
     if (!phrase || i === 0) return false;
     const prev = must(atoms[i - 1]).text;
     if (scriptRun(a.text) !== '' && scriptRun(a.text) === scriptRun(prev)) return true;
-    return mode === 'bunsetsu' && isHiragana(a.text) && !isWhitespace(prev) && prev !== '\n' && !CLAUSE_END.has(prev) && !CANNOT_END_LINE.has(prev);
+    return mode === 'bunsetsu' && isHiragana(a.text) && !isWhitespace(prev) && prev !== '\n' && !CLAUSE_END.has(prev);
   });
 }
 
@@ -216,9 +215,10 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
   function bracketsOut(): {carry: A[]; at: number[]} {
     while (starts.length > 1 && isWhitespace(must(cur[must(starts.at(-1))]).text)) cur.length = must(starts.pop());
     if (cur.every(a => CANNOT_END_LINE.has(a.text))) return {carry: [], at: []}; // a line of brackets only: nothing to carry them with
-    const bracketOrSpace = (t: string): boolean => CANNOT_END_LINE.has(t) || isWhitespace(t);
+    // a unit of brackets or white space only: in 'bunsetsu' a hiragana continues the bracket before it ('「あ'), and that unit is not carried (#720)
+    const bracketOrSpace = (u: number): boolean => cur.slice(must(starts[u]), starts[u + 1] ?? cur.length).every(a => CANNOT_END_LINE.has(a.text) || isWhitespace(a.text));
     let b = starts.length;
-    while (b > 1 && bracketOrSpace(must(cur[must(starts[b - 1])]).text)) b--; // (over white space between brackets: '（ 「')
+    while (b > 1 && bracketOrSpace(b - 1)) b--; // (over white space between brackets: '（ 「')
     while (b < starts.length && isWhitespace(must(cur[must(starts[b])]).text)) b++; // (the carried line does not start with white space)
     const from = starts[b];
     return from === undefined ? {carry: [], at: []} : {carry: cur.splice(from), at: starts.splice(b).map(s => s - from)};

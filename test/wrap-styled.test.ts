@@ -54,7 +54,7 @@ test('an opening bracket does not end a line when white space stands after it (#
   assert.deepEqual(wrap('あい （ 「 漢', 40), ['あい', '（', '「漢'], 'brackets alone wider than the line: the last goes on with the text');
 });
 
-test('the hung 「。」 does not bring the space before it down to start the last line; an opening bracket does not glue to a hiragana in bunsetsu (#720)', () => {
+test('the hung 「。」 does not bring the space before it down to start the last line; a bunsetsu unit that starts with an opening bracket ('「あ') is not carried as if it were a bracket (#720)', () => {
   const w = (t: string, maxWidth: number, hang: number, mode: 'char' | 'phrase' | 'bunsetsu') => wrapStyledAtoms(splitAtoms(t).map(text => ({text})), {maxWidth, atomWidth: a => width(a.text), mode, hang}).map(l => l.map(a => a.text).join(''));
   for (const mode of ['char', 'phrase', 'bunsetsu'] as const) {
     assert.deepEqual(w('あい 。B', 45, 14, mode), ['あい 。', 'B'], `${mode}: was 'あい' / ' 。B'`);
