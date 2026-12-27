@@ -81,7 +81,5 @@ export interface LaidOutTerminal extends Rect, Dimmed {
   oks: {cx: number; cy: number; r: number}[];
   copies: TerminalCopy[];
   notes: TerminalNote[];
-  /** Output lines with pictographs (for the missing-glyph check). */
-  outs: string[];
   scale: number;
 }
