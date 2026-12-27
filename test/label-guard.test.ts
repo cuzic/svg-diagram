@@ -143,6 +143,7 @@ test('check --hook: blocks gh bodies, body files and other gh text with exit 2, 
   }
   for (const c of [
     'gh pr create --body "$(cat $LG_BODY_DIR/body.md)"',
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell ${VAR}, on purpose
     'gh pr create --body "$(cat "${LG_BODY_DIR}/body.md")"',
     'gh api repos/o/r/pulls/1/comments -F body=@body.md',
   ]) {
