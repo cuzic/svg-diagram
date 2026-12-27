@@ -91,9 +91,10 @@ test('#498: with perRow, a word the arrow breaks across lines is an error at eve
       assert.match(svg, />Implementation</, `width ${w}: the word is broken across lines with no error`);
       whole++;
     } catch (e) {
-      assert.match(String(e), /2 番目のステップ.*矢羽根に収まらない.*rows: 'auto'/, `width ${w}`);
+      assert.match(String(e), /2 番目のステップ.*矢羽根に収まらない.*perRow を減らすか rows: 'auto'/, `width ${w}`);
       thrown++;
     }
   }
   assert.ok(thrown > 0 && whole > 0, `both sides of the boundary are covered (thrown ${thrown}, whole ${whole})`);
+  await assert.rejects(renderDiagram(diagram({theme: 'blue', title: 't', width: 520}).add(chevron(steps, {rows: 1})), {name: 'x.svg', budget: 'cacheOnly'}), /rows を増やすか rows: 'auto'/);
 });

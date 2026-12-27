@@ -79,7 +79,7 @@ export function layoutChevron(b: ChevronBand, out: LaidOutFlowShape, t: Texts, a
   // a word wider than its arrow (drawn broken across lines, ADR 0120 D1): an error with rows / perRow, a finding otherwise.
   // The same width wrap() breaks at: any slack here leaves a broken word with no finding (#498; text-mid-word-break skips such words).
   const wide = blocks.flatMap((k, i) => Math.max(k.label.word, k.sub?.word ?? 0) > textW ? [vertical ? -i - 1 : i + 1] : []);
-  if (wide.length && b.rows !== 'auto' && (b.rows ?? b.perRow) !== undefined) throw new Error(`chevron(): ${wide[0]} 番目のステップの語が矢羽根に収まらない（語の途中で行が割れる）。rows: 'auto' にする、perRow を減らす、図を広くする、語を短くする`);
+  if (wide.length && b.rows !== 'auto' && (b.rows ?? b.perRow) !== undefined) throw new Error(`chevron(): ${wide[0]} 番目のステップの語が矢羽根に収まらない（語の途中で行が割れる）。${b.perRow === undefined ? 'rows を増やす' : 'perRow を減らす'}か rows: 'auto' にする、図を広くする、語を短くする`);
   if (wide.length) out.wide = wide;
   const textH = (k: typeof blocks[number]) => k.label.h + (k.sub?.h ?? 0);
   const cellH = Math.max(60, Math.max(...blocks.map(textH)) + 20 + (vertical ? tip : 0));
