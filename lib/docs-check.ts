@@ -12,16 +12,57 @@ import type {WfNote} from './types/wireframe.ts';
 
 import {must} from './must.ts';
 const IMG = /!\[([^\]]*)\]\(([^)\s]+\.svg)\)/g;
-const PNG = /!\[([^\]]*)\]\(([^)\s]+\.png)\)/gi;
-// every  ![alt](...png)  in a page (local or remote): the raster copies of figures, checked against the figure sources and the files on disk
-export function scanPngRefs(text: string): {line: number; alt: string; ref: string}[] {
-  const out: {line: number; alt: string; ref: string}[] = [];
+// ![alt](x.png), with an optional "title", a <wrapped path> and a #fragment / ?query after the extension (ADR 0142 D1)
+const INLINE = /!\[([^\]]*)\]\(\s*(?:<([^>\n]+?\.(?:png|jpe?g))(?:[#?][^>\n]*)?>|([^)\s<>]+?\.(?:png|jpe?g))(?:[#?][^)\s]*)?)(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/gi;
+const LINK = /\]\(\s*<?([^)\s<>]+?\.(?:png|jpe?g))(?:[#?][^)\s>]*)?>?(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)/gi;
+const DEF = /^ {0,3}\[([^\]\n]+)\]:[ \t]*<?([^\s>]+)>?/gm;
+const USE = /\[([^\]\n]*)\]\[([^\]\n]*)\]|\[([^\]\n]+)\](?![[(:])/g;
+const TAG = /<(?:img|source)\b[^>]*>/gi;
+const label = (s: string): string => s.trim().replace(/\s+/g, ' ').toLowerCase();
+const isRaster = (ref: string): boolean => /\.(?:png|jpe?g)$/i.test(ref);
+/** A reference as written, cleaned: null for a remote or inline one; the #fragment / ?query dropped, %-escapes decoded. */
+export function cleanRef(ref: string): string | null {
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(ref)) return null;
+  const bare = ref.replace(/[#?].*$/, '');
+  try { return decodeURI(bare); } catch { return bare; } // a stray % stays as written
+}
+// fenced code and HTML comments hold no references: blanked, keeping every newline so line numbers stay
+function visible(text: string): string {
   let fence = false;
-  text.split('\n').forEach((ln, i) => {
-    if (/^\s*(```|~~~)/.test(ln)) { fence = !fence; return; }
-    if (!fence) for (const m of ln.matchAll(PNG)) out.push({line: i + 1, alt: must(m[1]), ref: must(m[2])});
+  const lines = text.split('\n').map(ln => {
+    if (/^\s*(```|~~~)/.test(ln)) { fence = !fence; return ''; }
+    return fence ? '' : ln;
   });
-  return out;
+  return lines.join('\n').replace(/<!--[\s\S]*?-->/g, c => c.replace(/[^\n]/g, ' '));
+}
+const lineAt = (text: string, i: number): number => text.slice(0, i).split('\n').length;
+
+// every  ![alt](...png|jpg)  in a page: the raster copies of figures and the photos, checked against the files on disk (missing, alt text)
+export function scanPngRefs(text: string): {line: number; alt: string; ref: string}[] {
+  const t = visible(text);
+  return [...t.matchAll(INLINE)].map(m => ({line: lineAt(t, m.index), alt: must(m[1]), ref: must(m[2] ?? m[3])}));
+}
+
+/** Every PNG / JPG a page uses, in any form (ADR 0142 D1): ![](…), a link's target, a used [id]: definition, <img src>, <source srcset>. Cleaned (cleanRef); remote ones left out. */
+export function scanRasterUses(text: string): string[] {
+  const t = visible(text), out: string[] = [];
+  for (const m of t.matchAll(LINK)) out.push(must(m[1]));
+  for (const m of t.matchAll(INLINE)) out.push(must(m[2] ?? m[3])); // a <wrapped path> may hold spaces, which LINK does not take
+  const defs = new Map<string, string>();
+  for (const m of t.matchAll(DEF)) if (!defs.has(label(must(m[1])))) defs.set(label(must(m[1])), must(m[2]));
+  const withoutDefs = t.replace(DEF, '');
+  for (const m of withoutDefs.matchAll(USE)) {
+    const ref = defs.get(label(m[3] ?? (m[2] ? m[2] : must(m[1]))));
+    if (ref) out.push(ref);
+  }
+  for (const [tag] of t.matchAll(TAG)) {
+    for (const a of tag.matchAll(/\b(src|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+      const v = a[2] ?? a[3] ?? '';
+      if (a[1]?.toLowerCase() === 'src') out.push(v.trim());
+      else for (const item of v.split(',')) { const first = item.trim().split(/\s+/)[0]; if (first) out.push(first); }
+    }
+  }
+  return out.map(cleanRef).filter((r): r is string => r !== null && isRaster(r));
 }
 const norm = (s: unknown): string => String(s ?? '').replace(/\s+/g, '').replace(/：/g, ':');
 
@@ -164,7 +205,7 @@ export function globToRegExp(glob: string): RegExp {
 }
 export const matchesAny = (globs: RegExp[], rel: string): boolean => !globs.length || globs.some(g => g.test(rel.replace(/\\/g, '/')) || g.test(rel.replace(/^.*[\\/]/, '')));
 
-export interface MapRow {name: string; svg: string; doc: string; src: string}
+export interface MapRow {name: string; svg: string; doc: string; src: string; /** shown for an unused figure instead of （参照なし）, outside the backticks: （許容: 理由） */ note?: string}
 // the figure <-> document table (Markdown); rows with no document are the orphans
 export function formatMap(rows: MapRow[]): string {
   const cell = (s: string) => (s ? `\`${s}\`` : '—');
@@ -172,7 +213,7 @@ export function formatMap(rows: MapRow[]): string {
   for (const svg of [...new Set(rows.map(r => r.svg))].sort()) { // by path: two figures with the same file name in different folders stay apart
     const rs = rows.filter(r => r.svg === svg), name = must(rs[0]).name;
     const docs = rs.map(r => r.doc).filter(Boolean);
-    lines.push(`| ${name} | ${cell(must(rs[0]).src)} | ${cell(must(rs[0]).svg)} | ${docs.length ? docs.map(d => `\`${d}\``).join('<br>') : '（参照なし）'} |`);
+    lines.push(`| ${name} | ${cell(must(rs[0]).src)} | ${cell(must(rs[0]).svg)} | ${docs.length ? docs.map(d => `\`${d}\``).join('<br>') : rs.find(r => r.note)?.note ?? '（参照なし）'} |`);
   }
   return lines.join('\n');
 }

@@ -1,6 +1,6 @@
 # ADR 0142: check --docs の孤立した画像を JPG と SVG のフォルダに広げ、意図した画像を設定で外す
 
-- 状態: 決定(オーナー承認 2026-12-27: Opus 3 回目で Major 0。U1 はまだ)
+- 状態: 決定(オーナー承認 2026-12-27: Opus 3 回目で Major 0)。U1 実装済み
 - 日付: 2026-12-27
 - 基点: `origin/main`
 - 関連: `check-diagram.ts` の `--docs`(`doc-orphan-svg`・`doc-orphan-png`・`doc-png-no-source`・ベースライン)、`lib/docs-check.ts` の

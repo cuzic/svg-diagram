@@ -8,7 +8,7 @@ import {spawnSync} from 'node:child_process';
 import {scanPngRefs, scanMarkdown, parseItem, compareNotes, formatNotes, formatMap, checkFigures, chapterOf, globToRegExp, matchesAny} from '../lib/docs-check.ts';
 import {checkFidelity} from '../lib/covers.ts';
 import {explainChange} from '../lib/svg-diff.ts';
-import {loadConfig, applyConfig} from '../lib/config.ts';
+import {loadConfig, applyConfig, readConfigFile} from '../lib/config.ts';
 import type {DiagramData} from '../lib/types/core.ts';
 
 const CHECK = new URL('../check-diagram.ts', import.meta.url).pathname;
@@ -245,7 +245,7 @@ test('check --docs: PNG references - missing file, no matching figure, orphan PN
   assert.doesNotMatch(r.stdout, /no-source\] FIG/, 'an upper-case extension finds FIG.svg');
   assert.doesNotMatch(r.stdout, /image-missing\].*100%/, 'a stray % is read as written');
   const scoped = run(root, '--only', 'docs/page.md');
-  assert.match(scoped.stdout, /PNG（doc-orphan-png）の検査は行わない/); assert.doesNotMatch(scoped.stdout, /\[doc-orphan-png\]/);
+  assert.match(scoped.stdout, /画像（PNG・JPG。doc-orphan-png）の検査は行わない/); assert.doesNotMatch(scoped.stdout, /\[doc-orphan-png\]/);
 });
 
 // ---- check --docs --fidelity: the figure carries no number or term the page never writes ----
@@ -291,4 +291,136 @@ test('check --docs: a PNG reference with a same-named SVG gets the replacement t
   assert.match(r.stdout, /\[doc-png-has-svg\].*fig\.png.*\.\.\/svg\/fig\.svg/); // in --svg-dir
   assert.match(r.stdout, /\[doc-image-missing\].*images\/gone\.png がない。同名の SVG がある: !\[\]\(images\/gone\.svg\)/);
   assert.doesNotMatch(run(project(GOOD)).stdout, /doc-png-has-svg/);
+});
+
+// ---- ADR 0142: orphan PNG / JPG in the folders of the figures, the forms a page uses an image in, docImages.keep ----
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>';
+const put = (root: string, rel: string, body = 'x') => { fs.mkdirSync(path.dirname(path.join(root, rel)), {recursive: true}); fs.writeFileSync(path.join(root, rel), body); };
+const orphans = (out: string) => [...out.matchAll(/(\S+) \[doc-orphan-(?:png|svg)\]/g)].map(m => m[1]!.split(path.sep).join('/')).sort();
+
+test('check --docs (ADR 0142): a folder of SVGs only is looked at, for PNG and JPG; copies and frames of an unused PNG are reported; a missing --svg-dir is fine', () => {
+  const root = project(GOOD);
+  for (const f of ['svg/stale.png', 'svg/photo.JPEG', 'svg/fig.png', 'svg/fig.reveal0.png', 'svg/notes.txt']) put(root, f);
+  const r = run(root);
+  assert.deepEqual(orphans(r.stdout), ['svg/fig.png', 'svg/fig.reveal0.png', 'svg/photo.JPEG', 'svg/stale.png'], r.stdout + r.stderr);
+  assert.match(r.stdout, /photo\.JPEG \[doc-orphan-png\] どの文書からも参照されていない JPG/);
+  assert.match(r.stdout, /stale\.png \[doc-orphan-png\] どの文書からも参照されていない PNG$/m, 'the PNG message is as before (baselines)');
+  // --svg-dir is looked at though no page uses an SVG of it (ADR 0142 D2.3)
+  put(root, 'built/unused.png'); put(root, 'built/unused.svg', SVG);
+  const built = spawnSync('node', [CHECK, '--docs', 'docs', '--svg-dir', 'built'], {cwd: root, encoding: 'utf8'});
+  assert.deepEqual(orphans(built.stdout).filter(f => f.startsWith('built/')), ['built/unused.png', 'built/unused.svg'], built.stdout + built.stderr);
+  const none = run(root, '--svg-dir', 'nowhere');
+  assert.equal(none.stderr.includes('ENOENT'), false, none.stderr);
+  // a frame goes with its PNG
+  fs.writeFileSync(path.join(root, 'docs', 'page.md'), `${GOOD}\n![図の写し](../svg/fig.png)\n`);
+  assert.deepEqual(orphans(run(root).stdout), ['svg/photo.JPEG', 'svg/stale.png']);
+});
+
+test('check --docs (ADR 0142): every form of reference counts; a comment, a code block and an unused definition do not', () => {
+  const page = `${GOOD}
+![t](img/title.png "題")
+![s](<img/sp ace.jpg>)
+![d](img/dark.png#gh-dark-mode-only) ![q](img/raw.png?raw=true)
+[![th](img/th.png)](img/full.jpeg)
+![r][one] ![Two] ![three][]
+<img
+  src="img/multi.png" alt="複数行">
+<picture><source srcset="img/s1.png 2x, img/s2.jpg 1x"></picture>
+<!-- ![c](img/comment.png) -->
+\`\`\`
+![k](img/code.png)
+\`\`\`
+[one]: img/one.png
+[TWO]: img/two.png
+[three]: img/three.png
+[unused]: img/unused.png
+`;
+  const root = project(page);
+  const used = ['title.png', 'sp ace.jpg', 'dark.png', 'raw.png', 'th.png', 'full.jpeg', 'one.png', 'two.png', 'three.png', 'multi.png', 's1.png', 's2.jpg'];
+  for (const f of [...used, 'comment.png', 'code.png', 'unused.png']) put(root, `docs/img/${f}`);
+  const r = run(root);
+  assert.deepEqual(orphans(r.stdout), ['docs/img/code.png', 'docs/img/comment.png', 'docs/img/unused.png'], r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout, /doc-image-missing/);
+});
+
+test('check --docs (ADR 0142): a JPG written as ![]() is checked for its file and alt text, but has no figure source to look for', () => {
+  const root = project(`${GOOD}\n![](img/shot.jpg)\n\n![無い写真](img/gone.jpeg)\n`);
+  put(root, 'docs/img/shot.jpg');
+  const r = run(root);
+  assert.match(r.stdout, /\[doc-image-missing\] img\/gone\.jpeg がない/);
+  assert.match(r.stdout, /\[doc-alt-empty\] shot\.jpg: 代替テキストが空/);
+  assert.doesNotMatch(r.stdout, /doc-png-no-source/);
+});
+
+test('check --docs (ADR 0142): the picture an annotate SVG was drawn from is in use', () => {
+  const root = project(`${GOOD}\n![注釈つきの画面](../svg/shot.svg)\n`);
+  put(root, 'shots/shot.json', JSON.stringify({image: 'kitchen.png', alt: 'a', marks: []}));
+  put(root, 'shots/kitchen.png');
+  put(root, 'shots/other.png');
+  put(root, 'svg/shot.svg', `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><metadata id="svg-diagram">${JSON.stringify({source: 'shots/shot.json'}).replace(/"/g, '&quot;')}</metadata></svg>`);
+  put(root, 'svg/kitchen-copy.png');
+  // the picture lives in another folder: that folder is scanned too, and only the unused one there is reported
+  fs.writeFileSync(path.join(root, 'docs', 'page.md'), `${GOOD}\n![注釈つきの画面](../svg/shot.svg)\n\n![別の写真](../shots/other.png)\n`);
+  fs.rmSync(path.join(root, 'shots', 'other.png')); put(root, 'shots/other.png');
+  const r = run(root);
+  assert.deepEqual(orphans(r.stdout), ['svg/kitchen-copy.png'], r.stdout + r.stderr);
+  const sub = spawnSync('node', [CHECK, '--docs', '.', '--svg-dir', '../svg', '--src-dir', '../src'], {cwd: path.join(root, 'docs'), encoding: 'utf8'});
+  assert.doesNotMatch(sub.stdout, /kitchen\.png \[doc-orphan-png\]/, 'found from another folder too');
+});
+
+test('check --docs (ADR 0142): docImages.keep turns an orphan into info with its reason, by the path from the config folder', () => {
+  const root = project(GOOD);
+  for (const f of ['svg/qr-1.png', 'svg/deep/x.png', 'svg/qr.png', 'svg/keep.svg', 'svg/stale.jpg']) put(root, f, f.endsWith('.svg') ? SVG : 'x');
+  put(root, 'docs/img/qr.png'); put(root, 'docs/img/used.jpg');
+  fs.writeFileSync(path.join(root, 'docs', 'page.md'), `${GOOD}\n![使う](img/used.jpg)\n`);
+  fs.writeFileSync(path.join(root, '.svg-diagram.json'), JSON.stringify({docImages: {keep: {'./svg/qr-*.png': '印刷の版下', 'svg/keep.svg': '別の資料が使う', 'qr.png': 'ファイル名だけ', 'gone/*.png': '消えたフォルダ', 'docs/img/used.jpg': '使っている画像'}}, accept: {}}));
+  const r = run(root, '--verbose');
+  assert.match(r.stdout, /svg\/qr-1\.png \[doc-orphan-png\] 受け入れ済み: 印刷の版下/, r.stdout);
+  assert.match(r.stdout, /\[doc-orphan-svg\] 受け入れ済み: 別の資料が使う/);
+  assert.match(r.stdout, /svg\/qr\.png \[doc-orphan-png\] どの文書からも参照されていない PNG$/m, 'a bare file name is not a path');
+  assert.match(r.stdout, /docs\/img\/qr\.png \[doc-orphan-png\]/);
+  assert.match(r.stdout, /\[doc-images-keep-unused\] docImages\.keep の "gone\/\*\.png"/);
+  assert.match(r.stdout, /doc-images-keep-unused\] docImages\.keep の "qr\.png"/, 'a bare file name matches no path');
+  assert.doesNotMatch(r.stdout, /doc-images-keep-unused\] docImages\.keep の "docs\/img\/used\.jpg"/, 'a pattern that names a scanned image is in use, orphan or not');
+  assert.match(run(root, '--map').stdout, /\| keep \| — \| `svg\/keep\.svg` \| （許容: 別の資料が使う） \|/);
+  // **/ crosses folders; a run from a subfolder matches from the config's folder
+  fs.writeFileSync(path.join(root, '.svg-diagram.json'), JSON.stringify({docImages: {keep: {'svg/**/*.png': '版下', 'svg/*.jpg': '写真', 'svg/keep.svg': '別'}}}));
+  const sub = spawnSync('node', [CHECK, '--docs', '.', '--svg-dir', '../svg', '--src-dir', '../src', '--strict'], {cwd: path.join(root, 'docs'), encoding: 'utf8'});
+  assert.deepEqual(orphans(sub.stdout).filter(f => !sub.stdout.includes(`${f} [doc-orphan-png] 受け入れ済み`)), ['img/qr.png'], sub.stdout);
+  // outside the config's folder: only a ../ pattern reaches
+  fs.writeFileSync(path.join(root, 'docs', '.svg-diagram.json'), JSON.stringify({docImages: {keep: {'**/*.png': '全部', '**/*.jpg': '全部', '*.svg': '全部'}}}));
+  const inner = spawnSync('node', [CHECK, '--docs', '.', '--svg-dir', '../svg', '--src-dir', '../src'], {cwd: path.join(root, 'docs'), encoding: 'utf8'});
+  assert.match(inner.stdout, /svg\/qr-1\.png \[doc-orphan-png\] どの文書からも参照されていない PNG$/m, inner.stdout);
+  fs.writeFileSync(path.join(root, 'docs', '.svg-diagram.json'), JSON.stringify({docImages: {keep: {'../svg/**/*.png': '外', '../svg/*.jpg': '外', '../svg/*.svg': '外', '**/*.png': '中'}}}));
+  assert.equal(spawnSync('node', [CHECK, '--docs', '.', '--svg-dir', '../svg', '--src-dir', '../src', '--strict'], {cwd: path.join(root, 'docs'), encoding: 'utf8'}).status, 0);
+});
+
+test('check --docs (ADR 0142): a rule-level accept covers doc-orphan-png; a baseline written with the old message still covers a PNG', () => {
+  const root = project(GOOD);
+  put(root, 'svg/stale.png'); put(root, 'docs/img/used.jpg'); put(root, 'docs/img/old.png');
+  fs.writeFileSync(path.join(root, 'docs', 'page.md'), `${GOOD}\n![使う](img/used.jpg)\n`);
+  fs.writeFileSync(path.join(root, 'baseline.json'), JSON.stringify({warnings: [path.join('docs', 'img', 'old.png'), path.join('svg', 'stale.png')].map(file => ({file, rule: 'doc-orphan-png', message: 'どの文書からも参照されていない PNG'}))}));
+  assert.equal(run(root, '--baseline', 'baseline.json', '--strict').status, 0);
+  fs.writeFileSync(path.join(root, '.svg-diagram.json'), JSON.stringify({accept: {'doc-orphan-png': '配布用の写し'}}));
+  const r = run(root, '--strict', '--verbose');
+  assert.equal(r.status, 0, r.stdout);
+  assert.match(r.stdout, /受け入れ済み: 配布用の写し/);
+});
+
+test('check --docs (ADR 0142): one folder reached twice through a symlink is reported once', t => {
+  const root = project(`${GOOD}\n![a](img/a.png)\n\n![b](link/b.png)\n`);
+  put(root, 'docs/img/a.png'); put(root, 'docs/img/b.png'); put(root, 'docs/img/c.png');
+  try { fs.symlinkSync('img', path.join(root, 'docs', 'link')); } catch { t.skip('no symlinks here'); return; }
+  const r = run(root);
+  assert.deepEqual(orphans(r.stdout), ['docs/img/c.png'], r.stdout);
+});
+
+test('.svg-diagram.json docImages: a wrong shape is an error, not a silent no-op', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'doc-images-'));
+  const bad = (v: unknown) => { const f = path.join(dir, '.svg-diagram.json'); fs.writeFileSync(f, JSON.stringify({docImages: v})); return () => readConfigFile(f); };
+  assert.throws(bad([]), /"docImages" must be an object/);
+  assert.throws(bad({kept: {}}), /unknown key "kept"/);
+  assert.throws(bad({keep: ['a']}), /docImages\.keep must be an object/);
+  assert.throws(bad({keep: {'a.png': ' '}}), /non-empty reason/);
+  assert.doesNotThrow(bad({keep: {'a.png': '理由'}}));
 });

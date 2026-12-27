@@ -188,6 +188,7 @@ const CONFIG_FIELDS = {
   measure: {enum: MEASURES, description: 'How text is measured: "font" (default) from the font files, no browser (see fonts); "chromium" in a headless browser. SVG_DIAGRAM_MEASURE wins.'},
   fonts: keyed(FONT_FAMILIES, () => FONT, 'Font files to measure with when measure is "font": per family, the regular and the bold (weight 600 or more) one. Unset: found with fontconfig.'),
   fontFloor: {type: 'number', minimum: MIN_TEXT_ABSOLUTE, maximum: MIN_FONT_SIZE, description: `The lowest canvas.minText a diagram may declare (${MIN_TEXT_ABSOLUTE} to ${MIN_FONT_SIZE}, default ${MIN_FONT_SIZE}).`},
+  docImages: {type: 'object', properties: {keep: {type: 'object', additionalProperties: TEXT, description: 'check --docs: images kept on purpose though no page uses them, each with the reason: {"images/qr-*.png": "used by the print layout"}. A pattern (* and ? inside one folder, **/ any folders) is matched against the path relative to this file\'s folder; outside it, write ../.'}}, additionalProperties: false, description: 'Settings for check --docs (ADR 0142).'},
   today: {type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'The day for gantt({today: \'auto\'}) when no --today or SVG_DIAGRAM_TODAY is given: YYYY-MM-DD.'},
 } satisfies Record<Exclude<keyof Config, '_file' | '_today'>, SchemaNode>;
 
