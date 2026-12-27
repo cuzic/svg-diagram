@@ -182,8 +182,8 @@ function hookTexts(input: { tool_input?: { command?: unknown }; cwd?: unknown })
       .filter((t) => t && !t.startsWith('-'));
   // Any word anywhere (quotes included) that names an existing file may feed the text (`cat "b.md" | gh …`,
   // `"$(< b.md)"`, `gh api -F 'body=@b.md'`): read it. Reading a file that is only mentioned costs time, not a false block.
-  for (const t of words(noHeredocs(cmd))) {
-    const p = find(t);
+  for (const t of [...words(noHeredocs(cmd)), ...quoted]) {
+    const p = find(t); // a whole quoted string also names a path with spaces (`cat "my body.md" | gh …`)
     if (p) add(p, t);
   }
   // Arguments: words outside quotes, inside $(…) / `…`, a quoted string with no space, or a quoted word after
