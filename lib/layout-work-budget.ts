@@ -77,10 +77,10 @@ export type LayoutWork = LayoutWorkBudget;
 
 export const LAYOUT_SLIDE_WORK = 15_000;
 export const LAYOUT_PART_WORK = 1_000;
-// ADR 0094 A3-4 (2026-12-27, Node, load average 6-10): r_min 7,016 units/ms, C 400 ms. TOTAL = (T - C) x r_min, HEAVY = r_min x 1 s.
-// S is kept at PR #562's value (owner's decision): A2-1's condition 2 cannot hold at this TOTAL, and S measured the same as before.
+// ADR 0094 A3-4 (2026-12-27, Node, load average 6-10): r_min 7,016 units/ms, C 400 ms, HEAVY = r_min x 1 s.
+// S and TOTAL keep PR #562's values (owner's decisions): (T - C) x r_min would be 137,513,600 and refuse PDPC decks of 61-83 slides drawn today.
 export const EDGE_WORK_BUDGET = 9_352_800;
-export const EDGE_TOTAL_BUDGET = 137_513_600;
+export const EDGE_TOTAL_BUDGET = 191_100_000;
 export const EDGE_TIME_LIMIT_MS = 20_000;
 export const EDGE_HEAVY_UNITS = 7_016_000;
 export const edgeBudget = () => new LayoutWorkBudget(EDGE_WORK_BUDGET, EDGE_TOTAL_BUDGET);
