@@ -9,7 +9,7 @@ Slidev や Web に埋め込むとき、図が 1 枚の SVG(`<img>`)だと文字�
 
 ## 決定
 
-1. `lib/emit-html.ts` の `emitHtml(laidOut, {reveal?, id?})` が、HTML 断片(`<style>` と `<div id class="sd">`)を返す。`renderDiagram(d, {html: true})` が `html` を返し、`build(d, out, {html: true})` / `svg-diagram build --html` が `<name>.html` を SVG の隣に書く。SVG は従来どおり作る(drift・lint・検査は SVG のまま)。
+1. `lib/emit-html.ts` の `emitHtml(laidOut, {reveal?, id?})` が、HTML 断片(`<style>` と `<div id class="sd">`)を返す。`renderDiagram(d, {html: true})` が `html` を返し、`build(d, out, {html: true})` / `svg-diagram build --html` が `<name>.html` を SVG の隣に書く。SVG は従来どおり作る(drift・lint・検査は SVG のまま)。書く `<name>.html` だけ、単体で開いても文字化けしないよう、先頭に `<meta charset="utf-8">` を 1 行書く(#375。`renderDiagram` の `html` には付けない)。
 2. **ハイブリッド**(第 1 段。第 3 項で図形も CSS にした): 箱・banner・caption・group の枠・arrow のない row・grid は、絶対配置の `div` と CSS。それ以外(コネクタ、矢印、表、曲線、plane、ワイヤーフレーム、step/icon/tag/stamp 付きの箱)は `emitSvg()` が作る SVG を、同じキャンバスに重ねた 1 枚の `<svg class="sd-ov">`(背景・`<style>`・`<metadata>` は除く)で出す。新しい図形を足すとき、HTML 版がなくても SVG にフォールバックするので壊れない。
 3. **文字は 1 行 1 要素**: layout が行と baseline を決めているので、`white-space: pre`、固定幅、`line-height = ascent + descent`、`top = baseline − ascent` で置く(ブラウザは再折り返ししない)。ascent/descent は `font-metrics.ts` の `textBox`。
 4. **枠線**: SVG は 2.5px の線が辺をまたぐ。CSS の `border` は整数 px に丸められるので、実線は `inset box-shadow`、破線・点線だけ `border`。座標は emit.ts と同じく 4px に丸める。
