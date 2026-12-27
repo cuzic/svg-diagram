@@ -12,6 +12,8 @@ import {renderPptxEdge} from '../lib/pptx-edge.ts';
 import {unzipEntry} from './helpers/pptx/unzip.ts';
 import type {FontFamily, MeasureRequest, Measured} from '../lib/types/core.ts';
 import {JA_FONTS, PINNED_MONO, realEngine} from './helpers/text-engine.ts';
+import {splitAtoms} from '../lib/measure.ts';
+import {wrapAtoms} from '../lib/wrap.ts';
 
 test.after(() => closeMeasurer());
 const engine = realEngine();
@@ -127,4 +129,15 @@ test('pptx/edge: a table with {code} and a monospaced column, and a terminal, ar
 test('WIDE is the Node path\'s range of wide characters (a character no font has is 1em in it, 0.5em outside)', () => {
   assert.deepEqual(['\u3042', '\uF900', '\uFAFF', '\u{20000}'].map(c => WIDE.test(c)), [true, true, true, true]);
   assert.deepEqual(['a', '\uD7A4', '\uE000', '\uFB00'].map(c => WIDE.test(c)), [false, false, false, false]);
+});
+
+test('edge: the wrap measured by this engine keeps kinsoku too: no line ends with 「（」 before white space (#655)', () => {
+  const atomWidth = (a: string) => engine.textBox(a, 'sans', 14, 400).w;
+  for (const text of ['}_[（ あ漢', 'a。（ 「 api']) {
+    const atoms = splitAtoms(text), all = atoms.reduce((w, a) => w + atomWidth(a), 0);
+    for (const maxWidth of [all - 1, all * 0.7, all * 0.5]) {
+      const lines = wrapAtoms(atoms, {maxWidth, atomWidth, mode: 'char'});
+      lines.slice(0, -1).forEach(l => assert.ok(!/[「（]$/.test(l) || /^[「（\s]+$/.test(l), `${text} at ${maxWidth}: ${JSON.stringify(lines)}`));
+    }
+  }
 });

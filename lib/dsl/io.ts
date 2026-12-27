@@ -43,7 +43,8 @@ async function finishBuild({result: r, emitRevealStage}: Awaited<ReturnType<type
   let htmlPath: string | undefined;
   if (r.html !== undefined) {
     htmlPath = outPath.replace(/\.svg$/, '') + '.html';
-    fs.writeFileSync(htmlPath, r.html);
+    // the file may be opened on its own (no server charset); the prescan finds a <meta charset> in the first 1024 bytes even outside <head>
+    fs.writeFileSync(htmlPath, `<meta charset="utf-8">\n${r.html}`);
   }
   const revealPaths: string[] = [];
   if (r.laidOut.maxReveal) {
