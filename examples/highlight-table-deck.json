@@ -1,0 +1,25 @@
+{
+  "title": "要点の図と表の全体を分けて見せる例(作り話のデータ)",
+  "sections": [
+    {"id": "body", "title": "本編", "short": "本編"},
+    {"id": "appendix", "title": "付録", "short": "付録", "appendix": true}
+  ],
+  "slides": [
+    {
+      "id": "summary",
+      "section": "body",
+      "title": "問い合わせの半分あまりが、上位 3 拠点に集まっている",
+      "figure": "highlight-table-top.ts",
+      "callouts": ["10 拠点すべての数字は{ref:all}の表に載せた"],
+      "source": "説明用の作り話のデータ"
+    },
+    {
+      "id": "all",
+      "section": "appendix",
+      "title": "上位 3 拠点のほかは、どの拠点も 210 件以下だった",
+      "lead": "要点は{ref:summary}。",
+      "figure": "highlight-table-all.ts",
+      "source": "説明用の作り話のデータ"
+    }
+  ]
+}
