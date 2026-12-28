@@ -6,7 +6,7 @@
 - 関連: `lib/tokens.ts`(`ROLES`・`scaleRoles`・`canvasFontScale`・`geometryScaleOf`)、`lib/core.ts`(余白と間隔の拡大)、
   `lib/dsl/diagram.ts`、`lib/config.ts`(`applyConfig`)、`lib/load-source.ts`・`lib/spec-render.ts`・`lib/deck-render-*.ts`、
   `lib/layout-util.ts`(`rowChildGeometry`)、`lib/layout-connect-gaps.ts`、`lib/layout-areas.ts`、ADR 0017(`minText`)
-- レビュー: Opus 1 回目(`0144-opus-review-round1.md`。Blocker 0・Major 8)。下の「レビューで直したこと」
+- レビュー: Opus 1 回目(Blocker 0・Major 8)、2 回目(`0144-opus-review-round2.md`。Blocker 0・Major 6)。下の「レビューで直したこと」
 
 ## 背景
 
@@ -23,42 +23,56 @@ JSON spec の `canvas` の範囲(幅 1280〜3840)に入らないことが分か�
 
 ### D1: `diagram({textScale})`: 文書の図の文字だけを大きくする
 
-- `textScale?: number`(1 以上 1.5 以下。既定 1 = 今のまま)。範囲の外・有限でない値は throw。
-- 効くもの: すべての役割の文字の大きさ(`scaleRoles(ROLES, textScale)`)、矢印のラベルとタグの文字、文字と一緒に描く印
-  (アイコン・BPMN の印など。今 `geometryScaleOf` が `canvas` から決めている倍率を、`textScale` からも決める)。
-- 効かないもの: 図の余白・帯の間隔・線の太さ・図の幅。箱の高さと折り返しは、大きくなった文字を測って今の仕組みで決まる。
-- `canvas`・`slide`・`fill` の図、`day: 1 | 2` の図とは一緒に書けない(throw。それぞれ自分の文字の大きさの決め方を持つ)。
-- 文書の検査はそのまま効く(`aspect-tall`・`doc-width`・はみ出し)。`lint-svg` の最小の文字の検査は 14px の床のまま(大きくするだけなので当たらない)。
+- `textScale?: number`(1 以上 1.5 以下。既定 1 = 今のまま)。範囲の外・有限でない値は throw。`diagram()` は書いた値をそのまま持つ(既定を入れない)。
+- レイアウトへの入力を 2 つに分ける: **余白の倍率**(今の `canvas` / `slide` の倍率。`textScale` では 1 のまま)と**文字の倍率**(`textScale`。`canvas` では今どおり
+  `canvasFontScale(minText)`)。中身の幅(`contentWidth`)は余白の倍率だけで決まる(幅 940 なら今どおり 900)。
+- 役割の大きさは `canvasRoles(textScale)`(矢印のラベル・タグも含む)。14px × 1.25 は丸めて 18px になる。
+- 文字の倍率に従うもの: 役割を読む部品すべて、アイコン・BPMN の印など今 `geometryScale` が広げるもの(route-strip・terminal・calendar・地図の間隔もこれに従う。
+  文字に合わせて広がるのは意図どおりとする)、swimlane の 2 か所(今は `canvas` から直接読んでいる)、`plane`・`bars` のラベル(今 `canvas` のときだけ
+  `labelRole: 'note'` にしている分岐を、文字の倍率が 1 でないときにも効かせる)。
+- 従わないもの(今の版では 14〜15px のまま): ワイヤーフレーム(`S` / `T`)、チャットの名前、コミックの枠の文字、原因の木の「中核」の印、折れ線の DSL が
+  `ROLES` から求めるラベルの持ち上げ。これらは後で役割から読むように直す(この ADR では一覧を README に書く)。
+- 小さいまま残った文字を知らせる: `smallTextSources` を `canvas` でなくても `textScale` が 1 でないときに走らせ、`round(14 × textScale)` より小さい文字を
+  info の `doc-small-text`(「文字の倍率に従わない部品」)として出す。`slide-min-text` は使わない。
+- 効かないもの: 図の余白・帯の間隔・線の太さ・図の幅。
+- `canvas`・`slide`・`fill` の図、`day: 1 | 2` の図とは一緒に書けない(throw)。
+- 文書の検査はそのまま効く(`aspect-tall`・`doc-width`・はみ出し)。
 
 ### D2: `preset: 'ebook'`
 
-`preset` は、ほかの値の既定をまとめて決める名前。`.svg-diagram.json` の `"preset"` と `diagram({preset})` に書ける。
+`preset` は、ほかの値の既定をまとめて決める名前。`.svg-diagram.json` の `"preset"`、`diagram({preset})`、JSON spec の `"preset"` に書ける。
 
 | 値 | 決めるもの |
 | --- | --- |
-| `'ebook'` | `width: 640`、`textScale: 1.25`、`showTitle: true`(題名があるときだけ) |
+| `'ebook'` | `width: 640`、`textScale: 1.25` |
 
-- 図に書いた値が勝つ。`width` を書いた図はその幅(`'fit'` も今どおり)、`textScale` を書いた図はその倍率。
-- `diagram({preset: false})`(JSON spec は `"preset": false`)で、案件の `preset` を外し、今の図に戻す(幅 640 に入らない図のため)。
-- `showTitle` は、題名(`title`)がある図にだけ効く。題名のない図は今どおり(throw しない)。
-- 効くのは、文書の図(`medium: 'doc'`)を `load-source.ts` と `spec-render.ts` で読むときだけ。スライドのデッキの図(`deck-render-*`)、
-  `canvas`・`slide`・`fill`・`day` の図には効かない(案件にデッキと本の両方があっても、デッキの図は変わらない)。
-- 知らない名前はエラー(設定ファイルは場所つき、図は throw)。
-- 値の理由: 幅 640 は、6 インチ級の端末で幅いっぱいに表示したとき縮小が小さく、倍率 1.25 で本文 14px が 17.5px になる。
-  README に理由を書き、後で変えられるようにする。
-- 幅 640 では、横に広い部品(4 列以上の `swimlane`、`bowtie`、`bpmn`、列の多い表など)が収まらないことがある。そのときは今どおり
-  `layout` のエラーになるので、図を分けるか、`preset: false` / `width: 940` を書く。README にこの一覧を書く。
+- 図に書いた値が勝つ。`width` を書いた図はその幅(`'fit'` も今どおり。`diagram()` の `widthSet` で見分ける)、`textScale` を書いた図はその倍率。
+- `diagram({preset: false})`(JSON spec は `"preset": false`)で、案件の `preset` を外し、今の図に戻す。
+- 解決は 1 つの関数(`resolvePreset(data, projectPreset)`)で行い、呼ぶ所を決める:
+  - 案件の `"preset"` は、文書の図を作る呼び出し元だけで渡す: `build-diagram.ts`、`check-diagram.ts`(2 か所)、`lib/render-source-file.ts`、`pptx-diagram.ts`。
+    `loadDiagram(abs, cfg, {preset: true})` の既定は off にし、デッキ(`deck-render-figure.ts`・`deck-render-spec.ts`)、`slides-diagram.ts`、`lib/present/*` には
+    作りとして届かない。`applyConfig` には入れない。
+  - JSON spec は、spec に書いた `"preset"` だけを見る(`spec-render.ts` には案件の設定が届かないため)。`specToDiagram` と `spec-selective.ts` の `prepareSpec` の
+    両方で同じ関数を呼ぶ。
+- `showTitle` は preset に入れない(本は Markdown 側で図の題名を付けることが多く、図の中にも描くと二重になり、`title-duplicated` の手がかりも消えるため)。
+- `canvas`・`slide`・`fill`・`day` の図には効かない。知らない名前はエラー(設定ファイルは場所つき、図は throw)。
+- 値の理由: 幅 640 は、6 インチ級の端末で幅いっぱいに表示したとき縮小が小さく、倍率 1.25 で本文 14px が 18px になる。README に理由を書く。
+- preset で作れなくなる図がある(試した 248 例で、幅 640 だけで 27、preset で 37。幅 940 のまま倍率 1.25 でも 11)。README に種類と直し方を書く:
+  - 幅に入らない: 4 列以上の `swimlane`、`bowtie`、`bpmn`、列の多い表 → 図を分ける、`preset: false`、`width: 940`。
+  - 固定の間隔の中のラベルがぶつかる: 縦に積んだ箱の間の矢印のラベル、グラフ・ネットワークのラベル → `gap` を広げる、`textScale` を下げる。
+  - px で書いた大きさが足りない: 表の `headerH` など → 書いた値を大きくする。
+- U2 で全部の例を preset で描き、作れない図の一覧をテストの期待として持つ(増えたら気づく)。
 
 ### D3: `box({fit: 'content'})`
 
 - 幅: その箱を、折り返さずに描いたときの最も広い行(題名・本文・補足・注・タグ・番号・アイコンなど、`placeBoxLike` が描くもの全部)
   の幅 + 左右の余白(`BOX_PAD_X` × 2)。レイアウトがすでにしている測り方を使う。
-- `fit: 'content'` は、`rowChildGeometry` を使う 2 つの処理(矢印の間隔を決める事前の計算と、本番の配置)の**前に** `width` に直し、
-  後の処理はそれを `width` として扱う(2 つの処理で幅が食い違わないように)。
-- `row`(既定の stretch): `fit` の箱はその幅を取り、上限は、全部の子で等分したときの幅(`(中身の幅 − (n − 1) × gap) / n`)。
-  上限を越える箱は上限の幅で折り返す。残りの幅は、`fit` でない子が今の `flex` で分け合う(`justify` は変えない。兄弟の箱は縮まない)。
-  全部の子が `fit` のときは、まとまりを row の中央に置く。
-- `row({justify: 'center' | 'start'})`: `fit` の箱は、その幅を固定の幅として使う(`width` を書いたのと同じ)。
+- 求めた幅は、`width` とは別の値(`fitWidth`)として持ち、`rowChildGeometry` を使う 2 つの処理(矢印の間隔の事前の計算と本番の配置)の**前に**求める。
+  今の stretch の row は子の `width` を読まない(`row([box({width: 200}), box()])` は 2 つとも同じ幅)。この ADR はその動きを変えない(既存の図が変わるため)。
+- `row`(既定の stretch): `rowChildGeometry` の stretch の分岐に、「`fitWidth` の子はその幅、残りの幅を `fit` でない子が今の `flex` で分ける」を足す。
+  `fitWidth` の上限は、全部の子で等分したときの幅(`(中身の幅 − (n − 1) × gap) / n`)。上限を越える箱は上限の幅で折り返す。
+  全部の子が `fit` のときは、まとまりを row の中央に置く。矢印の間隔の事前の計算(`layout-connect-gaps.ts`)も同じ分岐を通る。
+- `row({justify: 'center' | 'start'})`: `fit` の箱は、`fitWidth` を固定の幅として使う(`width` を書いたのと同じ)。
 - `row({cols})`・`grid`・`areas`: 箱はマスの中に、中身の幅(マスの幅が上限)で、マスの中央に置く。
 - row の外(縦に積んだ帯)の箱は、図の中身の幅が上限で、中央に置く。
 - `width`・`flex` と一緒には書けない(throw)。
@@ -68,18 +82,18 @@ JSON spec の `canvas` の範囲(幅 1280〜3840)に入らないことが分か�
 
 ### D4: JSON spec・schema・文書
 
-- JSON spec の `diagram` に `textScale` と `preset`(`'ebook'` か `false`)を足す。`.svg-diagram.json` の schema に `preset` を足す。
+- JSON spec の `diagram` に `textScale` と `preset`(`'ebook'` か `false`)を足す(`spec-selective` も読む)。`.svg-diagram.json` の schema に `preset` を足す。
 - README の「共通設定」と diagram・box の節、`skills/svg-diagram/references/` に書く。`examples/text-scale.ts`・`examples/box-fit-content.ts` を足す。
 - PPTX は、図の大きさ(幅 640 × 高さ)のスライドになる(今の文書の図と同じ扱い)。
 
 ## 実装の順
 
-- U1: D1(`textScale`)。テスト: 役割・矢印のラベル・タグ・アイコンが倍率で大きくなる、余白・間隔・線の太さは変わらない、範囲の外と
-  `canvas` などとの組み合わせで throw、`aspect-tall` が効く、SVG・HTML・PPTX で文字の大きさが同じ。
-- U2: D2(`preset`)。テスト: 既定が入る、図に書いた `width` / `textScale` が勝つ、`preset: false` で今の図と同じバイト列、題名のない図、
-  デッキの図(両方の経路)に効かない、`canvas` の図に効かない、知らない名前のエラー、JSON spec。
-- U3: D3(`fit: 'content'`)。テスト: 箱の幅が中身の幅になる、stretch の row で兄弟の幅が縮まない、等分の上限で折り返す、全部が `fit` の row が
-  中央に寄る、`cols`・`grid`・`areas` でマスの中央、`width` / `flex` と一緒で throw、矢印の間隔が `width` と書いた場合と同じ、SVG・HTML・PPTX で同じ幅。
+- U1: D1(`textScale`)。テスト: 幅 940・倍率 1.25 で中身の幅が 900 のまま、矢印のラベルが 18px、`labelRole` のないグラフ、アイコンのある swimlane、
+  余白・間隔・線の太さは変わらない、従わない部品で `doc-small-text`、範囲の外と `canvas` などとの組み合わせで throw、`aspect-tall` が効く、SVG・HTML・PPTX で文字の大きさが同じ。
+- U2: D2(`preset`)。テスト: 既定が入る、図に書いた `width` / `textScale` が勝つ、`preset: false` で今の図と同じバイト列、デッキの `.ts` の図・デッキの JSON の図
+  (2 つの経路)・`slides` に効かない、`canvas` の図に効かない、知らない名前のエラー、JSON spec の `"preset"`(`specToDiagram` と `spec-selective`)、全部の例の作れない図の一覧。
+- U3: D3(`fit: 'content'`)。テスト: 箱の幅が中身の幅になる、stretch の row で兄弟が残りを分ける、等分の上限で折り返す、全部が `fit` の row が中央に寄る、
+  `cols`・`grid`・`areas` でマスの中央、`width` / `flex` と一緒で throw、既定の row の `box({width})` が今と同じ、矢印の間隔、SVG・HTML・PPTX で同じ幅。
 - 既存の図と golden は変わらない(どれも書かない図には効かない)。
 
 ## 見送ったこと
@@ -104,3 +118,11 @@ JSON spec の `canvas` の範囲(幅 1280〜3840)に入らないことが分か�
 | B2 | D3: 幅は `placeBoxLike` が描く行全部で測る。HTML は `nowrap` |
 | B3 | `canvas` を使わなくなったので、該当の文は消えた |
 | n1 | D4: PPTX のスライドの大きさを書いた |
+| 2 回目 C1 | D2: 案件の preset は文書の図の呼び出し元 5 か所だけで渡す。`loadDiagram` の既定は off、`applyConfig` には入れない |
+| 2 回目 C2 | D1・D2: `diagram()` は書いた値をそのまま持ち、`resolvePreset` で解決する。spec は spec の `"preset"` だけ、`spec-selective` も同じ関数 |
+| 2 回目 C3 | D1: 余白の倍率と文字の倍率を分け、中身の幅は余白の倍率だけ。役割は `canvasRoles`。swimlane・plane・bars も読む |
+| 2 回目 C4 | D1: 従わない部品を書き、`doc-small-text`(info)で知らせる。lint-svg の文は消した |
+| 2 回目 C5 | D2: 作れなくなる図の種類と直し方を README に。U2 で一覧をテストの期待に |
+| 2 回目 C6 | D3: `fitWidth` を別に持ち、stretch の分岐に足す。`width` の今の扱いは変えない |
+| 2 回目 C7 | D2: `showTitle` を preset から外した |
+| 2 回目 n1 | 18px に直した |

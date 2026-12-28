@@ -7,7 +7,7 @@
   `lib/emit-group.ts`(`renderGroup`)、`lib/emit-box-frame.ts`(`renderBoxRect`)、`lib/html-group.ts`、`lib/pptx/group-band.ts`、
   `lib/legacy-core.ts`(`textContrast`・gray の `samples`)、`lib/frame-styles.ts`、`lib/spec-parts/board-definition.ts`、
   表の題名帯(`table` の `titleBar`)、ADR 0109(色分けのトーン `c1`〜`c6`)
-- レビュー: Opus 1 回目(`0143-opus-review-round1.md`。Blocker 0・Major 5)。下の「レビューで直したこと」
+- レビュー: Opus 1 回目(Blocker 0・Major 5)、2 回目(`0143-opus-review-round2.md`。Blocker 0・Major 1)。下の「レビューで直したこと」
 
 ## 背景
 
@@ -28,7 +28,8 @@
 - `header?: 'text' | 'band'`(既定 `'text'` = 今のまま)。`'band'` は、題名が空のときと `frame: false` のとき throw する。
 - 帯は、レイアウトが一度だけ決め、group と題名の caption の両方に持たせる。描画と検査は、すべてこの値を読む。
   - group: `band: {y, h, fill}`(`fill` は塗る色そのもの。明暗ごとの組は下の「文字の色」と同じ扱い)。
-  - 題名の caption: `ink`(解決した色。`TextTone` ではない)。caption の描画(SVG・HTML・PPTX)は、`ink` があればそれで文字を描く。
+  - 題名の caption: `ink`(解決した色。`TextTone` ではない)。caption の描画(SVG の `renderTextRuns`、HTML の `html-text-runs`、PPTX の run)は、
+    `ink` があれば、行の色も強調(span)の色もすべて `ink` で描く(色分けのトーンの箱で span が塗りの文字色になるのと同じ)。`dim` のときは今どおり `muted`。
 - 形: `frame.y`(4 の倍数に寄せた枠の上端)から `frame.y + h` まで、枠の幅いっぱい。上の角は枠と同じ丸み(`rx` 8)、下の角は直角。
   `h` は、題名の行の高さ + 上下の余白 8px を、4 の倍数に切り上げたもの。題名の上端は `frame.y + 8`。題名が折り返すと帯も高くなる。
 - 帯の塗り: トーンの**枠の色**(`resolveBoxStyle(...).stroke`)。`stroke` を書いた group は、その色。
@@ -40,24 +41,31 @@
   `tone: 'accent'` の group の題名を accent にする今の既定は、帯には使わない(accent の帯に accent の文字になるため)。
 - 題名のアイコン(`group({icon})`)は、`ink` の色で、今と同じ位置に描く。
 - 薄くした group(`spotlight` の `dim`)は、帯を `PALETTE.bg` の塗り・`muted` の文字にする(枠と同じ扱い)。
-- 横に並べた group(`row` / `grouprow` / `areas` の同じ行、JSON の `board`)で、帯のあるものは、その行でいちばん高い帯にそろえる
-  (一度並べて帯の高さの最大を取り、その高さでもう一度並べる。今の高さをそろえる処理と同じ流れ)。
+- 中身は、帯の下端から 16px(今の題名の上の余白 `gp` と同じ)下から始める。
+- 横に並べた group(`row` / `grouprow` / `areas` の同じ行、JSON の `board`)で、帯のあるものは、その行でいちばん高い帯にそろえる。
+  帯の高さは題名の文字と列の幅だけで決まるので、並べる**前に**各 group の帯の高さを求め、行の最大を `layoutGroupAt` に渡す
+  (今の 2 回の配置のまま。3 回目は要らない)。`areas` では、マスが始まる行をその帯の行とする。
 - `frameStyles` / `.svg-diagram.json` の `"frameStyles"` にも `header` を書ける(group に書いた値が勝つ)。
 
 ### D2: 描画の 3 経路
 
-- SVG: `renderGroup` が、枠の `rect` の後に帯の `path`(上だけ角丸、上の辺は実線の枠線つき)を描く。題名の文字は、caption が `ink` で描く。
-- HTML: group の adapter が、帯の `div`(背景が `fill`)を描く。stamp や題名のアイコンがあって SVG に戻るときも、帯は SVG 側で描かれ、
-  caption の HTML は `ink` の色で描く。
-- PPTX: group が、上の角だけ丸い図形(`round2SameRect`)で帯を描き、caption の文字の箱は `ink` の色で描く。
-- U1 のテストで、3 つの出力の帯の色と文字の色が同じであることを確かめる。
+- SVG: `renderGroup` が、枠の `rect` の後に、帯の塗りの `path`(上だけ角丸、線なし)と、上の辺の実線の `path`(枠の色・太さ)を描く。題名の文字は、caption が `ink` で描く。
+- HTML: group の adapter が、帯の `div`(背景が `fill`、`border-top` が枠の色の実線、上の角だけ丸い)を描く。stamp や題名のアイコンがあって SVG に戻るときも、
+  帯は SVG 側で描かれ、caption の HTML は `ink` の色で描く。
+- PPTX: group が、上の角だけ丸い図形(`round2SameRect`)を**線なし**で帯として描き、上の辺は別の線(`custGeom`、枠の色・太さ)で描く。caption の文字の箱は `ink` の色で描く。
+- U1 のテストで、3 つの出力の帯の色と文字の色が同じであること、破線の group の上の辺が 3 つとも実線であることを確かめる。
 
 ### D3: 検査
 
-- `textContrast` は、帯の題名の文字(`ink`)を、帯の塗り(`fill`)に対して見る(表の題名帯と同じ。`'グループの見出し帯'`)。
-- `gray-tone-collision`: トーンの違う 2 つ以上の帯が 1 枚の図にあるとき、帯の塗り(描く側の明暗で塗った色)を、塗りの sample として足す
-  (帯は枠の色なので、`c1`〜`c4` の帯は白黒にすると近い。L* 47.9 / 44.2 / 35.8 / 39.9 で、10 以上離れるのは `c1` と `c3` だけ)。
-  帯の sample は枠を描かない部品として扱う(ADR 0141 の枠の手がかりは効かない)。今の直し方の案内がそのまま効く。
+- 文字のコントラストの検査は 2 つあり、どちらも帯の題名は `ink` を帯の塗り(`fill`)に対して、描く側の明暗ごとに見る:
+  - `textContrast`(`a11y-text-contrast` の警告。表の題名帯と同じ。`'グループの見出し帯'`)。
+  - caption の `verify.contrast`(`boxLikeContrastProblems`。読めないと build を止める issue)。帯の題名では、背景を `PALETTE.bg` でなく帯の塗りにする。
+  - 書いた `titleTone` が帯の上で読めないときは、`a11y-text-contrast` の警告だけにし、build は止めない(書いた色を尊重し、直し方を知らせる)。
+- `gray-tone-collision`: 今の sample はトーンの名前から箱の塗りを引くので、帯には**色の sample** を別に足す。
+  - 帯の塗り(描く側の明暗で塗った色)を、`帯 c1` のような名前で、トーンの名前の sample と並べる(同じトーンの箱とまとめない。`stroke` を書いた帯も入る)。
+  - 帯の sample は、`muted` を「静かなトーン」として外す扱いと、ADR 0141 の枠の手がかりの対象にしない(帯は中間の灰色の帯で、枠も描かない)。
+  - 帯の組がぶつかるときの直し方は、「`stroke` か `tones` の `stroke` を変える、または題名で段を書く」と出す(塗りを変えても帯は動かないため)。
+  - 帯は枠の色なので、`c1`〜`c4` の帯は白黒にすると近い(L* 47.9 / 44.2 / 35.8 / 39.9。10 以上離れるのは `c1` と `c3` だけ)。
   README には、白黒でも分かれる組(`c1` と `c3` など)か、題名に段の名前を書くことを勧める。
 - `a11y-nontext-contrast` は変えない(帯は枠の色なので、枠と同じ扱い)。
 
@@ -74,7 +82,8 @@
   - 文字の色の選び方: `c1`〜`c4`・`accent`・`muted`・`stroke: '#00a4a6'`(明るい・ダーク・`auto`)・`stroke: {light, dark}`。
     `accent` の group の既定の題名色が帯に使われない。`frameStyles` の `titleTone` が書いたものとして扱われる。
   - `title` が空・`frame: false` で throw。
-  - 読めない `titleTone` で `a11y-text-contrast`。`c1` と `c2` の帯で `gray-tone-collision`、`c1` と `c3` では出ない。
+  - `c1` の帯の題名が issue なしに build できる。読めない `titleTone` で `a11y-text-contrast` が出て、build は止まらない。強調(span)のある題名が `ink` で描かれる。
+  - `c1` と `c2` の帯で `gray-tone-collision`、`c1` と `c3` では出ない。`c1` の箱と `c1` の帯は自分とぶつからない。muted の帯と `c2` の帯。
   - 横に並べた 2 つの帯の group(片方の題名だけ折り返す)の帯の高さがそろう。`areas` と JSON の `board` でも。
   - SVG・HTML・PPTX で帯の色と文字の色が同じ。`dim` の帯。`frameStyles` の `header`。
   - 既存の golden が変わらない。
@@ -103,3 +112,9 @@
 | B4 | D4: JSON は `board` の `FIELDS.group` に足す |
 | B5 | 見送りに書いた |
 | n1 | D1: スライドのテーマでは muted の帯が淡いベージュになると書いた |
+| 2 回目 D1 | D3: caption の `verify.contrast` も帯の塗りに対して見る。書いた `titleTone` は警告だけ |
+| 2 回目 D2 | D1: `ink` は行と span の色をすべて上書きする(3 経路)。`dim` は `muted` |
+| 2 回目 D3 | D3: 帯は色の sample として足し、muted・枠の手がかりの扱いから外し、直し方の文を帯向けにする |
+| 2 回目 D4 | D1: 帯の高さを並べる前に求めて渡す(2 回の配置のまま)。`areas` はマスの始まる行 |
+| 2 回目 D5 | D2: PPTX は線なしの帯と別の線、HTML は `border-top` |
+| 2 回目 n1 | D1: 中身は帯の下端から 16px |
