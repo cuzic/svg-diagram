@@ -1390,7 +1390,7 @@ const s = steps([{title: '1回目', body: '原因は不明'}, {title: '4回目',
 
 **縦に積んだ箱の戻り（`route: 'loop-side'`）**: 縦の列で、最後の箱から最初の箱へ戻る線は、同じ側どうしのアンカー（`connect('s7:left', 's1:left', {route: 'loop-side'})`）を、箱の外側（`dip` px、既定 32）へ回して結ぶ。`left` / `right` / `top` の同じ側だけ（下は `loop-under`）。**箱が図の幅いっぱいだと、回る余白が無く、線が図の外へ出る**ので `build` が止まる: 各段を `row([box({id, width: 600})], {justify: 'center'})` で狭める。ラベルは線の外側に置かれる（収まらなければ同じく止まる。`chip: true` なら線の上）。
 
-**前の箱へ戻る線（`loopBack`）**: `steps(items, {loopBack: {from: 4, to: 2, label: '差し戻し'}})` は、4 番目から 2 番目へ戻る線を、箱の下に弧（コの字）で描く（`row()` の箱の列、横向きの `chevron()` も同じ。`chevron` は番号のほか項目の `id` でも指せる）。`from` は `to` より後ろ。複数書けて、**入れ子（一方のスパンが他方の内側）なら高さが自動でずれて重ならない**。`4→2` と `3→1` のように範囲が半端に重なる 2 本は交差するので、書くとエラーになる（戻り先か戻り元を変えるか、1 本にまとめる）。`chip: true`（ラベルを線の上の札に）、`tone`、`line: 'dashed'`（例外の経路）も書ける。中身は `connect(…, {route: 'loop-under'})` なので、検査（箱を貫かない・ラベルが矢印を覆わない）も同じように効く。縦向きの `chevron` と、group を含む `row` には書けない。例は `examples/steps-loop-back.ts`。
+**前の箱へ戻る線（`loopBack`）**: `steps(items, {loopBack: {from: 4, to: 2, label: '差し戻し'}})` は、4 番目から 2 番目へ戻る線を、箱の下に弧（コの字）で描く（`row()` の箱の列、横向きの `chevron()` も同じ。`chevron` は番号のほか項目の `id` でも指せる）。`from` は `to` より後ろ。複数書けて、**入れ子（一方のスパンが他方の内側）なら高さが自動でずれて重ならない**。`4→2` と `3→1` のように範囲が半端に重なる 2 本は交差するので、書くとエラーになる（戻り先か戻り元を変えるか、1 本にまとめる）。`chip: true`（ラベルを線の上の札に）、`tone`、`line: 'dashed'`（例外の経路）も書ける。中身は `connect(…, {route: 'loop-under'})` なので、検査（箱を貫かない・ラベルが矢印を覆わない）も同じように効く。縦向きの `chevron` と、group を含む `row` には書けない。例は `examples/steps-loop-back.ts`。本線の途中から枝が出て別の箱を経て後ろの段へ戻る（または戻らない）形は、本線の上下に `row({cols: 本線の段の数})` の `box({col})` を置き、`connect` の直線でつなぐ（`examples/mainline-branches.ts`。ADR 0146。表の形と部品の対応は `skills/svg-diagram/references/slides.md` の「表を図に替える」）。
 
 ### 担い手の色分け（`owners` と `by`）
 
