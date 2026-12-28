@@ -32,8 +32,18 @@ test('layout-unused-space: a group the author set valign: top keeps the room und
 
 test('layout-sibling-size: the even split of a cols row on the 4px grid (a step more to one column) is the layout\'s own (#746)', () => {
   // 900 wide, 4 columns, gap 16: gridColumns gives 216 / 212 / 212 / 212
-  assert.deepEqual(rules([frame(20, 20, 216, 100), frame(252, 20, 212, 100), frame(480, 20, 212, 100), frame(708, 20, 212, 100)]), []);
-  assert.deepEqual(rules([frame(20, 20, 212, 100), frame(248, 20, 216, 100), frame(480, 20, 212, 100), frame(708, 20, 212, 100)]), ['layout-sibling-size']);
+  const even = (x: number, w: number) => ({...frame(x, 20, w, 100), evenSplit: true}) as unknown as LaidOutBand;
+  assert.deepEqual(rules([even(20, 216), even(252, 212), even(480, 212), even(708, 212)]), []);
+  assert.deepEqual(rules([even(20, 212), even(248, 216), even(480, 212), even(708, 212)]), ['layout-sibling-size']);
+  // the same widths in a row the layout did not split evenly (fixed widths): a real 4px difference (#749 review m3)
+  assert.deepEqual(rules([frame(20, 20, 204, 100), frame(236, 20, 200, 100)]), ['layout-sibling-size']);
+});
+
+test('affinity cols: 4 from a spec: no layout findings on the columns it laid out itself (#746)', async () => {
+  const {renderSpec} = await import('../lib/spec-render.ts');
+  const cards = (t: string) => ({title: t, cards: ['期待したら裏切られる', '本気になったほうが負け']});
+  const r = await renderSpec({version: 1, title: 't', parts: [{type: 'affinity', cols: 4, groups: [cards('傷つくこと'), cards('自分の価値'), {title: '相手を見る目', cards: ['違和感は必ず当たる']}, cards('周りの目')]}]});
+  assert.deepEqual(r.findings.filter(f => f.rule?.startsWith('layout-')).map(f => f.message), []);
 });
 
 test('layout-sibling-size measures the drawn edges (the emitter snaps left and right edges separately)', () => {

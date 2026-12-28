@@ -52,6 +52,8 @@ interface Frame {
   unit: string;
   /** flex / span / width: children that differ in these are not an equal division */
   design: string;
+  /** a column of a row the layout split into equal columns (evenSplit) */
+  even?: boolean;
 }
 const right = (f: Rect): number => f.x + f.w;
 const bottom = (f: Rect): number => f.y + f.h;
@@ -82,17 +84,17 @@ function framesOf(laidOut: LaidOutBand[]): Frame[] {
     for (const g of groups) if (inside(r, g.rect) && (g.rect.w !== r.w || g.rect.h !== r.h) && g.rect.w * g.rect.h < area) { best = g.id; area = g.rect.w * g.rect.h; }
     return best;
   };
-  const addBox = (b: LaidOutBox, unit: string | null): void => {
+  const addBox = (b: LaidOutBox, unit: string | null, even = false): void => {
     if (b.frame === false || pics.some(p => inside(b, p))) return; // no frame is drawn / a picture's annotation
-    out.push({band: b, kind: 'box', ...snapped(b), name: `「${boxName(b)}」`, align: b.align, unit: unit ?? `p${parentOf(b)}:box`, design: `${b.flex ?? 1}/${b.span ?? 1}/${b.width ?? ''}`});
+    out.push({band: b, kind: 'box', ...snapped(b), name: `「${boxName(b)}」`, align: b.align, unit: unit ?? `p${parentOf(b)}:box`, design: `${b.flex ?? 1}/${b.span ?? 1}/${b.width ?? ''}`, even});
   };
   laidOut.forEach((b, i) => {
     if (b.type === 'box') addBox(b, null);
     else if (b.type === 'group') {
       if (b.frame === false || pics.some(p => inside(b, p))) return;
-      out.push({band: b, kind: 'group', ...snapped(b), name: b.id ? `group「${b.id}」` : 'group', unit: `p${parentOf(b)}:group`, design: ''});
+      out.push({band: b, kind: 'group', ...snapped(b), name: b.id ? `group「${b.id}」` : 'group', unit: `p${parentOf(b)}:group`, design: '', even: !!b.evenSplit});
       groups.push({rect: b, id: i});
-    } else if (b.type === 'row') b.children.forEach(c => addBox(c, b.children.length > 1 ? `row${i}` : null)); // a row of one is a grouprow's box
+    } else if (b.type === 'row') b.children.forEach(c => addBox(c, b.children.length > 1 ? `row${i}` : null, !!b.evenSplit)); // a row of one is a grouprow's box
     else if (b.type === 'grid') b.children.forEach(c => addBox(c, `grid${i}`));
     else if (b.type === 'quadrant') for (const c of b.cells) out.push({band: b, kind: 'cell', ...snapped(c, true), name: 'quadrant のマス', unit: `q${i}`, design: ''});
   });
@@ -127,7 +129,7 @@ function siblingSize(runs: Frame[][], out: LayoutMetric[]): void {
     if (hi === lo || run.some(f => run.some(g => f.w !== g.w && !near(f.w, g.w)))) continue;
     // the even split of a cols row on the 4px grid (gridColumns gives the steps left over to some columns): nothing the author can align (#746)
     const last = must(run.at(-1)), grid = gridColumns(right(last) - first.x, run.length, Math.min(...run.slice(1).map((f, k) => f.x - right(must(run[k])))));
-    if (grid && run.every((f, k) => grid.w[k] === f.w && grid.x[k] === f.x - first.x)) continue;
+    if (grid && run.every(f => f.even) && run.every((f, k) => grid.w[k] === f.w && grid.x[k] === f.x - first.x)) continue;
     out.push({...at(first.band, ...run.slice(1).map(f => f.band)), rule: 'layout-sibling-size', message: `横に並ぶ ${run.length} 枠（${where(first)}）の幅が ${ws.join(' / ')}px で、${hi - lo}px だけ揃っていない。等分したい行は cols か flex で幅の比を揃える`, data: {band: first.name, measured: hi - lo, threshold: GRID, fix: 'cols / flex で列の幅を揃える（列の区切りは 4px の格子に乗せる）'}});
   }
 }
