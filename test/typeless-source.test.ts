@@ -25,9 +25,24 @@ export default function define() {
 `);
     for (const args of [['build', 'flow.ts', '--out', 'flow.svg'], ['check', '--strict', 'flow.ts']]) {
       const r = spawnSync(process.execPath, [BIN, ...args], {cwd: dir, encoding: 'utf8'});
-      assert.equal(r.status, 0, `${args[0]}: ${r.stdout}${r.stderr}`);
-      assert.doesNotMatch(r.stderr, /MODULE_TYPELESS_PACKAGE_JSON/, args[0]);
+      assert.equal(r.status, 0, `${args.join(' ')}: ${r.stdout}${r.stderr}`);
+      assert.doesNotMatch(r.stderr, /MODULE_TYPELESS_PACKAGE_JSON/, args.join(' '));
     }
     assert.match(fs.readFileSync(path.join(dir, 'flow.svg'), 'utf8'), /手順 3/);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});
+
+test('a CommonJS .ts helper whose line starts with a dynamic import() stays CommonJS', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'typeless-cjs-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'package.json'), '{"name": "x", "private": true}\n');
+    fs.writeFileSync(path.join(dir, 'lazy.ts'), "const later = () =>\n  import('node:path');\nmodule.exports = {count: 2, later};\n");
+    fs.writeFileSync(path.join(dir, 'flow.ts'), `import {diagram, flowchart} from 'svg-diagram';
+import helper from './lazy.ts';
+
+export default () => diagram({theme: 'blue', title: \`手順 \${helper.count}\`}).add(flowchart([{id: 'a', label: '申請'}], []));
+`);
+    const r = spawnSync(process.execPath, [BIN, 'build', 'flow.ts', '--out', 'flow.svg'], {cwd: dir, encoding: 'utf8'});
+    assert.equal(r.status, 0, r.stdout + r.stderr);
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
