@@ -134,8 +134,11 @@ function mirrorFindings(band: TocBand, crt: NonNullable<TocBand['mirrorOf']>, at
   for (const m of msgs) out.push({rule: 'toc-mirror', message: at(m)});
 }
 
-export function tocLegendFinding(): Finding {
-  return {rule: 'toc-legend-suggested', severity: 'info', message: "TOC の図に凡例が無い。役割（根本原因・施策・障害など）は色と枠でしか区別されない。diagram({legend: 'auto'}) を付けるか、causeTree({roleTags: true}) で役割を文字にする"};
+/** `offerRoleTags`: some tree has no roleTags yet; otherwise only the legend is offered (roleTags does not write every role). */
+export function tocLegendFinding(offerRoleTags = true): Finding {
+  return {rule: 'toc-legend-suggested', severity: 'info', message: offerRoleTags
+    ? "TOC の図に凡例が無い。役割（根本原因・施策・障害など）は色と枠でしか区別されない。diagram({legend: 'auto'}) を付けるか、causeTree({roleTags: true}) で役割を文字にする"
+    : "TOC の図に凡例が無い。roleTags で文字になるのは根本原因・ゴール・施策・開始だけで、ほかの役割（UDE・障害など）は色と枠でしか区別されない。diagram({legend: 'auto'}) を付ける"};
 }
 
 export const tocRules = /* @__PURE__ */ Object.freeze({
@@ -152,7 +155,7 @@ export const tocRules = /* @__PURE__ */ Object.freeze({
   'toc-obstacle-phrase': {doc: '前提条件ツリーの障害のラベルが「ない」「無い」「不足」で終わる(障害は、無いことではなく、そこにある事実で書く指針。日本語の文末の判定なので偽陽性がある。常に info)', scope: 'band'},
   'toc-injection-to-obstacle': {doc: '未来現実ツリー(causeTree({tree: "frt"}) など)で、施策(role: injection)から障害(role: obstacle)へ通常の矢印(kind が blocks でない)が引かれている。矢印は「原因が結果を生む」と読まれるので、施策が障害を生むと逆の因果に読まれる。施策が障害を断つ・防ぐ意味なら、そのリンクに kind: "blocks" を付ける(破線と横棒の止め方になる)。diagram({tocCheck: "strict"}) で warn。', scope: 'band'},
   'toc-role-indistinct': {doc: 'tree を書いた causeTree に root / goal / start（どれも同じアクセント色の二重枠）があるのに、roleTags が無い。別々の図で同じ見た目が別の意味を持つ（現状ツリーの根本原因と、未来現実ツリーのゴール・施策）と、白黒や凡例なしでは取り違える。causeTree({roleTags: true}) で役割を文字にする。情報（check --strict は落ちない）。文書をまたぐ版は check --docs 側の後続', scope: 'band'},
-  'toc-legend-suggested': {doc: "tree を書いた causeTree（roleTags の無いもの）を含む図に、legend の指定がない。役割は色と枠でしか区別されない。diagram({legend: 'auto'}) を付けるか、causeTree({roleTags: true}) で役割を文字にする。情報。legend: false と書けば出ない", scope: 'diagram'},
+  'toc-legend-suggested': {doc: "tree を書いた causeTree に、roleTags で文字にならない役割（roleTags が無ければ全部）があり、legend の指定がない。役割は色と枠でしか区別されない。diagram({legend: 'auto'}) を付けるか、causeTree({roleTags: true}) で役割を文字にする。情報。legend: false と書けば出ない", scope: 'diagram'},
   'toc-mirror': {doc: '未来現実ツリー(causeTree({tree: "frt", mirrors: crt}))の望む結果(de / goal)の mirrors が、現状ツリーの ude の id でない、ude に対応する望む結果が無い、同じ ude を複数が mirrors している(1 対 1 でない)。diagram({tocCheck: "strict"}) で warn', scope: 'band'},
   'toc-source-has-cause': {doc: '原因を持たない役割(crt の root、frt・nbr の injection、nbr の trim、precondition)の実体に、入る矢印がある。diagram({tocCheck: "strict"}) で warn', scope: 'band'},
   'toc-chain-only': {doc: 'crt / frt が分岐も合流も AND も無い 1 本鎖(途中の原因を飛ばしている可能性)。diagram({tocCheck: "strict"}) で warn', scope: 'band'},
