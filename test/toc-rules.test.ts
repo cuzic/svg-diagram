@@ -198,3 +198,15 @@ test('toc-injection-to-obstacle: an ordinary arrow from a measure to an obstacle
   assert.deepEqual(rules(nodes, [{from: 'i', to: 'o', kind: 'blocks'}, {from: 'i', to: 'd'}], 'frt'), []);
   assert.deepEqual(rules(nodes, [{from: ['i', 'd'], to: 'o'}], 'frt'), ['toc-injection-to-obstacle']);
 });
+
+test('toc-legend-suggested: roleTags silences it only when every role is written in words; with roleTags it offers only the legend', async () => {
+  const tree = (roleTags?: true) => causeTree([{id: 'r', label: '根っこ', role: 'root'}, {id: 'u', label: '困りごと', role: 'ude'}], [{from: 'r', to: 'u'}], {tree: 'crt', ...(roleTags ? {roleTags} : {})});
+  const has = async (roleTags?: true) => (await checkDiagram(diagram({theme: 'blue'}).add(tree(roleTags)))).verdict.findings.some(f => f.rule === 'toc-legend-suggested');
+  assert.equal(await has(), true);
+  // ude is not written by roleTags: the legend is still suggested, but no longer roleTags (no loop of the same fix)
+  const msg = async (nodes: {id: string; label: string; role: 'root' | 'ude' | 'goal' | 'injection'}[]) => (await checkDiagram(diagram({theme: 'blue'}).add(causeTree(nodes, [{from: nodes[0]!.id, to: nodes[1]!.id}], {tree: 'crt', roleTags: true})))).verdict.findings.find(f => f.rule === 'toc-legend-suggested')?.message;
+  const m = await msg([{id: 'r', label: '根っこ', role: 'root'}, {id: 'u', label: '困りごと', role: 'ude'}]);
+  assert.ok(m?.includes("legend: 'auto'") && !m.includes('roleTags: true'), m ?? '(no finding)');
+  // every role written in words: nothing to suggest
+  assert.equal(await msg([{id: 'r', label: '根っこ', role: 'root'}, {id: 'g', label: 'ゴール', role: 'goal'}]), undefined);
+});

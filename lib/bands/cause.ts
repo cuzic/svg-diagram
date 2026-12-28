@@ -26,7 +26,11 @@ const tocDiagramFindings: DiagramFindings = d => {
   const causes = walkDefinedBands(d.bands).filter(b => b.type === 'cause');
   const findings = causes.flatMap(b => analysisFindings(b, tocFindings(b), d.tocCheck === 'strict' ? 'warn' : 'info'));
   // Match the legacy TOC pass: a single diagram-wide suggestion precedes the tree findings.
-  if (d.legend === undefined && causes.some(b => b.tree !== undefined)) findings.unshift(tocLegendFinding());
+  // roleTags writes only some roles in words (root, goal, injection, start): a legend is still wanted for the others (ADR 0029),
+  // and a tree that has roleTags is not told to add them again
+  const trees = causes.filter(b => b.tree !== undefined);
+  const untagged = (b: CauseBand): boolean => !b.roleTags || b.nodes.some(n => n.role !== undefined && n.role !== 'effect' && n.role !== 'step' && !b.roleTags?.[n.role as keyof typeof b.roleTags]);
+  if (d.legend === undefined && trees.some(untagged)) findings.unshift(tocLegendFinding(trees.some(b => !b.roleTags)));
   return findings;
 };
 

@@ -299,7 +299,7 @@
         "toc-legend-suggested": {
           "type": "string",
           "minLength": 1,
-          "description": "tree を書いた causeTree を含む図に、legend の指定がない。役割は色と枠でしか区別されない。diagram({legend: 'auto'}) を付けるか、causeTree({roleTags: true}) で役割を文字にする。情報。legend: false と書けば出ない（許容する理由を書く）"
+          "description": "tree を書いた causeTree に、roleTags で文字にならない役割（roleTags が無ければ全部）があり、legend の指定がない。役割は色と枠でしか区別されない。diagram({legend: 'auto'}) を付けるか、causeTree({roleTags: true}) で役割を文字にする。情報。legend: false と書けば出ない（許容する理由を書く）"
         },
         "toc-mirror": {
           "type": "string",
