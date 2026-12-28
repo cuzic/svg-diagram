@@ -18,6 +18,7 @@ const definition = {
   title: data => [2, data.steps[0]?.label],
   textSizes: texts,
   ids: data => flowItemIds(data.steps),
+  mainLine: data => ({names: [...data.id ? [data.id] : [], ...flowItemIds(data.steps)]}),
   measure: (data, env) => measureFlow(data, env, chevronTexts),
   layout: (data, env) => placeFlow(data, env, layoutChevron),
   emit: emitFlow,

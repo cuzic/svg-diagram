@@ -13,6 +13,7 @@ export function graphFindings(
   d: Pick<LintTarget, 'bands' | 'laidOut' | 'connects'>,
   walk: (bands: Band[]) => readonly Band[],
   itemIdsOf: (band: Band) => readonly string[],
+  mainLineOf: (band: Band) => {names: readonly string[]; prefix?: string} | undefined = () => undefined,
 ): Finding[] {
   const out: Finding[] = [];
   const connects = (d.connects ?? []).filter(c => !c.loopBack); // the arrow back of a step row is not an edge of a graph
@@ -31,6 +32,17 @@ export function graphFindings(
     for (const id of ids) parent.set(find(id), find(must(ids[0])));
   }
   const all = walk(d.bands);
+  // a main line drawn as steps / chevron already joins its steps (ADR 0146 U1): branches off it are one graph, not separate clumps.
+  // A line joins once an arrow touches it (`m`, `m#3`, `m#2-3`, a step's id, bare or scoped); an untouched line adds no clump.
+  for (const b of all) {
+    const line = mainLineOf(b);
+    if (!line) continue;
+    const scope = scopeOf(b), named = line.names.map(n => qualify(scope, n));
+    const prefixes = line.prefix === undefined ? [] : [`${line.prefix}#`, `${qualify(scope, line.prefix)}#`];
+    const touched = [...parent.keys()].filter(id => named.includes(id) || line.names.includes(id) || prefixes.some(p => id.startsWith(p))); // bare too: a connect may name a scoped step bare (an ambiguous bare id is refused by resolveAnchor)
+    if (!touched.length) continue;
+    for (const id of [...touched, ...named]) parent.set(find(id), find(must(touched[0]))); // a step with an id on a touched line is on the graph, not an orphan
+  }
   const boxes = all.filter((b): b is BoxBand => b.type === 'box' && !!b.id && !!b.title);
   const orphans = boxes.filter(b => !parent.has(must(b.id)));
   if (orphans.length) out.push({...at(orphans[0], ...orphans.slice(1)), rule: 'graph-orphan-node', severity: 'warn', message: `どの矢印にもつながっていない箱: ${orphans.map(b => `「${oneLine(b.title)}」(${b.id})`).join('、')}。矢印を足すか、箱を消す（注記なら id を付けない）`});
