@@ -278,6 +278,9 @@ test('D33: three slides of tables alone in a row, or four in ten figure slides; 
   // the deck's own tables: a "here" slide's map of a one-part deck is not the writer's table
   const parts = {sections: [{id: 'p1', title: '第 1 部', sections: [{id: 'c1', title: '1 章'}, {id: 'c2', title: '2 章'}]}]};
   assert.deepEqual(said({...parts, slides: [{layout: 'here', section: 'c1'}, ...tab(2), ...fig(4)]}), [], 'a "here" slide of a one-part deck (a table alone)');
+  const items = {itemKinds: [{id: 'q', title: '宿題', prefix: 'Q'}], items: [{id: 'a', kind: 'q', title: '仮の宿題'}]};
+  assert.deepEqual(said({...items, slides: [{title: '宿題の一覧', map: {items: 'q'}}, ...tab(2), ...fig(4)]}), [], 'an agenda\'s table (map items)');
+  assert.deepEqual(said({slides: [...tab(3), ...fig(3)]}), ['slides[0] 表だけのスライドが 3 枚続く（1〜3 枚目）', 'slides 図のスライド 6 枚のうち 3 枚（50%）が表だけ'], 'both: two findings');
   assert.deepEqual(said({tableHeavy: {run: 4, share: 0.5}, slides: [...tab(3), ...fig(4)]}), [], 'values from the deck');
   assert.deepEqual(said({tableHeavy: {run: 2}, slides: [...tab(2), ...fig(4)]}), ['slides[0] 表だけのスライドが 2 枚続く（1〜2 枚目）'], 'run alone: share stays 0.4 (2 in 6 is less)');
   assert.deepEqual(said({tableHeavy: {share: 0.3}, slides: [...tab(2), ...fig(4)]}), ['slides 図のスライド 6 枚のうち 2 枚（33%）が表だけ'], 'share alone: run stays 3');

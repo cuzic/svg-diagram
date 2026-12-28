@@ -256,7 +256,7 @@ function titlePath(w: WrittenSlide | undefined, i: number): string {
 /**
  * What the deck as a whole says to fix (C5): about the slides' own text. `deck` is the deck as it is drawn (prepareDeck: a "here" or a
  * question slide's title filled in, an agenda item's number put first); `written`, the deck before that, says which field each title came
- * from. `accept` (the deck's, over the project's) keeps a finding but lowers it to info with the reason (C1).
+ * from; without it a deck's own maps and agenda tables count as the writer's tables (D33). `accept` (the deck's, over the project's) keeps a finding but lowers it to info with the reason (C1).
  */
 export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckSpec = deck): DeckFinding[] {
   const out: DeckFinding[] = [];
