@@ -1,6 +1,6 @@
 import type {LayoutCtx, RowLike} from './layout-ctx.ts';
 import {layoutBoxContent} from './layout-text.ts';
-import {BOX_PAD_X, ICON_SIZE, TOP_ICON_GAP, gridColumns, rowChildGeometry, snapGrid, stepBadgeGeom, topIcon} from './layout-util.ts';
+import {BOX_PAD_X, ICON_SIZE, TOP_ICON_GAP, evenSplit, gridColumns, rowChildGeometry, snapGrid, stepBadgeGeom, topIcon} from './layout-util.ts';
 import {must} from './must.ts';
 import {approvalAt, approvalSize} from './approval.ts';
 import {TooWideError} from './too-wide.ts';
@@ -134,7 +134,7 @@ export function layoutRow(band: RowBand, ctx: LayoutCtx, padX: number, cw: numbe
     return {...approvalAt(a, (l.x + l.w + APPROVAL_ARM_IN + r.x - APPROVAL_ARM_OUT) / 2, top + rowHeight / 2, ctx.roles, ctx.widthOf), after: a.after};
   });
   registerRowSlots(ctx, band.id, band, top, rowHeight, padX, cw, rowGap, placedChildren);
-  ctx.laidOut.push({type: 'row', id: band.id, x: padX, y: top, w: cw, h: rowHeight, children: placedChildren, arrows, ...(approvals?.length ? {approvals} : {})});
+  ctx.laidOut.push({type: 'row', id: band.id, x: padX, y: top, w: cw, h: rowHeight, children: placedChildren, arrows, ...(approvals?.length ? {approvals} : {}), ...(evenSplit(band) ? {evenSplit: true as const} : {})});
   ctx.y += rowHeight + d.gap;
 }
 

@@ -58,3 +58,16 @@ test('a line that ends with 「・」 before a Latin word gives it the word befo
     for (const line of wrapText(text, opts(width)).slice(1)) assert.doesNotMatch(line, /^[・ー]/, `${text} ${width}`);
   assert.deepEqual(wrapText('JDK・データ・Go', opts(80)), ['JDK・', 'データ・Go'], 'back to the 「・」 before, not past it');
 });
+
+test('a number keeps the counter after it on its line (#745), in phrase and bunsetsu but not char', () => {
+  assert.deepEqual(wrapText('相手と、2回目のお茶', opts(50)), ['相手と、', '2回目の', 'お茶']);
+  assert.deepEqual(wrapText('お茶は60分', {...opts(40), mode: 'bunsetsu'}), ['お茶は', '60分']);
+  assert.deepEqual(wrapText('全体の50％', opts(40)), ['全体の', '50％']);
+  assert.deepEqual(wrapText('相手と、2回目', opts(50, 'char')), ['相手と、2', '回目']);
+});
+
+test('a number and its counter too wide for a line part first at the number, not inside the word after it (#749 review)', () => {
+  assert.deepEqual(wrapText('2026年度事業計画書', opts(80)), ['2026', '年度事業計画書']);
+  assert.deepEqual(wrapText('期間は１２回', opts(40)), ['期間は', '１２回']);
+  assert.deepEqual(wrapText('期間は5ヶ月', opts(50)), ['期間は', '5ヶ月']);
+});

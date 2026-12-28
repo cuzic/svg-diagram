@@ -769,7 +769,7 @@
         "layout-sibling-size": {
           "type": "string",
           "minLength": 1,
-          "description": "横に並ぶ枠の幅が 1〜4px だけ違う（等分の行で 4px の格子に丸めた結果。cols / flex で揃える）。diagram({layoutCheck: \"strict\"}) で warn（許容する理由を書く）"
+          "description": "横に並ぶ枠の幅が 1〜4px だけ違う（レイアウトが等分した行（cols の 1 列ずつの子、flex の揃った stretch の行）で余りの格子を配った幅は数えない。手で決めた幅なら cols / flex で揃える）。diagram({layoutCheck: \"strict\"}) で warn（許容する理由を書く）"
         },
         "layout-edge-misalign": {
           "type": "string",

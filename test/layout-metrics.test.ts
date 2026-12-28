@@ -24,6 +24,28 @@ test('layout-sibling-size: 444 / 440 is one grid step off; equal widths and a re
   assert.deepEqual(rules([frame(20, 20, 300, 100), frame(340, 20, 580, 100)]), []);
 });
 
+test('layout-unused-space: a group the author set valign: top keeps the room under it (#746)', () => {
+  const g = (extra: object) => [{...frame(20, 20, 200, 300), ...extra} as unknown as LaidOutBand, textBox(40, 60, 160, 40)];
+  assert.deepEqual(rules(g({})), ['layout-unused-space']);
+  assert.deepEqual(rules(g({valign: 'top'})), []);
+});
+
+test('layout-sibling-size: the even split of a cols row on the 4px grid (a step more to one column) is the layout\'s own (#746)', () => {
+  // 900 wide, 4 columns, gap 16: gridColumns gives 216 / 212 / 212 / 212
+  const even = (x: number, w: number) => ({...frame(x, 20, w, 100), evenSplit: true}) as unknown as LaidOutBand;
+  assert.deepEqual(rules([even(20, 216), even(252, 212), even(480, 212), even(708, 212)]), []);
+  assert.deepEqual(rules([even(20, 212), even(248, 216), even(480, 212), even(708, 212)]), ['layout-sibling-size']);
+  // the same widths in a row the layout did not split evenly (fixed widths): a real 4px difference (#749 review m3)
+  assert.deepEqual(rules([frame(20, 20, 204, 100), frame(236, 20, 200, 100)]), ['layout-sibling-size']);
+});
+
+test('affinity cols: 4 from a spec: no layout findings on the columns it laid out itself (#746)', async () => {
+  const {renderSpec} = await import('../lib/spec-render.ts');
+  const cards = (t: string) => ({title: t, cards: ['期待したら裏切られる', '本気になったほうが負け']});
+  const r = await renderSpec({version: 1, title: 't', parts: [{type: 'affinity', cols: 4, groups: [cards('傷つくこと'), cards('自分の価値'), {title: '相手を見る目', cards: ['違和感は必ず当たる']}, cards('周りの目')]}]});
+  assert.deepEqual(r.findings.filter(f => f.rule?.startsWith('layout-')).map(f => f.message), []);
+});
+
 test('layout-sibling-size measures the drawn edges (the emitter snaps left and right edges separately)', () => {
   // 442 + 442 with a gap of 16 draws as 20..464 and 480..920 = widths 444 and 440
   const m = layoutMetrics([frame(20, 20, 442, 100), frame(478, 20, 442, 100)], {width: 940});
@@ -164,4 +186,15 @@ export default function define() {
 test('caption alone has no layout findings', async () => {
   const f = (await checkDiagram(diagram({theme: 'blue', title: 'c'}).add(caption('hello')))).verdict.findings;
   assert.deepEqual(f.filter(x => x.rule.startsWith('layout-')), []);
+});
+
+test('evenSplit: cols with one column a child each, or stretch with equal flex and no fixed width', async () => {
+  const {evenSplit} = await import('../lib/layout-util.ts');
+  const kids = (n: number, extra: object = {}) => Array.from({length: n}, () => ({...extra}));
+  assert.equal(evenSplit({cols: 4, children: kids(4)}), true);
+  assert.equal(evenSplit({cols: 4, children: kids(3)}), false); // a column left empty
+  assert.equal(evenSplit({cols: 4, children: [{span: 2}, {span: 2}]}), false);
+  assert.equal(evenSplit({justify: 'stretch', children: kids(3, {flex: 2})}), true);
+  assert.equal(evenSplit({justify: 'stretch', children: [{flex: 1}, {flex: 2}]}), false);
+  assert.equal(evenSplit({justify: 'start', children: kids(2)}), false);
 });

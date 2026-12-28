@@ -165,6 +165,11 @@ export function gridColumns(contentWidth: number, n: number, gap: number, opts: 
   return {x, w};
 }
 
+/** A row the layout splits into equal columns through gridColumns (#746): cols with one column a child, or stretch with equal flex and no fixed widths. */
+export const evenSplit = (band: {cols?: number; justify?: string; children: {span?: number; col?: number; flex?: number; width?: number}[]}): boolean =>
+  band.cols ? band.children.every(c => (c.span ?? 1) === 1 && c.col === undefined) && band.children.length === band.cols
+    : band.justify === 'stretch' && band.children.every(c => (c.flex ?? 1) === (band.children[0]?.flex ?? 1) && c.width === undefined);
+
 export function rowChildGeometry(band: Pick<RowBand, 'cols' | 'gap' | 'justify' | 'itemWidth'> & {children: {span?: number; col?: number; flex?: number; width?: number; title?: string; id?: string}[]}, contentWidth: number) {
   const n = band.children.length;
   const gap = band.gap;

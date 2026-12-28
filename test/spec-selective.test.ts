@@ -278,7 +278,6 @@ test('selected layouts keep the legacy frame findings at canvas size', async () 
       canvas: {width: 1920, height: 1080, minText: 20}, parts: [part.example]};
     const actual = await renderSpec(input, {parts: [part], measure});
     const legacy = await renderInBrowser(specToDiagram(input), {measure});
-    if (part === stepsPart) assert.ok(findings(legacy).some(f => f.rule === 'layout-sibling-size'));
     assert.deepEqual(findings(actual), findings(legacy), part.type);
   }
 });

@@ -37,7 +37,7 @@ export function affinity(groups: readonly AffinityGroup[], opts: AffinityOpts = 
     });
     if (!cards.length && !g.groups?.length) throw new Error(`affinity(): group "${g.title}" has no cards and no groups`);
     const inner: Band[] = [...rows(g.groups ?? [], depth + 1, span), ...(cardCols > 1 && cards.length ? [grid(cards, {cols: cardCols})] : cards)];
-    return groupBand(inner, {title: g.title, tone: depth === 0 ? 'accent' : 'muted', dashed: false, ...(unit > 1 ? {span} : {})});
+    return groupBand(inner, {title: g.title, tone: depth === 0 ? 'accent' : 'muted', dashed: false, valign: 'top', ...(unit > 1 ? {span} : {})});
   };
   // rows of `unit` columns, groups packed in order
   const rows = (list: readonly AffinityGroup[], depth: number, unit: number): GroupRowBand[] => {

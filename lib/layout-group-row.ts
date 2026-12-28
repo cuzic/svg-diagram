@@ -2,7 +2,7 @@ import type {LayoutCtx} from './layout-ctx.ts';
 import {snapshotCtx, restoreCtx} from './layout-ctx.ts';
 import {GROUP_FILL_MIN, layoutGroupAt} from './layout-group.ts';
 import type {GroupFill} from './layout-group.ts';
-import {rowChildGeometry, snapGrid} from './layout-util.ts';
+import {evenSplit, rowChildGeometry, snapGrid} from './layout-util.ts';
 import {registerRowSlots} from './layout-row.ts';
 import {must} from './must.ts';
 import type {GroupRowBand, LaidOutGroup, LaidOutRow} from './types/containers.ts';
@@ -13,7 +13,7 @@ export function layoutGroupRow(band: GroupRowBand, ctx: LayoutCtx, padX: number,
   // frame / box is stretched to the tallest one. A framed group left GROUP_FILL_MIN px or more of room by that stretch is laid
   // out again with the room handed to its content (centred by default; group({valign}) changes it: ADR 0014 D2).
   const rowGap = ctx.gapForLabels(band, cw);
-  const {widths, xOffsets} = rowChildGeometry({...band, gap: rowGap}, cw);
+  const {widths, xOffsets} = rowChildGeometry({...band, gap: rowGap}, cw), even = evenSplit(band);
   const top0 = ctx.y, rowTop = snapGrid(top0); // on the grid; the cursor moves on from where it was (no drift)
   const before = snapshotCtx(ctx);
   const place = (fills: (GroupFill | undefined)[]) => {
@@ -24,7 +24,7 @@ export function layoutGroupRow(band: GroupRowBand, ctx: LayoutCtx, padX: number,
       const x = padX + must(xOffsets[i]), w = must(widths[i]);
       if (child.type === 'box') {
         const c = ctx.placeBoxLike(child, x, rowTop, w, true);
-        const rw: LaidOutRow = {type: 'row', x, y: rowTop, w, h: c.h, children: [c], arrows: []};
+        const rw: LaidOutRow = {type: 'row', x, y: rowTop, w, h: c.h, children: [c], arrows: [], ...(even ? {evenSplit: true as const} : {})};
         ctx.laidOut.push(rw);
         natural.push(c.h);
         rowHeight = Math.max(rowHeight, c.h);
@@ -33,6 +33,7 @@ export function layoutGroupRow(band: GroupRowBand, ctx: LayoutCtx, padX: number,
         const frame = ctx.laidOut.length, fill = fills[i];
         if (fill) layoutGroupAt(child, ctx, x, w, fill); else ctx.stack([child], x, w);
         const f = ctx.laidOut[frame] as LaidOutGroup; // ctx.stack() pushes a group's frame first
+        if (even) f.evenSplit = true;
         natural.push(f.h);
         rowHeight = Math.max(rowHeight, f.h);
         stretch.push(h => { f.h = h; if (child.id) ctx.anchors.set(child.id, {x: f.x, y: f.y, w: f.w, h}); });

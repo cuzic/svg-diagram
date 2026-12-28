@@ -2047,7 +2047,7 @@ Chromium の値との差は `test/font-metrics.test.ts` が見る。sans（Yu Go
 
 | 規則 | 内容 |
 |---|---|
-| `layout-sibling-size` | 横に並ぶ枠の幅が 1〜4px だけ違う（等分の行で丸めた結果）。直し方は `cols` / `flex` |
+| `layout-sibling-size` | 横に並ぶ枠の幅が 1〜4px だけ違う。`cols` の等分で余りの格子を配った幅（900 幅・4 列 = 216 / 212 / 212 / 212）は数えない。直し方は `cols` / `flex` |
 | `layout-edge-misalign` | 隣り合う枠の左端・右端・上端が 1〜4px ずれている（0 は一致、5px 以上は別物） |
 | `layout-gutter-uneven` | 横に並ぶ 3 枠以上の間隔が 2px 以上不均一 |
 | `layout-unused-space` | 枠の中身の下に 48px 以上かつ枠の高さの 40% 以上の空き（行の高さ揃え・canvas の床。stamp の帯は数えない） |
