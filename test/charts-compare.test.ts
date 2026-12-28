@@ -1,7 +1,7 @@
 import test from 'node:test';
 import './helpers/strict-width.ts';
 import assert from 'node:assert/strict';
-import {checkDiagram, closeMeasurer, compare, diagram} from '../lib/dsl.ts';
+import {checkDiagram, closeMeasurer, compare, diagram, heatmap} from '../lib/dsl.ts';
 import {compareAlt, compareTexts, layoutCompare, resolveCompare} from '../lib/charts-compare.ts';
 import {comparePart} from '../lib/spec-parts/selective/compare.ts';
 import {compareBand} from '../lib/charts-dsl.ts';
@@ -435,4 +435,14 @@ test('compare(): the messages point at what to change: transpose for too many op
   const crit = ['a', 'b', 'c', 'd', 'e', 'f'];
   await assert.rejects(chartOf(compare(crit, ['X'], crit.map(() => [['○', 'ok'] as const]), {transpose: true}), 300), /6 columns do not fit in \d+px \(raise width, or use fewer criteria, or drop transpose\)/);
   await assert.rejects(chartOf(compare(['r'], crit, [crit.map(() => ['○', 'ok'] as const)]), 300), /use fewer columns\)/);
+});
+
+test('#639: a column name or a note longer than its cell breaks inside the word (compare, heatmap)', async () => {
+  const url = 'https://example.com/very/long/path/to/a/page';
+  const cmp = await chartOf(compare(['軸'], ['案A', url, '案C', '案D'], [[['○', 'メモ'], ['○', url], ['△', 'メモ'], ['×', 'メモ']]]), 640);
+  const pieces = (c: LaidOutChart) => c.items.filter(i => i.k === 'text' && i.s.length > 1 && i.s !== url && url.includes(i.s)).length;
+  assert.deepEqual(cmp.problems, []);
+  assert.ok(pieces(cmp.chart) >= 4, 'the column name and the note are drawn in pieces');
+  const hm = await chartOf(heatmap(['行'], ['1月', url, '3月', '4月', '5月', '6月'], [[1, 2, 3, 4, 5, 6]], {min: 0, max: 6}), 640);
+  assert.ok(pieces(hm.chart) >= 2, 'the heatmap column head breaks');
 });

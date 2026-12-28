@@ -92,7 +92,9 @@ export function layoutHeatmap(s: HeatmapSpec, g: ChartGeom): LaidOutChartPart {
   const plotL = g.x + rowW, cellW = (g.x + g.w - plotL) / s.cols.length;
   const lh = c.lineH();
   // a row label wider than its column (at most 30% of the figure) wraps, and the rows grow to hold it
-  const rowLs = s.rows.map(r => c.wrap(r, rowW - 8, s.rowHeader));
+  // #639: a word longer than its cell breaks inside, only when it does not fit whole within the 2px margin
+  const cellWrap = (t: string, w: number, limit: number, bold: boolean) => { const ls = c.wrap(t, w, bold); return ls.every(l => c.tw(l, bold) <= limit) ? ls : c.wrap(t, w, bold, true); };
+  const rowLs = s.rows.map(r => cellWrap(r, rowW - 8, rowW - 4, s.rowHeader));
   for (const [i, ls] of rowLs.entries()) for (const l of ls) if (c.tw(l, s.rowHeader) > rowW - 4) fail('heatmap', `the row label "${s.rows[i]}" is too long for its column ${Math.floor(rowW)}px wide (shorten it, or raise width)`);
   const rowNeed = Math.max(...rowLs.map(ls => ls.length)) * lh + 8;
   const cellH = s.cellH ?? Math.max(S + 16, 32, rowNeed);
@@ -100,9 +102,9 @@ export function layoutHeatmap(s: HeatmapSpec, g: ChartGeom): LaidOutChartPart {
   const texts = s.values.map(r => r.map(v => v === null ? '–' : cellText(v, s)));
   const widest = Math.max(...texts.flat().map(t => c.tw(t, true)));
   if (widest > cellW - 8) fail('heatmap', `the numbers (up to ${Math.ceil(widest)}px) do not fit in cells ${Math.floor(cellW)}px wide (raise width, use fewer columns, or drop the unit)`);
-  const heads = s.cols.map(t => c.wrap(t, cellW - 6, true));
+  const heads = s.cols.map(t => cellWrap(t, cellW - 6, cellW - 4, true));
   for (const [i, h] of heads.entries()) for (const l of h) if (c.tw(l, true) > cellW - 4) fail('heatmap', `the column label "${s.cols[i]}" is too long for cells ${Math.floor(cellW)}px wide (shorten it, or raise width)`);
-  const headH = Math.max(...heads.map(h => h.length), s.corner ? c.wrap(s.corner, rowW - 12, true).length : 1) * lh + 10;
+  const headH = Math.max(...heads.map(h => h.length), s.corner ? c.wrap(s.corner, rowW - 12, true, true).length : 1) * lh + 10;
   const ops = shadeOps(s.levels);
   const shades = ops.map((op): HeatmapShade => [op, inkOnShade(op, g.shadeColors)]);
   const cellShades = s.values.map(row => row.map(value => value === null ? null : must(shades[heatLevel(value, s)])));
@@ -125,7 +127,7 @@ export function layoutHeatmap(s: HeatmapSpec, g: ChartGeom): LaidOutChartPart {
   const r1 = (v: number) => Math.round(v * 10) / 10;
   // ADR 0054: the column heads (with the corner) are a part, a row (its name and its cells) another
   c.withPart(partStep('columns', 0, ''), () => {
-    if (s.corner) c.lines(c.wrap(s.corner, rowW - 12, true), g.x + 4, g.y + headH - 8 - (c.wrap(s.corner, rowW - 12, true).length - 1) * lh, 'start', 'muted', {bold: true});
+    if (s.corner) c.lines(c.wrap(s.corner, rowW - 12, true, true), g.x + 4, g.y + headH - 8 - (c.wrap(s.corner, rowW - 12, true, true).length - 1) * lh, 'start', 'muted', {bold: true});
     heads.forEach((h, i) => c.lines(h, plotL + (i + 0.5) * cellW, g.y + headH - 8 - (h.length - 1) * lh, 'middle', 'text', {bold: true}));
   });
   s.rows.forEach((r, i) => c.withPart(partStep('row', i, r), () => {
@@ -154,5 +156,5 @@ export function layoutHeatmap(s: HeatmapSpec, g: ChartGeom): LaidOutChartPart {
     });
   });
   void Canvas;
-  return {...c.done(), tableSrc: ['heatmap', s, [g.x, g.y, g.w, S], rowW, cellH, headH, s.corner ? c.wrap(s.corner, rowW - 12, true) : [], heads, rowLs, texts, cellShades]};
+  return {...c.done(), tableSrc: ['heatmap', s, [g.x, g.y, g.w, S], rowW, cellH, headH, s.corner ? c.wrap(s.corner, rowW - 12, true, true) : [], heads, rowLs, texts, cellShades]};
 }
