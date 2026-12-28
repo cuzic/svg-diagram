@@ -96,7 +96,7 @@ test('rule location coverage uses the marked part or diagram', async t => {
     'bracket-callout': ['layout-sibling-size'],
     'chart-multi': ['aspect-tall'],
     'chevron-vertical': ['layout-figure-narrow'],
-    'column-grid': ['connect-label-covers-arrow', 'gray-tone-collision', 'graph-orphan-node'],
+    'column-grid': ['connect-label-covers-arrow', 'graph-orphan-node'],
     'drama-triangle': ['arrow-labels'],
     'emblem-flow-symbols': ['title-duplicated'],
     emphasis: ['legend-missing'],

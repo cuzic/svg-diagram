@@ -65,7 +65,7 @@ export const RULE_DOCS = {
   'chart-axis-mismatch': axisRules['chart-axis-mismatch'].doc,
   'wrap-fell-back': "wrap: 'bunsetsu-soft' で、文節で折ると図が幅に収まらなかったので、従来の折り方(phrase)で配置した(情報。漢字・ひらがなの途中で折れる行が残る)。図を 2 枚に分ける・文言を短くする・図の幅を広げると、文節で折れる。",
   'shrink-narrow-text': shrinkRules['shrink-narrow-text'].doc,
-  'gray-tone-collision': '使っている 2 つのトーンの塗りが、白黒（グレースケール）にすると見分けにくい（明度差 L* が 10 未満。破線の有無（トーンの既定でも箱ごとの dashed でも）で見分けていれば除く）',
+  'gray-tone-collision': '使っている 2 つのトーンの塗りが、白黒（グレースケール）にすると見分けにくい（明度差 L* が 10 未満。破線の有無（トーンの既定でも箱ごとの dashed でも）で見分けていれば除く。塗りの差が L* 5 以上あり、どちらのトーンも枠を描く部品（枠のある箱・emblem）だけで使われ、枠の明度差が L* 20 以上なら除く）',
   'rowheader-tone-collides': tableRules['rowheader-tone-collides'].doc,
   'semantic-table-warning': tableRules['semantic-table-warning'].doc,
   'swimlane-shared-end': swimlaneRules['swimlane-shared-end'].doc,
