@@ -31,6 +31,15 @@ export function graphFindings(
     for (const id of ids) parent.set(find(id), find(must(ids[0])));
   }
   const all = walk(d.bands);
+  // a main line drawn as steps / chevron already joins its steps (ADR 0146 U1): branches off it are one graph, not separate clumps
+  for (const b of all) {
+    const names = b.type === 'chevron' ? b.steps.map((s, i) => [s.id, b.id && `${b.id}__${i + 1}`])
+      : b.type === 'row' && b.arrows === 'between' ? b.children.map((c, i) => [b.id && `${b.id}#${i + 1}`, c.type === 'box' ? c.id : undefined]) : [];
+    const line = names.flat().filter((x): x is string => !!x).map(id => qualify(scopeOf(b), id));
+    if (!line.some(id => parent.has(id))) continue; // a line no arrow touches adds no clump
+    for (const id of line) add(id);
+    for (const id of line) parent.set(find(id), find(must(line[0])));
+  }
   const boxes = all.filter((b): b is BoxBand => b.type === 'box' && !!b.id && !!b.title);
   const orphans = boxes.filter(b => !parent.has(must(b.id)));
   if (orphans.length) out.push({...at(orphans[0], ...orphans.slice(1)), rule: 'graph-orphan-node', severity: 'warn', message: `どの矢印にもつながっていない箱: ${orphans.map(b => `「${oneLine(b.title)}」(${b.id})`).join('、')}。矢印を足すか、箱を消す（注記なら id を付けない）`});

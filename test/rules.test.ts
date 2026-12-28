@@ -5,7 +5,7 @@ import {wcagRatio} from '../lib/tokens.ts';
 import {usedNotation, legendKeys, edgeStats, diagramTitle} from '../lib/rules.ts';
 import type {LaidOutConnect, LegendBand} from '../lib/types/containers.ts';
 import type {Point} from '../lib/types/core.ts';
-import {diagram, caption, box, checkDiagram, closeMeasurer, connect, legend, swimlane} from '../lib/dsl.ts';
+import {diagram, caption, box, checkDiagram, chevron, closeMeasurer, connect, legend, row, steps, swimlane} from '../lib/dsl.ts';
 import {calloutOrderFindings} from '../lib/verify-wireframe-callouts.ts';
 import {connectorFindings} from '../lib/verify-connect-crossings.ts';
 import {graphFindings} from '../lib/verify-connection-graph.ts';
@@ -79,6 +79,19 @@ test('arrow-labels: none labelled is a convention; some labelled and most not is
   assert.equal(run([c(), c(), c(), c(), c()]), false);
   assert.equal(run([c('x'), c(), c(), c(), c()]), true);
   assert.equal(run([c('x'), c('y'), c('z'), c(), c()]), false);
+});
+
+test('graph rules: a steps / chevron main line joins its steps, so branches above and below it are one graph (ADR 0146 U1)', async () => {
+  const graph = async (line: unknown, at: (n: number) => string, extra: unknown[] = []) => (await checkDiagram(diagram({theme: 'blue'}).add(...[
+    row([box({title: '上', id: 'u1', col: 3})], {cols: 6}), line,
+    row([box({title: '下1', id: 'b1', col: 2}), box({title: '下2', id: 'b2', col: 3}), box({title: '下3', id: 'b3', col: 4})], {cols: 6}), ...extra,
+    connect(`${at(3)}:top`, 'u1:bottom'), connect(`${at(2)}:bottom`, 'b1:top'), connect('b1', 'b2'), connect('b2', 'b3'), connect('b3:top', `${at(5)}:bottom`, {route: 'elbow'}),
+  ] as never[]))).verdict.findings.filter(f => f.rule.startsWith('graph-')).map(f => f.rule);
+  const six = ['A', 'B', 'C', 'D', 'E', 'F'];
+  assert.deepEqual(await graph(chevron(six.map((label, i) => ({label, id: `c${i + 1}`}))), n => `c${n}`), []);
+  assert.deepEqual(await graph(steps(six.map(title => ({title})), {id: 'm'}), n => `m#${n}`), []);
+  // a second line no arrow touches is no clump, and a box no arrow touches is still an orphan
+  assert.deepEqual(await graph(steps(six.map(title => ({title})), {id: 'm'}), n => `m#${n}`, [steps([{title: 'X'}, {title: 'Y'}], {id: 'z'}), box({title: '孤立', id: 'lonely'})]), ['graph-orphan-node']);
 });
 
 test('graph rules: a box no arrow touches, and arrows that split into separate clumps', () => {
