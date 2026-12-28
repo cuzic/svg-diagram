@@ -1,6 +1,6 @@
 # ADR 0144: 文書の図の文字の倍率(`textScale`)、電子書籍向けのまとめ設定(`preset: 'ebook'`)、箱の幅を中身に合わせる(`box({fit: 'content'})`)
 
-- 状態: 提案
+- 状態: 決定
 - 日付: 2026-12-27
 - 基点: `origin/main`
 - 関連: `lib/tokens.ts`(`ROLES`・`scaleRoles`・`canvasFontScale`・`geometryScaleOf`)、`lib/core.ts`(余白と間隔の拡大)、
