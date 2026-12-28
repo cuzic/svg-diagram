@@ -187,3 +187,14 @@ test('caption alone has no layout findings', async () => {
   const f = (await checkDiagram(diagram({theme: 'blue', title: 'c'}).add(caption('hello')))).verdict.findings;
   assert.deepEqual(f.filter(x => x.rule.startsWith('layout-')), []);
 });
+
+test('evenSplit: cols with one column a child each, or stretch with equal flex and no fixed width', async () => {
+  const {evenSplit} = await import('../lib/layout-util.ts');
+  const kids = (n: number, extra: object = {}) => Array.from({length: n}, () => ({...extra}));
+  assert.equal(evenSplit({cols: 4, children: kids(4)}), true);
+  assert.equal(evenSplit({cols: 4, children: kids(3)}), false); // a column left empty
+  assert.equal(evenSplit({cols: 4, children: [{span: 2}, {span: 2}]}), false);
+  assert.equal(evenSplit({justify: 'stretch', children: kids(3, {flex: 2})}), true);
+  assert.equal(evenSplit({justify: 'stretch', children: [{flex: 1}, {flex: 2}]}), false);
+  assert.equal(evenSplit({justify: 'start', children: kids(2)}), false);
+});
