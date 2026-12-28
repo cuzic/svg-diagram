@@ -187,7 +187,7 @@ export const RULE_DOCS = {
   'wf-states-required': stateMatrixRules['wf-states-required'].doc,
   'wf-states-ragged': stateMatrixRules['wf-states-ragged'].doc,
   'wf-callout-order': wireframeCalloutRules['wf-callout-order'].doc,
-  'layout-sibling-size': '横に並ぶ枠の幅が 1〜4px だけ違う（cols の等分で余りを配った幅は数えない。手で決めた幅なら cols / flex で揃える）。diagram({layoutCheck: "strict"}) で warn',
+  'layout-sibling-size': '横に並ぶ枠の幅が 1〜4px だけ違う（レイアウトが等分した行（cols の 1 列ずつの子、flex の揃った stretch の行）で余りの格子を配った幅は数えない。手で決めた幅なら cols / flex で揃える）。diagram({layoutCheck: "strict"}) で warn',
   'layout-edge-misalign': '隣り合う枠の縁（左端・右端・上端）が 1〜4px ずれている（0 は一致、5px 以上は別物として扱う）。diagram({layoutCheck: "strict"}) で warn',
   'layout-gutter-uneven': '横に並ぶ 3 枠以上の間隔が 2px 以上不均一。diagram({layoutCheck: "strict"}) で warn',
   'layout-unused-space': '枠の中身の下に 48px 以上かつ枠の高さの 40% 以上の空きがある（行の高さ揃え・canvas の床の結果）。diagram({layoutCheck: "strict"}) で warn',
