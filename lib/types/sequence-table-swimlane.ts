@@ -298,7 +298,7 @@ export interface LaidOutLane {
   rowTops?: number[];
 }
 export interface LaidOutPhase {x: number; w: number; lines: string[]}
-export interface LaidOutSwimlane extends Rect {
+export interface LaidOutSwimlane extends Rect, Dimmed {
   /** How many of the bands after it are its steps (ADR 0054 D9.2: the PowerPoint export groups them with the lanes). */
   span?: number;
   type: 'swimlane';

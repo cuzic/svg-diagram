@@ -32,7 +32,7 @@ function autoPerRow(b: ChevronBand, w: number, t: Texts): number {
   const measure = (text: string | undefined, textW: number, weight: 400 | 700) => {
     if (text === undefined) return {extra: 0, lines: 0};
     const w = t.wrap(text, textW, weight), lines = w.lines.length;
-    return {extra: Math.max(0, lines - text.split('\n').length) + +(w.word > textW + 8), lines};
+    return {extra: Math.max(0, lines - text.split('\n').length) + +(w.word > textW), lines};
   };
   const cands = Array.from({length: maxR - minR + 1}, (_, k) => {
     const perRow = Math.ceil(n / (minR + k)), {textW} = colsGeometry(w, b.gap, Math.min(perRow, n));
@@ -76,9 +76,10 @@ export function layoutChevron(b: ChevronBand, out: LaidOutFlowShape, t: Texts, a
   // horizontal: the notch on the left and the point on the right each take `tip` of the width; vertical: the point takes the bottom
   const tip = vertical ? 16 : Math.min(TIP_MAX, cellW / 4), textW = vertical ? cellW - 24 : cellW - 2 * tip - 8;
   const blocks = b.steps.map(s => ({label: t.wrap(s.label, textW), sub: s.sub ? t.wrap(s.sub, textW, 400) : undefined}));
-  // a word wider than its arrow (drawn broken across lines, ADR 0120 D1): an error with rows / perRow, a finding otherwise
-  const wide = blocks.flatMap((k, i) => Math.max(k.label.word, k.sub?.word ?? 0) > textW + 8 ? [vertical ? -i - 1 : i + 1] : []);
-  if (wide.length && b.rows !== 'auto' && (b.rows ?? b.perRow) !== undefined) throw new Error(`chevron(): ${wide[0]} 番目のステップが矢羽根に収まらない`);
+  // a word wider than its arrow (drawn broken across lines, ADR 0120 D1): an error with rows / perRow, a finding otherwise.
+  // The same width wrap() breaks at: any slack here leaves a broken word with no finding (#498; text-mid-word-break skips such words).
+  const wide = blocks.flatMap((k, i) => Math.max(k.label.word, k.sub?.word ?? 0) > textW ? [vertical ? -i - 1 : i + 1] : []);
+  if (wide.length && b.rows !== 'auto' && (b.rows ?? b.perRow) !== undefined) throw new Error(`chevron(): ${wide[0]} 番目のステップの語が矢羽根に収まらない（語の途中で行が割れる）。${b.perRow === undefined ? 'rows を増やす' : 'perRow を減らす'}か rows: 'auto' にする、図を広くする、語を短くする`);
   if (wide.length) out.wide = wide;
   const textH = (k: typeof blocks[number]) => k.label.h + (k.sub?.h ?? 0);
   const cellH = Math.max(60, Math.max(...blocks.map(textH)) + 20 + (vertical ? tip : 0));

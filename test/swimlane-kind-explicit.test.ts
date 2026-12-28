@@ -12,6 +12,8 @@ import type {LaidOutBpmn} from '../lib/types/diagrams.ts';
 import type {LaidOutSwimlane, SwimlaneOpts} from '../lib/types/sequence-table-swimlane.ts';
 import type {SwimlaneStepIn as SwimlaneStep} from '../lib/strict.ts';
 import {unzipEntry} from './helpers/pptx/unzip.ts';
+import {geometryChecks} from '../lib/geometry-checks.ts';
+import {PALETTE} from '../lib/tokens.ts';
 
 test.after(() => closeMeasurer());
 
@@ -211,6 +213,19 @@ test('D7: spotlight reaches an event / gateway by its id: it is lit, the rest di
   const {laidOut: boxLit} = await checkDiagram(fig(STEPS, {flows: FLOWS}, {theme: 'blue', spotlight: 'chk'}));
   assert.equal(markOf(boxLit, 'g').dim, true, 'a box in focus leaves a mark dimmed');
   await assert.rejects(() => checkDiagram(fig(STEPS, {flows: FLOWS}, {theme: 'blue', spotlight: 'nope'})), /spotlight/);
+});
+
+test('#532: a dimmed frame keeps its lane fills pale, so the lane names and the titles of the dimmed marks on them stay readable', async () => {
+  const lanes = [LANES[0]!, {...LANES[1]!, tone: 'accent'}, LANES[2]!];
+  const opts = {flows: FLOWS, phases: [{label: 'Take', from: 1, to: 3}, {label: 'Answer', from: 4, to: 5}], boundaries: [{after: 'cust', label: 'Line'}]};
+  for (const spotlight of ['g', 'ship']) {
+    const {svg, laidOut} = await renderDiagram(diagram({theme: 'blue', spotlight}).add(swimlane(lanes as never, STEPS as never, opts as never)), {name: 's.svg', budget: 'cacheOnly'});
+    assert.equal((laidOut.laidOut.find(b => b.type === 'swimlane') as LaidOutSwimlane).dim, true, 'the frame is outside the spotlight');
+    // the rendered text against what is painted under it, at the repo's contrast threshold
+    assert.deepEqual(geometryChecks(svg)?.contrast, [], spotlight);
+    // and it is still dimmed: the lane names are muted
+    for (const name of ['Customer', 'Shop', 'Warehouse']) assert.match(svg, new RegExp(`fill="${PALETTE.muted}">${name}<`), name);
+  }
 });
 
 test('D7: focus fills the focused marks (solid) and mutes the others; the flows into them are accent / muted', async () => {

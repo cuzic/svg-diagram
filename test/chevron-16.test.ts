@@ -80,3 +80,21 @@ test('the overflow error names the Nth step', async () => {
   const {chevron, checkDiagram, diagram} = await import('../lib/dsl.ts');
   await assert.rejects(checkDiagram(diagram({theme: 'blue', title: 't', width: 940}).add(chevron([{label: 'Step'}, {label: 'Internationalization'}, {label: 'Step'}, {label: 'Step'}, {label: 'Step'}, {label: 'Step'}, {label: 'Step'}, {label: 'Step'}], {perRow: 8}))), /2 番目のステップ/);
 });
+
+test('#498: with perRow, a word the arrow breaks across lines is an error at every width (no silent "Implementati/on"); the error points to rows: auto', async () => {
+  const {chevron, renderDiagram, diagram} = await import('../lib/dsl.ts');
+  const steps = ['Plan', 'Implementation', 'Ship', 'Review'].map(label => ({label}));
+  let thrown = 0, whole = 0;
+  for (let w = 520; w <= 800; w += 4) {
+    try {
+      const {svg} = await renderDiagram(diagram({theme: 'blue', title: 't', width: w}).add(chevron(steps, {perRow: 4})), {name: 'x.svg', budget: 'cacheOnly'});
+      assert.match(svg, />Implementation</, `width ${w}: the word is broken across lines with no error`);
+      whole++;
+    } catch (e) {
+      assert.match(String(e), /2 番目のステップ.*矢羽根に収まらない.*perRow を減らすか rows: 'auto'/, `width ${w}`);
+      thrown++;
+    }
+  }
+  assert.ok(thrown > 0 && whole > 0, `both sides of the boundary are covered (thrown ${thrown}, whole ${whole})`);
+  await assert.rejects(renderDiagram(diagram({theme: 'blue', title: 't', width: 520}).add(chevron(steps, {rows: 1})), {name: 'x.svg', budget: 'cacheOnly'}), /rows を増やすか rows: 'auto'/);
+});

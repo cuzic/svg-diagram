@@ -5,6 +5,8 @@ import {bubble, butterfly, checkDiagram, closeMeasurer, combo, connect, diagram,
 import {harveyWedge} from '../lib/charts-harvey.ts';
 import {roundBelow} from '../lib/charts-bubble.ts';
 import type {LaidOutChart} from '../lib/charts.ts';
+import {partCatalog} from '../lib/spec.ts';
+import {renderSpec} from '../lib/spec-render.ts';
 
 test.after(() => closeMeasurer());
 
@@ -280,4 +282,18 @@ test('combo(): stack writes a total only over an axis with two or more bars; sta
   assert.ok(t.includes('15') && t.includes('35'), 'the left totals are written');
   assert.throws(() => combo(['a', 'b'], [{label: 'A', type: 'area', values: [1, 2]}, {label: 'B', type: 'bar', values: [1, 2]}], {stackAreas: true}), /stackAreas needs at least two area series on one axis/);
   assert.throws(() => combo(['a', 'b'], [{label: 'A', type: 'area', values: [1, 2]}, {label: 'B', type: 'area', axis: 'right', values: [1, 2]}], {stackAreas: true}), /stackAreas needs at least two area series/);
+});
+
+test('combo(): a line value over a pale bar or area keeps its contrast on the dark side (#540)', async () => {
+  const overArea = {type: 'combo', categories: ['A', 'B', 'C'], series: [{label: '面', type: 'area', values: [100, 120, 140]}, {label: '線', type: 'line', axis: 'left', values: [60, 70, 80]}]};
+  for (const part of [partCatalog().find(p => p.type === 'combo')?.example, overArea]) for (const appearance of ['light', 'dark']) {
+    const r = await renderSpec({version: 1, title: '例', appearance, parts: [part]});
+    // render-check measures every text against what is painted under it, at the repo's contrast threshold
+    assert.deepEqual(r.problems.filter(p => /low contrast/.test(p.message)), [], appearance);
+  }
+  // the plate is in its value's part, so the PowerPoint export keeps them in the series' group
+  const {chart} = await chartOf(combo(['2023', '2024', '2025'], [{label: '売上', type: 'bar', values: [120, 150, 180]}, {label: '利益率', type: 'line', values: [8, 10, 12]}]));
+  const plated = chart.items.flatMap((it, i) => it.k === 'rect' && it.fill === 'bg' && chart.items[i + 1]?.k === 'text' ? [[it, chart.items[i + 1]!] as const] : []);
+  assert.ok(plated.length >= 2);
+  for (const [plate, label] of plated) assert.ok(plate.part !== undefined && plate.part === label.part, JSON.stringify([plate, label]));
 });
