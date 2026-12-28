@@ -198,3 +198,10 @@ test('toc-injection-to-obstacle: an ordinary arrow from a measure to an obstacle
   assert.deepEqual(rules(nodes, [{from: 'i', to: 'o', kind: 'blocks'}, {from: 'i', to: 'd'}], 'frt'), []);
   assert.deepEqual(rules(nodes, [{from: ['i', 'd'], to: 'o'}], 'frt'), ['toc-injection-to-obstacle']);
 });
+
+test('toc-legend-suggested: not for a tree whose roles are written in words (roleTags), still for one without', async () => {
+  const tree = (roleTags?: true) => causeTree([{id: 'r', label: '根っこ', role: 'root'}, {id: 'u', label: '困りごと', role: 'ude'}], [{from: 'r', to: 'u'}], {tree: 'crt', ...(roleTags ? {roleTags} : {})});
+  const has = async (roleTags?: true) => (await checkDiagram(diagram({theme: 'blue'}).add(tree(roleTags)))).verdict.findings.some(f => f.rule === 'toc-legend-suggested');
+  assert.equal(await has(), true);
+  assert.equal(await has(true), false);
+});
