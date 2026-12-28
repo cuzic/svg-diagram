@@ -34,27 +34,39 @@ function anchorPoint(rect: Rect, side: string, at = 0.5): Point {
 
 /** How far (px) a levelled end stays from the top and bottom of its box: clear of the rounded corners (rx 8). */
 const LEVEL_CLEAR = 12;
+/** How far (px) apart the two ends of a straight up-down line may be for levelSides to make it vertical: inside the flat edge of a chevron step even when ten share 900px. */
+const NEAR_VERTICAL = 12;
 
 /**
  * a.right → b.left (or a.left → b.right) between boxes of different heights: each side's middle is at a different y, so the
  * line would come out slightly slanted (or, as an elbow, with a tiny step). When one end's middle is well inside the other box's
  * height, only the other end moves (to that middle; when both qualify, the end on the taller box); otherwise, when the two heights overlap enough, both ends move to the middle
  * of the overlap. An arrow of a branch() fan moves only its target end, so the fan keeps one start. An end placed with `@` stays put.
+ * a.bottom → b.top (or a.top → b.bottom), as a straight line whose ends are at most NEAR_VERTICAL apart, is the same across x (ADR 0146 U2):
+ * a chevron step over a column box gets a vertical line, so a plain label sits beside it, not on it.
  */
 function levelSides(band: ConnectBand, fromSide: string, toSide: string, fromRect: Rect, toRect: Rect, from: Point, to: Point): void {
   if (band.route !== 'straight' && band.route !== 'elbow') return;
-  const facing = (fromSide === 'right' && toSide === 'left' && to.x >= from.x) || (fromSide === 'left' && toSide === 'right' && to.x <= from.x);
+  const across = (a: string, b: string, ahead: boolean) => (fromSide === a && toSide === b && ahead) || (fromSide === b && toSide === a && !ahead);
+  const sideways = across('right', 'left', to.x >= from.x), upDown = across('bottom', 'top', to.y >= from.y);
   const placed = (ref: string): boolean => /:[^:]*@/.test(ref);
-  if (!facing || placed(band.from) || placed(band.to) || from.y === to.y) return;
-  const within = (y: number, r: Rect): boolean => y >= r.y + LEVEL_CLEAR && y <= r.y + r.h - LEVEL_CLEAR;
-  // the end on the taller box moves, so the line runs at the shorter box's middle (a fan keeps its start, whatever the heights)
-  const moveFrom = !band.fan && toRect.h < fromRect.h && within(to.y, fromRect);
-  if (moveFrom) { from.y = to.y; return; }
-  if (within(from.y, toRect)) { to.y = from.y; return; }
-  if (band.fan) return;
-  if (within(to.y, fromRect)) { from.y = to.y; return; }
-  const lo = Math.max(fromRect.y, toRect.y) + LEVEL_CLEAR, hi = Math.min(fromRect.y + fromRect.h, toRect.y + toRect.h) - LEVEL_CLEAR;
-  if (hi >= lo) from.y = to.y = (lo + hi) / 2;
+  if ((!sideways && !upDown) || placed(band.from) || placed(band.to)) return;
+  // up-down: only a straight line a few px off vertical (a chevron step over a column). An elbow, a fan of connects, a far diagonal keep
+  // their shape: an elbow made straight loses the leg its label or chip sat on (PR #743 round 1)
+  if (!sideways && (band.route !== 'straight' || Math.abs(from.x - to.x) > NEAR_VERTICAL)) return;
+  const keepFrom = band.fan || !sideways; // a fan keeps one start; so do connects drawn from one end to several boxes below (PR #743 round 2)
+  // the coordinate to level and the box's extent along it: y and height for a sideways line, x and width for an up-down one
+  const [k, len] = sideways ? ['y', 'h'] as const : ['x', 'w'] as const;
+  if (from[k] === to[k]) return;
+  const within = (v: number, r: Rect): boolean => v >= r[k] + LEVEL_CLEAR && v <= r[k] + r[len] - LEVEL_CLEAR;
+  // the end on the larger box moves, so the line runs at the smaller box's middle (a fan keeps its start, whatever the sizes)
+  const moveFrom = !keepFrom && toRect[len] < fromRect[len] && within(to[k], fromRect);
+  if (moveFrom) { from[k] = to[k]; return; }
+  if (within(from[k], toRect)) { to[k] = from[k]; return; }
+  if (keepFrom) return;
+  if (within(to[k], fromRect)) { from[k] = to[k]; return; }
+  const lo = Math.max(fromRect[k], toRect[k]) + LEVEL_CLEAR, hi = Math.min(fromRect[k] + fromRect[len], toRect[k] + toRect[len]) - LEVEL_CLEAR;
+  if (hi >= lo) from[k] = to[k] = (lo + hi) / 2;
 }
 
 const ANNOT_LEG = 16, ANNOT_GAP = 4, CALLOUT_LEN = 28;
