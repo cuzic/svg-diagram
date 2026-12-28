@@ -8,6 +8,7 @@ import {closeMeasurer} from '../lib/dsl.ts';
 import {deckAcceptFor, deckFindings, deckOutline, figureAccept, isConclusionTitle, sentenceCount, specTexts, titleCount} from '../lib/deck-rules.ts';
 import {validateDeck} from '../lib/deck-spec.ts';
 import {prepareDeck} from '../lib/deck-prepare.ts';
+import {flattenSections} from '../lib/deck-sections.ts';
 import {validateSpec} from '../lib/spec.ts';
 import {acceptField} from '../lib/spec-kit.ts';
 import {validateAgainst} from '../lib/spec-validation.ts';
@@ -255,4 +256,24 @@ test('deckAcceptFor keeps a valid figure valid: the deck\'s ids are added only w
   assert.ok(Object.keys(accept).every(k => k.startsWith('own-')));
   assert.equal(Object.keys((deckAcceptFor({accept: ids('deck-x', 30), slides: [{title: 't', figure: {...figure, accept: ids('own-', 40)}}]} as unknown as DeckSpec).slides[0]!.figure as {accept: object}).accept).length, 60);
   assert.ok(!validateSpec({...figure, accept}).some(i => i.path === 'accept'), 'still within the limit');
+});
+
+// ADR 0095 D33: tables alone, in a row or as a large share of the figure slides; an appendix section is not counted
+test('D33: three slides of tables alone in a row, or four in ten figure slides; an appendix, a cover and a text slide', () => {
+  const table = {version: 1, title: 't', parts: [{type: 'table', columns: ['項目', '値'], rows: [['a', '1']]}]};
+  const tab = (n: number) => Array.from({length: n}, (_, i) => ({title: `表 ${i}`, figure: table}));
+  const fig = (n: number) => Array.from({length: n}, (_, i) => ({title: `手順 ${i}`, figure: stepsOf(3)}));
+  const said = (deck: Record<string, unknown>) => deckFindings(deck as unknown as DeckSpec).filter(f => f.rule === 'deck-table-heavy').map(f => `${f.path} ${f.message.split('。')[0]}`);
+  assert.deepEqual(said({slides: [...tab(2), ...fig(1), ...tab(2)]}), [], 'two in a row, two in five figure slides');
+  assert.deepEqual(said({slides: [...fig(1), ...tab(3), ...fig(1)]}), ['slides[1] 表だけのスライドが 3 枚続く（2〜4 枚目）'], 'too few figure slides for the share');
+  assert.deepEqual(said({slides: [...tab(2), {title: '文字だけ'}, ...tab(1), ...fig(4)]}), ['slides 図のスライド 7 枚のうち 3 枚（43%）が表だけ'], 'a text slide breaks the run');
+  assert.deepEqual(said({slides: [...tab(2), {title: '列', columns: [{figure: table}, {text: '要点'}]}, ...fig(5)]}), ['slides[0] 表だけのスライドが 3 枚続く（1〜3 枚目）'], 'a table beside text is tables alone');
+  const appendix = {sections: [{id: 'main', title: '本編'}, {id: 'app', title: '付録', appendix: true, sections: [{id: 'a1', title: '付録 A'}]}]};
+  assert.deepEqual([...flattenSections(appendix.sections)].map(([id, path]) => `${id}:${path.map(x => x.id).join('/')}`), ['main:main', 'app:app', 'a1:app/a1']);
+  const inApp = (n: number) => tab(n).map(s => ({...s, section: 'a1'}));
+  assert.deepEqual(said({...appendix, slides: [...tab(2), ...inApp(5), ...tab(1), ...fig(4)]}), ['slides 図のスライド 7 枚のうち 3 枚（43%）が表だけ'], 'an appendix is not counted, and breaks a run');
+  assert.deepEqual(said({...appendix, slides: [...tab(1), ...fig(6), ...inApp(5)]}), [], 'the appendix alone');
+  assert.deepEqual(said({tableHeavy: {run: 4, share: 0.5}, slides: [...tab(3), ...fig(4)]}), [], 'values from the deck');
+  assert.match(deckFindings({slides: tab(3)} as unknown as DeckSpec).find(f => f.rule === 'deck-table-heavy')?.message ?? '', /"appendix": true を付ければ/u);
+  assert.deepEqual(validateDeck({tableHeavy: {run: 1, share: 0}, slides: [{title: 'x'}]}).map(i => i.path), ['tableHeavy.run', 'tableHeavy.share']);
 });
