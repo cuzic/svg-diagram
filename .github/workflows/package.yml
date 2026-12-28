@@ -1,0 +1,131 @@
+name: package
+# The package as a user installs it: packed, added to an empty project, and its command typed in each shell.
+# The command's entry (bin, the shims a package manager makes) and Windows paths only show up this way, not in the repository's tests.
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm pack --pack-destination pack && mv pack/svg-diagram-*.tgz pack/svg-diagram.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: pack/svg-diagram.tgz
+  smoke:
+    name: smoke (${{ matrix.os }}, Node ${{ matrix.node }})
+    needs: pack
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: ['22.18.0', 'lts/*']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            package.json
+            test/fixtures/pack-smoke
+          sparse-checkout-cone-mode: false
+      # the version is package.json's packageManager
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: ${{ runner.temp }}/pack
+      - if: runner.os == 'Linux'
+        name: Japanese fonts (text widths are read from the font files)
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+      # a folder with a space, as under "C:\Users\First Last"
+      - name: An empty project with the package added
+        shell: bash
+        run: |
+          d="$RUNNER_TEMP/smoke proj"; mkdir -p "$d"
+          cp test/fixtures/pack-smoke/flow.ts "$d/"
+          cd "$d"
+          echo '{"name": "smoke", "private": true, "type": "module"}' > package.json
+          pnpm add -D "$RUNNER_TEMP/pack/svg-diagram.tgz" typescript @types/node
+          echo "PROJ=$d" >> "$GITHUB_ENV"
+      # each shell runs even when another failed (!cancelled()), and first shows that a failing command fails its step
+      - name: bash
+        if: ${{ !cancelled() && runner.os != 'Windows' }}
+        shell: bash
+        working-directory: ${{ env.PROJ }}
+        run: |
+          set -e
+          if pnpm exec svg-diagram nosuch; then echo 'an unknown command succeeded'; exit 1; fi
+          pnpm exec svg-diagram --help
+          ./node_modules/.bin/svg-diagram build flow.ts --out bash.svg
+          ./node_modules/.bin/svg-diagram check --strict flow.ts
+          ./node_modules/.bin/svg-diagram typecheck flow.ts
+          test -s bash.svg
+      - name: pwsh
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        shell: pwsh
+        working-directory: ${{ env.PROJ }}
+        run: |
+          pnpm exec svg-diagram nosuch; if ($LASTEXITCODE -ne 2) { throw "an unknown command exited $LASTEXITCODE" }
+          $ErrorActionPreference = 'Stop'; $PSNativeCommandUseErrorActionPreference = $true
+          pnpm exec svg-diagram --help
+          pnpm exec svg-diagram build flow.ts --out pwsh.svg
+          pnpm exec svg-diagram check --strict flow.ts
+          pnpm exec svg-diagram typecheck flow.ts
+          .\node_modules\.bin\svg-diagram build flow.ts --out pwsh-bin.svg
+          if (-not (Test-Path pwsh.svg) -or -not (Test-Path pwsh-bin.svg)) { throw 'no svg' }
+      - name: Windows PowerShell 5.1
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        shell: powershell
+        working-directory: ${{ env.PROJ }}
+        run: |
+          pnpm exec svg-diagram nosuch; if ($LASTEXITCODE -ne 2) { throw "an unknown command exited $LASTEXITCODE" }
+          pnpm exec svg-diagram --help; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm exec svg-diagram build flow.ts --out ps.svg; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm exec svg-diagram check --strict flow.ts; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (-not (Test-Path ps.svg)) { throw 'no svg' }
+      - name: cmd
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        shell: cmd
+        working-directory: ${{ env.PROJ }}
+        run: |
+          call node_modules\.bin\svg-diagram.cmd nosuch
+          if not errorlevel 2 exit /b 1
+          call pnpm exec svg-diagram --help || exit /b 1
+          call node_modules\.bin\svg-diagram.cmd build flow.ts --out cmd.svg || exit /b 1
+          call node_modules\.bin\svg-diagram.cmd check --strict flow.ts || exit /b 1
+          if not exist cmd.svg exit /b 1
+      # macOS without Homebrew's fc-match: the fonts come from the OS's own folder (lib/font-metrics.ts systemFont)
+      - name: macOS without fontconfig
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        shell: bash
+        working-directory: ${{ env.PROJ }}
+        run: |
+          export PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v -i homebrew | paste -sd: -)"
+          if command -v fc-match; then echo 'fc-match is still on PATH'; exit 1; fi
+          ./node_modules/.bin/svg-diagram build flow.ts --out nofc.svg
+          ./node_modules/.bin/svg-diagram check --strict flow.ts
+      # typecheck with no typescript in the project: the tsc.cmd of a global install, run through cmd.exe from a folder with a space
+      - name: typecheck with a global tsc (Windows)
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        shell: pwsh
+        run: |
+          npm install -g typescript
+          $d = Join-Path $env:RUNNER_TEMP 'no ts proj'
+          New-Item -ItemType Directory -Force $d | Out-Null
+          Copy-Item test/fixtures/pack-smoke/flow.ts $d
+          Set-Location $d
+          '{"name": "smoke-nots", "private": true, "type": "module"}' | Set-Content package.json
+          pnpm add -D "$env:RUNNER_TEMP/pack/svg-diagram.tgz"; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm exec svg-diagram typecheck flow.ts; if ($LASTEXITCODE) { exit $LASTEXITCODE }

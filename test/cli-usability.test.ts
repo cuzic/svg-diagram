@@ -10,7 +10,7 @@ import {pathToFileURL} from 'node:url';
 import {resolveTargets} from '../lib/target-resolve.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const BIN = path.join(ROOT, 'bin', 'svg-diagram');
+const BIN = path.join(ROOT, 'bin', 'svg-diagram.js');
 const BLOCK = pathToFileURL(path.join(import.meta.dirname, 'helpers', 'block-playwright-register.ts')).href;
 const svgd = (cwd: string, args: string[], env: Record<string, string> = {}) => spawnSync(BIN, args, {cwd, encoding: 'utf8', env: {...process.env, ...env}});
 const out = (r: ReturnType<typeof svgd>) => `${r.stdout}\n${r.stderr}`;

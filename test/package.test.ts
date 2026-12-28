@@ -23,7 +23,7 @@ test('it can be published: not private, a name, a version, a licence, a public a
 });
 
 test('dist/ is built before every pack and publish, from scratch', () => {
-  assert.match(pkg.scripts.prepack, /rm -rf dist/);
+  assert.match(pkg.scripts.prepack, /^node scripts\/dist-files\.ts clean && /);
   assert.match(pkg.scripts.prepack, /tsc -p tsconfig\.build\.json/);
   const build = JSON.parse(read('tsconfig.build.json'));
   assert.equal(build.compilerOptions.outDir, 'dist');
@@ -36,12 +36,12 @@ test('the published files include the license notices and the built dist', () =>
   assert.ok(fs.readdirSync(path.join(ROOT, 'skills')).length > 0);
 });
 
-test('the command is the bash wrapper, executable, and runs the compiled files when dist/ is there', () => {
-  assert.equal(pkg.bin['svg-diagram'], './bin/svg-diagram');
-  const f = path.join(ROOT, 'bin', 'svg-diagram');
-  assert.ok(fs.statSync(f).mode & 0o111, 'bin/svg-diagram is not executable');
-  assert.match(read('bin/svg-diagram'), /^#!\/usr\/bin\/env bash/);
-  assert.match(read('bin/svg-diagram'), /dist\/build-diagram\.js/);
+test('the command is a Node script (so the Windows shim runs it), executable, and runs the compiled files when dist/ is there', () => {
+  assert.equal(pkg.bin['svg-diagram'], './bin/svg-diagram.js');
+  const f = path.join(ROOT, 'bin', 'svg-diagram.js');
+  assert.ok(fs.statSync(f).mode & 0o111, 'bin/svg-diagram.js is not executable');
+  assert.match(read('bin/svg-diagram.js'), /^#!\/usr\/bin\/env node\n/);
+  assert.match(read('bin/svg-diagram.js'), /'dist', 'build-diagram\.js'/);
 });
 
 test('the spec CLI allowlist names every published spec part', async () => {

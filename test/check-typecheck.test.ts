@@ -6,7 +6,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const BIN = path.join(ROOT, 'bin', 'svg-diagram');
+const BIN = path.join(ROOT, 'bin', 'svg-diagram.js');
 const src = (opts: string) => `import {diagram, caption} from '${path.join(ROOT, 'lib', 'dsl.ts')}';\nexport default function define() { return diagram({theme: 'blue', title: 't'}).add(caption('x'${opts})); }\n`;
 
 test('check --typecheck runs tsc too: a key the runtime ignores but the types refuse fails it; without the flag nothing reads the types', () => {

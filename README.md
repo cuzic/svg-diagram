@@ -11,6 +11,8 @@
 
 Node.js 22.18 以上と pnpm が必要。Node.js が 22.18 より古い場合、`svg-diagram` は現在のバージョンを表示し、終了コード 2 で止まる。
 
+Linux・macOS・Windows で動く。Windows では PowerShell(pwsh と Windows PowerShell 5.1)と cmd から打てる(bash は要らない)。CI でパッケージを空の案件に入れ、3 つの OS でコマンドを打って確かめている(`.github/workflows/package.yml`)。
+
 ### 案件のリポジトリに入れる（推奨）
 
 npm パッケージとして配る（コンパイル済みの `dist/`＝JS と型定義が入っている）。`pnpm add` だけで入り、ブラウザのダウンロードはない。リリースタグ（`dist/` 入り）からも入る: `github:cuzic/svg-diagram#vX.Y.Z`。
@@ -30,7 +32,7 @@ CI で「SVG が最新か」だけ見るなら `svg-diagram check --drift diagra
     git clone https://github.com/cuzic/svg-diagram.git
     cd svg-diagram
     pnpm install
-    ln -s "$PWD/bin/svg-diagram" ~/.local/bin/svg-diagram   # dist/ が無ければ .ts を直接実行する
+    ln -s "$PWD/bin/svg-diagram.js" ~/.local/bin/svg-diagram   # dist/ が無ければ .ts を直接実行する
 
 リリース: `package.json` の version を上げてから `pnpm release`（`dist/` を含むコミットにタグ `vX.Y.Z` を付ける。push は手動。そのコミットは main に入れない）。
 
