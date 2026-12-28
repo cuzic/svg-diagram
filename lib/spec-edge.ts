@@ -1,7 +1,8 @@
 // Drawing a JSON spec where there is no file system and no native code, such as a Cloudflare Worker ("svg-diagram/spec/edge"). The caller hands in
 // the text engine; the result is an SVG with its text as outlines, so the picture does not depend on the fonts of whoever opens it.
 import {renderBrowserDiagramWithCore} from './legacy-core.ts';
-import {SpecError, specToDiagram} from './spec.ts';
+import {SpecError, partCatalog, specToDiagram} from './spec.ts';
+import {fieldsOf} from './spec-result.ts';
 import {guardedEngine, MAX_EDGE_HEIGHT, unusedSpecEdge, renderDeckSpecEdgeWith, renderEdgeResult} from './spec-edge-core.ts';
 import type {RenderSpecEdgeResult, TextEngine} from './spec-edge-core.ts';
 import type {LayoutWork} from './layout-work-budget.ts';
@@ -44,6 +45,6 @@ async function drawSpecEdge(spec: unknown, engine: TextEngine, opts: EdgeOptions
     if (e instanceof SpecError) return unusedSpecEdge([...e.issues], counter);
     throw e;
   }
-  const r = await renderEdgeResult(spec, engine, opts.maxHeight ?? MAX_EDGE_HEIGHT, (measure, maxHeight, work) => renderBrowserDiagramWithCore(d, {measure, maxHeight}, work), counter);
+  const r = await renderEdgeResult(spec, engine, opts.maxHeight ?? MAX_EDGE_HEIGHT, (measure, maxHeight, work) => renderBrowserDiagramWithCore(d, {measure, maxHeight}, work), counter, fieldsOf(partCatalog()));
   return r.svg === null ? r : {...r, svg: prepareForEmbedding(r.svg, opts)};
 }

@@ -1,7 +1,7 @@
 import {geometryChecks, type RenderChecks} from './geometry-checks.ts';
 import {checkSpecRendering} from './spec-render-checks.ts';
 import {cappedMessages, locateMessage, locateVerdict, messageOf} from './spec-result.ts';
-import type {RenderSpecResult} from './spec-result.ts';
+import type {RenderSpecResult, SpecFields} from './spec-result.ts';
 import type {SpecIssue} from './spec-kit.ts';
 import type {FontSpecs} from './types/project.ts';
 import type {RenderResult} from './types/verdicts.ts';
@@ -20,11 +20,11 @@ export const nothing = (issues: SpecIssue[]): RenderSpecResult => ({ok: false, s
 /** A failure of this machine (a font file, the browser), as opposed to a figure that cannot be drawn: telling the caller to change the spec would be wrong. */
 export const isInfrastructure = (e: unknown): boolean => e instanceof Error && (typeof (e as NodeJS.ErrnoException).code === 'string' || /^measure:|font file|Chromium|playwright/i.test(e.message));
 
-export function finishNodeSpec(spec: unknown, r: Pick<RenderResult, 'width' | 'height' | 'svg' | 'verdict' | 'xml'>, maxHeight: number, fonts?: FontSpecs, embed: EmbedOptions = {}): RenderSpecResult {
+export function finishNodeSpec(spec: unknown, r: Pick<RenderResult, 'width' | 'height' | 'svg' | 'verdict' | 'xml'>, maxHeight: number, fonts?: FontSpecs, embed: EmbedOptions = {}, fields?: SpecFields): RenderSpecResult {
   const badPrefix = embed.idPrefix === undefined ? null : idPrefixProblem(embed.idPrefix); // the selective Node entry checks it here, after the layout (its bundle has no room for an earlier check)
   if (badPrefix) return nothing([{path: '', message: badPrefix}]);
   if (r.height > maxHeight) return nothing([{path: '', message: `the figure is ${r.height}px tall; the limit is ${maxHeight}px. Use fewer steps or parts, or shorter text`}]);
-  const {problems, findings} = locateVerdict(spec, r.verdict);
+  const {problems, findings} = locateVerdict(spec, r.verdict, false, fields);
   for (const message of r.xml) problems.push({path: locateMessage(spec, message), message, severity: 'problem'});
   if (r.xml.length === 0) {
     try {

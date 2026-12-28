@@ -2,6 +2,7 @@ import {fontMeasurer} from './node-measure.ts';
 import {finishNodeSpec, isInfrastructure, MAX_FIGURE_HEIGHT, nothing} from './spec-node-result.ts';
 import {layoutIssue} from './spec-result.ts';
 import {prepareVerifiedSpecRender, SpecError} from './spec-selective.ts';
+import {fieldsOf} from './spec-result.ts';
 import type {FontSpecs} from './types/project.ts';
 import type {EmbedOptions} from './svg-ids.ts';
 
@@ -24,5 +25,5 @@ export async function renderSpec(spec: unknown, options: Parameters<typeof prepa
     if (isInfrastructure(error)) throw error;
     return nothing([layoutIssue(spec, error)]);
   }
-  return finishNodeSpec(spec, result, maxHeight, options.fonts, {idPrefix: options.idPrefix, inline: options.inline});
+  return finishNodeSpec(spec, result, maxHeight, options.fonts, {idPrefix: options.idPrefix, inline: options.inline}, fieldsOf(options.parts));
 }

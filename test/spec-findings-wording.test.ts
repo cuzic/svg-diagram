@@ -1,16 +1,30 @@
 // #744: findings of a JSON spec name their fix in the spec's own fields, not as the DSL or the CLI writes it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {inSpecWording} from '../lib/spec-result.ts';
+import {fieldsOf, inSpecWording} from '../lib/spec-result.ts';
 import {renderSpec} from '../lib/spec-render.ts';
 
 const parts = new Set(['causeTree']);
 
 test('a DSL call becomes the spec field it sets; one the spec cannot write stays', () => {
   assert.equal(inSpecWording("diagram({accept: {'toc-ude-count': '部分図のため'}}) で許容する", parts), 'spec の最上位に "accept": {"toc-ude-count": "部分図のため"} で許容する');
-  assert.equal(inSpecWording('causeTree({roleTags: true}) で役割を文字にする', parts), 'causeTree の部品に "roleTags": true で役割を文字にする');
+  assert.equal(inSpecWording('causeTree({roleTags: true}) で役割を文字にする', parts, false, () => true), 'causeTree の部品に "roleTags": true で役割を文字にする');
   assert.equal(inSpecWording("diagram({legend: 'auto'}) を付ける", parts), 'spec の最上位に "legend": "auto" を付ける');
   assert.equal(inSpecWording('gantt({today: x}) と diagram({tones: {}})', parts), 'gantt({today: x}) と diagram({tones: {}})');
+});
+
+test('texts with a colon or a quote stay whole in the JSON (#750 review m2)', () => {
+  assert.equal(inSpecWording("diagram({accept: {'r': '部分図, note: 参照'}})", parts), 'spec の最上位に "accept": {"r": "部分図, note: 参照"}');
+  assert.equal(inSpecWording(`diagram({accept: {'r': "it's ok"}})`, parts), `spec の最上位に "accept": {"r": "it's ok"}`);
+});
+
+test('a field the part does not have in the spec is not offered (#750 review M1)', () => {
+  const fields = (type: string, key: string) => type === 'causeTree' && key === 'roleTags';
+  assert.equal(inSpecWording('causeTree({roleTags: true}) と causeTree({mirrorOf: x})', parts, false, fields), 'causeTree の部品に "roleTags": true と causeTree({mirrorOf: x})');
+});
+
+test('a parenthesis that says more than the CLI route keeps the rest (#750 review m1)', () => {
+  assert.equal(inSpecWording("（diagram({tones: {}}) か .svg-diagram.json の \"tones\" で色を変える。または片方を solid にする）", parts, true), '（diagram({tones: {}}) で色を変える。または片方を solid にする）');
 });
 
 test('what only the CLI or a project file does is left out for a host without them (noCli), kept for the CLI', () => {
@@ -39,4 +53,11 @@ test('drawn on the edge (MCP: no CLI, no project file), the fixes leave out .svg
   const text = r.findings.map(f => `${f.message} ${f.fix ?? ''}`).join('\n');
   assert.ok(r.findings.some(f => f.rule === 'legend-swatch-identical'), text);
   assert.doesNotMatch(text, /\.svg-diagram\.json|check --|preview --/);
+});
+
+test('fieldsOf reads the fields from the parts\' schemas', () => {
+  const has = fieldsOf([{type: 'causeTree', schema: {type: 'object', properties: {roleTags: {}}}}]);
+  assert.equal(has('causeTree', 'roleTags'), true);
+  assert.equal(has('causeTree', 'mirrorOf'), false);
+  assert.equal(has('quadrant', 'roleTags'), false);
 });
