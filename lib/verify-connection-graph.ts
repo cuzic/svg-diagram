@@ -39,7 +39,7 @@ export function graphFindings(
     if (!line) continue;
     const scope = scopeOf(b), named = line.names.map(n => qualify(scope, n));
     const prefixes = line.prefix === undefined ? [] : [`${line.prefix}#`, `${qualify(scope, line.prefix)}#`];
-    const touched = [...parent.keys()].filter(id => named.includes(id) || line.names.includes(id) || prefixes.some(p => id.startsWith(p)));
+    const touched = [...parent.keys()].filter(id => named.includes(id) || line.names.includes(id) || prefixes.some(p => id.startsWith(p))); // bare too: a connect may name a scoped step bare (an ambiguous bare id is refused by resolveAnchor)
     if (!touched.length) continue;
     for (const id of [...touched, ...named]) parent.set(find(id), find(must(touched[0]))); // a step with an id on a touched line is on the graph, not an orphan
   }
