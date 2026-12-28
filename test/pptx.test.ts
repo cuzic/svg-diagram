@@ -646,7 +646,7 @@ test('an image band puts its labels over the picture as editable shapes (ADR 014
   assert.doesNotMatch(covered.xml, /labels/);
   assert.match(covered.pictures[0]!.svg, /<rect [^>]*width=[\s\S]*Window/);
 
-  // a band that cannot be split (zooms draw the picture twice) is placed as before, and the shapes after it keep their ids
+  // a band that cannot be split (a zoom draws it again through a <use>, which svgShapesXml does not read) is placed as before, and the shapes after it keep their ids
   const zoomed = [image(gif, {alt: 'Room', width: 320, zooms: [{rect: [0.1, 0.1, 0.2, 0.2]}], labels: [{text: 'Window', at: [0.6, 0.6]}]}), selectedBox({title: 'After'})];
   const [split, whole] = [await plan(zoomed), await plan(zoomed, 'image')];
   assert.equal(split.xml, whole.xml);

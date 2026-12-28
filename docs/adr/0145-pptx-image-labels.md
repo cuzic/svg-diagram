@@ -3,7 +3,7 @@
 - 状態: 実装中(オーナー決定 2026-12-28: 絵と文字が別の図形になってよい)
 - 日付: 2026-12-28
 - 基点: `origin/main`
-- レビュー: Opus 1 回目(`docs/reviews/pr739-round1.md`。Blocker 0・Major 2)
+- レビュー: Opus 1 回目(`docs/reviews/pr739-round1.md`。Blocker 0・Major 2)、2 回目(`docs/reviews/pr739-round2.md`。Blocker 0・Major 0)
 - 関連: `lib/pptx/bands.ts`(`BAND_HANDLERS` の `image`)、`lib/pptx/image-labels.ts`(新)、`lib/pptx/band-fallback.ts`(`drawBandFallback`)、
   `lib/pptx/svg-shapes.ts`(`svgShapesXml`)、`lib/emit-image.ts`、ADR 0054(PowerPoint の図形の名前とグループ)
 
@@ -36,12 +36,12 @@
 
 次のときは、今と同じく帯ごと 1 枚の画像にする(図形が欠けたり、重なりの順が変わったりしない)。
 
-- `<image>` が 0 個か 2 個以上(小窓 `zooms` は同じ画像を 2 回描く)。
+- `<image>` が 0 個か 2 個以上。
 - `<image>` より前に、何かが描かれている(図形にすると絵の上に来てしまう)。`crop` で切り取った絵が元より小さくならず、
   `<clipPath>` で切るときもこれに当たる。
 - 作り直せない絵(WebP など)に `redact` がある。覆いが図形になると、受け取った人が消すだけで隠した所が見える(ADR 0129)。
   作り直した絵の `'fill'` の色の四角は、下の画素が既に無いので図形でよい。
-- `<image>` を除いた SVG を `svgShapesXml` が読めない(spotlight の薄い覆い、`clicks` の印、ぼかしの `redact` など)。
+- `<image>` を除いた SVG を `svgShapesXml` が読めない(spotlight の薄い覆い、`clicks` の印、小窓 `zooms` の `<use>` など。作り直せた絵のぼかしの `redact` は絵の中なので分けられる)。
 - 重ねるものが何も無い(ラベルの無い絵は、今と同じ出力のまま)。
 
 `svgShapesXml` は、読めるかどうかを図形の番号を使わずに一度試してから使う。帯ごと画像になる帯で、ほかの図形の番号は変わらない。
