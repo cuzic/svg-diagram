@@ -3,7 +3,7 @@
 - 状態: 提案（オーナーの決定待ち。実装しない）
 - 日付: 2026-12-28
 - 基点: `origin/main`（635341e4）
-- レビュー: Opus 1 回目(`docs/reviews/pr741-round1.md`。Blocker 1・Major 2)
+- レビュー: Opus 1 回目(`docs/reviews/pr741-round1.md`。Blocker 1・Major 2)、2 回目(`docs/reviews/pr741-round2.md`。Blocker 0・Major 0、収束)
 - 関連: ADR 0095 D33（`deck-table-heavy`）、ADR 0145（PowerPoint の画像の帯のラベル）、PR #740（要点の図と表の全体）、
   `steps()` / `chevron()` の `loopBack`、`row({cols})` と `box({col})`、`connect()`、`mindmap({layout: 'timeline'})`、
   `tree` の帯ノードと `from`（`examples/tree-band-funnel.ts`）、ルール `graph-disconnected`
@@ -48,7 +48,7 @@ diagram({theme: 'blue', width: 900}).add(
 上と下に枝を付けると G2 の警告が出る）。
 
 この書き方は `.ts` でしか書けない。JSON spec（MCP の `render_diagram`・JSON のデッキ）には `row` / `box` / `connect` / `spacer` の
-部品が無い（`schema/spec.schema.json`）。JSON のデッキでも、`{ref: 'x.ts'}` で `.ts` の図を置くことはできる（PR #740）。
+部品が無い（`schema/spec.schema.json`）。CLI の JSON のデッキでは、`"figure": "x.ts"` で `.ts` の図を置ける（PR #740）が、MCP のデッキには置けない。
 
 ### 足りないところ
 
@@ -106,7 +106,7 @@ steps(items, {branches: [
 
 ## 推奨
 
-依頼元のデッキは `.ts` の図を `{ref:}` で置いている（PR #740）ので、**案 A を先に**（例とガイド、G2・G3 の直し）。
+依頼元のデッキは CLI のデッキに `.ts` の図を `"figure": "x.ts"` で置いている（PR #740）ので、**案 A を先に**（例とガイド、G2・G3 の直し）。
 MCP や JSON spec でも描けることが要る（G5）か、枝の多い図をいくつも書いて G1 が手間になったら、案 B に進む。案 C は今はしない。
 
 ## オーナーに決めてもらうこと
