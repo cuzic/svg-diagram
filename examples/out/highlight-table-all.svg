@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="432" viewBox="0 0 940 432" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">拠点ごとの問い合わせ件数（件）</title>
+  <desc id="svg-desc">表: 列 拠点、今期、前期、増減</desc>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/highlight-table-all.ts","sourceSha256":"e27442d77ef166fcb755fa694639d7554f21eba7dc1705090b8e3ecbf89bba90","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3","depsSha256":"3021342281b0bf10b139f0fc03acfcdbc402c5700eed4b081e87383bc1ac8e52"}</metadata>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="940" height="432" fill="#ffffff"/>
+
+  <path d="M28,20 H912 A8,8 0 0 1 920,28 V56  H20  V28 A8,8 0 0 1 28,20 Z" fill="#dce9f7"/>
+  <path d="M20,56 H920  V92  H20  V56  Z" fill="#ffffff"/>
+  <path d="M20,56 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M20,91 H920  V127  H20  V91  Z" fill="#ffffff"/>
+  <path d="M20,91 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M20,127 H920  V163  H20  V127  Z" fill="#ffffff"/>
+  <path d="M20,127 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M20,162 H920  V198  H20  V162  Z" fill="#ffffff"/>
+  <path d="M20,162 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M20,198 H920  V234  H20  V198  Z" fill="#ffffff"/>
+  <path d="M20,198 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M20,234 H920  V270  H20  V234  Z" fill="#ffffff"/>
+  <path d="M20,234 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M20,269 H920  V305  H20  V269  Z" fill="#ffffff"/>
+  <path d="M20,269 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M20,305 H920  V341  H20  V305  Z" fill="#ffffff"/>
+  <path d="M20,305 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M20,340 H920  V376  H20  V340  Z" fill="#ffffff"/>
+  <path d="M20,340 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M20,376 H920  V404 A8,8 0 0 1 912,412 H28 A8,8 0 0 1 20,404 V376  Z" fill="#ffffff"/>
+  <path d="M20,376 H920" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M245,20 V412" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M470,20 V412" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M695,20 V412" stroke="#e0d6c5" stroke-width="2"/>
+  <text x="32" y="42" font-size="14" font-weight="700" fill="#22201b">拠点</text>
+  <text x="458" y="42" text-anchor="end" font-size="14" font-weight="700" fill="#22201b">今期</text>
+  <text x="683" y="42" text-anchor="end" font-size="14" font-weight="700" fill="#22201b">前期</text>
+  <text x="908" y="42" text-anchor="end" font-size="14" font-weight="700" fill="#22201b">増減</text>
+  <text x="32" y="78" font-size="14" font-weight="400" fill="#22201b">拠点 A</text>
+  <text x="458" y="78" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">412</text>
+  <text x="683" y="78" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">380</text>
+  <text x="908" y="78" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">+32</text>
+  <text x="32" y="113" font-size="14" font-weight="400" fill="#22201b">拠点 B</text>
+  <text x="458" y="113" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">368</text>
+  <text x="683" y="113" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">371</text>
+  <text x="908" y="113" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">-3</text>
+  <text x="32" y="149" font-size="14" font-weight="400" fill="#22201b">拠点 C</text>
+  <text x="458" y="149" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">295</text>
+  <text x="683" y="149" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">240</text>
+  <text x="908" y="149" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">+55</text>
+  <text x="32" y="184" font-size="14" font-weight="400" fill="#22201b">拠点 D</text>
+  <text x="458" y="184" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">210</text>
+  <text x="683" y="184" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">205</text>
+  <text x="908" y="184" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">+5</text>
+  <text x="32" y="220" font-size="14" font-weight="400" fill="#22201b">拠点 E</text>
+  <text x="458" y="220" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">184</text>
+  <text x="683" y="220" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">190</text>
+  <text x="908" y="220" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">-6</text>
+  <text x="32" y="256" font-size="14" font-weight="400" fill="#22201b">拠点 F</text>
+  <text x="458" y="256" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">151</text>
+  <text x="683" y="256" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">149</text>
+  <text x="908" y="256" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">+2</text>
+  <text x="32" y="291" font-size="14" font-weight="400" fill="#22201b">拠点 G</text>
+  <text x="458" y="291" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">133</text>
+  <text x="683" y="291" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">120</text>
+  <text x="908" y="291" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">+13</text>
+  <text x="32" y="327" font-size="14" font-weight="400" fill="#22201b">拠点 H</text>
+  <text x="458" y="327" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">98</text>
+  <text x="683" y="327" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">101</text>
+  <text x="908" y="327" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">-3</text>
+  <text x="32" y="362" font-size="14" font-weight="400" fill="#22201b">拠点 I</text>
+  <text x="458" y="362" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">76</text>
+  <text x="683" y="362" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">80</text>
+  <text x="908" y="362" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">-4</text>
+  <text x="32" y="398" font-size="14" font-weight="400" fill="#22201b">拠点 J</text>
+  <text x="458" y="398" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">54</text>
+  <text x="683" y="398" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">52</text>
+  <text x="908" y="398" text-anchor="end" font-size="14" font-weight="400" fill="#22201b">+2</text>
+  <path d="M28,20 H912 A8,8 0 0 1 920,28 V404 A8,8 0 0 1 912,412 H28 A8,8 0 0 1 20,404 V28 A8,8 0 0 1 28,20 Z" fill="none" stroke="#22201b" stroke-width="2.5"/>
+</svg>

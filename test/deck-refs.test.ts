@@ -169,3 +169,15 @@ test('{ref:…} written in a figure is drawn as written, and check says so (ref-
   assert.ok(!clean.verdict.warnings.some(w => w.startsWith('[ref-in-figure] ')));
   await closeMeasurer();
 });
+
+test('examples/highlight-table-deck.json: the highlight and the full table, two .ts figures from one data, point at each other\'s page with no error or warning', async () => {
+  installResolveHook();
+  configureMeasure({measure: 'font', fonts: JA_FONTS});
+  const got = loadDeck(path.join(import.meta.dirname, '..', 'examples', 'highlight-table-deck.json'));
+  assert.ok(got.ok, got.ok ? '' : got.errors.join('\n'));
+  if (!got.ok) return;
+  const r = await renderDeck(got.loaded, {measure: 'font', fonts: JA_FONTS});
+  assert.deepEqual([r.errors, r.warnings], [[], []]);
+  assert.match(r.slides[0]?.svg ?? '', /p\.2/);
+  assert.match(r.slides[1]?.svg ?? '', /p\.1/);
+});
