@@ -26,4 +26,7 @@ test('only a straight line a few px off: an elbow, a far diagonal, a fan of conn
   const fan = await render(box({title: '全体', id: 'p'}), row([box({title: 'a', id: 'a'}), box({title: 'b', id: 'b'}), box({title: 'c', id: 'c'})]),
     connect('p:bottom', 'a:top'), connect('p:bottom', 'b:top'), connect('p:bottom', 'c:top'));
   assert.equal(new Set(fan.connects.map(c => c.from.x)).size, 1, 'the fan keeps one start');
+  const lopsided = await render(box({title: '全体', id: 'p'}), row([box({title: 'a', id: 'a', flex: 1.06}), box({title: 'b', id: 'b'}), box({title: 'c', id: 'c'})]),
+    connect('p:bottom', 'a:top'), connect('p:bottom', 'b:top'), connect('p:bottom', 'c:top'));
+  assert.equal(new Set(lopsided.connects.map(c => c.from.x)).size, 1, 'a lopsided fan keeps one start too');
 });

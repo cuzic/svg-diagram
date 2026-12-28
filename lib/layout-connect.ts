@@ -34,8 +34,8 @@ function anchorPoint(rect: Rect, side: string, at = 0.5): Point {
 
 /** How far (px) a levelled end stays from the top and bottom of its box: clear of the rounded corners (rx 8). */
 const LEVEL_CLEAR = 12;
-/** How far (px) apart the two ends of a straight up-down line may be for levelSides to make it vertical: well inside a chevron step's flat edge. */
-const NEAR_VERTICAL = 24;
+/** How far (px) apart the two ends of a straight up-down line may be for levelSides to make it vertical: inside the flat edge of a chevron step even when ten share 900px. */
+const NEAR_VERTICAL = 12;
 
 /**
  * a.right → b.left (or a.left → b.right) between boxes of different heights: each side's middle is at a different y, so the
@@ -54,15 +54,16 @@ function levelSides(band: ConnectBand, fromSide: string, toSide: string, fromRec
   // up-down: only a straight line a few px off vertical (a chevron step over a column). An elbow, a fan of connects, a far diagonal keep
   // their shape: an elbow made straight loses the leg its label or chip sat on (PR #743 round 1)
   if (!sideways && (band.route !== 'straight' || Math.abs(from.x - to.x) > NEAR_VERTICAL)) return;
+  const keepFrom = band.fan || !sideways; // a fan keeps one start; so do connects drawn from one end to several boxes below (PR #743 round 2)
   // the coordinate to level and the box's extent along it: y and height for a sideways line, x and width for an up-down one
   const [k, len] = sideways ? ['y', 'h'] as const : ['x', 'w'] as const;
   if (from[k] === to[k]) return;
   const within = (v: number, r: Rect): boolean => v >= r[k] + LEVEL_CLEAR && v <= r[k] + r[len] - LEVEL_CLEAR;
   // the end on the larger box moves, so the line runs at the smaller box's middle (a fan keeps its start, whatever the sizes)
-  const moveFrom = !band.fan && toRect[len] < fromRect[len] && within(to[k], fromRect);
+  const moveFrom = !keepFrom && toRect[len] < fromRect[len] && within(to[k], fromRect);
   if (moveFrom) { from[k] = to[k]; return; }
   if (within(from[k], toRect)) { to[k] = from[k]; return; }
-  if (band.fan) return;
+  if (keepFrom) return;
   if (within(to[k], fromRect)) { from[k] = to[k]; return; }
   const lo = Math.max(fromRect[k], toRect[k]) + LEVEL_CLEAR, hi = Math.min(fromRect[k] + fromRect[len], toRect[k] + toRect[len]) - LEVEL_CLEAR;
   if (hi >= lo) from[k] = to[k] = (lo + hi) / 2;
