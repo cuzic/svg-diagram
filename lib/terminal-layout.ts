@@ -80,7 +80,7 @@ export function layoutTerminal(data: TerminalBand, env: PublicEnv): {laid: LaidO
   if (Wc < 8 * charW) throw new Error(`terminal(): 幅 ${Math.round(W)}px ではコマンドの桁が ${Math.round(Wc)}px しかない: width を広げるか、注を短くする`);
   const s = mono(` ${sh.mark}`), indent = 2 * charW;
 
-  const drawn: TerminalRow[] = [], badges: LaidOutTerminal['badges'] = [], oks: LaidOutTerminal['oks'] = [], copies: TerminalCopy[] = [], found: TerminalNote[] = [], outs: string[] = [];
+  const drawn: TerminalRow[] = [], badges: LaidOutTerminal['badges'] = [], oks: LaidOutTerminal['oks'] = [], copies: TerminalCopy[] = [], found: TerminalNote[] = [];
   let top = y0 + titleH + padY, total = 0;
   const baseline = (t: number): number => q(t + lh / 2 + B * INK_MID);
   data.lines.forEach((line, i) => {
@@ -115,7 +115,6 @@ export function layoutTerminal(data: TerminalBand, env: PublicEnv): {laid: LaidO
         rect: {x: cmdX + Wc, y: top, w: button, h: lh}});
     } else if (line.out !== undefined) {
       rowKind = 'out';
-      outs.push(line.out);
       for (const t of wrapOutput(line.out, mono, cmdRight - cmdX)) rows.push([{s: t, x: cmdX, w: mono(t), tone: 'muted'}]);
     } else {
       rowKind = 'comment';
@@ -147,7 +146,7 @@ export function layoutTerminal(data: TerminalBand, env: PublicEnv): {laid: LaidO
     type: 'terminal', ...(data.id === undefined ? {} : {id: data.id}), x: snap4(x0), y: y0, w: W, h, shell: data.shell, size: B, noteSize: N,
     bar: {x: snap4(x0), y: y0, w: W, h: titleH, title, label: data.title === undefined ? '' : sh.name, titleY: baseline(y0 + (titleH - lh) / 2), titleSize: B},
     ...(noteW ? {divider: {x: q(dividerX), y1: y0 + titleH, y2: y0 + h}} : {}),
-    drawn, badges, oks, copies, notes: found, outs, scale: gs,
+    drawn, badges, oks, copies, notes: found, scale: gs,
   };
   return {laid, h};
 }

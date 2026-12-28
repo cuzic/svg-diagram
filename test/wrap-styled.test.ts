@@ -19,15 +19,16 @@ const width = (a: string): number => [...a].reduce((s, ch) => s + (ch.codePointA
 // a line as it stands in the source, white space between its characters aside (a break drops white space)
 const inSource = (l: string): string => [...l.replace(/\s/g, '')].map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[ \\t]*');
 
-test('random text, several widths: no character is lost, kinsoku holds, and a line runs past the width only by a mark hung on a one-character line (ADR 0120 D1/D2)', () => {
-  // seed 7, and 101-112, where the wrap ended lines with an opening bracket before #655
-  for (const seed of [7, ...Array.from({length: 12}, (_, k) => 101 + k)]) {
+test('random text, several widths, every mode, with and without hang: no character is lost, no line starts with white space, kinsoku holds, and a line runs past the width only by a mark hung on a one-character line or in the padding (ADR 0120 D1/D2, #720)', () => {
+  // seed 7, and 101-112, where the wrap ended lines with an opening bracket before #655; 115 and 127, where a line started with a space before #720
+  for (const seed of [7, ...Array.from({length: 12}, (_, k) => 101 + k), 115, 127]) {
   const r = rng(seed);
   for (let n = 0; n < 600; n++) {
     const text = randomText(r), maxWidth = 20 + Math.floor(r() * 160);
     const atoms = splitAtoms(text);
-    for (const mode of ['char', 'phrase'] as const) {
-      const got = wrapAtoms(atoms, {maxWidth, atomWidth: width, mode}), at = JSON.stringify({text, maxWidth, mode, got});
+    for (const mode of ['char', 'phrase', 'bunsetsu'] as const) for (const hang of [0, 14]) {
+      const got = wrapStyledAtoms(atoms.map(a => ({text: a})), {maxWidth, atomWidth: a => width(a.text), mode, hang}).map(line => line.map(a => a.text).join('').trimEnd());
+      const at = JSON.stringify({text, maxWidth, mode, hang, got});
       assert.equal(got.join('').replace(/\s/g, ''), text.replace(/\s/g, ''), `no text lost ${at}`);
       got.forEach((l, k) => {
         const chars = [...l];
@@ -51,6 +52,15 @@ test('an opening bracket does not end a line when white space stands after it (#
   assert.deepEqual(wrap('}_[（ あ漢', 66), ['}_[（ あ', '漢'], 'the orphan fix does not leave 「（」 at the end of the line above');
   assert.deepEqual(wrap('(}「 **（ }a（', 92), ['(}「 **（ }a', '（']);
   assert.deepEqual(wrap('あい （ 「 漢', 40), ['あい', '（', '「漢'], 'brackets alone wider than the line: the last goes on with the text');
+});
+
+test('the hung 「。」 does not bring the space before it down to start the last line; a bunsetsu unit that starts with an opening bracket (「「あ」) is not carried as if it were a bracket (#720)', () => {
+  const w = (t: string, maxWidth: number, hang: number, mode: 'char' | 'phrase' | 'bunsetsu') => wrapStyledAtoms(splitAtoms(t).map(text => ({text})), {maxWidth, atomWidth: a => width(a.text), mode, hang}).map(l => l.map(a => a.text).join(''));
+  for (const mode of ['char', 'phrase', 'bunsetsu'] as const) {
+    assert.deepEqual(w('あい 。B', 45, 14, mode), ['あい 。', 'B'], `${mode}: was 'あい' / ' 。B'`);
+    assert.deepEqual(w('あ（ ( 。B', 57, 14, mode), ['あ（ ( 。', 'B'], `${mode}: the case in #720`);
+  }
+  assert.deepEqual(w('あ「あ*a/✅', 48, 0, 'bunsetsu'), ['あ「あ', '*a/✅'], 'was \'あ\' / \'「あ*a/✅\', wider than the line: 「あ was one unit the bracket rule carried whole');
 });
 
 test('wrapStyledAtoms keeps what an atom carries on its line and drops trailing whitespace atoms', () => {

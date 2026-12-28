@@ -77,6 +77,7 @@ function layoutSwimlaneAutoBand(band: SwimlaneAutoBand, ctx: LayoutCtx, x: numbe
 const definition = {
   type: 'swimlane',
   nodeBoxes: true,
+  selfDimming: true, // renderSwimlane mutes the lines and words and keeps the lane fills pale (#532)
   // the laid.type === 'bpmn' branches below (textSizes, emit, rects) never run: a placed auto figure resolves
   // through outputDefinitions.bpmn (and FULL_DEFINITIONS.bpmn in the full renderer). They exist only so this
   // definition can be typed BandDef<SwimlaneBand, LaidOutSwimlane | LaidOutBpmn>.

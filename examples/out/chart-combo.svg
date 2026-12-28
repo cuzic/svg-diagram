@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="456" viewBox="0 0 940 456" role="img" aria-labelledby="svg-title svg-desc">
   <title id="svg-title">売上・営業利益と営業利益率</title>
   <desc id="svg-desc">コンボチャート: 棒 売上（2021 820億円、2022 910億円、2023 1,040億円、2024 1,180億円、2025 1,330億円）、棒 営業利益（2021 49億円、2022 64億円、2023 94億円、2024 130億円、2025 173億円）、折れ線 営業利益率（2021 6%、2022 7%、2023 9%、2024 11%、2025 13%）</desc>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/chart-combo.ts","sourceSha256":"d87e6055d32faa69beef1dd88efd6a66e9b85cb3b79367ac3f2125c26f260c32"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/chart-combo.ts","sourceSha256":"d87e6055d32faa69beef1dd88efd6a66e9b85cb3b79367ac3f2125c26f260c32","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
@@ -81,10 +81,15 @@
   <text x="508" y="339" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">94億円</text>
   <text x="672" y="332" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">130億円</text>
   <text x="836" y="324" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">173億円</text>
+  <path d="M138.13,256 H163.87 V274 H138.13 Z" fill="#ffffff"/>
   <text x="151" y="270" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">6%</text>
+  <path d="M302.13,242 H327.87 V260 H302.13 Z" fill="#ffffff"/>
   <text x="315" y="256" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">7%</text>
+  <path d="M467.13,214 H492.87 V232 H467.13 Z" fill="#ffffff"/>
   <text x="480" y="228" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">9%</text>
+  <path d="M627,187 H661 V205 H627 Z" fill="#ffffff"/>
   <text x="644" y="201" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">11%</text>
+  <path d="M791,159 H825 V177 H791 Z" fill="#ffffff"/>
   <text x="808" y="173" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">13%</text>
   <text x="151" y="392" text-anchor="middle" font-size="14" fill="#22201b">2021</text>
   <text x="315" y="392" text-anchor="middle" font-size="14" fill="#22201b">2022</text>
