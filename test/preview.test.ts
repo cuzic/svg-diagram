@@ -11,7 +11,7 @@ import {closeMeasurer} from '../lib/measure.ts';
 
 test.after(() => closeMeasurer());
 
-const BIN = path.resolve(import.meta.dirname, '..', 'bin', 'svg-diagram');
+const BIN = path.resolve(import.meta.dirname, '..', 'bin', 'svg-diagram.js');
 const run = (cwd: string, ...args: string[]) => spawnSync(BIN, args, {cwd, encoding: 'utf8'});
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

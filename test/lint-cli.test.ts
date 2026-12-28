@@ -10,7 +10,7 @@ import {pathToFileURL} from 'node:url';
 import {resolveFontFile} from '../lib/font-metrics.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const BIN = path.join(ROOT, 'bin', 'svg-diagram');
+const BIN = path.join(ROOT, 'bin', 'svg-diagram.js');
 const BLOCK = pathToFileURL(path.join(import.meta.dirname, 'helpers', 'block-playwright-register.ts')).href;
 const skip = resolveFontFile('sans') ? false : 'no font file found';
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'lint-cli-'));
