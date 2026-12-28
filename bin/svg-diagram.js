@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 // The svg-diagram command. Node, not a shell script, so the shim a package manager makes on Windows can run it.
 // It runs the compiled dist/*.js when present (installed from a package), otherwise the .ts sources (a clone).
-import {spawnSync} from 'node:child_process';
 import {existsSync, realpathSync} from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const USAGE = [
   "svg-diagram build <source.ts>... [--out file.svg | --out-dir DIR] [--stale] [--no-lint] [--fail-on error|advisory] [--html] [--id-prefix <p|auto>] [--inline]   (default out: ./svg/<name>.svg, or \"outDir\" of .svg-diagram.json)",
@@ -25,7 +24,11 @@ const USAGE = [
   "svg-diagram site <deck.json...|site.json> --out DIR [--png PNGDIR [--scale N]]   (several decks as a static site to put on any host: index, viewer, print; deploy it yourself. --png: every slide as PNGDIR/<slug>/001.png, ... in the same run; alone, without --out, only the PNGs)",
   "svg-diagram lint  [file.svg|file.ts|glob ...] [--svg-dir DIR] [--strict] [--fix] [--engine geometry|browser]   (default: ./svg/*.svg; geometry needs no browser)",
   "svg-diagram show <file.svg|file.ts>... [--png FILE] [--scale N] [--width PX] [--engine resvg|chromium] [--require-fresh]   (draw it in the terminal as sixel)",
-  "svg-diagram preview <in.svg> [out.png] [scale] [--engine resvg|chromium] [--gray] [--no-stale-banner] [--require-fresh]   (warns when the SVG is older than its source)"
+  "svg-diagram preview <in.svg> [out.png] [scale] [--engine resvg|chromium] [--gray] [--no-stale-banner] [--require-fresh]   (warns when the SVG is older than its source)",
+  "svg-diagram overlay <in.svg> --text TEXT [--at top-right|X,Y] [--size N] [--out FILE.svg]   (add a line of text, outlined with the project's fonts)",
+  "svg-diagram annotate <config.json> [--out FILE.svg] [--png FILE.png] [--scale N]   (a screenshot with numbered marks, notes and labels from a JSON file of image()'s options)",
+  "svg-diagram spec <spec.json> --part <name> [--part <name> ...]   (render JSON to SVG on stdout)",
+  "Diagram sources import the DSL as:  import {diagram, box, ...} from 'svg-diagram'"
 ];
 const SCRIPTS = {
   "spec": "spec-diagram",
@@ -69,7 +72,6 @@ if (script && !['check', 'overlay', 'annotate', 'site'].includes(cmd) && args.so
 // svg-diagram --help prints the list and succeeds; no command or an unknown one prints it and fails
 if (!script) { console.log(USAGE.join('\n')); process.exit(cmd === '--help' || cmd === '-h' ? 0 : 2); }
 const file = dist ? path.join(root, 'dist', `${script}.js`) : path.join(root, `${script}.ts`);
-const r = spawnSync(process.execPath, [file, ...args], {stdio: 'inherit'});
-if (r.error) throw r.error;
-if (r.signal) process.kill(process.pid, r.signal);
-process.exit(r.status ?? 1);
+// run the script in this process, as `exec` did: a signal or Ctrl-C reaches it directly, and nothing is left behind
+process.argv = [process.argv[0], file, ...args];
+await import(pathToFileURL(file).href);

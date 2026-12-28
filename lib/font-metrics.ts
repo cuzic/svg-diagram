@@ -15,6 +15,7 @@
 // 0.5em; one the primary font lacks is looked up in the emoji font, then the sans one; bold of a family that has only a regular
 // file is not synthesized (Chromium's synthetic bold is wider).
 import fs from 'node:fs';
+import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import type * as HB from 'harfbuzzjs';
 import {FONT_STACKS} from './tokens.ts';
@@ -73,10 +74,41 @@ function discover(family: FontFamily, weight: number): {file: string; index: num
     const name = raw.trim().replace(/^['"]|['"]$/g, '');
     let out: string;
     try { out = execFileSync('fc-match', ['-f', '%{file}\t%{index}\t%{family}', `${name}:weight=${fcWeight(weight)}`], {encoding: 'utf8'}); }
-    catch { return null; }
+    catch { return systemFont(family, weight); }
     const [file, index, fam] = out.split('\t');
     if (!file) continue;
     if (GENERIC.has(name) || must(fam).split(',').some(f => f.trim().toLowerCase() === name.toLowerCase())) return {file, index: Number(index) & 0xffff};
+  }
+  return null;
+}
+
+// Without fontconfig (Windows; macOS without Homebrew's fc-match): the stack's fonts at the paths the OS installs them at.
+// shortcut: a fixed list of the stack's families per OS; a font installed elsewhere is named in .svg-diagram.json ("fonts").
+const SYSTEM_FONTS: Partial<Record<NodeJS.Platform, {dir: () => string; files: Record<FontFamily, [regular: string, bold: string][]>}>> = {
+  win32: {
+    dir: () => path.join(process.env['WINDIR'] ?? 'C:\\Windows', 'Fonts'),
+    files: {
+      sans: [['YuGothR.ttc#0', 'YuGothB.ttc#0'], ['meiryo.ttc#0', 'meiryob.ttc#0']],
+      mono: [['consola.ttf', 'consolab.ttf'], ['cour.ttf', 'courbd.ttf']],
+      emoji: [['seguiemj.ttf', 'seguiemj.ttf']],
+    },
+  },
+  darwin: {
+    dir: () => '/System/Library/Fonts',
+    files: {
+      sans: [['ヒラギノ角ゴシック W3.ttc#0', 'ヒラギノ角ゴシック W6.ttc#0']],
+      mono: [['SFNSMono.ttf', 'SFNSMono.ttf'], ['Menlo.ttc#0', 'Menlo.ttc#1']],
+      emoji: [['Apple Color Emoji.ttc#0', 'Apple Color Emoji.ttc#0']],
+    },
+  },
+};
+/** The first of the OS's own files for the family that is there; null on another OS or when none is. */
+export function systemFont(family: FontFamily, weight: number, platform: NodeJS.Platform = process.platform, dir?: string): {file: string; index: number} | null {
+  const os = SYSTEM_FONTS[platform];
+  if (!os) return null;
+  for (const [regular, bold] of os.files[family]) {
+    const spec = parseSpec(path.join(dir ?? os.dir(), weight >= 600 ? bold : regular));
+    if (fs.existsSync(spec.file)) return spec;
   }
   return null;
 }
@@ -91,7 +123,7 @@ function fontFor(family: FontFamily, weight: number, specs?: FontSpecs, required
     resolved.set(key, spec ? load(spec.file, spec.index) : null);
   }
   const f = resolved.get(key) ?? null; // null is a cached "no such font"
-  if (!f && required) throw new Error(`measure: "font" — no ${bold ? 'bold ' : ''}${family} font file found (fontconfig's fc-match did not find any family of ${FONT_STACKS[family]}). Name the file in .svg-diagram.json: {"fonts": {"${family}": {"${bold ? 'bold' : 'regular'}": "/path/to/font.ttf"}}} (a .ttc: "/path/to/font.ttc#0"), or use "measure": "chromium".`);
+  if (!f && required) throw new Error(`measure: "font" — no ${bold ? 'bold ' : ''}${family} font file found (fontconfig's fc-match, or the OS's font folder without it, did not have any family of ${FONT_STACKS[family]}). Name the file in .svg-diagram.json: {"fonts": {"${family}": {"${bold ? 'bold' : 'regular'}": "/path/to/font.ttf"}}} (a .ttc: "/path/to/font.ttc#0"), or use "measure": "chromium".`);
   return f;
 }
 

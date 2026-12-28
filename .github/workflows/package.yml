@@ -49,49 +49,59 @@ jobs:
       - if: runner.os == 'Linux'
         name: Japanese fonts (text widths are read from the font files)
         run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+      # a folder with a space, as under "C:\Users\First Last"
       - name: An empty project with the package added
         shell: bash
         run: |
-          d="$RUNNER_TEMP/proj"; mkdir -p "$d"
+          d="$RUNNER_TEMP/smoke proj"; mkdir -p "$d"
           cp test/fixtures/pack-smoke/flow.ts "$d/"
           cd "$d"
           echo '{"name": "smoke", "private": true, "type": "module"}' > package.json
-          pnpm add -D "$RUNNER_TEMP/pack/svg-diagram.tgz"
+          pnpm add -D "$RUNNER_TEMP/pack/svg-diagram.tgz" typescript @types/node
           echo "PROJ=$d" >> "$GITHUB_ENV"
+      # each shell runs even when another failed (!cancelled()), and first shows that a failing command fails its step
       - name: bash
-        if: runner.os != 'Windows'
+        if: ${{ !cancelled() && runner.os != 'Windows' }}
         shell: bash
         working-directory: ${{ env.PROJ }}
         run: |
+          set -e
+          if pnpm exec svg-diagram nosuch; then echo 'an unknown command succeeded'; exit 1; fi
           pnpm exec svg-diagram --help
           ./node_modules/.bin/svg-diagram build flow.ts --out bash.svg
           ./node_modules/.bin/svg-diagram check --strict flow.ts
+          ./node_modules/.bin/svg-diagram typecheck flow.ts
           test -s bash.svg
       - name: pwsh
-        if: runner.os == 'Windows'
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
         shell: pwsh
         working-directory: ${{ env.PROJ }}
         run: |
+          pnpm exec svg-diagram nosuch; if ($LASTEXITCODE -ne 2) { throw "an unknown command exited $LASTEXITCODE" }
           $ErrorActionPreference = 'Stop'; $PSNativeCommandUseErrorActionPreference = $true
           pnpm exec svg-diagram --help
           pnpm exec svg-diagram build flow.ts --out pwsh.svg
           pnpm exec svg-diagram check --strict flow.ts
+          pnpm exec svg-diagram typecheck flow.ts
           .\node_modules\.bin\svg-diagram build flow.ts --out pwsh-bin.svg
           if (-not (Test-Path pwsh.svg) -or -not (Test-Path pwsh-bin.svg)) { throw 'no svg' }
       - name: Windows PowerShell 5.1
-        if: runner.os == 'Windows'
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
         shell: powershell
         working-directory: ${{ env.PROJ }}
         run: |
+          pnpm exec svg-diagram nosuch; if ($LASTEXITCODE -ne 2) { throw "an unknown command exited $LASTEXITCODE" }
           pnpm exec svg-diagram --help; if ($LASTEXITCODE) { exit $LASTEXITCODE }
           pnpm exec svg-diagram build flow.ts --out ps.svg; if ($LASTEXITCODE) { exit $LASTEXITCODE }
           pnpm exec svg-diagram check --strict flow.ts; if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if (-not (Test-Path ps.svg)) { throw 'no svg' }
       - name: cmd
-        if: runner.os == 'Windows'
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
         shell: cmd
         working-directory: ${{ env.PROJ }}
         run: |
+          call node_modules\.bin\svg-diagram.cmd nosuch
+          if not errorlevel 2 exit /b 1
           call pnpm exec svg-diagram --help || exit /b 1
           call node_modules\.bin\svg-diagram.cmd build flow.ts --out cmd.svg || exit /b 1
           call node_modules\.bin\svg-diagram.cmd check --strict flow.ts || exit /b 1

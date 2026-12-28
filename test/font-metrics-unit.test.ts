@@ -3,7 +3,10 @@
 // font-metrics.test.ts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {measureWithFonts, resolveFontFile} from '../lib/font-metrics.ts';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {measureWithFonts, resolveFontFile, systemFont} from '../lib/font-metrics.ts';
 import type {FontFamily, MeasureRequest} from '../lib/types/core.ts';
 import type {FontSpecs} from '../lib/types/project.ts';
 
@@ -143,4 +146,20 @@ t('without fontconfig and without `fonts`, the error says what to set', () => {
     // a spec object the earlier tests did not use, so this family is resolved afresh
     assert.throws(() => w('x', 16, 400, 'mono', {mono: {}}), (e: Error) => /no mono font file found/.test(e.message) && /\.svg-diagram\.json/.test(e.message) && /"measure": "chromium"/.test(e.message));
   } finally { process.env['PATH'] = path; }
+});
+
+test('systemFont: without fontconfig, the stack\'s families at the OS\'s own paths (Windows, macOS); the regular or the bold file, the first that is there', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sysfonts-'));
+  try {
+    assert.equal(systemFont('sans', 400, 'win32', dir), null);
+    for (const f of ['meiryo.ttc', 'meiryob.ttc', 'consola.ttf']) fs.writeFileSync(path.join(dir, f), '');
+    assert.deepEqual(systemFont('sans', 400, 'win32', dir), {file: path.join(dir, 'meiryo.ttc'), index: 0});
+    assert.deepEqual(systemFont('sans', 700, 'win32', dir), {file: path.join(dir, 'meiryob.ttc'), index: 0});
+    fs.writeFileSync(path.join(dir, 'YuGothR.ttc'), '');
+    assert.equal(systemFont('sans', 400, 'win32', dir)?.file, path.join(dir, 'YuGothR.ttc'), 'Yu Gothic first, as in the stack');
+    assert.equal(systemFont('mono', 700, 'win32', dir), null, 'no consolab.ttf, no cour*.ttf');
+    fs.writeFileSync(path.join(dir, 'Menlo.ttc'), '');
+    assert.deepEqual(systemFont('mono', 700, 'darwin', dir), {file: path.join(dir, 'Menlo.ttc'), index: 1});
+    assert.equal(systemFont('sans', 400, 'linux', dir), null, 'Linux has fontconfig');
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
