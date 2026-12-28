@@ -93,10 +93,9 @@ test('rule location coverage uses the marked part or diagram', async t => {
   const examples: Record<string, RuleId[]> = {
     'areas-trace': ['layout-unused-space', 'graph-disconnected'],
     bowtie: ['auto-fit-applied'],
-    'bracket-callout': ['layout-sibling-size'],
     'chart-multi': ['aspect-tall'],
     'chevron-vertical': ['layout-figure-narrow'],
-    'column-grid': ['connect-label-covers-arrow', 'graph-orphan-node'],
+    'column-grid': ['connect-label-covers-arrow', 'graph-orphan-node', 'layout-sibling-size'],
     'drama-triangle': ['arrow-labels'],
     'emblem-flow-symbols': ['title-duplicated'],
     emphasis: ['legend-missing'],

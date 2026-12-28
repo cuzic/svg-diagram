@@ -9,6 +9,7 @@
 import {at} from './finding-rules.ts';
 import {snap4} from './emit-common.ts';
 import {extentOf, figureLayoutMetrics, layoutFinding} from './figure-metrics.ts';
+import {gridColumns} from './layout-util.ts';
 import {must} from './must.ts';
 import type {Rect} from './types/core.ts';
 import type {LaidOutBand, LaidOutDiagram} from './types/index.ts';
@@ -124,6 +125,9 @@ function siblingSize(runs: Frame[][], out: LayoutMetric[]): void {
     // a run that mixes widths further apart than the grid is a flex / span design; only the 1..GRID px differences are the defect
     if (run.some(f => f.design !== first.design)) continue; // flex / span / width differ: not an equal division
     if (hi === lo || run.some(f => run.some(g => f.w !== g.w && !near(f.w, g.w)))) continue;
+    // the even split of a cols row on the 4px grid (gridColumns gives the steps left over to some columns): nothing the author can align (#746)
+    const last = must(run.at(-1)), grid = gridColumns(right(last) - first.x, run.length, Math.min(...run.slice(1).map((f, k) => f.x - right(must(run[k])))));
+    if (grid && run.every((f, k) => grid.w[k] === f.w && grid.x[k] === f.x - first.x)) continue;
     out.push({...at(first.band, ...run.slice(1).map(f => f.band)), rule: 'layout-sibling-size', message: `横に並ぶ ${run.length} 枠（${where(first)}）の幅が ${ws.join(' / ')}px で、${hi - lo}px だけ揃っていない。等分したい行は cols か flex で幅の比を揃える`, data: {band: first.name, measured: hi - lo, threshold: GRID, fix: 'cols / flex で列の幅を揃える（列の区切りは 4px の格子に乗せる）'}});
   }
 }

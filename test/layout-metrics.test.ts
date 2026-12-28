@@ -30,6 +30,12 @@ test('layout-unused-space: a group the author set valign: top keeps the room und
   assert.deepEqual(rules(g({valign: 'top'})), []);
 });
 
+test('layout-sibling-size: the even split of a cols row on the 4px grid (a step more to one column) is the layout\'s own (#746)', () => {
+  // 900 wide, 4 columns, gap 16: gridColumns gives 216 / 212 / 212 / 212
+  assert.deepEqual(rules([frame(20, 20, 216, 100), frame(252, 20, 212, 100), frame(480, 20, 212, 100), frame(708, 20, 212, 100)]), []);
+  assert.deepEqual(rules([frame(20, 20, 212, 100), frame(248, 20, 216, 100), frame(480, 20, 212, 100), frame(708, 20, 212, 100)]), ['layout-sibling-size']);
+});
+
 test('layout-sibling-size measures the drawn edges (the emitter snaps left and right edges separately)', () => {
   // 442 + 442 with a gap of 16 draws as 20..464 and 480..920 = widths 444 and 440
   const m = layoutMetrics([frame(20, 20, 442, 100), frame(478, 20, 442, 100)], {width: 940});

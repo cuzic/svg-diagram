@@ -37,14 +37,18 @@ const CLAUSE_END: ReadonlySet<string> = new Set('、。，．！？'.split(''));
 
 const endsInDigit = (t: string): boolean => /[0-9０-９]$/.test(t);
 
-/** Per atom: does it continue the atom before it (one unit for breaking) because of the script runs ('phrase' / 'bunsetsu') or, in 'bunsetsu', a hiragana that follows a character? */
-function runGlueOf(atoms: {text: string}[], mode: WrapMode): boolean[] {
+const isWideDigit = (t: string): boolean => /^[０-９]$/.test(t);
+
+/** Per atom: does it continue the atom before it (one unit for breaking) because of the script runs ('phrase' / 'bunsetsu') or, in 'bunsetsu', a hiragana that follows a character?
+ *  'number': a counter after a number (2回目, 60分, 50％, #745), the first link let go when the unit is wider than a line. */
+function runGlueOf(atoms: {text: string}[], mode: WrapMode): (boolean | 'number')[] {
   const phrase = mode === 'phrase' || mode === 'bunsetsu';
   return atoms.map((a, i) => {
     if (!phrase || i === 0) return false;
     const prev = must(atoms[i - 1]).text;
     if (scriptRun(a.text) !== '' && scriptRun(a.text) === scriptRun(prev)) return true;
-    if (endsInDigit(prev) && (scriptRun(a.text) !== '' || a.text === '%' || a.text === '％')) return true; // 2回目, 60分, 3ページ, 50％: a number keeps its counter (#745)
+    if (isWideDigit(a.text) && isWideDigit(prev)) return true; // １２: full-width digits are one atom each
+    if (endsInDigit(prev) && (scriptRun(a.text) !== '' || a.text === '％')) return 'number'; // (a half-width % is in the number's own atom)
     return mode === 'bunsetsu' && isHiragana(a.text) && !isWhitespace(prev) && prev !== '\n' && !CLAUSE_END.has(prev);
   });
 }
@@ -55,7 +59,7 @@ export function longestUnitWidth(atoms: string[], atomWidth: (atom: string) => n
   let best = 0, cur = 0;
   atoms.forEach((a, i) => {
     if (isWhitespace(a) || a === '\n') { best = Math.max(best, cur); cur = 0; return; }
-    cur = glue[i] ? cur + atomWidth(a) : (best = Math.max(best, cur), atomWidth(a));
+    cur = glue[i] === true ? cur + atomWidth(a) : (best = Math.max(best, cur), atomWidth(a));
   });
   return Math.max(best, cur);
 }
@@ -64,6 +68,7 @@ export function longestUnitWidth(atoms: string[], atomWidth: (atom: string) => n
 function scriptRun(atom: string): 'k' | 'h' | '' {
   if ([...atom].length !== 1) return '';
   const c = must(atom.codePointAt(0));
+  if (c === 0x30f5 || c === 0x30f6) return 'h'; // ヵ ヶ read as kanji (5ヶ月)
   if ((c >= 0x30a1 && c <= 0x30ff) || (c >= 0xff66 && c <= 0xff9f)) return 'k';
   if ((c >= 0x4e00 && c <= 0x9fff) || (c >= 0x3400 && c <= 0x4dbf) || c === 0x3005) return 'h';
   return '';
@@ -108,6 +113,14 @@ export function wrapStyledAtoms<A extends {text: string; glue?: boolean}>(input:
     let j = i;
     while (j + 1 < atoms.length && (must(atoms[j + 1]).glue || runGlue[j + 1])) unit.push(must(atoms[++j]));
     let w = unit.reduce((s, a) => s + atomWidth(a), 0);
+    if (w > maxWidth && j > i && runGlue.slice(i + 1, j + 1).includes('number')) {
+      // too long for any line: first let the number go from its counter (2026 / 年度事業計画書, not 2026年度事業 / 計画書)
+      for (let k = i + 1; k <= j; k++) if (runGlue[k] === 'number') runGlue[k] = false;
+      j = i;
+      unit = [atom];
+      while (j + 1 < atoms.length && (must(atoms[j + 1]).glue || runGlue[j + 1])) unit.push(must(atoms[++j]));
+      w = unit.reduce((s, a) => s + atomWidth(a), 0);
+    }
     if (w > maxWidth && j > i) {
       // too long for any line: fall back to the characters (span-glued pieces still stay together)
       for (let k = i + 1; k <= j; k++) runGlue[k] = false;
