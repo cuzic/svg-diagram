@@ -32,11 +32,11 @@ export default function define() {
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
 
-test('a CommonJS .ts helper whose line starts with a dynamic import() stays CommonJS', () => {
+test('a CommonJS .ts helper with import type / export type lines and a dynamic import() stays CommonJS', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'typeless-cjs-'));
   try {
     fs.writeFileSync(path.join(dir, 'package.json'), '{"name": "x", "private": true}\n');
-    fs.writeFileSync(path.join(dir, 'lazy.ts'), "const later = () =>\n  import('node:path');\nmodule.exports = {count: 2, later};\n");
+    fs.writeFileSync(path.join(dir, 'lazy.ts'), "import type {Stats} from 'node:fs';\nexport type N = number;\nconst later = () =>\n  import('node:path');\nconst s: Stats | null = null;\nmodule.exports = {count: 2, later, s};\n");
     fs.writeFileSync(path.join(dir, 'flow.ts'), `import {diagram, flowchart} from 'svg-diagram';
 import helper from './lazy.ts';
 

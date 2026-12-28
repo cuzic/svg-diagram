@@ -60,8 +60,8 @@ export const inLoader = (): boolean => loading > 0;
 // A local .ts in a package.json without "type" resolves with no format, and Node then warns on every run (MODULE_TYPELESS_PACKAGE_JSON)
 // that it re-parsed it as an ES module. A diagram source is one (it has `export default`): say so when the file has import / export
 // lines, so a project made by `pnpm add` alone runs quietly. A CommonJS .ts (no such lines) is left to Node's own detection.
-// import(…) and import.meta are not ES module syntax a CommonJS file lacks; a template string's line starting with `import` still counts.
-const ESM_SYNTAX = /^\s*(?:import\b(?!\s*[(.])|export\b)/m;
+// import(…), import.meta, import type and export type / interface are not ES module syntax a CommonJS file lacks; a template string's line starting with `import` still counts.
+const ESM_SYNTAX = /^\s*(?:import\b(?!\s*(?:[(.]|type\s))|export\b(?!\s+(?:type|interface)\s))/m; // import type / export type are erased: no mark either
 function typed(r: ResolveResult): ResolveResult {
   const url = r.url.replace(/[?#].*$/, ''); // a .mts / .cts already has its format
   if (r.format != null || !local(url) || !url.endsWith('.ts')) return r; // node_modules: Node strips no types there
