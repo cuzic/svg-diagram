@@ -487,3 +487,11 @@ test('check --docs (PR #729 round 3): an SVG used with a title or through <img> 
   const r = run(root);
   assert.deepEqual(orphans(r.stdout), [], r.stdout);
 });
+
+test('scanRasterUses (PR #729 round 4): a code span starts at a whole backtick run, so a stray ``` does not reach over a comment; a hostile page stays fast', () => {
+  assert.deepEqual(scanRasterUses('Open a fence with ``` here `x`. <!-- ![old](old.png) --> and `y`.\n'), []);
+  const hostile = Array.from({length: 4000}, (_, i) => '`'.repeat(1 + (i % 7)) + 'a').join(' ');
+  const t0 = performance.now();
+  scanRasterUses(hostile);
+  assert.ok(performance.now() - t0 < 5000, 'too slow');
+});

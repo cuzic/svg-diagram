@@ -39,7 +39,7 @@ function visible(text: string): string {
   const t = lines.join('\n');
   // comments are found with code spans masked (a `<!--` quoted in backticks opens none), then blanked in the text itself
   // one pass from the left: a code span (not across a blank line) or a comment, whichever starts first; only comments are blanked
-  return t.replace(/(`+)(?:[^`\n]|\n(?![ \t]*\r?\n)|`+(?<!(?<!`)\1)(?!`))*?\1(?!`)|<!--[\s\S]*?-->/g, c => c.startsWith('<!--') ? c.replace(/[^\n]/g, ' ') : c);
+  return t.replace(/(?<!`)(`+)(?!`)(?:[^`\n]|\n(?![ \t]*\r?\n)|`+(?<!(?<!`)\1)(?!`))*?\1(?!`)|<!--[\s\S]*?-->/g, c => c.startsWith('<!--') ? c.replace(/[^\n]/g, ' ') : c);
 }
 const lineAt = (text: string, i: number): number => text.slice(0, i).split('\n').length;
 
