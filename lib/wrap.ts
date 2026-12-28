@@ -35,6 +35,8 @@ export type {WrapMode} from './types/core.ts';
 const isHiragana = (atom: string): boolean => { if ([...atom].length !== 1) return false; const c = must(atom.codePointAt(0)); return c >= 0x3041 && c <= 0x309f; };
 const CLAUSE_END: ReadonlySet<string> = new Set('、。，．！？'.split(''));
 
+const endsInDigit = (t: string): boolean => /[0-9０-９]$/.test(t);
+
 /** Per atom: does it continue the atom before it (one unit for breaking) because of the script runs ('phrase' / 'bunsetsu') or, in 'bunsetsu', a hiragana that follows a character? */
 function runGlueOf(atoms: {text: string}[], mode: WrapMode): boolean[] {
   const phrase = mode === 'phrase' || mode === 'bunsetsu';
@@ -42,6 +44,7 @@ function runGlueOf(atoms: {text: string}[], mode: WrapMode): boolean[] {
     if (!phrase || i === 0) return false;
     const prev = must(atoms[i - 1]).text;
     if (scriptRun(a.text) !== '' && scriptRun(a.text) === scriptRun(prev)) return true;
+    if (endsInDigit(prev) && (scriptRun(a.text) !== '' || a.text === '%' || a.text === '％')) return true; // 2回目, 60分, 3ページ, 50％: a number keeps its counter (#745)
     return mode === 'bunsetsu' && isHiragana(a.text) && !isWhitespace(prev) && prev !== '\n' && !CLAUSE_END.has(prev);
   });
 }

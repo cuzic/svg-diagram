@@ -177,7 +177,8 @@ function unusedSpace(laidOut: LaidOutBand[], out: LayoutMetric[]): void {
   laidOut.forEach((b, i) => {
     if (b.type === 'box') judgeBox(b);
     else if (b.type === 'row' || b.type === 'grid') b.children.forEach(judgeBox);
-    else if (b.type === 'group' && b.frame !== false && !pics.some(p => inside(b, p))) {
+    // valign: 'top' is the author's choice to keep the room under the content (#746)
+    else if (b.type === 'group' && b.frame !== false && b.valign !== 'top' && !pics.some(p => inside(b, p))) {
       // what sits inside the frame: every later band that lies within it
       const within = laidOut.slice(i + 1).map(extentOf).filter((r): r is Rect => r !== null && inside(r, b));
       if (!within.length) return;

@@ -24,6 +24,12 @@ test('layout-sibling-size: 444 / 440 is one grid step off; equal widths and a re
   assert.deepEqual(rules([frame(20, 20, 300, 100), frame(340, 20, 580, 100)]), []);
 });
 
+test('layout-unused-space: a group the author set valign: top keeps the room under it (#746)', () => {
+  const g = (extra: object) => [{...frame(20, 20, 200, 300), ...extra} as unknown as LaidOutBand, textBox(40, 60, 160, 40)];
+  assert.deepEqual(rules(g({})), ['layout-unused-space']);
+  assert.deepEqual(rules(g({valign: 'top'})), []);
+});
+
 test('layout-sibling-size measures the drawn edges (the emitter snaps left and right edges separately)', () => {
   // 442 + 442 with a gap of 16 draws as 20..464 and 480..920 = widths 444 and 440
   const m = layoutMetrics([frame(20, 20, 442, 100), frame(478, 20, 442, 100)], {width: 940});
