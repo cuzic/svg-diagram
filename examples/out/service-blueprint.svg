@@ -95,5 +95,5 @@
 
   <path d="M792,232 L792,205 L792,185" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
 
-  <path d="M665,400 L665,371 L537,371 L537,365" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+  <path d="M537,400 L537,371 L537,365" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
 </svg>

@@ -40,21 +40,27 @@ const LEVEL_CLEAR = 12;
  * line would come out slightly slanted (or, as an elbow, with a tiny step). When one end's middle is well inside the other box's
  * height, only the other end moves (to that middle; when both qualify, the end on the taller box); otherwise, when the two heights overlap enough, both ends move to the middle
  * of the overlap. An arrow of a branch() fan moves only its target end, so the fan keeps one start. An end placed with `@` stays put.
+ * a.bottom → b.top (or a.top → b.bottom) is the same across x (ADR 0146 U2): boxes of different widths or places, a chevron step over a
+ * column, get a vertical line, so a plain label sits beside it, not on it.
  */
 function levelSides(band: ConnectBand, fromSide: string, toSide: string, fromRect: Rect, toRect: Rect, from: Point, to: Point): void {
   if (band.route !== 'straight' && band.route !== 'elbow') return;
-  const facing = (fromSide === 'right' && toSide === 'left' && to.x >= from.x) || (fromSide === 'left' && toSide === 'right' && to.x <= from.x);
+  const across = (a: string, b: string, ahead: boolean) => (fromSide === a && toSide === b && ahead) || (fromSide === b && toSide === a && !ahead);
+  const sideways = across('right', 'left', to.x >= from.x), upDown = across('bottom', 'top', to.y >= from.y);
   const placed = (ref: string): boolean => /:[^:]*@/.test(ref);
-  if (!facing || placed(band.from) || placed(band.to) || from.y === to.y) return;
-  const within = (y: number, r: Rect): boolean => y >= r.y + LEVEL_CLEAR && y <= r.y + r.h - LEVEL_CLEAR;
-  // the end on the taller box moves, so the line runs at the shorter box's middle (a fan keeps its start, whatever the heights)
-  const moveFrom = !band.fan && toRect.h < fromRect.h && within(to.y, fromRect);
-  if (moveFrom) { from.y = to.y; return; }
-  if (within(from.y, toRect)) { to.y = from.y; return; }
+  if ((!sideways && !upDown) || placed(band.from) || placed(band.to)) return;
+  // the coordinate to level and the box's extent along it: y and height for a sideways line, x and width for an up-down one
+  const [k, len] = sideways ? ['y', 'h'] as const : ['x', 'w'] as const;
+  if (from[k] === to[k]) return;
+  const within = (v: number, r: Rect): boolean => v >= r[k] + LEVEL_CLEAR && v <= r[k] + r[len] - LEVEL_CLEAR;
+  // the end on the larger box moves, so the line runs at the smaller box's middle (a fan keeps its start, whatever the sizes)
+  const moveFrom = !band.fan && toRect[len] < fromRect[len] && within(to[k], fromRect);
+  if (moveFrom) { from[k] = to[k]; return; }
+  if (within(from[k], toRect)) { to[k] = from[k]; return; }
   if (band.fan) return;
-  if (within(to.y, fromRect)) { from.y = to.y; return; }
-  const lo = Math.max(fromRect.y, toRect.y) + LEVEL_CLEAR, hi = Math.min(fromRect.y + fromRect.h, toRect.y + toRect.h) - LEVEL_CLEAR;
-  if (hi >= lo) from.y = to.y = (lo + hi) / 2;
+  if (within(to[k], fromRect)) { from[k] = to[k]; return; }
+  const lo = Math.max(fromRect[k], toRect[k]) + LEVEL_CLEAR, hi = Math.min(fromRect[k] + fromRect[len], toRect[k] + toRect[len]) - LEVEL_CLEAR;
+  if (hi >= lo) from[k] = to[k] = (lo + hi) / 2;
 }
 
 const ANNOT_LEG = 16, ANNOT_GAP = 4, CALLOUT_LEN = 28;

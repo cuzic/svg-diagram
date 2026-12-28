@@ -1,6 +1,6 @@
 # ADR 0146: 本線と枝分かれ（表の多いデッキを図に替える形）
 
-- 状態: 決定（オーナー決定 2026-12-28: 案 A。G3 の直し（`levelSides` を上下の線に広げる）も入れる）。U1 実装済み
+- 状態: 決定（オーナー決定 2026-12-28: 案 A。G3 の直し（`levelSides` を上下の線に広げる）も入れる）。U1 実装済み（#742）。U2 実装済み
 - 日付: 2026-12-28
 - 基点: `origin/main`（635341e4）
 - レビュー: Opus 1 回目(`docs/reviews/pr741-round1.md`。Blocker 1・Major 2)、2 回目(`docs/reviews/pr741-round2.md`。Blocker 0・Major 0、収束)
