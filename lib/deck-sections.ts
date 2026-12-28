@@ -150,7 +150,7 @@ const STATUS_WORD: Record<Status, string> = {done: '済', current: 'いまここ
 const ANSWER_WORD: Record<Status, string> = {done: '答えた', current: 'いまここ', next: 'まだ'};
 
 /** Each slide's path of sections (the section it names, else the one named before it). */
-function slidePaths(deck: SectionDeck): (DeckSection[] | undefined)[] {
+export function slidePaths(deck: SectionDeck): (DeckSection[] | undefined)[] {
   const paths = flattenSections(deck.sections);
   let current: DeckSection[] | undefined;
   return deck.slides.map(s => { if (s.section !== undefined) current = paths.get(s.section); return current; });
