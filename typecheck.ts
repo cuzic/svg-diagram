@@ -4,6 +4,7 @@
 // `import ... from 'svg-diagram'` and @types/node are resolved from the project when installed there; when they are not (this tool run globally,
 // nothing installed next to the diagrams), the check goes through a temporary tsconfig that extends the project's and points them at this tool's own copies.
 import {createRequire} from 'node:module';
+import {cmdLine} from './lib/win-cmd.ts';
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -99,8 +100,10 @@ if (!hasConfig || files.length || Object.keys(paths).length || typeRoots.length)
 }
 // Ctrl-C reaches tsc too; this process waits for it and still removes the temporary config instead of dying first
 if (temp) process.on('SIGINT', () => {});
-// a `tsc.cmd` on Windows only starts through the shell (quoted: it may sit under "Program Files")
-const shell = process.platform === 'win32' && !tsc.args.length;
-const r = spawnSync(shell ? `"${tsc.cmd}"` : tsc.cmd, [...tsc.args, '-p', config, '--noEmit', ...tscArgs], {stdio: 'inherit', shell});
+// a `tsc.cmd` on Windows only starts through the shell: one line with every argument quoted (lib/win-cmd.ts)
+const argv = [...tsc.args, '-p', config, '--noEmit', ...tscArgs];
+const r = process.platform === 'win32' && !tsc.args.length
+  ? spawnSync(cmdLine(tsc.cmd, argv), {stdio: 'inherit', shell: true})
+  : spawnSync(tsc.cmd, argv, {stdio: 'inherit'});
 if (temp) fs.rmSync(temp, {force: true});
 process.exit(r.status ?? 1);

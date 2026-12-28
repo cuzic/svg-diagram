@@ -74,7 +74,7 @@ function discover(family: FontFamily, weight: number): {file: string; index: num
     const name = raw.trim().replace(/^['"]|['"]$/g, '');
     let out: string;
     try { out = execFileSync('fc-match', ['-f', '%{file}\t%{index}\t%{family}', `${name}:weight=${fcWeight(weight)}`], {encoding: 'utf8'}); }
-    catch { return systemFont(family, weight); }
+    catch { return systemFont(family, weight, process.platform, undefined, nameMatches(family)); }
     const [file, index, fam] = out.split('\t');
     if (!file) continue;
     if (GENERIC.has(name) || must(fam).split(',').some(f => f.trim().toLowerCase() === name.toLowerCase())) return {file, index: Number(index) & 0xffff};
@@ -88,7 +88,7 @@ const SYSTEM_FONTS: Partial<Record<NodeJS.Platform, {dir: () => string; files: R
   win32: {
     dir: () => path.join(process.env['WINDIR'] ?? 'C:\\Windows', 'Fonts'),
     files: {
-      sans: [['YuGothR.ttc#0', 'YuGothB.ttc#0'], ['meiryo.ttc#0', 'meiryob.ttc#0']],
+      sans: [['YuGothR.ttc', 'YuGothB.ttc'], ['meiryo.ttc', 'meiryob.ttc']],
       mono: [['consola.ttf', 'consolab.ttf'], ['cour.ttf', 'courbd.ttf']],
       emoji: [['seguiemj.ttf', 'seguiemj.ttf']],
     },
@@ -96,22 +96,32 @@ const SYSTEM_FONTS: Partial<Record<NodeJS.Platform, {dir: () => string; files: R
   darwin: {
     dir: () => '/System/Library/Fonts',
     files: {
-      sans: [['ヒラギノ角ゴシック W3.ttc#0', 'ヒラギノ角ゴシック W6.ttc#0']],
-      mono: [['SFNSMono.ttf', 'SFNSMono.ttf'], ['Menlo.ttc#0', 'Menlo.ttc#1']],
-      emoji: [['Apple Color Emoji.ttc#0', 'Apple Color Emoji.ttc#0']],
+      sans: [['ヒラギノ角ゴシック W3.ttc', 'ヒラギノ角ゴシック W6.ttc']],
+      mono: [['SFNSMono.ttf', 'SFNSMono.ttf'], ['Menlo.ttc', 'Menlo.ttc']],
+      emoji: [], // Apple Color Emoji is about 200 MB of pictures: an emoji's width falls back to the sans font
     },
   },
 };
-/** The first of the OS's own files for the family that is there; null on another OS or when none is. */
-export function systemFont(family: FontFamily, weight: number, platform: NodeJS.Platform = process.platform, dir?: string): {file: string; index: number} | null {
+/** The first face of the OS's own files for the family that is there and that `accept` takes (a .ttc's faces in order); null on another
+ *  OS or when none is. */
+export function systemFont(family: FontFamily, weight: number, platform: NodeJS.Platform = process.platform, dir?: string,
+  accept: (file: string, index: number) => boolean = (_, index) => index === 0): {file: string; index: number} | null {
   const os = SYSTEM_FONTS[platform];
   if (!os) return null;
   for (const [regular, bold] of os.files[family]) {
-    const spec = parseSpec(path.join(dir ?? os.dir(), weight >= 600 ? bold : regular));
-    if (fs.existsSync(spec.file)) return spec;
+    const file = path.join(dir ?? os.dir(), weight >= 600 ? bold : regular);
+    if (!fs.existsSync(file)) continue;
+    for (let index = 0; index < (/\.ttc$/i.test(file) ? 16 : 1); index++) if (accept(file, index)) return {file, index};
   }
   return null;
 }
+/** A face whose family is one the stack names (or that name and a weight, "Hiragino Sans W3"), so a collection's UI or other weight is passed over. */
+const nameMatches = (family: FontFamily) => (file: string, index: number): boolean => {
+  const names = FONT_STACKS[family].split(',').map(n => n.trim().replace(/^['"]|['"]$/g, '').toLowerCase());
+  let name: string;
+  try { name = load(file, index).name.toLowerCase(); } catch { return false; }
+  return names.some(n => name === n || new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} w\\d$`).test(name));
+};
 
 const resolved = new Map<string, Loaded | null>();
 function fontFor(family: FontFamily, weight: number, specs?: FontSpecs, required = true): Loaded | null {

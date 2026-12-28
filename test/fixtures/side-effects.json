@@ -150,5 +150,5 @@
   "show-diagram.ts": {"count": 222, "reason": "Runs the show CLI and displays or writes diagram previews."},
   "site-diagram.ts": {"count": 542, "reason": "Runs the site CLI and writes the deck website."},
   "spec-diagram.ts": {"count":10,"reason":"Runs the JSON spec CLI and reports its exit code."},
-  "typecheck.ts": {"count": 118, "reason": "Runs the typecheck CLI and launches the project compiler."}
+  "typecheck.ts": {"count": 120, "reason": "Runs the typecheck CLI and launches the project compiler."}
 }

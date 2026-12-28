@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import {spawnSync} from 'node:child_process';
+import {spawn, spawnSync} from 'node:child_process';
+import {must} from '../lib/must.ts';
 import {pathToFileURL} from 'node:url';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -324,6 +325,34 @@ test('bin/svg-diagram: --help prints the list of commands and succeeds; a comman
   const diff = bin(proj, 'diff', '--help');
   assert.equal(diff.status, 0, out(diff));
   assert.equal(diff.stdout.split('\n').filter(Boolean).length, 2, diff.stdout);
+});
+
+test('bin/svg-diagram: every command has its usage line for --help, and the command runs in the launcher\'s own process (a signal reaches it)', async () => {
+  const launcher = fs.readFileSync(BIN, 'utf8');
+  const scripts = Object.keys(JSON.parse(must(must(/const SCRIPTS = (\{[\s\S]*?\});/.exec(launcher))[1])));
+  for (const cmd of scripts.filter(c => !['check', 'overlay', 'annotate', 'site'].includes(c))) {
+    const r = bin(proj, cmd, '--help');
+    assert.equal(r.status, 0, `${cmd}: ${out(r)}`);
+    assert.match(r.stdout, new RegExp(`^svg-diagram ${cmd} `), cmd);
+  }
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-same-process-'));
+  try {
+    fs.mkdirSync(path.join(root, 'bin'));
+    fs.mkdirSync(path.join(root, 'dist'));
+    fs.copyFileSync(BIN, path.join(root, 'bin', 'svg-diagram.js'));
+    fs.writeFileSync(path.join(root, 'package.json'), '{"type": "module"}');
+    fs.writeFileSync(path.join(root, 'dist', 'build-diagram.js'), '');
+    fs.writeFileSync(path.join(root, 'dist', 'serve-diagram.js'), 'console.log(process.pid); setTimeout(() => {}, 5000);');
+    const child = spawn(process.execPath, [path.join(root, 'bin', 'svg-diagram.js'), 'serve'], {stdio: ['ignore', 'pipe', 'inherit']});
+    const stop = setTimeout(() => child.kill('SIGKILL'), 20_000); // a launcher that does not pass the signal on must not hang the run
+    const pid = await new Promise<string>(resolve => child.stdout.once('data', d => resolve(String(d).trim())));
+    if (pid !== String(child.pid)) child.kill('SIGKILL');
+    assert.equal(pid, String(child.pid), 'the script runs in the launcher\'s process');
+    child.kill('SIGTERM');
+    const [code, signal] = await new Promise<[number | null, string | null]>(resolve => child.once('exit', (c, sg) => resolve([c, sg])));
+    clearTimeout(stop);
+    assert.deepEqual([code, signal], [null, 'SIGTERM']);
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
 });
 
 test('bin/svg-diagram: no arguments or an unknown command prints the usage and exits 2', () => {
