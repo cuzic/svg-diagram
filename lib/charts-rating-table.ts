@@ -37,12 +37,12 @@ export function layoutRatingTable<T>(t: RatingTable<T>, look: RatingLook<T>, g: 
   const S = g.size, c = new Canvas(g.x, g.y, g.w, 100, S, g.widthOf, g.wrap), lh = c.lineH(), r1 = (v: number) => Math.round(v * 10) / 10, {who, ratingW} = look;
   const highlight = t.highlight ?? [], inset = t.ruled ? 8 : 4, boldHead = (k: string) => t.ruled || highlight.includes(k);
   // Kinsoku can leave a line one character past the width asked for (a small kana that may not start a line), so narrow the wrap until every line fits.
-  const tryFit = (s: string, wrapW: number, limit: number, bold: boolean): string[] | null => {
-    for (let w = wrapW; w > 0; w -= S / 2) { const ls = c.wrap(s, w, bold); if (ls.every(l => c.tw(l, bold) <= limit + 0.5)) return ls; }
+  const tryFit = (s: string, wrapW: number, limit: number, bold: boolean, breakLong?: boolean): string[] | null => {
+    for (let w = wrapW; w > 0; w -= S / 2) { const ls = c.wrap(s, w, bold, breakLong); if (ls.every(l => c.tw(l, bold) <= limit + 0.5)) return ls; }
     return null;
   };
-  const fit = (s: string, wrapW: number, limit: number, bold: boolean, what: string): string[] => {
-    return tryFit(s, wrapW, limit, bold) ?? fail(who, `${what} is too long for ${Math.round(limit)}px (shorten it, or raise width)`);
+  const fit = (s: string, wrapW: number, limit: number, bold: boolean, what: string, breakLong?: boolean): string[] => {
+    return tryFit(s, wrapW, limit, bold, breakLong) ?? fail(who, `${what} is too long for ${Math.round(limit)}px (shorten it, or raise width)`);
   };
   // The header column may not be narrower than the widest unbreakable piece of a name (plus the 8px padding each side), even above the cap.
   const atomW = (v: string, bold: boolean) => Math.max(...c.wrap(v, 1, bold).map(l => c.tw(l, bold)));
@@ -50,13 +50,15 @@ export function layoutRatingTable<T>(t: RatingTable<T>, look: RatingLook<T>, g: 
   const rowW = Math.max(floorW, Math.min(Math.max(...t.rows.map(r => c.tw(r, true)), t.corner ? c.tw(t.corner) : 0) + 16, g.w * (t.ruled ? 0.24 : 0.38)));
   const colW = (g.w - rowW) / t.cols.length, noteW = colW - ratingW - 16;
   if (t.ruled ? noteW < S * 4 : colW < ratingW) fail(who, `${t.cols.length} columns do not fit in ${Math.round(g.w)}px (raise width, or use ${t.fewer ?? 'fewer columns'})`);
-  const heads = t.cols.map(k => (t.ruled ? tryFit(k, colW - 16, colW - 16, true) : null) ?? fit(k, colW - 8, colW - 4, boldHead(k), `the column name "${k}"`));
+  // #639: a column name or a note longer than its cell breaks inside the word, only when it does not fit whole (a column name even with
+  // the narrower padding); row names keep words whole (the header column widens to its widest word)
+  const heads = t.cols.map(k => (t.ruled ? tryFit(k, colW - 16, colW - 16, true) : null) ?? tryFit(k, colW - 8, colW - 4, boldHead(k)) ?? fit(k, t.ruled ? colW - 16 : colW - 8, colW - 4, boldHead(k), `the column name "${k}"`, true));
   const names = t.rows.map(r => fit(r, rowW - 16, rowW - 16, true, `the row name "${r}"`));
   const corner = t.corner ? fit(t.corner, rowW - 16, rowW - 16, false, 'the corner text') : [];
   const notes = t.cells.map(r => r.map(cell => {
     if (!t.ruled || !cell?.note) return [];
     const w = cell.rating === null ? colW - 16 : noteW;
-    return fit(cell.note, w, w, false, `the note "${cell.note}"`);
+    return tryFit(cell.note, w, w, false) ?? fit(cell.note, w, w, false, `the note "${cell.note}"`, true);
   }));
   const badge = t.badge;
   const headH0 = Math.max(corner.length, ...heads.map(l => l.length)) * lh + 12;
