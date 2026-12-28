@@ -48,7 +48,7 @@ But the new test does not typecheck, which breaks CI, and the heuristic turns tw
 Fix: iterate over named commands, e.g. `for (const [cmd, ...rest] of [['build', ...], ['check', ...]] as const)` and use `cmd`,
 or simply pass `` `${args[0]}` `` / `args.join(' ')` as the message.
 
-### M1 (Minor): a CommonJS `.ts` with a line starting `import(` or a template-literal line starting `import`/`export` is forced to ESM
+### m1 (Minor): a CommonJS `.ts` with a line starting `import(` or a template-literal line starting `import`/`export` is forced to ESM
 
 `lib/resolve-hook.ts:63` `const ESM_SYNTAX = /^\s*(?:import|export)\b/m;` matches `import('x').then(...)` (dynamic import is valid
 CommonJS) and any line inside a multi-line template literal or string that begins with `import` / `export` (for example a code sample).
