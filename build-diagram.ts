@@ -27,7 +27,7 @@
 import fs from 'fs';
 import path from 'path';
 import {spawnSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {installResolveHook} from './lib/resolve-hook.ts';
 import {must} from './lib/must.ts';
 import {assertBuildOutput} from './lib/build-verdict.ts';
@@ -192,7 +192,8 @@ try {
       failed = true;
     };
     let define: unknown;
-    try { define = (await import(abs)).default; } catch (err) { failedBuild(err); continue; }
+    // import() takes a URL: a Windows path (C:\…) is not one
+    try { define = (await import(pathToFileURL(abs).href)).default; } catch (err) { failedBuild(err); continue; }
     if (typeof define !== 'function') {
       failedBuild(new Error('no default export function — see the header comment for the expected shape'));
       continue;

@@ -10,7 +10,7 @@ import {spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const BUILD = path.join(ROOT, 'build-diagram.ts'), CHECK = path.join(ROOT, 'check-diagram.ts'), BIN = path.join(ROOT, 'bin', 'svg-diagram');
+const BUILD = path.join(ROOT, 'build-diagram.ts'), CHECK = path.join(ROOT, 'check-diagram.ts'), BIN = path.join(ROOT, 'bin', 'svg-diagram.js');
 const node = (cwd: string, script: string, ...args: string[]) => spawnSync(process.execPath, [script, ...args], {cwd, encoding: 'utf8'});
 const out = (r: ReturnType<typeof node>) => `${r.stdout}\n${r.stderr}`;
 
@@ -280,33 +280,24 @@ export default () => { const d = diagram({theme: 'blue', title: 't'}); d.add(wir
 });
 
 // ---- bin/svg-diagram ----------------------------------------------------------------------------------
-const bin = (cwd: string, ...args: string[]) => spawnSync('bash', [BIN, ...args], {cwd, encoding: 'utf8'});
+const bin = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [BIN, ...args], {cwd, encoding: 'utf8'});
 
 for (const layout of ['source', 'dist']) {
   test(`bin/svg-diagram (${layout}): requires Node 22.18`, async t => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-node-floor-'));
     t.after(() => fs.rmSync(root, {recursive: true, force: true}));
-    const binDir = path.join(root, 'bin');
-    fs.mkdirSync(binDir);
-    const launcher = path.join(binDir, 'svg-diagram');
+    fs.mkdirSync(path.join(root, 'bin'));
+    const launcher = path.join(root, 'bin', 'svg-diagram.js');
     fs.copyFileSync(BIN, launcher);
-    if (layout === 'dist') {
-      fs.mkdirSync(path.join(root, 'dist'));
-      fs.writeFileSync(path.join(root, 'dist', 'build-diagram.js'), '');
-    }
-
-    const run = (major: number, minor: number) => {
-      fs.writeFileSync(path.join(binDir, 'node'), `#!/bin/sh
-case "$1" in
-  -p) echo '${major} ${minor}' ;;
-  -v) echo 'v${major}.${minor}.0' ;;
-  *) printf '%s\\n' "$@" ;;
-esac
-`, {mode: 0o755});
-      return spawnSync('bash', [launcher, 'check', '--strict', 'src/flow.ts'], {
-        cwd: root, encoding: 'utf8', env: {...process.env, PATH: `${binDir}${path.delimiter}${process.env['PATH']}`},
-      });
-    };
+    fs.writeFileSync(path.join(root, 'package.json'), '{"type": "module"}');
+    const script = layout === 'dist' ? path.join(root, 'dist', 'check-diagram.js') : path.join(root, 'check-diagram.ts');
+    fs.mkdirSync(path.dirname(script), {recursive: true});
+    if (layout === 'dist') fs.writeFileSync(path.join(root, 'dist', 'build-diagram.js'), '');
+    fs.writeFileSync(script, 'console.log(JSON.stringify(process.argv.slice(2)));');
+    // the launcher reads the running Node's version: pretend another one
+    const run = (major: number, minor: number) => spawnSync(process.execPath, [
+      '--import', `data:text/javascript,Object.defineProperty(process.versions,'node',{value:'${major}.${minor}.0'})`, launcher, 'check', '--strict', 'src/flow.ts',
+    ], {cwd: root, encoding: 'utf8'});
 
     for (const [major, minor] of [[21, 99], [22, 17]] as const) {
       await t.test(`rejects Node ${major}.${minor}`, () => {
@@ -316,18 +307,24 @@ esac
         assert.equal(r.stderr, `svg-diagram: Node 22.18 以上が要る(今は v${major}.${minor}.0)。Node を 22.18 以上に上げる\n`);
       });
     }
-
-    const script = layout === 'dist' ? 'dist/check-diagram.js' : 'check-diagram.ts';
     for (const [major, minor] of [[22, 18], [23, 0], [24, 0]] as const) {
-      await t.test(`accepts Node ${major}.${minor}`, () => {
+      await t.test(`accepts Node ${major}.${minor} and runs ${layout === 'dist' ? 'dist/check-diagram.js' : 'check-diagram.ts'}`, () => {
         const r = run(major, minor);
         assert.equal(r.status, 0, out(r));
-        assert.equal(r.stderr, '');
-        assert.equal(r.stdout, `${path.join(root, script)}\n--strict\nsrc/flow.ts\n`);
+        assert.equal(r.stdout, '["--strict","src/flow.ts"]\n');
       });
     }
   });
 }
+
+test('bin/svg-diagram: --help prints the list of commands and succeeds; a command\'s --help prints its usage lines', () => {
+  const r = bin(proj, '--help');
+  assert.equal(r.status, 0, out(r));
+  assert.match(r.stdout, /svg-diagram build <source\.ts>/);
+  const diff = bin(proj, 'diff', '--help');
+  assert.equal(diff.status, 0, out(diff));
+  assert.equal(diff.stdout.split('\n').filter(Boolean).length, 2, diff.stdout);
+});
 
 test('bin/svg-diagram: no arguments or an unknown command prints the usage and exits 2', () => {
   for (const args of [[], ['frobnicate']]) {
@@ -370,7 +367,7 @@ test('init makes a project that typechecks its type setting, and never overwrite
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svgd-init-'));
   fs.writeFileSync(path.join(dir, 'package.json'), '{"name":"x"}\n');
   fs.writeFileSync(path.join(dir, 'tsconfig.json'), '{"keep":true}\n');
-  const r = spawnSync(BIN, ['init'], {cwd: dir, encoding: 'utf8'});
+  const r = spawnSync(process.execPath, [BIN, 'init'], {cwd: dir, encoding: 'utf8'});
   assert.equal(r.status, 0, out(r));
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).type, 'module');
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'tsconfig.json'), 'utf8')), {keep: true});
@@ -926,16 +923,16 @@ test('check --docs: a source behind a figure that also is an argument is one bui
 
 test('bin --help / -h: a command without its own help prints its usage line and exits 0 (it once read --help as a file name)', () => {
   for (const [cmd, flag] of [['build', '--help'], ['pptx-deck', '--help'], ['deck', '-h']] as const) {
-    const r = spawnSync('bash', [BIN, cmd, flag], {encoding: 'utf8'});
+    const r = spawnSync(process.execPath, [BIN, cmd, flag], {encoding: 'utf8'});
     assert.equal(r.status, 0, out(r));
     assert.match(r.stdout, new RegExp(`^svg-diagram ${cmd} `));
   }
   // a typo is not a command: the list of commands, exit 2 (as without --help)
-  const typo = spawnSync('bash', [BIN, 'buid', '--help'], {encoding: 'utf8'});
+  const typo = spawnSync(process.execPath, [BIN, 'buid', '--help'], {encoding: 'utf8'});
   assert.equal(typo.status, 2, out(typo));
   assert.match(typo.stdout, /svg-diagram build /);
   // check keeps its own, longer help
-  const check = spawnSync('bash', [BIN, 'check', '--help'], {encoding: 'utf8'});
+  const check = spawnSync(process.execPath, [BIN, 'check', '--help'], {encoding: 'utf8'});
   assert.equal(check.status, 0, out(check));
   assert.match(check.stdout, /--format/);
 });

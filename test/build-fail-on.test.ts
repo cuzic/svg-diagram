@@ -9,7 +9,7 @@ import {spawnSync} from 'node:child_process';
 import {kitchenPng} from './helpers/png.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const BIN = path.join(ROOT, 'bin/svg-diagram');
+const BIN = path.join(ROOT, 'bin/svg-diagram.js');
 
 test('build --fail-on error: advisories alone exit 0 and are shown; the default fails on them; a bad value is refused', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fail-on-'));
@@ -25,7 +25,7 @@ export default function define() {
   );
 }
 `);
-    const build = (...args: string[]) => spawnSync('bash', [BIN, 'build', 'f.ts', '--out', 'f.svg', ...args], {cwd: dir, encoding: 'utf8'});
+    const build = (...args: string[]) => spawnSync(process.execPath, [BIN, 'build', 'f.ts', '--out', 'f.svg', ...args], {cwd: dir, encoding: 'utf8'});
     const strict = build();
     assert.equal(strict.status, 1, strict.stdout + strict.stderr);
     assert.match(strict.stderr, /✗ lint-svg\.ts --strict が通らない（advisory の指摘で失敗/, 'the header says only advisories failed');

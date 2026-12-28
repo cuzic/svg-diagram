@@ -137,7 +137,7 @@ test('the CLI writes the Markdown and the SVGs, and writes nothing when a figure
   const dir = tmp();
   fs.writeFileSync(path.join(dir, 'flow.diagram.ts'), ok('流れ'));
   fs.writeFileSync(path.join(dir, 'in.md'), '![流れ](flow.diagram.ts)\n');
-  const run = (...a: string[]) => spawnSync(path.join(ROOT, 'bin/svg-diagram'), ['md', ...a], {encoding: 'utf8', cwd: dir});
+  const run = (...a: string[]) => spawnSync(process.execPath, [path.join(ROOT, 'bin/svg-diagram.js'), 'md', ...a], {encoding: 'utf8', cwd: dir});
   const good = run('in.md', '--out', 'out/out.md', '--svg-dir', 'out/img');
   assert.equal(good.status, 0, good.stderr);
   const md = fs.readFileSync(path.join(dir, 'out/out.md'), 'utf8');
@@ -158,7 +158,7 @@ test('the CLI writes the Markdown and the SVGs, and writes nothing when a figure
 test('two pages that share one svg folder do not overwrite each other\'s figures', () => {
   const dir = tmp();
   for (const d of ['a', 'b']) { fs.mkdirSync(path.join(dir, d)); fs.writeFileSync(path.join(dir, d, 'flow.diagram.ts'), ok(`図${d}`)); fs.writeFileSync(path.join(dir, `p${d}.md`), `![](${d}/flow.diagram.ts)\n`); }
-  const run = (...a: string[]) => spawnSync(path.join(ROOT, 'bin/svg-diagram'), ['md', ...a], {encoding: 'utf8', cwd: dir});
+  const run = (...a: string[]) => spawnSync(process.execPath, [path.join(ROOT, 'bin/svg-diagram.js'), 'md', ...a], {encoding: 'utf8', cwd: dir});
   assert.equal(run('pa.md', '--out', 'out/pa.md').status, 0);
   assert.equal(run('pb.md', '--out', 'out/pb.md').status, 0);
   const files = fs.readdirSync(path.join(dir, 'out/svg'));

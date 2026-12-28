@@ -35,7 +35,7 @@ if (pkgPath) tsc = {cmd: process.execPath, args: [path.join(path.dirname(pkgPath
 else {
   const g = onPath();
   if (!g) { console.error('typescript が見つからない。`pnpm add -D typescript @types/node` を実行する（グローバル運用なら `pnpm add -g typescript`。clone 版の svg-diagram は、その clone で `pnpm install` すれば自身の typescript を使う）'); process.exit(2); }
-  tsc = {cmd: g, args: []};
+  tsc = process.platform === 'win32' ? {cmd: process.env['ComSpec'] ?? 'cmd.exe', args: ['/d', '/s', '/c', g]} : {cmd: g, args: []};
 }
 
 // This tool's own copies: the .ts sources in a clone, dist/ in a package.
