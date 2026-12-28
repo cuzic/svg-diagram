@@ -606,3 +606,35 @@ test('a line broken at a space keeps the space at its end, in a box and a table 
   assert.ok(!texts.some(t => t?.endsWith(' ') && /Centred|wrap here/.test(t)), 'a centred line gets no space');
   assert.ok(texts.length > 6 && texts.join('').includes('Use git revert to undo the merge commit safely') && texts.join('').includes('Creates a new commit that undoes an earlier commit safely'), JSON.stringify(texts));
 });
+
+test('an image band puts its labels over the picture as editable shapes (ADR 0145)', async () => {
+  const {image} = await import('../lib/bands/image.ts');
+  const {prepareBands} = await import('../lib/core.ts');
+  const {planSlide, fontsOf} = await import('../lib/pptx/slide.ts');
+  const gif = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  const opts = {measure: ({text, size}: {text: string; size: number}) => ({w: [...text].length * size * 0.6, h: size}), title: 'Labels'};
+  const {placed} = await prepareBands([image(gif, {id: 'pic', alt: 'Room', width: 320, labels: [{text: 'Window', at: [0.1, 0.1]}]})], opts);
+  const plan = planSlide(placed, fontsOf());
+  assert.equal(plan.pictures.length, 1);
+  assert.doesNotMatch(plan.pictures[0]!.svg, /Window/);
+  assert.match(plan.xml, /<a:t>Window<\/a:t>/);
+  // the picture comes first, so the labels sit over it
+  assert.ok(plan.xml.indexOf('<p:pic>') < plan.xml.indexOf('name="labels"'));
+  const {imagePptx} = await import('../lib/pptx/image-labels.ts');
+  assert.equal(BAND_HANDLERS.image, imagePptx);
+});
+
+test('splitAtPicture keeps the picture alone and refuses what it cannot layer', async () => {
+  const {splitAtPicture} = await import('../lib/pptx/image-labels.ts');
+  const head = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><title>t</title>';
+  const img = '<image x="0" y="0" width="10" height="10" href="data:,"/>';
+  const split = splitAtPicture(`${head}<defs><clipPath id="c"><rect width="5" height="5"/></clipPath></defs>${img}<text x="1" y="2">A</text></svg>`);
+  assert.ok(split);
+  assert.match(split.picture, /<image[^>]*\/>\n<\/svg>$/);
+  assert.doesNotMatch(split.picture, /<text/);
+  assert.doesNotMatch(split.over, /<image/);
+  assert.match(split.over, /<text x="1" y="2">A<\/text>/);
+  assert.equal(splitAtPicture(`${head}<rect width="10" height="10"/>${img}</svg>`), undefined);
+  assert.equal(splitAtPicture(`${head}${img}${img}</svg>`), undefined);
+  assert.equal(splitAtPicture(`${head}</svg>`), undefined);
+});

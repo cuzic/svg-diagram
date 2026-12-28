@@ -21,13 +21,14 @@ import {timelinePptx} from './timeline-band.ts';
 import {chartPptx} from './chart-band.ts';
 import {ganttPptx} from './gantt-band.ts';
 import {terminalPptx} from './terminal-band.ts';
+import {imagePptx} from './image-labels.ts';
 
 /** One disposition per laid-out band type; a missing band type fails compilation. */
 export const BAND_HANDLERS = {
   caption: captionPptx, box: boxPptx, banner: bannerPptx, group: groupPptx, row: rowPptx, grid: gridPptx, table: tablePptx,
   legend: legendPptx, swimlane: 'image', wireframe: 'image', screens: 'image', sequence: 'image', raw: 'image', pyramid: pyramidPptx,
   curve: 'image', plane: 'image', quadrant: quadrantPptx, wordart: 'image', chevron: flowPptx, funnel: flowPptx, cycle: flowPptx,
-  venn: flowPptx, concentric: flowPptx, emblem: flowPptx, valueChain: flowPptx, bars: 'image', chart: chartPptx, image: 'image', people: 'image', dots: 'image', math: 'image',
+  venn: flowPptx, concentric: flowPptx, emblem: flowPptx, valueChain: flowPptx, bars: 'image', chart: chartPptx, image: imagePptx, people: 'image', dots: 'image', math: 'image',
   timeline: timelinePptx, tree: treePptx, states: statesPptx, cause: causePptx, cloud: 'image', gantt: ganttPptx, classes: 'image', bpmn: 'image',
   fta: 'image', status: 'image', bowtie: 'image', comic: 'image', chat: 'image', routeStrip: 'image', geoMap: 'image', calendar: 'image', terminal: terminalPptx,
 } satisfies {[T in LaidOutType]: PptxAdapter<LaidOutOf<T>> | 'image'};

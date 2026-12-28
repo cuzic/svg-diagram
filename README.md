@@ -1561,6 +1561,7 @@ image('./shots/kyodo1.png', {
 - **`redact`**: `{rect, style（'fill'（既定）・'blur'・'pixelate'）, tone（'fill' の色）}`。読み込むときに**埋め込む画像そのものを作り直し、隠した範囲の元の画素を残さない**（ADR 0129）。SVG・PNG・site・pptx のどれでも同じ。`crop` を変えても、`units: 'px'` の座標は元の画像の位置のまま。作り直した画像は PNG になる（JPEG は大きくなることがある。動く GIF は最初の 1 枚になる）。隠した範囲を `zooms` で拡大してもよい（作り直した画素が拡大される）。**中身を消すのは `'fill'` だけ**: `'blur'` と `'pixelate'` は見た目で、字の数や形の手がかりが残り、字体が分かれば推測できることがある。答えの数字や名前には `'fill'` を使う。PNG・JPEG・GIF 以外（WebP など）は作り直せないので、覆うだけになり元の画素が残る（`image-redact-embedded` の警告。隠した範囲の `zooms` は誤り。`'pixelate'` は `'fill'` と同じ覆いで描く）。図の元の `.ts` と `alt` の文は作り直さない。
 - **`clicks`**: `{at, tone（既定 danger）}`。矢印のカーソルと波紋。
 - **spotlight**: `diagram({spotlight: ['m2']})` のように id の配列も書ける（`{ids: [...], edges, dim}` と同じ）。光らない枠の説明・小窓・クリックの印は薄くなる。
+- **PowerPoint（`svg-diagram pptx` / `pptx-deck`）**: 絵だけを 1 枚の画像にし、その上の `labels`・`marks`・`note` などを編集できる図形（板の文字はテキストを持つ角丸の四角）として重ねる（ADR 0145）。小窓（`zooms`）や spotlight のある帯、絵の下に何かを描く帯は、今までどおり帯ごと 1 枚の画像になる。
 - 手順の番号・文・写真を縦に並べるときは、`steps` などの部品と `image()` を `group` / `row` で組み合わせ、`label` に手順と同じ番号を書く。前と後の比較は `row([image(...), image(...)])`。
 
 ### 主役以外を薄くする（spotlight）
