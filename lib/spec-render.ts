@@ -2,8 +2,8 @@
 // `build`: part of "svg-diagram/render". Nothing here reads .svg-diagram.json from the working directory; a server passes its settings.
 import {renderWithStages} from './dsl/render.ts';
 import {applyConfig} from './config.ts';
-import {SpecError, specToDiagram} from './spec.ts';
-import {layoutIssue, lintMessages} from './spec-result.ts';
+import {SpecError, partCatalog, specToDiagram} from './spec.ts';
+import {fieldsOf, layoutIssue, lintMessages} from './spec-result.ts';
 import type {RenderSpecResult} from './spec-result.ts';
 import {finishNodeSpec, isInfrastructure, MAX_FIGURE_HEIGHT, nothing} from './spec-node-result.ts';
 import type {Config} from './types/project.ts';
@@ -51,5 +51,5 @@ export async function renderSpec(spec: unknown, opts: RenderSpecOptions = {}): P
     if (isInfrastructure(e)) throw e;
     return nothing([layoutIssue(spec, e)]);
   }
-  return finishNodeSpec(spec, r, maxHeight, config.fonts, {idPrefix: opts.idPrefix, inline: opts.inline});
+  return finishNodeSpec(spec, r, maxHeight, config.fonts, {idPrefix: opts.idPrefix, inline: opts.inline}, fieldsOf(partCatalog()));
 }

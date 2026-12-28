@@ -1,6 +1,7 @@
 import {guardedEngine, MAX_EDGE_HEIGHT, unusedSpecEdge, renderEdgeResult} from './spec-edge-core.ts';
 import type {TextEngine} from './spec-edge-core.ts';
 import {prepareVerifiedSpecRender, SpecError} from './spec-selective.ts';
+import {fieldsOf} from './spec-result.ts';
 
 export {MAX_EDGE_HEIGHT, TextEngineError} from './spec-edge-core.ts';
 export type {TextEngine} from './spec-edge-core.ts';
@@ -19,5 +20,5 @@ export async function renderSpecEdge(spec: unknown, givenEngine: TextEngine, opt
     if (error instanceof SpecError) return unusedSpecEdge([...error.issues]);
     throw error;
   }
-  return renderEdgeResult(spec, engine, options.maxHeight ?? MAX_EDGE_HEIGHT, draw);
+  return renderEdgeResult(spec, engine, options.maxHeight ?? MAX_EDGE_HEIGHT, draw, undefined, fieldsOf(options.parts));
 }

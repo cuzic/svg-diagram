@@ -9,7 +9,7 @@ import type {SpecIssue} from './spec-kit.ts';
 import {capped} from './spec-validation.ts';
 import {checkSpecRendering} from './spec-render-checks.ts';
 import {cappedMessages, fieldsHolding, layoutIssue, locateMessage, locateVerdict, messageOf} from './spec-result.ts';
-import type {RenderSpecResult} from './spec-result.ts';
+import type {RenderSpecResult, SpecFields} from './spec-result.ts';
 import {figureReserve, futureSlideWork} from './edge-deck-work.ts';
 import {deckTooHeavyIssue, edgeBudget, LAYOUT_BUDGET_MESSAGE, LAYOUT_BUDGET_RULE, LAYOUT_SLIDE_WORK, LayoutBudgetReached, LayoutTooHeavy, reportEdgeWork, withEdgeBudget, type EdgeWorkReport, type LayoutWork} from './layout-work-budget.ts';
 
@@ -71,8 +71,8 @@ export function missingIssues(spec: unknown, missing: readonly {char: string}[])
 
 type DrawEdge = (measure: WebMeasurer, maxHeight: number, work?: LayoutWork) => Promise<Pick<WebRender, 'svg' | 'height' | 'width' | 'verdict' | 'xml'>>;
 
-export async function renderEdgeResult(spec: unknown, engine: TextEngine, maxHeight: number, draw: DrawEdge, counter?: LayoutWork | null): Promise<RenderSpecEdgeResult> {
-  const {result, work} = await withEdgeBudget(mode => drawEdgeResult(spec, engine, maxHeight, draw, mode), counter);
+export async function renderEdgeResult(spec: unknown, engine: TextEngine, maxHeight: number, draw: DrawEdge, counter?: LayoutWork | null, fields?: SpecFields): Promise<RenderSpecEdgeResult> {
+  const {result, work} = await withEdgeBudget(mode => drawEdgeResult(spec, engine, maxHeight, draw, mode, fields), counter);
   return {...('svg' in result ? result : nothing(result.issues)), work};
 }
 
@@ -107,7 +107,7 @@ export async function renderDeckSpecEdgeWith(
   return {slides: results, issues: [], work: reportEdgeWork(work)};
 }
 
-async function drawEdgeResult(spec: unknown, engine: TextEngine, maxHeight: number, draw: DrawEdge, work?: LayoutWork): Promise<RenderSpecResult> {
+async function drawEdgeResult(spec: unknown, engine: TextEngine, maxHeight: number, draw: DrawEdge, work?: LayoutWork, fields?: SpecFields): Promise<RenderSpecResult> {
   let r: Awaited<ReturnType<typeof draw>>;
   try {
     r = await draw(engine.measure, maxHeight, work);
@@ -118,7 +118,7 @@ async function drawEdgeResult(spec: unknown, engine: TextEngine, maxHeight: numb
     return nothing([layoutIssue(spec, e)]);
   }
   if (r.height > maxHeight) return nothing([{path: '', message: `the figure is ${r.height}px tall; the limit is ${maxHeight}px. Use fewer steps or parts, or shorter text`}]);
-  const {problems, findings} = locateVerdict(spec, r.verdict);
+  const {problems, findings} = locateVerdict(spec, r.verdict, true, fields);
   if (work?.simplified) findings.unshift({path: null, rule: LAYOUT_BUDGET_RULE, severity: 'info', message: LAYOUT_BUDGET_MESSAGE});
   for (const message of r.xml) problems.push({path: locateMessage(spec, message), message, severity: 'problem'});
   if (r.xml.length) return {ok: false, svg: null, width: r.width, height: r.height, issues: [], problems: cappedMessages(problems), findings: cappedMessages(findings)};
