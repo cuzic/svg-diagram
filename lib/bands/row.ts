@@ -17,6 +17,7 @@ export const rowDefinition: BandDef<RowBand, LaidOutRow> = {
   // the labels of its approval chips (ADR 0096 D4), bold at the note size
   measure(data, {atoms, roles}) { for (const a of data.approvals ?? []) atoms(a.label, roles.note, 700); },
   loopBackSource: rowLoopBack,
+  mainLine: data => data.arrows === 'between' ? {names: [...data.id ? [data.id] : [], ...data.children.flatMap(c => c.id ? [c.id] : [])], ...data.id ? {prefix: data.id} : {}} : undefined,
 };
 
 export function row<C extends BoxBand & {readonly [DEF]: object}, const Id extends string = never>(

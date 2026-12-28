@@ -56,7 +56,7 @@ function revealElements(data: ConnectBand, start: number): RevealElements {
 }
 
 const selectedGraphFindings: DiagramFindings = diagram =>
-  graphFindings(diagram, walkDefinedBands, data => defOf(data)?.ids?.(data) ?? []);
+  graphFindings(diagram, walkDefinedBands, data => defOf(data)?.ids?.(data) ?? [], data => defOf(data)?.mainLine?.(data));
 
 export const connectDefinition: BandDef<ConnectBand, LaidOutConnect> = {
   type: 'connect',

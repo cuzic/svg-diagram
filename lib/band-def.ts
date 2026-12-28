@@ -171,6 +171,8 @@ interface BandHooks<D, L extends object> {
   title?(data: D): readonly [priority: 0 | 1 | 2, text: string | undefined] | undefined;
   describe?(data: D, stage?: number): BandDescription | undefined;
   ids?(data: D): string[];
+  /** A line of steps joined by its own arrows (steps / chevron, ADR 0146 U1): the names a connect may give its steps (`prefix#n` too). The graph rules count them as one connected line. */
+  mainLine?(data: D): {names: readonly string[]; prefix?: string} | undefined;
   reveal?: RevealHandler<D>;
   revealElements?(data: D, start: number, end?: number): {last: number; warnings: string[]; items?: readonly {id?: string; reveal?: number; until?: number}[]};
   inventory?(laid: L, ctx: InventoryContext): InventoryItem[];

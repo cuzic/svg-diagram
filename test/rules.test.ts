@@ -90,6 +90,12 @@ test('graph rules: a steps / chevron main line joins its steps, so branches abov
   const six = ['A', 'B', 'C', 'D', 'E', 'F'];
   assert.deepEqual(await graph(chevron(six.map((label, i) => ({label, id: `c${i + 1}`}))), n => `c${n}`), []);
   assert.deepEqual(await graph(steps(six.map(title => ({title})), {id: 'm'}), n => `m#${n}`), []);
+  // the whole line, a column range, a column of a `cols` row, a scoped step, and a row of boxes with ids (the middle one no arrow touches)
+  assert.deepEqual(await graph(steps(six.map(title => ({title})), {id: 'm'}), n => n === 2 ? 'm' : n === 5 ? 'm#4-5' : `m#${n}`), []);
+  assert.deepEqual(await graph(row(six.map((title, i) => box({title, col: i + 1})), {cols: 6, arrows: 'between', id: 'm'}), n => n === 5 ? 'm#6' : `m#${n}`), []);
+  assert.deepEqual(await graph(chevron(six.map((label, i) => ({label, id: `c${i + 1}`})), {id: 'c'}), n => n === 2 ? 'c' : `c${n}`), []);
+  assert.deepEqual(await graph(chevron(six.map((label, i) => ({label, id: `c${i + 1}`})), {scope: 'p'}), n => n === 3 ? `p.c${n}` : `c${n}`), []);
+  assert.deepEqual(await graph(row(six.map((title, i) => box({title, id: `s${i + 1}`})), {arrows: 'between'}), n => `s${n}`), []);
   // a second line no arrow touches is no clump, and a box no arrow touches is still an orphan
   assert.deepEqual(await graph(steps(six.map(title => ({title})), {id: 'm'}), n => `m#${n}`, [steps([{title: 'X'}, {title: 'Y'}], {id: 'z'}), box({title: '孤立', id: 'lonely'})]), ['graph-orphan-node']);
 });

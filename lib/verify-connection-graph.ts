@@ -13,6 +13,7 @@ export function graphFindings(
   d: Pick<LintTarget, 'bands' | 'laidOut' | 'connects'>,
   walk: (bands: Band[]) => readonly Band[],
   itemIdsOf: (band: Band) => readonly string[],
+  mainLineOf: (band: Band) => {names: readonly string[]; prefix?: string} | undefined = () => undefined,
 ): Finding[] {
   const out: Finding[] = [];
   const connects = (d.connects ?? []).filter(c => !c.loopBack); // the arrow back of a step row is not an edge of a graph
@@ -31,14 +32,16 @@ export function graphFindings(
     for (const id of ids) parent.set(find(id), find(must(ids[0])));
   }
   const all = walk(d.bands);
-  // a main line drawn as steps / chevron already joins its steps (ADR 0146 U1): branches off it are one graph, not separate clumps
+  // a main line drawn as steps / chevron already joins its steps (ADR 0146 U1): branches off it are one graph, not separate clumps.
+  // A line joins once an arrow touches it (`m`, `m#3`, `m#2-3`, a step's id, bare or scoped); an untouched line adds no clump.
   for (const b of all) {
-    const names = b.type === 'chevron' ? b.steps.map((s, i) => [s.id, b.id && `${b.id}__${i + 1}`])
-      : b.type === 'row' && b.arrows === 'between' ? b.children.map((c, i) => [b.id && `${b.id}#${i + 1}`, c.type === 'box' ? c.id : undefined]) : [];
-    const line = names.flat().filter((x): x is string => !!x).map(id => qualify(scopeOf(b), id));
-    if (!line.some(id => parent.has(id))) continue; // a line no arrow touches adds no clump
-    for (const id of line) add(id);
-    for (const id of line) parent.set(find(id), find(must(line[0])));
+    const line = mainLineOf(b);
+    if (!line) continue;
+    const scope = scopeOf(b), named = line.names.map(n => qualify(scope, n));
+    const prefixes = line.prefix === undefined ? [] : [`${line.prefix}#`, `${qualify(scope, line.prefix)}#`];
+    const touched = [...parent.keys()].filter(id => named.includes(id) || line.names.includes(id) || prefixes.some(p => id.startsWith(p)));
+    if (!touched.length) continue;
+    for (const id of [...touched, ...named]) parent.set(find(id), find(must(touched[0]))); // a step with an id on a touched line is on the graph, not an orphan
   }
   const boxes = all.filter((b): b is BoxBand => b.type === 'box' && !!b.id && !!b.title);
   const orphans = boxes.filter(b => !parent.has(must(b.id)));
