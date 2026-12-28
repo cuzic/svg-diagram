@@ -14,16 +14,17 @@ import {must} from './must.ts';
 const IMG = /!\[([^\]]*)\]\(([^)\s]+\.svg)\)/g;
 // ![alt](x.png), with an optional "title", a <wrapped path> and a #fragment / ?query after the extension (ADR 0142 D1)
 const INLINE = /!\[([^\]]*)\]\(\s*(?:<([^>\n]+?\.(?:png|jpe?g))(?:[#?][^>\n]*)?>|((?:[^()\s<>]|\([^()\s]*\))+?\.(?:png|jpe?g))(?:[#?][^)\s]*)?)(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/gi;
-const LINK = /\]\(\s*<?((?:[^()\s<>]|\([^()\s]*\))+?\.(?:png|jpe?g))(?:[#?][^)\s>]*)?>?(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)/gi;
+const LINK = /\]\(\s*<?((?:[^()\s<>]|\([^()\s]*\))+?\.(?:png|jpe?g|svg))(?:[#?][^)\s>]*)?>?(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)/gi;
 const DEF = /^ {0,3}\[([^\]\n]+)\]:[ \t]*(?:<([^>\n]+)>|([^\s<>]+))/gm;
 const USE = /\[([^\]\n]*)\]\[([^\]\n]*)\]|\[([^\]\n]+)\](?![[(:])/g;
 const TAG = /<(?:img|source)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
 const label = (s: string): string => s.trim().replace(/\s+/g, ' ').toLowerCase();
 const isRaster = (ref: string): boolean => /\.(?:png|jpe?g)$/i.test(ref);
 /** A reference as written, cleaned: null for a remote or inline one; the #fragment / ?query dropped, %-escapes decoded. */
-export function cleanRef(ref: string): string | null {
+export function cleanRef(ref: string, markdown = true): string | null {
   if (/^(?:[a-z][a-z0-9+.-]+:|\/\/)/i.test(ref)) return null; // a scheme has 2 letters or more: C:/x.png is a path
-  const bare = ref.replace(/\\([!-/:-@[-`{-~])/g, '$1').replace(/[#?].*$/, ''); // a Markdown escape (fig\(1\).png) is its character
+  // a Markdown escape (fig\(1\).png) is its character; in an HTML / SVG attribute a backslash is just a character (..\img\a.png)
+  const bare = (markdown ? ref.replace(/\\([!-/:-@[-`{-~])/g, '$1') : ref).replace(/[#?].*$/, '');
   try { return decodeURI(bare); } catch { return bare; } // a stray % stays as written
 }
 // fenced code and HTML comments hold no references: blanked, keeping every newline so line numbers stay
@@ -38,7 +39,7 @@ function visible(text: string): string {
   const t = lines.join('\n');
   // comments are found with code spans masked (a `<!--` quoted in backticks opens none), then blanked in the text itself
   // one pass from the left: a code span (not across a blank line) or a comment, whichever starts first; only comments are blanked
-  return t.replace(/(`+)(?:[^`\n]|\n(?![ \t]*\n))*?\1(?!`)|<!--[\s\S]*?-->/g, c => c.startsWith('<!--') ? c.replace(/[^\n]/g, ' ') : c);
+  return t.replace(/(`+)(?:[^`\n]|\n(?![ \t]*\r?\n)|`+(?<!(?<!`)\1)(?!`))*?\1(?!`)|<!--[\s\S]*?-->/g, c => c.startsWith('<!--') ? c.replace(/[^\n]/g, ' ') : c);
 }
 const lineAt = (text: string, i: number): number => text.slice(0, i).split('\n').length;
 
@@ -57,7 +58,7 @@ export function scanSvgUses(text: string): string[] {
   return imageUses(text).filter(r => /\.svg$/i.test(r));
 }
 function imageUses(text: string): string[] {
-  const t = visible(text), out: string[] = [];
+  const t = visible(text), out: string[] = [], html: string[] = [];
   for (const m of t.matchAll(LINK)) out.push(must(m[1]));
   for (const m of t.matchAll(INLINE)) out.push(must(m[2] ?? m[3])); // a <wrapped path> may hold spaces, which LINK does not take
   const defs = new Map<string, string>();
@@ -71,11 +72,11 @@ function imageUses(text: string): string[] {
   for (const [tag] of [...t.matchAll(TAG), ...t.matchAll(/<(?:img|source)\b[^>]*>/gi)]) {
     for (const a of tag.matchAll(/\s(src|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)) {
       const v = (a[2] ?? a[3] ?? a[4] ?? '').replace(/&amp;/g, '&');
-      if (a[1]?.toLowerCase() === 'src') out.push(v.trim());
-      else for (const item of v.split(',')) { const first = item.trim().split(/\s+/)[0]; if (first) out.push(first); }
+      if (a[1]?.toLowerCase() === 'src') html.push(v.trim());
+      else for (const item of v.split(',')) { const first = item.trim().split(/\s+/)[0]; if (first) html.push(first); }
     }
   }
-  return out.map(cleanRef).filter((r): r is string => r !== null);
+  return [...out.map(r => cleanRef(r)), ...html.map(r => cleanRef(r, false))].filter((r): r is string => r !== null);
 }
 const norm = (s: unknown): string => String(s ?? '').replace(/\s+/g, '').replace(/：/g, ':');
 

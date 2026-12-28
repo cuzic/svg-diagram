@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {scanPngRefs, scanRasterUses, scanMarkdown, parseItem, compareNotes, formatNotes, formatMap, checkFigures, chapterOf, globToRegExp, matchesAny} from '../lib/docs-check.ts';
+import {scanPngRefs, scanRasterUses, scanSvgUses, scanMarkdown, parseItem, compareNotes, formatNotes, formatMap, checkFigures, chapterOf, globToRegExp, matchesAny} from '../lib/docs-check.ts';
 import {checkFidelity} from '../lib/covers.ts';
 import {explainChange} from '../lib/svg-diff.ts';
 import {loadConfig, applyConfig, readConfigFile} from '../lib/config.ts';
@@ -469,4 +469,21 @@ test('check --docs (PR #729 round 2): an SVG used through <img src> also lends i
   put(root, 'svg/bg.png');
   const r = run(root);
   assert.doesNotMatch(r.stdout, /bg\.png \[doc-orphan-png\]/, r.stdout);
+});
+
+test('scanRasterUses / scanSvgUses (PR #729 round 3): HTML keeps its backslashes; an SVG with a title or a query; a longer backtick run; CRLF', () => {
+  const uses = (md: string) => [...new Set(scanRasterUses(md))].sort();
+  assert.deepEqual(uses('<img src="..\\_img\\a.png">'), ['..\\_img\\a.png'], 'a backslash in an attribute is a character');
+  assert.deepEqual([...new Set(scanSvgUses('![a](x.svg "題") ![b](y.svg?v=2)'))].sort(), ['x.svg', 'y.svg']);
+  assert.deepEqual(uses('Write ``<!-- `x`` here.\n\n![a](a.png)\n\n<!-- end -->\n'), ['a.png'], 'a code span holding a shorter backtick run');
+  assert.deepEqual(uses('a stray ` here\r\n\r\n<!-- ![h](h.png) -->\r\n\r\nend `x`\r\n'), [], 'a CRLF blank line ends a code span');
+});
+
+test('check --docs (PR #729 round 3): an SVG used with a title or through <img> is not an orphan, and lends its pictures', () => {
+  const root = project(`${GOOD}\n![手描き](../svg/hand.svg "題")\n\n<img src="../svg/other.svg" alt="別">\n`);
+  put(root, 'svg/hand.svg', '<svg xmlns="http://www.w3.org/2000/svg"><image href="bg.png"/></svg>');
+  put(root, 'svg/other.svg', SVG);
+  put(root, 'svg/bg.png');
+  const r = run(root);
+  assert.deepEqual(orphans(r.stdout), [], r.stdout);
 });

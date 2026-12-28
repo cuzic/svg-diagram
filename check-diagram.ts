@@ -278,7 +278,7 @@ try {
     const use = (abs: string): void => { if (fs.existsSync(abs)) { pngReferenced.add(real(abs)); pngDirs.add(path.dirname(abs)); } };
     // a hand-made SVG may load a picture with <image href>: that picture is used too
     const svgImages = (svg: string): void => {
-      try { for (const m of fs.readFileSync(svg, 'utf8').matchAll(/<image\b[^>]*?\s(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) { const ref = cleanRef((m[1] ?? m[2] ?? '').replace(/&amp;/g, '&')); if (ref) use(path.resolve(path.dirname(svg), ref)); } } catch { /* unreadable: nothing to add */ }
+      try { for (const m of fs.readFileSync(svg, 'utf8').matchAll(/<image\b[^>]*?\s(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) { const ref = cleanRef((m[1] ?? m[2] ?? '').replace(/&amp;/g, '&'), false); if (ref) use(path.resolve(path.dirname(svg), ref)); } } catch { /* unreadable: nothing to add */ }
     };
     const pages = new Set<string>();
     let scoped = only.length > 0;
@@ -297,7 +297,8 @@ try {
       const figs = scanMarkdown(text);
       for (const f of checkFigures(text, figs, chapterOf(path.basename(md)))) add({file: rel, ...f});
       for (const ref of scanRasterUses(text)) use(path.resolve(path.dirname(md), ref));
-      for (const ref of scanSvgUses(text)) svgImages(path.resolve(path.dirname(md), ref));
+      // an SVG used through <img>, a definition, a title or a query: used, and so are the pictures it loads
+      for (const ref of scanSvgUses(text)) { const svg = path.resolve(path.dirname(md), ref); if (fs.existsSync(svg)) referenced.add(svg); svgImages(svg); }
       for (const png of scanPngRefs(text)) {
         const ref = cleanRef(png.ref);
         if (ref === null) continue;
