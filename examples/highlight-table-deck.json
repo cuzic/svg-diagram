@@ -10,7 +10,7 @@
       "section": "body",
       "title": "問い合わせの半分あまりが、上位 3 拠点に集まっている",
       "figure": "highlight-table-top.ts",
-      "callouts": ["10 拠点すべての数字は{ref:all}の表に載せた"],
+      "callouts": ["上位 3 拠点で 1,075 件(全 10 拠点の 1,981 件の 54%)", "10 拠点すべての数字は{ref:all}の表に載せた"],
       "source": "説明用の作り話のデータ"
     },
     {

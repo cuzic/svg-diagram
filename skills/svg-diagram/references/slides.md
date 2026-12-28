@@ -53,10 +53,10 @@
 
 ### 要点の図と表の全体（表の多いデッキ）
 
-- 表をそのまま本編に並べると、どこを見ればよいか分からない（`deck-table-heavy` の警告。ADR 0095 D33）。本編には言いたいことの要点の図（上位 3 つの `bars` など）を置き、表の全体は付録に回して `{ref:}` でつなぐ。
-- データは 1 つの `.ts` に 1 度だけ書く。要点の図の `.ts` がデータを `export const` し、表の全体の `.ts` はそれを `import` する（数字が 2 か所でずれない）。デッキの `figure` に書いた `.ts` は既定の export（`export default function define()`）だけを描くので、図ごとに 1 つの `.ts` にする。
+- 表をそのまま本編に並べると、どこを見ればよいか分からない（`deck-table-heavy` の警告。ADR 0095 D33）。本編には言いたいことの要点の図（上位 3 つの `bars` など）を置き、表の全体は付録に回して `{ref:}` でつなぐ。タイトルで言う数字（「半分あまり」なら合計と割合）は、要点のスライドの `callouts` か表に書く。
+- データは 1 つの `.ts` に 1 度だけ書く。要点の図の `.ts` がデータを `export const` し、表の全体の `.ts` はそれを `import` する（数字が 2 か所でずれない）。データだけの `.ts` を別に置き、両方の図から `import` してもよい。デッキの `figure` に書いた `.ts` は既定の export（`export default function define()`）だけを描くので、図ごとに 1 つの `.ts` にする。
 - 参照は**デッキの JSON**に書く: 要点のスライドの `callouts` に「10 拠点すべての数字は{ref:all}の表に載せた」、表のスライドの `lead` に「要点は{ref:summary}。」。`.ts` の図の中の `{ref:}` は置き換わらない（`ref-in-figure`）。
-- 表のスライドは `"appendix": true` の節に入れる（`deck-table-heavy` で数えない）。付録でもタイトルは結論の文にする（「付録:」で始めると `deck-title-label`）。
+- 表のスライドは `"appendix": true` の節に入れる（`deck-table-heavy` で数えない）。ただし `deck-table-heavy` が読むのは JSON の図だけで、`.ts` の表のスライドは節にかかわらず数えない（警告が出ないので、本編に表が続いていないかは自分で読み直す）。付録でもタイトルは結論の文にする（「付録:」で始めると `deck-title-label`）。
 - 例: `examples/highlight-table-deck.json`（`examples/highlight-table-top.ts` と `examples/highlight-table-all.ts`）。
 
 ### 動画（deck.json のファイルだけ。ADR 0124）
