@@ -206,7 +206,7 @@ test('toc-legend-suggested: roleTags silences it only when every role is written
   // ude is not written by roleTags: the legend is still suggested, but no longer roleTags (no loop of the same fix)
   const msg = async (nodes: {id: string; label: string; role: 'root' | 'ude' | 'goal' | 'injection'}[]) => (await checkDiagram(diagram({theme: 'blue'}).add(causeTree(nodes, [{from: nodes[0]!.id, to: nodes[1]!.id}], {tree: 'crt', roleTags: true})))).verdict.findings.find(f => f.rule === 'toc-legend-suggested')?.message;
   const m = await msg([{id: 'r', label: '根っこ', role: 'root'}, {id: 'u', label: '困りごと', role: 'ude'}]);
-  assert.ok(m && m.includes("legend: 'auto'") && !m.includes('roleTags: true'), m);
+  assert.ok(m?.includes("legend: 'auto'") && !m.includes('roleTags: true'), m ?? '(no finding)');
   // every role written in words: nothing to suggest
   assert.equal(await msg([{id: 'r', label: '根っこ', role: 'root'}, {id: 'g', label: 'ゴール', role: 'goal'}]), undefined);
 });
