@@ -40,6 +40,7 @@
 | 工程・ロードマップ | いつ何をするか | 日付があれば `gantt`、段階だけなら `chevron` / `steps` |
 | 体制・役割 | 誰が決め、誰が動くか | `tree`（組織）、役割分担は `raci` |
 | 業務の流れ | 部署をまたぐ手順 | `swimlane` |
+| 本線と例外 | 手順を行・例外を列にした表の替わり | 下の「表を図に替える」 |
 | 図 2 つと文 | 大きな図と補足を 1 枚に | `areas` / `cells`。2〜3 つを横に並べるだけなら `columns` |
 | 操作の録画 | スライドの中で動画を再生する | `figure` に `{"video": "media/x.mp4", "poster": "media/x.jpg", "title": "…"}`（下の「動画」） |
 
@@ -58,6 +59,22 @@
 - 参照は**デッキの JSON**に書く: 要点のスライドの `callouts` に「10 拠点すべての数字は{ref:all}の表に載せた」、表のスライドの `lead` に「要点は{ref:summary}。」。`.ts` の図の中の `{ref:}` は置き換わらない（`ref-in-figure`）。
 - 表のスライドは `"appendix": true` の節に入れる（`deck-table-heavy` で数えない）。ただし `deck-table-heavy` が読むのは JSON の図だけで、`.ts` の表のスライドは節にかかわらず数えない（警告が出ないので、本編に表が続いていないかは自分で読み直す）。付録でもタイトルは結論の文にする（「付録:」で始めると `deck-title-label`）。
 - 例: `examples/highlight-table-deck.json`（`examples/highlight-table-top.ts` と `examples/highlight-table-all.ts`）。
+
+### 表を図に替える（ADR 0146）
+
+表の多いデッキでは、表の形を見て、同じことを言える部品に替える。手順を行・例外を列にした表は、多くは「本線と枝分かれ」の図になる。
+
+| 表の形 | 部品 | 例 |
+|---|---|---|
+| 段階 × その段階の作業 | `mindmap({layout: 'timeline'})`、`tree` の帯ノード（`band: chevron(...)`）と `from` | `examples/mindmap-timeline.ts`、`examples/tree-band-funnel.ts` |
+| 本線の途中から前へ戻る | `steps` / `chevron` の `loopBack` | `examples/steps-loop-back.ts` |
+| 判断で分かれる流れ | `flowchart`、`swimlane` の `cols: 'auto'` | |
+| 本線の途中から枝が出て、別の手順を経て後ろの段へ戻る（または戻らない） | `chevron` / `steps` ＋ 上下に `row({cols: 本線の段の数})` の `box({col})` ＋ `connect()` | `examples/mainline-branches.ts` |
+
+- 本線と枝の書き方: 枝の箱は本線の段の真上・真下の列に置き（`col`。間の段は `span` で埋める）、上下の線は `connect('c2:bottom', 'b1:top', {route: 'straight'})` のように辺を書いた直線にする（両端の x の違いが 12px 以内なら垂直にそろい、ラベルは線の横に出る）。枝の箱どうしは `b1:right` → `b2:left` と辺を書く（中心どうしだと線が箱の文字を横切る）。ラベル付きの上下の線には、`diagram({gap: 48})` くらいの間が要る。
+- 本線の段の間はつながっているとみなされる（`graph-disconnected` の `accept` は要らない）。
+- 列の番号は手で合わせる: 本線に段を足したら、枝の `col` と `cols` も直す。`steps` の段の間に札（`approvals`）を置くと列がずれるので、枝を付けるときは使わない。
+- `.ts` でしか書けない（JSON spec・MCP には `row` / `box` / `connect` が無い）。デッキには `"figure": "x.ts"` で置く。
 
 ### 動画（deck.json のファイルだけ。ADR 0124）
 
