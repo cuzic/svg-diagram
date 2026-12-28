@@ -1,6 +1,6 @@
 # ADR 0146: 本線と枝分かれ（表の多いデッキを図に替える形）
 
-- 状態: 提案（オーナーの決定待ち。実装しない）
+- 状態: 決定（オーナー決定 2026-12-28: 案 A。G3 の直し（`levelSides` を上下の線に広げる）も入れる）
 - 日付: 2026-12-28
 - 基点: `origin/main`（635341e4）
 - レビュー: Opus 1 回目(`docs/reviews/pr741-round1.md`。Blocker 1・Major 2)、2 回目(`docs/reviews/pr741-round2.md`。Blocker 0・Major 0、収束)
@@ -114,3 +114,11 @@ MCP や JSON spec でも描けることが要る（G5）か、枝の多い図を
 1. 案 A / B / C のどれで進めるか（または今は何もしない）。
 2. MCP・JSON spec でも描けることが要るか（要るなら案 B）。
 3. 案 A なら、G3 の直し（`levelSides` を上下の線に広げる。ほかの図の golden が変わりうる）まで入れるか、例とガイドと G2 だけにするか。
+
+## 決定（オーナー 2026-12-28）
+
+- **案 A** で進める。新しい部品は作らない。
+- 段階: U1 = `steps` / `chevron` の段の間を `graph-disconnected` / `graph-orphan-node` でつながっているとみなす（G2）。
+  U2 = `levelSides` を上下の線に広げる（G3。golden の見直しを含む）。U3 = `examples/mainline-branches.ts` と
+  `skills/svg-diagram/references/slides.md` の「表を図に替える」節（U1・U2 の後で、`accept` なしに `--strict` で通る例にする）。
+- 案 B（`branches`）は、MCP・JSON spec で描くことが要るか、列合わせが手間になったら改めて決める。
