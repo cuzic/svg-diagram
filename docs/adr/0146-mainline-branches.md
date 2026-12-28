@@ -3,6 +3,7 @@
 - 状態: 提案（オーナーの決定待ち。実装しない）
 - 日付: 2026-12-28
 - 基点: `origin/main`（635341e4）
+- レビュー: Opus 1 回目(`docs/reviews/pr741-round1.md`。Blocker 1・Major 2)
 - 関連: ADR 0095 D33（`deck-table-heavy`）、ADR 0145（PowerPoint の画像の帯のラベル）、PR #740（要点の図と表の全体）、
   `steps()` / `chevron()` の `loopBack`、`row({cols})` と `box({col})`、`connect()`、`mindmap({layout: 'timeline'})`、
   `tree` の帯ノードと `from`（`examples/tree-band-funnel.ts`）、ルール `graph-disconnected`
@@ -43,32 +44,43 @@ diagram({theme: 'blue', width: 900}).add(
 );
 ```
 
-`steps` の本線（5 段、2 段目から 2 段の枝が出て 4 段目へ戻る）でも同じ形で描け、検査は警告だけで通った。
+`steps` の本線（5 段、2 段目から 2 段の枝が出て 4 段目へ戻る）でも同じ形で描け、検査は警告だけで通った（枝が 1 本のとき。
+上と下に枝を付けると G2 の警告が出る）。
+
+この書き方は `.ts` でしか書けない。JSON spec（MCP の `render_diagram`・JSON のデッキ）には `row` / `box` / `connect` / `spacer` の
+部品が無い（`schema/spec.schema.json`）。JSON のデッキでも、`{ref: 'x.ts'}` で `.ts` の図を置くことはできる（PR #740）。
 
 ### 足りないところ
 
 - **G1: 列の番号を手で合わせる。** 枝の箱の `col` と `row` の `cols` を、本線の段の数と位置に手で合わせる。本線に段を
   1 つ足すと、すべての `col` と `cols` を直す。書き間違えても検査は気づかない（枝が別の段の下に出るだけ）。
-- **G2: `chevron` の本線が「つながっていない」と言われる。** `chevron` の段どうしは矢印（`connect`）ではないので、上と下に
-  別々の枝を付けると `graph-disconnected`（かたまりが 2 つ）の警告が出る。本線は 1 本につながっているので誤った警告。
-  `steps` の矢印は数えられるので出ない。
-- **G3: `row` の列と `chevron` の段の位置が少しずれる。** `chevron` の段は矢じりの分だけ重なって並ぶので、`row({cols})` の列の
-  中心と 2px ほどずれ、上下の線がわずかに斜めになる。斜めの線ではラベル（「却下」）が線にかかり、検査はそれを見逃した。
+- **G2: 本線が「つながっていない」と言われる。** `graph-disconnected` は `connect()` の線だけを辺に数える
+  （`lib/verify-connection-graph.ts`）。`chevron` の段どうしも、`steps` の段の間の矢印も `connect` ではないので、上と下に
+  別々の枝を付けると「かたまりが 2 つ」の警告が出る（`check --strict` では落ちる）。本線は 1 本につながっているので誤った警告。
+  今は `diagram({accept: {'graph-disconnected': '理由'}})` で許容するしかない。
+- **G3: ほぼ垂直の線で、ラベルが線に乗る。** `chevron` の段は矢じりの分だけ重なって並ぶので、`row({cols})` の列の中心と
+  列によっては 2px ほどずれる。ラベルを線の横に出すのは両端の x が丸めて同じときだけ（`lib/connect-geometry.ts`）なので、
+  2px 違うと斜めの線の扱いになり、ラベル（「却下」）が線に乗る。端をそろえる `levelSides`（`lib/layout-connect.ts`）は
+  横向きの線しか直さない。幅や位置の違う箱を上下につなぐ線なら、本線と枝に限らず起きる。
 - **G4: 枝の段の数が、戻る先までの段の数に縛られる。** 枝の箱は本線の列の幅に並ぶので、2 段目から 3 段目に戻る枝に
   3 つの箱を並べることはできない（列を `span` で分けるか、本線を伸ばすしかない）。
+- **G5: `.ts` でしか書けない**（上の段落）。MCP や JSON spec で図を書く人には届かない。
+
+あわせて見つかった既存の不具合（この ADR の外）: `tree` の帯ノードに `from` で付ける子を素の節（`band` の無い節）にすると、
+内部エラーで落ちる（`lib/layout-tree.ts`）。ガイドで勧める形なので、別の issue にする。
 
 ## 選択肢
 
 ### 案 A: 新しい部品は作らず、例とガイドを足す（G2・G3 は直す）
 
-- `examples/mainline-branches.ts`（上の書き方）と、`skills/svg-diagram/references/slides.md` の「表を図に替える」節に、
+- `examples/mainline-branches.ts`（上の書き方）と、`skills/svg-diagram/references/slides.md` に新しい節「表を図に替える」を足し、
   表の形 → 部品の対応（上の表）を書く。
-- G2: `chevron` の隣り合う段を、`graph-disconnected` / `graph-orphan-node` では「つながっている」とみなす
+- G2: `steps` の段の間と `chevron` の隣り合う段を、`graph-disconnected` / `graph-orphan-node` では「つながっている」とみなす
   （`loopBack` の線をグラフの辺から外したのと同じ場所の、逆向きの直し）。
-- G3: `row({cols})` の列の中心を `chevron` の段の中心に合わせる手段（たとえば `row({cols, alignTo: 'chevron の id'})`）を足すか、
-  ガイドで `steps` を本線に勧める（`steps` は `row` と同じ列で並ぶのでずれない）。
-- G1・G4 は残る（書き手が列を合わせる）。
-- 費用: 小さい。PowerPoint・JSON spec・検査は、今ある部品のままで効く。
+- G3: `levelSides` を上下の線にも広げ、両端の箱の幅が重なっていれば重なりの中で x をそろえて垂直にする（どの部品にも効く）。
+  `steps` の段の間に札（`approvals`）があると列がずれるので、例はそれを使わない。
+- G1・G4・G5 は残る（書き手が列を合わせる。`.ts` で書く）。
+- 費用: 小さい。G2・G3 は検査と線の経路の直しで、ほかの図の SVG が変わることがある（golden の見直し）。
 
 ### 案 B: `steps` / `chevron` に `branches` を足す（`loopBack` と同じ置き方）
 
@@ -79,11 +91,12 @@ steps(items, {branches: [
 ]})
 ```
 
-- 部品が列の位置・線の経路・枝の箱の破線を決める（G1・G3 が消える）。本線の段を足しても `from` / `to` は段の番号か `id` なので
-  ずれにくい。`loopBack` と同じく、半端に重なる 2 本の枝は止める。
+- 部品が列の位置・線の経路・枝の箱の破線を決める（G1・G3 が消える）。`from` / `to` は段の番号（`chevron` は項目の `id` も。
+  `steps` の項目には今 `id` が無い）。`loopBack` と同じく、半端に重なる 2 本の枝は止める。
 - G4: 枝の箱は本線の列ではなく、`from` から `to` の幅に均等に並べる（入らなければ止まって、`to` を延ばすよう書く）。
-- G2 は案 A と同じ直しが要る（`chevron` の場合）。
-- 費用: 中くらい。配置・`connect` の経路・JSON spec の部品・PowerPoint の図形（今の箱と線の書き出しで足りる見込み）・
+- G5: `loopBack` と同じく JSON spec の `steps` / `chevron` 部品の項目に足せるので、MCP・JSON のデッキでも描ける。
+- G2 は案 A と同じ直しが要る。
+- 費用: 中くらい。配置・`connect` の経路・JSON spec の部品・PowerPoint の図形（今の箱と線の書き出しで足りる見込み。未確認）・
   検査の対象・README と例。
 
 ### 案 C: 本線と並ぶ線路の新しい部品（`mainline()`、路線図や git のグラフの形）
@@ -93,10 +106,11 @@ steps(items, {branches: [
 
 ## 推奨
 
-**案 A を先に**（例とガイド、G2 の誤った警告の直し、本線は `steps` を勧めて G3 を避ける）。依頼元のデッキで枝の多い図を
-いくつも書くことになり、G1（列を手で合わせる）が実際に手間になったら、案 B に進む。案 C は今はしない。
+依頼元のデッキは `.ts` の図を `{ref:}` で置いている（PR #740）ので、**案 A を先に**（例とガイド、G2・G3 の直し）。
+MCP や JSON spec でも描けることが要る（G5）か、枝の多い図をいくつも書いて G1 が手間になったら、案 B に進む。案 C は今はしない。
 
 ## オーナーに決めてもらうこと
 
 1. 案 A / B / C のどれで進めるか（または今は何もしない）。
-2. 案 A なら、G3 の直し（`row` の列を `chevron` に合わせる手段）を作るか、ガイドで `steps` を勧めるだけにするか。
+2. MCP・JSON spec でも描けることが要るか（要るなら案 B）。
+3. 案 A なら、G3 の直し（`levelSides` を上下の線に広げる。ほかの図の golden が変わりうる）まで入れるか、例とガイドと G2 だけにするか。
