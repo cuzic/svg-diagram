@@ -67,7 +67,7 @@ export function withCalloutObjects<T>(input: T): T {
   if (!Array.isArray(slides) || !slides.some(has)) return input;
   return {...(input as object), slides: slides.map((s: unknown) => has(s) ? {...(s as Json), callouts: ((s as Json)['callouts'] as unknown[]).map(calloutOf)} : s)} as T;
 }
-export interface DeckSpec {title?: string; /** ADR 0095 C6. */ accept?: Readonly<Record<string, string>>; fit?: 'fill' | 'width'; /** ADR 0097. */ sections?: DeckSection[]; breadcrumb?: DeckBreadcrumb; /** ADR 0110. */ itemKinds?: DeckItemKind[]; items?: DeckItem[]; /** ADR 0111. */ refFormat?: string; pageNumbers?: boolean; slides: DeckSlide[]}
+export interface DeckSpec {title?: string; /** ADR 0095 C6. */ accept?: Readonly<Record<string, string>>; fit?: 'fill' | 'width'; /** ADR 0097. */ sections?: DeckSection[]; breadcrumb?: DeckBreadcrumb; /** ADR 0110. */ itemKinds?: DeckItemKind[]; items?: DeckItem[]; /** ADR 0111. */ refFormat?: string; pageNumbers?: boolean; /** ADR 0095 D33. */ tableHeavy?: {run?: number; share?: number}; slides: DeckSlide[]}
 
 /** How slide i's figures take its room (ADR 0060): the slide's `fit`, else the deck's, else 'fill'. */
 export const fitOf = (deck: DeckSpec, slide: DeckSlide): 'fill' | 'width' => slide.fit ?? deck.fit ?? 'fill';
@@ -155,6 +155,10 @@ export const deckSchemaFor = (figure: JsonSchema): JsonSchema => object({
   ...deckSectionFields(),
   ...deckItemFields(),
   ...deckRefFields(),
+  tableHeavy: object({
+    run: {type: 'integer', minimum: 2, maximum: 50, description: 'This many slides of tables alone in a row are too many (default 3).'},
+    share: {type: 'number', minimum: 0.05, maximum: 1, description: 'This share of the slides with figures being tables alone is too much (default 0.4).'},
+  }, [], 'When the deck says it has too many tables (deck-table-heavy). Slides in an appendix section ("appendix": true) are not counted.'),
   accept: acceptField('Findings you keep on purpose, for the whole deck: a rule id and why. A deck rule (deck-…) is accepted here; any other id is handed to every figure (a figure\'s own accept wins). The finding stays, as information with your reason.', DECK_ACCEPT_MAX),
   slides: list(slideShape(figure), MAX_SLIDES, 1),
 }, ['slides'], 'A PowerPoint deck of 16:9 slides. A cover is a slide with "layout": "cover".');

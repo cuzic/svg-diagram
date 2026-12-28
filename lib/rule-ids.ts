@@ -31,6 +31,6 @@ export const RULE_IDS: ReadonlySet<string> = new Set([
 /** The ids of DECK_RULE_DOCS (lib/deck-rules.ts), for the same reason. */
 export const DECK_RULE_IDS: ReadonlySet<string> = new Set([
   'deck-callout-repeats-title', 'deck-chart-no-message', 'deck-list-chips-many', 'deck-list-emphasis-long', 'deck-list-emphasis-many', 'deck-list-flow-long', 'deck-list-long', 'deck-list-many',
-  'deck-list-stat-many', 'deck-list-stat-text', 'deck-list-when-many', 'deck-same-form',
+  'deck-list-stat-many', 'deck-list-stat-text', 'deck-list-when-many', 'deck-same-form', 'deck-table-heavy',
   'deck-term-variant', 'deck-text-wall', 'deck-title-count', 'deck-title-count-mismatch', 'deck-title-label', 'deck-title-polite', 'text-two-sentences',
 ]);

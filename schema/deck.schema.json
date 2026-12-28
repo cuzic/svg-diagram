@@ -76,6 +76,10 @@
             "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
             "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
           },
+          "appendix": {
+            "type": "boolean",
+            "description": "true: an appendix (its sections too). Its slides are not counted when the deck says it has too many tables."
+          },
           "sections": {
             "type": "array",
             "items": {
@@ -129,6 +133,10 @@
                   "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
                   "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
                 },
+                "appendix": {
+                  "type": "boolean",
+                  "description": "true: an appendix (its sections too). Its slides are not counted when the deck says it has too many tables."
+                },
                 "sections": {
                   "type": "array",
                   "items": {
@@ -181,6 +189,10 @@
                         "description": "What the section hands on to the ones after it: a callout of its \"here\" slide.",
                         "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]*$",
                         "patternErrorMessage": "Write plain text on one line: not blank, no line break or other control character."
+                      },
+                      "appendix": {
+                        "type": "boolean",
+                        "description": "true: an appendix (its sections too). Its slides are not counted when the deck says it has too many tables."
                       }
                     },
                     "required": [
@@ -465,6 +477,26 @@
     "pageNumbers": {
       "type": "boolean",
       "description": "Whether each slide but a cover shows its page number at its bottom right (the page that {ref:…} and the table of items name). Default: true in a deck with a {ref:…} or a table of items (\"map\": {\"items\": …}), else false."
+    },
+    "tableHeavy": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 50,
+          "description": "This many slides of tables alone in a row are too many (default 3)."
+        },
+        "share": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1,
+          "description": "This share of the slides with figures being tables alone is too much (default 0.4)."
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "description": "When the deck says it has too many tables (deck-table-heavy). Slides in an appendix section (\"appendix\": true) are not counted."
     },
     "accept": {
       "type": "object",

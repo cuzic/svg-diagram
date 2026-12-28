@@ -9,7 +9,7 @@ export const MAX_SECTION_DEPTH = 3;
 /** Sections in one deck, every level counted. */
 export const MAX_SECTIONS = 200;
 
-export interface DeckSection {id: string; title: string; short?: string; /** ADR 0098: what the section answers, what it takes from before, what it hands on. */ question?: string; receives?: string; passes?: string; sections?: DeckSection[]}
+export interface DeckSection {id: string; title: string; short?: string; /** ADR 0098: what the section answers, what it takes from before, what it hands on. */ question?: string; receives?: string; passes?: string; /** ADR 0095 D33: an appendix, its slides left out of deck-table-heavy. */ appendix?: boolean; sections?: DeckSection[]}
 /** A slide's map (ADR 0098): which section it is drawn for (the slide's own when left out), and what it shows under the parts. */
 export interface DeckMap {current?: string; detail?: 'parts' | 'chapters' | 'questions'; /** ADR 0110 D5: a table of the deck's items of these kinds instead (gone after withItems). */ items?: string | string[]}
 export interface DeckBreadcrumb {show?: boolean; levels?: number[]; progress?: boolean}
@@ -23,6 +23,7 @@ const sectionShape = (depth: number): JsonSchema => object({
   question: text('The question the section answers: the lead of its "here" slide, and a column of the map.', 120),
   receives: text('What the section takes from the ones before it: a callout of its "here" slide.', 120),
   passes: text('What the section hands on to the ones after it: a callout of its "here" slide.', 120),
+  appendix: {type: 'boolean', description: 'true: an appendix (its sections too). Its slides are not counted when the deck says it has too many tables.'},
   ...(depth < MAX_SECTION_DEPTH ? {sections: {...list(sectionShape(depth + 1), MAX_SECTIONS, 1), description: `The sections inside this one (up to ${MAX_SECTION_DEPTH} levels in all).`}} : {}),
 }, ['id', 'title'], depth === 1 ? 'A part of the deck.' : 'A section inside the one above.');
 
@@ -149,7 +150,7 @@ const STATUS_WORD: Record<Status, string> = {done: '済', current: 'いまここ
 const ANSWER_WORD: Record<Status, string> = {done: '答えた', current: 'いまここ', next: 'まだ'};
 
 /** Each slide's path of sections (the section it names, else the one named before it). */
-function slidePaths(deck: SectionDeck): (DeckSection[] | undefined)[] {
+export function slidePaths(deck: SectionDeck): (DeckSection[] | undefined)[] {
   const paths = flattenSections(deck.sections);
   let current: DeckSection[] | undefined;
   return deck.slides.map(s => { if (s.section !== undefined) current = paths.get(s.section); return current; });

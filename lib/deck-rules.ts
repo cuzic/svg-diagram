@@ -5,6 +5,7 @@ import {FIGURE_ACCEPT_MAX} from './spec-kit.ts';
 import type {DeckSpec} from './deck-spec-core.ts';
 import {termVariants, termWords} from './term-rules.ts';
 import {bare as unbulleted, isEmphasis, kindOf, type ListItem} from './deck-lists.ts';
+import {slidePaths} from './deck-sections.ts';
 
 /** The rules of a deck, apart from the figures' RULE_DOCS (C3): what each says, as `check --explain` shows a figure's. */
 export const DECK_RULE_DOCS = {
@@ -27,6 +28,7 @@ export const DECK_RULE_DOCS = {
   'deck-list-flow-long': '一覧の流れ（flow）が 6 段以上ある。長い流れは steps か chevron の図にする',
   'deck-list-when-many': '一覧に年や時刻（when）の項目が 7 つ以上続く。長い年表は timeline の図にする',
   'deck-list-chips-many': '一覧のチップ（chips）が 11 個以上ある。10 個までに絞る',
+  'deck-table-heavy': '表だけのスライドが続く（既定 3 枚）か、図のスライドの多く（既定 4 割）が表だけ。要点を図にし、全体の表は付録の節（"appendix": true）へ。値は deck の tableHeavy で変える',
 } as const;
 export type DeckRuleId = keyof typeof DECK_RULE_DOCS;
 
@@ -233,6 +235,12 @@ function textWall(text: string, at: string): DeckFinding | null {
   return null;
 }
 
+/** D33: the parts that are tables, a slide whose every figure is only these being a slide of tables alone. */
+const TABLES: ReadonlySet<string> = new Set(['table', 'compare', 'harvey', 'matrix', 'fmea', 'raci', 'qfd']);
+/** D33: the defaults of the deck's tableHeavy. */
+export const TABLE_HEAVY = {run: 3, share: 0.4} as const;
+const APPENDIX_HINT = '付録の節に "appendix": true を付ければ、その節のスライドは数えなくなる';
+
 /** D2: the least body slides, and the share of them one form may take before the deck reads as the same slide over and over. */
 const SAME_FORM_MIN = 6, SAME_FORM_SHARE = 0.6;
 
@@ -248,7 +256,7 @@ function titlePath(w: WrittenSlide | undefined, i: number): string {
 /**
  * What the deck as a whole says to fix (C5): about the slides' own text. `deck` is the deck as it is drawn (prepareDeck: a "here" or a
  * question slide's title filled in, an agenda item's number put first); `written`, the deck before that, says which field each title came
- * from. `accept` (the deck's, over the project's) keeps a finding but lowers it to info with the reason (C1).
+ * from; without it a deck's own maps and agenda tables count as the writer's tables (D33). `accept` (the deck's, over the project's) keeps a finding but lowers it to info with the reason (C1).
  */
 export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckSpec = deck): DeckFinding[] {
   const out: DeckFinding[] = [];
@@ -256,6 +264,10 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckS
   const forms: (string | null)[] = [];
   /** D30: each slide's texts: its title, lead, callouts and its figures' texts. */
   const slideTexts: string[][] = [];
+  /** D33: each slide as tables alone (true), as another figure slide (false), or not judged (null: a cover, no figure, a .ts figure, an appendix). */
+  const tableOnly: (boolean | null)[] = [];
+  // a slide's section carries on to the slides after it (ADR 0097 D2)
+  const paths = slidePaths({sections: written.sections, slides: written.slides});
   deck.slides.forEach((s, i) => {
     const w = written.slides[i] as WrittenSlide | undefined, at = titlePath(w, i);
     // an agenda item's number (「K1 」) is the deck's, not the writer's
@@ -288,6 +300,10 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckS
     const ownWindow = holders.length > 0 && digests.every(d => d?.kinds.length === 1 && OWN_WINDOW.has(d.kinds[0] as string));
     const judged = !isCover(s) && !ownWindow && holders.some(h => h.figure !== undefined) && !digests.includes(undefined);
     forms.push(judged ? digests.map(d => d ? d.kinds.join('+') : 'text').join(' | ') : null);
+    // only what the writer wrote: a "here" slide's map or an agenda's table is the deck's, as for deck-title-count-mismatch
+    const writersOwn = w !== undefined && ['figure', 'columns', 'cells'].some(k => k in w);
+    const appendix = (paths[i] ?? []).some(x => x.appendix === true);
+    tableOnly.push(judged && writersOwn && !appendix ? digests.every(d => !d || d.kinds.every(k => TABLES.has(k))) : null);
     // D7: a chart says nothing unless the slide does
     if (!isCover(s) && digests.some(d => d?.kinds.some(k => CHARTS.has(k))) && !s.lead && !(s as {answer?: string}).answer && !s.callouts?.length
       && !holders.some(h => (h as {text?: string}).text !== undefined) && !(title && isConclusionTitle(title))) {
@@ -321,6 +337,18 @@ export function deckFindings(deck: DeckSpec, accept: Accept = {}, written: DeckS
     // within one slide only: a figure's term-variant, or the writer's own choice on that slide
     if (new Set(v.flatMap(on)).size < 2) continue;
     out.push({rule: 'deck-term-variant', severity: 'warn', path: 'slides', message: `同じ語の表記がスライドをまたいで揺れている: ${v.map(w => `「${w}」（${on(w).join('・')} 枚目）`).join('、')}。1 つに揃える`});
+  }
+  // D33: tables alone, several in a row (any slide not judged breaks the run) or a large share of the figure slides
+  const limits = {...TABLE_HEAVY, ...written.tableHeavy};
+  for (let i = 0; i < tableOnly.length;) {
+    let n = 0;
+    while (tableOnly[i + n] === true) n++;
+    if (n >= limits.run) out.push({rule: 'deck-table-heavy', severity: 'warn', path: `slides[${i}]`, message: `表だけのスライドが ${n} 枚続く（${i + 1}〜${i + n} 枚目）。要点を図にし、全体の表は付録へ。${APPENDIX_HINT}`});
+    i += Math.max(n, 1);
+  }
+  const figureSlides = tableOnly.filter(t => t !== null), tables = figureSlides.filter(t => t).length;
+  if (figureSlides.length >= SAME_FORM_MIN && tables >= limits.share * figureSlides.length - 1e-9) {
+    out.push({rule: 'deck-table-heavy', severity: 'warn', path: 'slides', message: `図のスライド ${figureSlides.length} 枚のうち ${tables} 枚（${Math.round(100 * tables / figureSlides.length)}%）が表だけ。要点を図にし、全体の表は付録へ。${APPENDIX_HINT}`});
   }
   // D2: a long deck where most body slides take one form
   const body = forms.filter((f): f is string => f !== null);
