@@ -27,6 +27,8 @@ export function defineCauseTreePart<Result>(builder: (nodes: never, links: never
       coreDriver: {type: 'boolean', description: 'true: mark the starting entity that reaches the most undesirable effects.'},
       coreDriverLabel: text("The line under each starting entity with coreDriver: '{n}' is how many undesirable effects it reaches, '{total}' all of them.", 40),
       maxNodeW: MAX_NODE_WIDTH,
+      roleTags: {oneOf: [{type: 'boolean', enum: [true]}, object({root: text('The word for root (default 根本原因).', 20), goal: text('The word for goal (default ゴール).', 20), injection: text('The word for injection (default 施策).', 20), start: text('The word for a starting entity (default 開始).', 20)}, [])],
+        description: 'true: write the role (根本原因, ゴール, 施策, 開始) above the line of the boxes that share the double accent frame, so they can be told apart in black and white; or the words to write, by role.'},
     }, ['type', 'nodes', 'links']),
     example: {type: 'causeTree', tree: 'crt', nodes: [{id: 'late', label: '納期に遅れる', role: 'ude'}, {id: 'wip', label: '仕掛りが多い'}, {id: 'kpi', label: '稼働率で評価される', role: 'root'}], links: [{from: 'kpi', to: 'wip'}, {from: 'wip', to: 'late'}]},
     check(part, at, issues) {

@@ -143,14 +143,35 @@ export function cappedMessages(list: LocatedMessage[]): LocatedMessage[] {
   return list.length <= MAX_ISSUES ? list : [...list.slice(0, MAX_ISSUES), {path: null, message: `and ${list.length - MAX_ISSUES} more of the same kind: fix these first`}];
 }
 
+// #744: a finding names its fix as the DSL and the CLI write it; a spec has neither, so the fix is told in the spec's own fields
+const SPEC_FIELDS: readonly string[] = ['lang', 'title', 'showTitle', 'desc', 'sourceLine', 'theme', 'appearance', 'density', 'width', 'pad', 'legend', 'canvas', 'accept'];
+// what only the CLI or a project file can do (a host such as MCP has neither): a parenthesis about it, or the "or .svg-diagram.json …" after a DSL call
+const CLI_ONLY = [/（[^（）]*(?:\.svg-diagram\.json|check --|preview --)[^（）]*）/g, /\s*か\s*\.svg-diagram\.json の (?:\{(?:[^{}]|\{[^{}]*\})*\}|"\w+")/g];
+const DSL_CALL = /\b([a-z][A-Za-z]*)\(\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}\)/g;
+/** `diagram({accept: {'r': 'why'}})` → `the spec's "accept": {"r": "why"}`, `causeTree({roleTags: true})` → `"roleTags": true on the causeTree part`; a call the spec cannot write stays as it is. */
+export function inSpecWording(text: string, partTypes: ReadonlySet<string>, noCli = false): string {
+  const json = (literal: string): string => literal.replace(/'/g, '"').replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g, '$1"$2":').replace(/^([A-Za-z_]\w*)\s*:/, '"$1":');
+  const calls = text.replace(DSL_CALL, (call, name: string, body: string) => {
+    const key = /^\s*([A-Za-z_]\w*)\s*:/.exec(body)?.[1];
+    if (!key) return call;
+    if (name === 'diagram') return SPEC_FIELDS.includes(key) ? `spec の最上位に ${json(body.trim())}` : call;
+    // shortcut: a part's field is not checked against the part's schema (the selective edge build has no catalog), only that the part is in the spec
+    return partTypes.has(name) ? `${name} の部品に ${json(body.trim())}` : call;
+  });
+  return noCli ? CLI_ONLY.reduce((t, re) => t.replace(re, ''), calls) : calls;
+}
+
 /** A renderDiagram() verdict in the spec's terms: what failed (`problems`) and what was noticed (`findings`), each with its place. */
-export function locateVerdict(spec: unknown, verdict: Verdict): {problems: LocatedMessage[]; findings: LocatedMessage[]} {
+/** `noCli`: drawn for a host with no CLI and no project file (renderSpecEdge), so their routes are left out of the fixes. */
+export function locateVerdict(spec: unknown, verdict: Verdict, noCli = false): {problems: LocatedMessage[]; findings: LocatedMessage[]} {
   const issues: Issue[] = verdict.issues ?? verdict.problems.map(message => ({message}));
+  const types = new Set(items(spec as Json, 'parts').map(p => p['type']).filter((t): t is string => typeof t === 'string'));
+  const say = (t: string): string => inSpecWording(t, types, noCli);
   return {
-    problems: issues.map(({message, loc}) => ({path: locateMessage(spec, message, loc), ...inSpecTerms(message), severity: 'problem' as const})),
+    problems: issues.map(({message, loc}) => { const t = inSpecTerms(message); return {path: locateMessage(spec, message, loc), message: say(t.message), ...(t.fix ? {fix: say(t.fix)} : {}), severity: 'problem' as const}; }),
     findings: verdict.findings.map(f => ({
-      path: locateMessageWithSources(spec, f.message, f.loc, f.related), message: f.message, rule: f.rule, severity: f.severity,
-      ...(f.data?.fix ? {fix: f.data.fix} : {}), ...(f.accepted === undefined ? {} : {accepted: f.accepted}),
+      path: locateMessageWithSources(spec, f.message, f.loc, f.related), message: say(f.message), rule: f.rule, severity: f.severity,
+      ...(f.data?.fix ? {fix: say(f.data.fix)} : {}), ...(f.accepted === undefined ? {} : {accepted: f.accepted}),
     })),
   };
 }

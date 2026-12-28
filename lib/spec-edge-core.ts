@@ -118,7 +118,7 @@ async function drawEdgeResult(spec: unknown, engine: TextEngine, maxHeight: numb
     return nothing([layoutIssue(spec, e)]);
   }
   if (r.height > maxHeight) return nothing([{path: '', message: `the figure is ${r.height}px tall; the limit is ${maxHeight}px. Use fewer steps or parts, or shorter text`}]);
-  const {problems, findings} = locateVerdict(spec, r.verdict);
+  const {problems, findings} = locateVerdict(spec, r.verdict, true);
   if (work?.simplified) findings.unshift({path: null, rule: LAYOUT_BUDGET_RULE, severity: 'info', message: LAYOUT_BUDGET_MESSAGE});
   for (const message of r.xml) problems.push({path: locateMessage(spec, message), message, severity: 'problem'});
   if (r.xml.length) return {ok: false, svg: null, width: r.width, height: r.height, issues: [], problems: cappedMessages(problems), findings: cappedMessages(findings)};
