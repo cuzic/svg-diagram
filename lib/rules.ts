@@ -201,9 +201,10 @@ export const RULE_DOCS = {
   'doc-notes-mismatch': '文書の注釈のリストが、図の注釈と違う（片方を直し忘れている）',
   'doc-png-has-svg': '文書が PNG を参照しているが、同名の SVG もある（SVG への差し替え忘れ。PNG を残す意図なら許容する）',
   'doc-png-no-source': '文書が参照している PNG に、同じ名前の図のソース（--src-dir）も SVG（--svg-dir）もない（手作りの絵か、図を消したあとの残り）',
-  'doc-orphan-png': '文書が参照している PNG と同じフォルダにある、どの文書からも参照されていない PNG',
+  'doc-images-keep-unused': '.svg-diagram.json の docImages.keep のパターンが、走査したフォルダのどの画像にも当たらない（フォルダの名前を変えたあとに残ったパターン）',
+  'doc-orphan-png': '文書が参照している画像（PNG・JPG・SVG）と同じフォルダか --svg-dir にある、どの文書からも参照されていない PNG・JPG（意図して置いている画像は .svg-diagram.json の docImages.keep にパターンと理由を書いて外す）',
   'doc-svg-no-source': '文書が参照している SVG に、対応する図のソースがない（ソースを消したあと SVG だけ残り、再生成されない古い絵になる。--src-dir か ./diagrams と、SVG に記録された生成元を探す）',
-  'doc-orphan-svg': 'どの文書からも参照されていない SVG',
+  'doc-orphan-svg': 'どの文書からも参照されていない SVG（意図して置いているものは .svg-diagram.json の docImages.keep で外す）',
 };
 
 /** Per-part findings keep their location in auto appearance; grouped findings use their original wording to match across sides.
@@ -374,6 +375,7 @@ export const RULE_LOCATION = {
   'doc-notes-mismatch': 'diagram',
   'doc-png-has-svg': 'diagram',
   'doc-png-no-source': 'diagram',
+  'doc-images-keep-unused': 'diagram',
   'doc-orphan-png': 'diagram',
   'doc-svg-no-source': 'diagram',
   'doc-orphan-svg': 'diagram',

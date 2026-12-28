@@ -62,6 +62,9 @@ test('check --docs: a referenced SVG whose source was removed is a warning (erro
 
   put(root, 'docs/p.md', page);
   fs.rmSync(path.join(root, '.svg-diagram.json'));
+  // the PNG copy left next to the SVG the page now uses is an orphan (ADR 0142 D2)
+  assert.match(svgd(root, args).stdout, /images\/foo\.png \[doc-orphan-png\]/);
+  fs.rmSync(path.join(root, 'images', 'foo.png'));
   put(root, 'diagrams/foo.ts', GOOD_TS);
   const ok = svgd(root, [...args, '--strict']);
   assert.equal(ok.status, 0, out(ok));

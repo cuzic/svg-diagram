@@ -31,6 +31,7 @@ export function readConfigFile(f: string): Config {
   checkAccept(cfg, f);
   checkTerms(cfg, f);
   checkFontFloor(cfg, f);
+  checkDocImages(cfg, f);
   if (cfg.wrap !== undefined && !['phrase', 'char', 'bunsetsu', 'bunsetsu-soft'].includes(cfg.wrap as string)) throw new Error(`${f}: "wrap" must be "phrase", "char", "bunsetsu" or "bunsetsu-soft" (got ${JSON.stringify(cfg.wrap)})`);
   if (cfg.keepWords !== undefined && typeof cfg.keepWords !== 'boolean') throw new Error(`${f}: "keepWords" must be true or false (got ${JSON.stringify(cfg.keepWords)})`);
   if (cfg.outDir !== undefined && (typeof cfg.outDir !== 'string' || !cfg.outDir.trim())) throw new Error(`${f}: "outDir" must be a folder name like "images" (got ${JSON.stringify(cfg.outDir)})`);
@@ -78,6 +79,18 @@ function checkTerms(cfg: Config, f: string): void {
   if (t === undefined) return;
   if (typeof t !== 'object' || t === null || Array.isArray(t)) throw new Error(`${f}: "terms" must be an object like {"ユーザー": ["利用者", "ユザー"]}`);
   for (const [k, v] of Object.entries(t)) if (!Array.isArray(v) || !v.length || v.some(x => typeof x !== 'string' || !x)) throw new Error(`${f}: terms["${k}"] must be a non-empty list of spellings to avoid`);
+}
+
+// {"docImages": {"keep": {"images/qr-*.png": "why"}}}: a typo would keep nothing, silently
+function checkDocImages(cfg: Config, f: string): void {
+  const d: unknown = cfg.docImages;
+  if (d === undefined) return;
+  const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+  if (!isObj(d)) throw new Error(`${f}: "docImages" must be an object like {"keep": {"images/qr-*.png": "used by the print layout"}}`);
+  for (const k of Object.keys(d)) if (k !== 'keep') throw new Error(`${f}: docImages: unknown key "${k}" (only "keep")`);
+  if (d['keep'] === undefined) return;
+  if (!isObj(d['keep'])) throw new Error(`${f}: docImages.keep must be an object of {"path pattern": "reason"}`);
+  for (const [k, v] of Object.entries(d['keep'])) if (typeof v !== 'string' || !v.trim()) throw new Error(`${f}: docImages.keep["${k}"] must be a non-empty reason string`);
 }
 
 // {"fontFloor": 10}: how low a canvas diagram may declare minText (ADR 0017); above 14 would mean nothing

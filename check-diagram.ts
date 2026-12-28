@@ -66,14 +66,14 @@ const {checkDiagram, build, closeMeasurer, groupFindings} = await import('./lib/
 const {depsSha256} = await import('./lib/source-deps.ts');
 const {RULE_DOCS, acceptHint} = await import('./lib/rules.ts');
 const {selectChanged} = await import('./lib/changed.ts');
-const {scanPngRefs, scanMarkdown, compareNotes, notesOf, formatMap, checkFigures, chapterOf, globToRegExp, matchesAny} = await import('./lib/docs-check.ts');
+const {scanPngRefs, scanRasterUses, scanSvgUses, cleanRef, scanMarkdown, compareNotes, notesOf, formatMap, checkFigures, chapterOf, globToRegExp, matchesAny} = await import('./lib/docs-check.ts');
 const {explainChange} = await import('./lib/svg-diff.ts');
 const {loadConfig, svgDirOf} = await import('./lib/config.ts');
 const {checkToday} = await import('./lib/today.ts');
 const {loadDiagram, importDefine} = await import('./lib/load-source.ts');
 const {readTable, figureText, checkCovers, checkFidelity} = await import('./lib/covers.ts');
 const {buildErrorSite, formatBuildError, errorMessage} = await import('./lib/error-format.ts');
-const {readProvenance, sha256File: sha} = await import('./lib/freshness.ts');
+const {readProvenance, locateSource: locateBuiltSource, sha256File: sha} = await import('./lib/freshness.ts');
 
 const args = process.argv.slice(2);
 const flag = (n: string) => args.includes(n);
@@ -272,7 +272,14 @@ try {
   if (docsDir) {
     const referenced = new Set<string>();
     const mapRows: MapRow[] = [];
+    // ADR 0142: the images the pages use, compared by their real path (a case-insensitive disk, a symlink); the folders to look for orphans in
     const pngReferenced = new Set<string>(), pngDirs = new Set<string>(), noSourceSeen = new Set<string>();
+    const real = (f: string): string => { try { return fs.realpathSync.native(f); } catch { return path.resolve(f); } };
+    const use = (abs: string): void => { if (fs.existsSync(abs)) { pngReferenced.add(real(abs)); pngDirs.add(path.dirname(abs)); } };
+    // a hand-made SVG may load a picture with <image href>: that picture is used too
+    const svgImages = (svg: string): void => {
+      try { for (const m of fs.readFileSync(svg, 'utf8').matchAll(/<image\b[^>]*?\s(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) { const ref = cleanRef((m[1] ?? m[2] ?? '').replace(/&amp;/g, '&'), false); if (ref) use(path.resolve(path.dirname(svg), ref)); } } catch { /* unreadable: nothing to add */ }
+    };
     const pages = new Set<string>();
     let scoped = only.length > 0;
     for (const p of docsDirs) {
@@ -289,24 +296,27 @@ try {
       const text = fs.readFileSync(md, 'utf8');
       const figs = scanMarkdown(text);
       for (const f of checkFigures(text, figs, chapterOf(path.basename(md)))) add({file: rel, ...f});
+      for (const ref of scanRasterUses(text)) use(path.resolve(path.dirname(md), ref));
+      // an SVG used through <img>, a definition, a title or a query: used, and so are the pictures it loads
+      for (const ref of scanSvgUses(text)) { const svg = path.resolve(path.dirname(md), ref); if (fs.existsSync(svg)) referenced.add(svg); svgImages(svg); }
       for (const png of scanPngRefs(text)) {
-        if (/^(https?:|data:)/.test(png.ref)) continue;
-        let ref = png.ref;
-        try { ref = decodeURI(ref); } catch { /* a stray % stays as written */ }
-        const abs = path.resolve(path.dirname(md), ref), name = path.basename(abs).replace(/\.png$/i, '');
+        const ref = cleanRef(png.ref);
+        if (ref === null) continue;
+        const abs = path.resolve(path.dirname(md), ref), isPng = /\.png$/i.test(abs), name = path.basename(abs).replace(/\.(?:png|jpe?g)$/i, '');
+        const file = isPng ? `${name}.png` : path.basename(abs); // a PNG's words stay as they were (baselines match on them)
         // the SVG that replaced this PNG: next to it, or in --svg-dir (the reference to write is relative to the page)
-        const sibling = abs.replace(/\.png$/i, '.svg'), inSvgDir = svgDir ? path.join(svgDir, name + '.svg') : undefined;
+        const sibling = abs.replace(/\.(?:png|jpe?g)$/i, '.svg'), inSvgDir = svgDir ? path.join(svgDir, name + '.svg') : undefined;
         const svgOf = fs.existsSync(sibling) ? sibling : inSvgDir && fs.existsSync(inSvgDir) ? path.resolve(inSvgDir) : undefined;
         const swap = svgOf ? `。同名の SVG がある: ![](${path.relative(path.dirname(md), svgOf).split(path.sep).join('/')}) に差し替える` : '';
         if (!fs.existsSync(abs)) { add({file: rel, line: png.line, rule: 'doc-image-missing', severity: 'error', message: `${png.ref} がない${swap}`}); continue; }
-        if (svgOf) add({file: rel, line: png.line, rule: 'doc-png-has-svg', severity: 'info', message: `${name}.png は、同名の SVG があるのに PNG のまま参照している${swap.replace(/^。同名の SVG がある: /, '。')}`});
-        pngReferenced.add(abs); pngDirs.add(path.dirname(abs));
+        if (svgOf) add({file: rel, line: png.line, rule: 'doc-png-has-svg', severity: 'info', message: `${file} は、同名の SVG があるのに ${isPng ? 'PNG' : 'JPG'} のまま参照している${swap.replace(/^。同名の SVG がある: /, '。')}`});
         // a raster copy of a figure has a source or an SVG of the same name; one with neither is a hand-made or stale picture
         const hasSrc = srcDir && ['.ts', '.mjs'].some(ext => fs.existsSync(path.join(srcDir, name + ext))), hasSvg = svgDir && fs.existsSync(path.join(svgDir, name + '.svg'));
-        if ((srcDir || svgDir) && !hasSrc && !hasSvg) add({file: rel, line: png.line, rule: 'doc-png-no-source', severity: 'warn', message: `${name}.png に対応する図のソース${srcDir ? `（${srcDir}/${name}.ts）` : ''}も SVG${svgDir ? `（${svgDir}/${name}.svg）` : ''}もない`});
+        // a JPG is a photo or a screenshot, not a figure's copy: no source to look for (ADR 0142 D1)
+        if (isPng && (srcDir || svgDir) && !hasSrc && !hasSvg) add({file: rel, line: png.line, rule: 'doc-png-no-source', severity: 'warn', message: `${name}.png に対応する図のソース${srcDir ? `（${srcDir}/${name}.ts）` : ''}も SVG${svgDir ? `（${svgDir}/${name}.svg）` : ''}もない`});
         const alt = png.alt.trim();
-        if (!alt) add({file: rel, line: png.line, rule: 'doc-alt-empty', severity: 'warn', message: `${name}.png: 代替テキストが空`});
-        else if ([...alt].length > 155) add({file: rel, line: png.line, rule: 'doc-alt-long', severity: 'warn', message: `${name}.png: 代替テキストが ${[...alt].length} 文字（155 文字以内にして、詳しい説明は本文に）`});
+        if (!alt) add({file: rel, line: png.line, rule: 'doc-alt-empty', severity: 'warn', message: `${file}: 代替テキストが空`});
+        else if ([...alt].length > 155) add({file: rel, line: png.line, rule: 'doc-alt-long', severity: 'warn', message: `${file}: 代替テキストが ${[...alt].length} 文字（155 文字以内にして、詳しい説明は本文に）`});
       }
       let n = 0;
       for (const fig of figs) {
@@ -314,6 +324,14 @@ try {
         const abs = path.resolve(path.dirname(md), fig.ref), where = `${rel}:${fig.line}`, name = path.basename(fig.ref, '.svg');
         if (!fs.existsSync(abs)) { add({file: rel, line: fig.line, rule: 'doc-image-missing', severity: 'error', message: `${fig.ref} がない`}); continue; }
         referenced.add(abs);
+        pngDirs.add(path.dirname(abs)); // a folder of figures holds their stale raster copies too (ADR 0142 D2)
+        // annotate draws its picture into the SVG: the picture is used, though no page names it (ADR 0142 D2)
+        svgImages(abs);
+        const madeFrom = readProvenance(abs);
+        // the annotate config: where build ran from (locateSource), else next to the SVG or in --src-dir (ADR 0142 D2)
+        const jsonName = madeFrom?.source?.toLowerCase().endsWith('.json') ? path.basename(madeFrom.source) : null;
+        const annotateJson = jsonName && madeFrom ? locateBuiltSource(madeFrom, {svgPath: abs}) ?? [path.dirname(abs), srcDir].filter((d): d is string => !!d).map(d => path.join(d, jsonName)).find(f => fs.existsSync(f)) ?? null : null;
+        if (annotateJson) { try { const image: unknown = JSON.parse(fs.readFileSync(annotateJson, 'utf8')).image; if (typeof image === 'string' && image) use(path.resolve(path.dirname(annotateJson), image)); } catch { /* not an annotate config: nothing to add */ } }
         if (fidelity) {
           const older = fidelityBase ? gitShow(fidelityBase, md) : undefined;
           const missing = checkFidelity(figureText(fs.readFileSync(abs, 'utf8')), text, ...(older ? [older] : []));
@@ -356,15 +374,46 @@ try {
       const counts = `図 ${n}${acceptedCount ? `、受け入れ済み ${acceptedCount}` : ''}`;
       if (n || acceptedCount) say(`${pageFindings.some(f => f.severity !== 'info') ? '△' : '✓'} ${rel}（${counts}）`);
     }
-    if (scoped && (svgDir || pngDirs.size)) say(`ℹ 文書を絞っているので、どの文書からも参照されていない ${[svgDir ? 'SVG（doc-orphan-svg）' : '', pngDirs.size ? 'PNG（doc-orphan-png）' : ''].filter(Boolean).join('・')}の検査は行わない（全文書を指定すると行う）`);
-    else if (svgDir && fs.existsSync(svgDir)) {
-      for (const f of fs.readdirSync(svgDir).filter(x => x.endsWith('.svg') && !/\.reveal\d+\.svg$/.test(x)).sort()) {
-        if (!referenced.has(path.resolve(svgDir, f))) mapRows.push({name: path.parse(f).name, svg: path.join(svgDir, f), doc: '', src: ''});
-        if (!referenced.has(path.resolve(svgDir, f))) add({file: path.join(svgDir, f), rule: 'doc-orphan-svg', severity: 'warn', message: 'どの文書からも参照されていない'});
+    if (svgDir && fs.existsSync(svgDir)) pngDirs.add(path.resolve(svgDir));
+    // .svg-diagram.json's docImages.keep (ADR 0142 D3): a pattern matched against the path relative to the config's folder
+    const configDir = config._file ? path.dirname(path.resolve(config._file)) : process.cwd();
+    const keeps = Object.entries(config.docImages?.keep ?? {}).map(([key, reason]) => ({key, reason, re: globToRegExp(key.replace(/^\.\//, '')), outside: key.replace(/^\.\//, '').startsWith('../'), used: false}));
+    const keptFor = (abs: string): string | undefined => {
+      const rel = path.relative(configDir, abs).split(path.sep).join('/');
+      if (path.isAbsolute(rel)) return undefined; // another drive: no pattern reaches it
+      const hit = keeps.find(k => (k.outside || !rel.startsWith('../')) && k.re.test(rel));
+      if (hit) hit.used = true;
+      return hit?.reason;
+    };
+    const orphan = (abs: string, rule: 'doc-orphan-png' | 'doc-orphan-svg', message: string): string | undefined => {
+      const reason = keptFor(abs) ?? config.accept?.[rule];
+      add({file: path.relative(process.cwd(), abs), rule, severity: reason ? 'info' : 'warn', accepted: reason, message: `${message}${reason ? `（許容: ${reason}）` : ''}`});
+      return reason;
+    };
+    if (scoped && pngDirs.size) say(`ℹ 文書を絞っているので、どの文書からも参照されていない ${[svgDir ? 'SVG（doc-orphan-svg）' : '', '画像（PNG・JPG。doc-orphan-png）'].filter(Boolean).join('・')}の検査は行わない（全文書を指定すると行う）`);
+    else if (!scoped) {
+      if (svgDir && fs.existsSync(svgDir)) {
+        for (const f of fs.readdirSync(svgDir).filter(x => x.endsWith('.svg') && !/\.reveal\d+\.svg$/.test(x)).sort()) {
+          if (referenced.has(path.resolve(svgDir, f))) continue;
+          const reason = orphan(path.resolve(svgDir, f), 'doc-orphan-svg', 'どの文書からも参照されていない');
+          mapRows.push({name: path.parse(f).name, svg: path.join(svgDir, f), doc: '', src: '', ...(reason ? {note: `（許容: ${reason}）`} : {})});
+        }
       }
-    }
-    if (!scoped) for (const dir of [...pngDirs].sort()) for (const f of fs.readdirSync(dir).filter(x => x.toLowerCase().endsWith('.png')).sort()) {
-      if (!pngReferenced.has(path.join(dir, f))) add({file: path.relative(process.cwd(), path.join(dir, f)), rule: 'doc-orphan-png', severity: 'warn', message: 'どの文書からも参照されていない PNG'});
+      // one folder reached by two paths (a symlink, a case-insensitive disk) is looked at once, under the path that sorts first
+      const dirs = new Map<string, string>();
+      for (const dir of [...pngDirs].sort()) if (!dirs.has(real(dir))) dirs.set(real(dir), dir);
+      const images: string[] = [];
+      for (const dir of dirs.values()) for (const f of fs.readdirSync(dir).sort()) {
+        const abs = path.join(dir, f);
+        if (/\.(?:png|jpe?g|svg)$/i.test(f)) images.push(abs);
+        if (!/\.(?:png|jpe?g)$/i.test(f) || pngReferenced.has(real(abs))) continue;
+        // a reveal frame belongs to the PNG it is a frame of (build --png writes both)
+        const whole = /^(.*)\.reveal\d+\.png$/i.exec(f);
+        if (whole && pngReferenced.has(real(path.join(dir, `${whole[1]}.png`)))) continue;
+        orphan(abs, 'doc-orphan-png', `どの文書からも参照されていない ${/\.png$/i.test(f) ? 'PNG' : 'JPG'}`);
+      }
+      for (const abs of images) keptFor(abs); // a pattern that names an image in a scanned folder, orphan or not, is in use
+      for (const k of keeps) if (!k.used) add({file: path.relative(process.cwd(), config._file ?? '.svg-diagram.json'), rule: 'doc-images-keep-unused', severity: 'info', message: `docImages.keep の "${k.key}" が、走査したフォルダのどの画像にも当たらない（フォルダの名前を変えたあとに残っていないか）`});
     }
     if (mapMode) console.log(formatMap(mapRows));
     const {fix, note, accepted} = groupFindings(findings.filter((f): f is CheckRuleFinding => f.severity !== 'error'));

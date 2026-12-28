@@ -231,6 +231,7 @@ const OUTSIDE_FIGURE = {
   'doc-png-has-svg': DOC_LOCATION,
   'doc-png-no-source': DOC_LOCATION,
   'doc-orphan-png': DOC_LOCATION,
+  'doc-images-keep-unused': DOC_LOCATION,
   'doc-svg-no-source': DOC_LOCATION,
   'layout-budget-reached': 'Edge の描画要求全体の所見。edge-work-budget.test.ts で path を検査する',
   'doc-orphan-svg': DOC_LOCATION,
@@ -404,6 +405,7 @@ const EXPECTED_SCOPE = {
   'doc-png-has-svg': 'diagram',
   'doc-png-no-source': 'diagram',
   'doc-orphan-png': 'diagram',
+  'doc-images-keep-unused': 'diagram',
   'doc-svg-no-source': 'diagram',
   'doc-orphan-svg': 'diagram',
 } satisfies Record<RuleId, 'band' | 'band-grouped' | 'diagram'>;
