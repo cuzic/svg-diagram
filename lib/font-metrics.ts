@@ -97,7 +97,7 @@ const SYSTEM_FONTS: Partial<Record<NodeJS.Platform, {dir: () => string; files: R
     dir: () => '/System/Library/Fonts',
     files: {
       sans: [['ヒラギノ角ゴシック W3.ttc', 'ヒラギノ角ゴシック W6.ttc']],
-      mono: [['SFNSMono.ttf', 'SFNSMono.ttf'], ['Menlo.ttc', 'Menlo.ttc']],
+      mono: [['SFNSMono.ttf', 'SFNSMono.ttf'], ['Menlo.ttc#0', 'Menlo.ttc#1']], // every Menlo face is named "Menlo": the bold one by its index
       emoji: [], // Apple Color Emoji is about 200 MB of pictures: an emoji's width falls back to the sans font
     },
   },
@@ -109,9 +109,11 @@ export function systemFont(family: FontFamily, weight: number, platform: NodeJS.
   const os = SYSTEM_FONTS[platform];
   if (!os) return null;
   for (const [regular, bold] of os.files[family]) {
-    const file = path.join(dir ?? os.dir(), weight >= 600 ? bold : regular);
+    const named = weight >= 600 ? bold : regular, {file, index: fixed} = parseSpec(path.join(dir ?? os.dir(), named));
     if (!fs.existsSync(file)) continue;
-    for (let index = 0; index < (/\.ttc$/i.test(file) ? 16 : 1); index++) if (accept(file, index)) return {file, index};
+    // "file#n" is that face only; otherwise a .ttc's faces in order
+    const indexes = named.includes('#') ? [fixed] : Array.from({length: /\.ttc$/i.test(file) ? 16 : 1}, (_, i) => i);
+    for (const index of indexes) if (accept(file, index)) return {file, index};
   }
   return null;
 }

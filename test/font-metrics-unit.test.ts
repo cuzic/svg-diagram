@@ -159,7 +159,8 @@ test('systemFont: without fontconfig, the stack\'s families at the OS\'s own pat
     assert.equal(systemFont('sans', 400, 'win32', dir)?.file, path.join(dir, 'YuGothR.ttc'), 'Yu Gothic first, as in the stack');
     assert.equal(systemFont('mono', 700, 'win32', dir), null, 'no consolab.ttf, no cour*.ttf');
     fs.writeFileSync(path.join(dir, 'Menlo.ttc'), '');
-    assert.deepEqual(systemFont('mono', 700, 'darwin', dir, (_, i) => i === 1), {file: path.join(dir, 'Menlo.ttc'), index: 1}, 'a .ttc: the first face accept takes');
+    assert.deepEqual(systemFont('mono', 700, 'darwin', dir, () => true), {file: path.join(dir, 'Menlo.ttc'), index: 1}, 'Menlo.ttc#1: the bold face by its index');
+    assert.deepEqual(systemFont('sans', 700, 'win32', dir, (_, i) => i === 2), {file: path.join(dir, 'meiryob.ttc'), index: 2}, 'a .ttc without #n: the first face accept takes');
     assert.equal(systemFont('mono', 400, 'darwin', dir, () => false), null);
     assert.equal(systemFont('sans', 400, 'linux', dir), null, 'Linux has fontconfig');
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
