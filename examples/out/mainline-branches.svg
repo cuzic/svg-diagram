@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="440" viewBox="0 0 900 440" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">申し込みの手順と例外</title>
+  <desc id="svg-desc">要素: 中止の連絡、差し戻し、修正、再提出</desc>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/mainline-branches.ts","sourceSha256":"5409d58a31dc4dd1837c684ec2310c12023bbea553819f9a3b8771734217fcae","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <defs>
+    <marker id="dsl-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#22201b"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="900" height="440" fill="#ffffff"/>
+
+  <rect x="316" y="20" width="128" height="52" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5" stroke-dasharray="6,4"/>
+  <text x="336" y="51" font-size="15" font-weight="700" fill="#22201b">中止の連絡</text>
+
+  <polygon points="20,152 138,152 160,182 138,212 20,212" fill="#ffffff" stroke="#22201b" stroke-width="2"/>
+  <polygon points="164,152 282,152 304,182 282,212 164,212 186,182" fill="#ffffff" stroke="#22201b" stroke-width="2"/>
+  <polygon points="308,152 426,152 448,182 426,212 308,212 330,182" fill="#ffffff" stroke="#22201b" stroke-width="2"/>
+  <polygon points="452,152 570,152 592,182 570,212 452,212 474,182" fill="#ffffff" stroke="#22201b" stroke-width="2"/>
+  <polygon points="596,152 714,152 736,182 714,212 596,212 618,182" fill="#ffffff" stroke="#22201b" stroke-width="2"/>
+  <polygon points="740,152 858,152 880,182 858,212 740,212 762,182" fill="#ffffff" stroke="#22201b" stroke-width="2"/>
+  <text x="90" y="187.6" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">受付</text>
+  <text x="234" y="187.6" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">審査</text>
+  <text x="378" y="187.6" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">承認</text>
+  <text x="522" y="187.6" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">契約</text>
+  <text x="666" y="187.6" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">準備</text>
+  <text x="810" y="187.6" text-anchor="middle" font-size="14" font-weight="700" fill="#22201b">開始</text>
+
+  <rect x="168" y="300" width="132" height="52" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5" stroke-dasharray="6,4"/>
+  <text x="188" y="331" font-size="15" font-weight="700" fill="#22201b">差し戻し</text>
+
+  <rect x="316" y="300" width="272" height="52" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5" stroke-dasharray="6,4"/>
+  <text x="336" y="331" font-size="15" font-weight="700" fill="#22201b">修正</text>
+
+  <rect x="604" y="300" width="132" height="52" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5" stroke-dasharray="6,4"/>
+  <text x="624" y="331" font-size="15" font-weight="700" fill="#22201b">再提出</text>
+
+  <text x="20" y="414" font-size="14" font-weight="400" fill="#6f6659">出典: 説明用の例</text>
+
+  <path d="M378,152 L378,73" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+  <text x="400" y="118" text-anchor="middle" font-size="14" fill="#22201b">却下</text>
+
+  <path d="M234,212 L234,300" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+  <text x="256" y="261" text-anchor="middle" font-size="14" fill="#22201b">不備</text>
+
+  <path d="M300,327 L316,327" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+
+  <path d="M588,327 L604,327" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+
+  <path d="M670,300 L670,212" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+  <text x="699" y="261" text-anchor="middle" font-size="14" fill="#22201b">再審査</text>
+</svg>
