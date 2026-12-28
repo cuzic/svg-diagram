@@ -71,7 +71,7 @@ test('D7: the parts that declare their framed text, and the wraps that do not br
   });
   assert.deepEqual(declared.sort(), DECLARED, 'update DECLARED and the README list (この検査がまだ効かない部品)');
   const noBreakLong = fs.readdirSync(path.resolve(import.meta.dirname, '../lib'), {recursive: true}).map(String).filter(f => f.endsWith('.ts') && f !== 'wrap.ts')
-    .filter(f => /breakLong: false/.test(fs.readFileSync(path.resolve(import.meta.dirname, '../lib', f), 'utf8'))).sort();
+    .filter(f => /breakLong(: | = )false/.test(fs.readFileSync(path.resolve(import.meta.dirname, '../lib', f), 'utf8'))).sort();
   assert.deepEqual(noBreakLong, ['charts-base.ts', 'comic/reserve.ts']);
 });
 

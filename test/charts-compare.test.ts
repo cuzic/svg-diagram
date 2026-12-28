@@ -1,7 +1,7 @@
 import test from 'node:test';
 import './helpers/strict-width.ts';
 import assert from 'node:assert/strict';
-import {checkDiagram, closeMeasurer, compare, diagram, heatmap} from '../lib/dsl.ts';
+import {checkDiagram, closeMeasurer, compare, diagram, harvey, heatmap} from '../lib/dsl.ts';
 import {compareAlt, compareTexts, layoutCompare, resolveCompare} from '../lib/charts-compare.ts';
 import {comparePart} from '../lib/spec-parts/selective/compare.ts';
 import {compareBand} from '../lib/charts-dsl.ts';
@@ -445,4 +445,10 @@ test('#639: a column name or a note longer than its cell breaks inside the word 
   assert.ok(pieces(cmp.chart) >= 4, 'the column name and the note are drawn in pieces');
   const hm = await chartOf(heatmap(['行'], ['1月', url, '3月', '4月', '5月', '6月'], [[1, 2, 3, 4, 5, 6]], {min: 0, max: 6}), 640);
   assert.ok(pieces(hm.chart) >= 2, 'the heatmap column head breaks');
+  const hr = await chartOf(heatmap([url, '行'], ['1月', '2月'], [[1, 2], [3, 4]], {min: 0, max: 6}), 640);
+  assert.deepEqual(hr.problems, []);
+  assert.ok(pieces(hr.chart) >= 2, 'the heatmap row label breaks');
+  const hv = await chartOf(harvey(['軸'], ['A', 'B', 'C', 'D'], [[[4, url], 2, 3, 1]]), 640);
+  assert.deepEqual(hv.problems, []);
+  assert.ok(pieces(hv.chart) >= 2, 'a harvey note breaks');
 });

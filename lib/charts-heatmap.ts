@@ -104,7 +104,8 @@ export function layoutHeatmap(s: HeatmapSpec, g: ChartGeom): LaidOutChartPart {
   if (widest > cellW - 8) fail('heatmap', `the numbers (up to ${Math.ceil(widest)}px) do not fit in cells ${Math.floor(cellW)}px wide (raise width, use fewer columns, or drop the unit)`);
   const heads = s.cols.map(t => cellWrap(t, cellW - 6, cellW - 4, true));
   for (const [i, h] of heads.entries()) for (const l of h) if (c.tw(l, true) > cellW - 4) fail('heatmap', `the column label "${s.cols[i]}" is too long for cells ${Math.floor(cellW)}px wide (shorten it, or raise width)`);
-  const headH = Math.max(...heads.map(h => h.length), s.corner ? c.wrap(s.corner, rowW - 12, true, true).length : 1) * lh + 10;
+  const cornerLs = s.corner ? cellWrap(s.corner, rowW - 12, rowW - 8, true) : [];
+  const headH = Math.max(...heads.map(h => h.length), cornerLs.length || 1) * lh + 10;
   const ops = shadeOps(s.levels);
   const shades = ops.map((op): HeatmapShade => [op, inkOnShade(op, g.shadeColors)]);
   const cellShades = s.values.map(row => row.map(value => value === null ? null : must(shades[heatLevel(value, s)])));
@@ -127,7 +128,7 @@ export function layoutHeatmap(s: HeatmapSpec, g: ChartGeom): LaidOutChartPart {
   const r1 = (v: number) => Math.round(v * 10) / 10;
   // ADR 0054: the column heads (with the corner) are a part, a row (its name and its cells) another
   c.withPart(partStep('columns', 0, ''), () => {
-    if (s.corner) c.lines(c.wrap(s.corner, rowW - 12, true, true), g.x + 4, g.y + headH - 8 - (c.wrap(s.corner, rowW - 12, true, true).length - 1) * lh, 'start', 'muted', {bold: true});
+    if (s.corner) c.lines(cornerLs, g.x + 4, g.y + headH - 8 - (cornerLs.length - 1) * lh, 'start', 'muted', {bold: true});
     heads.forEach((h, i) => c.lines(h, plotL + (i + 0.5) * cellW, g.y + headH - 8 - (h.length - 1) * lh, 'middle', 'text', {bold: true}));
   });
   s.rows.forEach((r, i) => c.withPart(partStep('row', i, r), () => {
@@ -156,5 +157,5 @@ export function layoutHeatmap(s: HeatmapSpec, g: ChartGeom): LaidOutChartPart {
     });
   });
   void Canvas;
-  return {...c.done(), tableSrc: ['heatmap', s, [g.x, g.y, g.w, S], rowW, cellH, headH, s.corner ? c.wrap(s.corner, rowW - 12, true, true) : [], heads, rowLs, texts, cellShades]};
+  return {...c.done(), tableSrc: ['heatmap', s, [g.x, g.y, g.w, S], rowW, cellH, headH, cornerLs, heads, rowLs, texts, cellShades]};
 }
