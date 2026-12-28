@@ -1,12 +1,12 @@
 # ADR 0144: 文書の図の文字の倍率(`textScale`)、電子書籍向けのまとめ設定(`preset: 'ebook'`)、箱の幅を中身に合わせる(`box({fit: 'content'})`)
 
-- 状態: 提案
+- 状態: 決定
 - 日付: 2026-12-27
 - 基点: `origin/main`
 - 関連: `lib/tokens.ts`(`ROLES`・`scaleRoles`・`canvasFontScale`・`geometryScaleOf`)、`lib/core.ts`(余白と間隔の拡大)、
   `lib/dsl/diagram.ts`、`lib/config.ts`(`applyConfig`)、`lib/load-source.ts`・`lib/spec-render.ts`・`lib/deck-render-*.ts`、
   `lib/layout-util.ts`(`rowChildGeometry`)、`lib/layout-connect-gaps.ts`、`lib/layout-areas.ts`、ADR 0017(`minText`)
-- レビュー: Opus 1 回目(Blocker 0・Major 8)、2 回目(`0144-opus-review-round2.md`。Blocker 0・Major 6)。下の「レビューで直したこと」
+- レビュー: Opus 1 回目(Blocker 0・Major 8)、2 回目(Blocker 0・Major 6)、3 回目(`0144-opus-review-round3.md`。収束。Minor 2・nit 2)。下の「レビューで直したこと」
 
 ## 背景
 
@@ -26,7 +26,8 @@ JSON spec の `canvas` の範囲(幅 1280〜3840)に入らないことが分か�
 - `textScale?: number`(1 以上 1.5 以下。既定 1 = 今のまま)。範囲の外・有限でない値は throw。`diagram()` は書いた値をそのまま持つ(既定を入れない)。
 - レイアウトへの入力を 2 つに分ける: **余白の倍率**(今の `canvas` / `slide` の倍率。`textScale` では 1 のまま)と**文字の倍率**(`textScale`。`canvas` では今どおり
   `canvasFontScale(minText)`)。中身の幅(`contentWidth`)は余白の倍率だけで決まる(幅 940 なら今どおり 900)。
-- 役割の大きさは `canvasRoles(textScale)`(矢印のラベル・タグも含む)。14px × 1.25 は丸めて 18px になる。
+- 役割の大きさは `canvasRoles(textScale)`(矢印のラベル・タグも含む)。14px × 1.25 は丸めて 18px になる。`roles.tag` を読む step のバッジ・quadrant の矢印のラベル幅・
+  tree のタグも大きくなる(意図どおり。コードの「canvas だけ」という注は直す)。
 - 文字の倍率に従うもの: 役割を読む部品すべて、アイコン・BPMN の印など今 `geometryScale` が広げるもの(route-strip・terminal・calendar・地図の間隔もこれに従う。
   文字に合わせて広がるのは意図どおりとする)、swimlane の 2 か所(今は `canvas` から直接読んでいる)、`plane`・`bars` のラベル(今 `canvas` のときだけ
   `labelRole: 'note'` にしている分岐を、文字の倍率が 1 でないときにも効かせる)。
@@ -48,12 +49,14 @@ JSON spec の `canvas` の範囲(幅 1280〜3840)に入らないことが分か�
 
 - 図に書いた値が勝つ。`width` を書いた図はその幅(`'fit'` も今どおり。`diagram()` の `widthSet` で見分ける)、`textScale` を書いた図はその倍率。
 - `diagram({preset: false})`(JSON spec は `"preset": false`)で、案件の `preset` を外し、今の図に戻す。
-- 解決は 1 つの関数(`resolvePreset(data, projectPreset)`)で行い、呼ぶ所を決める:
-  - 案件の `"preset"` は、文書の図を作る呼び出し元だけで渡す: `build-diagram.ts`、`check-diagram.ts`(2 か所)、`lib/render-source-file.ts`、`pptx-diagram.ts`。
+- 図に書いた `preset` は、書いた場所(`diagram()`・`specToDiagram`・`prepareSpec`)で解決する(どの経路で描いても同じ図になる)。
+- 案件の `"preset"` は `resolvePreset(data, projectPreset)` で解決し、呼ぶ所を決める:
+  - 文書の図を作る呼び出し元だけで渡す: `build-diagram.ts`、`check-diagram.ts`(drift の再生成と検査本体の 2 か所。設定を読むだけの所は要らない)、
+    `lib/render-source-file.ts`(公開の `renderSource` と、文書の図の一覧ページ `svg-diagram deck` を含む。これは図を並べて見るためのもので、スライドのデッキではない)、
+    `pptx-diagram.ts`、`show-diagram.ts`(preview)。
     `loadDiagram(abs, cfg, {preset: true})` の既定は off にし、デッキ(`deck-render-figure.ts`・`deck-render-spec.ts`)、`slides-diagram.ts`、`lib/present/*` には
     作りとして届かない。`applyConfig` には入れない。
-  - JSON spec は、spec に書いた `"preset"` だけを見る(`spec-render.ts` には案件の設定が届かないため)。`specToDiagram` と `spec-selective.ts` の `prepareSpec` の
-    両方で同じ関数を呼ぶ。
+  - JSON spec は、spec に書いた `"preset"` だけを見る(`spec-render.ts` には案件の設定が届かないため)。
 - `showTitle` は preset に入れない(本は Markdown 側で図の題名を付けることが多く、図の中にも描くと二重になり、`title-duplicated` の手がかりも消えるため)。
 - `canvas`・`slide`・`fill`・`day` の図には効かない。知らない名前はエラー(設定ファイルは場所つき、図は throw)。
 - 値の理由: 幅 640 は、6 インチ級の端末で幅いっぱいに表示したとき縮小が小さく、倍率 1.25 で本文 14px が 18px になる。README に理由を書く。
@@ -74,10 +77,10 @@ JSON spec の `canvas` の範囲(幅 1280〜3840)に入らないことが分か�
   全部の子が `fit` のときは、まとまりを row の中央に置く。矢印の間隔の事前の計算(`layout-connect-gaps.ts`)も同じ分岐を通る。
 - `row({justify: 'center' | 'start'})`: `fit` の箱は、`fitWidth` を固定の幅として使う(`width` を書いたのと同じ)。
 - `row({cols})`・`grid`・`areas`: 箱はマスの中に、中身の幅(マスの幅が上限)で、マスの中央に置く。
-- row の外(縦に積んだ帯)の箱は、図の中身の幅が上限で、中央に置く。
+- row の外(縦に積んだ帯)の箱は、置かれる場所の幅(図の中身、または group・列の中ならその幅)が上限で、中央に置く。
+- 実装の注: 幅が等しい場合に先に返る `gridColumns` より前で `fitWidth` を見る。
 - `width`・`flex` と一緒には書けない(throw)。
-- HTML では、`fit` の箱の文字を折り返さない(`white-space: nowrap`。ブラウザの文字幅の差で、余りのない箱が折り返さないように)。
-  ただし上限で折り返した箱は今どおり折り返す。
+- HTML の文字はすでに `white-space: pre`、PPTX は余白がなければ `wrap="none"` なので、`fit` の箱のために足すものはない。
 - JSON spec の `board` の箱には足さない(DSL だけ)。要るなら後で足す。
 
 ### D4: JSON spec・schema・文書
@@ -126,3 +129,7 @@ JSON spec の `canvas` の範囲(幅 1280〜3840)に入らないことが分か�
 | 2 回目 C6 | D3: `fitWidth` を別に持ち、stretch の分岐に足す。`width` の今の扱いは変えない |
 | 2 回目 C7 | D2: `showTitle` を preset から外した |
 | 2 回目 n1 | 18px に直した |
+| 3 回目 E1 | D2: 図に書いた preset は書いた場所で解決し、`resolvePreset` は案件の preset だけ |
+| 3 回目 E2 | D2: check の 2 か所、`show-diagram.ts`、`render-source-file.ts` の一覧ページとデッキの区別を書いた |
+| 3 回目 E3 | D1: `roles.tag` を読む部品も大きくなると書いた |
+| 3 回目 E4 | D3: `nowrap` の項目を消し、`gridColumns` の順と、row の外の上限を直した |

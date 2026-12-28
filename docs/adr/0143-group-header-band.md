@@ -1,13 +1,13 @@
 # ADR 0143: group の見出しを塗りの帯にする(`header: 'band'`)
 
-- 状態: 提案
+- 状態: 決定
 - 日付: 2026-12-27
 - 基点: `origin/main`
 - 関連: `lib/layout-group.ts`(`layoutGroupAt`)、`lib/layout-group-row.ts`、`lib/layout-areas.ts`、`lib/layout-util.ts`(`groupTitleBand`)、
   `lib/emit-group.ts`(`renderGroup`)、`lib/emit-box-frame.ts`(`renderBoxRect`)、`lib/html-group.ts`、`lib/pptx/group-band.ts`、
   `lib/legacy-core.ts`(`textContrast`・gray の `samples`)、`lib/frame-styles.ts`、`lib/spec-parts/board-definition.ts`、
   表の題名帯(`table` の `titleBar`)、ADR 0109(色分けのトーン `c1`〜`c6`)
-- レビュー: Opus 1 回目(Blocker 0・Major 5)、2 回目(`0143-opus-review-round2.md`。Blocker 0・Major 1)。下の「レビューで直したこと」
+- レビュー: Opus 1 回目(Blocker 0・Major 5)、2 回目(Blocker 0・Major 1)、3 回目(`0143-opus-review-round3.md`。収束。Minor 2・nit 2)。下の「レビューで直したこと」
 
 ## 背景
 
@@ -34,25 +34,26 @@
   `h` は、題名の行の高さ + 上下の余白 8px を、4 の倍数に切り上げたもの。題名の上端は `frame.y + 8`。題名が折り返すと帯も高くなる。
 - 帯の塗り: トーンの**枠の色**(`resolveBoxStyle(...).stroke`)。`stroke` を書いた group は、その色。
   `group` の既定のトーン `muted` は、明るいテーマでは灰色、スライドのテーマ(`day: 1 | 2`)では淡いベージュの帯になる。
-- 帯は、上の辺の枠線を実線で描き直す(枠が破線の group でも、帯のある上の辺は実線。破線の手がかりは残りの 3 辺に残る)。
+- 帯は、枠の線の外端まで塗る(上の辺の線の外側 1.25px まで。上の角の丸みは 9.25)。帯は枠の線と同じ色なので、それだけで上の辺は実線に見え、別の線は描かない
+  (枠が破線の group でも、上の辺は実線。破線の手がかりは残りの 3 辺に残る)。
 - 文字の色: 描く側の明暗で塗った色(`paintOf(tones, appearance)`)に対して、白(`PALETTE.bg`)と本文の色のうちコントラスト比の高い方を選ぶ。
   `appearance: 'auto'` は 1 枚の SVG で両方を描くので、両側の比のうち低い方が高くなる方を選ぶ。どちらでも 4.5:1 に届かなければ、D3 が知らせる。
 - `titleTone` を group に書いたときは、それに従う(`frameStyles` から来た `titleTone` も、書いたものとして扱う)。書かないときに
   `tone: 'accent'` の group の題名を accent にする今の既定は、帯には使わない(accent の帯に accent の文字になるため)。
 - 題名のアイコン(`group({icon})`)は、`ink` の色で、今と同じ位置に描く。
-- 薄くした group(`spotlight` の `dim`)は、帯を `PALETTE.bg` の塗り・`muted` の文字にする(枠と同じ扱い)。
+- 薄くした group(`spotlight` の `dim`)は、帯を `PALETTE.bg` の塗り・`muted` の文字にし、外端までは塗らない(上の辺は枠と同じ薄い線のまま)。
 - 中身は、帯の下端から 16px(今の題名の上の余白 `gp` と同じ)下から始める。
 - 横に並べた group(`row` / `grouprow` / `areas` の同じ行、JSON の `board`)で、帯のあるものは、その行でいちばん高い帯にそろえる。
-  帯の高さは題名の文字と列の幅だけで決まるので、並べる**前に**各 group の帯の高さを求め、行の最大を `layoutGroupAt` に渡す
-  (今の 2 回の配置のまま。3 回目は要らない)。`areas` では、マスが始まる行をその帯の行とする。
+  帯の高さは題名の文字と折り返し幅(列の幅から group の `pad` と題名のアイコンを引いたもの)だけで決まるので、並べる**前に**各 group の帯の高さを求め、
+  行の最大を group の band の写しに載せて渡す(1 回目の配置は `ctx.stack` を通るため。今の 2 回の配置のまま。3 回目は要らない)。`areas` では、マスが始まる行をその帯の行とする。
 - `frameStyles` / `.svg-diagram.json` の `"frameStyles"` にも `header` を書ける(group に書いた値が勝つ)。
 
 ### D2: 描画の 3 経路
 
-- SVG: `renderGroup` が、枠の `rect` の後に、帯の塗りの `path`(上だけ角丸、線なし)と、上の辺の実線の `path`(枠の色・太さ)を描く。題名の文字は、caption が `ink` で描く。
-- HTML: group の adapter が、帯の `div`(背景が `fill`、`border-top` が枠の色の実線、上の角だけ丸い)を描く。stamp や題名のアイコンがあって SVG に戻るときも、
+- SVG: `renderGroup` が、枠の `rect` の後に、帯の塗りの `path`(線の外端まで、上だけ角丸、線なし)を描く。題名の文字は、caption が `ink` で描く。
+- HTML: group の adapter が、帯の `div`(背景が `fill`、線の外端まで、上の角だけ丸い。CSS の border は使わない)を描く。stamp や題名のアイコンがあって SVG に戻るときも、
   帯は SVG 側で描かれ、caption の HTML は `ink` の色で描く。
-- PPTX: group が、上の角だけ丸い図形(`round2SameRect`)を**線なし**で帯として描き、上の辺は別の線(`custGeom`、枠の色・太さ)で描く。caption の文字の箱は `ink` の色で描く。
+- PPTX: group が、上の角だけ丸い図形(`round2SameRect`)を**線なし**で、線の外端まで帯として描く。caption の文字の箱は `ink` の色で描く。
 - U1 のテストで、3 つの出力の帯の色と文字の色が同じであること、破線の group の上の辺が 3 つとも実線であることを確かめる。
 
 ### D3: 検査
@@ -60,9 +61,11 @@
 - 文字のコントラストの検査は 2 つあり、どちらも帯の題名は `ink` を帯の塗り(`fill`)に対して、描く側の明暗ごとに見る:
   - `textContrast`(`a11y-text-contrast` の警告。表の題名帯と同じ。`'グループの見出し帯'`)。
   - caption の `verify.contrast`(`boxLikeContrastProblems`。読めないと build を止める issue)。帯の題名では、背景を `PALETTE.bg` でなく帯の塗りにする。
+    そのため caption は、帯の塗りの色そのもの(`bandFill`)と、文字の色を書いたか選んだかの印(`inkWritten`)を持つ。
   - 書いた `titleTone` が帯の上で読めないときは、`a11y-text-contrast` の警告だけにし、build は止めない(書いた色を尊重し、直し方を知らせる)。
 - `gray-tone-collision`: 今の sample はトーンの名前から箱の塗りを引くので、帯には**色の sample** を別に足す。
-  - 帯の塗り(描く側の明暗で塗った色)を、`帯 c1` のような名前で、トーンの名前の sample と並べる(同じトーンの箱とまとめない。`stroke` を書いた帯も入る)。
+  - 帯の塗り(描く側の明暗で塗った色)を、`帯 c1` のような名前で足す(同じトーンの箱とまとめない。`stroke` を書いた帯も入る)。
+    帯の sample は帯どうしだけで比べる(箱の塗りとは比べない)。
   - 帯の sample は、`muted` を「静かなトーン」として外す扱いと、ADR 0141 の枠の手がかりの対象にしない(帯は中間の灰色の帯で、枠も描かない)。
   - 帯の組がぶつかるときの直し方は、「`stroke` か `tones` の `stroke` を変える、または題名で段を書く」と出す(塗りを変えても帯は動かないため)。
   - 帯は枠の色なので、`c1`〜`c4` の帯は白黒にすると近い(L* 47.9 / 44.2 / 35.8 / 39.9。10 以上離れるのは `c1` と `c3` だけ)。
@@ -118,3 +121,7 @@
 | 2 回目 D4 | D1: 帯の高さを並べる前に求めて渡す(2 回の配置のまま)。`areas` はマスの始まる行 |
 | 2 回目 D5 | D2: PPTX は線なしの帯と別の線、HTML は `border-top` |
 | 2 回目 n1 | D1: 中身は帯の下端から 16px |
+| 3 回目 F1 | D1・D2: 帯は線の外端まで塗り、別の線を描かない(HTML も border を使わない)。`dim` の上の辺 |
+| 3 回目 F2 | D3: caption に `bandFill` と `inkWritten` を持たせる |
+| 3 回目 F3 | D1: 折り返し幅に `pad` とアイコン、行の最大は band の写しに載せる |
+| 3 回目 F4 | D3: 帯の sample は帯どうしだけ |
