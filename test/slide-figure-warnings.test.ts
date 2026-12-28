@@ -67,9 +67,10 @@ test('doc-width: a deck slide spec figure does not get it under a narrower proje
 });
 
 // ---- gray-tone-collision ----
-const pair = (a: object, b: object) => diagram({theme: 'blue', title: 't', legend: false}).add(box({id: 'a', title: 'a', ...a}), box({id: 'b', title: 'b', tone: 'accent', ...b}));
+// changed (white fill) next to accent (soft fill): the outlines are one colour, so only the fill or a dashed edge tells them apart (ADR 0141)
+const pair = (a: object, b: object) => diagram({theme: 'blue', title: 't', legend: false}).add(box({id: 'a', title: 'a', tone: 'changed', ...a}), box({id: 'b', title: 'b', tone: 'accent', ...b}));
 
-test('gray-tone-collision: plain next to accent with nothing else to tell them apart still fires (control)', async () => {
+test('gray-tone-collision: changed next to accent with nothing else to tell them apart still fires (control)', async () => {
   assert.ok((await rules(pair({}, {}))).includes('gray-tone-collision'));
 });
 
@@ -123,7 +124,7 @@ test('gray-tone-collision / legend-missing: a tag is not read as an explanation 
 });
 
 test('gray-tone-collision: a tone with both dashed and solid boxes shares an outline with the other, so it still fires (control)', async () => {
-  const d = pair({dashed: true}, {}).add(box({id: 'c', title: 'c'}));
+  const d = pair({dashed: true}, {}).add(box({id: 'c', title: 'c', tone: 'changed'}));
   assert.ok((await rules(d)).includes('gray-tone-collision'));
 });
 

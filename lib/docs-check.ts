@@ -12,16 +12,71 @@ import type {WfNote} from './types/wireframe.ts';
 
 import {must} from './must.ts';
 const IMG = /!\[([^\]]*)\]\(([^)\s]+\.svg)\)/g;
-const PNG = /!\[([^\]]*)\]\(([^)\s]+\.png)\)/gi;
-// every  ![alt](...png)  in a page (local or remote): the raster copies of figures, checked against the figure sources and the files on disk
-export function scanPngRefs(text: string): {line: number; alt: string; ref: string}[] {
-  const out: {line: number; alt: string; ref: string}[] = [];
-  let fence = false;
-  text.split('\n').forEach((ln, i) => {
-    if (/^\s*(```|~~~)/.test(ln)) { fence = !fence; return; }
-    if (!fence) for (const m of ln.matchAll(PNG)) out.push({line: i + 1, alt: must(m[1]), ref: must(m[2])});
+// ![alt](x.png), with an optional "title", a <wrapped path> and a #fragment / ?query after the extension (ADR 0142 D1)
+const INLINE = /!\[([^\]]*)\]\(\s*(?:<([^>\n]+?\.(?:png|jpe?g))(?:[#?][^>\n]*)?>|((?:[^()\s<>]|\([^()\s]*\))+?\.(?:png|jpe?g))(?:[#?][^)\s]*)?)(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/gi;
+const LINK = /\]\(\s*<?((?:[^()\s<>]|\([^()\s]*\))+?\.(?:png|jpe?g|svg))(?:[#?][^)\s>]*)?>?(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)/gi;
+const DEF = /^ {0,3}\[([^\]\n]+)\]:[ \t]*(?:<([^>\n]+)>|([^\s<>]+))/gm;
+const USE = /\[([^\]\n]*)\]\[([^\]\n]*)\]|\[([^\]\n]+)\](?![[(:])/g;
+const TAG = /<(?:img|source)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+const label = (s: string): string => s.trim().replace(/\s+/g, ' ').toLowerCase();
+const isRaster = (ref: string): boolean => /\.(?:png|jpe?g)$/i.test(ref);
+/** A reference as written, cleaned: null for a remote or inline one; the #fragment / ?query dropped, %-escapes decoded. */
+export function cleanRef(ref: string, markdown = true): string | null {
+  if (/^(?:[a-z][a-z0-9+.-]+:|\/\/)/i.test(ref)) return null; // a scheme has 2 letters or more: C:/x.png is a path
+  // a Markdown escape (fig\(1\).png) is its character; in an HTML / SVG attribute a backslash is just a character (..\img\a.png)
+  const bare = (markdown ? ref.replace(/\\([!-/:-@[-`{-~])/g, '$1') : ref).replace(/[#?].*$/, '');
+  try { return decodeURI(bare); } catch { return bare; } // a stray % stays as written
+}
+// fenced code and HTML comments hold no references: blanked, keeping every newline so line numbers stay
+function visible(text: string): string {
+  let fence = ''; // the opening fence: closed only by a run of the same character, at least as long (CommonMark)
+  const lines = text.split('\n').map(ln => {
+    const m = /^ {0,3}(`{3,}|~{3,})/.exec(ln);
+    if (m && !fence && !(m[1]?.[0] === '`' && ln.slice(ln.indexOf(must(m[1])) + must(m[1]).length).includes('`'))) { fence = must(m[1]); return ''; }
+    if (m && m[1]?.[0] === fence[0] && must(m[1]).length >= fence.length && /^ {0,3}[`~]+\s*$/.test(ln)) { fence = ''; return ''; }
+    return fence ? '' : ln;
   });
-  return out;
+  const t = lines.join('\n');
+  // comments are found with code spans masked (a `<!--` quoted in backticks opens none), then blanked in the text itself
+  // one pass from the left: a code span (not across a blank line) or a comment, whichever starts first; only comments are blanked
+  return t.replace(/(?<!`)(`+)(?!`)(?:[^`\n]|\n(?![ \t]*\r?\n)|`+(?<!(?<!`)\1)(?!`))*?\1(?!`)|<!--[\s\S]*?-->/g, c => c.startsWith('<!--') ? c.replace(/[^\n]/g, ' ') : c);
+}
+const lineAt = (text: string, i: number): number => text.slice(0, i).split('\n').length;
+
+// every  ![alt](...png|jpg)  in a page: the raster copies of figures and the photos, checked against the files on disk (missing, alt text)
+export function scanPngRefs(text: string): {line: number; alt: string; ref: string}[] {
+  const t = visible(text);
+  return [...t.matchAll(INLINE)].map(m => ({line: lineAt(t, m.index), alt: must(m[1]), ref: must(m[2] ?? m[3])}));
+}
+
+/** Every PNG / JPG a page uses, in any form (ADR 0142 D1): ![](…), a link's target, a used [id]: definition, <img src>, <source srcset>. Cleaned (cleanRef); remote ones left out. */
+export function scanRasterUses(text: string): string[] {
+  return imageUses(text).filter(isRaster);
+}
+/** The SVGs a page uses through a definition or an <img> / <source> (the ![](x.svg) form is scanMarkdown's). Cleaned. */
+export function scanSvgUses(text: string): string[] {
+  return imageUses(text).filter(r => /\.svg$/i.test(r));
+}
+function imageUses(text: string): string[] {
+  const t = visible(text), out: string[] = [], html: string[] = [];
+  for (const m of t.matchAll(LINK)) out.push(must(m[1]));
+  for (const m of t.matchAll(INLINE)) out.push(must(m[2] ?? m[3])); // a <wrapped path> may hold spaces, which LINK does not take
+  const defs = new Map<string, string>();
+  for (const m of t.matchAll(DEF)) if (!defs.has(label(must(m[1])))) defs.set(label(must(m[1])), must(m[2] ?? m[3]));
+  const withoutDefs = t.replace(DEF, '');
+  for (const m of withoutDefs.matchAll(USE)) {
+    const ref = defs.get(label(m[3] ?? (m[2] ? m[2] : must(m[1]))));
+    if (ref) out.push(ref);
+  }
+  // a tag with an unbalanced quote (alt='Bob's photo') is still read as far as its first >
+  for (const [tag] of [...t.matchAll(TAG), ...t.matchAll(/<(?:img|source)\b[^>]*>/gi)]) {
+    for (const a of tag.matchAll(/\s(src|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)) {
+      const v = (a[2] ?? a[3] ?? a[4] ?? '').replace(/&amp;/g, '&');
+      if (a[1]?.toLowerCase() === 'src') html.push(v.trim());
+      else for (const item of v.split(',')) { const first = item.trim().split(/\s+/)[0]; if (first) html.push(first); }
+    }
+  }
+  return [...out.map(r => cleanRef(r)), ...html.map(r => cleanRef(r, false))].filter((r): r is string => r !== null);
 }
 const norm = (s: unknown): string => String(s ?? '').replace(/\s+/g, '').replace(/：/g, ':');
 
@@ -164,7 +219,7 @@ export function globToRegExp(glob: string): RegExp {
 }
 export const matchesAny = (globs: RegExp[], rel: string): boolean => !globs.length || globs.some(g => g.test(rel.replace(/\\/g, '/')) || g.test(rel.replace(/^.*[\\/]/, '')));
 
-export interface MapRow {name: string; svg: string; doc: string; src: string}
+export interface MapRow {name: string; svg: string; doc: string; src: string; /** shown for an unused figure instead of （参照なし）, outside the backticks: （許容: 理由） */ note?: string}
 // the figure <-> document table (Markdown); rows with no document are the orphans
 export function formatMap(rows: MapRow[]): string {
   const cell = (s: string) => (s ? `\`${s}\`` : '—');
@@ -172,7 +227,7 @@ export function formatMap(rows: MapRow[]): string {
   for (const svg of [...new Set(rows.map(r => r.svg))].sort()) { // by path: two figures with the same file name in different folders stay apart
     const rs = rows.filter(r => r.svg === svg), name = must(rs[0]).name;
     const docs = rs.map(r => r.doc).filter(Boolean);
-    lines.push(`| ${name} | ${cell(must(rs[0]).src)} | ${cell(must(rs[0]).svg)} | ${docs.length ? docs.map(d => `\`${d}\``).join('<br>') : '（参照なし）'} |`);
+    lines.push(`| ${name} | ${cell(must(rs[0]).src)} | ${cell(must(rs[0]).svg)} | ${docs.length ? docs.map(d => `\`${d}\``).join('<br>') : rs.find(r => r.note)?.note ?? '（参照なし）'} |`);
   }
   return lines.join('\n');
 }

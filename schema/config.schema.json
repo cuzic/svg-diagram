@@ -159,7 +159,7 @@
         "gray-tone-collision": {
           "type": "string",
           "minLength": 1,
-          "description": "使っている 2 つのトーンの塗りが、白黒（グレースケール）にすると見分けにくい（明度差 L* が 10 未満。破線の有無（トーンの既定でも箱ごとの dashed でも）で見分けていれば除く）（許容する理由を書く）"
+          "description": "使っている 2 つのトーンの塗りが、白黒（グレースケール）にすると見分けにくい（明度差 L* が 10 未満。破線の有無（トーンの既定でも箱ごとの dashed でも）で見分けていれば除く。塗りの差が L* 5 以上あり、どちらのトーンも枠を描く部品（枠のある箱・emblem）だけで使われ、枠の明度差が L* 20 以上なら除く）（許容する理由を書く）"
         },
         "rowheader-tone-collides": {
           "type": "string",
@@ -836,10 +836,15 @@
           "minLength": 1,
           "description": "文書が参照している PNG に、同じ名前の図のソース（--src-dir）も SVG（--svg-dir）もない（手作りの絵か、図を消したあとの残り）（許容する理由を書く）"
         },
+        "doc-images-keep-unused": {
+          "type": "string",
+          "minLength": 1,
+          "description": ".svg-diagram.json の docImages.keep のパターンが、走査したフォルダのどの画像にも当たらない（フォルダの名前を変えたあとに残ったパターン）（許容する理由を書く）"
+        },
         "doc-orphan-png": {
           "type": "string",
           "minLength": 1,
-          "description": "文書が参照している PNG と同じフォルダにある、どの文書からも参照されていない PNG（許容する理由を書く）"
+          "description": "文書が参照している画像（PNG・JPG・SVG）と同じフォルダか --svg-dir にある、どの文書からも参照されていない PNG・JPG（意図して置いている画像は .svg-diagram.json の docImages.keep にパターンと理由を書いて外す）（許容する理由を書く）"
         },
         "doc-svg-no-source": {
           "type": "string",
@@ -849,7 +854,7 @@
         "doc-orphan-svg": {
           "type": "string",
           "minLength": 1,
-          "description": "どの文書からも参照されていない SVG（許容する理由を書く）"
+          "description": "どの文書からも参照されていない SVG（意図して置いているものは .svg-diagram.json の docImages.keep で外す）（許容する理由を書く）"
         }
       },
       "additionalProperties": false,
@@ -2049,6 +2054,21 @@
       "minimum": 10,
       "maximum": 14,
       "description": "The lowest canvas.minText a diagram may declare (10 to 14, default 14)."
+    },
+    "docImages": {
+      "type": "object",
+      "properties": {
+        "keep": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "check --docs: images kept on purpose though no page uses them, each with the reason: {\"images/qr-*.png\": \"used by the print layout\"}. A pattern (* and ? inside one folder, **/ any folders) is matched against the path relative to this file's folder; outside it, write ../."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Settings for check --docs (ADR 0142)."
     },
     "today": {
       "type": "string",

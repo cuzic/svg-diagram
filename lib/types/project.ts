@@ -29,6 +29,8 @@ export interface Config {
   fontFloor?: number;
   /** Where `build` writes the SVGs when neither --out nor --out-dir is given (default "svg"), and where `lint` / `check --drift` look for them. Relative to this file's folder. */
   outDir?: string;
+  /** check --docs (ADR 0142): images kept on purpose though no page uses them, `{"keep": {"images/qr-*.png": "why"}}`. A pattern is matched against the image's path relative to this file's folder. */
+  docImages?: {keep?: Record<string, string>};
   /** The day for gantt({today: 'auto'}) when no --today / SVG_DIAGRAM_TODAY is given: 'YYYY-MM-DD'. */
   today?: string;
   /** Set by the CLIs from --today (never read from the file): wins over the environment and "today". */
