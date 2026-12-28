@@ -34,14 +34,16 @@ function anchorPoint(rect: Rect, side: string, at = 0.5): Point {
 
 /** How far (px) a levelled end stays from the top and bottom of its box: clear of the rounded corners (rx 8). */
 const LEVEL_CLEAR = 12;
+/** How far (px) apart the two ends of a straight up-down line may be for levelSides to make it vertical: well inside a chevron step's flat edge. */
+const NEAR_VERTICAL = 24;
 
 /**
  * a.right → b.left (or a.left → b.right) between boxes of different heights: each side's middle is at a different y, so the
  * line would come out slightly slanted (or, as an elbow, with a tiny step). When one end's middle is well inside the other box's
  * height, only the other end moves (to that middle; when both qualify, the end on the taller box); otherwise, when the two heights overlap enough, both ends move to the middle
  * of the overlap. An arrow of a branch() fan moves only its target end, so the fan keeps one start. An end placed with `@` stays put.
- * a.bottom → b.top (or a.top → b.bottom) is the same across x (ADR 0146 U2): boxes of different widths or places, a chevron step over a
- * column, get a vertical line, so a plain label sits beside it, not on it.
+ * a.bottom → b.top (or a.top → b.bottom), as a straight line whose ends are at most NEAR_VERTICAL apart, is the same across x (ADR 0146 U2):
+ * a chevron step over a column box gets a vertical line, so a plain label sits beside it, not on it.
  */
 function levelSides(band: ConnectBand, fromSide: string, toSide: string, fromRect: Rect, toRect: Rect, from: Point, to: Point): void {
   if (band.route !== 'straight' && band.route !== 'elbow') return;
@@ -49,6 +51,9 @@ function levelSides(band: ConnectBand, fromSide: string, toSide: string, fromRec
   const sideways = across('right', 'left', to.x >= from.x), upDown = across('bottom', 'top', to.y >= from.y);
   const placed = (ref: string): boolean => /:[^:]*@/.test(ref);
   if ((!sideways && !upDown) || placed(band.from) || placed(band.to)) return;
+  // up-down: only a straight line a few px off vertical (a chevron step over a column). An elbow, a fan of connects, a far diagonal keep
+  // their shape: an elbow made straight loses the leg its label or chip sat on (PR #743 round 1)
+  if (!sideways && (band.route !== 'straight' || Math.abs(from.x - to.x) > NEAR_VERTICAL)) return;
   // the coordinate to level and the box's extent along it: y and height for a sideways line, x and width for an up-down one
   const [k, len] = sideways ? ['y', 'h'] as const : ['x', 'w'] as const;
   if (from[k] === to[k]) return;

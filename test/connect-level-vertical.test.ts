@@ -16,16 +16,14 @@ test('a chevron step to a box of a column above: the line is vertical and its pl
   assert.ok(c.labelX! > c.from.x, 'beside the line, not on it');
 });
 
-test('the end on the wider box moves under the narrower one; boxes side by side with no overlap keep their slant; an @ end stays', async () => {
-  const wide = row([box({title: '広い', id: 'w', col: 1, span: 4})], {cols: 6});
-  const narrow = row([box({title: '狭', id: 'n', col: 4})], {cols: 6});
-  const l = await render(wide, narrow, connect('w:bottom', 'n:top'));
-  const c = l.connects[0]!;
-  assert.equal(c.from.x, c.to.x);
-  const nb = l.laidOut.flatMap(b => b.type === 'row' ? b.children : []).find(b => b.id === 'n')!;
-  assert.equal(c.to.x, nb.x + nb.w / 2, 'the narrow end keeps its middle');
+test('only a straight line a few px off: an elbow, a far diagonal, a fan of connects and an @ end keep their shape (PR #743 round 1)', async () => {
+  const six = () => chevron(['A', 'B', 'C', 'D', 'E', 'F'].map((label, i) => ({label, id: `c${i + 1}`})));
+  const slanted = (c: {from: {x: number}; to: {x: number}}) => c.from.x !== c.to.x;
+  assert.ok(slanted((await render(up(), six(), connect('c3:top', 'u:bottom', {route: 'elbow'}))).connects[0]!), 'an elbow keeps its legs');
+  assert.ok(slanted((await render(up(), six(), connect('c3:top@0.4', 'u:bottom'))).connects[0]!), 'an @ end stays');
   const apart = await render(row([box({title: 'a', id: 'a', col: 1})], {cols: 6}), row([box({title: 'b', id: 'b', col: 6})], {cols: 6}), connect('a:bottom', 'b:top'));
-  assert.notEqual(apart.connects[0]!.from.x, apart.connects[0]!.to.x);
-  const pinned = await render(wide, narrow, connect('w:bottom@0.1', 'n:top'));
-  assert.notEqual(pinned.connects[0]!.from.x, pinned.connects[0]!.to.x);
+  assert.ok(slanted(apart.connects[0]!));
+  const fan = await render(box({title: '全体', id: 'p'}), row([box({title: 'a', id: 'a'}), box({title: 'b', id: 'b'}), box({title: 'c', id: 'c'})]),
+    connect('p:bottom', 'a:top'), connect('p:bottom', 'b:top'), connect('p:bottom', 'c:top'));
+  assert.equal(new Set(fan.connects.map(c => c.from.x)).size, 1, 'the fan keeps one start');
 });

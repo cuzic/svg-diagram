@@ -24,5 +24,5 @@
   <rect x="360" y="44" width="160" height="100" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="378" y="75" font-size="15" font-weight="700" fill="#22201b">2. 窓を開ける</text>
 
-  <path d="M293,199 L293,144" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
+  <path d="M329,199 L254,144" fill="none" stroke="#22201b" stroke-width="2" marker-end="url(#dsl-arrow)"/>
 </svg>
