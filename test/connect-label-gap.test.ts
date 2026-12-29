@@ -258,3 +258,19 @@ test('a chip is as tall as its text needs (24 at 14px, 40 at 26, 46 at 32), and 
     assert.deepEqual(geometryChecks(r.svg)!.containerOverflow, [], `${label} ${size}px`);
   }
 });
+
+test('a labelled line to a chevron step (its id) or to a step of steps by number (`s#2`) widens the gap between the bands too', async () => {
+  const {chevron, steps} = await import('../lib/dsl.ts');
+  const c = diagram({theme: 'blue', width: 900}).add(
+    chevron([{label: '受付', id: 'c1'}, {label: '審査', id: 'c2'}, {label: '承認', id: 'c3'}]),
+    row([box({title: '前回の契約', id: 'b1', col: 2})], {cols: 3}),
+    connect('c2:bottom', 'b1:top', {label: '既存の顧客'}),
+  );
+  await assertClean(c, 'chevron');
+  const s = diagram({theme: 'blue', width: 900}).add(
+    steps([{title: '受付'}, {title: '審査'}, {title: '承認'}], {id: 's'}),
+    row([box({title: '前回の契約', id: 'b1', col: 2})], {cols: 3}),
+    connect('s#2:bottom', 'b1:top', {label: '既存の顧客'}),
+  );
+  await assertClean(s, 'steps s#2');
+});
