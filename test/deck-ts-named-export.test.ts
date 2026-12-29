@@ -149,6 +149,22 @@ test("D3: a named export's name reaches the column search and the 'fill' width w
   const r = await renderDeckFigure(0, undefined, file, cfg, {name: 'fixed', fill: {box: {w: 1168, h: 430}, cap: 1.5}});
   assert.ok(r.ok, r.ok ? '' : r.errors.join('\n'));
   assert.match(r.fillWidth ?? '', /width/);
+  // a column whose share is chosen (no width) is warned after the shares: renderDeck and planDeckFile each pass the name there too
+  const cell4 = (r: number, c: number) => ['項目の説明が入ります', 'ここには少し長めの説明の文が入り、折り返します', '短い文', 'もう少し長い説明の文がここに入って、二行か三行に折り返します'][(r + c) % 4];
+  const rows4 = JSON.stringify(Array.from({length: 6}, (_, r) => Array.from({length: 5}, (_, c) => cell4(r, c))));
+  const wideDir = project({'t.ts': `import {diagram, table} from 'svg-diagram';\nexport function free() { return ${table('')}; }\nexport function fixed() { return diagram({theme: 'blue', title: '仮の表', width: 1200}).add(table([{label: 'A'}, {label: 'B', flex: 2}, {label: 'C', flex: 2}, {label: 'D', flex: 2}, {label: 'E', flex: 2}], ${rows4})); }\n`});
+  const deck = deckOf(wideDir, [{title: '1', columns: [{figure: 't.ts#fixed'}, {figure: 't.ts#free'}]}]);
+  const got = loadDeck(deck);
+  assert.ok(got.ok, got.ok ? '' : got.errors.join('\n'));
+  if (!got.ok) return;
+  const said = /^slides\[0\]\.columns\[0\]\.figure: \[deck-fill-width\]/;
+  const drawn = await renderDeck(got.loaded, cfg);
+  assert.deepEqual(drawn.errors, []);
+  assert.equal(drawn.warnings.filter(w => said.test(w)).length, 1, drawn.warnings.join('\n'));
+  const warned: string[] = [];
+  const planned = await planDeckFile(deck, {plan: planSlide, warn: w => warned.push(w)});
+  assert.ok(planned.ok, planned.ok ? '' : planned.errors.join('\n'));
+  assert.equal(warned.filter(w => said.test(w)).length, 1, warned.join('\n'));
 });
 
 test('D3: sourceLabel names a figure by its path, and a named export by <path>#<name>', () => {
