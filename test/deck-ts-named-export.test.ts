@@ -221,3 +221,47 @@ test('examples/highlight-table-named-deck.json: two named exports of one .ts dra
   assert.match(r.slides[0]?.svg ?? '', /p\.2/);
   assert.match(r.slides[1]?.svg ?? '', /p\.1/);
 });
+
+test("ADR 0147 with 0148: fit 'full' widens a named export's table to x 56–1224, and draws that export, not the default one", async () => {
+  const head = JSON.stringify(['項目', '内容', '担当', '状態'].map(label => ({label})));
+  const rows = JSON.stringify(Array.from({length: 4}, (_, r) => [`項目 ${r + 1}`, '仮の説明の文', '係 A', '進行中']));
+  const table = (opts: string) => `diagram({theme: 'blue', title: '仮の表'${opts}}).add(table(${head}, ${rows}))`;
+  // the default export is a canvas figure, which 'full' keeps as found: reading it in place of the named one would leave the table narrow
+  const dir = project({'t.ts': `import {diagram, table, box} from 'svg-diagram';
+export default () => diagram({theme: 'blue', title: '既定の図', canvas: 'slide'}).add(box({id: 'a', title: '既定の図'}));
+export function free() { return ${table('')}; }
+export function own() { return ${table(', width: 940')}; }
+`});
+  const deck = deckOf(dir, [{title: '幅を書かない表', figure: 't.ts#free', fit: 'full'}, {title: '幅を書いた表', figure: 't.ts#own', fit: 'full'}]);
+  const got = loadDeck(deck);
+  assert.ok(got.ok, got.ok ? '' : got.errors.join('\n'));
+  if (!got.ok) return;
+  const near = (v: number, want: number, tol: number, what: string) => assert.ok(Math.abs(v - want) <= tol, `${what}: ${v} is not within ${tol} of ${want}`);
+  const shown = await renderDeck(got.loaded, cfg);
+  assert.deepEqual([shown.errors, shown.warnings], [[], []]);
+  for (const [n, s] of shown.slides.entries()) {
+    const svg = s?.svg ?? '';
+    assert.match(svg, /項目 1/, `slide ${n + 1}: the named export's table`);
+    assert.doesNotMatch(svg, /既定の図/, `slide ${n + 1}: not the default export`);
+    // the figure's nested <svg>; its table's lines 4 px inside its viewBox on either side
+    const m = /<svg[^>]*viewBox="0 0 ([\d.]+) ([\d.]+)"[^>]* x="([-\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/.exec(svg);
+    assert.ok(m, `slide ${n + 1}: the figure`);
+    const [vw, , x, , w] = m.slice(1).map(Number) as [number, number, number, number, number], ks = w / vw;
+    near(x + 4 * ks, 56, ks, `slide ${n + 1}: the lines' left edge`);
+    near(x + (vw - 4) * ks, 1224, ks, `slide ${n + 1}: the lines' right edge`);
+  }
+  // pptx-deck: the table's frame from x 56 px, 1168 px wide
+  const warned: string[] = [];
+  const planned = await planDeckFile(deck, {plan: planSlide, warn: w => warned.push(w)});
+  assert.ok(planned.ok, planned.ok ? '' : planned.errors.join('\n'));
+  if (!planned.ok) return;
+  assert.deepEqual(warned, []);
+  const EMU = 9525;
+  for (const [n, p] of planned.planned.entries()) {
+    assert.doesNotMatch(p.xml, /既定の図/, `pptx slide ${n + 1}: not the default export`);
+    const f = /<p:graphicFrame>[\s\S]*?<a:off x="(-?\d+)" y="-?\d+"\/><a:ext cx="(\d+)"/.exec(p.xml);
+    assert.ok(f, `pptx slide ${n + 1}: the table`);
+    near(Number(f[1]), 56 * EMU, 1.5 * EMU, `pptx slide ${n + 1}: x`);
+    near(Number(f[2]), 1168 * EMU, 1.5 * EMU, `pptx slide ${n + 1}: width`);
+  }
+});
