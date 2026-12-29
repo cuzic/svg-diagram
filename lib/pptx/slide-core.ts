@@ -28,7 +28,7 @@ const glueOf = (ctx: Ctx, dslId: string, p: {x: number; y: number}, label: strin
   const shape = ctx.glue.get(dslId), r = shape?.rect;
   // a row's slot (`row#2`) is as wide as its column: an end on its side is on the box only when the box fills the column (not a narrower `fit` box)
   const onEdge = !!r && p.x >= r.x - 2 && p.x <= r.x + r.w + 2 && p.y >= r.y - 2 && p.y <= r.y + r.h + 2 && Math.min(Math.abs(p.x - r.x), Math.abs(p.x - r.x - r.w), Math.abs(p.y - r.y), Math.abs(p.y - r.y - r.h)) <= 2;
-  return shape && (!dslId.includes('#') || onEdge) ? {id: shape.id, idx: siteIndex(shape.rect, p, label)} : undefined;
+  return shape && (!shape.slot || onEdge) ? {id: shape.id, idx: siteIndex(shape.rect, p, label)} : undefined;
 };
 
 /** A route is a bent connector glued at both ends where it can be; annotations and routes no preset fits are freeform lines. */

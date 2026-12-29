@@ -78,3 +78,9 @@ test('a child hidden at a stage: the shown ones keep their own slots (PR #768 ro
   const name = new Map([...xml.matchAll(/<p:cNvPr id="(\d+)" name="([^"]*)"/g)].map(m => [m[1], m[2]])).get(/<a:stCxn id="(\d+)"/.exec(xml)?.[1] ?? '');
   assert.equal(name, 'box: C');
 });
+
+test('a box id with # in it is an id, not a slot: glued as before; a slot end on the line of the box\'s edge but past it is not (PR #768 round 2)', async () => {
+  assert.equal((await glue(box({title: 'H', id: 'h#1'}), box({title: '下', id: 'b'}), connect('h#1', 'b')))[0]!.st?.startsWith('box: H [h#1]#'), true);
+  const r = row([box({title: 'A', col: 1, span: 3, fit: 'content'}), box({title: 'Z', col: 5})], {cols: 6, id: 'r'});
+  assert.equal((await glue(r, box({title: '下', id: 'b'}), connect('r#1-3:top@0.05', 'b:top', {route: 'elbow'})))[0]!.st, null);
+});

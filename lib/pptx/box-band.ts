@@ -30,7 +30,7 @@ export const boxPptxIn = (b: BoxLike, ctx: Ctx, slot?: string): string | undefin
   if (!boxIconDrawable(b, ctx)) return undefined;
   const id = ctx.next();
   register(ctx, b.id, id, b);
-  register(ctx, slot, id, b);
+  register(ctx, slot, id, b, true);
   const text = textOf(b), main = boxXml(id, namedAs('box', text, b.id), b, ctx.ld.day, ctx.tones, ctx.fonts);
   if (!b.tag && !b.stamp && b.step === undefined && !b.icon) return main;
   const extra: string[] = [];

@@ -13,7 +13,8 @@ export interface Ctx {
   fonts: Fonts;
   stage?: number;
   next(): number;
-  glue: Map<string, {id: number; rect: Rect}>;
+  /** `slot`: registered under a row's slot name (`row#2`), which spans more than the box: glued only where an end is on the box's edge. */
+  glue: Map<string, {id: number; rect: Rect; slot?: true}>;
   pictures: Picture[];
   /** How many bands of each type have been named (bandName). */
   count: Map<string, number>;
@@ -32,8 +33,8 @@ export type PptxAdapter<B> = (band: B, ctx: Ctx, index: number) => string | unde
 export type PptxBands = {[T in LaidOutType]?: PptxAdapter<LaidOutOf<T>>};
 
 /** Remember a DSL id so connectors can glue to this shape. */
-export const register = (ctx: Ctx, dslId: string | undefined, id: number, rect: Rect): void => {
-  if (dslId) ctx.glue.set(dslId, {id, rect});
+export const register = (ctx: Ctx, dslId: string | undefined, id: number, rect: Rect, slot?: true): void => {
+  if (dslId) ctx.glue.set(dslId, slot ? {id, rect, slot} : {id, rect});
 };
 
 export interface SpanEnv {
