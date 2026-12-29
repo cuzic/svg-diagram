@@ -770,7 +770,7 @@ cloud({a: '製品を成功させる', b: '品質を確保する', c: '市場機�
 - **移行ツリーの単位（`transitionUnits(units)`）**: 単位 `{id, current?, need, action, result, resultRole?}` の並びから、3 入力の AND（現状 + ニーズ + 行動 → 結果）の `{nodes, links}` を作り、`causeTree(nodes, links, {tree: 'tt'})` に渡す。`id` は結果の節の id で、ニーズ・行動は `<id>.need`・`<id>.action`、最初の単位の現状は `<id>.current`（`precondition`）になる。2 つ目以降の単位は前の結果から始まるので `current` を書かない（書くと throw。最初の単位は `current` が必須）。結果の役割は既定は `io` で、`resultRole: 'goal'` のように上書きできる。文字が空・`id` の重複も throw。例は `examples/toc-tt.ts`。
 - **FRT の望む結果と CRT の UDE の対応（`mirrors`）**: `causeTree(nodes, links, {tree: 'frt', mirrors: crt})` の `crt` は、`tree: 'crt'` の `causeTree` が返した帯。FRT の `role: 'de'` / `'goal'` の節に `mirrors: 'u3'`（CRT の UDE の id）を書くと、`check` が対応を見る（`toc-mirror`）。FRT が持つのは CRT の節の id と UDE の id だけで、ラベルは読まない（`consistency` の用語の揺れにも入らない）。`mirrors` に `tree: 'crt'` でない帯を渡す、`de` / `goal` 以外の節に `mirrors` を書く、と throw。
 - **入力側の層（`layer: 'asap' | 'alap'`）**: 原因が入らない実体（と、そこから入る辺だけでできた連鎖。PRT の障害 → 行動 → 中間目標）を、**行き先の 1 つ手前の層**に置くか（`'alap'`）、最初の層に置くか（`'asap'`）。**既定は `tree` が `'prt'` / `'frt'` / `'tt'` / `'nbr'` のとき `'alap'`**、`'crt'` は**前提条件（`role: 'precondition'`）と、前提条件だけから入る連鎖だけ**を行き先の手前へ動かし、ほかの節（役割を付けない入口の節も）は最初の層のまま（ADR 0070 D1。前提条件の無い CRT は従来の図のまま。戻すなら `layer: 'asap'`）、それ以外（`tree` を書かない図、`pdpc` / `relationDiagram`）は `'asap'`（従来の図のまま）。`'alap'` では長い矢印が消え、入力側が行き先の手前に並ぶ。`root` / `injection` / `start` の役割の実体は最初の層に残る。`tree: 'prt' | 'frt' | 'tt'` を書いた図は配置も変わるので、戻すなら `layer: 'asap'`。例は `examples/toc-prt.ts` / `toc-frt.ts` / `toc-tt.ts`。
-- `causeTree(nodes, links, {coreDriver: true})` は、起点の実体（原因が入らない実体）ごとに、矢印をたどって届く `ude` の数を数え（AND の各原因も届く。自分は数えない）、最も多く、かつ 2 以上の起点（同数なら全部）に**中核ドライバーの印**を付ける: 太い枠と「中核」のバッジ。`role` は変えない（根本原因は `root` の二重枠のまま）。起点の全部に ``{n}/{total} 件に届く`` が下の行に書かれる（`counts: false` で消す）。「中核」のバッジは箱の**外**に置かれ（端の文字に重ならない）、`coreDriver` を使う図だけ、矢印の向きの軸の両端（`dir` が `up` / `down` なら上下、`left` / `right` なら左右）にバッジの分の余白が付く。`relationDiagram` の「出る矢印の本数」と違い、間接に届く UDE の数。例は `examples/toc-core.ts`。　文言は `coreDriverLabel: '中核（{n}/{total} 件）'` のように差し替えられる（`{n}` は届く数、`{total}` は `ude` の総数）。
+- `causeTree(nodes, links, {coreDriver: true})` は、起点の実体（原因が入らない実体）ごとに、矢印をたどって届く `ude` の数を数え（AND の各原因も届く。自分は数えない）、最も多く、かつ 2 以上の起点（同数なら全部）に**中核ドライバーの印**を付ける: 太い枠と「中核」のバッジ。`role` は変えない（根本原因は `root` の二重枠のまま）。起点の全部に ``{n}/{total} 件に届く`` が下の行に書かれる（`counts: false` で消す）。「中核」のバッジは箱の**外**に置かれ（端の文字に重ならない）、`coreDriver` を使う図だけ、矢印の向きの軸の両端（`dir` が `up` / `down` なら上下、`left` / `right` なら左右）にバッジの分の余白が付く。`relationDiagram` の「出る矢印の本数」と違い、間接に届く UDE の数。例は `examples/toc-core.ts`。　文言は `coreDriverLabel: '中核（{n}/{total} 件）'` のように差し替えられる（`{n}` は届く数、`{total}` は `ude` の総数）。「中核」のバッジの文字は 14px 固定（文字の倍率に従わない）なので、`canvas` の図で `coreDriver` を使うと `slide-min-text`（`cause の 14px`）が、`textScale` の図では `doc-small-text` が出る。`coreDriver: false` にするか `accept` で許す。
 - **役割を文字で書く（`roleTags`）**: `causeTree(…, {roleTags: true})` は、見た目が同じ役割（`root` / `goal` / `start` はアクセント色の二重枠、`injection` もアクセント系）に、節のラベルの下へ `【根本原因】` `【ゴール】` `【施策】` `【開始】` と文字を足す（作者の `sub`・`foldsInto`・`coreDriver` の件数より前）。現状ツリーの根本原因と、未来現実ツリーのゴール・施策が、**別々の図で同じ青い二重枠**に見えて取り違えられるのを、色や凡例に頼らず防ぐ（白黒印刷でも読める）。文言は `roleTags: {root: '真因'}` のように一部を差し替えられる。`legend: 'auto'` は、文字で書いた役割の見本を出さない（二重枠の見本が文言違いで並ぶだけになるため）。既定は off で、書かなければ何も変わらない。例は `examples/toc-prt.ts` / `toc-tt.ts`。
 - **FRT の最終のゴール**は、`role: 'de'` でも `role: 'goal'` でもよい（`toc-no-desired-result`（以前は `toc-parts`）は `goal` を `de` と同じに数える。どちらも無いときのエラーは「望む結果（role: 'de'。最終のゴールを 'goal' で書いてもよい）」）。
 - PRT の障害は、書き方の流派が分かれる。ここでは `role: 'obstacle'` の六角形から中間目標へ矢印を引く。この矢印だけは、ほかの矢印（尾が頭の十分原因・必要条件）と違い、「この障害を、その中間目標が越える」と読む。障害を矢印の脇に付ける描き方と、矢じりの無い線は、まだ無い。
@@ -1841,6 +1841,40 @@ Edge では、原因ツリー・なぜなぜ分析の探索が要求ごとの作
 - **はみ出しの検査**: 描いたものが図の左端・上端の外に出ると、右と下と同じく `lint` の「Content overflowing declared canvas」で止まる（`left=` `top=`）。`pad: 0` で札のある箱を最初の行に置くとここで止まるので、`pad: {x: 0}` にする。
 - **JSON の spec**: 文書の直下に `"pad": {"x": 0}`（`x`・`y` とも整数 0〜40、省けば 20。数の形は無い）。デッキの図も同じ。
 
+### 文書の図の文字の倍率（`textScale`）
+
+`diagram({theme: 'blue', textScale: 1.25})` は、文書の図の**文字だけ**を大きくする（ADR 0144 D1）。1 以上 1.5 以下（既定 1 = 今のまま）。範囲の外・有限でない値は throw。縮小して表示される場所（電子書籍の端末など）で本文を読みやすくするためのもの。
+
+- **大きくなるもの**: 役割（`label`・`body`・`note`・`title` など）の文字すべて、矢印のラベル、箱の札（`tag`）。14px × 1.25 は丸めて 18px。文字に合わせて、アイコン・BPMN のイベントとゲートウェイの印・手順の番号のバッジ・`tree` の札・`quadrant` の項目名の折り返し幅・`routeStrip`・`terminal`・`calendar`・`geoMap` の間隔も広がる。`bars` / `plane` は `labelRole` を書かなければ `labelRole: 'note'` と同じに描く（`canvas` と同じ）。`curve` の軸のラベルも大きくなる。
+- **変わらないもの**: 図の幅、図の余白（`pad`）、帯の間隔（`gap`）、線の太さ。幅 940 の図の中身の幅は 900 のまま。
+- **まだ倍率に従わない部品**（14〜15px のまま）: ワイヤーフレーム（`wireframe` / `screens`）、チャットの名前、コミックの枠の文字、原因の木（`causeTree`）の「中核」の印、折れ線（`lines`）の DSL が求めるラベルの持ち上げ。これらの文字が `14 × textScale`（丸め）より小さいと、`check` が info の `doc-small-text` に部品の名前と大きさを挙げる。
+- `canvas`・`slide`・`fill` の図、medium が `doc` でない図（`day: 1 | 2` の図の既定）とは一緒に書けない（throw。`canvas` の文字は `minText` で決める）。`diagram({theme: 1})` は文書の図なので書ける。
+- 文書の検査（`aspect-tall`・`doc-width`・はみ出し）はそのまま効く。SVG・HTML・PowerPoint で同じ大きさの文字になる。
+- **JSON の spec**: 文書の直下に `"textScale": 1.25`（1〜1.5 の数）。`canvas` とは一緒に書けない。
+
+### 電子書籍向けのまとめ設定（`preset: 'ebook'`）
+
+`preset` は、ほかの値の既定をまとめて決める名前（ADR 0144 D2）。`diagram({preset: 'ebook'})`、JSON の spec の `"preset": "ebook"`、`.svg-diagram.json` の `"preset": "ebook"`（案件の文書の図すべて）に書ける。
+
+| 値 | 決めるもの |
+| --- | --- |
+| `'ebook'` | `width: 640`、`textScale: 1.25` |
+
+- **値の理由**: 幅 640 は、6 インチ級の端末で幅いっぱいに表示したときの縮小が小さい幅。倍率 1.25 で本文の 14px が 18px になる。題名（`showTitle`）は入れない（本は Markdown 側で図の題名を付けることが多く、図の中にも描くと二重になる）。
+- **図に書いた値が勝つ**: `width` を書いた図はその幅（`'fit'` も今どおり）、`textScale` を書いた図はその倍率。preset が決めた幅は「書いた幅」に数えないので、デッキの `fit: "fill"` は幅を探す。
+- **外す**: `diagram({preset: false})`（spec は `"preset": false`）で、案件の `preset` を外して今の図に戻す。
+- **効かない図**: `canvas`・`slide`・`fill` の図、medium が `doc` でない図（`day: 1 | 2` の図の既定。throw もしない）。`diagram({theme: 1})` は文書の図なので効く。知らない名前はエラー（設定ファイルはファイル名つき）。
+- **案件の `preset` を読む所**: 文書の図を描く `build`、`check`（検査と `--drift --rebuild` の再生成）、`show`、`pptx`、`renderSource`（markdown・remark・図の一覧ページ `svg-diagram deck`）。デッキ（`pptx-deck`・`serve`・`site`・`slides`）は読まない。JSON の spec は、spec に書いた `"preset"` だけを見る。図に書いた `preset` は、どこで描いても効く（デッキでも）。
+- PowerPoint は、図の大きさ（幅 640 × 高さ）のスライドになる（今の文書の図と同じ）。例: `examples/text-scale.ts`。
+
+**preset で作れなくなる図**（書いた時点で例のうち 40 図ほど。文字の幅で少し変わる。`test/ebook-preset.test.ts` が種類を確かめる）:
+
+| 種類 | 例 | 直し方 |
+| --- | --- | --- |
+| 幅に入らない | 4 列以上の `swimlane`、`bowtie`、`bpmn`、`mindmap`・`tree`・`causeTree`・`faultTree` の広い図、列の多い表、アイコンのある 5 段の `steps` | 図を分ける、`preset: false`、`width: 940` |
+| 固定の間隔の中のラベルがぶつかる | 縦に積んだ箱の間の矢印のラベル、`plane`・グラフ・ネットワークのラベル、`timeline` の目盛り | `gap` を広げる、`textScale` を下げる |
+| px で書いた大きさが足りない | 表の `headerH`、`stat` の箱、`hist2d` の大きさ | 書いた値を大きくする |
+
 ### クリックごとの段階表示
 
 `reveal: n`（1 始まり）を付けると、その要素は n 回目のクリックから表示される。対象は下の表のとおり。未指定の要素は最初から表示される。
@@ -2002,6 +2036,8 @@ svg-diagram check --covers words.csv --svg-dir svg diagrams/formula.ts
 - `check --drift --rebuild` のキャッシュ（`.svg-diagram-cache/`）は共有してよい（書き込みは rename で原子的）。
 - `pkill -f svg-diagram` のような名前での強制終了は、他の人のビルドも止める。止めるなら自分の PID だけ。
 - **TOC の `toc-ude-count` / `toc-no-desired-result` は既定で info**（`diagram({tocCheck: 'strict'})` の図だけ警告）なので、章単位の部分図でも `accept` は要らない。出したくなければ、図のディレクトリの `.svg-diagram.json` に `{"accept": {"toc-ude-count": "章単位の部分図"}}` を 1 つ置く。`gray-tone-collision` や `density` を帳票の図でまとめて許容するのも同じ（案件の `.svg-diagram.json` の `accept`）。
+
+**電子書籍向けのまとめ設定（`preset`）**: `"preset": "ebook"` は、`preset` を書いていない文書の図すべての既定になる（幅 640・`textScale: 1.25`。図の `width` / `textScale` が勝ち、`diagram({preset: false})` で外す）。`build`・`check`・`show`・`pptx`・`renderSource` だけが読み、デッキは読まない。上の「電子書籍向けのまとめ設定」の節。
 
 **出力先（`outDir`）**: `"outDir": "images"` は、`build` の既定の出力先（`./svg` の代わり。`.svg-diagram.json` のあるフォルダからの相対）で、`lint`（引数なし）と `check --drift` が SVG を探す先でもある。`--out` / `--out-dir` が優先される。
 

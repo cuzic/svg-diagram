@@ -2,7 +2,7 @@ import {buildInventoryWith, whole} from './inventory-core.ts';
 import {joinBandDescriptions} from './diagram-description.ts';
 import {definedDiagramTitle} from './diagram-title.ts';
 import {applyFindingAcceptance, at} from './finding-rules.ts';
-import {canvasFindings} from './canvas-findings.ts';
+import {canvasFindings, docSmallTextFindings} from './canvas-findings.ts';
 import {graphemes, splitAtoms} from './atoms.ts';
 import {band, defOf, DEF, EXTERNAL, walkDefinedBands} from './band-def.ts';
 import {cloneData} from './clone-data.ts';
@@ -86,6 +86,8 @@ type DrawOptions = {
   /** @internal Layout-generated children supplied by the full renderer. */
   generatedBands?: (data: Band) => readonly Band[];
   canvas?: Partial<SlideCanvas>;
+  /** ADR 0144 D1: a document figure's text scale (1 to 1.5); not with canvas / slide / fill. */
+  textScale?: number;
   today?: string;
   stage?: number;
   connectors?: BandDef<ConnectBand, LaidOutConnect>;
@@ -133,14 +135,19 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     checkMinText(canvas.minText, 'renderBands({canvas})');
     size('canvas height', canvas.height, 1);
   }
-  const geometryScale = geometryScaleOf(canvas);
+  if (opts.textScale !== undefined && (!(opts.textScale >= 1 && opts.textScale <= 1.5) || canvas || slide || fill)) throw new Error('renderBands: textScale は 1 以上 1.5 以下で、canvas・slide・fill とは一緒に使えない');
+  const textScale = opts.textScale ?? 1;
+  // the margins and gaps grow with a canvas only; the text, icons and marks with the canvas or the text scale (ADR 0144 D1)
+  const geometryScale = geometryScaleOf(canvas, textScale);
+  const marginScale = geometryScaleOf(canvas);
   const requestedWidth = opts.width;
   const fitWidth = requestedWidth === 'fit';
   const width = size('width', fill && slide ? slide.contentWidth : fitWidth ? opts.diagramData?.width ?? 940 : requestedWidth ?? canvas?.width ?? 940, 1);
   const sides = typeof opts.pad === 'object' && opts.pad !== null ? opts.pad : {x: opts.pad, y: opts.pad};
   const padX = size('pad.x', sides.x ?? 20, 0), padY = size('pad.y', sides.y ?? 20, 0);
   const gap = size('gap', opts.gap ?? 16, 0);
-  const contentWidth = width - 2 * Math.max(PAD_FLOOR, padX * geometryScale);
+  // only checked here (the layout's own margins are prepareLayoutAt's spacing): the margins grow with a canvas, never with textScale
+  const contentWidth = width - 2 * Math.max(PAD_FLOOR, padX * marginScale);
   size('content width', contentWidth, 1);
   const theme = opts.theme ?? 'blue';
   if (!THEMES.includes(String(theme))) throw new Error(`renderBands: unknown theme "${theme}"`);
@@ -169,6 +176,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
     ...(palette ? {palette} : {}),
     maxDisplayHeight: slide?.maxHeight ?? authored?.maxDisplayHeight, usableWidth: slide?.contentWidth ?? authored?.usableWidth, minEffectiveFont: opts.minEffectiveFont,
     fill: authored?.fill ?? (fill === true), spotlight: opts.spotlight, bands: source, title: opts.title, desc: opts.desc, wrap: opts.wrap, keepWords: opts.keepWords, tones, canvas,
+    ...(textScale === 1 ? {} : {textScale}),
     appearance: opts.appearance, transparent: opts.transparent, density: opts.density, ...(fitWidth ? {fitWidth: true} : {}),
     tocCheck: opts.tocCheck, rcaCheck: opts.rcaCheck, layoutCheck: opts.layoutCheck, legendLabels: opts.legendLabels,
   };
@@ -309,7 +317,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
   });
   const measuredOnce = new Map<string, Measured>();
   async function prepareLayoutAt(scale: number): Promise<() => LaidOutDiagram> {
-    const roles = rolesAt(!!canvas, scale);
+    const roles = rolesAt(!!canvas || textScale !== 1, scale);
     const requests = new Map<string, Required<MeasureRequest>>();
     const measureEnv = {roles, today, atoms(text: string, size: number, weight: number, font: FontFamily = 'sans') {
       for (const atom of splitAtoms(text)) {
@@ -420,7 +428,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
   const fit = (fitter?.analyzeFit ?? analyzeDocumentFit)(placed, textSizesOf);
   if (canvas) {
     bandFindings.push(...canvasFindings(canvas, fit.effectiveFont, placed.contentHeight, smallTextSources(placed, textSizesOf, canvas.minText)));
-  }
+  } else if (textScale !== 1) bandFindings.push(...docSmallTextFindings(textScale, smallTextSources(placed, textSizesOf, Math.round(14 * textScale))));
   if (opts.diagramFindings && !diagramChecks.has(opts.diagramFindings)) bandFindings.push(...opts.diagramFindings(placed, stage, placedDefinition));
   const verdict = verifyWithServices({
     checkConnectionGeometry: connection?.internal ? connection.checkConnectionGeometry : undefined,

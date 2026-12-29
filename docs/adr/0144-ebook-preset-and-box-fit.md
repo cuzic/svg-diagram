@@ -1,6 +1,6 @@
 # ADR 0144: 文書の図の文字の倍率(`textScale`)、電子書籍向けのまとめ設定(`preset: 'ebook'`)、箱の幅を中身に合わせる(`box({fit: 'content'})`)
 
-- 状態: 決定
+- 状態: 一部実装済み(U1 `textScale`・U2 `preset: 'ebook'`。U3 `box({fit: 'content'})` と `examples/box-fit-content.ts` は未実装)
 - 日付: 2026-12-27
 - 基点: `origin/main`
 - 関連: `lib/tokens.ts`(`ROLES`・`scaleRoles`・`canvasFontScale`・`geometryScaleOf`)、`lib/core.ts`(余白と間隔の拡大)、
@@ -30,7 +30,7 @@ JSON spec の `canvas` の範囲(幅 1280〜3840)に入らないことが分か�
   tree のタグも大きくなる(意図どおり。コードの「canvas だけ」という注は直す)。
 - 文字の倍率に従うもの: 役割を読む部品すべて、アイコン・BPMN の印など今 `geometryScale` が広げるもの(route-strip・terminal・calendar・地図の間隔もこれに従う。
   文字に合わせて広がるのは意図どおりとする)、swimlane の 2 か所(今は `canvas` から直接読んでいる)、`plane`・`bars` のラベル(今 `canvas` のときだけ
-  `labelRole: 'note'` にしている分岐を、文字の倍率が 1 でないときにも効かせる)。
+  `labelRole: 'note'` にしている分岐を、文字の倍率が 1 でないときにも効かせる)、`curve` の軸のラベル(`canvas` と同じく `note` の役割で描き、周りの余白も同じ比で広げる。PR #754 round 1 m6)。
 - 従わないもの(今の版では 14〜15px のまま): ワイヤーフレーム(`S` / `T`)、チャットの名前、コミックの枠の文字、原因の木の「中核」の印、折れ線の DSL が
   `ROLES` から求めるラベルの持ち上げ。これらは後で役割から読むように直す(この ADR では一覧を README に書く)。
 - 小さいまま残った文字を知らせる: `smallTextSources` を `canvas` でなくても `textScale` が 1 でないときに走らせ、`round(14 × textScale)` より小さい文字を
@@ -59,6 +59,7 @@ JSON spec の `canvas` の範囲(幅 1280〜3840)に入らないことが分か�
   - JSON spec は、spec に書いた `"preset"` だけを見る(`spec-render.ts` には案件の設定が届かないため)。
 - `showTitle` は preset に入れない(本は Markdown 側で図の題名を付けることが多く、図の中にも描くと二重になり、`title-duplicated` の手がかりも消えるため)。
 - `canvas`・`slide`・`fill`・`day` の図には効かない。知らない名前はエラー(設定ファイルは場所つき、図は throw)。
+- 「`day` の図」は medium で見分ける(medium が `doc` でない図)。`diagram({theme: 1})` は文書の図なので、図の preset・案件の preset・`textScale` のどれも効く(PR #754 round 1 m5、owner の決定)。
 - 値の理由: 幅 640 は、6 インチ級の端末で幅いっぱいに表示したとき縮小が小さく、倍率 1.25 で本文 14px が 18px になる。README に理由を書く。
 - preset で作れなくなる図がある(試した 248 例で、幅 640 だけで 27、preset で 37。幅 940 のまま倍率 1.25 でも 11)。README に種類と直し方を書く:
   - 幅に入らない: 4 列以上の `swimlane`、`bowtie`、`bpmn`、列の多い表 → 図を分ける、`preset: false`、`width: 940`。

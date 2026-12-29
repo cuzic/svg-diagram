@@ -5,7 +5,7 @@ import {
   stateDiagram, stateMatrix, steps, swimlane, table, wf, whyWhyTree, wireframe,
 } from '../../lib/dsl-pure.ts';
 import {calendar, curve, decisionLadder, forest, geoMap, image, node, routeStrip, slot, terminal} from '../../lib/dsl.ts';
-import {canvasFindings} from '../../lib/canvas-findings.ts';
+import {canvasFindings, docSmallTextFindings} from '../../lib/canvas-findings.ts';
 import {wrapFallbackFindings} from '../../lib/document-findings.ts';
 import {analysisFindings} from '../../lib/finding-rules.ts';
 import {frameLayoutFindings} from '../../lib/layout-metrics.ts';
@@ -203,6 +203,7 @@ export function ruleLocationFixtures(): Case[] {
   const slideBox = box({title: '小さい文字'});
   const small = {...slideBox, x: 20, y: 20, w: 200, h: 60, wrappedRuns: [{text: '小さい文字', lines: ['小さい文字'], size: 12}]} as LaidOutBand;
   cases.push({rules: ['slide-min-text'], input: {...figure([slideBox], {canvas: 'slide'}), laidOut: [small]}, findings: input => canvasFindings(input.canvas!, 12, undefined)});
+  cases.push({rules: ['doc-small-text'], input: {...figure([slideBox], {textScale: 1.25}), laidOut: [small]}, findings: () => docSmallTextFindings(1.25, ['box の 12px'])});
   cases.push({rules: ['font-floor-lowered'], input: {...figure([slideBox], {canvas: {minText: 10}}), laidOut: [small]}, findings: input => canvasFindings(input.canvas!, 12, undefined)});
   const a = connect('a', 'b'), b = connect('c', 'd');
   const resolved = (band: ConnectBand, from: Point, to: Point): LaidOutConnect => ({

@@ -10,6 +10,7 @@ import {checkFrameStyles, mergeFrameStyles} from './frame-styles.ts';
 import {checkMinText, checkTones, MIN_FONT_SIZE, mergeTones} from './tokens.ts';
 import {checkToday, resolveToday} from './today.ts';
 import {measureSettingsOf} from './measure-settings.ts';
+import {checkPreset} from './preset.ts';
 
 export function loadConfig(from: string = process.cwd()): Config {
   let dir = path.resolve(from);
@@ -33,6 +34,7 @@ export function readConfigFile(f: string): Config {
   checkFontFloor(cfg, f);
   checkDocImages(cfg, f);
   if (cfg.wrap !== undefined && !['phrase', 'char', 'bunsetsu', 'bunsetsu-soft'].includes(cfg.wrap as string)) throw new Error(`${f}: "wrap" must be "phrase", "char", "bunsetsu" or "bunsetsu-soft" (got ${JSON.stringify(cfg.wrap)})`);
+  try { checkPreset(cfg.preset, '"preset"', false); } catch (e) { throw new Error(`${f}: ${(e as Error).message}`); }
   if (cfg.keepWords !== undefined && typeof cfg.keepWords !== 'boolean') throw new Error(`${f}: "keepWords" must be true or false (got ${JSON.stringify(cfg.keepWords)})`);
   if (cfg.outDir !== undefined && (typeof cfg.outDir !== 'string' || !cfg.outDir.trim())) throw new Error(`${f}: "outDir" must be a folder name like "images" (got ${JSON.stringify(cfg.outDir)})`);
   if (cfg.today !== undefined) { try { checkToday(cfg.today, '"today"'); } catch (e) { throw new Error(`${f}: ${(e as Error).message}`); } }

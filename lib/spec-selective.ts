@@ -1,3 +1,5 @@
+import {presetDefaults} from './preset.ts';
+import type {PresetName} from './preset.ts';
 import {midWordFindings} from './mid-word-findings.ts';
 import {narrowWrapFindings} from './narrow-wrap-findings.ts';
 import {findingAcceptanceHint} from './finding-rules.ts';
@@ -15,7 +17,7 @@ import type {Band} from './types/index.ts';
 import {must} from './must.ts';
 import {prepareBands, renderBands, type BatchMeasurement} from './core.ts';
 import type {LayoutWork} from './layout-work-budget.ts';
-import {LEGEND_EN, MAX_EMOJI, MAX_TOTAL_TEXT, PART_EN, SpecError, withoutSchemaField} from './spec-kit.ts';
+import {LEGEND_EN, MAX_EMOJI, MAX_TOTAL_TEXT, PART_EN, SpecError, TEXT_SCALE_WITH_CANVAS, withoutSchemaField} from './spec-kit.ts';
 import type {Json, JsonSchema, PartDef, SpecIssue} from './spec-kit.ts';
 import {capped, checkAnchors, countEmoji, totalText, validateAgainst} from './spec-validation.ts';
 import {schemaForParts} from './spec-schema.ts';
@@ -71,8 +73,8 @@ export function partCatalog({parts}: PartOptions) {
 
 type RenderOptions = Parameters<typeof renderBands>[1];
 type FindingOptions = Pick<RenderOptions, 'diagramFindings' | 'diagramAcceptHint'>;
-type SpecDocument = Pick<RenderOptions, 'theme' | 'width' | 'appearance' | 'density' | 'desc' | 'showTitle' | 'sourceLine' | 'canvas' | 'pad'>
-  & {title: string; lang?: 'en' | 'ja'; legend?: 'auto' | false; parts: Json[]; accept?: RenderOptions['accept']};
+type SpecDocument = Pick<RenderOptions, 'theme' | 'width' | 'appearance' | 'density' | 'desc' | 'showTitle' | 'sourceLine' | 'canvas' | 'pad' | 'textScale'>
+  & {title: string; preset?: PresetName | false; lang?: 'en' | 'ja'; legend?: 'auto' | false; parts: Json[]; accept?: RenderOptions['accept']};
 
 function assemble(written: unknown, options: PartOptions) {
   const parts = registry(options.parts);
@@ -84,6 +86,7 @@ function assemble(written: unknown, options: PartOptions) {
   if (doc.width !== undefined && doc.canvas !== undefined) {
     return {doc, bands, issues: [{path: 'width', message: 'does not go with canvas: give the canvas its width (canvas.width) and leave width out'}]};
   }
+  if (doc.textScale !== undefined && doc.canvas !== undefined) return {doc, bands, issues: [TEXT_SCALE_WITH_CANVAS]};
   const chars = totalText(input);
   if (chars > MAX_TOTAL_TEXT) return {doc, bands, issues: [{path: '', message: `holds ${chars} characters of text; the limit is ${MAX_TOTAL_TEXT}`}]};
   const emoji = countEmoji(input);
@@ -142,8 +145,10 @@ function prepareSpec(input: unknown, options: PrepareOptions) {
   const {doc, bands, issues} = assemble(input, options);
   if (issues.length) throw new SpecError(issues);
   const connectors = options.parts.find(part => part.connectors)?.connectors;
-  const {title, theme, width, appearance, density, showTitle, sourceLine, canvas, lang, desc, accept, pad} = doc;
-  return {doc, bands, drawOptions: {captions: options.captions, title, theme, width, appearance, density, showTitle, pad,
+  const {title, theme, appearance, density, showTitle, sourceLine, canvas, lang, desc, accept, pad} = doc;
+  const given = presetDefaults(doc.preset, doc); // the spec's own "preset" (ADR 0144 D2), under what it wrote
+  const width = doc.width ?? given.width, textScale = doc.textScale ?? given.textScale;
+  return {doc, bands, drawOptions: {captions: options.captions, title, theme, width, ...(textScale === undefined ? {} : {textScale}), appearance, density, showTitle, pad,
     sourceLine, canvas, accept, legend: doc.legend, desc: desc ?? (lang === 'en' ? title : undefined), connectors}};
 }
 

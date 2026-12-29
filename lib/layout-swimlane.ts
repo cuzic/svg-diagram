@@ -94,7 +94,7 @@ export function layoutSwimlane(band: SwimlaneTimedBand, ctx: LayoutCtx, padX: nu
     return {x, w, lines};
   });
   // steps first at y=0 (heights depend on wrapping), then lanes get the tallest step
-  const B = roles.body, lh = lineH(B), z = autoSizes(geometryScaleOf(d.canvas)); // the marks grow with the text on a canvas, as in an auto figure (#531), but stay 4px inside their column (never binds off a canvas: colW >= 60)
+  const B = roles.body, lh = lineH(B), z = autoSizes(geometryScaleOf(d.canvas, d.textScale)); // the marks grow with the text (a canvas, or textScale: ADR 0144 D1), as in an auto figure (#531), but stay 4px inside their column (never binds off a canvas: colW >= 60)
   const stepsPlaced = band.steps.map((st): Placed<SwimlaneStepBand> | MarkSlot => {
     const x = bodyX + padX2 + (st.col - 1) * (colW + colGap);
     if (isMarkStep(st)) {

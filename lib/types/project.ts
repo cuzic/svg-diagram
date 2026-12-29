@@ -1,4 +1,5 @@
 // Types: project config, svg diff, documents.
+import type {PresetName} from '../preset.ts';
 import type {ToneOverrides} from '../tokens.ts';
 import type {FrameStyles} from './containers.ts';
 import type {FontFamily, NotationKey, RuleId} from './core.ts';
@@ -21,6 +22,8 @@ export interface Config {
   wrap?: 'phrase' | 'char' | 'bunsetsu' | 'bunsetsu-soft';
   /** The default for every diagram's `keepWords` (a diagram's own wins): never break a katakana word across lines. */
   keepWords?: boolean;
+  /** ADR 0144 D2: the preset of every document figure that writes none ('ebook': width 640, textScale 1.25). Only the commands that draw document figures read it (build, check, show, pptx, renderSource), never a deck. */
+  preset?: PresetName;
   /** How text is measured: 'font' (default) from the font files, no browser (see `fonts`); 'chromium' in a headless browser. */
   measure?: 'chromium' | 'font';
   /** Font files to measure with when `measure` is 'font': per family, the regular and the bold (weight >= 600) one, as `path` or `path#faceIndex`; a relative path is relative to this file's folder. Unset: found with fontconfig. */

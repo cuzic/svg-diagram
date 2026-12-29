@@ -144,7 +144,7 @@ export function cappedMessages(list: LocatedMessage[]): LocatedMessage[] {
 }
 
 // #744: a finding names its fix as the DSL and the CLI write it; a spec has neither, so the fix is told in the spec's own fields
-const SPEC_FIELDS: readonly string[] = ['lang', 'title', 'showTitle', 'desc', 'sourceLine', 'theme', 'appearance', 'density', 'width', 'pad', 'legend', 'canvas', 'accept'];
+const SPEC_FIELDS: readonly string[] = ['lang', 'title', 'showTitle', 'desc', 'sourceLine', 'theme', 'appearance', 'density', 'width', 'textScale', 'preset', 'pad', 'legend', 'canvas', 'accept'];
 // what only the CLI or a project file can do (a host such as MCP has neither): a parenthesis about it, or the "or .svg-diagram.json …" after a DSL call
 // (the "or …" first, so a parenthesis that says more than the CLI route keeps the rest)
 const CLI_ONLY = [/\s*か\s*\.svg-diagram\.json の (?:\{(?:[^{}]|\{[^{}]*\})*\}|"\w+")/g, /（[^（）]*(?:\.svg-diagram\.json|check --|preview --)[^（）]*）/g];

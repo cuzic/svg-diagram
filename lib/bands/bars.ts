@@ -36,7 +36,7 @@ const definition = {
   },
   layout(data, {x, y, w, widthOf, roles, canvas, geometryScale}) {
     const scope = scopeOf(data);
-    const sized = canvas && data.labelRole === undefined ? {...data, labelRole: 'note' as const} : data;
+    const sized = (canvas || (geometryScale ?? 1) !== 1) && data.labelRole === undefined ? {...data, labelRole: 'note' as const} : data;
     const placed = layoutBars(sized, x, snapGrid(y), w, widthOf, roles, geometryScale);
     const laid = scope ? {...placed, scope} : placed;
     return {laid, h: laid.h, anchors: laid.anchors};

@@ -2,6 +2,7 @@
 // Split from render.ts (which reads files and the slide budget) so the browser entry (lib/web.ts) draws a figure without any of that.
 import {mapOf, checkTones, NO_TONES, THEMES, SLIDE_CANVAS, checkMinText} from '../tokens.ts';
 import {paletteMaker} from '../brand-palette.ts';
+import {checkPreset, presetDefaults} from '../preset.ts';
 import type {SpotlightOpt} from '../types/core.ts';
 import type {ConnectOpts} from '../types/containers.ts';
 import type {BandInput, Diagram, DiagramData, DiagramOpts, Theme, Medium} from '../types/core.ts';
@@ -61,6 +62,13 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
   if (opts.width === 'fit' && (opts.canvas !== undefined || opts.fill || opts.slide)) throw new Error("diagram({width: 'fit'}) is for a document figure: a `canvas` is drawn 1:1, and `fill` / `slide` fit a measured slot");
   if (opts.canvas !== undefined && opts.canvas !== 'slide' && opts.canvas.minText !== undefined) checkMinText(opts.canvas.minText, 'diagram({canvas: {minText}})');
   if (opts.canvas !== undefined && opts.canvas !== 'slide' && opts.canvas.fit !== undefined && opts.canvas.fit !== 'content') throw new Error(`diagram({canvas: {fit}}) must be 'content' (the canvas shrinks to its content, up to height) or left out (got ${JSON.stringify(opts.canvas.fit)})`);
+  const preset = checkPreset(opts.preset, 'diagram({preset})');
+  const given = presetDefaults(preset, {...opts, medium}); // the figure's own preset, under what it wrote (ADR 0144 D2)
+  const textScale = opts.textScale ?? given.textScale;
+  if (opts.textScale !== undefined) {
+    if (typeof opts.textScale !== 'number' || !Number.isFinite(opts.textScale) || opts.textScale < 1 || opts.textScale > 1.5) throw new Error(`diagram({textScale}) は 1 以上 1.5 以下の数にする(${JSON.stringify(opts.textScale)} は使えない)`);
+    if (opts.canvas !== undefined || opts.slide || opts.fill || medium !== 'doc') throw new Error("diagram({textScale}) は文書の図(medium が doc)の文字の倍率。canvas・slide・fill・medium: 'slide'(day の図の既定)とは一緒に書けない(canvas の文字は minText で決める)");
+  }
   const canvas = opts.canvas === undefined ? undefined : {...SLIDE_CANVAS, ...(opts.canvas === 'slide' ? {} : opts.canvas)};
   const d: DiagramData = {
     ...(opts.lang === undefined ? {} : {lang: opts.lang}),
@@ -78,11 +86,13 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
     tones: opts.tones === undefined ? undefined : checkTones(opts.tones, 'diagram({tones})'),
     frameStyles: opts.frameStyles, // stored raw; a used style is validated at resolve time (lib/frame-styles.ts)
     legend: opts.legend, legendLabels: opts.legendLabels, // legend: 'auto' adds entries for every notation used but not listed
-    width: opts.width === 'fit' ? 940 : opts.width ?? canvas?.width ?? 940,
+    width: opts.width === 'fit' ? 940 : opts.width ?? canvas?.width ?? given.width ?? 940,
     ...(opts.width === 'fit' ? {fitWidth: true} : {}),
     ...(opts.width !== undefined || opts.canvas !== undefined || opts.fill || opts.slide ? {widthSet: true as const} : {}), // ADR 0106 D1
     ...(opts.maxWidth === undefined ? {} : {maxWidth: opts.maxWidth}), // the doc-width threshold (not the layout width), the project's maxWidth is used only when this is left out
     canvas,
+    ...(textScale === undefined ? {} : {textScale}),
+    ...(preset === undefined ? {} : {preset}),
     padX: typeof opts.pad === 'object' ? opts.pad.x ?? 20 : opts.pad ?? 20,
     padY: typeof opts.pad === 'object' ? opts.pad.y ?? 20 : opts.pad ?? 20,
     gap: opts.gap ?? 16,

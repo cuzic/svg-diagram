@@ -9,6 +9,7 @@ import {pathToFileURL} from 'node:url';
 import type {Diagram} from './types/core.ts';
 import type {Config} from './types/project.ts';
 import {applyConfig, loadConfig} from './config.ts';
+import {resolvePreset} from './preset.ts';
 import {configureMeasure} from './measure.ts';
 import {FRESH_PARAM} from './resolve-hook.ts';
 
@@ -23,11 +24,13 @@ export async function importDefine(abs: string, opts: {fresh?: boolean} = {}): P
   return mod.default;
 }
 
-/** Import `abs`, run its define(), and apply the project's .svg-diagram.json (accepted rules, max width). */
-export async function loadDiagram(abs: string, config: Config = loadConfig(), opts: {fresh?: boolean} = {}): Promise<Diagram> {
+/** Import `abs`, run its define(), and apply the project's .svg-diagram.json (accepted rules, max width). `preset`: also the project's
+ *  preset (ADR 0144 D2), for the commands that draw document figures (build, check, show, pptx, renderSource); a deck never asks for it. */
+export async function loadDiagram(abs: string, config: Config = loadConfig(), opts: {fresh?: boolean; preset?: boolean} = {}): Promise<Diagram> {
   configureMeasure(config);
   const define = await importDefine(abs, opts);
   const d = applyConfig(define(), config);
+  if (opts.preset) resolvePreset(d, config.preset);
   d.sourceDir ??= path.dirname(abs); // image() reads a relative path next to the source (resolveImages)
   return d;
 }

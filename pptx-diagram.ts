@@ -33,7 +33,7 @@ try {
   for (const source of files) {
     try {
       const abs = path.resolve(source), cfg = loadConfig(path.dirname(abs));
-      const diagram = await loadDiagram(abs, cfg);
+      const diagram = await loadDiagram(abs, cfg, {preset: true});
       const rendered = await renderDiagram(diagram, {name: path.basename(abs, '.ts') + '.svg', budget: 'cacheOnly'});
       const out = value('--out') ?? path.join(value('--out-dir') ?? '.', path.basename(abs, '.ts') + '.pptx');
       outputs.push({file: out, data: emitPptx(rendered.laidOut, {pngScale, rasterFonts: fontFilesOf(cfg.fonts), ...(value('--font') ? {font: value('--font')} : {})})});

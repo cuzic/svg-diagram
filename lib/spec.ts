@@ -15,7 +15,7 @@ export type {LocatedMessage, RenderSpecResult} from './spec-result.ts';
 import {schemaForParts} from './spec-schema.ts';
 import type {BandInput, Diagram} from './types/index.ts';
 
-import {LEGEND_EN, MAX_EMOJI, MAX_TOTAL_TEXT, PART_EN, SpecError, withoutSchemaField} from './spec-kit.ts';
+import {LEGEND_EN, MAX_EMOJI, MAX_TOTAL_TEXT, PART_EN, SpecError, TEXT_SCALE_WITH_CANVAS, withoutSchemaField} from './spec-kit.ts';
 import type {Json, JsonSchema, PartDef, SpecIssue} from './spec-kit.ts';
 export {SPEC_VERSION, CANVAS_LIMITS, MAX_TOTAL_TEXT, MAX_EMOJI, MAX_SWIMLANE_COLS, MAX_TREE_DEPTH, MAX_TREE_NODES, MAX_CAUSE_NODES, MAX_CAUSE_LINKS, MAX_ISSUES, SpecError, withoutSchemaField} from './spec-kit.ts';
 export type {JsonSchema, SpecIssue} from './spec-kit.ts';
@@ -92,6 +92,7 @@ function assemble(written: unknown): {diagram: Diagram | null; issues: SpecIssue
   if (issues.length) return {diagram: null, issues: capped(issues)}; // everything below assumes the shapes are right
   // `width` narrows a document figure (ADR 0059); a canvas has its own width (ADR 0057), and the two would disagree on how wide it is
   if ((input as Json)['width'] !== undefined && (input as Json)['canvas'] !== undefined) return {diagram: null, issues: [{path: 'width', message: 'does not go with canvas: give the canvas its width (canvas.width) and leave width out'}]};
+  if ((input as Json)['textScale'] !== undefined && (input as Json)['canvas'] !== undefined) return {diagram: null, issues: [TEXT_SCALE_WITH_CANVAS]};
   const chars = totalText(input);
   if (chars > MAX_TOTAL_TEXT) return {diagram: null, issues: [{path: '', message: `holds ${chars} characters of text; the limit is ${MAX_TOTAL_TEXT}`}]};
   const emoji = countEmoji(input);

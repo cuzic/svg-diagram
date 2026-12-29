@@ -1,3 +1,4 @@
+import {PRESETS} from './preset.ts';
 import {SLIDE_CANVAS} from './tokens.ts';
 import {CANVAS_LIMITS, FIGURE_ACCEPT_MAX, MAX_SPEC_PARTS, SPEC_VERSION, SPEC_WIDTH, acceptField, list, object, oneOf, text} from './spec-kit.ts';
 import type {JsonSchema, PartDef} from './spec-kit.ts';
@@ -18,6 +19,8 @@ export function schemaForParts(parts: readonly PartDef[], autoLegend = true): Js
     appearance: {...oneOf('light', 'dark', 'auto'), description: "'auto' follows the color scheme."},
     density: oneOf('normal', 'compact'),
     width: {type: 'integer', minimum: SPEC_WIDTH.min, maximum: SPEC_WIDTH.max, description: `Layout width in px (${SPEC_WIDTH.min} to ${SPEC_WIDTH.max}, default ${SPEC_WIDTH.max}): narrower widths (e.g. a slide column) wrap box and table text instead of shrinking the figure later. Text sizes stay the same.`},
+    textScale: {type: 'number', minimum: 1, maximum: 1.5, description: 'The text scale of a document figure (1 to 1.5, default 1): the text, icons and marks grow; the width, margins, gaps and lines do not. Not with canvas.'},
+    preset: {enum: [...Object.keys(PRESETS), false], description: "Defaults by name: 'ebook' = width 640 and textScale 1.25 (width or textScale written here win; no effect with canvas). false: as today."},
     pad: object({
       x: {type: 'integer', minimum: 0, maximum: 40, description: 'The margin left and right of the figure in px (default 20). 0 lines the figure up with the text beside it (a frame line keeps 4px).'},
       y: {type: 'integer', minimum: 0, maximum: 40, description: 'The margin above and below the figure in px (default 20). Keep it for a box with a tag, which runs above the box.'},

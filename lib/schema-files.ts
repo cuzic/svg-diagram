@@ -8,6 +8,7 @@
 // with Config by `satisfies` and with the CLIs by test/schema-files.test.ts. `pnpm schema` writes them and the test fails when the
 // committed ones are stale. A schema says only what a shape can say; the CLIs' own checks (a part's rules, a cover's fields, the total
 // text) still have the last word.
+import {PRESETS} from './preset.ts';
 import {partCatalog, specSchema, type JsonSchema} from './spec.ts';
 import {deckSchema} from './deck-spec.ts';
 import {DEFAULT_LEGEND_LABELS, RULE_DOCS} from './rules.ts';
@@ -186,6 +187,7 @@ const CONFIG_FIELDS = {
   frameStyles: {type: 'object', additionalProperties: FRAME_STYLE, description: 'Named group frames for every diagram, such as {"private-subnet": {"stroke": "#00a4a6"}} (a diagram\'s own frameStyles win per name).'},
   wrap: {enum: WRAPS, description: 'The default for every diagram\'s wrap (a diagram\'s own wins).'},
   keepWords: {type: 'boolean', description: 'The default for every diagram\'s keepWords: never break a katakana word across lines.'},
+  preset: {enum: Object.keys(PRESETS), description: 'The preset of every document figure that writes none: "ebook" = width 640 and textScale 1.25 (a value the figure writes wins; diagram({preset: false}) leaves it out). build, check, show, pptx and renderSource read it; decks and canvas / slide / fill figures do not.'},
   measure: {enum: MEASURES, description: 'How text is measured: "font" (default) from the font files, no browser (see fonts); "chromium" in a headless browser. SVG_DIAGRAM_MEASURE wins.'},
   fonts: keyed(FONT_FAMILIES, () => FONT, 'Font files to measure with when measure is "font": per family, the regular and the bold (weight 600 or more) one. Unset: found with fontconfig.'),
   fontFloor: {type: 'number', minimum: MIN_TEXT_ABSOLUTE, maximum: MIN_FONT_SIZE, description: `The lowest canvas.minText a diagram may declare (${MIN_TEXT_ABSOLUTE} to ${MIN_FONT_SIZE}, default ${MIN_FONT_SIZE}).`},

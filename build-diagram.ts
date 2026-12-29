@@ -224,7 +224,7 @@ try {
     }
     let layoutStarted = false;
     try {
-      const d = await loadDiagram(abs, config); // .svg-diagram.json: project-wide accepted rules and max width
+      const d = await loadDiagram(abs, config, {preset: true}); // .svg-diagram.json: project-wide accepted rules and max width
       // provenance for drift checks: which source (and which tool version) produced this SVG
       d.source = {generator: 'svg-diagram', toolVersion: TOOL_VERSION, source, ...svgProvenance};
       if (DARK && typeof d.appearance !== 'object') d.appearance = 'dark'; // a custom dark set the diagram names stays

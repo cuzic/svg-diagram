@@ -23,7 +23,7 @@ export const planeDefinition: BandDef<PlaneBand, LaidOutPlane> = {
       const pathPoints = (data.paths ?? []).reduce((n, path) => n + path.through.length, 0);
       budget.add(120 * items * (items + pathPoints));
     }
-    const sized = canvas && data.labelRole === undefined ? {...data, labelRole: 'note' as const} : data;
+    const sized = (canvas || (geometryScale ?? 1) !== 1) && data.labelRole === undefined ? {...data, labelRole: 'note' as const} : data;
     const laid = layoutPlane(sized, x, y, w, widthOf, roles, geometryScale);
     return {laid, h: laid.h};
   },

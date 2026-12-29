@@ -111,7 +111,7 @@ try {
         }
       } else {
         if (path.relative(process.cwd(), abs).startsWith('..')) console.error(`  ⚠ ${file}: outside the current directory, so .svg-diagram.json and the slide cache are looked up from here, not from the source's project (run from the project root to match \`build\`)`);
-        const d = await loadDiagram(abs, config);
+        const d = await loadDiagram(abs, config, {preset: true});
         const r = await renderDiagram(d, {name: `${path.parse(file).name}.svg`, budget: 'cacheOnly'});
         for (const n of r.notes) console.error(`  ℹ ${file}: ${n}`);
         for (const p of r.verdict.problems) console.error(`  ✗ ${file}: ${p}`);

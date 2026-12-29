@@ -5,6 +5,8 @@
 
 1. **ソースを書く**: `import {diagram, ...} from 'svg-diagram'` / `export default () => diagram({theme: 'blue', title: '図の題名'})...`
    - 文書向けは `theme: 'blue' | 'teal' | 'amber'`。`title` は必須（`check` が見る）。幅は 940px 以下（文書に埋めると縮むため）。
+   - 縮小して表示される文書（電子書籍の端末など）で文字を大きくするなら `diagram({textScale: 1.25})`（1〜1.5。文字・アイコン・印だけが大きくなり、幅・余白・間隔・線の太さは変わらない。`canvas` / `slide` / `fill` / `day` とは一緒に書けない）。ワイヤーフレーム・チャット・コミックなど倍率に従わない部品の文字は、`check` が info の `doc-small-text` で挙げる。
+   - 電子書籍の図をまとめて作るなら、`.svg-diagram.json` に `"preset": "ebook"`（幅 640・`textScale: 1.25`。図ごとは `diagram({preset: 'ebook'})`、JSON の spec は `"preset": "ebook"`）。図に書いた `width` / `textScale` が勝ち、`preset: false` で外す。幅 640 に入らない図（4 列以上の swimlane、bpmn、広い mindmap など）は、図を分けるか `preset: false` にする。
    - **ソースは `.ts` で書き、ビルドの前に `npx tsc -p .`（またはエディタの型エラー）を通す**。型が保証すること: `connect()` の参照先 id と `:side[@t]` の書式、swimlane の `lane` / flow の `from`・`to` / step の id の重複 / レーン 6 本まで、`stateMatrix()` の `required` と「1 行のセルの数 = 列の数」（未設計にするなら `undefined` を明示）、`box({step})` に `title`、`connect()` の `dip`・`bend`・`chip` の組み合わせ、14px 未満の `size`（下げられるのは `canvas` の `minText` だけ。下の手順 3）、`grid` の `cols`、`pyramid` / `curve` の個数。
    - **`connect()` の id の検査を効かせるには、関係する box と `connect()` を 1 回の `d.add(...)` にまとめるか、`d.add(a).add(b)` とつなぐ**（別々の文では、前の id を型が知らず検査されない。つないだ `add()` をまたぐ前方参照は型エラーになる）。
    - **接続点は、`const list = box({id: 'list'})` のハンドルで書く**: `connect(list.right, detail.at('top', 0.25))`（screens / swimlane は `flow.anchors.a.right`）。id を文字列で打ち直さないので、別の文にまたがっても未宣言の id や辺の綴り違いが作れない。凡例を全図で既定オフにする・文言を揃えるなら `.svg-diagram.json` に `"legend": false` / `"legendLabels": {"tone:accent": "注意"}`（図ごとの指定が優先）。`accept` のキー（ルール ID）や `legendLabels` のキー、`tone` / `line` / `route` なども閉じた文字列の型で、綴り違いは型エラーになる。
