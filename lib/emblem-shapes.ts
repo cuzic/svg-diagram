@@ -6,7 +6,8 @@
 //  - `anchor` is the rectangle connect() ties to, chosen so that :top / :bottom / :left / :right land ON the outline (the bounding box for a
 //    circle, square, diamond, hexagon, pentagon-down, pill, rounded and cylinder; the middles of the slanted sides for a triangle, trapezoid and parallelogram;
 //    a document ends at the wave's middle).
-import type {Rect} from './types/core.ts';
+import type {Anchor, Rect} from './types/core.ts';
+import {ROUND} from './flow-layout-core.ts';
 import {must} from './must.ts';
 
 export type EmblemShape =
@@ -46,7 +47,7 @@ const MAX_HEIGHT: Partial<Record<EmblemShape, number>> = {pill: .75, parallelogr
 export const emblemMaxHeight = (shape: EmblemShape, d: number): number => EMBLEM_FLEX.has(shape) ? (MAX_HEIGHT[shape] ?? 1.6) * d : emblemOutline(shape, 0, 0, d).h;
 
 export interface EmblemOutline {
-  h: number; textCy: number; anchor: Rect;
+  h: number; textCy: number; anchor: Rect & Pick<Anchor, 'pointed'>;
   /** A polygon outline, or ... */ points?: Pt[];
   /** ... an SVG path (pill / rounded / document / cylinder), or neither: a circle. */ path?: string;
   /** The bounding box of what is drawn (a path's extent, which the layout's measure of a figure needs). */ box: Rect;
@@ -55,14 +56,14 @@ export interface EmblemOutline {
 /** `height` is the drawn height of a shape in EMBLEM_FLEX (emblemHeight); the others ignore it. */
 export function emblemOutline(shape: EmblemShape, left: number, top: number, d: number, height?: number): EmblemOutline {
   const cx = left + d / 2, right = left + d, bbox = (h: number): Rect => ({x: left, y: top, w: d, h});
-  const poly = (h: number, textCy: number, points: Pt[], anchor: Rect = bbox(h)): EmblemOutline => ({h, textCy, points, anchor, box: bbox(h)});
+  const poly = (h: number, textCy: number, points: Pt[], anchor: EmblemOutline['anchor'] = bbox(h)): EmblemOutline => ({h, textCy, points, anchor, box: bbox(h)});
   switch (shape) {
-    case 'circle': return {h: d, textCy: d / 2, anchor: bbox(d), box: bbox(d)};
+    case 'circle': return {h: d, textCy: d / 2, anchor: {...bbox(d), ...ROUND}, box: bbox(d)};
     case 'square': return poly(d, d / 2, [[left, top], [right, top], [right, top + d], [left, top + d]]);
-    case 'diamond': return poly(d, d / 2, [[cx, top], [right, top + d / 2], [cx, top + d], [left, top + d / 2]]);
+    case 'diamond': return poly(d, d / 2, [[cx, top], [right, top + d / 2], [cx, top + d], [left, top + d / 2]], {...bbox(d), pointed: ['top', 'bottom', 'left', 'right']});
     case 'hexagon': {
       const q = g4(.25 * d), m = g4(.44 * d);
-      return poly(2 * m, m, [[left, top + m], [cx - q, top], [cx + q, top], [right, top + m], [cx + q, top + 2 * m], [cx - q, top + 2 * m]]);
+      return poly(2 * m, m, [[left, top + m], [cx - q, top], [cx + q, top], [right, top + m], [cx + q, top + 2 * m], [cx - q, top + 2 * m]], {...bbox(2 * m), ...ROUND});
     }
     case 'triangle': {
       const h = g4(.9 * d);
@@ -86,7 +87,7 @@ export function emblemOutline(shape: EmblemShape, left: number, top: number, d: 
     }
     case 'pill': { // a terminator
       const h = height ?? d / 2, r = h / 2;
-      return {h, textCy: h / 2, anchor: bbox(h), box: bbox(h),
+      return {h, textCy: h / 2, anchor: {...bbox(h), ...ROUND}, box: bbox(h),
         path: `M${left + r},${top} H${right - r} A${r},${r} 0 0 1 ${right - r},${top + h} H${left + r} A${r},${r} 0 0 1 ${left + r},${top} Z`};
     }
     case 'rounded': { // a process

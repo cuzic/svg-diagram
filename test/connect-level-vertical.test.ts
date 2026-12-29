@@ -102,3 +102,32 @@ test('a vertical step\'s side: an end moved onto the box\'s middle stops above t
   assert.ok(c.from.y <= v.y + v.h - 16, `the start ${c.from.y} is on the straight part (above ${v.y + v.h - 16})`);
   assert.equal(c.from.y, c.to.y);
 });
+
+test('a round node keeps a left / right end at the middle of its side: a circle meets its box only there (PR #769)', async () => {
+  const {cycle, venn, concentric, emblem} = await import('../lib/dsl.ts');
+  const short = (pad = 0) => group([...Array.from({length: pad}, (_, i) => box({title: `x${i}`})), box({title: '短', id: 'b'})], {frame: false});
+  const steps4 = [{label: '計画', id: 'p'}, {label: '実行', id: 'd'}, {label: '評価', id: 'c'}, {label: '改善', id: 'a'}];
+  // each was moved off the middle before (the px off the drawn outline): cycle 5.6, linked cycle, venn 27, concentric 62, emblem 4.6
+  const cases: [string, Band, string][] = [
+    ['cycle', cycle(steps4), 'p'],
+    ['linked cycle', cycle(steps4, {links: 'all'}), 'p'],
+    ['venn', venn([{name: 'A', id: 'va'}, {name: 'B', id: 'vb'}]), 'vb'],
+    ['concentric', concentric([{label: '境界', id: 'r0'}, {label: 'アプリ', id: 'r1'}, {label: 'データ', id: 'r2'}]), 'r0'],
+    ['emblem circle', emblem([{label: '丸', id: 'e'}], {shape: 'circle'}), 'e'],
+    ['emblem diamond', emblem([{label: '形', id: 'e'}], {shape: 'diamond'}), 'e'],
+    ['emblem hexagon', emblem([{label: '形', id: 'e'}], {shape: 'hexagon'}), 'e'],
+    ['emblem pill', emblem([{label: '形', id: 'e', sub: '一\n二\n三'}], {shape: 'pill'}), 'e'], // taller than the box beside it, so its end is the one to hold
+  ];
+  for (const [what, shape, id] of cases) {
+    const l = await render(row([shape, short()] as never, {gap: 48}), connect(`${id}:right`, 'b:left'));
+    const v = chevronStep(l, id);
+    assert.equal(l.connects[0]!.from.y, v.y + v.h / 2, what);
+  }
+});
+
+test('a round node\'s top and bottom are not held: an up-down line a few px off is still made vertical (PR #769 round 1 M2)', async () => {
+  const {cycle} = await import('../lib/dsl.ts');
+  const l = await render(row([box({title: '上', id: 'b', col: 3})], {cols: 8}), cycle([{label: '計画', id: 'p'}, {label: '実行', id: 'd'}, {label: '評価', id: 'c'}, {label: '改善', id: 'a'}]), connect('b:bottom', 'a:top'));
+  const c = l.connects[0]!;
+  assert.equal(c.from.x, c.to.x);
+});
