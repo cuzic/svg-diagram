@@ -578,9 +578,9 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "\\.(ts|json)$",
-                "patternErrorMessage": "A figure path ends in .ts or .json (relative to this deck); or write the spec itself.",
-                "description": "The path of a diagram source (.ts) or of a figure file (.json), relative to this deck file."
+                "pattern": "\\.ts(#[^#/\\\\]+)?$|\\.json$",
+                "patternErrorMessage": "A figure path ends in .ts, .ts#name (a named export of the .ts) or .json (relative to this deck); or write the spec itself.",
+                "description": "The path of a diagram source (.ts) or of a figure file (.json), relative to this deck file. A .ts draws its default export; plan.ts#overview draws its export function overview() instead (ADR 0148)."
               },
               {
                 "type": "object",
@@ -635,9 +635,9 @@
                   "anyOf": [
                     {
                       "type": "string",
-                      "pattern": "\\.(ts|json)$",
-                      "patternErrorMessage": "A figure path ends in .ts or .json (relative to this deck); or write the spec itself.",
-                      "description": "The path of a diagram source (.ts) or of a figure file (.json), relative to this deck file."
+                      "pattern": "\\.ts(#[^#/\\\\]+)?$|\\.json$",
+                      "patternErrorMessage": "A figure path ends in .ts, .ts#name (a named export of the .ts) or .json (relative to this deck); or write the spec itself.",
+                      "description": "The path of a diagram source (.ts) or of a figure file (.json), relative to this deck file. A .ts draws its default export; plan.ts#overview draws its export function overview() instead (ADR 0148)."
                     },
                     {
                       "type": "object",
@@ -971,9 +971,9 @@
                   "anyOf": [
                     {
                       "type": "string",
-                      "pattern": "\\.(ts|json)$",
-                      "patternErrorMessage": "A figure path ends in .ts or .json (relative to this deck); or write the spec itself.",
-                      "description": "The path of a diagram source (.ts) or of a figure file (.json), relative to this deck file."
+                      "pattern": "\\.ts(#[^#/\\\\]+)?$|\\.json$",
+                      "patternErrorMessage": "A figure path ends in .ts, .ts#name (a named export of the .ts) or .json (relative to this deck); or write the spec itself.",
+                      "description": "The path of a diagram source (.ts) or of a figure file (.json), relative to this deck file. A .ts draws its default export; plan.ts#overview draws its export function overview() instead (ADR 0148)."
                     },
                     {
                       "type": "object",

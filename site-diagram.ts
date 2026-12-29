@@ -21,7 +21,7 @@ import {rasterize} from './lib/raster.ts';
 import {openSiteCache, startSiteCache, type SiteCache} from './site-cache-io.ts';
 import {hashFile} from './lib/deck-file.ts';
 import {mediaFiles, mediaName, mediaReport, pageVideos} from './lib/deck-video.ts';
-import {assignSlugs, extraClash, failedSlides, headersFile, isInside, manifestJson, onlyOsFiles, parseSite, slidesJson, strangers, withPlaceholders, writtenBefore, type ManifestDeck, type SiteDeck, type SitePlan} from './lib/site.ts';
+import {assignSlugs, extraClash, failedSlides, figureHeads, headersFile, isInside, manifestJson, onlyOsFiles, parseSite, slidesJson, strangers, withPlaceholders, writtenBefore, type ManifestDeck, type SiteDeck, type SitePlan} from './lib/site.ts';
 
 installResolveHook();
 const USAGE = 'Usage: svg-diagram site <deck.json>... --out DIR [--png PNGDIR [--scale N]] [--keep-going] [--cache-dir DIR | --no-cache]\n       svg-diagram site <site.json> --out DIR [--png PNGDIR [--scale N]] [--keep-going] [--cache-dir DIR | --no-cache]\n       svg-diagram site <deck.json>... --png PNGDIR [--scale N]   (only the PNGs: PNGDIR/<slug>/001.png, ...)\n  --keep-going   a slide that cannot be drawn is written as a placeholder that says why, the rest is written,\n                 and the exit code is still 1 (a deck that cannot be drawn at all still writes nothing)\n  --cache-dir DIR  where the slides drawn are kept for the next run: DIR/site (default .svg-diagram-cache, from the working folder)\n  --no-cache     neither read nor write the kept slides';
@@ -200,7 +200,7 @@ for (const [i, d] of plan.decks.entries()) {
       if (!r.errors.length && !r.slides.some(s => s === null)) break;
       problems = r.errors.map(e => `${shown}: ${e}`);
     } else problems = got.errors;
-    const more = keepGoing ? failedSlides(got.ok ? r?.errors ?? [] : got.errors, got.ok ? got.loaded.sources : new Map()) : null;
+    const more = keepGoing ? failedSlides(got.ok ? r?.errors ?? [] : got.errors, got.ok ? figureHeads(got.loaded.sources, got.loaded.exports) : new Map()) : null;
     // a placeholder that fails again is tried once more without the fields it kept (one of them may be what is wrong)
     const again = more ? [...more.keys()].filter(k => failed.has(k)) : [];
     if (!more || !more.size || again.some(k => bare.has(k))) { r = null; break; }

@@ -3,6 +3,7 @@
 // absolute (site-diagram.ts makes them so); site-diagram.ts reads, draws and writes.
 import path from 'node:path';
 import {SVG_CSP} from './present/ui.ts';
+import {sourceLabel} from './deck-spec-core.ts';
 
 export const MANIFEST_VERSION = 1, GENERATOR = 'svg-diagram site';
 /** Names a slug may not take: the site's own folder, Cloudflare's, and the Worker's (ADR 0056) should both ever share one domain (D7, D15). */
@@ -160,16 +161,21 @@ export const PLACEHOLDER_TITLE = 'このスライドは描けませんでした'
 /** The fields a placeholder keeps from the slide it stands for: the deck's references, sections and agenda still find it. */
 const KEPT = ['id', 'section', 'item', 'breadcrumb'] as const;
 
+/** ADR 0148 D3: each .ts figure's head in an error (figureKey → `<path>` or `<path>#<name>`), from a deck's `sources` and `exports`, for failedSlides. */
+export const figureHeads = (sources: ReadonlyMap<string, string>, exports?: ReadonlyMap<string, string>): Map<string, string> =>
+  new Map([...sources].map(([k, f]) => [k, sourceLabel(f, exports?.get(k))]));
+
 /**
- * The slide each problem is about (its index), from its place (`slides[3]…`) or from the .ts figure it names (`sources`: figureKey → path);
+ * The slide each problem is about (its index), from its place (`slides[3]…`) or from the .ts figure it names (`heads`: figureKey → the head
+ * drawing gives the figure's problem, `sourceLabel(path, name)`: ADR 0148 D3);
  * null when one is about no single slide (the deck as a whole), so the deck cannot be drawn even with placeholders.
  */
-export function failedSlides(errors: readonly string[], sources: ReadonlyMap<string, string>): Map<number, string> | null {
+export function failedSlides(errors: readonly string[], heads: ReadonlyMap<string, string>): Map<number, string> | null {
   const got = new Map<number, string>();
   for (const e of errors) {
     // a .ts figure's problem begins with its file (formatBuildError): another file named in the message is not where it is
     const head = e.replace(/^[✗\s]+/, '');
-    const at = /^[^A-Za-z]*slides\[(\d+)\]/.exec(e)?.[1] ?? [...sources].find(([, f]) => head.startsWith(`${f}:`))?.[0].split(':')[0];
+    const at = /^[^A-Za-z]*slides\[(\d+)\]/.exec(e)?.[1] ?? [...heads].find(([, f]) => head.startsWith(`${f}:`))?.[0].split(':')[0];
     if (at === undefined) return null;
     if (!got.has(Number(at))) got.set(Number(at), e);
   }
@@ -201,7 +207,7 @@ export function shortReason(error: string, folders: readonly string[] = []): str
 export function placeholderReason(error: string, folders: readonly string[] = []): string {
   const head = error.replace(/^[✗\s]+/, '');
   if (/^[^A-Za-z]*slides\[\d+\]/.test(head)) return shortReason(error, folders);
-  const file = /^(.*?\.[cm]?[jt]sx?):/.exec(head)?.[1];
+  const file = /^(.*?\.[cm]?[jt]sx?(?:#[^:\s]+)?):/.exec(head)?.[1]; // ADR 0148 D3: and the export's name
   return file ? `${shortReason(file, folders)} を実行できませんでした(誤りの全文は site の標準エラーに出ています)` : shortReason(error, folders);
 }
 
