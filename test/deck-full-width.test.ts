@@ -6,7 +6,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {stretchToRoom, type Drawn} from '../lib/deck-layout.ts';
+import {contentWidth, maxScale, searchesWidth, stretchToRoom, type Drawn} from '../lib/deck-layout.ts';
+import {fullWidthMessage} from '../lib/deck-fill-width.ts';
+import {padless} from '../lib/deck-spec-core.ts';
 import {renderDeckPptxEdge, validateDeck} from '../lib/pptx-deck-edge.ts';
 import {renderDeckPptxEdgeWith} from '../lib/pptx-deck-edge-core.ts';
 import {planFigureWithWork} from '../lib/pptx-edge-plan.ts';
@@ -50,6 +52,14 @@ const frame = (pptx: Uint8Array | null, n: number) => box(FRAME, slideXml(pptx, 
 const chrome = (xml: string) => [...xml.matchAll(/<p:cNvPr id="\d+" name="(title|lead|source|page number|callout[^"]*)"\/>[\s\S]*?<a:off x="(-?\d+)" y="(-?\d+)"\/><a:ext cx="(\d+)" cy="(\d+)"\/>/g)].map(m => m.slice(1).join(' '));
 const near = (got: number, want: number, tol: number, what: string) => assert.ok(Math.abs(got - want) <= tol, `${what}: ${got} is not within ${tol} of ${want}`);
 const edge = (deck: object) => renderDeckPptxEdge(deck, realEngine(), {rasterize: () => PNG});
+
+test('the pieces: searchesWidth, contentWidth, padless, fullWidthMessage', () => {
+  assert.deepEqual((['fill', 'width', 'full'] as const).map(f => [searchesWidth(f), maxScale(f)]), [[true, 1.5], [false, 1.25], [true, 1.5]]);
+  assert.equal(contentWidth(940, 4), 932);
+  assert.deepEqual([padless({a: 1}), padless({pad: 12}), padless({pad: {x: 30, y: 8}})], [{a: 1, pad: {x: 0}}, {pad: {x: 0, y: 12}}, {pad: {x: 0, y: 8}}]);
+  assert.deepEqual([fullWidthMessage({why: 'flags', flags: ['a-b', 'c']}), fullWidthMessage({why: 'place'})],
+    ['[deck-full-width] 幅いっぱいに広げると新しい指摘(a-b、c)が出るので、広げずに描いた', '[deck-full-width] 幅いっぱいに広げると配置できないので、広げずに描いた']);
+});
 
 test('stretchToRoom: the figure laid out again as wide as its room at the same scale; kept, with why, when that fails', async () => {
   const box = {w: 1168, h: 400}, k = 1.2;
