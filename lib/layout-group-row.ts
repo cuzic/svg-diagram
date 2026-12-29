@@ -4,6 +4,7 @@ import {GROUP_FILL_MIN, layoutGroupAt, withRowBands} from './layout-group.ts';
 import type {GroupFill} from './layout-group.ts';
 import {evenSplit, rowChildGeometry, snapGrid} from './layout-util.ts';
 import {registerRowSlots} from './layout-row.ts';
+import {withFitWidths} from './layout-box-like.ts';
 import {must} from './must.ts';
 import type {GroupRowBand, LaidOutGroup, LaidOutRow} from './types/containers.ts';
 
@@ -13,7 +14,7 @@ export function layoutGroupRow(band: GroupRowBand, ctx: LayoutCtx, padX: number,
   // frame / box is stretched to the tallest one. A framed group left GROUP_FILL_MIN px or more of room by that stretch is laid
   // out again with the room handed to its content (centred by default; group({valign}) changes it: ADR 0014 D2).
   const rowGap = ctx.gapForLabels(band, cw);
-  const {widths, xOffsets} = rowChildGeometry({...band, gap: rowGap}, cw), even = evenSplit(band);
+  const {widths, xOffsets} = rowChildGeometry({...withFitWidths(band, ctx.widthOf, ctx.roles), gap: rowGap}, cw), even = evenSplit(band);
   const top0 = ctx.y, rowTop = snapGrid(top0); // on the grid; the cursor moves on from where it was (no drift)
   const before = snapshotCtx(ctx);
   const children = withRowBands(band.children, ctx, i => must(widths[i]));

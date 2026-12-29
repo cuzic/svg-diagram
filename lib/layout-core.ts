@@ -132,7 +132,7 @@ function layoutBands(services: LayoutServices, d: DiagramData, roles: Roles, wid
     if (id) {
       const {y, h} = placed, name = qualify(scope, id);
       if (areaIds.has(name) || anchors.has(name)) claimed(name, 'a box takes an id that another box, group or row already has');
-      setBox(name, {...band, x, y, w, h} as never, h);
+      setBox(name, {...band, x: placed.x, y, w: placed.w, h} as never, h); // (a fit box is narrower than the room it was given: ADR 0144 D3)
       if (scope) addScoped(scopes, scope, id);
     }
     return placed;

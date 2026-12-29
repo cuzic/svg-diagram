@@ -1,16 +1,40 @@
 import {textWidth} from './atoms.ts';
 import type {LayoutCtx, Placed} from './layout-ctx.ts';
 import {layoutBoxContent, lineWidth} from './layout-text.ts';
-import {BOX_PAD_X, BOX_PAD_Y, ICON_H, STAMP_GAP, TAG_H, TAG_PAD_X, TOP_ICON_GAP, TOP_ICON_SIZE, fitStamp, snapGrid, topIcon} from './layout-util.ts';
+import {BOX_PAD_X, BOX_PAD_Y, GRID, ICON_H, STAMP_GAP, TAG_H, TAG_PAD_X, TOP_ICON_GAP, TOP_ICON_SIZE, fitStamp, snapGrid, stampChipW, topIcon} from './layout-util.ts';
 import {must} from './must.ts';
 import {TAG_SIZE} from './tokens.ts';
 import type {Roles, WidthOf, WrapMode} from './types/core.ts';
 import type {BannerBand, BoxBand, BoxChrome, CaptionBand, LaidOutBox} from './types/text-bands.ts';
 import {hangRoom} from './emit-box-text.ts';
 
+/**
+ * box({fit: 'content'}) (ADR 0144 D3): the widest line the box draws unwrapped (every text run, the tag, the stamp, an icon on top) plus the
+ * padding, up to the next grid step (the emitter snaps the frame to it). The same number for the row passes and for the box itself.
+ */
+export function fitContentWidth(band: BoxBand, widthOf: WidthOf, roles: Roles): number {
+  const padX = 2 * (band.padX ?? BOX_PAD_X);
+  const runs = layoutBoxContent(band, Infinity, widthOf, roles, 'phrase').wrappedRuns;
+  const text = Math.max(0, ...runs.flatMap(r => r.lines.map((_, i) => (i === 0 ? r.indent ?? 0 : 0) + lineWidth(widthOf, r, i))));
+  const tag = band.tag ? textWidth(widthOf, band.tag, (roles.tag ?? TAG_SIZE), 700) + 2 * TAG_PAD_X + 24 : 0; // 12px from each end of the top edge
+  const stamp = band.stamp ? stampChipW(widthOf, band.stamp, roles) + 16 : 0; // fitStamp's room: the frame less 8px each side
+  const icon = topIcon(band) ? (band.iconSize ?? TOP_ICON_SIZE) + padX : 0;
+  return Math.ceil(Math.max(text + padX, tag, stamp, icon) / GRID - 1e-9) * GRID;
+}
+
+/** A row's band with the fit width of each box({fit: 'content'}) child in `fitWidth`, for rowChildGeometry (the band itself when it has none). */
+export function withFitWidths<R extends {children: object[]}>(band: R, widthOf: WidthOf, roles: Roles): R {
+  const fits = (c: object): c is BoxBand => (c as BoxBand).fit === 'content'; // only box() takes fit: 'content'
+  if (!band.children.some(fits)) return band;
+  return {...band, children: band.children.map(c => fits(c) ? {...c, fitWidth: fitContentWidth(c, widthOf, roles)} : c)};
+}
+
 export function layoutBoxLike<B extends CaptionBand | BoxBand | BannerBand>(
-  band: B, x: number, y0: number, w: number, isBoxLike: boolean, widthOf: WidthOf, roles: Roles, wrap: WrapMode,
+  band: B, x0: number, y0: number, w0: number, isBoxLike: boolean, widthOf: WidthOf, roles: Roles, wrap: WrapMode,
 ): Placed<B> {
+  // a fit box: its own width, at most the room it is given, in the middle of that room (a row has given it exactly that width already)
+  const w = (band as BoxBand).fit === 'content' && isBoxLike ? Math.min(fitContentWidth(band as BoxBand, widthOf, roles), w0) : w0;
+  const x = x0 + snapGrid((w0 - w) / 2);
   const y = snapGrid(y0); // the top sits on the grid, so its text (y + padY + line offset) is always the same distance below the frame the emitter draws
   const chrome = band as BoxChrome; // caption has no padX / padY / tag / id: they read as undefined (its `tone` is a TextTone, unused here)
   const wrapWidth = isBoxLike ? w - 2 * (chrome.padX ?? BOX_PAD_X) : w;

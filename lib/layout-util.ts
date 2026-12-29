@@ -168,9 +168,10 @@ export function gridColumns(contentWidth: number, n: number, gap: number, opts: 
 /** A row the layout splits into equal columns through gridColumns (#746): cols with one column a child, or stretch with equal flex and no fixed widths. */
 export const evenSplit = (band: {cols?: number; justify?: string; children: {span?: number; col?: number; flex?: number; width?: number}[]}): boolean =>
   band.cols ? band.children.every(c => (c.span ?? 1) === 1 && c.col === undefined) && band.children.length === band.cols
-    : band.justify === 'stretch' && band.children.every(c => (c.flex ?? 1) === (band.children[0]?.flex ?? 1) && c.width === undefined);
+    : band.justify === 'stretch' && band.children.every(c => (c.flex ?? 1) === (band.children[0]?.flex ?? 1) && c.width === undefined && !('fit' in c && c.fit));
 
-export function rowChildGeometry(band: Pick<RowBand, 'cols' | 'gap' | 'justify' | 'itemWidth'> & {children: {span?: number; col?: number; flex?: number; width?: number; title?: string; id?: string}[]}, contentWidth: number) {
+/** `fitWidth`: a box({fit: 'content'}) child's own width (withFitWidths, ADR 0144 D3). */
+export function rowChildGeometry(band: Pick<RowBand, 'cols' | 'gap' | 'justify' | 'itemWidth'> & {children: {span?: number; col?: number; flex?: number; width?: number; fitWidth?: number; title?: string; id?: string}[]}, contentWidth: number) {
   const n = band.children.length;
   const gap = band.gap;
   if (band.cols) {
@@ -194,6 +195,7 @@ export function rowChildGeometry(band: Pick<RowBand, 'cols' | 'gap' | 'justify' 
     }
     return {widths, xOffsets};
   }
+  if (band.justify === 'stretch' && band.children.some(c => c.fitWidth !== undefined)) return fitStretch(band.children, contentWidth, gap);
   if (band.justify === 'stretch') {
     const flex0 = band.children[0]?.flex ?? 1;
     const equal = band.children.every(c => (c.flex ?? 1) === flex0);
@@ -226,12 +228,33 @@ export function rowChildGeometry(band: Pick<RowBand, 'cols' | 'gap' | 'justify' 
     return {widths, xOffsets};
   }
   // fixed-width children, block start- or center-aligned
-  const widths = band.children.map(c => c.width ?? band.itemWidth ?? 160);
+  const widths = band.children.map(c => c.width ?? c.fitWidth ?? band.itemWidth ?? 160);
   const blockWidth = widths.reduce((s, w) => s + w, 0) + (n - 1) * gap;
   const start = band.justify === 'center' ? (contentWidth - blockWidth) / 2 : 0;
   const xOffsets: number[] = [];
   let x = start;
   for (const w of widths) { xOffsets.push(x); x += w + gap; }
+  return {widths, xOffsets};
+}
+
+/**
+ * A stretch row with box({fit: 'content'}) children (ADR 0144 D3): each fit child is its fit width, at most the equal share of the row; the
+ * other children share what is left by flex. A row of fit children only is centred as a block. Every edge is on the 4px grid.
+ */
+function fitStretch(children: {flex?: number; fitWidth?: number}[], contentWidth: number, gap: number): {widths: number[]; xOffsets: number[]} {
+  const n = children.length, g = n > 1 ? ceilGrid(Math.max(gap, 0)) : 0, room = Math.floor(contentWidth / GRID + 1e-9) * GRID;
+  const cap = Math.floor((room - (n - 1) * g) / n / GRID + 1e-9) * GRID;
+  const fixed = children.map(c => c.fitWidth === undefined ? undefined : Math.min(c.fitWidth, cap));
+  const rest = room - (n - 1) * g - fixed.reduce<number>((s, w) => s + (w ?? 0), 0);
+  const flexSum = children.reduce((s, c, i) => s + (fixed[i] === undefined ? c.flex ?? 1 : 0), 0);
+  // the edges from the unrounded positions, each rounded to the grid: a fit width (a grid multiple) stays exact
+  let at = flexSum ? 0 : rest / 2;
+  const widths: number[] = [], xOffsets: number[] = [];
+  children.forEach((c, i) => {
+    const w = fixed[i] ?? rest * (c.flex ?? 1) / flexSum, left = roundGrid(at);
+    xOffsets.push(left); widths.push(roundGrid(at + w) - left);
+    at += w + g;
+  });
   return {widths, xOffsets};
 }
 
