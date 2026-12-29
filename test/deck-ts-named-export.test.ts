@@ -235,7 +235,9 @@ export function narrow() { return ${table(', width: 300')}; }
 `});
   // ADR 0147 U2: a named export in a column is widened to its column (x 56–628), drawn from that export too
   const deck = deckOf(dir, [{title: '幅を書かない表', figure: 't.ts#free', fit: 'full'}, {title: '幅を書いた表', figure: 't.ts#own', fit: 'full'},
-    {title: '段の表', fit: 'full', columns: [{figure: 't.ts#narrow', width: 1}, {text: '仮の文。', width: 1}]}]);
+    {title: '段の表', fit: 'full', columns: [{figure: 't.ts#narrow', width: 1}, {text: '仮の文。', width: 1}]},
+    // columns whose shares are left to choice: the widening drawing reads the named export too (#770 round 5 m1)
+    {title: '比を選ぶ段の表', fit: 'full', columns: [{figure: 't.ts#free'}, {text: '仮の文。'}]}]);
   const got = loadDeck(deck);
   assert.ok(got.ok, got.ok ? '' : got.errors.join('\n'));
   if (!got.ok) return;
@@ -251,7 +253,7 @@ export function narrow() { return ${table(', width: 300')}; }
     assert.ok(m, `slide ${n + 1}: the figure`);
     const [vw, , x, , w] = m.slice(1).map(Number) as [number, number, number, number, number], ks = w / vw;
     near(x + 4 * ks, 56, ks, `slide ${n + 1}: the lines' left edge`);
-    near(x + (vw - 4) * ks, n < 2 ? 1224 : 56 + 572, ks, `slide ${n + 1}: the lines' right edge`);
+    if (n < 3) near(x + (vw - 4) * ks, n < 2 ? 1224 : 56 + 572, ks, `slide ${n + 1}: the lines' right edge`);
   }
   // pptx-deck: the table's frame from x 56 px, 1168 px wide
   const warned: string[] = [];
@@ -265,6 +267,6 @@ export function narrow() { return ${table(', width: 300')}; }
     const f = /<p:graphicFrame>[\s\S]*?<a:off x="(-?\d+)" y="-?\d+"\/><a:ext cx="(\d+)"/.exec(p.xml);
     assert.ok(f, `pptx slide ${n + 1}: the table`);
     near(Number(f[1]), 56 * EMU, 1.5 * EMU, `pptx slide ${n + 1}: x`);
-    near(Number(f[2]), (n < 2 ? 1168 : 572) * EMU, 1.5 * EMU, `pptx slide ${n + 1}: width`);
+    if (n < 3) near(Number(f[2]), (n < 2 ? 1168 : 572) * EMU, 1.5 * EMU, `pptx slide ${n + 1}: width`);
   }
 });
