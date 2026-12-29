@@ -148,6 +148,8 @@ const SPEC_FIELDS: readonly string[] = ['lang', 'title', 'showTitle', 'desc', 's
 // what only the CLI or a project file can do (a host such as MCP has neither): a parenthesis about it, or the "or .svg-diagram.json …" after a DSL call
 // (the "or …" first, so a parenthesis that says more than the CLI route keeps the rest)
 const CLI_ONLY = [/\s*か\s*\.svg-diagram\.json の (?:\{(?:[^{}]|\{[^{}]*\})*\}|"\w+")/g, /（[^（）]*(?:\.svg-diagram\.json|check --|preview --)[^（）]*）/g];
+// a bare `diagram({k})` the spec has no field for, offered beside another route: the spec cannot take it, so only the other route is left
+const BARE_UNWRITABLE = /diagram\(\{(\w+)\}\)\s*か\s*/g;
 const DSL_CALL = /\b([a-z][A-Za-z]*)\(\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}\)/g;
 /** `diagram({accept: {'r': 'why'}})` → `the spec's "accept": {"r": "why"}`, `causeTree({roleTags: true})` → `"roleTags": true on the causeTree part`; a call the spec cannot write stays as it is. */
 /** Whether a part of this type has this field in the spec (the schema of the parts a renderer draws). */
@@ -159,7 +161,7 @@ export function inSpecWording(text: string, partTypes: ReadonlySet<string>, noCl
   // a JS literal as JSON: quoted texts re-quoted whole (a ':' or a quote inside them stays), bare keys quoted
   const json = (literal: string): string => literal.replace(/'((?:[^'\\]|\\.)*)'|("(?:[^"\\]|\\.)*")|([A-Za-z_]\w*)(?=\s*:)/g,
     (_m, single: string | undefined, double: string | undefined, key: string | undefined) => single !== undefined ? JSON.stringify(single.replace(/\\'/g, "'")) : double ?? `"${key}"`);
-  const calls = text.replace(DSL_CALL, (call, name: string, body: string) => {
+  const calls = text.replace(BARE_UNWRITABLE, (m, key: string) => SPEC_FIELDS.includes(key) ? m : '').replace(DSL_CALL, (call, name: string, body: string) => {
     const key = /^\s*([A-Za-z_]\w*)\s*:/.exec(body)?.[1];
     if (!key) return call;
     if (name === 'diagram') return SPEC_FIELDS.includes(key) ? `spec の最上位に ${json(body.trim())}` : call;

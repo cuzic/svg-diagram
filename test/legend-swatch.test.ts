@@ -17,7 +17,7 @@ const swatches = (items: Parameters<typeof legend>[0]) =>
 
 test('legend new/A and accent/B warn with the fix in the message', async () => {
   const hits = await findingsOf(swatches([{tone: 'new', label: 'A'}, {tone: 'accent', label: 'B'}]));
-  assert.deepEqual(hits.map(f => [f.severity, f.message]), [['warn', '凡例の『A』と『B』の見本が同じに見える。片方のトーンを替えるか、tones（diagram({tones}) か .svg-diagram.json の "tones"）で色を替える']]);
+  assert.deepEqual(hits.map(f => [f.severity, f.message]), [['warn', '凡例の『A』と『B』の見本が同じに見える。片方のトーンを替える（または diagram({tones}) か .svg-diagram.json の "tones" で色を替える）']]);
 });
 
 test('legend swatches that differ in any field stay quiet', async () => {
@@ -68,6 +68,14 @@ test('a spec mindmap with new/accent tones names the config tones route', async 
   const hits = (r.findings ?? []).filter(f => f.rule === 'legend-swatch-identical');
   assert.equal(hits.length, 1);
   assert.ok(hits[0]!.message.includes('.svg-diagram.json'), hits[0]!.message);
+  assert.ok(!hits[0]!.message.includes('diagram({tones})'), 'a spec has no tones: ' + hits[0]!.message);
+});
+
+test('on a host with no CLI (MCP) the tones route is left out whole: only retuning one tone is offered', async () => {
+  const {inSpecWording} = await import('../lib/spec-result.ts');
+  const m = '凡例の『A』と『B』の見本が同じに見える。片方のトーンを替える（または diagram({tones}) か .svg-diagram.json の "tones" で色を替える）';
+  assert.equal(inSpecWording(m, new Set(), true), '凡例の『A』と『B』の見本が同じに見える。片方のトーンを替える');
+  assert.equal(inSpecWording(m, new Set()), '凡例の『A』と『B』の見本が同じに見える。片方のトーンを替える（または .svg-diagram.json の "tones" で色を替える）');
 });
 
 test('a spec cause tree with same-tone roles points to accept', async () => {
