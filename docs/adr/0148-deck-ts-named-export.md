@@ -1,6 +1,6 @@
 # ADR 0148: デッキで .ts の名前付き export を図に選ぶ（`file.ts#name`）
 
-- 状態: 提案（オーナーが決める。作ることはオーナー承認済み 2026-12-29。形と範囲は下の「オーナーに決めてもらうこと」）
+- 状態: 決定（2026-12-29、オーナーが推奨をすべて採った: 書き方は `"figure": "plan.ts#overview"`、デッキだけ、受けるのは関数の export だけ）
 - 日付: 2026-12-29
 - 基点: `origin/main`（3d6a9b7b）
 - レビュー: Opus 1 回目(`docs/reviews/pr758-round1.md`。Blocker 1・Major 3)、2 回目(`docs/reviews/pr758-round2.md`。Blocker 0・Major 2)、3 回目(`docs/reviews/pr758-round3.md`。Blocker 0・Major 0・Minor 1。直して収束)
@@ -77,7 +77,7 @@
 
 案 A。下の D1〜D6。
 
-## 決定（提案）
+## 決定
 
 ### D1: 書き方と切り分け
 
@@ -191,7 +191,7 @@
 - 変異: `placeholderReason` の `#` の部分を消す・cache の鍵から `export` を抜く・ファイルごとの import の WeakMap をやめる（`renderDeck` の `fresh` ありの数え方で落ちる）・
   WeakMap の import から `fresh` を外す（読み直しで落ちる）・`failedSlides` を `sources` の値で比べる、の 5 つで、それぞれ上のテストが落ちること。
 
-## オーナーに決めてもらうこと
+## オーナーに決めてもらうこと（2026-12-29 決定: すべて推奨どおり）
 
 1. 書き方: 案 A（`plan.ts#overview`）か案 B（`{"source", "export"}`）か。**推奨: 案 A**（オーナーの出した形。短く、`columns` / `cells` でも同じ）。
 2. 範囲: デッキだけ（D6）か、単独の CLI（`build plan.ts#overview` など）にも広げるか。**推奨: デッキだけ。**
