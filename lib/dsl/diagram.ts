@@ -67,7 +67,7 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
   const textScale = opts.textScale ?? given.textScale;
   if (opts.textScale !== undefined) {
     if (typeof opts.textScale !== 'number' || !Number.isFinite(opts.textScale) || opts.textScale < 1 || opts.textScale > 1.5) throw new Error(`diagram({textScale}) は 1 以上 1.5 以下の数にする(${JSON.stringify(opts.textScale)} は使えない)`);
-    if (opts.canvas !== undefined || opts.slide || opts.fill || medium !== 'doc') throw new Error('diagram({textScale}) は文書の図(theme)の文字の倍率。canvas・slide・fill・day とは一緒に書けない(canvas の文字は minText で決める)');
+    if (opts.canvas !== undefined || opts.slide || opts.fill || medium !== 'doc') throw new Error("diagram({textScale}) は文書の図(medium が doc)の文字の倍率。canvas・slide・fill・medium: 'slide'(day の図の既定)とは一緒に書けない(canvas の文字は minText で決める)");
   }
   const canvas = opts.canvas === undefined ? undefined : {...SLIDE_CANVAS, ...(opts.canvas === 'slide' ? {} : opts.canvas)};
   const d: DiagramData = {

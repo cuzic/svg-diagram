@@ -1,5 +1,5 @@
 // ADR 0144 D2: a preset names the defaults of other values (`diagram({preset})`, the JSON spec's "preset", .svg-diagram.json's "preset").
-// A value the figure writes wins; a canvas / slide / fill / day figure is never changed.
+// A value the figure writes wins; a canvas / slide / fill figure, or one whose medium is not 'doc' (a day figure by default), is never changed.
 import type {DiagramData} from './types/core.ts';
 
 export const PRESETS = {ebook: {width: 640, textScale: 1.25}} as const;
