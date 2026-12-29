@@ -5,13 +5,14 @@ import {createHash} from 'node:crypto';
 import {chooseColumns, columnWidths, LIST_NO_ROOM, SLIDE_H, SLIDE_W, deckTexts, figurePartTypes, figureRooms, maxScale, planDeckLayout, roomMessage, searchesWidth, smallTextWarning, type FigureFit, type TextWidth} from '../deck-layout.ts';
 import {autoColumns, cellPaths, listOf, columnFigurePath, figurePath, figureProblemErrors, fitOf, sharedColumns, withAreaColumns} from '../deck-spec-core.ts';
 import {figureKey, hasSource, type LoadedDeck} from '../deck-file.ts';
-import {drawColumnFigure, fillWidthWarning, growColumnFigure, renderDeckFigure, seedVideos} from '../deck-render-figure.ts';
+import {drawColumnFigure, fillWidthWarning, growColumnFigure, renderDeckFigure, seedVideos, widenColumnFigures} from '../deck-render-figure.ts';
 import {figureMinPt} from '../pptx/deck-figure.ts';
 import {currentMeasure, defaultMeasureSettings, measureAll, splitAtoms, textWidth} from '../measure.ts';
 import {measureWithFonts, outlineFontFromFiles, textBox} from '../font-metrics.ts';
 import {listPath, minTextPt, minTextRun, placeShapes} from '../pptx/deck.ts';
 import {fontsOf, planSlide} from '../pptx/slide.ts';
 import type {Diagram, MeasureRequest} from '../types/core.ts';
+import type {RenderResult} from '../types/verdicts.ts';
 import type {LaidOutDiagram} from '../types/index.ts';
 import type {Config} from '../types/project.ts';
 import {slideSvg, slideText} from './slide-svg.ts';
@@ -102,17 +103,28 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
     return measured.get(k)?.w ?? atom.length * size;
   };
   const width: TextWidth = (text, size, bold) => textWidth(widthOf, text, size, bold ? 700 : 400);
+  /** ADR 0147 D1, D8: how a figure under 'full' is drawn (with no margin left and right; widened); warned of only where the slide says it. */
+  const fullOf = (i: number, fit: FigureFit) => fit === 'full' ? {warn: deck.slides[i]?.fit === 'full'} : undefined;
   /** A figure drawn: slide i's own, or its column j's (ADR 0058); undefined when there is none, null when it failed. */
-  const draw = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number): Promise<DrawnFigure | undefined | null> => {
+  const render = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number) => {
     const source = sources.get(figureKey(i, j));
     if (spec === undefined && !source) return undefined;
-    // ADR 0147 D1, D8: 'full' widens the slide's one figure (U1: a column's is drawn as under 'fill'); warned of only where the slide says it
-    const full = fit === 'full' && j === undefined ? {full: {warn: deck.slides[i]?.fit === 'full'}} : {};
-    const r = await renderDeckFigure(i, spec, source, cfg, {fresh: opts.fresh, loaded: read, column: j, name: named(figureKey(i, j)), ...(searchesWidth(fit) && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {}), ...full});
+    const full = fullOf(i, fit);
+    const r = await renderDeckFigure(i, spec, source, cfg, {fresh: opts.fresh, loaded: read, column: j, name: named(figureKey(i, j)), ...(searchesWidth(fit) && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {}), ...(full ? {full} : {})});
     if (!r.ok) { errors.push(...r.errors); return null; }
     if (r.result.verdict.problems.length) { errors.push(...figureProblemErrors(j === undefined ? figurePath(i, null) : columnFigurePath(i, j, null), r.result.verdict.problems)); return null; }
+    return r;
+  };
+  const drawnOf = (r: {result: RenderResult; fallback?: string; fillWidth?: string; fullWidth?: string; inset?: number}): DrawnFigure => {
     const lo = r.result.laidOut;
     return {svg: r.result.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), ...(r.inset ? {inset: r.inset} : {}), title: lo.title ?? '', laidOut: lo, warnings: [...(r.fallback ? [r.fallback] : []), ...(r.fillWidth ? [r.fillWidth] : []), ...(r.fullWidth ? [r.fullWidth] : []), ...r.result.verdict.warnings]};
+  };
+  const draw = async (...a: Parameters<typeof render>): Promise<DrawnFigure | undefined | null> => { const r = await render(...a); return r && drawnOf(r); };
+  /** Slide i's column (or cell) figures as drawn (`drawn[j]`); under 'full' (ADR 0147 D7) each laid out again as wide as its room. */
+  const widenColumns = async (i: number, figures: readonly unknown[], fit: FigureFit, same: boolean, rooms: readonly ({w: number; h: number} | null)[], drawn: readonly (Awaited<ReturnType<typeof render>>)[]): Promise<(DrawnFigure | undefined | null)[]> => {
+    const full = fullOf(i, fit);
+    const wide = full && drawn.some(Boolean) && !drawn.includes(null) ? await widenColumnFigures(i, drawn.map((r, j) => r ? {spec: figures[j], source: sources.get(figureKey(i, j)), name: named(figureKey(i, j)), ...r, inset: r.inset ?? 0} : undefined), rooms, maxScale(fit), same, cfg, {fresh: opts.fresh, loaded: read, warn: full.warn}) : [];
+    return drawn.map((r, j) => r && drawnOf({...r, ...wide[j]}));
   };
   const font = outlineFontFromFiles(cfg.fonts);
   const box = (t: string, family: Parameters<typeof textBox>[1], size: number, weight: number) => textBox(t, family, size, weight, cfg.fonts);
@@ -128,7 +140,7 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
     if (!s.columns || !autoColumns(deck, s)) return undefined;
     const columns = s.columns, failures: string[][] = [];
     const chosen = await chooseColumns({...s, columns}, width, maxScale(fitOf(deck, s)), async (j, w) => {
-      const d = await drawColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, w, figureMinPt, opts.fresh, read, named(figureKey(i, j)));
+      const d = await drawColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, w, figureMinPt, opts.fresh, read, named(figureKey(i, j)), fullOf(i, fitOf(deck, s)));
       if (!d.ok && w === null && d.errors) failures[j] = d.errors;
       return d;
     });
@@ -137,13 +149,16 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
     if (bad.length) { errors.push(...bad); return null; }
     // ADR 0085 D2: each column's figure drawn again with larger labels where its room (now the shares are chosen) makes that worthwhile
     const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
-    const results = await Promise.all(chosen.figures.map((f, j) => f ? growColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, room.columns[j] ?? null, maxScale(fitOf(deck, s)), opts.fresh) : undefined));
+    const fit = fitOf(deck, s), full = fullOf(i, fit);
+    const results = await Promise.all(chosen.figures.map((f, j) => f ? growColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, room.columns[j] ?? null, maxScale(fit), opts.fresh, {full, loaded: read, name: named(figureKey(i, j))}) : undefined));
     // ADR 0106 D5: a column figure that keeps the width it gives, in the room its chosen share leaves
-    const said = await Promise.all(chosen.figures.map((f, j) => { const box = room.columns[j]; return f && box ? fillWidthWarning(i, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, {box, cap: maxScale(fitOf(deck, s))}, {fresh: opts.fresh, column: j, loaded: read, name: named(figureKey(i, j))}) : undefined; }));
-    return {shares: chosen.shares, figures: results.map((r, j) => {
-      if (!r) return undefined;
-      const lo = r.laidOut, note = said[j];
-      return {svg: r.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: [...(note ? [note] : []), ...r.verdict.warnings]};
+    const said = await Promise.all(chosen.figures.map((f, j) => { const box = room.columns[j]; return f && box ? fillWidthWarning(i, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, {box, cap: maxScale(fit)}, {fresh: opts.fresh, column: j, loaded: read, name: named(figureKey(i, j)), ...(full ? {full} : {})}) : undefined; }));
+    // ADR 0147 D7: under 'full', each column's figure laid out again as wide as its room
+    const wide = full ? await widenColumnFigures(i, results.map((g, j) => g && {spec: columns[j]?.figure, source: sources.get(figureKey(i, j)), name: named(figureKey(i, j)), ...g}), room.columns, maxScale(fit), s.columnScale === 'same', cfg, {fresh: opts.fresh, loaded: read, warn: full.warn}) : [];
+    return {shares: chosen.shares, figures: results.map((g, j) => {
+      if (!g) return undefined;
+      const r = wide[j]?.result ?? g.result, lo = r.laidOut, note = said[j], late = wide[j]?.fullWidth;
+      return {svg: r.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), ...(g.inset ? {inset: g.inset} : {}), title: lo.title ?? '', laidOut: lo, warnings: [...(note ? [note] : []), ...(late ? [late] : []), ...r.verdict.warnings]};
     })};
   };
   /** ADR 0140 D3: one slide through every stage (its columns' shares, its figures, its layout), so what it reads is its own (D1) and the next one waits. */
@@ -153,7 +168,8 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
     if (chosen === null) return null;
     const s = {...s0, columns: s0.columns && sharedColumns(s0.columns, chosen?.shares)}, room = figureRooms(s, width);
     const f = chosen ? undefined : await draw(i, s.figure, fitOf(deck, s), room.figure ?? null);
-    const cols = chosen ? chosen.figures : await Promise.all((s.columns ?? []).map((c, j, all) => c.text === undefined ? draw(i, c.figure, fitOf(deck, s), room.columns[j] ?? null, j, columnWidths(all, s.grid)[j]) : undefined));
+    const cols = chosen ? chosen.figures : await widenColumns(i, (s.columns ?? []).map(c => c.figure), fitOf(deck, s), s.columnScale === 'same', room.columns,
+      await Promise.all((s.columns ?? []).map((c, j, all) => c.text === undefined ? render(i, c.figure, fitOf(deck, s), room.columns[j] ?? null, j, columnWidths(all, s.grid)[j]) : undefined)));
     if (f === null || cols.some(c => c === null)) return null;
     const said: {at: string; text: string}[] = [...(f?.warnings ?? []).map(text => ({at: '.figure', text})),
       ...cols.flatMap((c, j) => (c?.warnings ?? []).map(text => ({at: `.columns[${j}].figure`, text})))];

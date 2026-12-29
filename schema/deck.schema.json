@@ -22,7 +22,7 @@
         "width",
         "full"
       ],
-      "description": "How the figures take the room the slide leaves: \"fill\" (default) lays out each figure that gives no width of its own at the width that draws it largest (up to 1.5 times), so little room is left empty; \"width\" keeps each at its own width (or its column's) and scales it up to 1.25 times. \"full\" (ADR 0147) does what \"fill\" does, then lays the slide's one figure (also one that gives its own width) out again as wide as the room at the same scale, with no margin left and right, so a table's lines run from the heading's left edge to the callouts' right edge; a figure that would come out too tall, raise a new check or not lay out is kept as found (warning deck-full-width where the slide itself says \"full\"). Columns and areas are drawn as under \"fill\"."
+      "description": "How the figures take the room the slide leaves: \"fill\" (default) lays out each figure that gives no width of its own at the width that draws it largest (up to 1.5 times), so little room is left empty; \"width\" keeps each at its own width (or its column's) and scales it up to 1.25 times. \"full\" (ADR 0147) does what \"fill\" does, then lays each figure (also one that gives its own width) out again as wide as its room (the slide's, or its column's or cell's; under columnScale \"same\" at the common scale) at the same scale, with no margin left and right, so a table's lines run from the heading's left edge to the callouts' right edge; a figure that would come out too tall, raise a new check or not lay out is kept as found (warning deck-full-width where the slide itself says \"full\")."
     },
     "sections": {
       "type": "array",
@@ -1241,7 +1241,7 @@
               "width",
               "full"
             ],
-            "description": "How the figures take the room the slide leaves: \"fill\" (default) lays out each figure that gives no width of its own at the width that draws it largest (up to 1.5 times), so little room is left empty; \"width\" keeps each at its own width (or its column's) and scales it up to 1.25 times. \"full\" (ADR 0147) does what \"fill\" does, then lays the slide's one figure (also one that gives its own width) out again as wide as the room at the same scale, with no margin left and right, so a table's lines run from the heading's left edge to the callouts' right edge; a figure that would come out too tall, raise a new check or not lay out is kept as found (warning deck-full-width where the slide itself says \"full\"). Columns and areas are drawn as under \"fill\". Not on a cover."
+            "description": "How the figures take the room the slide leaves: \"fill\" (default) lays out each figure that gives no width of its own at the width that draws it largest (up to 1.5 times), so little room is left empty; \"width\" keeps each at its own width (or its column's) and scales it up to 1.25 times. \"full\" (ADR 0147) does what \"fill\" does, then lays each figure (also one that gives its own width) out again as wide as its room (the slide's, or its column's or cell's; under columnScale \"same\" at the common scale) at the same scale, with no margin left and right, so a table's lines run from the heading's left edge to the callouts' right edge; a figure that would come out too tall, raise a new check or not lay out is kept as found (warning deck-full-width where the slide itself says \"full\"). Not on a cover."
           },
           "callouts": {
             "type": "array",

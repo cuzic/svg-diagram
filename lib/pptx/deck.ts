@@ -159,7 +159,7 @@ export function renumberShapes(xml: string, ids: number, pictures: number): stri
 
 /** A slide of columns (ADR 0058): each column's figure placed as the one figure of a slide is, its ids and pictures renumbered after the ones before. */
 function planColumnSlide(s: DeckSlideIn, columns: DeckColumnIn[], fonts: Fonts, w: TextWidth): PlannedSlide {
-  const layout = planDeckLayout(s, undefined, w, columns.map(c => ({caption: c.caption, figure: c.figure ? {w: c.figure.w, h: c.figure.h} : undefined, text: c.text, ...(c.list ? {list: c.list, numbered: c.numbered} : {}), width: c.width, ...(c.cell ? {cell: c.cell} : {})})), s.columnScale, s.fit ?? 'width');
+  const layout = planDeckLayout(s, undefined, w, columns.map(c => ({caption: c.caption, figure: c.figure ? {w: c.figure.w, h: c.figure.h, ...(c.figure.inset ? {inset: c.figure.inset} : {})} : undefined, text: c.text, ...(c.list ? {list: c.list, numbered: c.numbered} : {}), width: c.width, ...(c.cell ? {cell: c.cell} : {})})), s.columnScale, s.fit ?? 'width');
   let next = 1, pictureCount = 0;
   const pictures: Picture[] = [], stats: PlannedSlide['columns'] = [];
   const placed = columns.map((c, j) => {
@@ -170,15 +170,16 @@ function planColumnSlide(s: DeckSlideIn, columns: DeckColumnIn[], fonts: Fonts, 
     pictureCount += fig.plan.pictures.length;
     pictures.push(...fig.plan.pictures);
     const inner = must(/<\/p:grpSpPr>([\s\S]*)<\/p:spTree>/.exec(own))[1] ?? '';
-    const {x, y, w: fw, h: fh, k} = place.figure;
+    const {x, y, w: fw, h: fh, k, inset = 0} = place.figure;
     const bg = /<p:bg>[\s\S]*?<a:srgbClr val="([0-9A-F]{6})"/.exec(fig.plan.xml)?.[1];
     const placed = placeShapes(inner, k, 0, 0), run = minTextRun(placed)?.text;
     stats.push({scale: k, minTextPt: minTextPt(placed), ...(run ? {minText: run} : {}), noRoom: place.noRoom});
-    return {bg, x, y, fw, fh, shapes: placeShapes(inner, k, emu(x), emu(y))};
+    return {bg, x, y, fw, fh, inset, shapes: placeShapes(inner, k, emu(x), emu(y))};
   });
   const id = () => ++next;
   const top = layout.top.map(b => blockShape(id(), b, fonts));
-  const figures = placed.map(p => p ? (p.bg ? rectShape(id(), 'figure background', p.x, p.y, p.fw, p.fh, p.bg) : '') + p.shapes : '');
+  // ADR 0147 D2: the panel covers the figure's lines, not the margin it puts into the column's gap
+  const figures = placed.map(p => p ? (p.bg ? rectShape(id(), 'figure background', p.x + p.inset, p.y, p.fw - 2 * p.inset, p.fh, p.bg) : '') + p.shapes : '');
   const texts = layout.columns.flatMap(c => [...(c.caption ? [c.caption] : []), ...c.text]).map(b => blockShape(id(), b, fonts));
   const bottom = layout.bottom.map(group => group.map(b => blockShape(id(), b, fonts)).join(''));
   const name = s.title ?? columns.find(c => c.figure)?.figure?.plan.title ?? '';

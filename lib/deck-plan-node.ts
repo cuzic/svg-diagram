@@ -9,7 +9,7 @@ import {autoColumns, cellPaths, columnKind, listOf, columnFigurePath, figurePath
 import {figureKey} from './deck-file.ts';
 import {deckFindings, figureAccept} from './deck-rules.ts';
 import {loadDeckSelective} from './deck-load-selective.ts';
-import {drawColumnFigure, fillWidthWarning, growColumnFigure, renderDeckFigure, seedVideos} from './deck-render-figure.ts';
+import {drawColumnFigure, fillWidthWarning, growColumnFigure, renderDeckFigure, seedVideos, widenColumnFigures} from './deck-render-figure.ts';
 import {withVideoNotes} from './deck-video.ts';
 import {figureMinPt} from './pptx/deck-figure.ts';
 import {figurePartTypes, deckTexts, listPath, planDeckSlide, slideIssues, type DeckFigure, type PlannedSlide, type TextWidth} from './pptx/deck.ts';
@@ -46,29 +46,35 @@ export async function planDeckFile(deckFile: string, opts: DeckPlanOptions): Pro
   const measured = await measureAll(requests);
   const widthOf = (atom: string, size: number, weight: number): number => measured.get(key(atom, size, weight))?.w ?? atom.length * size;
   const width: TextWidth = (text, size, bold) => textWidth(widthOf, text, size, bold ? 700 : 400);
-  /** A figure drawn and planned as PowerPoint shapes: slide i's own, or its column j's (ADR 0058), fitted to its room (ADR 0059, 0060). */
-  const drawFigure = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number): Promise<DeckFigure | undefined> => {
+  /** ADR 0147 D1, D8: how a figure under 'full' is drawn (with no margin left and right; widened); warned of only where the slide says it. */
+  const fullOf = (i: number, fit: FigureFit) => fit === 'full' ? {warn: deck.slides[i]?.fit === 'full'} : undefined;
+  /** A figure drawn: slide i's own, or its column j's (ADR 0058), fitted to its room (ADR 0059, 0060); undefined when there is none or it failed (errors says why). */
+  const renderFigure = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number) => {
     const source = sources.get(figureKey(i, j));
     if (spec === undefined && !source) return undefined;
-    // ADR 0147 D1, D8: 'full' widens the slide's one figure (U1: a column's is drawn as under 'fill'); warned of only where the slide says it
-    const full = fit === 'full' && j === undefined ? {full: {warn: deck.slides[i]?.fit === 'full'}} : {};
-    const r = await renderDeckFigure(i, spec, source, cfg, {column: j, loaded: read, name: named(figureKey(i, j)), ...(searchesWidth(fit) && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {}), ...full});
+    const full = fullOf(i, fit);
+    const r = await renderDeckFigure(i, spec, source, cfg, {column: j, loaded: read, name: named(figureKey(i, j)), ...(searchesWidth(fit) && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {}), ...(full ? {full} : {})});
     if (!r.ok) { errors.push(...r.errors); return undefined; }
-    const place = j === undefined ? figurePath(i, '') : columnFigurePath(i, j, '');
     if (r.result.verdict.problems.length) { errors.push(...figureProblemErrors(j === undefined ? figurePath(i, null) : columnFigurePath(i, j, null), r.result.verdict.problems)); return undefined; }
+    return r;
+  };
+  /** A figure as drawn, its warnings told and planned as PowerPoint shapes. */
+  const finish = (i: number, j: number | undefined, r: {result: RenderResult; fallback?: string; fillWidth?: string; fullWidth?: string; inset?: number} | undefined): DeckFigure | undefined => {
+    if (!r) return undefined;
+    const place = j === undefined ? figurePath(i, '') : columnFigurePath(i, j, '');
     for (const warning of [...(r.fallback ? [r.fallback] : []), ...(r.fillWidth ? [r.fillWidth] : []), ...(r.fullWidth ? [r.fullWidth] : []), ...r.result.verdict.warnings, ...iconPictureWarnings(r.result.svg)]) opts.warn(placed(`${place}: ${warning}`));
-    return {plan: opts.plan(r.result.laidOut, fonts), w: Math.max(96, r.result.laidOut.width), h: Math.max(96, r.result.laidOut.canvasHeight), ...(r.inset ? {inset: r.inset} : {})};
+    return asDeckFigure(r.result, r.inset);
   };
   const figures: (DeckFigure | undefined)[] = [], columnFigures: (DeckFigure | undefined)[][] = [], shares: (number[] | undefined)[] = [];
-  const asDeckFigure = (r: RenderResult): DeckFigure => ({plan: opts.plan(r.laidOut, fonts), w: Math.max(96, r.laidOut.width), h: Math.max(96, r.laidOut.canvasHeight)});
+  const asDeckFigure = (r: RenderResult, inset?: number): DeckFigure => ({plan: opts.plan(r.laidOut, fonts), w: Math.max(96, r.laidOut.width), h: Math.max(96, r.laidOut.canvasHeight), ...(inset ? {inset} : {})});
   for (const [i, s] of deck.slides.entries()) {
-    const fit = fitOf(deck, s);
+    const fit = fitOf(deck, s), full = fullOf(i, fit);
     if (s.columns && autoColumns(deck, s)) {
       // the columns' shares chosen from what they hold (ADR 0061)
       const columns = s.columns, failures: string[][] = [];
       const chosen = await chooseColumns({...s, columns}, width, maxScale(fit), async (j, w) => {
         const c = columns[j];
-        const d = await drawColumnFigure(i, j, c?.figure, sources.get(figureKey(i, j)), cfg, w, figureMinPt, undefined, read, named(figureKey(i, j)));
+        const d = await drawColumnFigure(i, j, c?.figure, sources.get(figureKey(i, j)), cfg, w, figureMinPt, undefined, read, named(figureKey(i, j)), full);
         if (!d.ok && w === null && d.errors) failures[j] = d.errors;
         return d;
       });
@@ -78,20 +84,24 @@ export async function planDeckFile(deckFile: string, opts: DeckPlanOptions): Pro
       figures.push(undefined);
       // ADR 0085 D2: each column's figure drawn again with larger labels where its room (now the shares are chosen) makes that worthwhile
       const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
-      const results = await Promise.all(chosen.figures.map((f, j) => f ? growColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, room.columns[j] ?? null, maxScale(fit)) : undefined));
+      const results = await Promise.all(chosen.figures.map((f, j) => f ? growColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, room.columns[j] ?? null, maxScale(fit), undefined, {full, loaded: read, name: named(figureKey(i, j))}) : undefined));
       // ADR 0106 D5: a column figure that keeps the width it gives, in the room its chosen share leaves
-      const said = await Promise.all(chosen.figures.map((f, j) => { const box = room.columns[j]; return f && box ? fillWidthWarning(i, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, {box, cap: maxScale(fit)}, {column: j, loaded: read, name: named(figureKey(i, j))}) : undefined; }));
-      results.forEach((r, j) => { if (r) for (const warning of [...(said[j] ? [said[j]] : []), ...r.verdict.warnings]) opts.warn(placed(`${columnFigurePath(i, j, '')}: ${warning}`)); });
-      columnFigures.push(results.map(r => r ? asDeckFigure(r) : undefined));
+      const said = await Promise.all(chosen.figures.map((f, j) => { const box = room.columns[j]; return f && box ? fillWidthWarning(i, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, {box, cap: maxScale(fit)}, {column: j, loaded: read, name: named(figureKey(i, j)), ...(full ? {full} : {})}) : undefined; }));
+      // ADR 0147 D7: under 'full', each column's figure laid out again as wide as its room
+      const wide = full ? await widenColumnFigures(i, results.map((g, j) => g && {spec: columns[j]?.figure, source: sources.get(figureKey(i, j)), name: named(figureKey(i, j)), ...g}), room.columns, maxScale(fit), s.columnScale === 'same', cfg, {loaded: read, warn: full.warn}) : [];
+      results.forEach((g, j) => { const w = wide[j]; if (g) for (const warning of [...(said[j] ? [said[j]] : []), ...(w?.fullWidth ? [w.fullWidth] : []), ...(w?.result ?? g.result).verdict.warnings]) opts.warn(placed(`${columnFigurePath(i, j, '')}: ${warning}`)); });
+      columnFigures.push(results.map((g, j) => g && asDeckFigure(wide[j]?.result ?? g.result, g.inset)));
       shares.push(chosen.shares);
       continue;
     }
     const cols0 = s.columns ? sharedColumns(s.columns) : undefined, rooms = figureRooms({...s, columns: cols0}, width);
-    figures.push(await drawFigure(i, s.figure, fit, rooms.figure));
-    const cols: (DeckFigure | undefined)[] = [];
+    figures.push(finish(i, undefined, await renderFigure(i, s.figure, fit, rooms.figure)));
+    const drawn: Awaited<ReturnType<typeof renderFigure>>[] = [];
     const px = columnWidths(cols0 ?? [], s.grid);
-    for (const [j, c] of (s.columns ?? []).entries()) cols.push(c.text === undefined ? await drawFigure(i, c.figure, fit, rooms.columns[j] ?? null, j, px[j]) : undefined);
-    columnFigures.push(cols);
+    for (const [j, c] of (s.columns ?? []).entries()) drawn.push(c.text === undefined ? await renderFigure(i, c.figure, fit, rooms.columns[j] ?? null, j, px[j]) : undefined);
+    // ADR 0147 D7: under 'full', each column's (or cell's) figure laid out again as wide as its room
+    const wide = full && drawn.some(Boolean) ? await widenColumnFigures(i, drawn.map((r, j) => r && {spec: s.columns?.[j]?.figure, source: sources.get(figureKey(i, j)), name: named(figureKey(i, j)), ...r, inset: r.inset ?? 0}), rooms.columns, maxScale(fit), s.columnScale === 'same', cfg, {loaded: read, warn: full.warn}) : [];
+    columnFigures.push(drawn.map((r, j) => r && finish(i, j, {...r, ...wide[j]})));
     shares.push(undefined);
   }
   if (errors.length) return {ok: false, errors: errors.map(placed)};

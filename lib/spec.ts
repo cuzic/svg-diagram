@@ -1,4 +1,4 @@
-import {capped, checkAnchors, countEmoji, totalText, validateAgainst} from './spec-validation.ts';
+import {capped, checkAnchors, countEmoji, totalText, validateAgainst, withWidthFullHint} from './spec-validation.ts';
 export {capped, validateAgainst} from './spec-validation.ts';
 // A diagram as JSON data ("svg-diagram/spec"): the input for callers that must not run a `.ts` source, such as a public server taking
 // diagrams from a model. A source is code (lib/load-source.ts imports it); a spec is data, checked against a schema and turned into builder
@@ -88,7 +88,7 @@ export function partCatalog(): {type: string; description: string; schema: JsonS
 function assemble(written: unknown): {diagram: Diagram | null; issues: SpecIssue[]} {
   const input = withoutSchemaField(written); // a spec file names its schema for the editor (ADR 0071)
   const issues: SpecIssue[] = [];
-  issues.push(...validateAgainst(specSchema, input));
+  issues.push(...withWidthFullHint(validateAgainst(specSchema, input), input));
   if (issues.length) return {diagram: null, issues: capped(issues)}; // everything below assumes the shapes are right
   // `width` narrows a document figure (ADR 0059); a canvas has its own width (ADR 0057), and the two would disagree on how wide it is
   if ((input as Json)['width'] !== undefined && (input as Json)['canvas'] !== undefined) return {diagram: null, issues: [{path: 'width', message: 'does not go with canvas: give the canvas its width (canvas.width) and leave width out'}]};
