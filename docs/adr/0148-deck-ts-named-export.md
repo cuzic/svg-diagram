@@ -1,6 +1,6 @@
 # ADR 0148: デッキで .ts の名前付き export を図に選ぶ（`file.ts#name`）
 
-- 状態: 決定（2026-12-29、オーナーが推奨をすべて採った: 書き方は `"figure": "plan.ts#overview"`、デッキだけ、受けるのは関数の export だけ）
+- 状態: 決定（2026-12-29、オーナーが推奨をすべて採った: 書き方は `"figure": "plan.ts#overview"`、デッキだけ、受けるのは関数の export だけ）。U1 実装済み（#764）。U2 実装済み（#764。schema・`references/slides.md`・README・`examples/highlight-table.ts` と `examples/highlight-table-named-deck.json`）
 - 日付: 2026-12-29
 - 基点: `origin/main`（3d6a9b7b）
 - レビュー: Opus 1 回目(`docs/reviews/pr758-round1.md`。Blocker 1・Major 3)、2 回目(`docs/reviews/pr758-round2.md`。Blocker 0・Major 2)、3 回目(`docs/reviews/pr758-round3.md`。Blocker 0・Major 0・Minor 1。直して収束)

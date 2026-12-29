@@ -174,6 +174,8 @@ const SHAPE = /* @__PURE__ */ deckSchemaFor({description: 'figure'});
 // notes is the one field with line breaks (and tabs, for indented points): the schema's check forbids control characters, so it is checked with them taken out
 const NOTES_BREAKS = /\r\n|\r|\n/g;
 
+/** ADR 0148 D3: how a .ts figure is named in an error's head: its path, or `<path>#<name>` for a named export (the head drawing writes and `site --keep-going` looks for). */
+export const sourceLabel = (path: string, name?: string): string => name ? `${path}#${name}` : path;
 /** Where a figure's issue is in the deck: `slides[i].figure` and then the spec's own path ('' is the whole figure). */
 export const figurePath = (i: number, path: string | null): string => `slides[${i}].figure${path ? `.${path}` : ''}`;
 

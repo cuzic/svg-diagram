@@ -18,6 +18,8 @@ export interface LoadedDeck {
   files: string[];
   /** ADR 0124: the video figures, by `figureKey` (each is in `sources` too, as its video file, and drawn as `videoDiagram`). */
   videos?: Map<string, DeckVideo>;
+  /** ADR 0148 D3: the named export each .ts figure draws (`plan.ts#overview`), by `figureKey`; a figure that draws the default export is not here. */
+  exports?: Map<string, string>;
 }
 
 type DeckFileError = {ok: false; errors: string[]};
@@ -27,6 +29,9 @@ export type LoadDeckResult = {ok: true; loaded: LoadedDeck} | DeckFileError;
 export const figureKey = (i: number, j?: number): string => j === undefined ? String(i) : `${i}:${j}`;
 /** Whether slide i has any .ts figure (its own or a column's). */
 export const hasSource = (sources: ReadonlyMap<string, string>, i: number): boolean => sources.has(figureKey(i)) || [...sources.keys()].some(k => k.startsWith(`${i}:`));
+
+/** ADR 0148 D1: an export's name after `.ts#` is a JavaScript identifier. */
+const EXPORT_NAME = /^[\p{ID_Start}$_][\p{ID_Continue}$\u200C\u200D]*$/u;
 
 const message = (e: unknown): string => e instanceof Error ? e.message : String(e);
 
@@ -40,7 +45,7 @@ export function readDeckFile(deckFile: string, json?: unknown): DeckFileError | 
   const slides = (raw as {slides?: unknown} | null)?.slides;
   // a figure given as a path: a .json spec is read in place; a .ts source is drawn as it is (and left out of the deck). Returns what the
   // figure becomes: the spec, or undefined for a .ts (or a path that failed); `keep` is false when the field is to be dropped
-  const sources = new Map<string, string>(), errors: string[] = [], videos = new Map<string, DeckVideo>();
+  const sources = new Map<string, string>(), errors: string[] = [], videos = new Map<string, DeckVideo>(), exports = new Map<string, string>();
   const resolve = (f: unknown, where: string, key: string): {keep: boolean; value?: unknown} => {
     if (isVideoFigure(f)) {
       const v = readVideo(f, dir, where, errors);
@@ -53,6 +58,15 @@ export function readDeckFile(deckFile: string, json?: unknown): DeckFileError | 
     }
     if (typeof f !== 'string') return {keep: true, value: f};
     const at = path.resolve(dir, f);
+    // ADR 0148 D1: a path that ends in .ts or .json is a path as it is; otherwise the last `.ts#` parts it from an export's name
+    const cut = f.endsWith('.ts') || f.endsWith('.json') ? -1 : f.lastIndexOf('.ts#');
+    if (cut >= 0) {
+      const file = f.slice(0, cut + 3), name = f.slice(cut + 4), there = path.resolve(dir, file);
+      if (!EXPORT_NAME.test(name)) errors.push(`${where}: "${f}" の # の後ろは export の名前（関数の名前）を書く`);
+      else if (!fs.existsSync(there)) errors.push(`${where}: ${file} does not exist`);
+      else { sources.set(key, there); if (name !== 'default') exports.set(key, name); }
+      return {keep: false};
+    }
     if (f.endsWith('.ts')) { if (fs.existsSync(at)) sources.set(key, at); else errors.push(`${where}: ${f} does not exist`); return {keep: false}; }
     if (f.endsWith('.json')) {
       files.push(at);
@@ -96,7 +110,7 @@ export function readDeckFile(deckFile: string, json?: unknown): DeckFileError | 
       ...(Array.isArray(s.columns) ? {columns: s.columns.map((c, j) => sources.has(figureKey(i, j)) && c.list === undefined ? {...c, text: '-'} : c)} : {}),
       ...(Array.isArray(s.cells) ? {cells: s.cells.map((c, k) => sources.has(figureKey(i, k)) && c.list === undefined ? {...c, text: '-'} : c)} : {}),
     }))} : resolved0;
-  return {ok: true, loaded: {deck: resolved as DeckSpec, sources, files, ...(videos.size ? {videos} : {})}, checked};
+  return {ok: true, loaded: {deck: resolved as DeckSpec, sources, files, ...(videos.size ? {videos} : {}), ...(exports.size ? {exports} : {})}, checked};
 }
 
 /** ADR 0124 D2: a path that stays in the deck's folder (`dir`, real), with an allowed extension, of a plain file; its real path, or null with the error said. */

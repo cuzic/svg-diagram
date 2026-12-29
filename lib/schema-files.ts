@@ -109,7 +109,7 @@ function specTop(parts: string, withCanvas: boolean): SchemaNode {
 }
 const FIGURE_DESCRIPTION = 'A figure: the same JSON spec as a single diagram, without canvas (the slide sizes it).';
 
-const FIGURE_PATH = {type: 'string', pattern: '\\.(ts|json)$', patternErrorMessage: 'A figure path ends in .ts or .json (relative to this deck); or write the spec itself.', description: 'The path of a diagram source (.ts) or of a figure file (.json), relative to this deck file.'};
+const FIGURE_PATH = {type: 'string', pattern: '\\.ts(#[^#/\\\\]+)?$|\\.json$', patternErrorMessage: 'A figure path ends in .ts, .ts#name (a named export of the .ts) or .json (relative to this deck); or write the spec itself.', description: 'The path of a diagram source (.ts) or of a figure file (.json), relative to this deck file. A .ts draws its default export; plan.ts#overview draws its export function overview() instead (ADR 0148).'};
 
 /** ADR 0124 D1: a video in a figure's place (only in a deck file: the paths are read next to it). */
 const FIGURE_VIDEO = {type: 'object', properties: {

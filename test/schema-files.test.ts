@@ -108,6 +108,7 @@ test('deck: a figure is a spec (without canvas) or the path of a .ts / .json fig
       {layout: 'cover', title: '表紙', presenter: '発表者'},
       {title: '図', figure: SPEC},
       {title: 'ファイル', figure: 'flow.diagram.ts'},
+      {title: '名前付き', figure: 'figs/plan.ts#overview'}, // ADR 0148 D5
       {title: '段', columns: [{figure: 'a.json'}, {figure: SPEC, caption: '右'}, {text: '・要点\n・次の点'}], notes: '話すこと\n\t- 補足'},
       {title: '領域', areas: ['a b', 'c c'], rows: [1, 'auto'], cells: [{area: 'a', figure: 'a.ts'}, {area: 'b', figure: SPEC}, {area: 'c', text: '・要点\n・次の点'}]},
     ],
@@ -122,6 +123,10 @@ test('deck: a figure is a spec (without canvas) or the path of a .ts / .json fig
     {slides: [{figure: 'flow.svg'}]},
     {slides: [{figure: 'a.json.bak'}]},
     {slides: [{figure: 'a.ts.svg'}]},
+    {slides: [{figure: 'plan.ts#'}]},
+    {slides: [{figure: 'plan.ts#a#b'}]},
+    {slides: [{figure: 'plan.ts#a/b'}]},
+    {slides: [{figure: 'a.json#x'}]},
     {slides: [{title: '一行目\n二行目'}]},
     {slides: [{title: 'a', notes: '   '}]},
     {slides: [{title: 'a', notes: 'ベル\u0007'}]},

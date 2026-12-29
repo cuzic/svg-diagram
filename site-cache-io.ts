@@ -168,7 +168,7 @@ export function openSiteCache(cacheDir: string): {ok: true; cache: SiteCache} | 
         if (!failed.has(i) && measure === 'font' && !sources.some(([, f]) => depsOf(f).unfollowable.length)) {
           k = slideKey({
             tool: env.tool, fonts: `${env.fontEnv}\0${fontFiles}`, slide: slidePart, deckDir, cwd: env.cwd, measure,
-            sources: sources.map(([fk, f]) => ({key: fk, path: f, sha256: world.hashOf(f) ?? '', deps: depsSha256(f)})),
+            sources: sources.map(([fk, f]) => { const name = loaded.exports?.get(fk); return {key: fk, path: f, sha256: world.hashOf(f) ?? '', deps: depsSha256(f), ...(name ? {export: name} : {})}; }),
             videos: [...loaded.videos ?? []].filter(mine).map(([fk, v]) => ({key: fk, video: v})),
           });
         }
