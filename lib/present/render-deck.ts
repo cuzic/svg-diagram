@@ -77,7 +77,7 @@ const WORDART_HINT: Readonly<Record<string, string>> = {
 export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fresh?: boolean; cache?: SlideCache; fontStamp?: string; store?: SlideStore} = {}): Promise<RenderedDeck> {
   // ADR 0095 C6: the deck's accept over the project's, its figure rules handed to every figure (a .ts one has no spec to hold them)
   const accept = {...project.accept, ...loaded.deck.accept}, cfg: Config = {...project, accept: figureAccept(accept)};
-  const {sources} = loaded, deck = withAreaColumns(loaded.deck), paths = cellPaths(loaded.deck); // ADR 0096 D1: cells drawn as placed columns
+  const {sources} = loaded, named = (k: string) => loaded.exports?.get(k), deck = withAreaColumns(loaded.deck), paths = cellPaths(loaded.deck); // ADR 0096 D1: cells drawn as placed columns
   const errors: string[] = [], warnings: string[] = [];
   const read = seedVideos(new Map<string, Promise<Diagram>>(), loaded.videos, cfg); // ADR 0106 D1: each .ts figure read once in this render
   const {cache, store} = opts, settings = JSON.stringify([cfg, opts.fontStamp ?? '']);
@@ -106,7 +106,7 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
   const draw = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number): Promise<DrawnFigure | undefined | null> => {
     const source = sources.get(figureKey(i, j));
     if (spec === undefined && !source) return undefined;
-    const r = await renderDeckFigure(i, spec, source, cfg, {fresh: opts.fresh, loaded: read, column: j, ...(fit === 'fill' && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {})});
+    const r = await renderDeckFigure(i, spec, source, cfg, {fresh: opts.fresh, loaded: read, column: j, name: named(figureKey(i, j)), ...(fit === 'fill' && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {})});
     if (!r.ok) { errors.push(...r.errors); return null; }
     if (r.result.verdict.problems.length) { errors.push(...figureProblemErrors(j === undefined ? figurePath(i, null) : columnFigurePath(i, j, null), r.result.verdict.problems)); return null; }
     const lo = r.result.laidOut;
@@ -126,7 +126,7 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
     if (!s.columns || !autoColumns(deck, s)) return undefined;
     const columns = s.columns, failures: string[][] = [];
     const chosen = await chooseColumns({...s, columns}, width, maxScale(fitOf(deck, s)), async (j, w) => {
-      const d = await drawColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, w, figureMinPt, opts.fresh, read);
+      const d = await drawColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, w, figureMinPt, opts.fresh, read, named(figureKey(i, j)));
       if (!d.ok && w === null && d.errors) failures[j] = d.errors;
       return d;
     });
@@ -137,7 +137,7 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
     const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
     const results = await Promise.all(chosen.figures.map((f, j) => f ? growColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, room.columns[j] ?? null, maxScale(fitOf(deck, s)), opts.fresh) : undefined));
     // ADR 0106 D5: a column figure that keeps the width it gives, in the room its chosen share leaves
-    const said = await Promise.all(chosen.figures.map((f, j) => { const box = room.columns[j]; return f && box ? fillWidthWarning(i, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, {box, cap: maxScale(fitOf(deck, s))}, {fresh: opts.fresh, column: j, loaded: read}) : undefined; }));
+    const said = await Promise.all(chosen.figures.map((f, j) => { const box = room.columns[j]; return f && box ? fillWidthWarning(i, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, {box, cap: maxScale(fitOf(deck, s))}, {fresh: opts.fresh, column: j, loaded: read, name: named(figureKey(i, j))}) : undefined; }));
     return {shares: chosen.shares, figures: results.map((r, j) => {
       if (!r) return undefined;
       const lo = r.laidOut, note = said[j];

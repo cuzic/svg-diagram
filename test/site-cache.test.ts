@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {JA_FONTS} from './helpers/text-engine.ts';
+import type {SlideKeyParts} from '../lib/site-cache.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'site-cache-'));
@@ -236,6 +237,9 @@ test('the key holds every part; an entry holds only when what it read and its SV
   const {slideKey, siteEntryHolds, makeSiteEntry, listingHash} = await import('../lib/site-cache.ts');
   const parts = {tool: 't', fonts: 'f', slide: 's', deckDir: '/d', sources: [{key: '0', path: '/d/a.ts', sha256: 'x', deps: ''}], videos: [], cwd: '/w', measure: 'font' as const};
   const k = slideKey(parts);
+  // ADR 0148 D4: a deck of default exports keeps the key it had (no `export` written), and a named export is in the key
+  assert.equal(k, '22a730a3f995202849f15f3cd80a2d99eb9207351a358567d379e3fd58334287');
+  assert.notEqual(slideKey({...parts, sources: [{...parts.sources[0] as SlideKeyParts['sources'][number], export: 'a'}]}), k);
   for (const [name, v] of Object.entries({tool: 'T', fonts: 'F', slide: 'S', deckDir: '/e', sources: [], videos: [{key: '0', video: {}}], cwd: '/v', measure: 'chromium'})) assert.notEqual(slideKey({...parts, [name]: v}), k, name);
   const svg = '<svg/>', {createHash} = await import('node:crypto');
   const e = makeSiteEntry(k, {slide: {svg, hash: createHash('sha256').update(svg).digest('hex'), text: '', title: ''}, warnings: []}, [{path: '/r', sha256: 'h'}], [{path: '/p', exists: false}], [{path: '/l', sha256: listingHash(['a'])}]);
@@ -336,4 +340,32 @@ test('a picture drawn by a helper with renderDiagram(), on two slides', async ()
   assert.equal(a.status, 0, a.stderr);
   assert.equal(b.status, 0, b.stderr);
   assert.deepEqual(slidesOf(path.join(dir, 'o2')), slidesOf(path.join(dir, 'o3')));
+});
+
+test('ADR 0148 D4: a named export (plan.ts#a) is in the key: another name, the file and its helper each draw the slide again', async () => {
+  const dir = path.join(base, 'named');
+  fs.mkdirSync(dir);
+  const put = (f: string, body: string) => fs.writeFileSync(path.join(dir, f), body);
+  put('.svg-diagram.json', JSON.stringify({measure: 'font', fonts: JA_FONTS}));
+  put('helper.ts', `export const WORD = '一';\n`);
+  put('plan.ts', `import {diagram, box} from 'svg-diagram';\nimport {WORD} from './helper.ts';\n${['a', 'b'].map(x => `export function ${x}() { return diagram({theme: 'blue', title: '${x}'}).add(box({id: 'a', title: '${x}' + WORD})); }`).join('\n')}\n`);
+  const deck = path.join(dir, 'deck.json'), slide = (name: string) => fs.writeFileSync(deck, JSON.stringify({slides: [{title: '文だけ'}, {title: '名前付き', figure: `plan.ts#${name}`}]}));
+  // the text slide first: a slide drawn after a .ts figure counts what that read as its own (ADR 0140), so it would be drawn again too
+  /** Drawn with the cache and without: the same slides; how many slides were drawn. */
+  const again = async (): Promise<number> => {
+    const [cached, plain] = await Promise.all([run(dir, deck, '--out', 'o1'), run(dir, deck, '--out', 'o2', '--no-cache')]);
+    assert.equal(cached.status, 0, cached.stderr);
+    assert.equal(plain.status, 0, plain.stderr);
+    assert.deepEqual(slidesOf(path.join(dir, 'o1')), slidesOf(path.join(dir, 'o2')), 'with the cache as without it');
+    return drawnOf(cached.stdout);
+  };
+  slide('a');
+  assert.equal(await again(), 2);
+  assert.equal(await again(), 0, 'nothing changed: both reused');
+  slide('b');
+  assert.equal(await again(), 1, '#a → #b');
+  put('helper.ts', `export const WORD = '二';\n`);
+  assert.equal(await again(), 1, 'the helper');
+  put('plan.ts', fs.readFileSync(path.join(dir, 'plan.ts'), 'utf8').replace("title: 'b'", "title: 'B'"));
+  assert.equal(await again(), 1, 'the file');
 });

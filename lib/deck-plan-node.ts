@@ -30,7 +30,7 @@ export async function planDeckFile(deckFile: string, opts: DeckPlanOptions): Pro
   const dir = path.dirname(deckFile);
   const got = await loadDeckSelective(deckFile);
   if (!got.ok) return {ok: false, errors: got.errors};
-  const {deck: written, sources, videos} = (got as Extract<typeof got, {ok: true}>).loaded, deck = withVideoNotes(withAreaColumns(written), videos);
+  const {deck: written, sources, videos, exports} = (got as Extract<typeof got, {ok: true}>).loaded, named = (k: string) => exports?.get(k), deck = withVideoNotes(withAreaColumns(written), videos);
   const placed = cellPaths(written).line; // ADR 0096 D1: messages about cells placed back on them
   const project = loadConfig(dir);
   // ADR 0095 C6: the deck's accept over the project's, its figure rules handed to every figure (a .ts one has no spec to hold them)
@@ -50,7 +50,7 @@ export async function planDeckFile(deckFile: string, opts: DeckPlanOptions): Pro
   const drawFigure = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number): Promise<DeckFigure | undefined> => {
     const source = sources.get(figureKey(i, j));
     if (spec === undefined && !source) return undefined;
-    const r = await renderDeckFigure(i, spec, source, cfg, {column: j, loaded: read, ...(fit === 'fill' && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {})});
+    const r = await renderDeckFigure(i, spec, source, cfg, {column: j, loaded: read, name: named(figureKey(i, j)), ...(fit === 'fill' && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {})});
     if (!r.ok) { errors.push(...r.errors); return undefined; }
     const place = j === undefined ? figurePath(i, '') : columnFigurePath(i, j, '');
     if (r.result.verdict.problems.length) { errors.push(...figureProblemErrors(j === undefined ? figurePath(i, null) : columnFigurePath(i, j, null), r.result.verdict.problems)); return undefined; }
@@ -66,7 +66,7 @@ export async function planDeckFile(deckFile: string, opts: DeckPlanOptions): Pro
       const columns = s.columns, failures: string[][] = [];
       const chosen = await chooseColumns({...s, columns}, width, maxScale(fit), async (j, w) => {
         const c = columns[j];
-        const d = await drawColumnFigure(i, j, c?.figure, sources.get(figureKey(i, j)), cfg, w, figureMinPt, undefined, read);
+        const d = await drawColumnFigure(i, j, c?.figure, sources.get(figureKey(i, j)), cfg, w, figureMinPt, undefined, read, named(figureKey(i, j)));
         if (!d.ok && w === null && d.errors) failures[j] = d.errors;
         return d;
       });
@@ -78,7 +78,7 @@ export async function planDeckFile(deckFile: string, opts: DeckPlanOptions): Pro
       const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
       const results = await Promise.all(chosen.figures.map((f, j) => f ? growColumnFigure(i, j, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, room.columns[j] ?? null, maxScale(fit)) : undefined));
       // ADR 0106 D5: a column figure that keeps the width it gives, in the room its chosen share leaves
-      const said = await Promise.all(chosen.figures.map((f, j) => { const box = room.columns[j]; return f && box ? fillWidthWarning(i, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, {box, cap: maxScale(fit)}, {column: j, loaded: read}) : undefined; }));
+      const said = await Promise.all(chosen.figures.map((f, j) => { const box = room.columns[j]; return f && box ? fillWidthWarning(i, columns[j]?.figure, sources.get(figureKey(i, j)), cfg, f.value, {box, cap: maxScale(fit)}, {column: j, loaded: read, name: named(figureKey(i, j))}) : undefined; }));
       results.forEach((r, j) => { if (r) for (const warning of [...(said[j] ? [said[j]] : []), ...r.verdict.warnings]) opts.warn(placed(`${columnFigurePath(i, j, '')}: ${warning}`)); });
       columnFigures.push(results.map(r => r ? asDeckFigure(r) : undefined));
       shares.push(chosen.shares);

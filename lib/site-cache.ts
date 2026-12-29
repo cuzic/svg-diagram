@@ -18,8 +18,8 @@ export interface SlideKeyParts {
   slide: string;
   /** the deck's folder: relative paths start there */
   deckDir: string;
-  /** each .ts figure of the slide, by figureKey: its path, its content and the files it imports */
-  sources: {key: string; path: string; sha256: string; deps: string}[];
+  /** each .ts figure of the slide, by figureKey: its path, its content and the files it imports, and the named export it draws (ADR 0148 D4; left out for the default export) */
+  sources: {key: string; path: string; sha256: string; deps: string; export?: string}[];
   /** each video figure of the slide, by figureKey (the paths and the title; the video's content is not drawn) */
   videos: {key: string; video: unknown}[];
   cwd: string;

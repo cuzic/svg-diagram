@@ -2,7 +2,9 @@ import {applyConfig} from './config.ts';
 import {renderDeckSpec} from './deck-render-spec.ts';
 import {SpecError} from './spec-kit.ts';
 import {layoutIssue} from './spec-result.ts';
-import {columnFallbackWarning, columnFigurePath, columnSpec, figurePath} from './deck-spec-core.ts';
+import {columnFallbackWarning, columnFigurePath, columnSpec, figurePath, sourceLabel} from './deck-spec-core.ts';
+import path from 'node:path';
+import {configureMeasure} from './measure.ts';
 import {DOC_LAYOUT_WIDTH, fillFlags, fillSearch, widenDiagram, type DrawnFigure} from './deck-layout.ts';
 import {growFigure} from './deck-grow.ts';
 import {FILL_WIDTH_RULE, fillWidthMessage, fillWidthNote} from './deck-fill-width.ts';
@@ -32,13 +34,13 @@ function forSlide(r: RenderResult): RenderResult {
  * with `column` the figure of its column j. With `columnPx` (the column's width), a spec that gives no width of its own is laid out at the
  * column's width; when it does not fit there, it is drawn at the document's width and `fallback` says so (ADR 0059).
  */
-export async function renderDeckFigure(i: number, spec: unknown, source: string | undefined, cfg: Config, opts: {fresh?: boolean; column?: number; columnPx?: number; /** ADR 0106 D1: a .ts figure laid out at this width (its own when left out). */ sourceWidth?: number; /** ADR 0106 D1: the .ts figures already read in this render, by path (each is read once, then laid out at each width from a copy). */ loaded?: Map<string, Promise<Diagram>>; fill?: {box: {w: number; h: number}; cap: number}; /** ADR 0106 D5: a spec laid out at this width past 940 (the search for the `deck-fill-width` warning). */ wide?: number; /** ADR 0085 D2: the slide's room for this figure, to draw its labels larger when that makes them larger on the slide (also when it is not 'fill'). */ grow?: {box: {w: number; h: number}; cap: number}; /** ADR 0085 D2: draw the labels of the parts that can use it up to this size (the second drawing). */ textSize?: number} = {}): Promise<{ok: true; result: RenderResult; fallback?: string; /** ADR 0106 D5: the `deck-fill-width` warning. */ fillWidth?: string} | {ok: false; errors: string[]}> {
+export async function renderDeckFigure(i: number, spec: unknown, source: string | undefined, cfg: Config, opts: {fresh?: boolean; /** ADR 0148: the named export `source` draws (its default export when left out). */ name?: string; column?: number; columnPx?: number; /** ADR 0106 D1: a .ts figure laid out at this width (its own when left out). */ sourceWidth?: number; /** ADR 0106 D1: the .ts figures already read in this render, by path (each is read once, then laid out at each width from a copy). */ loaded?: Map<string, Promise<Diagram>>; fill?: {box: {w: number; h: number}; cap: number}; /** ADR 0106 D5: a spec laid out at this width past 940 (the search for the `deck-fill-width` warning). */ wide?: number; /** ADR 0085 D2: the slide's room for this figure, to draw its labels larger when that makes them larger on the slide (also when it is not 'fill'). */ grow?: {box: {w: number; h: number}; cap: number}; /** ADR 0085 D2: draw the labels of the parts that can use it up to this size (the second drawing). */ textSize?: number} = {}): Promise<{ok: true; result: RenderResult; fallback?: string; /** ADR 0106 D5: the `deck-fill-width` warning. */ fillWidth?: string} | {ok: false; errors: string[]}> {
   const j = opts.column, at = (p: string | null) => j === undefined ? figurePath(i, p) : columnFigurePath(i, j, p);
   /** The .ts figure, read once (ADR 0106 D1): a watcher's fresh read makes a new copy of its modules each time. */
   const loaded = opts.loaded ?? new Map<string, Promise<Diagram>>(), load = loadOnce(loaded, cfg, opts.fresh);
   /** The .ts figure at layout width `width` (its own when undefined), from a copy: the figure read is never changed. */
   const sourceAt = async (src: string, width: number | undefined): Promise<Diagram> => {
-    const d = {...await load(src)};
+    const d = {...await load(src, opts.name)};
     if (width !== undefined) delete d.fitWidth; // ADR 0106 D5: a figure's width: 'fit' left out with its width
     return width === undefined ? d : width > DOC_LAYOUT_WIDTH ? widenDiagram(d, width) : Object.assign(d, {width});
   };
@@ -55,7 +57,7 @@ export async function renderDeckFigure(i: number, spec: unknown, source: string 
       return {ok: true, result: forSlide(await renderSlideFigure(d, {name: `slide${i + 1}${j === undefined ? '' : `-${j + 1}`}.svg`, budget: 'cacheOnly'}))};
     } catch (e) {
       if (e instanceof SpecError) return {ok: false, errors: e.issues.map(x => `${at(x.path)}: ${x.message}`), why: e.issues[0]?.message ?? ''};
-      return {ok: false, errors: [formatBuildError(source ?? at(''), source ? e : new Error(layoutIssue(s, e).message))], why: e instanceof Error ? e.message : String(e)};
+      return {ok: false, errors: [formatBuildError(source ? sourceLabel(source, opts.name) : at(''), source ? e : new Error(layoutIssue(s, e).message))], why: e instanceof Error ? e.message : String(e)};
     }
   };
   /** ADR 0085 D2: `result` (drawn at layout width `at`, or the spec's own) drawn again with larger labels when that comes out larger on the slide. */
@@ -69,7 +71,7 @@ export async function renderDeckFigure(i: number, spec: unknown, source: string 
   };
   // 'fill' (ADR 0060): a spec that gives no width of its own is laid out at the width that draws it largest in its room, and so is a .ts
   // figure whose diagram() gives none (ADR 0106 D1)
-  const searchable = opts.fill && (source ? await sourceSearchable(load, source) : typeof spec === 'object' && spec !== null && !Array.isArray(spec) && (spec as {width?: unknown}).width === undefined);
+  const searchable = opts.fill && (source ? await sourceSearchable(load, source, opts.name) : typeof spec === 'object' && spec !== null && !Array.isArray(spec) && (spec as {width?: unknown}).width === undefined);
   if (opts.fill && searchable) {
     let errors: string[] = [];
     const found = await fillSearch(opts.fill.box, opts.fill.cap, async width => {
@@ -89,7 +91,7 @@ export async function renderDeckFigure(i: number, spec: unknown, source: string 
     if (!first.ok) return {ok: false, errors: first.errors};
     // ADR 0106 D5: a 'fill' figure that keeps the width it gives, told when leaving that out would fill its room better (compared as
     // drawn, before ADR 0085's larger labels)
-    const said = opts.fill && !first.result.verdict.problems.length ? await fillWidthWarning(i, spec, source, cfg, first.result, opts.fill, {fresh: opts.fresh, column: j, loaded}) : undefined;
+    const said = opts.fill && !first.result.verdict.problems.length ? await fillWidthWarning(i, spec, source, cfg, first.result, opts.fill, {fresh: opts.fresh, column: j, loaded, ...(opts.name ? {name: opts.name} : {})}) : undefined;
     return {ok: true, result: await grown(narrow.spec, first.result, opts.grow, undefined), ...(said ? {fillWidth: said} : {})};
   }
   // a problem that only the deck's own choice of width brings is like a spec error at that width: draw at the document's width and say so (ADR 0059 D3, never an error)
@@ -108,12 +110,26 @@ export function seedVideos(loaded: Map<string, Promise<Diagram>>, videos: Readon
   return loaded;
 }
 
-function loadOnce(loaded: Map<string, Promise<Diagram>>, cfg: Config, fresh?: boolean): (src: string) => Promise<Diagram> {
-  return src => {
-    const known = loaded.get(src);
+/** ADR 0148 D3: each file's module, imported once per render (`read`, the render's map of figures): two exports of one file share its values. */
+const modules = new WeakMap<Map<string, Promise<Diagram>>, Map<string, Promise<Record<string, unknown>>>>();
+
+/** A reader of .ts figures that reads each (a file's default export, or `name`) once into `loaded` (ADR 0106 D1): a watcher's fresh read makes a new copy of its modules each time. */
+function loadOnce(loaded: Map<string, Promise<Diagram>>, cfg: Config, fresh?: boolean): (src: string, name?: string) => Promise<Diagram> {
+  return (src, name) => {
+    const key = sourceLabel(src, name), known = loaded.get(key);
     if (known) return known;
-    const read = import('./load-source.ts').then(m => m.loadDiagram(src, cfg, {fresh}));
-    loaded.set(src, read);
+    let mods = modules.get(loaded);
+    if (!mods) modules.set(loaded, mods = new Map());
+    configureMeasure(cfg);
+    const ls = import('./load-source.ts');
+    let mod = mods.get(src);
+    if (!mod) mods.set(src, mod = ls.then(m => m.importModule(src, {fresh})));
+    const read = Promise.all([ls, mod]).then(([m, got]) => {
+      const d = applyConfig(m.deckExport(got, src, name), cfg);
+      d.sourceDir ??= path.dirname(src); // image() reads a relative path next to the source (resolveImages)
+      return d;
+    });
+    loaded.set(key, read);
     return read;
   };
 }
@@ -124,13 +140,13 @@ function loadOnce(loaded: Map<string, Promise<Diagram>>, cfg: Config, fresh?: bo
  * by the .ts figure's diagram({accept}), or by the project's `accept` (the only way for a spec). Each width is drawn with the figure's own
  * width left out (a .ts figure's `canvas`, `fill` or `slide` is more than a width: such a figure is not searched).
  */
-export async function fillWidthWarning(i: number, spec: unknown, source: string | undefined, cfg: Config, written: RenderResult, room: {box: {w: number; h: number}; cap: number}, opts: {fresh?: boolean; column?: number; loaded?: Map<string, Promise<Diagram>>} = {}): Promise<string | undefined> {
+export async function fillWidthWarning(i: number, spec: unknown, source: string | undefined, cfg: Config, written: RenderResult, room: {box: {w: number; h: number}; cap: number}, opts: {fresh?: boolean; column?: number; loaded?: Map<string, Promise<Diagram>>; /** ADR 0148 */ name?: string} = {}): Promise<string | undefined> {
   if (cfg.accept?.[FILL_WIDTH_RULE]) return undefined;
-  const loaded = opts.loaded ?? new Map<string, Promise<Diagram>>(), base = {fresh: opts.fresh, loaded, ...(opts.column === undefined ? {} : {column: opts.column})};
+  const loaded = opts.loaded ?? new Map<string, Promise<Diagram>>(), base = {fresh: opts.fresh, loaded, ...(opts.column === undefined ? {} : {column: opts.column}), ...(opts.name ? {name: opts.name} : {})};
   let own: Record<string, unknown> = {}, sameAsDefault = false;
   if (source) {
     let d: Diagram;
-    try { d = await loadOnce(loaded, cfg, opts.fresh)(source); } catch { return undefined; }
+    try { d = await loadOnce(loaded, cfg, opts.fresh)(source, opts.name); } catch { return undefined; }
     // canvas, fill and slide size the figure in more ways than its width: leaving them out is not the deck's to suggest
     if (!d.widthSet || d.accept?.[FILL_WIDTH_RULE] || d.canvas || d.fill || d.slide) return undefined;
     sameAsDefault = d.width === DOC_LAYOUT_WIDTH && !d.fitWidth; // drawn at its own width, it is already the search's first drawing
@@ -149,8 +165,8 @@ export async function fillWidthWarning(i: number, spec: unknown, source: string 
 }
 
 /** Whether a .ts figure leaves its layout width to the deck (ADR 0106 D1): its diagram() gives no `width`, `canvas`, `fill` or `slide`; false when it cannot be read (the drawing says why). */
-async function sourceSearchable(load: (src: string) => Promise<Diagram>, source: string): Promise<boolean> {
-  try { return !(await load(source)).widthSet; } catch { return false; }
+async function sourceSearchable(load: (src: string, name?: string) => Promise<Diagram>, source: string, name: string | undefined): Promise<boolean> {
+  try { return !(await load(source, name)).widthSet; } catch { return false; }
 }
 
 /**
@@ -158,10 +174,10 @@ async function sourceSearchable(load: (src: string) => Promise<Diagram>, source:
  * whose diagram() gives none (ADR 0106 D1), at that width; any other only as it is (a narrower width "fails", so the search does not draw
  * the same figure again). `loaded`: the .ts figures read in this render (each read once).
  */
-export async function drawColumnFigure(i: number, j: number, spec: unknown, source: string | undefined, cfg: Config, width: number | null, measureMinPt: (laidOut: RenderResult['laidOut']) => number | null, fresh?: boolean, loaded: Map<string, Promise<Diagram>> = new Map()): Promise<DrawnFigure<RenderResult> & {errors?: string[]}> {
-  const searchable = source ? await sourceSearchable(loadOnce(loaded, cfg, fresh), source) : typeof spec === 'object' && spec !== null && !Array.isArray(spec) && (spec as {width?: unknown}).width === undefined;
+export async function drawColumnFigure(i: number, j: number, spec: unknown, source: string | undefined, cfg: Config, width: number | null, measureMinPt: (laidOut: RenderResult['laidOut']) => number | null, fresh?: boolean, loaded: Map<string, Promise<Diagram>> = new Map(), /** ADR 0148 */ name?: string): Promise<DrawnFigure<RenderResult> & {errors?: string[]}> {
+  const searchable = source ? await sourceSearchable(loadOnce(loaded, cfg, fresh), source, name) : typeof spec === 'object' && spec !== null && !Array.isArray(spec) && (spec as {width?: unknown}).width === undefined;
   if (width !== null && !searchable) return {ok: false, why: 'the figure has a width of its own'};
-  const r = await renderDeckFigure(i, width === null || source ? spec : {...(spec as object), width}, source, cfg, {column: j, fresh, loaded, ...(source && width !== null ? {sourceWidth: width} : {})});
+  const r = await renderDeckFigure(i, width === null || source ? spec : {...(spec as object), width}, source, cfg, {column: j, fresh, loaded, ...(name ? {name} : {}), ...(source && width !== null ? {sourceWidth: width} : {})});
   if (!r.ok) return {ok: false, why: r.errors[0] ?? '', errors: r.errors};
   const lo = r.result.laidOut;
   return {ok: true, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), value: r.result, flags: fillFlags(r.result.verdict), minPt: measureMinPt(lo)};
