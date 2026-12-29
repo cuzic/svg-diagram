@@ -103,7 +103,7 @@ function funnelEdges(tree: TreeBand, placed: LaidOutTree, items: TreeItem[], fir
     const childPolys = polygonsOf(first.get(child)); // the child's own figure only: a chevron inside a group is not the group's edge
     const [pl, pRight] = facingEnds(part, partPolys, below ? 'bottom' : 'top'), [cl, cRight] = facingEnds(cr, childPolys, below ? 'top' : 'bottom');
     const y0 = below ? pr.y + pr.h : pr.y; // from the edge of the parent's band: a part inside it (a swimlane's step) does not draw a line across the parts below it
-    const stage = Math.max((child.band as {reveal?: number}).reveal ?? 0, (must(parent.band) as {reveal?: number}).reveal ?? 0), untils = [(child.band as {until?: number}).until, (must(parent.band) as {until?: number}).until].filter((u): u is number => u !== undefined), until = untils.length ? Math.min(...untils) : undefined; // gone with the earlier of the two
+    const stage = Math.max((child.band as {reveal?: number} | undefined)?.reveal ?? 0, (must(parent.band) as {reveal?: number}).reveal ?? 0), untils = [(child.band as {until?: number} | undefined)?.until, (must(parent.band) as {until?: number}).until].filter((u): u is number => u !== undefined), until = untils.length ? Math.min(...untils) : undefined; // gone with the earlier of the two
     const own = {child: i, ...(stage > (placed.reveal ?? 0) ? {reveal: stage} : {}), ...(until === undefined ? {} : {until})};
     placed.edges.push({points: [{x: pl.x, y: y0}, cl], ...own}, {points: [{x: pRight.x, y: y0}, cRight], ...own});
   });

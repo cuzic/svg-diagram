@@ -127,6 +127,14 @@ test('tree from: the line to a child leaves the named part of the parent band as
   assert.ok(right![0].x - left![0].x < sub.w, 'from one step, narrower than the child band: a funnel that opens');
 });
 
+test('tree from: a plain child (no band of its own) takes the funnel too, without a crash', async () => {
+  const t = tree({label: 'top', w: 800, band: steps(['a1', 'a2', 'a3']), children: [{label: 'sub', from: 'a2'}, {label: 'plain'}]});
+  const r = await checkDiagram(diagram({theme: 'blue', width: 940}).add(t));
+  const p = r.laidOut.laidOut.find((b): b is LaidOutTree => b.type === 'tree')!;
+  assert.deepEqual(r.verdict.problems, []);
+  assert.equal(p.edges.filter(e => e.child === 1).length, 2, 'two lines: the funnel');
+});
+
 test('tree from: mistakes throw', async () => {
   assert.throws(() => tree({label: 'r', from: 'x', w: 300, band: steps(['x'])}), /root has no parent/);
   assert.throws(() => tree({label: 'r', children: [{label: 'c', from: 'x'}]}), /not a band node/);
