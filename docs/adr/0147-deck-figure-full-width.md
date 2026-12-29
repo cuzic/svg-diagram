@@ -3,7 +3,7 @@
 - 状態: 提案
 - 日付: 2026-12-29
 - 基点: `origin/main`(3d6a9b7b)
-- レビュー: Opus 1 回目(`docs/reviews/pr759-round1.md`。Blocker 0・Major 2・Minor 7)、2 回目(`docs/reviews/pr759-round2.md`。Blocker 0・Major 1・Minor 2)。下の「レビューで直したこと」
+- レビュー: Opus 1 回目(`docs/reviews/pr759-round1.md`。Blocker 0・Major 2・Minor 7)、2 回目(`docs/reviews/pr759-round2.md`。Blocker 0・Major 1・Minor 2)、3 回目(`docs/reviews/pr759-round3.md`。Blocker 0・Major 0・Minor 4。収束)。下の「レビューで直したこと」
 - 関連: ADR 0055(PowerPoint のデッキ)、ADR 0058・0059・0061(段組み、段の図の幅、段の幅の自動決め)、ADR 0060(`fit: 'fill'`)、
   ADR 0085(ラベルを大きくする)、ADR 0094(エッジの作業量)、ADR 0096(`areas`)、ADR 0106(`deck-fill-width` と幅の探し方)、
   ADR 0122(Claude Slides への書き出し)、
@@ -89,9 +89,9 @@ spec に `pad: {x: 0}` を書くと 1 つ目はほぼ直る(試しで、幅を�
 ### D1: `fit: 'full'`
 
 - `slide.fit` と `deck.fit` に `'full'` を足す(`'fill' | 'width' | 'full'`)。今と同じく、スライドに書いた値が勝ち、表紙には書けない(`NOT_ON_COVER`)。
-- `'full'` は `'fill'` の探し方をすべて含む。今 `'fill'` かどうかで分けている 6 か所は、1 つの判定 `searchesWidth(fit) = fit !== 'width'`(`lib/deck-layout.ts`)に置き換える:
+- `'full'` は `'fill'` の探し方をすべて含む。今 `'fill'` かどうかで分けている所は、1 つの判定 `searchesWidth(fit) = fit !== 'width'`(`lib/deck-layout.ts`)に置き換える:
   `maxScale`、`autoColumns`(`lib/deck-spec-core.ts`)、`fit === 'fill' && room` の `lib/deck-plan-node.ts`・`lib/present/render-deck.ts`・
-  `lib/pptx-deck-edge-core.ts`(2 か所)。7 か所目の `figureReserve`(`lib/edge-deck-work.ts`)は置き換えでなく、`'full'` の slot を足す(D6)。倍率の上限は `fill` と同じ 1.5。
+  `lib/pptx-deck-edge-core.ts`(2 か所)、`figureReserve`(`lib/edge-deck-work.ts`。D6)の 7 か所。倍率の上限は `fill` と同じ 1.5。
 - U1 では、段・マスの図は `'full'` でも `'fill'` と同じに描く(段の幅の自動決めも幅の探索もする)。広げるのは U2(D7)。
 - 効くのは、幅を探せる図(JSON spec と `.ts` の図)。`.ts` の `canvas`・`slide`・`fill` の図は今のまま(スライドの大きさで描く図で、組む幅を持たない。デッキの spec の図は `canvas` を書けない)。
 
@@ -105,8 +105,12 @@ spec に `pad: {x: 0}` を書くと 1 つ目はほぼ直る(試しで、幅を�
 - inset は図ごとの値にする。`DeckFigure`(`lib/pptx/deck.ts`)、`present` の図、エッジの `deckFigure` に `inset` を持たせ、`planDeckLayout` の `figure` で渡す。
   余白を 0 にした図だけ `inset = PAD_FLOOR`、ほか(`.ts` の `canvas`・`slide`・`fill` の図、U1 の段・マスの図)は 0 で、今と同じ置き方になる。
   `planDeckLayout` は幅の倍率を「空きの幅 ÷ (図の幅 − 2 × inset)」で求め、x を inset × k だけ左にずらす。
+- `pad.x` を 0 にするのは、図の spec(と `.ts` の図の写し)を `renderDeckFigure`・エッジの `plan` の入口で 1 回だけ変える。
+  そうすれば、探索・ラベルを大きくする描画・`deck-fill-width` の比べる描画(`fillWidthWarning` が呼び直す `renderDeckFigure` にも `full` を渡す)・2. の描き直しが、どれも同じ図を描く。
 - k を求める式は、配置のほかに探索(`fillSearch`・`wideSearch`)、ラベルを大きくする判定(`growFigure`)、`deck-fill-width` の比べ(`fillWidthNote`)にもある。
-  これらは変えず、描く関数が返す幅を「`laidOut.width` − 2 × inset」にして、どれも同じ幅で比べる(1. の探索、2. の k、3. の確かめも)。
+  k に渡す中身の幅は 1 つの関数(`contentSize(laidOut, inset)` のような形)だけで作り、`fillSearch` に渡す描く関数、`growFigure` に渡す `sized`(Node)・`drawn`(エッジ)、
+  `fillWidthWarning` と `fillWidth` の `written` のすべてで使う。`fillSearch` の中で返った幅を組む幅と比べる 2 か所(`from.w` と `first.w`)は、中身の幅に 2 × inset を足して組む幅に戻して比べる。
+- 背景のある図(dark)の板は、図の外枠でなく中身の矩形(x + inset × k、幅 − 2 × inset × k)に敷く(`lib/pptx/deck.ts` と `lib/present/slide-svg.ts`)。余白へはみ出すのは、何も描かない部分だけになる。
 - Claude Slides への書き出し(ADR 0122)は中身の矩形を写す。図の外枠は余白へ 4k px はみ出すが、そこは空の余白なので、余白の検査(警告)には線も文字も当たらない。U1 で確かめる。
 - 余白に深く入る置き方(手で広げた後の x 38.7px のような)や、スライドの端までの置き方は作らない(Q2)。
 
@@ -114,7 +118,8 @@ spec に `pad: {x: 0}` を書くと 1 つ目はほぼ直る(試しで、幅を�
 
 1. **探す**: 左右の余白を 0 にした図で、今の `fill` と同じ探し方(`fillSearch`)をする。図が自分の幅を書いていれば、その幅で描く(D4)。
    これで組む幅 W と倍率 k が決まる。k は D2 の inset を除いた幅で求める。ADR 0085 のラベルを大きくした図を採ったときは、その図の k。
-2. **広げる**: W' = floor(空きの幅 ÷ k) + 2 × 4 を求め、W' > W のときだけ組み直す(幅を比べると、浮動小数で同じ幅を描き直すことがあるため)。
+2. **広げる**: W' = floor(空きの幅 ÷ k) + 2 × 4 を求め、W' > W のときだけ組み直す(中身の幅を比べると、浮動小数で同じ幅を描き直すことがあるため)。
+   W は 1. の図の描いた幅(`laidOut.width`。`.ts` の `diagram({width: 'fit'})` では書いた幅より狭い)。広い幅で描き直すと `'fit'` は外れ、W' で組まれる。
    W' が 940 以下なら spec の `width`(整数)で、940 を越えるなら `widenDiagram`(ADR 0060 D7 と同じ内部の指定)で渡す。
    k はそのままにする。このため文字の大きさは 1. と同じで、小さくならない。丸めのずれは 1 回の floor(k px 未満)まで。
 3. **確かめる**: 組み直した図が、空きの高さに入り(組み直した高さ × k ≤ 空きの高さ + 0.5px。高さが変わらない表で小数の誤差で落ちないように)、
@@ -139,9 +144,9 @@ spec に `pad: {x: 0}` を書くと 1 つ目はほぼ直る(試しで、幅を�
 
 - 1 枚の図の置き方は `planDeckLayout` が決めるので、HTML のデッキ・`serve`・`site`・`pptx-deck` の図の位置は同じ式から出る。
 - 広げる処理は、図を探す所 3 か所に入れる: Node の `renderDeckFigure`(`deck-plan-node.ts` と `present/render-deck.ts` が呼ぶ)、
-  エッジの `pptx-deck-edge-core.ts`(MCP の `render_deck`・`export_deck_pptx`)。広げる処理そのものは `lib/deck-layout.ts` の純粋な関数 1 つにする
+  エッジの `pptx-deck-edge-core.ts`(MCP の `export_deck_pptx`。`render_deck` は図を文書の幅で 1 つずつ描くので、`fit` は効かない)。広げる処理そのものは `lib/deck-layout.ts` の純粋な関数 1 つにする
   (`fillSearch` と同じく、描く関数を受け取る)。
-- エッジの作業量の見積もり(`figureReserve`、ADR 0094)は、`'full'` の slot を足し(幅を書いた図も slot 0 でなくなる)、`bench/edge-budget` で係数を測り直す。
+- エッジの作業量の見積もり(`figureReserve`、ADR 0094)は簡略化した描き方のもので、簡略化した後は広げない(D3)。そのため `'full'` は `'fill'` と同じ slot で、判定を `searchesWidth` に置き換えるだけ。2. の描き直しは、今のスライドの作業量として数える。
 
 ### D7: 段とマス(U2)
 
@@ -156,9 +161,10 @@ spec に `pad: {x: 0}` を書くと 1 つ目はほぼ直る(試しで、幅を�
   広げられたかは描いた後にしか分からないので、`deckFindings`(描く前のデッキを見る)ではなく、図を描く所(D6 の 3 か所)でスライドの警告として出す
   (`slides[i].figure` の場所つき)。`deck-fill-width` と同じく、`lib/rules.ts` の図の規則(scope `'diagram'`)にする
   (デッキの規則 `DECK_RULE_DOCS` にすると、`figureAccept` が図の `accept` から外し、描く所で見えなくなる)。
-- 出すのは、スライドに `fit: 'full'` を書いたときだけ。デッキの `fit` から受け継いだときは出さない(`treemap`・`cycle`・`venn` など、広く組むと高くなる図は多く、デッキ全体に書いた人に毎回言わない)。
+- 出すのは、スライドに `fit: 'full'` を書いたときだけ。描く所は、受け継いだ後の `fitOf` の値とは別に、スライドに書いた値(`slide.fit === 'full'`)を受け取って決める。デッキの `fit` から受け継いだときは出さない(`treemap`・`cycle`・`venn` など、広く組むと高くなる図は多く、デッキ全体に書いた人に毎回言わない)。
 - デッキの `accept`(`deck.accept`)で許容できる。Node は今の `cfg.accept`(デッキと案件の `accept` が入っている)を見るだけでよい。
   エッジは今、図を描く所で `accept` を読まない(`deck-fill-width` も黙らせられない)ので、`written.accept`(`figureAccept` を通した値)を図を描く所へ渡す道を足す。
+- MCP では、`deck-full-width` は `export_deck_pptx` の viewer への結果にだけ出る(`deck-fill-width` と同じ)。デッキを書くモデルには届かない(Q5)。
 
 ### D9: しないこと
 
@@ -171,9 +177,9 @@ spec に `pad: {x: 0}` を書くと 1 つ目はほぼ直る(試しで、幅を�
 
 - U1: 1 枚の図のスライド(D1〜D6、D8)。
   - `lib/deck-layout.ts`: `FigureFit` に `'full'`、`searchesWidth`、`maxScale`、広げる関数(`stretchToRoom(box, k, from, draw)` のような形)、`planDeckLayout` の inset。
-  - D1 の 6 か所の置き換えと、`figureReserve` の slot(D6)。`lib/pptx/deck.ts`(`DeckFigure` の `inset`)、`lib/deck-render-figure.ts`(`fill` の引数に `full` を足す、`pad.x` を 0 にする)、`lib/deck-plan-node.ts`、`lib/present/render-deck.ts`、
-    `lib/pptx-deck-edge-core.ts`、`lib/edge-deck-work.ts`(slot と係数)。
-  - `lib/deck-spec-core.ts`: `fit` の enum と説明(スライドとデッキ)。`lib/rules.ts` に図の規則 `deck-full-width`(D8。描く 3 か所で出す。エッジに `accept` を渡す道)。`pnpm schema` で `schema/deck.schema.json`。
+  - D1 の 7 か所の置き換え。`lib/pptx/deck.ts`(`DeckFigure` の `inset`)、`lib/deck-render-figure.ts`(`fill` の引数に `full` を足す、`pad.x` を 0 にする)、`lib/deck-plan-node.ts`、`lib/present/render-deck.ts`、
+    `lib/pptx-deck-edge-core.ts`、`lib/edge-deck-work.ts`、`lib/present/slide-svg.ts`(背景の板)。
+  - `lib/deck-spec-core.ts`: `fit` の enum と説明(スライドとデッキ)。`lib/rules.ts` に図の規則 `deck-full-width`(D8。描く 3 か所で出す。エッジに `accept` を渡す道)と、`lib/rule-ids.ts`・`test/rule-locations.test.ts`。`pnpm schema` で `schema/deck.schema.json`。
   - README のデッキの節(`fit` の行)、`skills/svg-diagram/references/slides.md`(表のスライドの書き方)。
 - U2: 段とマス(D7)。
 - 既存のデッキと golden は変わらない(`'full'` を書かない図には効かない)。PowerPoint の golden も変わらない。
@@ -196,7 +202,8 @@ spec に `pad: {x: 0}` を書くと 1 つ目はほぼ直る(試しで、幅を�
   エッジで作業量を減らした後は広げない。
 - `test/deck-rules.test.ts`: 広く組むと高くなる図(`treemap`)のスライドに `fit: 'full'` を書くと `deck-full-width` が出る、`accept` で消える、
   デッキの `fit: 'full'` から受け継いだときは出ない。表紙に `fit: 'full'` で今と同じ場所つきの誤り。
-- Claude Slides への書き出し(ADR 0122)で、`'full'` の表のスライドに新しい余白の警告が出ない。
+- Claude Slides への書き出し(ADR 0122)で、`'full'` の表のスライド(light と dark の両方)に新しい余白の警告が出ない。dark の表の板が中身の矩形に敷かれる。
+- `'full'` のスライドで `deck-fill-width` が出る/出ない境が、`pad: {x: 0}` を書いた `'fill'` と同じ。`.ts` の `diagram({width: 'fit'})` の表も広がる。
 - `test/schema-files.test.ts`: `pnpm schema` の後で通る。
 - U2: 2 段と `areas` の表の段・マスが、それぞれの空きの幅になる。段の k が 1 より小さい表(W' > 940)。`columnScale: 'same'` で k がそろったまま。
 - 変異: 2. の k を元に戻さない(広げた図で k を求め直す)と 1 つ目のテストが落ちる。3. の高さの確かめを外すと `treemap` のテストが落ちる。
@@ -210,6 +217,8 @@ spec に `pad: {x: 0}` を書くと 1 つ目はほぼ直る(試しで、幅を�
   (b) 余白を狭くする段や、スライドの端までの置き方を足す(勧めない。ADR 0122 の矩形の外に出る)。
 - Q3: 幅を書いた図にも効かせるか。勧め: 効かせる(D4)。効かせないと、報告の 2 枚(幅を書いた図で再現する)は直らず、案 D の `pad: {x: 0}` だけになる。
 - Q4: 段とマス(U2)を最初から入れるか。勧め: U1 の後に続けて入れる(依頼は 1 枚の表のスライドなので、U1 を先に出す。U1 の間も段とマスは `'fill'` と同じに描く)。
+- Q5: MCP の `render_deck` は `fit` を見ない(図を文書の幅で描く)。`deck-full-width` をデッキを書くモデルに知らせるかは、MCP 側の別の作業にするか。
+  勧め: この ADR では扱わず、MCP の `render_deck` の見直しとして別に起票する(依頼は書き出した PowerPoint の表の幅)。
 
 ## レビューで直したこと
 
@@ -233,3 +242,10 @@ spec に `pad: {x: 0}` を書くと 1 つ目はほぼ直る(試しで、幅を�
 | 2 回目 n1 | D3 の 2.: W' > W のときだけ組み直す |
 | 2 回目 n2 | D1: 6 か所の置き換えと、7 か所目の `figureReserve` の slot |
 | 2 回目 n3 | D3 の 1.: ラベルを大きくした図の k |
+| 3 回目 m1 | D2: `pad.x` は入口で 1 回だけ変える。中身の幅は 1 つの関数で作り、`sized`・`drawn`・`written` と `fillSearch` の組む幅との比べにも使う |
+| 3 回目 m2 | D1・D6: `figureReserve` は判定の置き換えだけ(slot も測り直しも要らない) |
+| 3 回目 m3 | D6・D8: MCP は `export_deck_pptx` だけ。`render_deck` は Q5 |
+| 3 回目 m4 | D2: dark の板は中身の矩形に敷く。確かめ方に dark の表 |
+| 3 回目 n1 | D3 の 2.: W は描いた幅(`width: 'fit'` の図) |
+| 3 回目 n2 | D8: スライドに書いた値を別に受け取る |
+| 3 回目 n3 | U1 に `lib/rule-ids.ts`・`test/rule-locations.test.ts` |
