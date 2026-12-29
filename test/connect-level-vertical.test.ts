@@ -93,3 +93,12 @@ test('the ends that cannot move: a point keeps its middle whichever end it is, a
   const vc = await render(row([valueChain({primary: [{label: '購買', id: 'p1'}, {label: '製造', sub: '一次\n二次\n三次', id: 'p2'}]}), short()], {gap: 48}), connect('p2:right', 'b:left'));
   assert.equal(vc.connects[0]!.from.y, mid(vc, 'p2'), 'a valueChain step\'s point');
 });
+
+test('a vertical step\'s side: an end moved onto the box\'s middle stops above the foot (within reads the straight part, PR #766 round 3)', async () => {
+  const d = diagram({theme: 'blue', title: 't', gap: 48, canvas: 'slide'}).add(
+    row([chevron([{label: '受付', id: 'c1', sub: '一\n二\n三\n四\n五'}, {label: '審査', id: 'c2'}], {direction: 'vertical'}), group([box({title: 'a\nb'}), box({title: '短', id: 'b'})], {frame: false})], {gap: 48}),
+    connect('c1:right', 'b:left'));
+  const l = (await renderDiagram(d, {name: 'x.svg', budget: 'cacheOnly'})).laidOut, c = l.connects[0]!, v = chevronStep(l, 'c1');
+  assert.ok(c.from.y <= v.y + v.h - 16, `the start ${c.from.y} is on the straight part (above ${v.y + v.h - 16})`);
+  assert.equal(c.from.y, c.to.y);
+});
