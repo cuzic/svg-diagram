@@ -132,6 +132,12 @@ test('stretchToRoom, amendment 2026-12-29: the scale picked again, the narrowest
   widths.length = 0;
   assert.deepEqual(await stretchToRoom(box, k, from, draw, 4), {value: 'at 2344', miss: null});
   assert.deepEqual(widths, [2344]);
+  // a width that cannot be laid out, or that raises a check the figure as found does not, is passed over: the narrowest past them that fits
+  for (const [what, bad] of [['cannot be laid out', {ok: false as const, why: 'x'}], ['a new check', null]] as const) {
+    const narrowFails = async (width: number): Promise<Drawn<string>> => { const w = width - 8; return w < 1500 ? bad ?? {ok: true, w, h: heightAt(w), value: `at ${width}`, flags: ['new']} : draw(width); };
+    const got = await stretchToRoom(box, k, from, narrowFails, 4, 1.5);
+    assert.deepEqual(got, {value: 'at 1508', miss: null}, `${what}: 1500, the narrowest that fits past the widths that fail (1402 would fit)`);
+  }
 });
 
 test('stretchColumns, amendment 2026-12-29: each column\'s scale picked again; under same, the others laid out again at the least', async () => {
@@ -144,6 +150,10 @@ test('stretchColumns, amendment 2026-12-29: each column\'s scale picked again; u
   assert.deepEqual(await stretchColumns(rooms, 1.5, false, from, draw), [{value: 'c0 at 508', miss: null}, {value: 'c1 as found', miss: null}]);
   // same: column 1 placed at 1.144 too, so laid out again as wide as its room at it: floor(572 / 1.144) = 500
   assert.deepEqual(await stretchColumns(rooms, 1.5, true, from, draw), [{value: 'c0 at 508', miss: null}, {value: 'c1 at 508', miss: null}]);
+  // same: column 1 as found at 200 (500 tall, k 1) with a check (a wrapped command, say), picked again alone to the cap at 381 without it;
+  // the check back at 500, the width of the least scale: not a new one against the figure as found, so laid out there
+  const flagged = [from[0], {...from[1], w: 200, h: 500, flags: ['x']}] as const, back = async (j: number, width: number): Promise<Drawn<string>> => ({...await draw(j, width), flags: j === 1 && width === 508 ? ['x'] : []});
+  assert.deepEqual(await stretchColumns(rooms, 1.5, true, flagged, back), [{value: 'c0 at 508', miss: null}, {value: 'c1 at 508', miss: null}]);
 });
 
 const frames = (pptx: Uint8Array | null, n: number) => [...slideXml(pptx, n).matchAll(new RegExp(FRAME.source, 'g'))].map(m => ({x: Number(m[1]), y: Number(m[2]), w: Number(m[3]), h: Number(m[4])}));
@@ -407,7 +417,7 @@ test('serve, the pptx-deck CLI and the edge place a full figure alike; a .ts tab
   assert.equal(slideXml(cli, 5), slideXml(cliFill, 5), 'a .ts canvas figure: as under fill');
 });
 
-test('deck-fill-width on a full slide: said where a fill slide with pad {x: 0} says it', async () => {
+test('deck-fill-width on a full slide (amendment 2026-12-29): not said, as the scale is picked again with the width or without it (edge, serve)', async () => {
   const long = (n: number, extra: object) => ({version: 1, title: '仮の表', ...extra, parts: [{type: 'table', columns: HEAD.map(label => ({label})),
     rows: Array.from({length: n}, (_, r) => [`項目 ${r + 1}`, 'ここには少し長めの説明の文が入り、狭い幅では二行か三行に折り返します', '係 A', '4 月', 'もう少し長い説明の文がここに入ります'])}]});
   // told: a narrow table held back by its height; not: a 940 one held back by the room's width (nothing to gain by leaving the width out)
@@ -416,7 +426,15 @@ test('deck-fill-width on a full slide: said where a fill slide with pad {x: 0} s
   const fill = await edge({slides: slides('fill', true)}), full = await edge({slides: slides('full', false)});
   assert.equal(said(fill).length, 1);
   assert.match(said(fill)[0] ?? '', /^slides\[0\]\.figure: /);
-  assert.deepEqual(said(full), said(fill), 'the same slide, by the same gain');
+  assert.deepEqual(said(full), []);
+  // the narrow table with its width and without it: one scale once widened, so leaving the width out gains nothing
+  const free = await edge({slides: [{title: '幅を書かない表', figure: (({width: _w, ...rest}) => rest)(long(6, {width: 480})), fit: 'full'}]});
+  near(full.slides[0]?.scale ?? 0, free.slides[0]?.scale ?? 1, 2e-3, 'with its width and without it');
+  const f = path.join(tmp, 'fill-width-full.json');
+  fs.writeFileSync(f, JSON.stringify({slides: slides('full', false)}));
+  const loaded = loadDeck(f);
+  assert.ok(loaded.ok);
+  assert.deepEqual((await renderDeck(loaded.loaded, cfg)).warnings.filter(w => w.includes('deck-fill-width')), [], 'serve');
 });
 
 test('deck-full-width: a figure that comes out too tall when widened is kept and said where the slide asks for full; accept and the deck\'s fit keep it quiet', async () => {

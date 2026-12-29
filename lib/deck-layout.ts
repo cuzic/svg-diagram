@@ -334,7 +334,7 @@ export const columnLayoutWidth = (px: number, range: {min: number; max: number})
 /**
  * The scale of each column's (or cell's) figure in its room (`rooms[j]`): as large as it fits up to `cap`, its inset (ADR 0147 D2) left out
  * of its width; with `same` (columnScale 'same'), every figure at the least of them. Undefined where there is no figure or room. ADR 0147 D7
- * widens a 'full' slide's column figures at these scales, so they are placed at them again.
+ * (stretchColumns) picks a 'full' slide's column figures' scales again from their own, and lays them out so these come out as picked.
  */
 export function columnScales(figures: readonly (FigureIn | undefined)[], rooms: readonly ({w: number; h: number} | null | undefined)[], cap: number, same: boolean): (number | undefined)[] {
   const ks = figures.map((f, j) => { const r = rooms[j]; return f && r ? Math.min(r.w / contentWidth(f.w, f.inset ?? 0), r.h / f.h, cap) : undefined; });
@@ -891,8 +891,9 @@ export async function stretchColumns<T>(rooms: readonly ({w: number; h: number} 
     for (const [j, f] of from.entries()) {
       const o = out[j], room = rooms[j], k = scaled[j];
       if (!f?.inset || !o || !room || k === undefined || !(k > least)) continue;
-      const again = await stretch(room, least, o.d, width => draw(j, width), f.inset, least);
-      out[j] = {d: again.d, miss: again.d === o.d ? again.miss ?? o.miss : null};
+      // from the figure as picked (it fits at least), its new checks still told against the figure as found
+      const again = await stretch(room, least, {...o.d, flags: f.flags}, width => draw(j, width), f.inset, least);
+      out[j] = {d: again.d, miss: again.miss ?? (again.d.value === o.d.value ? o.miss : null)};
     }
   }
   return out.map(o => o && {value: o.d.value, miss: o.miss});
