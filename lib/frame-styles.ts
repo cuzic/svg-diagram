@@ -11,11 +11,11 @@ import {assertFrameTone, assertOneOf, EMPHASIS_TONES, TEXT_TONES} from './dsl/sh
 import type {FrameStyle, FrameStyles, GroupBand, GroupStroke} from './types/containers.ts';
 import type {BoxTone} from './types/text-bands.ts';
 
-const STYLE_KEYS: readonly string[] = ['icon', 'stroke', 'tone', 'dashed', 'titleTone'];
+const STYLE_KEYS: readonly string[] = ['icon', 'stroke', 'tone', 'dashed', 'titleTone', 'header'];
 
 /** One named style, validated and normalised (lower-case hex). `at` names the style for messages. */
 function checkFrameStyle(style: unknown, at: string): FrameStyle {
-  if (typeof style !== 'object' || style === null || Array.isArray(style)) throw new Error(`${at} must be an object like {icon, stroke, tone, dashed, titleTone}`);
+  if (typeof style !== 'object' || style === null || Array.isArray(style)) throw new Error(`${at} must be an object like {icon, stroke, tone, dashed, titleTone, header}`);
   const s = style as Record<string, unknown>;
   for (const k of Object.keys(s)) if (!STYLE_KEYS.includes(k)) throw new Error(`${at}: unknown key "${k}" (one of ${STYLE_KEYS.join(', ')})`);
   const o: FrameStyle = {};
@@ -39,6 +39,10 @@ function checkFrameStyle(style: unknown, at: string): FrameStyle {
   if (s['titleTone'] !== undefined) {
     assertOneOf(s['titleTone'], TEXT_TONES, `${at}.titleTone`);
     o.titleTone = s['titleTone'] as FrameStyle['titleTone'];
+  }
+  if (s['header'] !== undefined) {
+    assertOneOf(s['header'], ['text', 'band'], `${at}.header`);
+    o.header = s['header'] as FrameStyle['header'];
   }
   return o;
 }
@@ -84,6 +88,8 @@ export function resolveGroupFrameStyle(data: GroupBand, styles: FrameStyles | un
     else if (data.tone === 'plain') data.dashed = true;
   }
   if (data.titleTone === undefined && style.titleTone !== undefined) data.titleTone = style.titleTone;
+  if (data.header === undefined && style.header !== undefined) data.header = style.header;
+  if (data.header === 'band' && !data.title) throw new Error(`group({frameStyle: '${name}'}) needs a title — the style's header: 'band' is the title's strip`);
   if (data.icon !== undefined && !data.title) throw new Error(`group({frameStyle: '${name}'}) needs a title — the icon sits left of the title's first line`);
   delete data.frameStyle;
 }

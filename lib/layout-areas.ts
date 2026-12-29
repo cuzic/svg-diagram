@@ -2,7 +2,7 @@ import {areasColumns} from './areas.ts';
 import {canvasRowHeights, canvasSpan, trackRowYs} from './canvas.ts';
 import {restoreCtx, snapshotCtx} from './layout-ctx.ts';
 import type {LayoutCtx} from './layout-ctx.ts';
-import {GROUP_FILL_MIN, layoutGroupAt} from './layout-group.ts';
+import {GROUP_FILL_MIN, layoutGroupAt, withRowBands} from './layout-group.ts';
 import type {GroupFill} from './layout-group.ts';
 import {CANVAS_MIN_REGION_W} from './layout-util.ts';
 import {must} from './must.ts';
@@ -24,7 +24,9 @@ export function layoutAreas(band: AreasBand, ctx: LayoutCtx, padX: number, cw: n
   });
   const top = Math.ceil(ctx.y / 4 - 1e-6) * 4; // on the 4px grid (gap and rowGap are multiples of 4): every row edge is too
   const before = snapshotCtx(ctx);
-  const needs = band.children.map((c, i) => {
+  // a band's row is the one its cell starts in (ADR 0143 D1)
+  const children = withRowBands(band.children, ctx, i => must(cells[i]).w, i => must(band.place[i]).row);
+  const needs = children.map((c, i) => {
     const s = must(cells[i]);
     ctx.y = top;
     if (c.type === 'box') return ctx.placeBoxLike(c, s.x, top, s.w, true).h;
@@ -34,7 +36,7 @@ export function layoutAreas(band: AreasBand, ctx: LayoutCtx, padX: number, cw: n
   });
   restoreCtx(ctx, before); // take back the ids and connectors the measuring registered
   const rows = canvasRowHeights(band, needs, rowGap, 0), ys = trackRowYs(top, rows, rowGap);
-  band.children.forEach((c, i) => {
+  children.forEach((c, i) => {
     const s = must(cells[i]), p = must(band.place[i]), y = must(ys[p.row]), h = must(ys[p.row + p.rs]) - rowGap - y;
     ctx.y = y;
     if (c.type === 'box') {

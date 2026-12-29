@@ -1,6 +1,6 @@
 # ADR 0143: group の見出しを塗りの帯にする(`header: 'band'`)
 
-- 状態: 決定
+- 状態: 実装済み
 - 日付: 2026-12-27
 - 基点: `origin/main`
 - 関連: `lib/layout-group.ts`(`layoutGroupAt`)、`lib/layout-group-row.ts`、`lib/layout-areas.ts`、`lib/layout-util.ts`(`groupTitleBand`)、
@@ -71,6 +71,7 @@
   - 帯は枠の色なので、`c1`〜`c4` の帯は白黒にすると近い(L* 47.9 / 44.2 / 35.8 / 39.9。10 以上離れるのは `c1` と `c3` だけ)。
   README には、白黒でも分かれる組(`c1` と `c3` など)か、題名に段の名前を書くことを勧める。
 - `a11y-nontext-contrast` は変えない(帯は枠の色なので、枠と同じ扱い)。
+- 帯の題名は強調(span)も `ink` で描くので、`a11y-color-only-emphasis` の対象にしない(色分けのトーンの箱と同じ。PR #753 round 1 で決着)。
 
 ### D4: JSON spec・文書・例
 

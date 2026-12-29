@@ -16508,6 +16508,14 @@
                 "type": "boolean",
                 "description": "group: a dashed frame."
               },
+              "header": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "band"
+                ],
+                "description": "group: 'band' = the title on a strip in the frame colour (needs title). c1 and c3 stay apart in grey."
+              },
               "valign": {
                 "type": "string",
                 "enum": [
@@ -16614,6 +16622,13 @@
                     },
                     "dashed": {
                       "type": "boolean"
+                    },
+                    "header": {
+                      "type": "string",
+                      "enum": [
+                        "text",
+                        "band"
+                      ]
                     },
                     "valign": {
                       "type": "string",

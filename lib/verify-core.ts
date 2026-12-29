@@ -22,6 +22,7 @@
 // based render check stays as the final safety net for exactly those two
 // gaps — verify() is the fast, primary check; lint is the backstop.
 
+import {strokeEnvDefOf} from './band-def.ts';
 import {toneEnv} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import {DARK_NOTE, mergeSides} from './appearance-auto.ts';
@@ -71,7 +72,8 @@ export interface VerifyServices {
 
 // `problems` fail the build; `warnings` (text volume, and the rules of rules.ts) never do.
 export function verifyWithServices(services: VerifyServices, d: LaidOutDiagram): Verdict {
-  const tones = toneEnv(d.tones, d.palette);
+  // a band kind's own colours (group({stroke}) with its dark side) join as in emit-svg-core.ts, so the checks paint what is drawn
+  const tones = strokeEnvDefOf(d.bands)?.strokeEnv?.(d.tones, d.bands, d.palette) ?? toneEnv(d.tones, d.palette);
   const verified = d.appearance === 'auto' ? verifyAuto(services, d, tones) : verifyWith(services, d, tones);
   return {ok: verified.issues.length === 0, problems: verified.issues.map(i => i.message), ...verified};
 }

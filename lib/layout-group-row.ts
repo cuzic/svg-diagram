@@ -1,6 +1,6 @@
 import type {LayoutCtx} from './layout-ctx.ts';
 import {snapshotCtx, restoreCtx} from './layout-ctx.ts';
-import {GROUP_FILL_MIN, layoutGroupAt} from './layout-group.ts';
+import {GROUP_FILL_MIN, layoutGroupAt, withRowBands} from './layout-group.ts';
 import type {GroupFill} from './layout-group.ts';
 import {evenSplit, rowChildGeometry, snapGrid} from './layout-util.ts';
 import {registerRowSlots} from './layout-row.ts';
@@ -16,10 +16,11 @@ export function layoutGroupRow(band: GroupRowBand, ctx: LayoutCtx, padX: number,
   const {widths, xOffsets} = rowChildGeometry({...band, gap: rowGap}, cw), even = evenSplit(band);
   const top0 = ctx.y, rowTop = snapGrid(top0); // on the grid; the cursor moves on from where it was (no drift)
   const before = snapshotCtx(ctx);
+  const children = withRowBands(band.children, ctx, i => must(widths[i]));
   const place = (fills: (GroupFill | undefined)[]) => {
     const stretch: ((h: number) => void)[] = [], natural: number[] = [];
     let rowHeight = 0;
-    band.children.forEach((child, i) => {
+    children.forEach((child, i) => {
       ctx.y = top0;
       const x = padX + must(xOffsets[i]), w = must(widths[i]);
       if (child.type === 'box') {

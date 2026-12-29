@@ -45,7 +45,7 @@ import type {Band, LaidOutBand, LaidOutDiagram} from './types/index.ts';
 import type {BoxBand, CaptionBand} from './types/text-bands.ts';
 import type {Finding} from './types/verdicts.ts';
 import {fullWidthUnits} from './verify-caption.ts';
-import {grayToneFindings} from './verify-gray-tones.ts';
+import {bandGrayFindings, grayToneFindings, headerBandSamples} from './verify-gray-tones.ts';
 import {tableBadgeColors} from './table-badge.ts';
 import {xmlProblems} from './xml-check.ts';
 /** The tones stat() acts on (ADR 0109 D4): its type, TextTone | solid | solid-danger | c1..c6, and the aliases ok / warn / off (TONE_ALIAS) that colour the value too. */
@@ -140,6 +140,10 @@ function textContrast(d: LaidOutDiagram, tones: ToneEnv, out: Finding[]): void {
       if (!b.dim && !isColourTone(boxTone)) for (const run of b.wrappedRuns ?? []) for (const sp of run.spans ?? []) if (sp.tone) check(b, resolveTextColor(tones, sp.tone, d.day), bg, `「${sp.text.slice(0, 14)}」`);
       if (b.tag) check(b, PALETTE.bg, colorOf(toneStyle(tones, b.tagTone === 'danger' || b.tagTone === 'muted' ? b.tagTone : 'accent').ink, d.day), `タグ「${b.tag}」`);
     } else if (b.type === 'caption') {
+      if (b.ink && b.bandFill) { // a banded group title: every run and span is the ink, on the band (ADR 0143 D3)
+        if (!b.dim) check(b, b.ink, b.bandFill, 'グループの見出し帯');
+        continue;
+      }
       for (const run of b.wrappedRuns ?? []) check(b, resolveTextColor(tones, run.tone, d.day), PALETTE.bg, `「${String(run.text).slice(0, 14)}」`);
       for (const run of b.wrappedRuns ?? []) for (const sp of run.spans ?? []) if (sp.tone) check(b, resolveTextColor(tones, sp.tone, d.day), PALETTE.bg, `「${sp.text.slice(0, 14)}」`);
     } else if (b.type === 'table') {
@@ -167,6 +171,7 @@ function colourOnlyEmphasis(d: LaidOutDiagram, out: Finding[]): void {
     if (b.type !== 'box' && b.type !== 'banner' && b.type !== 'caption') continue;
     if (b.dim) continue;
     if (isColourTone(b.tone)) continue; // on c1..c6 an em.* colour is drawn in the fill's text colour: no colour emphasis
+    if ('ink' in b && b.ink) continue; // a banded group title draws every em.* piece in its ink (ADR 0143)
     for (const run of b.wrappedRuns ?? []) for (const sp of run.spans ?? []) if ((sp.tone === 'danger' || sp.tone === 'accent') && !sp.bold) { words.push(`「${sp.text.slice(0, 14)}」`); parts.add(b); }
   }
   if (words.length) out.push({...fromSources([...parts].map(b => sourceOf(b))), rule: 'a11y-color-only-emphasis', severity: 'warn', message: `色だけで強調した語: ${words.slice(0, 6).join('')}${words.length > 6 ? ` ほか ${words.length - 6} 件` : ''}。em.b() も併用する`});
@@ -276,7 +281,7 @@ const legacyDiagramFindings: CoreFindings = (diagram, _stage, definitionOf) => {
     textContrast(side, tones, out);
     colourOnlyEmphasis(side, out);
     nonTextContrast(side, tones, strokes, out);
-    return [...out, ...grayToneFindings(side, tones, samples, marks)];
+    return [...out, ...grayToneFindings(side, tones, samples, marks), ...bandGrayFindings(side, tones, headerBandSamples(side.laidOut))];
   };
   const colors = diagram.appearance === 'auto'
     ? mergeSides(

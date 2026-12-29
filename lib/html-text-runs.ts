@@ -13,16 +13,16 @@ function spans(sp: Span[], run: WrappedRun, color: string, day: Theme, tones: To
   }).join('');
 }
 
-export function textRuns(runs: WrappedRun[], o: {originX: number; originY: number; w: number; align: Align; day: Theme; tones: ToneEnv; fb: FontBox; dim?: boolean; boxTone?: EmphasisTone}): string {
+export function textRuns(runs: WrappedRun[], o: {originX: number; originY: number; w: number; align: Align; day: Theme; tones: ToneEnv; fb: FontBox; dim?: boolean; boxTone?: EmphasisTone; /** a banded group title's colour, for every run and span (ADR 0143) */ ink?: string}): string {
   const out: string[] = [];
   for (const run of runs) {
-    const color = o.dim ? PALETTE.muted : runColorOf(o.tones, run.tone, o.boxTone, o.day);
+    const color = o.dim ? PALETTE.muted : o.ink ?? runColorOf(o.tones, run.tone, o.boxTone, o.day);
     const indent = run.indent ?? 0;
     const {ascent, descent} = o.fb(run.size, run.weight, run.mono);
     run.lines.forEach((line, i) => {
       const top = o.originY + must(run.lineYs[i]) - ascent; // one y per line
       const lineSpans = run.lineSpans?.[i];
-      const content = lineSpans ? spans(lineSpans, run, color, o.day, o.tones, o.dim || isColourTone(o.boxTone)) : esc(line).trim();
+      const content = lineSpans ? spans(lineSpans, run, color, o.day, o.tones, o.dim || isColourTone(o.boxTone) || o.ink !== undefined) : esc(line).trim();
       out.push(`<div class="sd-t${run.mono ? ' sd-m' : ''}" style="left:${px(o.originX + indent)};top:${px(top)};width:${px(o.w - indent)};text-align:${o.align};font-size:${run.size}px;font-weight:${run.weight};line-height:${ascent + descent}px;color:${color}">${content}</div>`);
     });
   }

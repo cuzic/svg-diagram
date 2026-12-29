@@ -32,7 +32,7 @@ const NAME = /^[A-Za-z][A-Za-z0-9_-]*$/;
 type Kind = 'box' | 'group' | 'caption';
 const FIELDS: Record<Kind, readonly string[]> = {
   box: ['id', 'kind', 'title', 'body', 'lines', 'tone', 'stamp', 'icon'],
-  group: ['id', 'kind', 'title', 'tone', 'dashed', 'valign', 'children', 'areas', 'cols', 'gap', 'rowGap'],
+  group: ['id', 'kind', 'title', 'tone', 'dashed', 'header', 'valign', 'children', 'areas', 'cols', 'gap', 'rowGap'],
   caption: ['id', 'kind', 'text', 'bold', 'tone'],
 };
 const REQUIRED: Record<Kind, string> = {box: 'title', group: 'children', caption: 'text'};
@@ -72,6 +72,7 @@ function nodeSchema(depth: number): JsonSchema {
     icon: d(iconField('box: beside the title')),
     ...(nests ? {
       dashed: d({type: 'boolean', description: 'group: a dashed frame.'}),
+      header: d({...oneOf('text', 'band'), description: "group: 'band' = the title on a strip in the frame colour (needs title). c1 and c3 stay apart in grey."}),
       valign: d({...oneOf('top', 'center', 'stretch'), description: 'group: where the children sit when the frame is taller than they are (default center).'}),
       children: {...list(nodeSchema(depth + 1), BOARD_MAX_CHILDREN, 1), description: top ? 'group (required): the nodes in the frame: boxes, captions and groups (a group in a group holds no further group). Stacked top to bottom, unless the group has areas.' : 'group (required): boxes and captions, no group.'},
       areas: top ? AREAS("a group's children") : short(AREAS('')),
@@ -154,6 +155,7 @@ function walk(part: Json, at: string, issues: SpecIssue[]): {byId: Map<string, N
     }
     if (kind === 'group') {
       const tpl = n['areas'] as string[] | undefined;
+      if (n['header'] === 'band' && !n['title']) issues.push({path: `${path}.header`, message: "'band' needs a title: the band is the title's strip (write title, or leave header out)"});
       if (tpl === undefined) for (const k of ['cols', 'gap', 'rowGap']) if (n[k] !== undefined) issues.push({path: `${path}.${k}`, message: 'needs areas: without areas a group stacks its children top to bottom'});
       const kids = visit(items(n, 'children'), `${path}.children`, depth + 1, node, tpl !== undefined);
       containers.set(node, {place: tpl === undefined ? null : template(tpl, `${path}.areas`, n, path, kids, true, issues)});
@@ -400,7 +402,7 @@ export function defineBoardPart<Result extends object>({areas, box, caption, con
     if (kind === 'caption') return caption(n['text'] as string, pick(n, ['bold', 'tone']) as never);
     const kids = items(n, 'children'), tpl = n['areas'] as string[] | undefined;
     const inner = tpl === undefined ? kids.map(build) : [areas(tpl, cellsOf(kids) as never, areasOpts(n) as never)];
-    return group(inner as never, pick(n, ['id', 'title', 'tone', 'dashed', 'valign']) as never);
+    return group(inner as never, pick(n, ['id', 'title', 'tone', 'dashed', 'header', 'valign']) as never);
   }
   const cellsOf = (nodes: readonly Json[]): Json => Object.fromEntries(nodes.map(n => [n['id'] as string, build(n)]));
 
