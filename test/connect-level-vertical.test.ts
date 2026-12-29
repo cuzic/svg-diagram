@@ -116,7 +116,7 @@ test('a round node keeps a left / right end at the middle of its side: a circle 
     ['emblem circle', emblem([{label: '丸', id: 'e'}], {shape: 'circle'}), 'e'],
     ['emblem diamond', emblem([{label: '形', id: 'e'}], {shape: 'diamond'}), 'e'],
     ['emblem hexagon', emblem([{label: '形', id: 'e'}], {shape: 'hexagon'}), 'e'],
-    ['emblem pill', emblem([{label: '形', id: 'e'}], {shape: 'pill'}), 'e'],
+    ['emblem pill', emblem([{label: '形', id: 'e', sub: '一\n二\n三'}], {shape: 'pill'}), 'e'], // taller than the box beside it, so its end is the one to hold
   ];
   for (const [what, shape, id] of cases) {
     const l = await render(row([shape, short()] as never, {gap: 48}), connect(`${id}:right`, 'b:left'));
