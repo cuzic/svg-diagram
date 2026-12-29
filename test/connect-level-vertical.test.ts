@@ -119,7 +119,7 @@ test('a round node keeps a left / right end at the middle of its side: a circle 
     ['emblem pill', emblem([{label: '形', id: 'e'}], {shape: 'pill'}), 'e'],
   ];
   for (const [what, shape, id] of cases) {
-    const l = await render(row([shape, short()], {gap: 48}), connect(`${id}:right`, 'b:left'));
+    const l = await render(row([shape, short()] as never, {gap: 48}), connect(`${id}:right`, 'b:left'));
     const v = chevronStep(l, id);
     assert.equal(l.connects[0]!.from.y, v.y + v.h / 2, what);
   }
