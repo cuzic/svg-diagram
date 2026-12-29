@@ -159,6 +159,8 @@ export interface DiagramOpts {
   slide?: SlideRef;
   /** A whole-slide 16:9 canvas (1280x720 by default) shown 1:1, with a minimum text size lint. Not with `slide` / `fill`. */
   canvas?: 'slide' | Partial<SlideCanvas>;
+  /** ADR 0144 D1: the document figure's text scale, 1 to 1.5 (default 1). Every role, the connector label and the tag, and the icons / marks that grow with the text, are drawn at this scale; the margins, gaps, lines and the width are not. Not with `canvas`, `slide`, `fill` or `day`. */
+  textScale?: number;
   /** fit-figure slide: build to the measured slot, growing fonts to use the slack. Needs `slide`. */
   fill?: boolean;
   /** Options every connect() / branch() of this diagram starts from; see ConnectDefaults. */
@@ -257,6 +259,8 @@ export interface DiagramData {
   minEffectiveFont?: number;
   slide?: SlideRef;
   canvas?: SlideCanvas;
+  /** `diagram({textScale})` as written (ADR 0144 D1). Absent = 1. */
+  textScale?: number;
   fill: boolean;
   connectDefaults?: ConnectDefaults;
   wireframeDefaults?: WireframeDefaults;

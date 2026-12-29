@@ -7,7 +7,7 @@ export const RULE_IDS: ReadonlySet<string> = new Set([
   'comic-bubble-wide', 'comic-cast-similar', 'comic-follower-split', 'comic-orphan-line', 'comic-value-invalid', 'comic-values-unknown',
   'concentric-label-crossing', 'connect-label-covers-arrow', 'curve-plot-size', 'deck-fill-width', 'density', 'density-compact-restored', 'doc-alt-empty', 'doc-alt-long',
   'doc-image-missing', 'doc-images-keep-unused', 'doc-notes-mismatch', 'doc-notes-missing', 'doc-orphan-png', 'doc-orphan-svg', 'doc-png-has-svg', 'doc-png-no-source',
-  'doc-svg-no-source', 'doc-width', 'draft-status', 'edge-bends', 'edge-crossings', 'edge-parallel', 'flowchart-decision-edges', 'font-floor-lowered',
+  'doc-small-text', 'doc-svg-no-source', 'doc-width', 'draft-status', 'edge-bends', 'edge-crossings', 'edge-parallel', 'flowchart-decision-edges', 'font-floor-lowered',
   'forest-clipped', 'forest-weight-partial', 'fta-gate-one-input', 'fta-single-point', 'fta-top-is-leaf', 'fta-undeveloped-left',
   'fta-vote-degenerate', 'funnel-values-rise',
   'geo-map-distorted', 'geo-map-listed', 'geo-map-markers-overlap', 'geo-map-no-source', 'geo-map-outline-outside', 'geo-map-routes-alike',

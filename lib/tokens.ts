@@ -373,8 +373,9 @@ export const SLIDE_CANVAS = {width: 1280, height: 720, minText: 24};
 export function canvasFontScale(minText: number): number {
   return Math.ceil(minText / Math.min(...Object.values(ROLES), 14) * 100) / 100;
 }
-/** The scale a figure's geometry (icons, BPMN marks) is laid out at: the canvas's font scale, 1 off a canvas. */
-export const geometryScaleOf = (canvas?: {minText: number}): number => canvas ? canvasFontScale(canvas.minText) : 1;
+/** The scale a figure's geometry (icons, BPMN marks) is laid out at: the canvas's font scale, else a document figure's `textScale` (ADR 0144 D1), else 1.
+ *  The margins and gaps grow only with the canvas's: call it without `textScale` for those. */
+export const geometryScaleOf = (canvas?: {minText: number}, textScale = 1): number => canvas ? canvasFontScale(canvas.minText) : textScale;
 /** What a stat() value may shrink to at scale 1 (px): ADR 0024 D4 (the slide canvas's minText, about 1.7x the 14px label). */
 export const STAT_FIT_MIN = 24;
 /**

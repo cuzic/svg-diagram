@@ -61,6 +61,10 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
   if (opts.width === 'fit' && (opts.canvas !== undefined || opts.fill || opts.slide)) throw new Error("diagram({width: 'fit'}) is for a document figure: a `canvas` is drawn 1:1, and `fill` / `slide` fit a measured slot");
   if (opts.canvas !== undefined && opts.canvas !== 'slide' && opts.canvas.minText !== undefined) checkMinText(opts.canvas.minText, 'diagram({canvas: {minText}})');
   if (opts.canvas !== undefined && opts.canvas !== 'slide' && opts.canvas.fit !== undefined && opts.canvas.fit !== 'content') throw new Error(`diagram({canvas: {fit}}) must be 'content' (the canvas shrinks to its content, up to height) or left out (got ${JSON.stringify(opts.canvas.fit)})`);
+  if (opts.textScale !== undefined) {
+    if (typeof opts.textScale !== 'number' || !Number.isFinite(opts.textScale) || opts.textScale < 1 || opts.textScale > 1.5) throw new Error(`diagram({textScale}) は 1 以上 1.5 以下の数にする(${JSON.stringify(opts.textScale)} は使えない)`);
+    if (opts.canvas !== undefined || opts.slide || opts.fill || opts.day !== undefined) throw new Error('diagram({textScale}) は文書の図(theme)の文字の倍率。canvas・slide・fill・day とは一緒に書けない(canvas の文字は minText で決める)');
+  }
   const canvas = opts.canvas === undefined ? undefined : {...SLIDE_CANVAS, ...(opts.canvas === 'slide' ? {} : opts.canvas)};
   const d: DiagramData = {
     ...(opts.lang === undefined ? {} : {lang: opts.lang}),
@@ -83,6 +87,7 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
     ...(opts.width !== undefined || opts.canvas !== undefined || opts.fill || opts.slide ? {widthSet: true as const} : {}), // ADR 0106 D1
     ...(opts.maxWidth === undefined ? {} : {maxWidth: opts.maxWidth}), // the doc-width threshold (not the layout width), the project's maxWidth is used only when this is left out
     canvas,
+    ...(opts.textScale === undefined ? {} : {textScale: opts.textScale}),
     padX: typeof opts.pad === 'object' ? opts.pad.x ?? 20 : opts.pad ?? 20,
     padY: typeof opts.pad === 'object' ? opts.pad.y ?? 20 : opts.pad ?? 20,
     gap: opts.gap ?? 16,

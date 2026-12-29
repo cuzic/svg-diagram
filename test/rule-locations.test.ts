@@ -337,6 +337,7 @@ const EXPECTED_SCOPE = {
   'canvas-region-empty': 'band',
   'one-story': 'diagram',
   'slide-min-text': 'diagram',
+  'doc-small-text': 'diagram',
   'font-floor-lowered': 'diagram',
   'box-size-ignored': 'band-grouped',
   'stat-no-source': 'band',

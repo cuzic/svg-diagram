@@ -20,9 +20,9 @@ export const BOX_INNER_GAP = 8;      // vertical gap between title/body/note run
 export const STEP_BADGE_R = 15;
 export const STEP_BADGE_GAP = 10;
 export const STEP_INDENT = 2 * STEP_BADGE_R + STEP_BADGE_GAP; // how far the title's first line is pushed right to clear the badge
-/** How much a canvas diagram scales the step badge with its text (the canvas sets `roles.tag`; a document figure: 1, so its output is unchanged). */
+/** How much a canvas diagram, or a document figure with textScale (ADR 0144 D1), scales the step badge with its text (both set `roles.tag`; any other figure: 1, so its output is unchanged). */
 export const stepBadgeScale = (roles: Roles): number => (roles.tag ?? STEP_TAG_BASE) / STEP_TAG_BASE;
-const STEP_TAG_BASE = 14; // TAG_SIZE (tokens.ts): the tag text a canvas scales from
+const STEP_TAG_BASE = 14; // TAG_SIZE (tokens.ts): the tag text a canvas or a text scale scales from
 /** The step badge at the diagram's scale. A document figure keeps the fixed geometry above. A canvas grows it with the title, but no
  *  further than its line: the box's gaps do not scale, so a badge scaled whole would reach into the body line under the title. */
 export function stepBadgeGeom(roles: Roles): {r: number; offset: number; indent: number; size: number} {

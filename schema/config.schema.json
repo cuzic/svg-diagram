@@ -571,6 +571,11 @@
           "minLength": 1,
           "description": "文書の図が縦に長い（高さが幅の 1.5 倍超。本の版面は縦横比が 1.5〜1.6 ほど）。部品に応じて、段組み（causeTree の fold、row の cols）か分割を検討する（許容する理由を書く）"
         },
+        "doc-small-text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "文書の図の文字の倍率（diagram({textScale})）に従わない部品の文字が、倍率をかけた本文（14px × 倍率）より小さい（ワイヤーフレーム・チャット・コミックなど）（許容する理由を書く）"
+        },
         "doc-width": {
           "type": "string",
           "minLength": 1,
