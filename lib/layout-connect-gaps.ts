@@ -25,10 +25,10 @@ export function prepareConnectorGaps(
   const refOf = (r: string) => { const p = parseRef(r); return {...p, id: must(p.id.split('#')[0])}; }; // `row#2` (a step of a row with arrows, by number): the row
   const labelled = spaced.filter(c => c.route === 'straight');
   const fans = spaced.filter(c => c.route === 'elbow').flatMap(c => { const f = refOf(c.from), t = refOf(c.to); return f.side === 'bottom' && t.side === 'top' ? [{c, from: f.id, to: t.id}] : []; });
-  // a band's own id, its items' (a chevron's steps: BandDef.ids) and its children's.
+  // a band's own id, its steps' (a chevron's: BandDef.mainLine) and its children's.
   const idsIn = (b: Band, out = new Set<string>()): Set<string> => {
     const x = b as {id?: string}; if (x.id) out.add(x.id);
-    for (const id of defOf(b)?.ids?.(b) ?? []) out.add(id);
+    for (const id of defOf(b)?.mainLine?.(b)?.names ?? []) out.add(id); // only a line's steps: they reach the band's edges, unlike a node inside a chart
     for (const c of childrenOf(b)) idsIn(c, out);
     return out;
   };
@@ -135,7 +135,7 @@ export function prepareConnectorGaps(
     const known = areasGaps.get(band)?.get(cw);
     if (known) return known;
     const out = overAreas.has(band) ? {gap: band.gap, rowGap: band.rowGap}
-      : areasPrelayoutFor?.(band)?.labelGaps(band, cw, {labelled, fans, idsIn, nodeDrop, onFrame, roles, widthOf})
+      : areasPrelayoutFor?.(band)?.labelGaps(band, cw, {labelled, fans, idsIn, refOf, nodeDrop, onFrame, roles, widthOf})
         ?? {gap: band.gap, rowGap: band.rowGap};
     areasGaps.set(band, (areasGaps.get(band) ?? new Map()).set(cw, out));
     return out;
