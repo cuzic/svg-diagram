@@ -184,6 +184,13 @@ test('a cell\'s deck-full-width (U2): said at the cell (pptx and serve) where th
   const loaded = loadDeck(f);
   assert.ok(loaded.ok);
   assert.deepEqual((await renderDeck(loaded.loaded, cfg)).warnings.filter(w => w.includes('deck-full-width')), [message]);
+  for (const [name, deck] of [['inherited', {fit: 'full', slides: [slide]}], ['accepted', {accept: {'deck-full-width': '仮の理由'}, slides: [{...slide, fit: 'full'}]}]] as const) {
+    const g = path.join(tmp, `cell-treemap-${name}.json`);
+    fs.writeFileSync(g, JSON.stringify(deck));
+    const l = loadDeck(g);
+    assert.ok(l.ok);
+    assert.deepEqual((await renderDeck(l.loaded, cfg)).warnings.filter(w => w.includes('deck-full-width')), [], `serve: ${name}`);
+  }
   const r = spawnSync(process.execPath, [path.join(ROOT, 'pptx-deck-diagram.ts'), f, '--out', path.join(tmp, 'cell-treemap.pptx')], {encoding: 'utf8', cwd: ROOT});
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(r.stderr.split('\n').filter(l => l.includes('deck-full-width')), [`⚠ ${message}`], 'the pptx-deck CLI');
@@ -217,7 +224,12 @@ test('a column\'s labels drawn larger (ADR 0085) stay that size when widened; de
   assert.deepEqual(r.stderr.split('\n').filter(l => l.includes('deck-full-width')), [`⚠ ${message}`]);
   const loaded = loadDeck(f);
   assert.ok(loaded.ok);
-  assert.deepEqual((await renderDeck(loaded.loaded, cfg)).warnings.filter(w => w.includes('deck-full-width')), [message], 'serve');
+  const shown = await renderDeck(loaded.loaded, cfg);
+  assert.deepEqual(shown.warnings.filter(w => w.includes('deck-full-width')), [message], 'serve');
+  // serve outlines the text: each glyph is scaled to its size, so the slide's scales are its text sizes
+  const scales = (n: number) => [...(shown.slides[n - 1]?.svg ?? '').matchAll(/scale\(([\d.]+)/g)].map(m => m[1]).sort();
+  assert.deepEqual(scales(1), scales(2), 'serve: the labels as large as fill draws them');
+  assert.deepEqual(scales(4), scales(5), 'serve, shares chosen: the labels as large');
 });
 
 test('.ts figures in columns (U2, pptx-deck CLI and serve): with and without a width of their own; a canvas column kept but counted under same', async () => {
