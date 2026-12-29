@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="282" viewBox="0 0 560 282" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">段ごとの見出し帯</title>
+  <desc id="svg-desc">要素: 計画、見積もり、実行、振り返り</desc>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.12.0","source":"examples/group-header-band.ts","sourceSha256":"cb8403f79a26c56cba17a3e2958f27e0f4bd44d448ae3326f5fff556665ec9dd","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="560" height="282" fill="#ffffff"/>
+
+  <rect x="20" y="20" width="252" height="240" rx="8" fill="#f7e18b" stroke="#817201" stroke-width="2.5"/>
+  <path d="M18.75 28 A9.25 9.25 0 0 1 28 18.75 H264 A9.25 9.25 0 0 1 273.25 28 V80 H18.75 Z" fill="#817201"/>
+
+  <text x="36" y="43" font-size="15" font-weight="700" fill="#ffffff">段 1 計画</text>
+
+  <rect x="36" y="96" width="220" height="80" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="56" y="127" font-size="15" font-weight="700" fill="#22201b">計画</text>
+  <text x="56" y="155" font-size="14" font-weight="400" fill="#22201b">目的と範囲を決める</text>
+
+  <rect x="36" y="192" width="220" height="52" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="56" y="223" font-size="15" font-weight="700" fill="#22201b">見積もり</text>
+
+  <rect x="288" y="20" width="252" height="240" rx="8" fill="#5bb4d5" stroke="#015c74" stroke-width="2.5"/>
+  <path d="M286.75 28 A9.25 9.25 0 0 1 296 18.75 H532 A9.25 9.25 0 0 1 541.25 28 V80 H286.75 Z" fill="#015c74"/>
+
+  <text x="304" y="43" font-size="15" font-weight="700" fill="#ffffff">段 2</text>
+  <text x="304" y="64" font-size="15" font-weight="700" fill="#ffffff">実行と振り返り</text>
+
+  <rect x="304" y="96" width="220" height="80" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="324" y="127" font-size="15" font-weight="700" fill="#22201b">実行</text>
+  <text x="324" y="155" font-size="14" font-weight="400" fill="#22201b">小さく出して確かめる</text>
+
+  <rect x="304" y="192" width="220" height="52" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="324" y="223" font-size="15" font-weight="700" fill="#22201b">振り返り</text>
+</svg>
