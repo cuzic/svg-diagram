@@ -167,6 +167,7 @@ const FRAME_STYLE = {type: 'object', properties: {
   tone: {enum: BOX_TONES, description: 'The frame tone (default muted).'},
   dashed: {type: 'boolean', description: 'A dashed frame (default: the tone\'s own).'},
   titleTone: {enum: TEXT_TONES, description: 'The title ink (default: accent for an accent frame, else the text colour).'},
+  header: {enum: ['text', 'band'], description: '"band": the title on a strip filled with the frame colour (needs a title). Default "text".'},
 }, additionalProperties: false};
 const FONT_FILE = {type: 'string', minLength: 1, description: 'A font file, as "path" or "path#faceIndex"; a relative path is relative to this file\'s folder.'};
 const FONT = {type: 'object', properties: {regular: FONT_FILE, bold: FONT_FILE}, additionalProperties: false};

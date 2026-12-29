@@ -68,18 +68,18 @@ export function runLineOrigin(
 
 export function renderTextRuns(
   wrappedRuns: WrappedRun[],
-  {originX, originY, w, align, day, tones, dim, boxTone}: {originX: number; originY: number; w: number; align: Align; day: Theme; tones: ToneEnv; dim?: boolean; boxTone?: EmphasisTone},
+  {originX, originY, w, align, day, tones, dim, boxTone, ink}: {originX: number; originY: number; w: number; align: Align; day: Theme; tones: ToneEnv; dim?: boolean; boxTone?: EmphasisTone; /** a banded group title's colour, for every run and span (ADR 0143) */ ink?: string},
 ): string {
   const parts: string[] = [];
   for (const run of wrappedRuns) {
     // the dimmed look comes first: a solid box that is dimmed is a white box, so its (white) text would vanish
-    const color = dim ? PALETTE.muted : runColorOf(tones, run.tone, boxTone, day);
+    const color = dim ? PALETTE.muted : ink ?? runColorOf(tones, run.tone, boxTone, day);
     const cls = run.mono ? ' class="mono"' : '';
     const {lx, anchor} = runLineOrigin(run, {originX, w, align});
     const anchorAttr = anchor === 'start' ? '' : ` text-anchor="${anchor}"`;
     run.lines.forEach((line, i) => {
       const y = originY + must(run.lineYs[i]);
-      const content = run.lineSpans ? spanTspans(must(run.lineSpans[i]), run, color, day, tones, dim || isColourTone(boxTone)) : emojiSpan(line); // on c1..c6 an em.* colour takes the fill's text colour
+      const content = run.lineSpans ? spanTspans(must(run.lineSpans[i]), run, color, day, tones, dim || isColourTone(boxTone) || ink !== undefined) : emojiSpan(line); // on c1..c6 an em.* colour takes the fill's text colour
       parts.push(`<text x="${lx}" y="${y}"${anchorAttr}${cls} font-size="${run.size}" font-weight="${run.weight}" fill="${color}">${content}</text>`);
     });
   }

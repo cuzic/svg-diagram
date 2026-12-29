@@ -9,7 +9,7 @@ export function captionTextPlacement(band: LaidOutCaption): {originX: number; or
 }
 
 export function renderCaption(band: LaidOutCaption, day: Theme, tones: ToneEnv): string {
-  return renderTextRuns(band.wrappedRuns, {...captionTextPlacement(band), day, tones, dim: band.dim});
+  return renderTextRuns(band.wrappedRuns, {...captionTextPlacement(band), day, tones, dim: band.dim, ...(band.ink ? {ink: band.ink} : {})});
 }
 
 export const captionSpotlight: SpotlightHooks<CaptionBand, LaidOutCaption> = {

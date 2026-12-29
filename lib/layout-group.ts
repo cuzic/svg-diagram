@@ -4,8 +4,49 @@ import type {LayoutCtx} from './layout-ctx.ts';
 import {groupTitleBand, fitStamp, snapGrid, STAMP_GAP, TITLE_ICON_GAP} from './layout-util.ts';
 import {lineWidth} from './layout-text.ts';
 import {must} from './must.ts';
+import {resolveBoxStyle} from './box-style.ts';
+import {isDarkAppearance, paintOf, PALETTE, textColorOf, wcagRatio} from './tokens.ts';
 import type {GroupBand, LaidOutGroup} from './types/containers.ts';
+import type {Band} from './types/index.ts';
 import type {CaptionBand, CaptionTitleIcon} from './types/text-bands.ts';
+
+/** header: 'band' (ADR 0143 D1): the room above and below the title inside its band. */
+const BAND_PAD = 8;
+const bandHOf = (titleH: number): number => Math.ceil((titleH + 2 * BAND_PAD) / 4) * 4;
+
+/** A banded group's band height at width `cw` (0 without a band): the title wraps at the frame's inner width less the icon. */
+function groupBandH(band: GroupBand, ctx: LayoutCtx, cw: number): number {
+  if (band.header !== 'band' || !band.title) return 0;
+  const icon = band.icon === undefined ? 0 : ctx.roles.title + TITLE_ICON_GAP;
+  return bandHOf(ctx.placeBoxLike(groupTitleBand(band), 0, 0, cw - 2 * (band.pad ?? 16) - icon, false).h);
+}
+
+/**
+ * Banded groups side by side take the tallest band of their row (ADR 0143 D1), measured before the row is laid out. A group that needs
+ * a taller band than its own is passed on as a copy carrying it (`bandH`); the rest are passed as they are. `rowOf(i)`: child i's row.
+ */
+export function withRowBands<B extends Band>(children: readonly B[], ctx: LayoutCtx, widthOf: (i: number) => number, rowOf: (i: number) => number = () => 0): B[] {
+  const hs = children.map((c, i) => 'header' in c && c.header === 'band' ? groupBandH(c as GroupBand, ctx, widthOf(i)) : 0);
+  const tallest = new Map<number, number>();
+  hs.forEach((h, i) => { if (h) tallest.set(rowOf(i), Math.max(tallest.get(rowOf(i)) ?? 0, h)); });
+  return children.map((c, i) => { const h = must(hs[i]), top = tallest.get(rowOf(i)) ?? 0; return h && h < top ? {...c, bandH: top} : c; });
+}
+
+/**
+ * The band's fill (the frame's outline colour) and the title's ink (ADR 0143 D1): a written titleTone, else the page or the body colour,
+ * whichever contrasts more with the fill as painted on the side drawn ('auto': the one whose worse side is better).
+ */
+function bandColours(band: GroupBand, ctx: LayoutCtx): {fill: string; ink: string; inkWritten?: true} {
+  const {d, tones} = ctx;
+  const fill = band.stroke ?? resolveBoxStyle(tones, band.tone ?? 'muted', d.day).stroke;
+  if (band.titleTone !== undefined) return {fill, ink: textColorOf(tones, band.titleTone, d.day), inkWritten: true};
+  const sides = d.appearance === 'auto' ? ['light', 'dark'] as const : [d.appearance];
+  const worst = (ink: string): number => Math.min(...sides.map(a => {
+    const p = paintOf(tones, a);
+    return wcagRatio(p(ink), isDarkAppearance(a) && band.strokeDark !== undefined ? band.strokeDark : p(fill));
+  }));
+  return {fill, ink: worst(PALETTE.text) > worst(PALETTE.bg) ? PALETTE.text : PALETTE.bg};
+}
 
 /** A group stretched taller than its content by a row (ADR 0014 D2): the room to hand to the content, and where it goes. */
 export interface GroupFill { slack: number; valign: 'center' | 'stretch' }
@@ -39,6 +80,8 @@ export function layoutGroupAt(band: GroupBand, ctx: LayoutCtx, padX: number, cw:
   ctx.y += gp;
   const iconSize = band.icon === undefined ? 0 : roles.title; // a title-sized square left of the first line
   const iconGap = band.icon === undefined ? 0 : TITLE_ICON_GAP;
+  const banded = band.header === 'band';
+  if (banded) ctx.y = startY + BAND_PAD; // the band hangs from the frame's snapped top, the title 8px down in it
   if (band.title) {
     const t = ctx.placeBoxLike({...groupTitleBand(band), reveal: band.reveal, ...(band.until === undefined ? {} : {until: band.until})} as CaptionBand, padX + gp + iconSize + iconGap, ctx.y, cw - 2 * gp - iconSize - iconGap, false);
     const inkW = Math.max(0, ...t.wrappedRuns.flatMap(r => r.lines.map((_, i) => lineWidth(widthOf, r, i))));
@@ -57,7 +100,13 @@ export function layoutGroupAt(band: GroupBand, ctx: LayoutCtx, padX: number, cw:
     }
     frame.title = t.text;
     ctx.laidOut.push(t);
-    ctx.y += t.h + d.gap / 2;
+    if (banded) {
+      const h = Math.max(bandHOf(t.h), band.bandH ?? 0), c = bandColours(band, ctx);
+      frame.band = {y: startY, h, fill: c.fill};
+      Object.assign(t, {ink: c.ink, bandFill: c.fill, ...(c.inkWritten ? {inkWritten: true} : {})});
+      if (frame.titleIcon) frame.titleIcon.ink = c.ink; // the same object the caption carries
+      ctx.y = startY + h + gp; // the content 16px under the band
+    } else ctx.y += t.h + d.gap / 2;
   }
   const only = band.children.length === 1 ? band.children[0] : undefined;
   const stretchOnly = fill?.valign === 'stretch' && only?.type === 'box';

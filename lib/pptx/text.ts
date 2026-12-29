@@ -37,16 +37,17 @@ export function runXml(text: string, size: number, bold: boolean, mono: boolean,
   return `<a:r>${rpr}<a:t>${escapeXml(text)}</a:t></a:r>`;
 }
 
-export function paragraphsOf(runs: Run[], boxTone: string | undefined, day: LaidOutDiagram['day'], tones: ToneEnv, align: string, fonts: Fonts): string {
+/** `ink`: a banded group title's colour, for every run and span (ADR 0143). */
+export function paragraphsOf(runs: Run[], boxTone: string | undefined, day: LaidOutDiagram['day'], tones: ToneEnv, align: string, fonts: Fonts, ink?: string): string {
   return runs.map((r, i) => {
     const pitch = pitchOf(r);
     const prev = i > 0 ? runs[i - 1] : undefined;
     const before = prev ? Math.max(0, (r.lineYs[0] ?? 0) - (prev.lineYs[prev.lineYs.length - 1] ?? 0) - pitch) : 0;
-    const base = hex(runColorOf(tones, r.tone, boxTone, day));
+    const base = hex(ink ?? runColorOf(tones, r.tone, boxTone, day));
     const spaced = align === 'l' ? breakSpaces(r.text, r.lines) : r.lines;
     const lines = spaced.map((ln, k) => {
       const spans = r.lineSpans?.[k], tail = ln.slice((r.lines[k] ?? '').length);
-      const body = spans ? spans.map((sp, j) => runXml(sp.text + (j === spans.length - 1 ? tail : ''), r.size, sp.bold === true || r.weight === 700, r.mono, sp.tone && !isColourTone(boxTone) ? hex(textColorOf(tones, sp.tone, day)) : base, fonts)).join('') : runXml(ln, r.size, r.weight === 700, r.mono, base, fonts);
+      const body = spans ? spans.map((sp, j) => runXml(sp.text + (j === spans.length - 1 ? tail : ''), r.size, sp.bold === true || r.weight === 700, r.mono, sp.tone && !isColourTone(boxTone) && ink === undefined ? hex(textColorOf(tones, sp.tone, day)) : base, fonts)).join('') : runXml(ln, r.size, r.weight === 700, r.mono, base, fonts);
       return (k ? `<a:br><a:rPr lang="ja-JP" sz="${Math.round(r.size * 75)}"/></a:br>` : '') + body;
     }).join('');
     // `indent` (room for a step badge / icon) narrows and shifts the whole run: every line of it (lib/emit-common.ts renderTextRuns)

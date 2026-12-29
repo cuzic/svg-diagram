@@ -1968,6 +1968,13 @@
               "danger"
             ],
             "description": "The title ink (default: accent for an accent frame, else the text colour)."
+          },
+          "header": {
+            "enum": [
+              "text",
+              "band"
+            ],
+            "description": "\"band\": the title on a strip filled with the frame colour (needs a title). Default \"text\"."
           }
         },
         "additionalProperties": false

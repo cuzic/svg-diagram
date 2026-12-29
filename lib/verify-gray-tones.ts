@@ -53,3 +53,33 @@ export function grayToneFindings(d: Pick<DiagramData, 'day' | 'appearance'>, ton
   }
   return hits.size ? [{...fromSources([...parts].map(b => sourceOf(b))), rule: 'gray-tone-collision', severity: 'warn', message: `白黒にすると塗りの明度が近く、見分けにくいトーンの組: ${[...hits.values()].join('、')}。直し方は 2 つ: (1) トーンの塗りの明度差を L* 10 以上にする（diagram({tones: {accent: {fill: '#…'}}}) か .svg-diagram.json の "tones" で色を変える。または片方を solid / muted にする）、(2) 破線・太字・ラベルなど色以外の手がかりを足し、accept: {'gray-tone-collision': '理由'} で許容する（確認は preview --gray）`}] : [];
 }
+
+/** The header bands of a laid-out figure (ADR 0143): the group, its label (`帯 c1`, or `帯 #rrggbb` for a written stroke) and its fill. */
+export function headerBandSamples(laidOut: readonly object[]): [object, string, string][] {
+  return laidOut.flatMap(l => {
+    const g = l as {band?: {fill: string}; tone?: string; stroke?: string};
+    return g.band ? [[l, `帯 ${g.stroke ?? g.tone ?? 'muted'}`, g.band.fill] as [object, string, string]] : [];
+  });
+}
+
+/**
+ * gray-tone-collision for header bands (ADR 0143 D3): the bands' fills, as painted on the side drawn, against each other only (not the
+ * boxes' fills); no quiet tone and no outline cue (a band is a mid grey strip with no frame of its own). Bands of one label are one sample.
+ */
+export function bandGrayFindings(d: Pick<DiagramData, 'appearance'>, tones: ToneEnv, bands: Iterable<readonly [object, string, string]>): Finding[] {
+  const p = paintOf(tones, d.appearance);
+  const byLabel = new Map<string, {fill: string; l: number; parts: object[]}>();
+  for (const [part, label, fill] of bands) {
+    const s = byLabel.get(label) ?? {fill: p(fill).toLowerCase(), l: lightnessOf(p(fill)), parts: []};
+    s.parts.push(part);
+    byLabel.set(label, s);
+  }
+  const samples = [...byLabel], hits: string[] = [], parts = new Set<object>();
+  for (let i = 0; i < samples.length; i++) for (let j = i + 1; j < samples.length; j++) {
+    const [na, a] = must(samples[i]), [nb, b] = must(samples[j]);
+    if (a.fill === b.fill || Math.abs(a.l - b.l) >= GRAY_MIN_DL) continue;
+    hits.push(`${na}・${nb}（L* ${Math.round(a.l)} と ${Math.round(b.l)}）`);
+    for (const part of [...a.parts, ...b.parts]) parts.add(part);
+  }
+  return hits.length ? [{...fromSources([...parts].map(b => sourceOf(b))), rule: 'gray-tone-collision', severity: 'warn', message: `白黒にすると明度が近く、見分けにくい見出し帯の組: ${hits.join('、')}。帯は枠の色で塗るので、直し方は 2 つ: (1) group の stroke か tones の stroke を変えて明度差を L* 10 以上にする（c1 と c3 など）、(2) 題名で段を書き、accept: {'gray-tone-collision': '理由'} で許容する（確認は preview --gray）`}] : [];
+}

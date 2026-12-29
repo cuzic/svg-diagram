@@ -18,6 +18,7 @@ export interface FrameStyle {
   tone?: BoxTone;
   dashed?: boolean;
   titleTone?: TextTone;
+  header?: 'text' | 'band';
 }
 /** Named group frames, by name: diagram({frameStyles}) or .svg-diagram.json "frameStyles". */
 export type FrameStyles = Record<string, FrameStyle>;
@@ -25,6 +26,8 @@ export interface GroupOpts extends RevealOpts {
   title?: RichText;
   titleTone?: TextTone;
   titleAlign?: Align;
+  /** 'band' (ADR 0143): the title on a strip filled with the frame colour across the top, in white or the body colour, whichever reads better. Needs a title and a frame. Default 'text'. */
+  header?: 'text' | 'band';
   /** An SVG pictogram left of the title's first line (title-sized square, 6px gap). Needs `title`. */
   icon?: IconName;
   /** The frame's outline colour (fill, width, dash and title ink stay the tone's). Registered in the diagram's colours, so the lint accepts it. */
@@ -62,6 +65,9 @@ export interface GroupBand {
   spans?: RichSpans;
   titleTone?: TextTone;
   titleAlign?: Align;
+  header?: 'text' | 'band';
+  /** Internal: the tallest band of the row this group sits in (a row / areas() sets it on a copy, ADR 0143 D1). */
+  bandH?: number;
   icon?: IconName;
   /** Internal: the installed path of `icon`, resolved by group(). */
   iconGlyph?: IconGlyph;
@@ -326,7 +332,7 @@ export interface ConnectBand {
 /** branch() target: connect() options plus the target ref. */
 export interface BranchTarget extends ConnectOpts {to: string}
 /** The frame of a group; its children are laid out as separate bands after it. */
-export interface LaidOutGroup extends Rect, Dimmed {type: 'group'; tone: BoxTone; dashed?: boolean; frame?: false; /** group({valign}) as the author gave it (the layout checks leave the room under a 'top' group alone). */ valign?: 'top' | 'center' | 'stretch'; /** A column of a row laid out as equal columns (evenSplit). */ evenSplit?: true; /** group({stroke}): the frame's outline colour (the light #rrggbb; the dark side repaints it). */ stroke?: string; /** group({icon}) titles only: the icon's glyph and geometry (the same object the title caption carries for HTML fallback detection). Set by layoutGroup, drawn by renderGroup. */ titleIcon?: CaptionTitleIcon; stamp?: string; stampW?: number; stampLines?: string[]; stampH?: number; stampOver?: {width: number; avail: number; lines: number}; id?: string; reveal?: number; /** How many of the bands after it are its title and contents (ADR 0054 D5: the PowerPoint export groups them with the frame). */ span?: number; /** Its title's plain text, when it has one (the group's name in the PowerPoint export). */ title?: string}
+export interface LaidOutGroup extends Rect, Dimmed {type: 'group'; tone: BoxTone; dashed?: boolean; frame?: false; /** group({valign}) as the author gave it (the layout checks leave the room under a 'top' group alone). */ valign?: 'top' | 'center' | 'stretch'; /** A column of a row laid out as equal columns (evenSplit). */ evenSplit?: true; /** group({stroke}): the frame's outline colour (the light #rrggbb; the dark side repaints it). */ stroke?: string; /** group({icon}) titles only: the icon's glyph and geometry (the same object the title caption carries for HTML fallback detection). Set by layoutGroup, drawn by renderGroup. */ titleIcon?: CaptionTitleIcon; stamp?: string; stampW?: number; stampLines?: string[]; stampH?: number; stampOver?: {width: number; avail: number; lines: number}; id?: string; reveal?: number; /** How many of the bands after it are its title and contents (ADR 0054 D5: the PowerPoint export groups them with the frame). */ span?: number; /** Its title's plain text, when it has one (the group's name in the PowerPoint export). */ title?: string; /** header: 'band' (ADR 0143 D1): the strip from the frame top, `h` tall, painted `fill` (a light colour; the dark side repaints it). */ band?: {y: number; h: number; fill: string}}
 export interface LaidOutLegendItem extends LegendItem {textW: number; w: number; x: number; y: number; /** a `role` item's box, resolved by layout */ swatch?: {tone: EmphasisTone; double?: boolean; hex?: boolean; dashed?: boolean}}
 export interface LaidOutLegend extends Rect {type: 'legend'; items: LaidOutLegendItem[]}
 export interface RowArrow {x1: number; y1: number; x2: number; y2: number}
