@@ -25,10 +25,12 @@ export const boxIconDrawable = (b: BoxLike, ctx: Ctx): boolean => {
   return iconPaths(b.iconGlyph as IconGlyph, at.x, at.y, at.size) !== null;
 };
 
-export const boxPptx = (b: BoxLike, ctx: Ctx): string | undefined => {
+/** `slot`: the row's name for this box (`row#2`, `row#2-3`), so a connect to that slot is glued to the box. Apart from boxPptx, the band adapter, whose third argument is the band's index. */
+export const boxPptxIn = (b: BoxLike, ctx: Ctx, slot?: string): string | undefined => {
   if (!boxIconDrawable(b, ctx)) return undefined;
   const id = ctx.next();
   register(ctx, b.id, id, b);
+  register(ctx, slot, id, b, true);
   const text = textOf(b), main = boxXml(id, namedAs('box', text, b.id), b, ctx.ld.day, ctx.tones, ctx.fonts);
   if (!b.tag && !b.stamp && b.step === undefined && !b.icon) return main;
   const extra: string[] = [];
@@ -48,3 +50,4 @@ export const boxPptx = (b: BoxLike, ctx: Ctx): string | undefined => {
   const minY = Math.min(b.y, b.tagBox?.y ?? b.y), maxY = Math.max(b.y + b.h, (b.tagBox?.y ?? b.y) + (b.tagBox?.h ?? 0));
   return groupXml(ctx.next(), namedAs('node', text, b.id), {x: b.x, y: minY, w: b.w, h: maxY - minY}, main + extra.join(''));
 };
+export const boxPptx = (b: BoxLike, ctx: Ctx): string | undefined => boxPptxIn(b, ctx);

@@ -350,7 +350,6 @@
   "people:peopleTexts",
   "pptx-edge-core:outlinePptxPictures",
   "pptx/adapter:register",
-  "pptx/bands:bandXml",
   "pptx/box-decoration:boxBadge",
   "pptx/box-decoration:stampBadge",
   "pptx/connector-geometry-xml:cxnXfrm",
