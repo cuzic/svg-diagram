@@ -1867,7 +1867,7 @@ Edge では、原因ツリー・なぜなぜ分析の探索が要求ごとの作
 - **案件の `preset` を読む所**: 文書の図を描く `build`、`check`（検査と `--drift --rebuild` の再生成）、`show`、`pptx`、`renderSource`（markdown・remark・図の一覧ページ `svg-diagram deck`）。デッキ（`pptx-deck`・`serve`・`site`・`slides`）は読まない。JSON の spec は、spec に書いた `"preset"` だけを見る。図に書いた `preset` は、どこで描いても効く（デッキでも）。
 - PowerPoint は、図の大きさ（幅 640 × 高さ）のスライドになる（今の文書の図と同じ）。例: `examples/text-scale.ts`。
 
-**preset で作れなくなる図**（例の 248 図のうち 37。`test/ebook-preset.test.ts` に一覧がある）:
+**preset で作れなくなる図**（例のうち 37 図。一覧は `test/ebook-preset.test.ts`）:
 
 | 種類 | 例 | 直し方 |
 | --- | --- | --- |

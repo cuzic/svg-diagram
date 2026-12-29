@@ -146,6 +146,7 @@ export async function prepareBands(bands: readonly DefinedBand[], opts: Preparat
   const sides = typeof opts.pad === 'object' && opts.pad !== null ? opts.pad : {x: opts.pad, y: opts.pad};
   const padX = size('pad.x', sides.x ?? 20, 0), padY = size('pad.y', sides.y ?? 20, 0);
   const gap = size('gap', opts.gap ?? 16, 0);
+  // only checked here (the layout's own margins are prepareLayoutAt's spacing): the margins grow with a canvas, never with textScale
   const contentWidth = width - 2 * Math.max(PAD_FLOOR, padX * marginScale);
   size('content width', contentWidth, 1);
   const theme = opts.theme ?? 'blue';

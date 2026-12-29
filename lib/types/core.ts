@@ -1,4 +1,5 @@
 // Types: Tokens, tones, geometry, the diagram() input and text measuring.
+import type {PresetName} from '../preset.ts';
 import type {BandValue} from '../band-def.ts';
 import type {BrandPaletteInput, ResolvedPalette} from '../brand-palette.ts';
 import type {DEFAULT_LEGEND_LABELS, RULE_DOCS} from '../rules.ts';
@@ -160,7 +161,7 @@ export interface DiagramOpts {
   /** A whole-slide 16:9 canvas (1280x720 by default) shown 1:1, with a minimum text size lint. Not with `slide` / `fill`. */
   canvas?: 'slide' | Partial<SlideCanvas>;
   /** ADR 0144 D2: the defaults of other values by name. 'ebook': width 640 and textScale 1.25 (a width or textScale written here wins; a canvas / slide / fill / day figure is not changed). false: leave out the project's preset (.svg-diagram.json), as the figure is today. */
-  preset?: 'ebook' | false;
+  preset?: PresetName | false;
   /** ADR 0144 D1: the document figure's text scale, 1 to 1.5 (default 1). Every role, the connector label and the tag, and the icons / marks that grow with the text, are drawn at this scale; the margins, gaps, lines and the width are not. Not with `canvas`, `slide`, `fill` or `day`. */
   textScale?: number;
   /** fit-figure slide: build to the measured slot, growing fonts to use the slack. Needs `slide`. */
@@ -262,7 +263,7 @@ export interface DiagramData {
   slide?: SlideRef;
   canvas?: SlideCanvas;
   /** `diagram({preset})` as written (ADR 0144 D2): its width and textScale are already in place; kept so the project's preset leaves the figure alone. */
-  preset?: 'ebook' | false;
+  preset?: PresetName | false;
   /** `diagram({textScale})` as written (ADR 0144 D1). Absent = 1. */
   textScale?: number;
   fill: boolean;
