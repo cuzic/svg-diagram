@@ -103,7 +103,6 @@ export async function renderDeckFigure(i: number, spec: unknown, source: string 
   return {...wide, fallback: columnFallbackWarning(narrow.auto, first.ok ? firstProblem as string : first.why)};
 }
 
-/** A reader of .ts figures that reads each once into `loaded` (ADR 0106 D1): a watcher's fresh read makes a new copy of its modules each time. */
 /** ADR 0124: the video figures as diagrams in `loaded` (by their video file, as `sources` names them), so they are drawn as .ts figures are. */
 export function seedVideos(loaded: Map<string, Promise<Diagram>>, videos: ReadonlyMap<string, DeckVideo> | undefined, cfg: Config): Map<string, Promise<Diagram>> {
   for (const v of videos?.values() ?? []) if (!loaded.has(v.src)) loaded.set(v.src, Promise.resolve(applyConfig(videoDiagram(v), cfg)));
