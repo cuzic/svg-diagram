@@ -1,6 +1,6 @@
 # ADR 0143: group の見出しを塗りの帯にする(`header: 'band'`)
 
-- 状態: 決定
+- 状態: 実装済み
 - 日付: 2026-12-27
 - 基点: `origin/main`
 - 関連: `lib/layout-group.ts`(`layoutGroupAt`)、`lib/layout-group-row.ts`、`lib/layout-areas.ts`、`lib/layout-util.ts`(`groupTitleBand`)、
