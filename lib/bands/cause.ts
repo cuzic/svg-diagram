@@ -7,6 +7,7 @@ import {edgeBendFindings} from '../verify-edge-bends.ts';
 import {parallelEdgeFindings} from '../verify-cause-spacing.ts';
 import {densityRestorationFindings} from '../verify-density.ts';
 import {texts} from '../band-text-sizes.ts';
+import {CORE_BADGE_SIZE} from '../cause-roles.ts';
 import {analysisFindings} from '../finding-rules.ts';
 import {tocFindings, tocLegendFinding} from '../toc-rules.ts';
 import {band, walkDefinedBands} from '../band-def.ts';
@@ -37,7 +38,7 @@ const tocDiagramFindings: DiagramFindings = d => {
 export const causeDefinition: BandDef<CauseBand, LaidOutCause> = {
   type: 'cause',
   selfDimming: true,
-  textSizes: texts,
+  textSizes: b => b.nodes.some(n => n.core) ? [...texts(b), CORE_BADGE_SIZE] : texts(b), // the core badge's fixed size too (ADR 0144 D1: doc-small-text, slide-min-text)
   ids: data => data.nodes.filter(node => !data.unanchored?.includes(node.id)).map(node => node.id),
   measure(data, {atoms, roles}) {
     for (const [text, size, weight, font] of causeTexts(data, roles)) atoms(text, size, weight, font);

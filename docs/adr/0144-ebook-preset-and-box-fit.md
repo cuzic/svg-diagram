@@ -30,7 +30,7 @@ JSON spec の `canvas` の範囲(幅 1280〜3840)に入らないことが分か�
   tree のタグも大きくなる(意図どおり。コードの「canvas だけ」という注は直す)。
 - 文字の倍率に従うもの: 役割を読む部品すべて、アイコン・BPMN の印など今 `geometryScale` が広げるもの(route-strip・terminal・calendar・地図の間隔もこれに従う。
   文字に合わせて広がるのは意図どおりとする)、swimlane の 2 か所(今は `canvas` から直接読んでいる)、`plane`・`bars` のラベル(今 `canvas` のときだけ
-  `labelRole: 'note'` にしている分岐を、文字の倍率が 1 でないときにも効かせる)。
+  `labelRole: 'note'` にしている分岐を、文字の倍率が 1 でないときにも効かせる)、`curve` の軸のラベル(`canvas` と同じく `note` の役割で描き、周りの余白も同じ比で広げる。PR #754 round 1 m6)。
 - 従わないもの(今の版では 14〜15px のまま): ワイヤーフレーム(`S` / `T`)、チャットの名前、コミックの枠の文字、原因の木の「中核」の印、折れ線の DSL が
   `ROLES` から求めるラベルの持ち上げ。これらは後で役割から読むように直す(この ADR では一覧を README に書く)。
 - 小さいまま残った文字を知らせる: `smallTextSources` を `canvas` でなくても `textScale` が 1 でないときに走らせ、`round(14 × textScale)` より小さい文字を

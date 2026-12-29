@@ -1,7 +1,7 @@
 // ADR 0144 D1 (U1): diagram({textScale}) grows a document figure's text, not its margins, gaps, lines or width.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bars, box, checkDiagram, closeMeasurer, connect, diagram, renderDiagram, row, swimlane, wf, wireframe} from '../lib/dsl.ts';
+import {bars, box, causeTree, checkDiagram, closeMeasurer, connect, curve, diagram, renderDiagram, row, swimlane, wf, wireframe} from '../lib/dsl.ts';
 import {emitPptx} from '../lib/pptx/emit.ts';
 import {TAG_SIZE} from '../lib/tokens.ts';
 import {docSmallTextFindings} from '../lib/canvas-findings.ts';
@@ -128,4 +128,23 @@ test('docSmallTextFindings: nothing without sources; five sources named, the res
   assert.equal(f!.rule, 'doc-small-text');
   assert.match(f!.message, /b4」の 14px、ほか 2 件/);
   assert.doesNotMatch(f!.message, /b5/);
+});
+
+test("a cause tree's core badge (fixed 14px) is named by doc-small-text", async () => {
+  const tree = (opts: Record<string, unknown>) => doc(opts).add(causeTree(
+    [{id: 'late', label: '納期に遅れる', role: 'ude'}, {id: 'cost', label: '費用が増える', role: 'ude'}, {id: 'wip', label: '仕掛りが多い'}, {id: 'kpi', label: '稼働率で評価', role: 'root'}] as never,
+    [{from: 'kpi', to: 'wip'}, {from: 'wip', to: 'late'}, {from: 'wip', to: 'cost'}] as never, {coreDriver: true} as never));
+  const {svg} = await render(tree({textScale: 1.25}));
+  assert.match(svg, /font-size="14"[^>]*>中核</);
+  const found = (await check(tree({textScale: 1.25}))).verdict.findings.filter(f => f.rule === 'doc-small-text');
+  assert.equal(found.length, 1);
+  assert.match(found[0]!.message, /cause.*14px/);
+});
+
+test('curve: the axis labels follow the text scale (18px at 1.25, 14px without), and doc-small-text does not name them', async () => {
+  const fig = (opts: Record<string, unknown>) => doc(opts).add(curve([{y: 0.2}, {y: 0.9}], {yTopLabel: 'High', yBottomLabel: 'Low', xLabel: 'Time'}));
+  const labels = (svg: string) => [...svg.matchAll(/font-size="(\d+)" fill="[^"]+">(High|Low|Time)</g)].map(m => Number(m[1]));
+  assert.deepEqual(labels((await render(fig({}))).svg), [14, 14, 14]);
+  assert.deepEqual(labels((await render(fig({textScale: 1.25}))).svg), [18, 18, 18]);
+  assert.deepEqual((await check(fig({textScale: 1.25}))).verdict.findings.filter(f => f.rule === 'doc-small-text'), []);
 });

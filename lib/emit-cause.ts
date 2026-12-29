@@ -6,7 +6,7 @@ import {snap4, escapeXml, emojiSpan, arrowPath, resolveBoxStyle} from './emit-co
 import type {PathCut} from './emit-common.ts';
 import {HOP_R} from './cause-hop.ts';
 import {renderBoxRect} from './emit-box-frame.ts';
-import {CORE_BADGE_H, CORE_BADGE_W, CORE_BADGE_GAP} from './cause-roles.ts';
+import {CORE_BADGE_H, CORE_BADGE_W, CORE_BADGE_GAP, CORE_BADGE_SIZE} from './cause-roles.ts';
 
 import {must} from './must.ts';
 import {focusInk} from './emit-focus.ts';
@@ -25,7 +25,7 @@ function coreBadge(n: LaidOutCause['nodes'][number], id: string, b: LaidOutCause
   const fill = b.dim ? PALETTE.muted : colorOf('accent', day);
   // the label is placed from the badge as it is drawn (snapped once): snapping the text's own point to the 4px grid moved it up to 2px
   const bx = snap4(x), by = snap4(y);
-  return `<rect x="${bx}" y="${by}" width="${BADGE_W}" height="${BADGE_H}" rx="8" fill="${fill}"/>\n  <text x="${bx + BADGE_W / 2}" y="${by + BADGE_BASELINE}" text-anchor="middle" font-size="14" font-weight="700" fill="${PALETTE.bg}">${escapeXml(b.coreBadge ?? '中核')}</text>`;
+  return `<rect x="${bx}" y="${by}" width="${BADGE_W}" height="${BADGE_H}" rx="8" fill="${fill}"/>\n  <text x="${bx + BADGE_W / 2}" y="${by + BADGE_BASELINE}" text-anchor="middle" font-size="${CORE_BADGE_SIZE}" font-weight="700" fill="${PALETTE.bg}">${escapeXml(b.coreBadge ?? '中核')}</text>`;
 }
 export function renderCause(b: LaidOutCause, day: Theme, tones: ToneEnv): string {
   const out: string[] = [];
