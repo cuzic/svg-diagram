@@ -15,8 +15,10 @@ import {hangRoom} from './emit-box-text.ts';
 export function fitContentWidth(band: BoxBand, widthOf: WidthOf, roles: Roles): number {
   const padX = 2 * (band.padX ?? BOX_PAD_X);
   const runs = layoutBoxContent(band, Infinity, widthOf, roles, 'phrase').wrappedRuns;
-  const text = Math.max(0, ...runs.flatMap(r => r.lines.map((_, i) => (i === 0 ? r.indent ?? 0 : 0) + lineWidth(widthOf, r, i))));
-  const tag = band.tag ? textWidth(widthOf, band.tag, (roles.tag ?? TAG_SIZE), 700) + 2 * TAG_PAD_X + 24 : 0; // 12px from each end of the top edge
+  const text = Math.max(0, ...runs.flatMap(r => r.lines.map((_, i) => (r.indent ?? 0) + lineWidth(widthOf, r, i)))); // the wrapper takes the indent off every line of a run
+  const tw = band.tag ? textWidth(widthOf, band.tag, (roles.tag ?? TAG_SIZE), 700) + 2 * TAG_PAD_X : 0, at = band.tagAt;
+  // 12px from each end of the top edge; a tag centred at 0 < tagAt < 1 keeps that much to the nearer end (0 and 1 sit on a corner, as ever)
+  const tag = !band.tag ? 0 : at !== undefined && at > 0 && at < 1 ? (tw / 2 + 12) / Math.min(at, 1 - at) : tw + 24;
   const stamp = band.stamp ? stampChipW(widthOf, band.stamp, roles) + 16 : 0; // fitStamp's room: the frame less 8px each side
   const icon = topIcon(band) ? (band.iconSize ?? TOP_ICON_SIZE) + padX : 0;
   return Math.ceil(Math.max(text + padX, tag, stamp, icon) / GRID - 1e-9) * GRID;

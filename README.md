@@ -1881,10 +1881,11 @@ Edge では、原因ツリー・なぜなぜ分析の探索が要求ごとの作
 
 - **幅**: 折り返さずに描いたときの最も広い行（題名・本文・`lines`・`note`、手順の番号とアイコンの字下げ、`tag`・`stamp`、上のアイコン）に、左右の余白（既定 20px ずつ）を足し、4px の格子に切り上げた幅。
 - **既定の `row`（stretch）**: `fit` の箱はその幅で、残りの幅をほかの箱が今の `flex` で分ける。`fit` の箱の幅の上限は、全部の子で等分したときの幅で、越える箱はその幅で折り返す。全部の子が `fit` なら、まとまりを row の中央に置く。矢印のラベルのための間隔の広げ方は今と同じ。
-- **`row({justify: 'center' | 'start'})`**: `fit` の幅を `width` と同じ固定の幅として使う。
+- **`row({justify: 'center' | 'start'})`**: `fit` の幅を `width` と同じ固定の幅として使う。上限は、行の幅から間隔とほかの子の固定の幅を引いて `fit` の箱の数で割った幅で、越える箱はその幅で折り返す（図の外へ出ない）。
 - **`row({cols})`・`grid`・`areas`**: 箱はマスの中に中身の幅（マスの幅が上限）で、マスの中央に置く。
 - **row の外**（縦に積んだ箱、group・列の中）: 置かれる場所の幅が上限で、中央に置く。
-- `width`・`flex` とは一緒に書けない（throw）。`'content'` のほかの値も throw。
+- `tagAt` の札は枠の中に収まる幅にする（`tagAt` の 0 と 1 は今どおり角）。幅が 1〜4px 違う `fit` の箱の並びに `layout-sibling-size` は出ない（幅は中身で決まる）。
+- `width`・`flex` とは一緒に書けない（throw）。`'content'` のほかの値も throw。swimlane の段・`node()`・`steps()` には無い。
 - 既定の row の `box({width})` は今どおり（stretch の row は `width` を読まない）。SVG・HTML・PowerPoint で同じ幅になる。JSON の spec の `board` の箱にはまだ無い。例: `examples/box-fit-content.ts`。
 
 ### クリックごとの段階表示

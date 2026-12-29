@@ -76,10 +76,14 @@ JSON spec の `canvas` の範囲(幅 1280〜3840)に入らないことが分か�
 - `row`(既定の stretch): `rowChildGeometry` の stretch の分岐に、「`fitWidth` の子はその幅、残りの幅を `fit` でない子が今の `flex` で分ける」を足す。
   `fitWidth` の上限は、全部の子で等分したときの幅(`(中身の幅 − (n − 1) × gap) / n`)。上限を越える箱は上限の幅で折り返す。
   全部の子が `fit` のときは、まとまりを row の中央に置く。矢印の間隔の事前の計算(`layout-connect-gaps.ts`)も同じ分岐を通る。
-- `row({justify: 'center' | 'start'})`: `fit` の箱は、`fitWidth` を固定の幅として使う(`width` を書いたのと同じ)。
+- `row({justify: 'center' | 'start'})`: `fit` の箱は、`fitWidth` を固定の幅として使う(`width` を書いたのと同じ)。ただし上限は、
+  (行の幅 − 間隔 − ほかの子の固定の幅の合計) ÷ `fit` の箱の数(4px に切り捨て)で、越える箱はその幅で折り返す(PR #755 round 1 Q1、owner の決定)。
 - `row({cols})`・`grid`・`areas`: 箱はマスの中に、中身の幅(マスの幅が上限)で、マスの中央に置く。
 - row の外(縦に積んだ帯)の箱は、置かれる場所の幅(図の中身、または group・列の中ならその幅)が上限で、中央に置く。
 - 実装の注: 幅が等しい場合に先に返る `gridColumns` より前で `fitWidth` を見る。
+- 札: `0 < tagAt < 1` の札は、札の中心から近い方の端まで `tw / 2 + 12` が入る幅、`(tw / 2 + 12) / min(tagAt, 1 − tagAt)` を下限にする。
+  `tagAt` が無い・0.5 では今の `tw + 24`、0 と 1(角に置く書き方)は `tw + 24` のまま(PR #755 round 1 Q3、owner の決定)。
+- `fit` の箱を含む並びは、`layout-sibling-size` の対象にしない(幅は中身で決まり、`flex` と一緒に書けないため。PR #755 round 1 Q2、owner の決定)。
 - `width`・`flex` と一緒には書けない(throw)。
 - HTML の文字はすでに `white-space: pre`、PPTX は余白がなければ `wrap="none"` なので、`fit` の箱のために足すものはない。
 - JSON spec の `board` の箱には足さない(DSL だけ)。要るなら後で足す。
@@ -96,7 +100,7 @@ JSON spec の `canvas` の範囲(幅 1280〜3840)に入らないことが分か�
   余白・間隔・線の太さは変わらない、従わない部品で `doc-small-text`、範囲の外と `canvas` などとの組み合わせで throw、`aspect-tall` が効く、SVG・HTML・PPTX で文字の大きさが同じ。
 - U2: D2(`preset`)。テスト: 既定が入る、図に書いた `width` / `textScale` が勝つ、`preset: false` で今の図と同じバイト列、デッキの `.ts` の図・デッキの JSON の図
   (2 つの経路)・`slides` に効かない、`canvas` の図に効かない、知らない名前のエラー、JSON spec の `"preset"`(`specToDiagram` と `spec-selective`)、全部の例の作れない図の一覧。
-- U3: D3(`fit: 'content'`)。テスト: 箱の幅が中身の幅になる、stretch の row で兄弟が残りを分ける、等分の上限で折り返す、全部が `fit` の row が中央に寄る、
+- U3: D3(`fit: 'content'`)。owner の決定(PR #755 round 1): `center`・`start` の行の上限(Q1)、`layout-sibling-size` から外す(Q2)、`tagAt` の札の下限(Q3)。テスト: 箱の幅が中身の幅になる、stretch の row で兄弟が残りを分ける、等分の上限で折り返す、全部が `fit` の row が中央に寄る、
   `cols`・`grid`・`areas` でマスの中央、`width` / `flex` と一緒で throw、既定の row の `box({width})` が今と同じ、矢印の間隔、SVG・HTML・PPTX で同じ幅。
 - 既存の図と golden は変わらない(どれも書かない図には効かない)。
 

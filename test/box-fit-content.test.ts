@@ -2,13 +2,14 @@
 // machines, so the tests compare relations (one line at the width, a wrap at one grid step less, centred, the rest shared) and not px lists.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {areas, box, checkDiagram, closeMeasurer, connect, diagram, grid, renderDiagram, row} from '../lib/dsl.ts';
+import {areas, box, checkDiagram, closeMeasurer, connect, diagram, grid, group, renderDiagram, row} from '../lib/dsl.ts';
 import {emitPptx} from '../lib/pptx/emit.ts';
 import {fitContentWidth, withFitWidths} from '../lib/layout-box-like.ts';
-import {stampChipW, stepIndent} from '../lib/layout-util.ts';
-import {ROLES} from '../lib/tokens.ts';
+import {ICON_INDENT, evenSplit, stampChipW, stepIndent} from '../lib/layout-util.ts';
+import {ROLES, TAG_SIZE} from '../lib/tokens.ts';
 import type {DiagramData} from '../lib/types/index.ts';
 import type {LaidOutBox} from '../lib/types/text-bands.ts';
+import type {SwimlaneStep} from '../lib/types/sequence-table-swimlane.ts';
 import {unzipEntry} from './helpers/pptx/unzip.ts';
 
 test.after(() => closeMeasurer());
@@ -32,6 +33,17 @@ test('fitContentWidth: the widest run plus the padding, up to the grid; withFitW
   assert.equal(fitContentWidth(b, square, ROLES), Math.ceil((10 * ROLES.body + 40) / 4) * 4, 'the body is the widest line');
   assert.equal(fitContentWidth(box({title: '受付', padX: 8, fit: 'content'}), square, ROLES), Math.ceil((2 * ROLES.title + 16) / 4) * 4, 'padX');
   assert.equal(fitContentWidth(box({title: '受付', step: 1, fit: 'content'}), square, ROLES), Math.ceil((stepIndent(ROLES) + 2 * ROLES.title + 40) / 4) * 4, 'the step badge indent');
+  // M1: the indent is taken off every line of a run, so the second line of a \n text counts it too
+  assert.equal(fitContentWidth(box({title: 'A', icon: 'user', body: '短い\nとても長い二行目', fit: 'content'}), square, ROLES), Math.ceil((ICON_INDENT + 8 * ROLES.body + 40) / 4) * 4, 'the left icon on a second line');
+  assert.equal(fitContentWidth(box({title: '短\nとても長い題名', step: 1, fit: 'content'}), square, ROLES), Math.ceil((stepIndent(ROLES) + 7 * ROLES.title + 40) / 4) * 4, 'the step badge on a second line');
+  assert.equal(fitContentWidth(box({title: 'A', icon: 'user', iconAt: 'top', iconSize: 64, fit: 'content'}), square, ROLES), 104, 'the icon on top and the padding');
+  // the tag (owner's decision): at 0 < tagAt < 1 the tag keeps 12px to the nearer end; 0, 0.5 and 1 keep its width + 24
+  const tw = 4 * TAG_SIZE + 16, tagged = (tagAt?: number) => fitContentWidth(box({title: 'A', tag: 'abcd', ...(tagAt === undefined ? {} : {tagAt}), fit: 'content'}), square, ROLES);
+  const ceil4 = (v: number) => Math.ceil(v / 4) * 4;
+  assert.equal(tagged(), ceil4(tw + 24));
+  for (const at of [0, 0.5, 1]) assert.equal(tagged(at), ceil4(tw + 24), `tagAt ${at}`);
+  assert.equal(tagged(0.2), ceil4((tw / 2 + 12) / 0.2), 'tagAt 0.2');
+  assert.equal(tagged(0.9), ceil4((tw / 2 + 12) / 0.1 - 1e-9), 'tagAt 0.9');
   assert.equal(stampChipW(square, '架空の例', ROLES), 4 * ROLES.note + 12);
   assert.equal(fitContentWidth(box({title: '受付', stamp: '架空の例です', fit: 'content'}), square, ROLES), Math.ceil((6 * ROLES.note + 12 + 16) / 4) * 4, 'the stamp chip and its 8px margins');
   const plain = {gap: 16, children: [box({title: 'a'}), box({title: 'b'})]};
@@ -125,6 +137,60 @@ test('cols, grid and areas: the fit box sits in the middle of its cell', async (
   check2(await boxesOf(doc().add(areas(['a b'], {a: fitted(), b: box({title: '甲'})}))), 'areas');
 });
 
+test('a \\n text with a left icon or a step badge keeps one drawn line per written line', async () => {
+  for (const b of [box({title: 'A', icon: 'user', body: '短い\nとても長い二行目の本文がここに入る', fit: 'content'}), box({title: '短\nとても長い二行目の題名', step: 1, fit: 'content'})]) {
+    const [laid] = await boxesOf(doc().add(b));
+    assert.deepEqual(lines(laid!), laid!.wrappedRuns.map(r => r.text.split('\n').length));
+  }
+});
+
+test('a row with groups: the fit box keeps its width at the left, the groups share the rest', async () => {
+  const w = (await boxesOf(doc().add(fitted())))[0]!.w;
+  const {laidOut} = await check(doc().add(row([fitted(), group([box({title: '甲'})], {title: 'G1'}), group([box({title: '乙'})], {title: 'G2'})])));
+  const b = laidOut.laidOut.flatMap(l => l.type === 'row' ? l.children : []).find(c => c.title === '受付')!;
+  const groups = laidOut.laidOut.filter(l => l.type === 'group') as {x: number; w: number}[];
+  assert.equal(b.x, LEFT);
+  assert.equal(b.w, w);
+  assert.equal(groups.at(-1)!.x + groups.at(-1)!.w, RIGHT);
+  near(groups[0]!.w, groups[1]!.w, 4, 'the groups are equal');
+});
+
+test('in a group the fit box is centred inside the frame', async () => {
+  const {laidOut} = await check(doc().add(group([fitted()], {title: 'G'})));
+  const g = laidOut.laidOut.find(l => l.type === 'group') as {x: number; w: number}, b = laidOut.laidOut.find(l => l.type === 'box') as LaidOutBox;
+  assert.ok(b.w < g.w - 40);
+  near(b.x + b.w / 2, g.x + g.w / 2, 2, 'centred');
+});
+
+test('justify center / start: the fit box is capped at what the gaps and the fixed boxes leave, and wraps there (owner\'s decision)', async () => {
+  const long = box({title: '受付', body: 'とても長い説明が続く。申し込みを受け付けて、内容を確かめ、担当者に回して、結果を知らせる。そのあと記録を残して、月末にまとめて報告する', fit: 'content'});
+  for (const justify of ['center', 'start'] as const) {
+    const [a, b] = await boxesOf(doc().add(row([long, box({title: '甲', width: 300})], {justify})));
+    assert.equal(a!.w, 900 - 16 - 300, justify);
+    assert.ok(a!.x >= LEFT && b!.x + b!.w <= RIGHT, justify);
+    assert.ok(lines(a!)[1]! > 1, `${justify}: wraps`);
+  }
+});
+
+test('fit boxes one grid step apart are not reported by layout-sibling-size (owner\'s decision)', async () => {
+  // padX 20 and 22: the same text is exactly one grid step wider, whatever the font
+  const fig = diagram({theme: 'blue', title: 't', legend: false, layoutCheck: 'strict'} as never).add(row([box({title: 'Web', fit: 'content'}), box({title: 'Web', padX: 22, fit: 'content'})]));
+  const [a, b] = await boxesOf(fig);
+  assert.equal(b!.w - a!.w, 4);
+  assert.deepEqual((await check(fig)).verdict.findings.filter(f => f.rule === 'layout-sibling-size'), []);
+});
+
+test('a swimlane step takes no fit (box() only)', () => {
+  // @ts-expect-error fit is box()'s alone (ADR 0144 D3)
+  const step: SwimlaneStep = {lane: 'a', title: '受付', fit: 'content'};
+  assert.ok(step);
+});
+
+test('evenSplit: a stretch row with a fit box is not an even split', () => {
+  assert.equal(evenSplit({justify: 'stretch', children: [box({title: 'a', fit: 'content'}), box({title: 'b'})]}), false);
+  assert.equal(evenSplit({justify: 'stretch', children: [box({title: 'a'}), box({title: 'b'})]}), true);
+});
+
 test('fit with width or flex throws; fit takes only content', () => {
   assert.throws(() => box({title: 'a', fit: 'content', width: 200} as never), /fit/);
   assert.throws(() => box({title: 'a', fit: 'content', flex: 2} as never), /fit/);
@@ -155,7 +221,9 @@ test('SVG, HTML and PPTX draw the fit box at the same width', async () => {
   assert.match(svg, new RegExp(`<rect x="${a.x}" y="[\\d.]+" width="${a.w}"`));
   assert.match(html!, new RegExp(`left:${a.x - 1.25}px;top:[\\d.]+px;width:${a.w + 2.5}px`));
   const slide = unzipEntry(emitPptx(laidOut, {rasterFonts: []}), 'ppt/slides/slide1.xml').toString();
-  const cx = [...slide.matchAll(/<a:ext cx="(\d+)"/g)].map(m => Number(m[1]));
+  // the shape that holds the fit box's title
+  const sp = [...slide.matchAll(/<p:sp>[^]*?<\/p:sp>/g)].map(m => m[0]).find(x => x.includes('<a:t>受付</a:t>'));
+  const cx = Number(/<a:ext cx="(\d+)"/.exec(sp ?? '')?.[1]);
   const emu = 12700 * 0.75; // 1px
-  assert.ok(cx.some(v => Math.abs(v - a.w * emu) <= emu), `a shape ${a.w}px wide in ${cx.join(', ')}`);
+  assert.ok(Math.abs(cx - a.w * emu) <= emu, `the box is ${a.w}px; its shape ${cx / emu}px`);
 });

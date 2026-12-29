@@ -228,7 +228,12 @@ export function rowChildGeometry(band: Pick<RowBand, 'cols' | 'gap' | 'justify' 
     return {widths, xOffsets};
   }
   // fixed-width children, block start- or center-aligned
-  const widths = band.children.map(c => c.width ?? c.fitWidth ?? band.itemWidth ?? 160);
+  // a fit child (ADR 0144 D3, owner's decision): at most an equal part of what the gaps and the fixed children leave, so its text wraps in the row
+  // (no room left at all: the fixed children already overflow, which verify reports; the fit width stays)
+  const fits = band.children.filter(c => c.width === undefined && c.fitWidth !== undefined).length;
+  const fixedSum = band.children.reduce((s, c) => s + (c.width !== undefined || c.fitWidth === undefined ? c.width ?? band.itemWidth ?? 160 : 0), 0);
+  const fitCap = Math.floor((contentWidth - (n - 1) * gap - fixedSum) / Math.max(fits, 1) / GRID + 1e-9) * GRID;
+  const widths = band.children.map(c => c.width ?? (c.fitWidth === undefined ? undefined : fitCap > 0 ? Math.min(c.fitWidth, fitCap) : c.fitWidth) ?? band.itemWidth ?? 160);
   const blockWidth = widths.reduce((s, w) => s + w, 0) + (n - 1) * gap;
   const start = band.justify === 'center' ? (contentWidth - blockWidth) / 2 : 0;
   const xOffsets: number[] = [];

@@ -32,7 +32,8 @@ export function prepareConnectorGaps(
     if (!labelled.length) return band.gap;
     const kids = band.children.map(c => idsIn(c));
     const slots = band.cols ? colSlots(band.children) : null;
-    const distance = (gap: number, lo: number, hi: number): number => { const {widths, xOffsets} = rowChildGeometry({...withFitWidths(band, widthOf, roles), gap} as Parameters<typeof rowChildGeometry>[0], cw); return must(xOffsets[hi]) - must(xOffsets[lo]) - must(widths[lo]); };
+    const fitted = withFitWidths(band, widthOf, roles); // measured once: distance() runs in the loop below
+    const distance = (gap: number, lo: number, hi: number): number => { const {widths, xOffsets} = rowChildGeometry({...fitted, gap} as Parameters<typeof rowChildGeometry>[0], cw); return must(xOffsets[hi]) - must(xOffsets[lo]) - must(widths[lo]); };
     let gap = band.gap;
     for (const c of labelled) {
       const f = parseRef(c.from), t = parseRef(c.to);

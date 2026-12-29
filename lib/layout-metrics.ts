@@ -126,6 +126,7 @@ function siblingSize(runs: Frame[][], out: LayoutMetric[]): void {
     const ws = run.map(f => f.w), lo = Math.min(...ws), hi = Math.max(...ws);
     // a run that mixes widths further apart than the grid is a flex / span design; only the 1..GRID px differences are the defect
     if (run.some(f => f.design !== first.design)) continue; // flex / span / width differ: not an equal division
+    if (run.some(f => (f.band as {fit?: string}).fit === 'content')) continue; // a fit box's width is its text's (ADR 0144 D3, owner's decision)
     if (hi === lo || run.some(f => run.some(g => f.w !== g.w && !near(f.w, g.w)))) continue;
     // the even split of a cols row on the 4px grid (gridColumns gives the steps left over to some columns): nothing the author can align (#746)
     const last = must(run.at(-1)), grid = gridColumns(right(last) - first.x, run.length, Math.min(...run.slice(1).map((f, k) => f.x - right(must(run[k])))));
