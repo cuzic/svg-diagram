@@ -87,7 +87,7 @@ export async function renderDeckFigure(i: number, spec: unknown, source: string 
     const out = await stretchToRoom(box, k, from, async width => {
       const r = await (source ? draw(s, undefined, textSize, width) : width > DOC_LAYOUT_WIDTH ? draw(s, width, textSize) : draw({...s as object, width}, undefined, textSize));
       return r.ok ? measured(r.result, inset) : {ok: false, why: r.why};
-    }, inset);
+    }, inset, cap);
     const said = out.miss && opts.full?.warn && !cfg.accept?.[FULL_WIDTH_RULE] ? fullWidthMessage(out.miss) : undefined;
     return {result: out.value, ...(said ? {fullWidth: said} : {})};
   };

@@ -111,7 +111,7 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
     const out = await stretchToRoom(room, k, from, async w => {
       const g = await drawAt(spec, w, textSize);
       return 'issues' in g ? {ok: false, why: g.issues[0]?.message ?? ''} : drawn(g, inset);
-    }, inset);
+    }, inset, cap);
     if (out.miss && warn && !accepted[FULL_WIDTH_RULE]) fallbacks.push({path, message: fullWidthMessage(out.miss)});
     return out.value;
   };
