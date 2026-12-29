@@ -83,7 +83,12 @@ test('the ends that cannot move: a point keeps its middle whichever end it is, a
   const low = await render(row([short(), chevron([{label: '受付', id: 'c1'}, {label: '審査', id: 'c2'}])], {gap: 48}), connect('b:right', 'c2:left'));
   assert.equal(low.connects[0]!.to.y, mid(low, 'c2'), 'a low chevron\'s notch');
   const vside = await render(row([chevron([{label: '受付', id: 'c1'}, {label: '審査', id: 'c2'}], {direction: 'vertical'}), group([box({title: '上上'}), box({title: 'a', id: 'b'})], {frame: false})], {gap: 48}), connect('c2:right', 'b:left'));
-  assert.equal(vside.connects[0]!.from.y, mid(vside, 'c2'), 'a vertical step\'s side, whose foot is the V');
+  const vs = vside.connects[0]!, v2 = chevronStep(vside, 'c2');
+  assert.ok(vs.from.y <= v2.y + v2.h - 16, 'a vertical step\'s side: the end stays off its foot, the V');
+  const tallV = await render(row([chevron([{label: '受付', sub: '一\n二\n三\n四\n五', id: 'c1'}, {label: '審査', id: 'c2'}], {direction: 'vertical'}), short()], {gap: 48}), connect('c1:right', 'b:left'));
+  const tv = tallV.connects[0]!;
+  assert.equal(tv.from.y, tv.to.y, 'a tall vertical step: levelled on the straight part of its side (PR #766 round 2)');
+  assert.notEqual(tv.from.y, mid(tallV, 'c1'));
   const {valueChain} = await import('../lib/dsl.ts');
   const vc = await render(row([valueChain({primary: [{label: '購買', id: 'p1'}, {label: '製造', sub: '一次\n二次\n三次', id: 'p2'}]}), short()], {gap: 48}), connect('p2:right', 'b:left'));
   assert.equal(vc.connects[0]!.from.y, mid(vc, 'p2'), 'a valueChain step\'s point');

@@ -61,7 +61,9 @@ function levelSides(band: ConnectBand, fromSide: string, toSide: string, fromRec
   // a side that is not one straight edge (a chevron's point, notch): an end slid along it stops off the shape (short of the point, in the V). It stays at the middle
   const pointed = (r: Rect, side: string): boolean => !!(r as Anchor).pointed?.includes(side as never);
   const fromFixed = pointed(fromRect, fromSide), toFixed = pointed(toRect, toSide);
-  const within = (v: number, r: Rect): boolean => v >= r[k] + LEVEL_CLEAR && v <= r[k] + r[len] - LEVEL_CLEAR;
+  // the far end of the straight part of a side: a vertical chevron step's left and right sides slant into the V for their last `foot` px
+  const far = (r: Rect): number => r[k] + r[len] - (k === 'y' ? (r as Anchor).foot ?? 0 : 0);
+  const within = (v: number, r: Rect): boolean => v >= r[k] + LEVEL_CLEAR && v <= far(r) - LEVEL_CLEAR;
   // the end on the larger box moves, so the line runs at the smaller box's middle (a fan keeps its start, whatever the sizes)
   const moveFrom = !keepFrom && !fromFixed && toRect[len] < fromRect[len] && within(to[k], fromRect);
   if (moveFrom) { from[k] = to[k]; return; }
@@ -69,7 +71,7 @@ function levelSides(band: ConnectBand, fromSide: string, toSide: string, fromRec
   if (keepFrom || fromFixed) return;
   if (within(to[k], fromRect)) { from[k] = to[k]; return; }
   if (toFixed) return;
-  const lo = Math.max(fromRect[k], toRect[k]) + LEVEL_CLEAR, hi = Math.min(fromRect[k] + fromRect[len], toRect[k] + toRect[len]) - LEVEL_CLEAR;
+  const lo = Math.max(fromRect[k], toRect[k]) + LEVEL_CLEAR, hi = Math.min(far(fromRect), far(toRect)) - LEVEL_CLEAR;
   if (hi >= lo) from[k] = to[k] = (lo + hi) / 2;
 }
 

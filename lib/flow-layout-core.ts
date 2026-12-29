@@ -57,7 +57,7 @@ export function placeFlowShape<B extends FlowShapeBand>(b: B, x: number, y: numb
   const w = Math.min(cw, b.width ?? cw), ox = x + (cw - w) / 2;
   const out: LaidOutFlowShape = {type: b.type, id: b.id, reveal: b.reveal, until: b.until, x: ox, y, w, h: 0, primitives: [], texts: [], anchors: [], labelBoxes: []};
   const t = new Texts(out, widthOf, roles, mode);
-  const anchor = (id: string | undefined, r: Rect & Pick<Anchor, 'pointed'>, part?: string) => { if (id) out.anchors.push({id, ...r, ...(part ? {part} : {})}); };
+  const anchor = (id: string | undefined, r: Rect & Pick<Anchor, 'pointed' | 'foot'>, part?: string) => { if (id) out.anchors.push({id, ...r, ...(part ? {part} : {})}); };
   draw(b, out, t, anchor, roles);
   return out;
 }
@@ -65,7 +65,7 @@ export function placeFlowShape<B extends FlowShapeBand>(b: B, x: number, y: numb
 export type FlowLayout<B> = (b: B, out: LaidOutFlowShape, t: Texts, anchor: AnchorFn, roles: Roles) => void;
 
 /** `part`: the part the anchor is grouped in (ADR 0054), so a connector glued to it follows the item's group. */
-export type AnchorFn = (id: string | undefined, r: Rect & Pick<Anchor, 'pointed'>, part?: string) => void;
+export type AnchorFn = (id: string | undefined, r: Rect & Pick<Anchor, 'pointed' | 'foot'>, part?: string) => void;
 
 /** A wrapped text block: measure it first (lines, height), then place it. */
 export class Texts {
