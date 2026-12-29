@@ -65,8 +65,10 @@ export function placeFlowShape<B extends FlowShapeBand>(b: B, x: number, y: numb
 export type FlowLayout<B> = (b: B, out: LaidOutFlowShape, t: Texts, anchor: AnchorFn, roles: Roles) => void;
 
 /** `part`: the part the anchor is grouped in (ADR 0054), so a connector glued to it follows the item's group. */
-/** A circle meets its bounding box only at the middle of each side: connect() keeps an end there (Anchor.pointed). */
-export const ROUND: Pick<Anchor, 'pointed'> = {pointed: ['top', 'bottom', 'left', 'right']};
+/** A circle (a pill's round ends, a hexagon's points) meets its bounding box only at the middle of a side: connect() keeps an end there
+ *  (Anchor.pointed). Left and right only: an up-down line is levelled by at most 12px (NEAR_VERTICAL), a fraction of a px off a circle of
+ *  this size, and a vertical line reads better (PR #769 round 1 M2); a left-right one can be moved by most of the height. */
+export const ROUND: Pick<Anchor, 'pointed'> = {pointed: ['left', 'right']};
 export type AnchorFn = (id: string | undefined, r: Rect & Pick<Anchor, 'pointed' | 'foot'>, part?: string) => void;
 
 /** A wrapped text block: measure it first (lines, height), then place it. */
