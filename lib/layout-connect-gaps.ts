@@ -1,4 +1,5 @@
 import {atBand} from './source-ref.ts';
+import {defOf} from './band-def.ts';
 import {parseRef} from './connect-geometry.ts';
 import {ceil4, fanRoom, labelRoom} from './connect-rules.ts';
 import type {LabelAxis} from './connect-rules.ts';
@@ -21,9 +22,16 @@ export function prepareConnectorGaps(
 ) {
   // labelled straight connects widen row gaps, areas gaps and the space between bands; labelled branch() fans from a bottom to a top
   // (elbows) the space between bands and areas' rowGap, by fanRoom() (worked out once here)
+  const refOf = (r: string) => { const p = parseRef(r); return {...p, id: must(p.id.split('#')[0])}; }; // `row#2` (a step of a row with arrows, by number): the row
   const labelled = spaced.filter(c => c.route === 'straight');
-  const fans = spaced.filter(c => c.route === 'elbow').flatMap(c => { const f = parseRef(c.from), t = parseRef(c.to); return f.side === 'bottom' && t.side === 'top' ? [{c, from: f.id, to: t.id}] : []; });
-  const idsIn = (b: Band, out = new Set<string>()): Set<string> => { const x = b as {id?: string}; if (x.id) out.add(x.id); for (const c of childrenOf(b)) idsIn(c, out); return out; };
+  const fans = spaced.filter(c => c.route === 'elbow').flatMap(c => { const f = refOf(c.from), t = refOf(c.to); return f.side === 'bottom' && t.side === 'top' ? [{c, from: f.id, to: t.id}] : []; });
+  // a band's own id, its steps' (a chevron's: BandDef.mainLine) and its children's.
+  const idsIn = (b: Band, out = new Set<string>()): Set<string> => {
+    const x = b as {id?: string}; if (x.id) out.add(x.id);
+    for (const id of defOf(b)?.mainLine?.(b)?.names ?? []) out.add(id); // only a line's steps: they reach the band's edges, unlike a node inside a chart
+    for (const c of childrenOf(b)) idsIn(c, out);
+    return out;
+  };
   const MIN_CHILD_W = 80;
   // the gap one row (laid out `cw` wide) needs for the labelled connectors between neighbours that sit side by side: the smallest gap
   // whose real distance between the two children (rowChildGeometry(): column edges on the 4px grid, empty columns between them included)
@@ -36,7 +44,7 @@ export function prepareConnectorGaps(
     const distance = (gap: number, lo: number, hi: number): number => { const {widths, xOffsets} = rowChildGeometry({...fitted, gap} as Parameters<typeof rowChildGeometry>[0], cw); return must(xOffsets[hi]) - must(xOffsets[lo]) - must(widths[lo]); };
     let gap = band.gap;
     for (const c of labelled) {
-      const f = parseRef(c.from), t = parseRef(c.to);
+      const f = refOf(c.from), t = refOf(c.to);
       const i = kids.findIndex(k => k.has(f.id)), j = kids.findIndex(k => k.has(t.id));
       if (i < 0 || j < 0 || Math.abs(i - j) !== 1 || !((i < j && f.side === 'right' && t.side === 'left') || (i > j && f.side === 'left' && t.side === 'right'))) continue;
       const need = labelRoom(c.label as string, c.chip, 'horizontal', c.labelAt, roles, widthOf), lo = Math.min(i, j), hi = Math.max(i, j);
@@ -88,7 +96,7 @@ export function prepareConnectorGaps(
       const a = must(tall[n]), b = must(tall[n + 1]), above = idsIn(a), below = idsIn(b);
       let extra = 0;
       for (const c of labelled) {
-        const f = parseRef(c.from), t = parseRef(c.to);
+        const f = refOf(c.from), t = refOf(c.to);
         const down = above.has(f.id) && f.side === 'bottom' && below.has(t.id) && t.side === 'top', up = below.has(f.id) && f.side === 'top' && above.has(t.id) && t.side === 'bottom';
         if (!down && !up) continue;
         const [hi, lo] = down ? [f, t] : [t, f];
@@ -127,7 +135,7 @@ export function prepareConnectorGaps(
     const known = areasGaps.get(band)?.get(cw);
     if (known) return known;
     const out = overAreas.has(band) ? {gap: band.gap, rowGap: band.rowGap}
-      : areasPrelayoutFor?.(band)?.labelGaps(band, cw, {labelled, fans, idsIn, nodeDrop, onFrame, roles, widthOf})
+      : areasPrelayoutFor?.(band)?.labelGaps(band, cw, {labelled, fans, idsIn, refOf, nodeDrop, onFrame, roles, widthOf})
         ?? {gap: band.gap, rowGap: band.rowGap};
     areasGaps.set(band, (areasGaps.get(band) ?? new Map()).set(cw, out));
     return out;

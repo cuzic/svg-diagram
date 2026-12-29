@@ -1,4 +1,4 @@
-import type {FigureFit} from './deck-layout.ts';
+import {searchesWidth, type FigureFit} from './deck-layout.ts';
 import {LAYOUT_PART_WORK, LAYOUT_SLIDE_WORK, placementWork} from './layout-work-budget.ts';
 
 // Medians of simplified deck layouts, normalized by the placement charge (bench/edge-budget).
@@ -19,7 +19,7 @@ export function figureReserve(spec: unknown, fit: FigureFit, columns: number): n
   const {parts, width} = (spec ?? {}) as {width?: number; parts?: {type: string; nodes?: unknown[]; links?: {from?: unknown}[]; edges?: {from?: unknown}[]}[]};
   if (!Array.isArray(parts)) return 0;
   // A written width also bypasses the column-width attempt and its document-width fallback.
-  const slot = width !== undefined ? 0 : (fit === 'fill' ? 2 : 0) + Number(columns > 1);
+  const slot = width !== undefined ? 0 : (searchesWidth(fit) ? 2 : 0) + Number(columns > 1);
   let units = 0;
   for (const part of parts) {
     const {type, nodes, links, edges} = part ?? {};

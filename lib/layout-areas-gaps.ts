@@ -1,6 +1,5 @@
 import {areasColumns} from './areas.ts';
 import {canvasSpan} from './canvas.ts';
-import {parseRef} from './connect-geometry.ts';
 import {ceil4, fanRoom, labelRoom} from './connect-rules.ts';
 import type {LabelAxis} from './connect-rules.ts';
 import {CANVAS_MIN_REGION_W, iconAnchored} from './layout-util.ts';
@@ -15,6 +14,8 @@ interface AreaGapContext {
   /** labelled branch() fans from a bottom to a top: one between boxes of two rows one after the other widens `rowGap` (fanRoom()). */
   fans?: readonly {c: ConnectBand; from: string; to: string}[];
   idsIn(band: Band): Set<string>;
+  /** parseRef with `row#2` read as the row (a step by number). */
+  refOf(ref: string): {id: string; side: string; at: number};
   nodeDrop(band: Band, end: {id: string; side: string}, at: number | undefined, down: boolean, framed: boolean): number;
   onFrame(connect: ConnectBand, end: 'from' | 'to'): boolean;
   roles: Roles;
@@ -22,7 +23,7 @@ interface AreaGapContext {
 }
 
 /** Widen gaps between areas when an unobstructed connector needs label room. */
-function areasLabelGaps(band: AreasBand, cw: number, {labelled, fans = [], idsIn, nodeDrop, onFrame, roles, widthOf}: AreaGapContext) {
+function areasLabelGaps(band: AreasBand, cw: number, {labelled, fans = [], idsIn, refOf, nodeDrop, onFrame, roles, widthOf}: AreaGapContext) {
   let gap = band.gap, rowGap = band.rowGap;
   const pairs: {lo: number; hi: number; need: number}[] = []; // the side-by-side pairs, checked again at the final gap
   const isBox = (i: number, id: string): boolean => { const c = band.children[i]; return c?.type === 'box' && c.id === id; };
@@ -39,7 +40,7 @@ function areasLabelGaps(band: AreasBand, cw: number, {labelled, fans = [], idsIn
     // the distance between area `lo` (left) and `hi` (right) at gap g, spacer columns included
     const distance = (g: number, lo: number, hi: number): number => { const a = span(g, lo), b = span(g, hi); return b.x - (a.x + a.w); };
     for (const c of labelled) {
-      const f = parseRef(c.from), t = parseRef(c.to);
+      const f = refOf(c.from), t = refOf(c.to);
       const i = ids.findIndex(k => k.has(f.id)), j = ids.findIndex(k => k.has(t.id));
       if (i < 0 || j < 0 || i === j) continue;
       const a = must(place[i]), b = must(place[j]);

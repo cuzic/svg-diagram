@@ -258,3 +258,42 @@ test('a chip is as tall as its text needs (24 at 14px, 40 at 26, 46 at 32), and 
     assert.deepEqual(geometryChecks(r.svg)!.containerOverflow, [], `${label} ${size}px`);
   }
 });
+
+test('a labelled line to a chevron step (its id) or to a step of steps by number (`s#2`) widens the gap between the bands too', async () => {
+  const {chevron, steps} = await import('../lib/dsl.ts');
+  const c = diagram({theme: 'blue', width: 900}).add(
+    chevron([{label: '受付', id: 'c1'}, {label: '審査', id: 'c2'}, {label: '承認', id: 'c3'}]),
+    row([box({title: '前回の契約', id: 'b1', col: 2})], {cols: 3}),
+    connect('c2:bottom', 'b1:top', {label: '既存の顧客'}),
+  );
+  await assertClean(c, 'chevron');
+  const s = diagram({theme: 'blue', width: 900}).add(
+    steps([{title: '受付'}, {title: '審査'}, {title: '承認'}], {id: 's'}),
+    row([box({title: '前回の契約', id: 'b1', col: 2})], {cols: 3}),
+    connect('s#2:bottom', 'b1:top', {label: '既存の顧客'}),
+  );
+  await assertClean(s, 'steps s#2');
+  const up = diagram({theme: 'blue', width: 900}).add(
+    row([box({title: '前回の契約', id: 'b1', col: 2})], {cols: 3}),
+    steps([{title: '受付'}, {title: '審査'}, {title: '承認'}], {id: 's'}),
+    connect('s#2:top', 'b1:bottom', {label: '既存の顧客'}),
+  );
+  await assertClean(up, 'steps s#2 up');
+  const {areas, group: grp} = await import('../lib/dsl.ts');
+  const a = diagram({theme: 'blue', width: 900}).add(
+    areas(['a b'], {a: grp([steps([{title: '受付'}, {title: '審査'}], {id: 's'})]), b: box({title: 'x'})}, {gap: 16}),
+    connect('s#2:right', 'b:left', {label: '照らし合わせる結果を渡す'}),
+  );
+  await assertClean(a, 'areas s#2');
+});
+
+test('a labelled line from a node inside a chart (not a step of a line) does not widen the gap: the node does not reach the band\'s edge', async () => {
+  const {quadrant} = await import('../lib/dsl.ts');
+  const d = diagram({theme: 'blue', width: 940}).add(
+    quadrant.preset('bcg', {sizeTitle: '売上高', sizeUnit: '億円', items: [{id: 'pkg', label: 'パッケージ', at: [0.5, 0.25], size: 300}]}),
+    box({title: '下の箱', id: 'b'}),
+    connect('pkg:bottom', 'b:top', {label: '既存の顧客'}),
+  );
+  const c = await assertClean(d, 'quadrant');
+  assert.equal(Math.round(len(c)), 145); // as before this change: the stack gap stays as declared
+});

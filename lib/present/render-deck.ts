@@ -2,7 +2,7 @@
 // with the same measuring, everything placed by lib/deck-layout.ts and outlined with the project's font files (lib/font-metrics.ts).
 import {deckFindings, figureAccept} from '../deck-rules.ts';
 import {createHash} from 'node:crypto';
-import {chooseColumns, columnWidths, LIST_NO_ROOM, SLIDE_H, SLIDE_W, deckTexts, figurePartTypes, figureRooms, maxScale, planDeckLayout, roomMessage, smallTextWarning, type FigureFit, type TextWidth} from '../deck-layout.ts';
+import {chooseColumns, columnWidths, LIST_NO_ROOM, SLIDE_H, SLIDE_W, deckTexts, figurePartTypes, figureRooms, maxScale, planDeckLayout, roomMessage, searchesWidth, smallTextWarning, type FigureFit, type TextWidth} from '../deck-layout.ts';
 import {autoColumns, cellPaths, listOf, columnFigurePath, figurePath, figureProblemErrors, fitOf, sharedColumns, withAreaColumns} from '../deck-spec-core.ts';
 import {figureKey, hasSource, type LoadedDeck} from '../deck-file.ts';
 import {drawColumnFigure, fillWidthWarning, growColumnFigure, renderDeckFigure, seedVideos} from '../deck-render-figure.ts';
@@ -61,7 +61,7 @@ export interface SlideStore {
   put(i: number, part: string, slide: CachedSlide): void;
 }
 
-interface DrawnFigure {svg: string; w: number; h: number; title: string; laidOut: LaidOutDiagram; warnings: string[]}
+interface DrawnFigure {svg: string; w: number; h: number; /** ADR 0147 D2: the margin left and right that may go into the slide's (figure px). */ inset?: number; title: string; laidOut: LaidOutDiagram; warnings: string[]}
 
 /**
  * Every slide of `loaded` drawn. `fresh`: re-read the .ts figures (a watcher). `cache`: slides drawn before, by their input; a slide without
@@ -106,11 +106,13 @@ export async function renderDeck(loaded: LoadedDeck, project: Config, opts: {fre
   const draw = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number): Promise<DrawnFigure | undefined | null> => {
     const source = sources.get(figureKey(i, j));
     if (spec === undefined && !source) return undefined;
-    const r = await renderDeckFigure(i, spec, source, cfg, {fresh: opts.fresh, loaded: read, column: j, name: named(figureKey(i, j)), ...(fit === 'fill' && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {})});
+    // ADR 0147 D1, D8: 'full' widens the slide's one figure (U1: a column's is drawn as under 'fill'); warned of only where the slide says it
+    const full = fit === 'full' && j === undefined ? {full: {warn: deck.slides[i]?.fit === 'full'}} : {};
+    const r = await renderDeckFigure(i, spec, source, cfg, {fresh: opts.fresh, loaded: read, column: j, name: named(figureKey(i, j)), ...(searchesWidth(fit) && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {}), ...full});
     if (!r.ok) { errors.push(...r.errors); return null; }
     if (r.result.verdict.problems.length) { errors.push(...figureProblemErrors(j === undefined ? figurePath(i, null) : columnFigurePath(i, j, null), r.result.verdict.problems)); return null; }
     const lo = r.result.laidOut;
-    return {svg: r.result.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), title: lo.title ?? '', laidOut: lo, warnings: [...(r.fallback ? [r.fallback] : []), ...(r.fillWidth ? [r.fillWidth] : []), ...r.result.verdict.warnings]};
+    return {svg: r.result.svg, w: Math.max(96, lo.width), h: Math.max(96, lo.canvasHeight), ...(r.inset ? {inset: r.inset} : {}), title: lo.title ?? '', laidOut: lo, warnings: [...(r.fallback ? [r.fallback] : []), ...(r.fillWidth ? [r.fillWidth] : []), ...(r.fullWidth ? [r.fullWidth] : []), ...r.result.verdict.warnings]};
   };
   const font = outlineFontFromFiles(cfg.fonts);
   const box = (t: string, family: Parameters<typeof textBox>[1], size: number, weight: number) => textBox(t, family, size, weight, cfg.fonts);

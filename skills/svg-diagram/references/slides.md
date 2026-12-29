@@ -61,6 +61,7 @@
 - 参照は**デッキの JSON**に書く: 要点のスライドの `callouts` に「10 拠点すべての数字は{ref:all}の表に載せた」、表のスライドの `lead` に「要点は{ref:summary}。」。`.ts` の図の中の `{ref:}` は置き換わらない（`ref-in-figure`）。
 - 表のスライドは `"appendix": true` の節に入れる（`deck-table-heavy` で数えない）。ただし `deck-table-heavy` が読むのは JSON の図だけで、`.ts` の表のスライドは節にかかわらず数えない（警告が出ないので、本編に表が続いていないかは自分で読み直す）。付録でもタイトルは結論の文にする（「付録:」で始めると `deck-title-label`）。
 - 例: `examples/highlight-table-named-deck.json`（1 つの `examples/highlight-table.ts` の `#top` と `#all`）。2 つの `.ts` に分けた形は `examples/highlight-table-deck.json`（`examples/highlight-table-top.ts` と `examples/highlight-table-all.ts`）。
+- 表をスライドの幅いっぱいに広げるには、そのスライドに `"fit": "full"` を書く（ADR 0147。図の spec に `"width": "full"` とは書かない。spec の `width` は 320〜940 の数だけ）。表の左右の線が、見出しの左端と強調の枠（`callouts`）の左右の端にそろう（x 56〜1224px）。文字の大きさは `"fill"` と同じで、幅を書いた表（`"width": 940` など）にも効く。図の左右の余白（`pad.x`）は書いた値に関わらず 0 になる。広げると高さが空きに入らない図（`treemap` など）は広げずに描き、警告 `deck-full-width` を出す（デッキの `accept` で黙らせられる）。行が多くて縮んで描かれる表は、広げると低くなって上下が空く（文字は `"fill"` と同じ大きさ。行を減らすか表を分ける）。デッキ全体の `"fit": "full"` でも効くが、そのときは警告を出さない。段（`columns`）とマス（`areas`）の図は、今は `"fill"` と同じに描く。例: `{"title": "4 月の作業は予定どおり進んでいる", "fit": "full", "figure": {"version": 1, "title": "作業の一覧", "parts": [{"type": "table", "columns": [{"label": "作業"}, {"label": "担当"}, {"label": "状態"}], "rows": [["資料を集める", "係 A", "済み"], ["案を書く", "係 B", "進行中"]]}]}}`。
 
 ### 表を図に替える（ADR 0146）
 
@@ -73,7 +74,7 @@
 | 判断で分かれる流れ | `flowchart`、`swimlane` の `cols: 'auto'` | |
 | 本線の途中から枝が出て、別の手順を経て後ろの段へ戻る（または戻らない） | `chevron` / `steps` ＋ 上下に `row({cols: 本線の段の数})` の `box({col})` ＋ `connect()` | `examples/mainline-branches.ts` |
 
-- 本線と枝の書き方: 枝の箱は本線の段の真上・真下の列に置き（`col`。間の段は `span` で埋める）、上下の線は `connect('c2:bottom', 'b1:top', {label: '既存の顧客'})` のように辺を書いた直線にする（`elbow` にしない。両端の x の違いが 12px 以内なら垂直にそろい、ラベルは線の横に出る）。枝の箱どうしは `b1:right` → `b2:left` と辺を書く（中心どうしだと線が箱の文字を横切る）。ラベル付きの上下の線には、`diagram({gap})` で検査が示す間（「32px or more」など）まで広げる（既定の間ではラベルが端の箱に重なって止まる。chevron の段への線では間は自動で広がらない。例は 48）。
+- 本線と枝の書き方: 枝の箱は本線の段の真上・真下の列に置き（`col`。間の段は `span` で埋める）、上下の線は `connect('c2:bottom', 'b1:top', {label: '既存の顧客'})` のように辺を書いた直線にする（`elbow` にしない。両端の x の違いが 12px 以内なら垂直にそろい、ラベルは線の横に出る）。枝の箱どうしは `b1:right` → `b2:left` と辺を書く（中心どうしだと線が箱の文字を横切る）。ラベル付きの上下の線の間は、ラベルが入るまで自動で広がる（ADR 0069 D1。chevron の段の `id` や steps の `s#2` への線でも）ので、`diagram({gap})` は書かない。
 - 本線の段の間はつながっているとみなされる（`graph-disconnected` の `accept` は要らない）。
 - 列の番号は手で合わせる: 本線に段を足したら、枝の `col` と `cols` も直す（書き間違えても検査は気づかず、枝が別の段の下に出るだけ）。枝に置ける箱の数は、分かれる段から戻る段までの列の数まで。`steps` の段の間に札（`approvals`）を置くと列がずれるので、枝を付けるときは使わない。
 - `.ts` でしか書けない（JSON spec・MCP には `row` / `box` / `connect` が無い）。CLI のデッキには `"figure": "x.ts"`（名前付き export は `"x.ts#name"`）で置ける。MCP の `render_deck` には置けない。
