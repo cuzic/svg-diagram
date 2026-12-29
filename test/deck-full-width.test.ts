@@ -113,6 +113,7 @@ const columnSlides = (fit: string) => [
   {title: '長い表', fit, columns: [{figure: table(4), width: 1}, {figure: table(30), width: 1}]},
   {title: 'そろえた倍率', fit, columnScale: 'same', columns: [{figure: table(4), width: 1}, {figure: table(9), width: 1}]},
   {title: 'マスの表', fit, areas: ['a b', 'c c'], cells: [{area: 'a', figure: table(3)}, {area: 'b', figure: table(3)}, {area: 'c', text: '仮の文。'}]},
+  {title: 'そろえた倍率で比を選ぶ', fit, columnScale: 'same', columns: [{figure: table(4)}, {figure: table(9)}]},
 ];
 
 test('columnScales and stretchColumns: each column at its own scale, or under same at the least; a figure with no inset kept but counted', async () => {
@@ -130,7 +131,7 @@ test('columns and cells (U2): each figure\'s lines from its column\'s (or cell\'
   const fill = await edge({slides: columnSlides('fill')}), full = await edge({slides: columnSlides('full')});
   assert.deepEqual([fill.issues, full.issues], [[], []]);
   assert.deepEqual(full.warnings.filter(w => w.message.includes('deck-full-width')), []);
-  for (let n = 1; n <= 4; n++) {
+  for (let n = 1; n <= 5; n++) {
     const [a, b] = frames(full.pptx, n), ks = (full.slides[n - 1]?.columns ?? []).map(c => c.scale ?? 0), k = Math.max(...ks);
     assert.ok(a && b, `slide ${n}: two tables`);
     near(a.x, LEFT, k * EMU, `slide ${n}: the first table's left edge`);
@@ -143,8 +144,7 @@ test('columns and cells (U2): each figure\'s lines from its column\'s (or cell\'
   assert.ok(long < 0.6, `k ${long}`);
   near(long, fill.slides[1]?.columns?.[1]?.scale ?? 0, 1e-9, 'the long table\'s scale');
   assert.ok(frames(full.pptx, 2)[1]!.w / EMU / long > 940, 'laid out past 940');
-  const same = (full.slides[2]?.columns ?? []).map(c => c.scale);
-  assert.equal(same[0], same[1], 'same: one scale');
+  for (const n of [2, 4]) { const same = (full.slides[n]?.columns ?? []).map(c => c.scale); assert.equal(same[0], same[1], `slide ${n + 1}, same: one scale`); }
 });
 
 test('columns and cells (U2): the pptx-deck CLI and serve place them as the edge does', async () => {
@@ -157,7 +157,7 @@ test('columns and cells (U2): the pptx-deck CLI and serve place them as the edge
   assert.ok(loaded.ok);
   const shown = await renderDeck(loaded.loaded, cfg);
   assert.deepEqual(shown.errors, []);
-  for (let n = 1; n <= 4; n++) {
+  for (let n = 1; n <= 5; n++) {
     const a = frames(cli, n), b = frames(e, n);
     assert.equal(a.length, 2, `CLI slide ${n}`);
     a.forEach((fa, j) => { const fb = b[j]!; near(fa.x, fb.x, 1.5 * EMU, `CLI vs edge slide ${n} column ${j}: x`); near(fa.w, fb.w, 2 * EMU, `CLI vs edge slide ${n} column ${j}: width`); });
@@ -189,6 +189,32 @@ test('a cell\'s deck-full-width (U2): said at the cell (pptx and serve) where th
   assert.deepEqual(r.stderr.split('\n').filter(l => l.includes('deck-full-width')), [`⚠ ${message}`], 'the pptx-deck CLI');
 });
 
+test('a column\'s labels drawn larger (ADR 0085) stay that size when widened; deck-full-width on columns whose shares are chosen (edge, CLI, serve)', async () => {
+  const ex = (type: string) => ({version: 1, title: '仮の図', showTitle: false, parts: [partCatalog().find(p => p.type === type)?.example]});
+  const named = (...names: string[]) => names.map(name => ({name}));
+  const venn = {version: 1, title: '仮の図', showTitle: false, parts: [{type: 'venn', sets: named('調達', '製造', '販売'), overlaps: [{sets: ['調達', '製造'], label: '品質'}, {sets: ['製造', '販売'], label: '納期'}], universe: '会社'}]};
+  // three callouts leave a low room: the cycle's labels are drawn larger, and the venn laid out as wide as its column comes out too tall
+  const callouts = Array.from({length: 3}, (_, i) => ({label: '要点', text: `仮の要点の文がここに入り、少し長めに書いて二行に折り返すようにする、その ${i} 番目の文です。さらに長くして三行目まで届くようにしておく。`}));
+  const grow = (fit: string, figure: object) => ({title: '大きな文字', fit, callouts, columns: [{figure, width: 1}, {text: '仮の文。', width: 1}]});
+  const deck = {slides: [grow('full', ex('cycle')), grow('fill', {...ex('cycle'), pad: {x: 0}}), {title: '選ぶ比', fit: 'full', callouts, columns: [{figure: venn}, {text: '仮の文。'}]}]};
+  const sz = (pptx: Uint8Array | null, n: number) => [...slideXml(pptx, n).matchAll(/<a:rPr\b[^>]*?\bsz="(\d+)"/g)].map(m => Number(m[1])).sort((a, b) => a - b);
+  const message = 'slides[2].columns[0].figure: [deck-full-width] 幅いっぱいに広げると高さが空きに入らないので、広げずに描いた';
+  const e = await edge(deck);
+  assert.deepEqual(e.issues, []);
+  assert.deepEqual(sz(e.pptx, 1), sz(e.pptx, 2), 'edge: the labels as large as fill draws them');
+  assert.deepEqual(e.warnings.filter(w => w.message.includes('deck-full-width')).map(w => `${w.path}: ${w.message}`), [message]);
+  const f = path.join(tmp, 'column-grow.json'), out = path.join(tmp, 'column-grow.pptx');
+  fs.writeFileSync(f, JSON.stringify(deck));
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'pptx-deck-diagram.ts'), f, '--out', out], {encoding: 'utf8', cwd: ROOT});
+  assert.equal(r.status, 0, r.stderr);
+  const cli = new Uint8Array(fs.readFileSync(out));
+  assert.deepEqual(sz(cli, 1), sz(cli, 2), 'CLI: the labels as large as fill draws them');
+  assert.deepEqual(r.stderr.split('\n').filter(l => l.includes('deck-full-width')), [`⚠ ${message}`]);
+  const loaded = loadDeck(f);
+  assert.ok(loaded.ok);
+  assert.deepEqual((await renderDeck(loaded.loaded, cfg)).warnings.filter(w => w.includes('deck-full-width')), [message], 'serve');
+});
+
 test('.ts figures in columns (U2, pptx-deck CLI and serve): with and without a width of their own; a canvas column kept but counted under same', async () => {
   const head = JSON.stringify(HEAD.map(label => ({label})));
   const ts = (name: string, opts: string, n: number) => {
@@ -196,7 +222,8 @@ test('.ts figures in columns (U2, pptx-deck CLI and serve): with and without a w
     fs.writeFileSync(f, `import {diagram, table} from 'svg-diagram';\nexport default () => diagram({theme: 'blue', title: '仮の表'${opts}}).add(table(${head}, ${JSON.stringify(rows(n))}));\n`);
     return f;
   };
-  const free = ts('col-free.ts', '', 4), own = ts('col-own.ts', ', width: 600', 8), canvas = ts('col-canvas.ts', ", canvas: 'slide'", 3);
+  // both held back by the cap (k 1.5) in a 572 px column: widened at that scale, the text as large
+  const free = ts('col-free.ts', '', 4), own = ts('col-own.ts', ', width: 300', 4), canvas = ts('col-canvas.ts', ", canvas: 'slide'", 3);
   const f = path.join(tmp, 'ts-columns.json'), out = path.join(tmp, 'ts-columns.pptx');
   fs.writeFileSync(f, JSON.stringify({slides: [
     {title: '.ts の段', fit: 'full', columns: [{figure: free}, {figure: own}]},
@@ -217,6 +244,7 @@ test('.ts figures in columns (U2, pptx-deck CLI and serve): with and without a w
   const [sa, sb] = placed(1);
   near(sa!.x + 4 * sa!.ks, 56, sa!.ks, 'serve: the first .ts table\'s left edge');
   near(sb!.x + sb!.w - 4 * sb!.ks, 1224, sb!.ks, 'serve: the second .ts table\'s right edge');
+  assert.deepEqual([sa!.ks, sb!.ks].map(k => Math.round(k * 1000) / 1000), [1.5, 1.5], 'serve: both at the scale they were found at');
   const [sc, sd] = placed(2);
   near(sc!.ks, sd!.ks, 1e-3, 'serve: same, one scale');
   near(sd!.x + sd!.w - 4 * sd!.ks, 1224, sd!.ks, 'serve: the spec table beside the canvas');

@@ -160,7 +160,7 @@ spec に `pad: {x: 0}` を書くと 1 つ目はほぼ直る(試しで、幅を�
 - 警告 `deck-full-width` を出す:
   「幅いっぱいに広げると<高さが空きに入らない | 新しい指摘(規則 id)が出る | 配置できない>ので、広げずに描いた」。
   広げられたかは描いた後にしか分からないので、`deckFindings`(描く前のデッキを見る)ではなく、図を描く所(D6 の 3 か所)でスライドの警告として出す
-  (`slides[i].figure` の場所つき)。`deck-fill-width` と同じく、`lib/rules.ts` の図の規則(scope `'diagram'`)にする
+  (`slides[i].figure` の場所つき。U2 の段は `slides[i].columns[j].figure`、マスは `slides[i].cells[k].figure`)。`deck-fill-width` と同じく、`lib/rules.ts` の図の規則(scope `'diagram'`)にする
   (デッキの規則 `DECK_RULE_DOCS` にすると、`figureAccept` が図の `accept` から外し、描く所で見えなくなる)。
 - 出すのは、スライドに `fit: 'full'` を書いたときだけ。描く所は、受け継いだ後の `fitOf` の値とは別に、スライドに書いた値(`slide.fit === 'full'`)を受け取って決める。デッキの `fit` から受け継いだときは出さない(`treemap`・`cycle`・`venn` など、広く組むと高くなる図は多く、デッキ全体に書いた人に毎回言わない)。
 - デッキの `accept`(`deck.accept`)で許容できる。Node は今の `cfg.accept`(デッキと案件の `accept` が入っている)を見るだけでよい。

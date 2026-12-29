@@ -222,7 +222,7 @@ test('examples/highlight-table-named-deck.json: two named exports of one .ts dra
   assert.match(r.slides[1]?.svg ?? '', /p\.1/);
 });
 
-test("ADR 0147 with 0148: fit 'full' widens a named export's table to x 56–1224, and draws that export, not the default one", async () => {
+test("ADR 0147 with 0148: fit 'full' widens a named export's table to x 56–1224 (in a column, to the column's edges), and draws that export, not the default one", async () => {
   const head = JSON.stringify(['項目', '内容', '担当', '状態'].map(label => ({label})));
   const rows = JSON.stringify(Array.from({length: 4}, (_, r) => [`項目 ${r + 1}`, '仮の説明の文', '係 A', '進行中']));
   const table = (opts: string) => `diagram({theme: 'blue', title: '仮の表'${opts}}).add(table(${head}, ${rows}))`;
@@ -231,8 +231,11 @@ test("ADR 0147 with 0148: fit 'full' widens a named export's table to x 56–122
 export default () => diagram({theme: 'blue', title: '既定の図', canvas: 'slide'}).add(box({id: 'a', title: '既定の図'}));
 export function free() { return ${table('')}; }
 export function own() { return ${table(', width: 940')}; }
+export function narrow() { return ${table(', width: 300')}; }
 `});
-  const deck = deckOf(dir, [{title: '幅を書かない表', figure: 't.ts#free', fit: 'full'}, {title: '幅を書いた表', figure: 't.ts#own', fit: 'full'}]);
+  // ADR 0147 U2: a named export in a column is widened to its column (x 56–628), drawn from that export too
+  const deck = deckOf(dir, [{title: '幅を書かない表', figure: 't.ts#free', fit: 'full'}, {title: '幅を書いた表', figure: 't.ts#own', fit: 'full'},
+    {title: '段の表', fit: 'full', columns: [{figure: 't.ts#narrow', width: 1}, {text: '仮の文。', width: 1}]}]);
   const got = loadDeck(deck);
   assert.ok(got.ok, got.ok ? '' : got.errors.join('\n'));
   if (!got.ok) return;
@@ -248,7 +251,7 @@ export function own() { return ${table(', width: 940')}; }
     assert.ok(m, `slide ${n + 1}: the figure`);
     const [vw, , x, , w] = m.slice(1).map(Number) as [number, number, number, number, number], ks = w / vw;
     near(x + 4 * ks, 56, ks, `slide ${n + 1}: the lines' left edge`);
-    near(x + (vw - 4) * ks, 1224, ks, `slide ${n + 1}: the lines' right edge`);
+    near(x + (vw - 4) * ks, n < 2 ? 1224 : 56 + 572, ks, `slide ${n + 1}: the lines' right edge`);
   }
   // pptx-deck: the table's frame from x 56 px, 1168 px wide
   const warned: string[] = [];
@@ -262,6 +265,6 @@ export function own() { return ${table(', width: 940')}; }
     const f = /<p:graphicFrame>[\s\S]*?<a:off x="(-?\d+)" y="-?\d+"\/><a:ext cx="(\d+)"/.exec(p.xml);
     assert.ok(f, `pptx slide ${n + 1}: the table`);
     near(Number(f[1]), 56 * EMU, 1.5 * EMU, `pptx slide ${n + 1}: x`);
-    near(Number(f[2]), 1168 * EMU, 1.5 * EMU, `pptx slide ${n + 1}: width`);
+    near(Number(f[2]), (n < 2 ? 1168 : 572) * EMU, 1.5 * EMU, `pptx slide ${n + 1}: width`);
   }
 });
