@@ -31,6 +31,15 @@ function nodeAt(nodes: readonly {rect: Rect; id: number}[], p: Pt): {rect: Rect;
   return nodes.find(n => near(n.rect));
 }
 
+const SITES = (r: Rect): Pt[] => [{x: r.x + r.w / 2, y: r.y}, {x: r.x, y: r.y + r.h / 2}, {x: r.x + r.w / 2, y: r.y + r.h}, {x: r.x + r.w, y: r.y + r.h / 2}];
+/** A funnel line is glued only where it really ends at a connection site (within 2px): it ends at a box's corner, and glued to the nearest
+ *  site PowerPoint would move its end to the middle of a side when the box is moved (PR #757 round 1 M1). Other lines keep their glue. */
+function glueAt(node: {rect: Rect; id: number} | undefined, p: Pt, funnel: boolean): Glue | undefined {
+  if (!node) return undefined;
+  const idx = siteIndex(node.rect, p, ''), site = SITES(node.rect)[idx];
+  return !funnel || (site && Math.hypot(site.x - p.x, site.y - p.y) <= 2) ? {id: node.id, idx} : undefined;
+}
+
 /** The orthogonal route whose curved twin is the svg's S: out along the axis the tree grows on, across at the middle, in along it. */
 function curveRoute(a: Pt, z: Pt, axis: 'x' | 'y'): Pt[] {
   if (axis === 'x') { const m = (a.x + z.x) / 2; return [a, {x: m, y: a.y}, {x: m, y: z.y}, z]; }
@@ -77,8 +86,8 @@ export function treeXml(b: LaidOutTree, ld: LaidOutDiagram, tones: ToneEnv, font
     const {own: stroke} = edgeStrokes(e, b.dim, ld.day, tones), color = stroke.color, dashOpts = {...(stroke.line === 'dashed' ? {dashed: true} : {}), ...(stroke.line === 'dotted' ? {dotted: true} : {})};
     const width = e.bold ? 4 : 2;
     const from = nodeAt(nodes, a), to = nodeAt(nodes, z);
-    const start: Glue | undefined = from && {id: from.id, idx: siteIndex(from.rect, a, '')};
-    const end: Glue | undefined = to && {id: to.id, idx: siteIndex(to.rect, z, '')};
+    const funnel = e.child !== undefined && b.edges.filter(o => o.child === e.child).length === 2; // the two lines of a `from` child (ADR 0049 D6)
+    const start = glueAt(from, a, funnel), end = glueAt(to, z, funnel);
     const route = e.curve ? curveRoute(a, z, e.curve) : e.points;
     const fit = fitConnector(route);
     const id = next();

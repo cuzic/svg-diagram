@@ -2,6 +2,7 @@ import test from 'node:test';
 import './helpers/strict-width.ts';
 import assert from 'node:assert/strict';
 import {box, chevron, checkDiagram, closeMeasurer, connect, diagram, group, mindmap, tree} from '../lib/dsl.ts';
+import {fontsOf, planSlide} from '../lib/pptx/slide.ts';
 import type {LaidOutTree} from '../lib/types/diagrams.ts';
 import type {Band} from '../lib/types/index.ts';
 
@@ -125,6 +126,21 @@ test('tree from: the line to a child leaves the named part of the parent band as
   assert.ok(right![1].x <= sub.x + sub.w - 1 && right![1].x >= sub.x + sub.w - 23 && Math.abs(right![1].y - sub.y) < 0.5, "the right line ends at the top-right corner of the child's last chevron (before its point)");
   assert.ok(left![0].x < right![0].x && Math.abs(left![0].y - right![0].y) < 0.5 && Math.abs(left![0].y - (p.nodes[0]!.y + p.nodes[0]!.h)) < 0.5, "both start on the bottom edge of the parent's band, left then right");
   assert.ok(right![0].x - left![0].x < sub.w, 'from one step, narrower than the child band: a funnel that opens');
+});
+
+test('tree from: a plain child (no band of its own) takes the funnel too, without a crash', async () => {
+  const t = tree({label: 'top', w: 800, band: steps(['a1', 'a2', 'a3']), children: [{label: 'sub', from: 'a2'}, {label: 'plain'}]});
+  const r = await checkDiagram(diagram({theme: 'blue', width: 940}).add(t));
+  const p = r.laidOut.laidOut.find((b): b is LaidOutTree => b.type === 'tree')!;
+  assert.deepEqual(r.verdict.problems, []);
+  const funnel = p.edges.filter(e => e.child === 1), sub = p.nodes[1]!;
+  assert.equal(funnel.length, 2, 'two lines: the funnel');
+  const ends = funnel.map(e => e.points[e.points.length - 1]!).toSorted((a, b) => a.x - b.x);
+  assert.ok(Math.abs(ends[0]!.x - sub.x) < 0.5 && Math.abs(ends[1]!.x - (sub.x + sub.w)) < 0.5 && ends.every(e => Math.abs(e.y - sub.y) < 0.5), 'the lines end at the top corners of the box');
+  // PowerPoint: a funnel end at a corner is not glued to the box (glued to the nearest site, it would jump to the middle of a side when moved)
+  const xml = planSlide(r.laidOut, fontsOf()).xml;
+  const cxns = [...xml.matchAll(/<p:cxnSp>[\s\S]*?<\/p:cxnSp>/g)].map(m => m[0]);
+  assert.equal(cxns.filter(c => !c.includes('<a:endCxn ')).length, 2, 'the two funnel lines are not glued at the box end');
 });
 
 test('tree from: mistakes throw', async () => {
