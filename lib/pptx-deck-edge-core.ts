@@ -5,7 +5,7 @@ import {prepareDeck} from './deck-prepare.ts';
 import {deckAcceptFor, deckFindings, deckOutline, figureAccept, type DeckFinding} from './deck-rules.ts';
 import {capped} from './spec-validation.ts';
 import type {SpecIssue} from './spec-kit.ts';
-import {autoColumns, cellPaths, columnKind, listOf, columnFallbackWarning, columnFigurePath, columnSpec, figurePath, figureProblemMessages, fitOf, sharedColumns, withAreaColumns, withCalloutObjects, type DeckSpec} from './deck-spec-core.ts';
+import {autoColumns, cellPaths, columnKind, listOf, columnFallbackWarning, columnFigurePath, columnSpec, figurePath, figureProblemMessages, fitOf, padless, sharedColumns, withAreaColumns, withCalloutObjects, type DeckSpec} from './deck-spec-core.ts';
 import {DOC_LAYOUT_WIDTH, chooseColumns, columnWidths, contentWidth, figureRooms, fillSearch, maxScale, ruleIds, searchesWidth, stretchToRoom, type FigureFit} from './deck-layout.ts';
 import {FULL_WIDTH_RULE, fillWidthMessage, fillWidthNote, fullWidthMessage} from './deck-fill-width.ts';
 import {PAD_FLOOR} from './tokens.ts';
@@ -48,11 +48,6 @@ const isSpecObject = (spec: unknown) => typeof spec === 'object' && spec !== nul
 const searchable = (spec: unknown) => isSpecObject(spec) && (spec as {width?: unknown}).width === undefined;
 /** A plan as fillSearch takes it: its width without its `inset` on either side (ADR 0147 D2). */
 const drawn = (f: FigurePlan, inset = 0) => ({ok: true as const, w: contentWidth(f.width, inset), h: f.height, value: f, flags: ruleIds(f.findings)});
-/** ADR 0147 D2: a spec with no margin left and right (its top and bottom as written), as lib/deck-render-figure.ts makes it. */
-const padless = (spec: unknown): unknown => {
-  const pad = (spec as {pad?: unknown}).pad;
-  return {...spec as object, pad: typeof pad === 'number' ? {x: 0, y: pad} : {...(typeof pad === 'object' && pad !== null ? pad : {}), x: 0}};
-};
 
 /**
  * The deck as a .pptx. A bad deck, a figure that cannot be laid out or a slide with no room for its figure comes back as issues; a failure of

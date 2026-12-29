@@ -67,7 +67,11 @@ export function placedFigure(svg: string, place: {x: number; y: number; w: numbe
   return `${panel}<svg${kept} x="${n(place.x)}" y="${n(place.y)}" width="${n(place.w)}" height="${n(place.h)}">${insetPage(body.slice(open[0].length), attrs, place.w, inset)}`;
 }
 
-/** ADR 0147 D2: the figure's own page (its first rectangle, as wide as its viewBox) kept off the `inset` (slide px) it puts into the slide's margin. */
+/**
+ * ADR 0147 D2: the figure's own page (its first rectangle, as wide as its viewBox) kept off the `inset` (slide px) it puts into the slide's margin.
+ * shortcut: matches the page rectangle as lib/emit-svg-core.ts writes it (bgRect); if that form changes, the page reaches into the margin again
+ * (test/deck-full-width.test.ts's dark table catches it).
+ */
 function insetPage(inner: string, attrs: string, w: number, inset: number): string {
   const vb = /\sviewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(attrs);
   if (!inset || !vb) return inner;

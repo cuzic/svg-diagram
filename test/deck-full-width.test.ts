@@ -70,8 +70,13 @@ test('stretchToRoom: the figure laid out again as wide as its room at the same s
 });
 
 test('the three reasons: the table\'s lines from x 56 px to 1224 px, centred in the room as before; the slide\'s text where fill puts it', async () => {
-  const fill = await edge({slides: reasons('fill', true)}), full = await edge({slides: reasons('full', false)});
+  const fill = await edge({pageNumbers: true, slides: reasons('fill', true)}), full = await edge({pageNumbers: true, slides: reasons('full', false)});
   assert.deepEqual([fill.issues, full.issues, full.warnings], [[], [], []]);
+  // the inputs are the three reasons: held back by the room's width, by its height, by the cap
+  near(fill.slides[0]?.scale ?? 0, 1168 / 940, 1e-9, 'reason 1 under fill: k = 1168 / 940');
+  assert.ok((fill.slides[1]?.scale ?? 2) < 1168 / 940 - 0.01, 'reason 2 under fill: held back by the room\'s height');
+  assert.equal(fill.slides[2]?.scale, 1.5, 'reason 3 under fill: the cap');
+  assert.match(slideXml(full.pptx, 1), /name="page number"/);
   for (let n = 1; n <= 3; n++) {
     const was = frame(fill.pptx, n), now = frame(full.pptx, n), k = full.slides[n - 1]?.scale ?? 0;
     near(now.x, LEFT, k * EMU, `slide ${n}: x`);
@@ -137,11 +142,13 @@ test('serve, the pptx-deck CLI and the edge place a full figure alike; a .ts tab
 test('deck-fill-width on a full slide: said where a fill slide with pad {x: 0} says it', async () => {
   const long = (n: number, extra: object) => ({version: 1, title: '仮の表', ...extra, parts: [{type: 'table', columns: HEAD.map(label => ({label})),
     rows: Array.from({length: n}, (_, r) => [`項目 ${r + 1}`, 'ここには少し長めの説明の文が入り、狭い幅では二行か三行に折り返します', '係 A', '4 月', 'もう少し長い説明の文がここに入ります'])}]});
-  const slides = (fit: string, padded: boolean) => [3, 6].map(n => ({title: '幅を書いた表', figure: long(n, {width: 480, ...(padded ? {pad: {x: 0}} : {})}), fit}));
-  const said = (r: Awaited<ReturnType<typeof edge>>) => r.warnings.filter(w => w.message.includes('deck-fill-width')).map(w => w.path);
+  // told: a narrow table held back by its height; not: a 940 one held back by the room's width (nothing to gain by leaving the width out)
+  const slides = (fit: string, padded: boolean) => [long(6, {width: 480}), long(3, {width: 940})].map(figure => ({title: '幅を書いた表', figure: {...figure, ...(padded ? {pad: {x: 0}} : {})}, fit}));
+  const said = (r: Awaited<ReturnType<typeof edge>>) => r.warnings.filter(w => w.message.includes('deck-fill-width')).map(w => `${w.path}: ${w.message}`);
   const fill = await edge({slides: slides('fill', true)}), full = await edge({slides: slides('full', false)});
-  assert.deepEqual(said(full), said(fill));
-  assert.ok(said(fill).length > 0, 'one of them is told');
+  assert.equal(said(fill).length, 1);
+  assert.match(said(fill)[0] ?? '', /^slides\[0\]\.figure: /);
+  assert.deepEqual(said(full), said(fill), 'the same slide, by the same gain');
 });
 
 test('deck-full-width: a figure that comes out too tall when widened is kept and said where the slide asks for full; accept and the deck\'s fit keep it quiet', async () => {
@@ -160,8 +167,37 @@ test('deck-full-width: a figure that comes out too tall when widened is kept and
   const ours = (ws: string[]) => ws.filter(w => w.includes('deck-full-width'));
   assert.deepEqual(ours((await renderDeck(loaded.loaded, cfg)).warnings), ['slides[0].figure: [deck-full-width] 幅いっぱいに広げると高さが空きに入らないので、広げずに描いた']);
   assert.deepEqual(ours((await renderDeck(loaded.loaded, {...cfg, accept: {'deck-full-width': '仮の理由'}})).warnings), []);
+  for (const [name, deck] of [['inherited', {fit: 'full', slides: [{title: '見出し', figure: treemap}]}], ['accepted', {accept: {'deck-full-width': '仮の理由'}, slides: [{title: '見出し', figure: treemap, fit: 'full'}]}]] as const) {
+    const g = path.join(tmp, `treemap-${name}.json`);
+    fs.writeFileSync(g, JSON.stringify(deck));
+    const l = loadDeck(g);
+    assert.ok(l.ok);
+    assert.deepEqual(ours((await renderDeck(l.loaded, cfg)).warnings), [], `serve: ${name}`);
+  }
   assert.deepEqual(validateDeck({slides: [{layout: 'cover', title: '表紙', fit: 'full'}]}).map(i => i.path), ['slides[0].fit']);
   assert.deepEqual(validateDeck({fit: 'full', slides: [{title: 'a'}]}), []);
+});
+
+test('labels drawn larger (ADR 0085) stay that size when widened; the pptx-deck CLI says deck-full-width where the slide asks for full', async () => {
+  const named = (...names: string[]) => names.map(name => ({name}));
+  const venn = {version: 1, title: '仮の図', showTitle: false, parts: [{type: 'venn', sets: named('調達', '製造', '販売'), overlaps: [{sets: ['調達', '製造'], label: '品質'}, {sets: ['製造', '販売'], label: '納期'}], universe: '会社'}]};
+  const treemap = {version: 1, title: '仮の図', parts: [partCatalog().find(p => p.type === 'treemap')?.example]};
+  const sz = (pptx: Uint8Array | null) => [...slideXml(pptx, 1).matchAll(/<a:rPr\b[^>]*?\bsz="(\d+)"/g)].map(m => Number(m[1])).sort((a, b) => a - b);
+  const fill = await edge({slides: [{title: '見出し', figure: {...venn, pad: {x: 0}}, fit: 'fill'}]}), full = await edge({slides: [{title: '見出し', figure: venn, fit: 'full'}]});
+  assert.notEqual(slideXml(full.pptx, 1), slideXml(fill.pptx, 1), 'widened');
+  assert.deepEqual(sz(full.pptx), sz(fill.pptx), 'edge: the labels as large');
+  const run = (name: string, deck: object) => {
+    const f = path.join(tmp, `${name}.json`), out = path.join(tmp, `${name}.pptx`);
+    fs.writeFileSync(f, JSON.stringify(deck));
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'pptx-deck-diagram.ts'), f, '--out', out], {encoding: 'utf8', cwd: ROOT});
+    assert.equal(r.status, 0, r.stderr);
+    return {pptx: new Uint8Array(fs.readFileSync(out)), said: r.stderr.split('\n').filter(l => l.includes('deck-full-width'))};
+  };
+  const cliFull = run('venn-full', {slides: [{title: '見出し', figure: venn, fit: 'full'}, {title: '見出し', figure: treemap, fit: 'full'}]});
+  const cliFill = run('venn-fill', {slides: [{title: '見出し', figure: {...venn, pad: {x: 0}}, fit: 'fill'}]});
+  assert.deepEqual(sz(cliFull.pptx), sz(cliFill.pptx), 'CLI: the labels as large');
+  assert.deepEqual(cliFull.said, ['⚠ slides[1].figure: [deck-full-width] 幅いっぱいに広げると高さが空きに入らないので、広げずに描いた']);
+  assert.deepEqual(run('treemap-inherited', {fit: 'full', slides: [{title: '見出し', figure: treemap}]}).said, [], 'CLI: inherited');
 });
 
 test('a dark table: its panel under its lines, not in the slide\'s margin (pptx and serve)', async () => {

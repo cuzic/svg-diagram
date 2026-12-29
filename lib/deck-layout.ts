@@ -64,8 +64,8 @@ export interface Run {text: string; bold: boolean; color: string}
 export interface TextBlock {kind: 'text'; name: string; x: number; y: number; width: number; size: number; pitch: number; lines: Run[][]; inset: {x: number; y: number}; align?: 'center' | 'right'; /** 'none': the lines are already broken (a cover, the source): the box does not wrap them again. */ wrap?: 'none'; /** ADR 0111 D6: the text is the slide's number (a slide-number field in the .pptx). */ field?: 'slidenum'}
 export interface RectBlock {kind: 'rect'; name: string; x: number; y: number; w: number; h: number; fill: string; /** ADR 0127: rounded corners of this radius, and a 1px line of this colour; left out, a plain filled rectangle as before. */ radius?: number; stroke?: string}
 export type Block = TextBlock | RectBlock;
-export interface FigurePlace {x: number; y: number; w: number; h: number; k: number; /** ADR 0147 D2: the figure's own margin left and right on the slide (px), outside its lines; only where it has one. */ inset?: number}
-/** A figure to place: its laid-out size, and (ADR 0147 D2) the margin left and right inside it that may go into the slide's margin. */
+export interface FigurePlace {x: number; y: number; w: number; h: number; k: number; /** ADR 0147 D2: the figure's own margin left and right, in slide px (FigureIn's inset × k), outside its lines; only where it has one. */ inset?: number}
+/** A figure to place: its laid-out size, and (ADR 0147 D2) the margin left and right inside it that may go into the slide's margin (figure px, before scaling). */
 export interface FigureIn {w: number; h: number; inset?: number}
 
 export interface DeckLayout {

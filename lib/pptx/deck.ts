@@ -15,7 +15,7 @@ import {WRAP_SLACK_PX, attr, emu, sp, type Fonts} from './xml.ts';
 // the layout is shared with the slide SVG of `serve` (ADR 0056 D2); these stay importable from here
 export {deckTexts, figurePartTypes, MAX_FIGURE_SCALE, MIN_FIGURE_TEXT_PX, MIN_TEXT_PT, roomMessage, SLIDE_H, SLIDE_W, smallTextWarning, type TextWidth} from '../deck-layout.ts';
 
-export interface DeckFigure {plan: SlidePlan; /** Its laid-out size, px. */ w: number; h: number; /** ADR 0147 D2: its margin left and right (px) that may go into the slide's; 0 when left out. */ inset?: number}
+export interface DeckFigure {plan: SlidePlan; /** Its laid-out size, px. */ w: number; h: number; /** ADR 0147 D2: its margin left and right (figure px, before scaling) that may go into the slide's; 0 when left out. */ inset?: number}
 /** A column of a slide (ADR 0058): its figure (laid out) or its text. */
 export interface DeckColumnIn {caption?: string; figure?: DeckFigure; text?: string; /** ADR 0127. */ list?: readonly ListItem[]; numbered?: boolean; width?: number; /** ADR 0096 D1: a cell of the slide's areas. */ cell?: CellPlace}
 export interface DeckSlideIn {title?: string; lead?: string; callouts?: {label?: string; text: string}[]; source?: string; notes?: string; figure?: DeckFigure; columns?: DeckColumnIn[]; /** ADR 0096 D1: the columns are the cells of these areas. */ grid?: GridIn; columnScale?: 'each' | 'same'; /** ADR 0060; 'width' when not given. */ fit?: FigureFit; /** A cover (ADR 0066): no figure, columns or callouts. */ layout?: 'cover'; event?: string; date?: string; presenter?: string; /** ADR 0097: the breadcrumb and progress bar. */ trail?: TrailIn; /** ADR 0099: a question slide's answer. */ answer?: string; /** ADR 0111 D6: the page number it shows. */ page?: string}

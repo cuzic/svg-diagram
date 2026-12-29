@@ -61,7 +61,7 @@ export interface SlideStore {
   put(i: number, part: string, slide: CachedSlide): void;
 }
 
-interface DrawnFigure {svg: string; w: number; h: number; /** ADR 0147 D2. */ inset?: number; title: string; laidOut: LaidOutDiagram; warnings: string[]}
+interface DrawnFigure {svg: string; w: number; h: number; /** ADR 0147 D2: the margin left and right that may go into the slide's (figure px). */ inset?: number; title: string; laidOut: LaidOutDiagram; warnings: string[]}
 
 /**
  * Every slide of `loaded` drawn. `fresh`: re-read the .ts figures (a watcher). `cache`: slides drawn before, by their input; a slide without

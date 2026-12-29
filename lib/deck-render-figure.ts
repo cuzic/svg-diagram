@@ -2,7 +2,7 @@ import {applyConfig} from './config.ts';
 import {renderDeckSpec} from './deck-render-spec.ts';
 import {SpecError} from './spec-kit.ts';
 import {layoutIssue} from './spec-result.ts';
-import {columnFallbackWarning, columnFigurePath, columnSpec, figurePath} from './deck-spec-core.ts';
+import {columnFallbackWarning, columnFigurePath, columnSpec, figurePath, padless} from './deck-spec-core.ts';
 import {contentWidth, DOC_LAYOUT_WIDTH, fillFlags, fillSearch, stretchToRoom, widenDiagram, type DrawnFigure} from './deck-layout.ts';
 import {growFigure} from './deck-grow.ts';
 import {FILL_WIDTH_RULE, FULL_WIDTH_RULE, fillWidthMessage, fillWidthNote, fullWidthMessage} from './deck-fill-width.ts';
@@ -20,11 +20,6 @@ const measured = (r: RenderResult, inset = 0) => ({ok: true as const, w: content
 /** A drawing as `growFigure` takes it: its size on the slide, the rules it raised, whether it has no problem (ADR 0085 D2). */
 const sized = (r: RenderResult, inset = 0) => ({...measured(r, inset), clean: r.verdict.problems.length === 0, r});
 
-/** ADR 0147 D2: a spec with no margin left and right (its top and bottom as written): `pad: {x: 0}` whatever it gives. */
-const padless = (spec: unknown): unknown => {
-  const pad = (spec as {pad?: unknown}).pad;
-  return {...spec as object, pad: typeof pad === 'number' ? {x: 0, y: pad} : {...(typeof pad === 'object' && pad !== null ? pad : {}), x: 0}};
-};
 const isSpecObject = (spec: unknown): boolean => typeof spec === 'object' && spec !== null && !Array.isArray(spec);
 
 /** The diagram with larger labels asked of the parts that can use them (ADR 0085 D2); as it is without a size. */

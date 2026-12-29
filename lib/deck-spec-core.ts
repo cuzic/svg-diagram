@@ -69,6 +69,12 @@ export function withCalloutObjects<T>(input: T): T {
 }
 export interface DeckSpec {title?: string; /** ADR 0095 C6. */ accept?: Readonly<Record<string, string>>; fit?: FigureFit; /** ADR 0097. */ sections?: DeckSection[]; breadcrumb?: DeckBreadcrumb; /** ADR 0110. */ itemKinds?: DeckItemKind[]; items?: DeckItem[]; /** ADR 0111. */ refFormat?: string; pageNumbers?: boolean; /** ADR 0095 D33. */ tableHeavy?: {run?: number; share?: number}; slides: DeckSlide[]}
 
+/** ADR 0147 D2: a figure spec with no margin left and right (its top and bottom as written): `pad: {x: 0}` whatever it gives. */
+export const padless = (spec: unknown): unknown => {
+  const pad = (spec as {pad?: unknown}).pad;
+  return {...spec as object, pad: typeof pad === 'number' ? {x: 0, y: pad} : {...(typeof pad === 'object' && pad !== null ? pad : {}), x: 0}};
+};
+
 /** How slide i's figures take its room (ADR 0060): the slide's `fit`, else the deck's, else 'fill'. */
 export const fitOf = (deck: DeckSpec, slide: DeckSlide): FigureFit => slide.fit ?? deck.fit ?? 'fill';
 
