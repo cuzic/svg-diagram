@@ -15,11 +15,14 @@ export const CONTENT = {x: MARGIN_X, y: TOP, w: SLIDE_W - 2 * MARGIN_X, h: SLIDE
 /** A figure is never drawn larger than this many times its own size: past it the text looks shouted. */
 export const MAX_FIGURE_SCALE = 1.25;
 /** How a figure takes the room the slide leaves (ADR 0060): 'fill' (default) lays it out at the width that draws it largest, up to FILL_FIGURE_SCALE;
- *  'width' keeps the layout of ADR 0055 / 0059 (the figure's own width, or its column's, scaled up to MAX_FIGURE_SCALE). */
-export type FigureFit = 'fill' | 'width';
+ *  'width' keeps the layout of ADR 0055 / 0059 (the figure's own width, or its column's, scaled up to MAX_FIGURE_SCALE);
+ *  'full' (ADR 0147) searches as 'fill', then lays the slide's one figure out again as wide as its room, its lines from edge to edge. */
+export type FigureFit = 'fill' | 'width' | 'full';
+/** Whether a figure's layout width is searched (ADR 0147 D1): every fit but 'width'. */
+export const searchesWidth = (fit: FigureFit): boolean => fit !== 'width';
 /** The largest a figure is drawn under 'fill': 14 px text comes out at 21 px (about 16 pt), still well under the heading's 37 px. */
 export const FILL_FIGURE_SCALE = 1.5;
-export const maxScale = (fit: FigureFit): number => fit === 'fill' ? FILL_FIGURE_SCALE : MAX_FIGURE_SCALE;
+export const maxScale = (fit: FigureFit): number => searchesWidth(fit) ? FILL_FIGURE_SCALE : MAX_FIGURE_SCALE;
 /** The smallest text (pt) a scaled figure may have before the slide is reported as hard to read. */
 export const MIN_TEXT_PT = 9;
 /** The least a figure's smallest text may come to on the slide, in px (ADR 0085 D1): 14 px is the size every figure's text is drawn at before it is scaled. */
@@ -61,7 +64,9 @@ export interface Run {text: string; bold: boolean; color: string}
 export interface TextBlock {kind: 'text'; name: string; x: number; y: number; width: number; size: number; pitch: number; lines: Run[][]; inset: {x: number; y: number}; align?: 'center' | 'right'; /** 'none': the lines are already broken (a cover, the source): the box does not wrap them again. */ wrap?: 'none'; /** ADR 0111 D6: the text is the slide's number (a slide-number field in the .pptx). */ field?: 'slidenum'}
 export interface RectBlock {kind: 'rect'; name: string; x: number; y: number; w: number; h: number; fill: string; /** ADR 0127: rounded corners of this radius, and a 1px line of this colour; left out, a plain filled rectangle as before. */ radius?: number; stroke?: string}
 export type Block = TextBlock | RectBlock;
-export interface FigurePlace {x: number; y: number; w: number; h: number; k: number}
+export interface FigurePlace {x: number; y: number; w: number; h: number; k: number; /** ADR 0147 D2: the figure's own margin left and right, in slide px (FigureIn's inset × k), outside its lines; only where it has one. */ inset?: number}
+/** A figure to place: its laid-out size, and (ADR 0147 D2) the margin left and right inside it that may go into the slide's margin (figure px, before scaling). */
+export interface FigureIn {w: number; h: number; inset?: number}
 
 export interface DeckLayout {
   /** The heading and lead, in that order; on a cover (ADR 0066), its texts and its rule from the top. */
@@ -138,7 +143,7 @@ const textBlock = (name: string, x: number, y: number, width: number, size: numb
  * The slide's blocks and the figure's place. `figure` is the figure's laid-out size in px, when the slide has one. `columns` (ADR 0058) share
  * the room the figure would have, side by side; `scale` 'same' puts every column figure at one scale.
  */
-export function planDeckLayout(s: DeckTextIn, figure: {w: number; h: number} | undefined, w: TextWidth, columns?: readonly ColumnIn[], scale: 'each' | 'same' = 'each', fit: FigureFit = 'width'): DeckLayout {
+export function planDeckLayout(s: DeckTextIn, figure: FigureIn | undefined, w: TextWidth, columns?: readonly ColumnIn[], scale: 'each' | 'same' = 'each', fit: FigureFit = 'width'): DeckLayout {
   const l0 = planDeckLayoutInner(s, figure, w, columns, scale, fit);
   const l1 = s.trail && s.layout !== 'cover' ? {...l0, top: [...l0.top, ...trailBlocks(s.trail, w)]} : l0;
   const l = s.page && s.layout !== 'cover' ? {...l1, top: [...l1.top, pageBlock(s.page)]} : l1;
@@ -151,7 +156,7 @@ export function planDeckLayout(s: DeckTextIn, figure: {w: number; h: number} | u
 export const sourceMessage = (chars: number, lines: number): string =>
   `the source (${chars} characters) wraps to ${lines} lines at ${STYLE.source.size}px, over the limit of ${SOURCE_MAX_LINES}: shorten it to about ${Math.floor(chars * SOURCE_MAX_LINES / lines * 0.95)} characters, or move the detail to the notes`;
 
-function planDeckLayoutInner(s: DeckTextIn, figure: {w: number; h: number} | undefined, w: TextWidth, columns?: readonly ColumnIn[], scale: 'each' | 'same' = 'each', fit: FigureFit = 'width'): DeckLayout {
+function planDeckLayoutInner(s: DeckTextIn, figure: FigureIn | undefined, w: TextWidth, columns?: readonly ColumnIn[], scale: 'each' | 'same' = 'each', fit: FigureFit = 'width'): DeckLayout {
   if (s.layout === 'cover') return planCover(s, w);
   const width = SLIDE_W - 2 * MARGIN_X;
   const top: TextBlock[] = [], bottom: Block[][] = [];
@@ -192,11 +197,13 @@ function planDeckLayoutInner(s: DeckTextIn, figure: {w: number; h: number} | und
   if (figure) {
     // FIG_PAD on each side: a figure's ink may reach a few px past its laid-out size (a shadow, a label's overhang)
     const roomTop = y + (s.title || s.lead || s.answer ? GAP : 0) + FIG_PAD, roomH = low - (bottom.length ? GAP - 10 : 0) - roomTop - FIG_PAD;
-    const k = Math.min(width / figure.w, roomH / figure.h, maxScale(fit));
+    // ADR 0147 D2: the inset (a margin with nothing in it) is left out of the width fitted, so the lines inside reach the room's edges;
+    // centring the whole figure centres its lines as well
+    const inset = figure.inset ?? 0, k = Math.min(width / contentWidth(figure.w, inset), roomH / figure.h, maxScale(fit));
     if (!(k > 0) || roomH < 48) noRoom = true;
     else {
       const fw = figure.w * k, fh = figure.h * k;
-      place = {x: MARGIN_X + (width - fw) / 2, y: roomTop + (roomH - fh) / 2, w: fw, h: fh, k};
+      place = {x: MARGIN_X + (width - fw) / 2, y: roomTop + (roomH - fh) / 2, w: fw, h: fh, k, ...(inset ? {inset: inset * k} : {})};
     }
   } else if (y > low + 10) noRoom = true;
   const roomTop = y + (s.title || s.lead || s.answer ? GAP : 0) + FIG_PAD, roomH = low - (bottom.length ? GAP - 10 : 0) - roomTop - FIG_PAD;
@@ -731,7 +738,7 @@ type DrawnOk<T> = Extract<Drawn<T>, {ok: true}>;
  * it is (else the first width drawn) does not, is passed over and the search goes on: a figure's height is a step function of its
  * width, and a check can come at one width only. The width found that draws the figure largest.
  */
-async function wideSearch<T>(box: {w: number; h: number}, cap: number, from: DrawnOk<T> | null, draw: (width: number) => Promise<Drawn<T>>, tried: () => void, baseline?: readonly string[]): Promise<{width: number; d: DrawnOk<T>; k: number} | null> {
+async function wideSearch<T>(box: {w: number; h: number}, cap: number, from: DrawnOk<T> | null, draw: (width: number) => Promise<Drawn<T>>, tried: () => void, baseline?: readonly string[], inset = 0): Promise<{width: number; d: DrawnOk<T>; k: number} | null> {
   const scale = (d: {w: number; h: number}) => Math.min(box.w / d.w, box.h / d.h, cap);
   const heightBound = (d: {w: number; h: number}) => box.h / d.h <= box.w / d.w;
   let base: readonly string[] | null = baseline ?? from?.flags ?? null, found: {width: number; d: DrawnOk<T>; k: number} | null = null;
@@ -749,7 +756,7 @@ async function wideSearch<T>(box: {w: number; h: number}, cap: number, from: Dra
     return d;
   };
   for (const width of wideWidths(box.w)) {
-    if (from && width <= from.w) continue;
+    if (from && width <= from.w + 2 * inset) continue;
     const d = await at(width);
     if (!d) continue;
     if (scale(d) >= cap) return found;
@@ -775,9 +782,10 @@ async function wideSearch<T>(box: {w: number; h: number}, cap: number, from: Dra
  * is not wanted). The scale is min(box width / figure width, box height / figure height, cap); another width is taken only when it draws
  * the figure at least 1 % larger. `baseline`: the checks a width may raise without being passed over, in place of the figure as it is
  * (ADR 0106 D5: those of the figure drawn at its own width). In simplified edge layouts (ADR 0094 A3-2),
- * acceptDefault stops after a successful first drawing, still trying wider widths on failure.
+ * acceptDefault stops after a successful first drawing, still trying wider widths on failure. `inset` (ADR 0147 D2): `draw` gives each
+ * figure's width without its inset on either side (`contentWidth`), so it is added back where that is compared with a layout width.
  */
-export async function fillSearch<T>(box: {w: number; h: number}, cap: number, draw: (width: number | null) => Promise<Drawn<T>>, baseline?: readonly string[], acceptDefault = false): Promise<FillResult<T> | {ok: false; why: string}> {
+export async function fillSearch<T>(box: {w: number; h: number}, cap: number, draw: (width: number | null) => Promise<Drawn<T>>, baseline?: readonly string[], acceptDefault = false, inset = 0): Promise<FillResult<T> | {ok: false; why: string}> {
   const scale = (d: {w: number; h: number}) => Math.min(box.w / d.w, box.h / d.h, cap);
   const heightBound = (d: {w: number; h: number}) => box.h / d.h <= box.w / d.w;
   const first = await draw(null);
@@ -785,19 +793,19 @@ export async function fillSearch<T>(box: {w: number; h: number}, cap: number, dr
   const count = () => { tried++; };
   // a figure that does not fit the document's 940 (a flowchart in one row) may fit a slide room wider than that (B6)
   if (!first.ok) {
-    const found = await wideSearch(box, cap, null, draw, count, baseline);
+    const found = await wideSearch(box, cap, null, draw, count, baseline, inset);
     return found ? {ok: true, value: found.d.value, width: found.width, k: found.k, tried, narrower: null} : first;
   }
   let best: FillResult<T> = {ok: true, value: first.value, width: null, k: scale(first), tried: 1, narrower: null};
   if (acceptDefault || best.k >= cap) return best;
   if (heightBound(first)) {
     // held back by its height: a wider layout is flatter, and its text (which does not change with the layout width) is drawn larger
-    const found = await wideSearch(box, cap, first, draw, count, baseline);
+    const found = await wideSearch(box, cap, first, draw, count, baseline, inset);
     if (found && found.k > best.k * 1.01) best = {...best, value: found.d.value, width: found.width, k: found.k};
     return {...best, tried};
   }
   for (const width of FILL_WIDTHS) {
-    if (width >= first.w) continue;
+    if (width >= first.w + 2 * inset) continue;
     const d = await draw(width);
     best.tried++;
     if (!d.ok) { best.narrower = {width, why: d.why}; break; }
@@ -807,6 +815,29 @@ export async function fillSearch<T>(box: {w: number; h: number}, cap: number, dr
     if (heightBound(d) || k >= cap) break;
   }
   return best;
+}
+
+/** The width of a figure laid out `w` wide that is fitted to its room (ADR 0147 D2): without its `inset` (the margin left and right that may go into the slide's). */
+export const contentWidth = (w: number, inset: number): number => w - 2 * inset;
+
+/** Why `stretchToRoom` kept the figure as it was (ADR 0147 D8): it came out too tall, it raised these new checks, or it could not be laid out. */
+export type StretchMiss = {why: 'height'} | {why: 'flags'; flags: string[]} | {why: 'place'};
+
+/**
+ * ADR 0147 D3 (2., 3.): a figure (`from`, its width without its inset, drawn at scale `k` in `box`) laid out again at the width that brings
+ * its lines to the room's edges at the same scale: floor(box.w / k) plus the inset on each side, drawn only when that is wider than it is.
+ * Taken when it still fits the room's height (0.5px to spare), raises no check `from` does not and can be laid out; else `from` and why.
+ * `draw` gives the width without the inset (as fillSearch's does). The scale is not changed, so the text stays as large as it was.
+ */
+export async function stretchToRoom<T>(box: {w: number; h: number}, k: number, from: DrawnOk<T>, draw: (width: number) => Promise<Drawn<T>>, inset: number): Promise<{value: T; miss: StretchMiss | null}> {
+  const target = Math.floor(box.w / k + 1e-9);
+  if (!(k > 0) || target <= from.w) return {value: from.value, miss: null};
+  const d = await draw(target + 2 * inset);
+  if (!d.ok) return {value: from.value, miss: {why: 'place'}};
+  if (d.h * k > box.h + 0.5) return {value: from.value, miss: {why: 'height'}};
+  const flags = d.flags.filter(f => !from.flags.includes(f));
+  if (flags.length) return {value: from.value, miss: {why: 'flags', flags}};
+  return {value: d.value, miss: null};
 }
 
 /** The room each figure of a slide is fitted into (ADR 0060): the slide's figure's, and each figure column's (null for a text column). */

@@ -15,7 +15,7 @@ import {WRAP_SLACK_PX, attr, emu, sp, type Fonts} from './xml.ts';
 // the layout is shared with the slide SVG of `serve` (ADR 0056 D2); these stay importable from here
 export {deckTexts, figurePartTypes, MAX_FIGURE_SCALE, MIN_FIGURE_TEXT_PX, MIN_TEXT_PT, roomMessage, SLIDE_H, SLIDE_W, smallTextWarning, type TextWidth} from '../deck-layout.ts';
 
-export interface DeckFigure {plan: SlidePlan; /** Its laid-out size, px. */ w: number; h: number}
+export interface DeckFigure {plan: SlidePlan; /** Its laid-out size, px. */ w: number; h: number; /** ADR 0147 D2: its margin left and right (figure px, before scaling) that may go into the slide's; 0 when left out. */ inset?: number}
 /** A column of a slide (ADR 0058): its figure (laid out) or its text. */
 export interface DeckColumnIn {caption?: string; figure?: DeckFigure; text?: string; /** ADR 0127. */ list?: readonly ListItem[]; numbered?: boolean; width?: number; /** ADR 0096 D1: a cell of the slide's areas. */ cell?: CellPlace}
 export interface DeckSlideIn {title?: string; lead?: string; callouts?: {label?: string; text: string}[]; source?: string; notes?: string; figure?: DeckFigure; columns?: DeckColumnIn[]; /** ADR 0096 D1: the columns are the cells of these areas. */ grid?: GridIn; columnScale?: 'each' | 'same'; /** ADR 0060; 'width' when not given. */ fit?: FigureFit; /** A cover (ADR 0066): no figure, columns or callouts. */ layout?: 'cover'; event?: string; date?: string; presenter?: string; /** ADR 0097: the breadcrumb and progress bar. */ trail?: TrailIn; /** ADR 0099: a question slide's answer. */ answer?: string; /** ADR 0111 D6: the page number it shows. */ page?: string}
@@ -125,11 +125,12 @@ export function planDeckSlide(s: DeckSlideIn, fonts: Fonts, w: TextWidth): Plann
   const bottom = layout.bottom.map(group => group.map(b => blockShape(id(), b, fonts)).join(''));
   let figureXml = '', scale: number | null = null, small: number | null = null, smallText: string | undefined;
   if (fig && layout.figure) {
-    const {x: x0, y: y0, w: fw, h: fh, k} = layout.figure;
+    const {x: x0, y: y0, w: fw, h: fh, k, inset = 0} = layout.figure;
     const inner = must(/<\/p:grpSpPr>([\s\S]*)<\/p:spTree>/.exec(fig.plan.xml))[1] ?? '';
     // a dark figure keeps its background as a panel behind it (the slide itself stays light)
     const bg = /<p:bg>[\s\S]*?<a:srgbClr val="([0-9A-F]{6})"/.exec(fig.plan.xml)?.[1];
-    figureXml = (bg ? rectShape(id(), 'figure background', x0, y0, fw, fh, bg) : '') + placeShapes(inner, k, emu(x0), emu(y0));
+    // ADR 0147 D2: the panel covers the figure's lines, not the margin it puts into the slide's
+    figureXml = (bg ? rectShape(id(), 'figure background', x0 + inset, y0, fw - 2 * inset, fh, bg) : '') + placeShapes(inner, k, emu(x0), emu(y0));
     scale = k;
     const placed = placeShapes(inner, k, 0, 0);
     small = minTextPt(placed);
