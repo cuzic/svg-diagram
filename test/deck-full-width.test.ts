@@ -8,7 +8,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {columnScales, contentWidth, maxScale, searchesWidth, stretchColumns, stretchToRoom, type Drawn} from '../lib/deck-layout.ts';
 import {fullWidthMessage} from '../lib/deck-fill-width.ts';
-import {padless} from '../lib/deck-spec-core.ts';
+import {autoColumns, padless} from '../lib/deck-spec-core.ts';
 import {renderDeckPptxEdge, validateDeck} from '../lib/pptx-deck-edge.ts';
 import {renderDeckPptxEdgeWith} from '../lib/pptx-deck-edge-core.ts';
 import {planFigureWithWork} from '../lib/pptx-edge-plan.ts';
@@ -57,6 +57,9 @@ const edge = (deck: object) => renderDeckPptxEdge(deck, realEngine(), {rasterize
 test('the pieces: searchesWidth, contentWidth, padless, fullWidthMessage', () => {
   assert.deepEqual((['fill', 'width', 'full'] as const).map(f => [searchesWidth(f), maxScale(f)]), [[true, 1.5], [false, 1.25], [true, 1.5]]);
   assert.equal(contentWidth(940, 4), 932);
+  // the columns' shares are chosen under 'full' as under 'fill' (ADR 0061), not left at 1:1
+  const two = {columns: [{figure: {}}, {figure: {}}]};
+  assert.deepEqual((['fill', 'width', 'full'] as const).map(fit => autoColumns({fit, slides: []}, two)), [true, false, true]);
   assert.deepEqual([padless({a: 1}), padless({pad: 12}), padless({pad: {x: 30, y: 8}})], [{a: 1, pad: {x: 0}}, {pad: {x: 0, y: 12}}, {pad: {x: 0, y: 8}}]);
   assert.deepEqual([fullWidthMessage({why: 'flags', flags: ['a-b', 'c']}), fullWidthMessage({why: 'place'})],
     ['[deck-full-width] 幅いっぱいに広げると新しい指摘(a-b、c)が出るので、広げずに描いた', '[deck-full-width] 幅いっぱいに広げると配置できないので、広げずに描いた']);
@@ -181,6 +184,42 @@ test('a cell\'s deck-full-width (U2): said at the cell (pptx and serve) where th
   const loaded = loadDeck(f);
   assert.ok(loaded.ok);
   assert.deepEqual((await renderDeck(loaded.loaded, cfg)).warnings.filter(w => w.includes('deck-full-width')), [message]);
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'pptx-deck-diagram.ts'), f, '--out', path.join(tmp, 'cell-treemap.pptx')], {encoding: 'utf8', cwd: ROOT});
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.stderr.split('\n').filter(l => l.includes('deck-full-width')), [`⚠ ${message}`], 'the pptx-deck CLI');
+});
+
+test('.ts figures in columns (U2, pptx-deck CLI and serve): with and without a width of their own; a canvas column kept but counted under same', async () => {
+  const head = JSON.stringify(HEAD.map(label => ({label})));
+  const ts = (name: string, opts: string, n: number) => {
+    const f = path.join(tmp, name);
+    fs.writeFileSync(f, `import {diagram, table} from 'svg-diagram';\nexport default () => diagram({theme: 'blue', title: '仮の表'${opts}}).add(table(${head}, ${JSON.stringify(rows(n))}));\n`);
+    return f;
+  };
+  const free = ts('col-free.ts', '', 4), own = ts('col-own.ts', ', width: 600', 8), canvas = ts('col-canvas.ts', ", canvas: 'slide'", 3);
+  const f = path.join(tmp, 'ts-columns.json'), out = path.join(tmp, 'ts-columns.pptx');
+  fs.writeFileSync(f, JSON.stringify({slides: [
+    {title: '.ts の段', fit: 'full', columns: [{figure: free}, {figure: own}]},
+    {title: 'キャンバスの段', fit: 'full', columnScale: 'same', columns: [{figure: canvas, width: 1}, {figure: table(4), width: 1}]},
+  ]}));
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'pptx-deck-diagram.ts'), f, '--out', out], {encoding: 'utf8', cwd: ROOT});
+  assert.equal(r.status, 0, r.stderr);
+  const cli = new Uint8Array(fs.readFileSync(out)), loaded = loadDeck(f);
+  assert.ok(loaded.ok);
+  const shown = await renderDeck(loaded.loaded, cfg);
+  assert.deepEqual(shown.errors, []);
+  const [a, b] = frames(cli, 1);
+  near(a!.x, LEFT, 1.5 * EMU, 'CLI: the first .ts table\'s left edge');
+  near(b!.x + b!.w, LEFT + WIDTH, 1.5 * EMU, 'CLI: the second .ts table\'s right edge');
+  near(frames(cli, 2).at(-1)!.x + frames(cli, 2).at(-1)!.w, LEFT + WIDTH, 1.5 * EMU, 'CLI: the spec table beside the canvas, at the common scale');
+  const placed = (n: number) => [...(shown.slides[n - 1]?.svg ?? '').matchAll(/<svg[^>]*viewBox="0 0 ([\d.]+) [\d.]+"[^>]* x="([-\d.]+)" y="[\d.]+" width="([\d.]+)"/g)]
+    .map(m => { const [vw, x, w] = m.slice(1).map(Number) as [number, number, number], ks = w / vw; return {x, w, ks}; });
+  const [sa, sb] = placed(1);
+  near(sa!.x + 4 * sa!.ks, 56, sa!.ks, 'serve: the first .ts table\'s left edge');
+  near(sb!.x + sb!.w - 4 * sb!.ks, 1224, sb!.ks, 'serve: the second .ts table\'s right edge');
+  const [sc, sd] = placed(2);
+  near(sc!.ks, sd!.ks, 1e-3, 'serve: same, one scale');
+  near(sd!.x + sd!.w - 4 * sd!.ks, 1224, sd!.ks, 'serve: the spec table beside the canvas');
 });
 
 test('a spec\'s "width": "full" says to write fit: "full" on the slide (issue #767)', () => {
@@ -315,6 +354,13 @@ test('a dark table: its panel under its lines, not in the slide\'s margin (pptx 
   const m = /<svg[^>]*viewBox="0 0 ([\d.]+) [\d.]+"[^>]* x="[^>]*>[\s\S]*?<rect x="([\d.]+)" y="0" width="([\d.]+)"/.exec(svg);
   assert.ok(m, 'the figure\'s page');
   assert.deepEqual([Number(m[2]), Number(m[3])], [4, Number(m[1]) - 8]);
+  const g = path.join(tmp, 'dark-column.json');
+  fs.writeFileSync(g, JSON.stringify({slides: [{title: '暗い段', fit: 'full', columns: [{figure: table(6, {appearance: 'dark'}), width: 1}, {text: '仮の文。', width: 1}]}]}));
+  const lc = loadDeck(g);
+  assert.ok(lc.ok);
+  const cs = /<svg[^>]*viewBox="0 0 ([\d.]+) [\d.]+"[^>]* x="[^>]*>[\s\S]*?<rect x="([\d.]+)" y="0" width="([\d.]+)"/.exec((await renderDeck(lc.loaded, cfg)).slides[0]?.svg ?? '');
+  assert.ok(cs, 'serve: the column figure\'s page');
+  assert.deepEqual([Number(cs[2]), Number(cs[3])], [4, Number(cs[1]) - 8], 'serve: a column\'s page under its lines');
 });
 
 test('Claude Slides (ADR 0122): a full table, light or dark, raises no warning of the 128px margin', () => {
@@ -328,6 +374,9 @@ test('Claude Slides (ADR 0122): a full table, light or dark, raises no warning o
 test('once the edge simplifies its layouts (ADR 0094), a full figure is not widened', async () => {
   const services = {validate: validateDeck, plan: (spec: unknown, engine: Parameters<typeof planFigureWithWork>[1], width?: number, textSize?: number, work?: LayoutWorkBudget) => planFigureWithWork(spec, engine, {}, width, textSize, work)};
   const run = (slides: object[]) => renderDeckPptxEdgeWith({slides}, realEngine(), {rasterize: () => PNG}, services, new LayoutWorkBudget(Infinity, Infinity, true));
-  const full = await run([reasons('full', false)[1] as object]), fill = await run([reasons('fill', true)[1] as object]);
+  // two long tables, held back by their height: not widened, they keep the scale and place of fill with pad {x: 0}
+  const columns = (fit: string, pad: object) => ({title: '二つの表', fit, columns: [{figure: table(30, pad), width: 1}, {figure: table(24, pad), width: 1}]});
+  const full = await run([reasons('full', false)[1] as object, columns('full', {})]), fill = await run([reasons('fill', true)[1] as object, columns('fill', {pad: {x: 0}})]);
   assert.deepEqual(frame(full.pptx, 1), frame(fill.pptx, 1));
+  assert.deepEqual(frames(full.pptx, 2), frames(fill.pptx, 2), 'nor a column\'s');
 });
