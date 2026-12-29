@@ -191,9 +191,8 @@ test('Claude Slides (ADR 0122): a full table, light or dark, raises no warning o
 });
 
 test('once the edge simplifies its layouts (ADR 0094), a full figure is not widened', async () => {
-  const services = (opts: {rasterize: () => Uint8Array}) => ({validate: validateDeck, plan: (spec: unknown, engine: Parameters<typeof planFigureWithWork>[1], width?: number, textSize?: number, work?: LayoutWorkBudget) => planFigureWithWork(spec, engine, opts, width, textSize, work)});
-  const opts = {rasterize: () => PNG};
-  const run = (slides: object[]) => renderDeckPptxEdgeWith({slides}, realEngine(), opts, services(opts), new LayoutWorkBudget(Infinity, Infinity, true));
+  const services = {validate: validateDeck, plan: (spec: unknown, engine: Parameters<typeof planFigureWithWork>[1], width?: number, textSize?: number, work?: LayoutWorkBudget) => planFigureWithWork(spec, engine, {}, width, textSize, work)};
+  const run = (slides: object[]) => renderDeckPptxEdgeWith({slides}, realEngine(), {rasterize: () => PNG}, services, new LayoutWorkBudget(Infinity, Infinity, true));
   const full = await run([reasons('full', false)[1] as object]), fill = await run([reasons('fill', true)[1] as object]);
   assert.deepEqual(frame(full.pptx, 1), frame(fill.pptx, 1));
 });
