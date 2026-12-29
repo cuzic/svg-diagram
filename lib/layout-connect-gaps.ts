@@ -4,6 +4,7 @@ import {ceil4, fanRoom, labelRoom} from './connect-rules.ts';
 import type {LabelAxis} from './connect-rules.ts';
 import {BOX_PAD_Y, colSlots, rowChildGeometry, iconAnchored} from './layout-util.ts';
 import {must} from './must.ts';
+import {withFitWidths} from './layout-box-like.ts';
 import type {LayoutServices} from './layout-core.ts';
 import type {RowLike} from './layout-ctx.ts';
 import type {AreasBand, ConnectBand} from './types/containers.ts';
@@ -31,7 +32,8 @@ export function prepareConnectorGaps(
     if (!labelled.length) return band.gap;
     const kids = band.children.map(c => idsIn(c));
     const slots = band.cols ? colSlots(band.children) : null;
-    const distance = (gap: number, lo: number, hi: number): number => { const {widths, xOffsets} = rowChildGeometry({...band, gap} as Parameters<typeof rowChildGeometry>[0], cw); return must(xOffsets[hi]) - must(xOffsets[lo]) - must(widths[lo]); };
+    const fitted = withFitWidths(band, widthOf, roles); // measured once: distance() runs in the loop below
+    const distance = (gap: number, lo: number, hi: number): number => { const {widths, xOffsets} = rowChildGeometry({...fitted, gap} as Parameters<typeof rowChildGeometry>[0], cw); return must(xOffsets[hi]) - must(xOffsets[lo]) - must(widths[lo]); };
     let gap = band.gap;
     for (const c of labelled) {
       const f = parseRef(c.from), t = parseRef(c.to);
@@ -105,7 +107,7 @@ export function prepareConnectorGaps(
       for (const q of fans) {
         const r = 'justify' in b ? b as RowLike : undefined, kids = r?.children ?? [], n = kids.length; // a row (a grouprow holds groups, no boxes)
         if (!isBox(a, q.from) || !kids.some(k => isBox(k, q.to))) continue;
-        const plain = !!r && !r.cols && r.justify === 'stretch' && kids.every(k => (k as {flex?: number}).flex === (must(kids[0]) as {flex?: number}).flex);
+        const plain = !!r && !r.cols && r.justify === 'stretch' && kids.every(k => (k as {flex?: number}).flex === (must(kids[0]) as {flex?: number}).flex && (k as BoxBand).fit === undefined);
         const middle = plain && n % 2 === 1 && isBox(must(kids[(n - 1) / 2]), q.to);
         const {need, fails} = fanRoom(q.c, roles, widthOf, middle, plain && !middle);
         if (stackGap + 2 < fails) extra = Math.max(extra, ceil4(need + 2) - stackGap);
@@ -147,11 +149,11 @@ export function prepareConnectorGaps(
           g.rows.push({cw, spans: colSlots((b as RowLike).children).map(s => s.span)});
           grids.set(key, g);
           if (b.type === 'grouprow') { // nested widths use the shared gap of the previous round (the declared gap in the first)
-            const {widths} = rowChildGeometry({...b, gap: sharedGaps.get(key) ?? b.gap}, cw);
+            const {widths} = rowChildGeometry({...withFitWidths(b, widthOf, roles), gap: sharedGaps.get(key) ?? b.gap}, cw);
             b.children.forEach((c, i) => { if (c.type === 'group') walk(c.children, must(widths[i]) - 2 * (c.pad ?? 16), over); });
           }
         } else if (b.type === 'grouprow') {
-          const {widths} = rowChildGeometry({...b, gap: gapForLabels(b as RowLike, cw)}, cw); // the same gap the real pass will use
+          const {widths} = rowChildGeometry({...withFitWidths(b, widthOf, roles), gap: gapForLabels(b as RowLike, cw)}, cw); // the same gap the real pass will use
           b.children.forEach((c, i) => { if (c.type === 'group') walk(c.children, must(widths[i]) - 2 * (c.pad ?? 16), over); });
         }
       });

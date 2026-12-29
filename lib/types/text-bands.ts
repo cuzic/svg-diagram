@@ -98,6 +98,8 @@ export interface BoxStyleOpts extends BoxChrome {
   iconSize?: number;
   /** `false`: no box around it (node() — an icon with its label, as in an architecture diagram). */
   frame?: false;
+  /** 'content': as wide as its widest unwrapped line plus the padding, capped by the room it is placed in (ADR 0144 D3). Not with `width` / `flex`. */
+  fit?: 'content';
   /**
    * @deprecated Has no effect: layout and emit never read it. For big text use a role: stat() / stat({size: 'display'}),
    * caption({role: 'display'}), banner({headlineRole}), bars / plane({labelRole}). box({size}) still passes its px check

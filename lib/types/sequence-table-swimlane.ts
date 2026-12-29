@@ -180,7 +180,7 @@ export type SwimlaneStepKind = 'task' | 'start' | 'end' | 'xor' | 'and' | 'or';
 /** Where the title of an event (below / above / left / right of the circle) or a gateway (a corner of the diamond) sits. */
 type SwimlaneMarkLabel = 'below' | 'above' | 'left' | 'right' | 'above-right' | 'above-left' | 'below-right' | 'below-left';
 /** A step: any box() field, plus the lane it sits in. Columns are time; `row` stacks overlapping work of one lane. */
-export interface SwimlaneStep extends BoxOpts {
+export interface SwimlaneStep extends Omit<BoxOpts, 'fit'> {
   lane: string;
   /** The owner (an id of `owners`) who does this step: it takes the owner's tone unless it has its own (ADR 0096 D4). */
   by?: string;

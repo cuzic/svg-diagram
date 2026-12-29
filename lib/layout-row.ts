@@ -9,6 +9,7 @@ import type {RowArrow, RowBand} from './types/containers.ts';
 import type {Rect} from './types/core.ts';
 import type {BoxBand} from './types/text-bands.ts';
 import {hangRoom} from './emit-box-text.ts';
+import {withFitWidths} from './layout-box-like.ts';
 
 // row({id}): the row itself is an anchor, and so is each of its columns (`id#5`, `id#5-6`; the n-th child on a row without `cols`).
 export function registerRowSlots(ctx: Pick<LayoutCtx, 'anchors' | 'areaIds' | 'claimed'>, id: string | undefined, band: RowLike, rowTop: number, rowHeight: number, padX: number, cw: number, gap: number, placed: Rect[]): void {
@@ -101,7 +102,7 @@ export function placeStepIcons(children: readonly Child[], widths: readonly numb
 export function layoutRow(band: RowBand, ctx: LayoutCtx, padX: number, cw: number): void {
   const {d} = ctx, top = snapGrid(ctx.y); // the row sits on the grid; the cursor moves on from where it was
   const rowGap = ctx.gapForLabels(band, cw);
-  const {widths, xOffsets} = rowGeometry(band, rowGap, cw, ctx);
+  const {widths, xOffsets} = rowGeometry(withFitWidths(band, ctx.widthOf, ctx.roles), rowGap, cw, ctx);
   const children = placeStepIcons(band.children, widths, ctx);
   // a steps() row: when one numbered box needs its badge above the title, every badge of the row goes above (the titles stay on one baseline).
   // A row with a left icon keeps every badge beside its title: moving the icon down with it is not done, and a mix would put the badges at two
