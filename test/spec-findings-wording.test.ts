@@ -53,6 +53,8 @@ test('drawn on the edge (MCP: no CLI, no project file), the fixes leave out .svg
   const text = r.findings.map(f => `${f.message} ${f.fix ?? ''}`).join('\n');
   assert.ok(r.findings.some(f => f.rule === 'legend-swatch-identical'), text);
   assert.doesNotMatch(text, /\.svg-diagram\.json|check --|preview --/);
+  assert.doesNotMatch(text, /diagram\(\{tones\}\)|（または/, 'the spec has no tones: only retuning one tone is left');
+  assert.match(text, /片方のトーンを替える/);
 });
 
 test('fieldsOf reads the fields from the parts\' schemas', () => {
