@@ -27,6 +27,8 @@ export const MAX_CAUSE_LINKS = 45;
 export const MAX_ISSUES = 20;
 /** The figure's own width a spec may give (ADR 0059): narrower than the document's 940 only (a wider figure is a `canvas`, ADR 0057). */
 export const SPEC_WIDTH = {min: 320, max: 940} as const;
+/** ADR 0144 D1: a document figure's text scale does not go with a canvas (its text follows canvas.minText). */
+export const TEXT_SCALE_WITH_CANVAS = {path: 'textScale', message: 'does not go with canvas: a canvas sizes its text with canvas.minText; leave textScale out'} as const;
 export const MAX_QUOTED = 80;
 
 /** The subset of JSON Schema this file writes and validates. */

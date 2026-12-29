@@ -11,13 +11,14 @@ import {checkPreset, presetDefaults, resolvePreset} from '../lib/preset.ts';
 import {loadDiagram} from '../lib/load-source.ts';
 import {installResolveHook} from '../lib/resolve-hook.ts';
 import {specToDiagram, validateSpec} from '../lib/spec.ts';
-import {renderSpec} from '../lib/spec-selective.ts';
+import {renderSpec, validateSpec as validateSelective} from '../lib/spec-selective.ts';
 import {pyramidPart} from '../lib/spec-parts/selective/pyramid.ts';
 import {renderDeckFigure} from '../lib/deck-render-figure.ts';
 import {renderSource} from '../lib/render-source.ts';
 import type {DiagramData} from '../lib/types/index.ts';
 import type {Config} from '../lib/types/project.ts';
 import {JA_FONTS} from './helpers/text-engine.ts';
+import {unzipEntry} from './helpers/pptx/unzip.ts';
 
 installResolveHook();
 test.after(() => closeMeasurer());
@@ -151,6 +152,11 @@ test('JSON spec: "preset": "ebook" and "textScale" (specToDiagram)', () => {
   assert.deepEqual([off.width, off.textScale], [940, undefined]);
   assert.ok(validateSpec({...SPEC, preset: 'book'}).length > 0);
   assert.ok(validateSpec({...SPEC, textScale: 2}).length > 0);
+  // with a canvas: the spec's own error at the field, on both paths
+  const both = {...SPEC, canvas: {}, textScale: 1.25};
+  assert.deepEqual(validateSpec(both).map(i => i.path), ['textScale']);
+  assert.match(validateSpec(both)[0]!.message, /does not go with canvas/);
+  assert.deepEqual(validateSelective(both, {parts: [pyramidPart]}).map(i => i.path), ['textScale']);
 });
 
 test('JSON spec: the selective renderer reads "preset" and "textScale" too', async () => {
@@ -158,14 +164,14 @@ test('JSON spec: the selective renderer reads "preset" and "textScale" too', asy
   const r = await renderSpec({...SPEC, preset: 'ebook'}, {parts: [pyramidPart], measure});
   assert.equal(r.width, 640);
   assert.equal(r.laidOut.roles.body, 18);
-  const own = await renderSpec({...SPEC, preset: 'ebook', textScale: 1.1}, {parts: [pyramidPart], measure});
-  assert.equal(own.laidOut.roles.body, 15);
+  const own = await renderSpec({...SPEC, preset: 'ebook', width: 800, textScale: 1.1}, {parts: [pyramidPart], measure});
+  assert.deepEqual([own.width, own.laidOut.roles.body], [800, 15]);
   const off = await renderSpec({...SPEC, preset: false}, {parts: [pyramidPart], measure});
   assert.deepEqual([off.width, off.laidOut.roles.body], [940, 14]);
 });
 
 // ---- the CLI --------------------------------------------------------------------------------------------------------------
-test('build, check and check --drift --rebuild all draw with the project preset', () => {
+test('build, check, check --drift --rebuild and pptx draw with the project preset; slides does not', () => {
   const root = path.join(dir, 'cli');
   file('cli/.svg-diagram.json', JSON.stringify({preset: 'ebook', measure: 'font', fonts: JA_FONTS}));
   file('cli/src/fig.ts', SOURCE);
@@ -181,6 +187,16 @@ export default () => diagram({theme: 'blue', title: '画面', legend: false}).ad
 `);
   const checked = run('check-diagram.ts', '--format', 'json', 'src/wf.ts');
   assert.match(checked.stdout, /doc-small-text/, checked.stdout + checked.stderr);
+  // pptx draws the figure build draws: a slide 640px wide (EMU)
+  const pptx = run('pptx-diagram.ts', 'src/fig.ts', '--out', 'fig.pptx');
+  assert.equal(pptx.status, 0, pptx.stdout + pptx.stderr);
+  const sldSz = unzipEntry(fs.readFileSync(path.join(root, 'fig.pptx')), 'ppt/presentation.xml').toString().match(/<p:sldSz cx="(\d+)"/);
+  assert.equal(Number(sldSz?.[1]), 640 * 9525);
+  // slides (a deck of Claude's Slides type) does not read the project's preset: the figure stays 940 wide, its body 14px (×1.77 on the slide)
+  const slides = run('slides-diagram.ts', 'src/fig.ts', '--out', 'slides');
+  assert.equal(slides.status, 0, slides.stdout + slides.stderr);
+  assert.match(slides.stdout, /×1\.77/);
+  assert.match(fs.readFileSync(path.join(root, 'slides/project/slides/figure.html'), 'utf8'), /font-size:24\.8px/);
 });
 
 // ---- every example under the preset (D2: the figures it cannot make, kept as the expectation) ------------------------------------

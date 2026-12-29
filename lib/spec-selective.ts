@@ -17,7 +17,7 @@ import type {Band} from './types/index.ts';
 import {must} from './must.ts';
 import {prepareBands, renderBands, type BatchMeasurement} from './core.ts';
 import type {LayoutWork} from './layout-work-budget.ts';
-import {LEGEND_EN, MAX_EMOJI, MAX_TOTAL_TEXT, PART_EN, SpecError, withoutSchemaField} from './spec-kit.ts';
+import {LEGEND_EN, MAX_EMOJI, MAX_TOTAL_TEXT, PART_EN, SpecError, TEXT_SCALE_WITH_CANVAS, withoutSchemaField} from './spec-kit.ts';
 import type {Json, JsonSchema, PartDef, SpecIssue} from './spec-kit.ts';
 import {capped, checkAnchors, countEmoji, totalText, validateAgainst} from './spec-validation.ts';
 import {schemaForParts} from './spec-schema.ts';
@@ -86,6 +86,7 @@ function assemble(written: unknown, options: PartOptions) {
   if (doc.width !== undefined && doc.canvas !== undefined) {
     return {doc, bands, issues: [{path: 'width', message: 'does not go with canvas: give the canvas its width (canvas.width) and leave width out'}]};
   }
+  if (doc.textScale !== undefined && doc.canvas !== undefined) return {doc, bands, issues: [TEXT_SCALE_WITH_CANVAS]};
   const chars = totalText(input);
   if (chars > MAX_TOTAL_TEXT) return {doc, bands, issues: [{path: '', message: `holds ${chars} characters of text; the limit is ${MAX_TOTAL_TEXT}`}]};
   const emoji = countEmoji(input);
