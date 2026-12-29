@@ -1,12 +1,14 @@
 # ADR 0148: 縦に積んだ段の間に、段の色の太い矢羽根を置く(`blockArrow()`)
 
 - 状態: 提案
+- レビュー: Opus 1 回目(`0148-opus-review-round1.md`。Blocker 0・Major 1・Minor 5・nit 2)。下の「レビューで直したこと」
 - 日付: 2026-12-29
 - 基点: `origin/main`(15fcc34b。ADR 0144 U3 の PR #755 のマージの後)
 - 関連: `lib/band-def.ts`(`BandDef`・`PublicEnv`。ADR 0080 の帯の定義)、`lib/bands/spacer.ts`(いちばん小さい帯の定義)、`lib/full-definitions.ts`、`lib/dsl-pure.ts`、
   `lib/box-style.ts`(`resolveBoxStyle`)、`lib/tokens.ts`(`STRONG_STROKE`・`STRONG_HEAD`・`COLOUR_TONES`)、`lib/emit-connect.ts`(`renderConnect`)、`lib/emit-row.ts`、
   `lib/flow-chevron.ts`(`layoutChevron` の縦の形)、`lib/dsl/raw.ts`(`RawContext.color`)、`lib/layout-connect-gaps.ts`(`verticalGaps`)、
-  `lib/legacy-core.ts`(`nonTextContrast`)、`lib/pptx/bands.ts`・`lib/pptx/band-fallback.ts`(`drawBandFallback`)・`lib/pptx/svg-shapes.ts`、`lib/emit-html.ts`、
+  `lib/legacy-core.ts`(`nonTextContrast`)、`lib/verify-core.ts`(`verifyWith`)、`lib/dsl/container-children.ts`(`UNWRAPPED`)、`lib/dsl/areas.ts`(`NOT_IN_AREA`)、
+  `lib/emit-spotlight.ts`(`dimBandSvg`)、`test/band-type-literals.test.ts`、`lib/pptx/bands.ts`・`lib/pptx/band-fallback.ts`(`drawBandFallback`)・`lib/pptx/svg-shapes.ts`、`lib/emit-html.ts`、
   ADR 0082(chevron の折り返し)、ADR 0109(色分けのトーン `c1`〜`c6`)、ADR 0143(group の見出しの帯)
 - 例の文はこの ADR のための中立な作り話(「段 1」「段 2」)
 
@@ -32,10 +34,11 @@
 
 ### 試し(spike。リポジトリの外で、`resolveBoxStyle` と `wcagRatio` で測った)
 
-段の色で矢羽根を塗るとき、白地に対するコントラスト比(図以外の部品の目安 3:1):
+段の色で矢羽根を塗るとき、白地に対するコントラスト比(図以外の部品の目安 3:1)。レビューの試しで、`EMPHASIS_TONES` の 15 個を文書のテーマ `blue`・`teal`・`amber`(明・暗)と `day: 1`・`2` で測った結果も同じ傾向だった:
 
 | トーン | 塗り(fill) | 枠(stroke) |
 | --- | --- | --- |
+| `plain`(既定) | — | 16.27(暗い配色で 14.00。本文の色 `#22201b`) |
 | `c1` | 1.30 | 4.84 |
 | `c2` | 1.74 | 5.54 |
 | `c3` | 2.35 | 7.54 |
@@ -45,7 +48,8 @@
 | `accent`(文書のテーマ `blue`) | 1.23 | 6.45 |
 | `muted`(文書のテーマ / `day: 1`) | 1.06 / 1.06 | 5.64 / 1.44 |
 
-`c1`〜`c3` と `accent`・`muted` の塗りは白地で 3:1 に届かない。枠の色は、`day: 1` の `muted`(スライドの淡い枠 `slideStroke`)のほかは 4.8:1 以上ある。
+`c1`〜`c3` と `accent`・`muted` の塗りは白地で 3:1 に届かない。枠の色は、文書のテーマではどのトーンも 3:1 を超え(最小は `c1` の 4.84)、
+3:1 を割るのは `day: 1`・`2` の `muted`(スライドの淡い枠 `slideStroke`、1.44)だけ。
 
 ## 決定
 
@@ -53,22 +57,28 @@
 
 - 縦に積む並び(図の最上位、`group` の子)の 1 つの帯として、段と段の間に書く: `[box({title: '段 1', tone: 'c1'}), blockArrow({tone: 'c1'}), box({title: '段 2', tone: 'c2'})]`。
   `connect` のような参照(`from` / `to`)は持たない。上下の段は、並びの前後の帯である。
-- `tone?: EmphasisTone`(既定 `'plain'`)。段と同じトーンを書けば、段の色になる。
+- `tone?: EmphasisTone`。段と同じトーンを書けば、段の色になる。既定はオーナーの決定 5(`plain` か `muted`)。
 - `width?: number`(4 の倍数、48 以上)。既定はオーナーの決定(下の 3)。並びの中身の幅を越えると throw。
 - `reveal` / `until` を受ける(帯の定義の `reveal` の hook。段と同じ時に出せることを U1 で確かめる)。
 - `row`・`grid`・`areas` の子にはなれない。今の `row()` と `areas()` は、箱でも group でもない帯を枠の無い group に包んで受ける
-  (`lib/dsl/container-children.ts` の `wrappable` / `wrap`)ので、`row()` は 3 つ目の多重定義の `Exclude` に `spacer` と同じく足して `normalizeRowChildren`(`lib/dsl/mixed-row.ts`)で throw し、
-  `areas()` は `NOT_IN_AREA`(`lib/dsl/areas.ts`)に理由とともに足す(横に並べた矢羽根は段をつながず、`areas` の 32px だけの行は試していない)。
-- 帯は ADR 0080 の公開の形で定義する(`lib/bands/block-arrow.ts` の `blockArrowDefinition`。`layout(data, env)` が `{h, laid}` を返す)。
-  `lib/full-definitions.ts` と `lib/dsl-pure.ts` に足し、選んで読む入口 `svg-diagram/bands/block-arrow` を `package.json` に足す。`.type === 'blockArrow'` の分岐は `lib/bands/` の外に書かない。
+  (`lib/dsl/container-children.ts` の `wrappable` / `wrap`)。そこで、`UNWRAPPED` の配列に `'blockArrow'` を足す(`spacer` と同じく包まれず、`row()`・`grid()` の今の文
+  「row() takes box() children only」で断られる)。`row()` の 3 つ目の多重定義の `Exclude` にも足す(型で先に落ちる)。`areas()` は `NOT_IN_AREA`(`lib/dsl/areas.ts`)の表に理由とともに足す
+  (横に並べた矢羽根は段をつながず、`areas` の 32px だけの行は試していない)。どれも `.type` の比較を増やさない(表に足すだけ)。
+- 帯は ADR 0080 の公開の形で定義する(`lib/bands/block-arrow.ts` の `blockArrowDefinition`。`layout(data, env)` が `{h, laid}` を返す)。`.type === 'blockArrow'` の分岐は `lib/bands/` の外に書かない
+  (`test/band-type-literals.test.ts` のラチェット)。足す所: `lib/full-definitions.ts`、`lib/dsl-pure.ts`、`lib/dsl.ts` の公開、`Band` の union(`lib/types/index.ts`)、
+  `test/fixtures/dsl-exports.json`、帯の `docs`(部品の一覧と MCP の `list_diagram_parts`)、選んで読む入口 `svg-diagram/bands/block-arrow`(`package.json`)。
 
 ### D2: 形と大きさ
 
 - 形(既定。下の 2 で決める): 上の辺に切り欠きのある、下向きの矢羽根。高さ `h` 32px、先の深さ 16px、切り欠きの深さ 16px。点は
   `(x, y) (x + w/2, y + 16) (x + w, y) (x + w, y + 16) (x + w/2, y + 32) (x, y + 16)`。`chevron({direction: 'vertical'})` の先の深さ 16px と同じ。
-- 並びの中央に置く。`x`・`y`・`w` は 4 の倍数。帯の上下には、ほかの帯と同じ `gap` が付く(既定なら段と段の間は 16 + 32 + 16 = 64px)。
+- 並びの中央に置く。`x`・`w` は 4 の倍数。`y` は、受け取った `env.y`(前の箱の `h` が 4 の倍数とは限らないので、4 の倍数とは限らない)を `snapGrid(env.y)` で丸める。
+  返す `h` は「丸めで動いた分 + 32」にして、次の帯の位置が今の `ctx.y + 32 + gap` と同じになるようにする。帯の上下には、ほかの帯と同じ `gap` が付く
+  (既定なら段と段の間はおよそ 16 + 32 + 16 = 64px。描いた座標では、上の段の枠の下端から矢羽根の上端まで 16 ± 4px。箱も自分の `y` を丸めるため)。
+- `canvas`・`slide` の図では、高さ 32・先 16・切り欠き 16 と、既定の幅の範囲(96〜240)に `env.geometryScale` を掛ける(段の間の `gap` と釣り合いを保つ)。
 - 塗り: トーンの**枠の色**(`resolveBoxStyle(...).stroke`)。ADR 0143 の見出しの帯と同じ色になり、上の試しのとおり `c1`〜`c6` で 4.8:1 以上。線は描かない。
-  暗い配色は、ほかの部品と同じく描いた後の色の置き換えに任せる。薄くした帯(`spotlight` の `dim`)は `PALETTE.muted`(row の矢印と同じ)。
+  暗い配色は、ほかの部品と同じく描いた後の色の置き換えに任せる。薄くした帯(`spotlight` の `dim`)は、`selfDimming` を持たない帯として `dimBandSvg`(`lib/emit-spotlight.ts`)が
+  塗りを `PALETTE.muted` に置き換えるので、帯の側では `dim` を読まない。
 - 文字は持たない。読み上げでは装飾として扱い(`aria-hidden`)、段の順は段の文字で伝える。
 
 ### D3: 描画の 3 経路
@@ -80,10 +90,15 @@
 
 ### D4: 検査
 
-- `a11y-nontext-contrast`: `nonTextContrast` に、矢羽根の塗りの色を白地に対して見る項目を足す(3:1 未満で警告。`day: 1` の `muted` が当たる)。
-  直し方は「`tone` を変える(`c1`〜`c6`・`accent` は足りる)」。
-- `block-arrow-alone`(警告。新しい規則): 並びの中で、矢羽根の前か後ろに高さのある帯が無い(最初・最後に書いた、矢羽根が続く)。`diagramFindings` で見る。
-- 重なり: 帯は自分の高さを取るので、ほかの帯とは重ならない。帯の矩形を `inventory` に `frame` の無い図形として出し、今の重なりの検査に任せる。
+- 色のコントラストの規則は足さない。`nonTextContrast`(`lib/legacy-core.ts`)に足すと、`.type === 'blockArrow'` の比較が 1 つ増え、ラチェット(`legacy-core.ts` の上限 19)を越える。
+  帯の定義の `verify.contrast` は問題(build を止める)として扱われる(`lib/verify-core.ts`)。そのうえ、試しのとおり文書のテーマでは組み込みのどのトーンの枠の色も 4.84:1 以上で、
+  3:1 を割るのは `day: 1`・`2` の `muted` だけだが、`day` の図は `medium` の既定が `'slide'` で、`verifyWith` が所見を決まった規則にしぼるので、足しても出ない。
+  代わりに README に「組み込みのトーンは文書の図で 4.8:1 以上。`day` の図では `muted` は 1.44:1 と淡いので、`muted` 以外を使う。`tones` で枠の色を変えたときは 3:1 以上に」と書く。
+- `block-arrow-alone`(警告。新しい規則): 並び(図の最上位、`group` の子)で、高さ 0 の帯(`connect`・高さ 0 の `spacer` / `raw`)を飛ばした前か後ろに、
+  箱・group・ほかの高さのある帯が無いとき(並びの最初・最後に書いた、矢羽根が続く)。`group` の最初・最後の子の矢羽根は、その並びの端として数える(group の外の段とはつながない)。
+  `legend` や `reveal` で後から出る帯も、高さのある帯として数える。帯の定義の `verify.diagramFindings` で見て、帯の定義の `rules` に説明(`doc`・`scope: 'band'`)を足す。
+  `day` の図(slide)では `verifyWith` が所見をしぼるので出ない(README に書く)。
+- 重なり: 帯は自分の高さを取るので、ほかの帯とは重ならない(配置の作りで保証する)。U1 で、矢羽根の矩形と前後の段の矩形が交わらないことを直接確かめる。
 - `gray-tone-collision` の sample には入れない(矢羽根の色は段の色の繰り返しで、意味を足さない)。
 - 図が縦に長くなるので、文書の図では `aspect-tall` に当たりやすくなる。README に書く(規則は変えない)。
 
@@ -92,21 +107,25 @@
 - README の「部品の一覧」と、縦に積む図の節に、`blockArrow` と、近い代わり(`chevron({direction: 'vertical'})`・`weight: 'strong'`)の使い分けを書く。
   `skills/svg-diagram/SKILL.md` の部品の表にも足す。
 - `examples/block-arrow.ts`(`c1`〜`c3` の 3 段を、`group({header: 'band'})` と組み合わせた例)を足し、golden を作る。既存の図は変わらない。
-- JSON spec は、オーナーの決定(下の 5)に従う。
+- JSON spec は、オーナーの決定(下の 6)に従う。
 
 ## 実装の順
 
 - U1: D1〜D5(JSON を除く)。テストで見ること:
   - 形の点と大きさ(`h` 32、先 16、切り欠き 16、4 の倍数、中央)。既定の幅が、中身の幅 900・600・288 でオーナーの決めた値になる。`width` を書いた値が勝つ。
-  - 段と段の間が 16 + 32 + 16 px。`group` の子の並びでも同じ。
-  - 塗りが `c1` の箱の枠の色、`group({tone: 'c1', header: 'band'})` の帯の色と同じ。`dim` で muted。
-  - `width` が 4 の倍数でない・48 未満・中身の幅を越えるときに throw。`row` の子にすると型の誤りと throw(`areas()` と同じ文の形)。
-  - `day: 1` の `muted` で `a11y-nontext-contrast`、`c1` では出ない。最初・最後・続けて書いたときに `block-arrow-alone`。
+  - 描いた座標で、上の段の枠の下端から矢羽根の上端まで 16 ± 4px、矢羽根の下端から次の段の上端まで 16 ± 4px(高さが 4 の倍数でない箱の後でも)。`group` の子の並びでも同じ。
+  - `canvas` の図で、高さと既定の幅の範囲に `geometryScale` が掛かる。
+  - 塗りが `c1` の箱の枠の色、`group({tone: 'c1', header: 'band'})` の帯の色と同じ。既定のトーンがオーナーの決めた色。`spotlight` の `dim` で muted(帯の側に分岐なし)。
+  - `width` が 4 の倍数でない・48 未満・中身の幅を越えるときに throw。`row`・`grid` の子にすると型の誤りと今の文の throw、`areas` のマスにすると `NOT_IN_AREA` の文の throw。
+  - 最初・最後・続けて書いたときに `block-arrow-alone`。`[box, connect, blockArrow, box]` では出ない(`connect` を飛ばす)。`group` の最後の子のときに出る。
   - SVG・HTML(SVG の重ね)・PPTX(フリーフォーム。絵ではない)で同じ点。`reveal` の段で出る時が段と同じに書ける。
   - 既存の golden が変わらない。
-- U2: JSON spec(オーナーが (a) を選んだとき)。
+- U2: JSON spec(オーナーが決定 6 で (a) を選んだとき)。
 
 ## 見送ったこと
+
+- 矢羽根の色のコントラストの規則: D4 のとおり、置ける場所が問題の扱いになり、出る場合もほぼ無い。`tones` で枠の色を淡くする図が増えたら、帯の定義の `diagramFindings` で、
+  明暗の両方(`paintOf(tones, 'light' / 'dark')`)を見る形で足す(`group({stroke})` の枠の検査と同じ形)。
 
 - 矢羽根の上の文字(「次へ」など): 依頼に無い。足すなら、ADR 0143 の帯と同じく文字の色をコントラストで選ぶ形で。
 - 前の段のトーンを自動で引き継ぐ `tone: 'auto'`: 並びの前の帯のトーンを読むのは、帯の定義が前後を知らない今の作りに合わない。書く手間は 1 語。
@@ -124,6 +143,22 @@
 3. **既定の幅** — 案: (a) 固定 160px、(b) 並びの中身の幅の 1/4 を 4 の倍数に切り下げ、96〜240px に収める(中身 900 で 224、600 で 148、288 で 96)、(c) 中身の幅いっぱい(区切りの線のように)。
    推奨: (b)。`preset: 'ebook'` の幅(中身 600)でも文書の幅(900)でも同じ割合に見え、狭い列でも 96px は残る。(c) は 900 × 32 の塗りが段より重く見える。
 4. **色** — 案: (a) トーンの枠の色で塗る(D2)、(b) トーンの塗りの色で塗り、枠の色の線で縁取る(段の箱と同じ見た目)。
-   推奨: (a)。(b) は `c1`〜`c3` の塗りが白地で 1.30〜2.35:1 しかなく、矢羽根の形は縁の線だけが伝える。(a) は ADR 0143 の見出しの帯と同じ色で、どの `c` でも 4.8:1 以上。
-5. **JSON spec に入れる時期** — 案: (a) U2 で `board` の `group` の子の並び(areas の無い group)に `kind: 'arrow'` を足す、(b) DSL だけにして、要望が来たら足す。
+   推奨: (a)。(b) は `c1`〜`c3` の塗りが白地で 1.30〜2.35:1 しかなく、矢羽根の形は縁の線だけが伝える。(a) は ADR 0143 の見出しの帯と同じ色で、文書のテーマではどの `c` でも 4.8:1 以上。
+5. **既定のトーン** — 案: (a) `plain`(枠の色は本文の色 `#22201b`、16.27:1。ほぼ黒の 224 × 32 の塗り)、(b) `muted`(文書のテーマで 5.64:1。`group()` の既定と、ADR 0143 の既定の見出しの帯と同じ色)。
+   推奨: (b)。`tone` を書き忘れた図で矢羽根が段より目立つのを避け、既定の group の帯とそろう。ただし `day` の図では `muted` の枠は 1.44:1 と淡い(D4 の README の案内で、`day` の図では `tone` を書くよう勧める)。
+   (a) は `box()` の既定と同じで覚えやすいが、決定 3 で (c) を退けた理由(段より重く見える)と同じ問題が色で起きる。
+6. **JSON spec に入れる時期** — 案: (a) U2 で `board` の `group` の子の並び(areas の無い group)に `kind: 'arrow'` を足す、(b) DSL だけにして、要望が来たら足す。
    推奨: (b)。`board` で縦に積むのは areas の無い group の中だけで、`kind` を足すと `FIELDS`・`REQUIRED`・links の検査に手が入る。ADR 0144 の `fit: 'content'` と同じく後にする。
+
+## レビューで直したこと
+
+| 指摘 | 直したこと |
+| --- | --- |
+| M1 | D4: 色のコントラストの規則を足さないことにした(`legacy-core.ts` に置くとラチェットを越え、`verify.contrast` は問題になり、出る唯一の場合の `day` の図では `verifyWith` がしぼって出ない)。README で、`day` の図では `muted` 以外を勧める。U1 から該当のテストを外した。見送りに、要るときの足し方を書いた |
+| m1 | 試しの表に `plain` の行を足した。D1 の既定を決定 5(新しい問い: `plain` か `muted`。推奨 `muted`)にした |
+| m2 | D1: `UNWRAPPED` に足して `row()`・`grid()` の今の文で断る。`Exclude` にも足す。`areas()` は `NOT_IN_AREA`。U1 に `grid` |
+| m3 | D2: `y` を `snapGrid(env.y)` で丸め、`h` に丸めの分を足して次の帯の位置を今と同じにする。U1 は描いた座標で 16 ± 4px |
+| m4 | D4: `block-arrow-alone` の前後は高さ 0 の帯を飛ばして数え、`group` の端は並びの端。`rules` に説明を足す。`day` の図では出ない。U1 に `connect` を挟む場合と `group` の最後の子 |
+| m5 | D2: `canvas`・`slide` では大きさに `geometryScale` を掛ける。U1 に `canvas` の図 |
+| n1 | D2: `dim` は `dimBandSvg` に任せ、帯の側で読まない |
+| n2 | D1: 足す所(`Band` の union、`lib/dsl.ts`、`dsl-exports.json`、`docs`)を一覧にした |
