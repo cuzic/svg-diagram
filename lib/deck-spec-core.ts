@@ -6,7 +6,7 @@ import {acceptField, count, DECK_ACCEPT_MAX, list, object, oneOf, SPEC_WIDTH, te
 import {AREAS_MAX_TRACKS, parseAreaTemplate, type AreaTemplate} from './areas.ts';
 import {must} from './must.ts';
 import type {TrackPlace} from './types/containers.ts';
-import {columnLayoutWidth, SOURCE_MAX_CHARS, SOURCE_MAX_LINES} from './deck-layout.ts';
+import {columnLayoutWidth, searchesWidth, SOURCE_MAX_CHARS, SOURCE_MAX_LINES, type FigureFit} from './deck-layout.ts';
 import {questionFields, questionIssues} from './deck-question.ts';
 import {deckItemFields, itemDeckOf, itemIssues, itemTableFigure, mapKinds, slideItemFields} from './deck-items.ts';
 import {deckRefFields, refIssues, replaceRefs, slideRefFields} from './deck-refs.ts';
@@ -34,7 +34,7 @@ export interface DeckColumn {caption?: string; figure?: unknown; text?: string; 
 export interface DeckCell {area: string; caption?: string; figure?: unknown; text?: string; /** ADR 0127. */ list?: ListItem[]; numbered?: boolean}
 /** The tracks of a slide's areas: the column shares, and each row's share or 'auto' (as tall as its text). Set by `withAreaColumns`. */
 export interface DeckGrid {cols: number[]; rows: (number | 'auto')[]}
-export interface DeckSlide {title?: string; lead?: string; figure?: unknown; columns?: DeckColumn[]; /** ADR 0096 D1: named areas, their tracks and their cells. */ areas?: string[]; cols?: number[]; rows?: (number | 'auto')[]; cells?: DeckCell[]; /** Set by `withAreaColumns` (the cells as columns with their places). */ grid?: DeckGrid; columnScale?: 'each' | 'same'; fit?: 'fill' | 'width'; callouts?: DeckCallout[]; source?: string; notes?: string; /** ADR 0066: a cover, and the fields only a cover has. ("here", ADR 0098, is read as `unknown` and gone after withMaps.) */ layout?: 'cover'; event?: string; date?: string; presenter?: string; /** ADR 0097: the section it is in, and false for no breadcrumb. */ section?: string; breadcrumb?: boolean; /** ADR 0098: a map of the deck as the figure (gone after withMaps). */ map?: DeckMap; /** ADR 0099: a question slide's answer (its question becomes the title in withQuestions). */ answer?: string; /** ADR 0110: the agenda item it is about (gone after withItems). */ item?: string; /** Set by withTrails (lib/deck-sections.ts), not written. */ trail?: SlideTrail; /** ADR 0111: its name for {ref:…} (gone after withRefs), and the page number it shows (set by withPageNumbers, not written). */ id?: string; page?: string}
+export interface DeckSlide {title?: string; lead?: string; figure?: unknown; columns?: DeckColumn[]; /** ADR 0096 D1: named areas, their tracks and their cells. */ areas?: string[]; cols?: number[]; rows?: (number | 'auto')[]; cells?: DeckCell[]; /** Set by `withAreaColumns` (the cells as columns with their places). */ grid?: DeckGrid; columnScale?: 'each' | 'same'; fit?: FigureFit; callouts?: DeckCallout[]; source?: string; notes?: string; /** ADR 0066: a cover, and the fields only a cover has. ("here", ADR 0098, is read as `unknown` and gone after withMaps.) */ layout?: 'cover'; event?: string; date?: string; presenter?: string; /** ADR 0097: the section it is in, and false for no breadcrumb. */ section?: string; breadcrumb?: boolean; /** ADR 0098: a map of the deck as the figure (gone after withMaps). */ map?: DeckMap; /** ADR 0099: a question slide's answer (its question becomes the title in withQuestions). */ answer?: string; /** ADR 0110: the agenda item it is about (gone after withItems). */ item?: string; /** Set by withTrails (lib/deck-sections.ts), not written. */ trail?: SlideTrail; /** ADR 0111: its name for {ref:…} (gone after withRefs), and the page number it shows (set by withPageNumbers, not written). */ id?: string; page?: string}
 
 /** The fields a cover does not draw (ADR 0066 D2), and the ones only a cover draws. */
 export const NOT_ON_COVER = ['figure', 'columns', 'areas', 'cols', 'rows', 'cells', 'columnScale', 'fit', 'callouts', 'map'] as const;
@@ -67,10 +67,10 @@ export function withCalloutObjects<T>(input: T): T {
   if (!Array.isArray(slides) || !slides.some(has)) return input;
   return {...(input as object), slides: slides.map((s: unknown) => has(s) ? {...(s as Json), callouts: ((s as Json)['callouts'] as unknown[]).map(calloutOf)} : s)} as T;
 }
-export interface DeckSpec {title?: string; /** ADR 0095 C6. */ accept?: Readonly<Record<string, string>>; fit?: 'fill' | 'width'; /** ADR 0097. */ sections?: DeckSection[]; breadcrumb?: DeckBreadcrumb; /** ADR 0110. */ itemKinds?: DeckItemKind[]; items?: DeckItem[]; /** ADR 0111. */ refFormat?: string; pageNumbers?: boolean; /** ADR 0095 D33. */ tableHeavy?: {run?: number; share?: number}; slides: DeckSlide[]}
+export interface DeckSpec {title?: string; /** ADR 0095 C6. */ accept?: Readonly<Record<string, string>>; fit?: FigureFit; /** ADR 0097. */ sections?: DeckSection[]; breadcrumb?: DeckBreadcrumb; /** ADR 0110. */ itemKinds?: DeckItemKind[]; items?: DeckItem[]; /** ADR 0111. */ refFormat?: string; pageNumbers?: boolean; /** ADR 0095 D33. */ tableHeavy?: {run?: number; share?: number}; slides: DeckSlide[]}
 
 /** How slide i's figures take its room (ADR 0060): the slide's `fit`, else the deck's, else 'fill'. */
-export const fitOf = (deck: DeckSpec, slide: DeckSlide): 'fill' | 'width' => slide.fit ?? deck.fit ?? 'fill';
+export const fitOf = (deck: DeckSpec, slide: DeckSlide): FigureFit => slide.fit ?? deck.fit ?? 'fill';
 
 /** The most items of a list, and of a row's sub-items (ADR 0127 D2: the schema stops a slip; the deck's checks ask for less). */
 export const LIST_MAX = 16, SUB_MAX = 6;
@@ -133,7 +133,7 @@ const slideShape = (figure: JsonSchema): JsonSchema => object({
     ...listFields(),
   }, ['area'], 'One cell: the area it fills, and a figure or short text.'), MAX_CELLS, 1), description: `With areas: one entry per area name, in the order they are read out (at most ${MAX_CELLS} cells, at most ${MAX_FIGURE_CELLS} of them figures).`},
   columnScale: {...oneOf('each', 'same'), description: '"each" (default): each column\'s (or cell\'s) figure as large as it fits; "same": every figure at one scale (to compare a before and an after). Not on a cover.'},
-  fit: {...oneOf('fill', 'width'), description: 'How the figures take the room the slide leaves: "fill" (default) lays out each figure that gives no width of its own at the width that draws it largest (up to 1.5 times), so little room is left empty; "width" keeps each at its own width (or its column\'s) and scales it up to 1.25 times. Not on a cover.'},
+  fit: {...oneOf('fill', 'width', 'full'), description: 'How the figures take the room the slide leaves: "fill" (default) lays out each figure that gives no width of its own at the width that draws it largest (up to 1.5 times), so little room is left empty; "width" keeps each at its own width (or its column\'s) and scales it up to 1.25 times. "full" (ADR 0147) does what "fill" does, then lays the slide\'s one figure (also one that gives its own width) out again as wide as the room at the same scale, with no margin left and right, so a table\'s lines run from the heading\'s left edge to the callouts\' right edge; a figure that would come out too tall, raise a new check or not lay out is kept as found (warning deck-full-width where the slide itself says "full"). Columns and areas are drawn as under "fill". Not on a cover.'},
   callouts: {...list({oneOf: [
     object({
       label: text('Plain words before the emphasised text, such as 「足す一文：」.', CALLOUT_LABEL_MAX),
@@ -151,7 +151,7 @@ const slideShape = (figure: JsonSchema): JsonSchema => object({
 
 export const deckSchemaFor = (figure: JsonSchema): JsonSchema => object({
   title: text('The file\'s title (the presentation\'s properties).', 200),
-  fit: {...oneOf('fill', 'width'), description: 'How the figures take the room the slide leaves: "fill" (default) lays out each figure that gives no width of its own at the width that draws it largest (up to 1.5 times), so little room is left empty; "width" keeps each at its own width (or its column\'s) and scales it up to 1.25 times.'},
+  fit: {...oneOf('fill', 'width', 'full'), description: 'How the figures take the room the slide leaves: "fill" (default) lays out each figure that gives no width of its own at the width that draws it largest (up to 1.5 times), so little room is left empty; "width" keeps each at its own width (or its column\'s) and scales it up to 1.25 times. "full" (ADR 0147) does what "fill" does, then lays the slide\'s one figure (also one that gives its own width) out again as wide as the room at the same scale, with no margin left and right, so a table\'s lines run from the heading\'s left edge to the callouts\' right edge; a figure that would come out too tall, raise a new check or not lay out is kept as found (warning deck-full-width where the slide itself says "full"). Columns and areas are drawn as under "fill".'},
   ...deckSectionFields(),
   ...deckItemFields(),
   ...deckRefFields(),
@@ -407,7 +407,7 @@ export const listOf = (c: DeckColumn): {list?: ListItem[]; numbered?: boolean} =
 /** The columns' shares as written: a number where one is given, null where it is left to choice ('auto' or left out). */
 export const writtenShares = (columns: readonly DeckColumn[]): (number | null)[] => columns.map(c => typeof c.width === 'number' ? c.width : null);
 /** Whether slide's columns are chosen (ADR 0061): every column 'auto' and the slide fills. Otherwise an 'auto' column takes 1. */
-export const autoColumns = (deck: DeckSpec, slide: DeckSlide): boolean => !!slide.columns?.length && fitOf(deck, slide) === 'fill' && writtenShares(slide.columns).every(w => w === null);
+export const autoColumns = (deck: DeckSpec, slide: DeckSlide): boolean => !!slide.columns?.length && searchesWidth(fitOf(deck, slide)) && writtenShares(slide.columns).every(w => w === null);
 /** The columns with the shares to lay them out by: chosen ones where given, else the written ones ('auto' as 1). */
 export const sharedColumns = <C extends DeckColumn>(columns: readonly C[], chosen?: readonly number[]): (Omit<C, 'width'> & {width: number})[] =>
   columns.map((c, j) => ({...c, width: chosen?.[j] ?? (typeof c.width === 'number' ? c.width : 1)}));

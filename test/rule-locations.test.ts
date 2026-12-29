@@ -235,6 +235,7 @@ const OUTSIDE_FIGURE = {
   'layout-budget-reached': 'Edge の描画要求全体の所見。edge-work-budget.test.ts で path を検査する',
   'doc-orphan-svg': DOC_LOCATION,
   'deck-fill-width': 'a deck warning (ADR 0106 D5): reported at slides[i].figure by the deck, not by checkDiagram',
+  'deck-full-width': 'a deck warning (ADR 0147 D8): reported at slides[i].figure by the deck, not by checkDiagram',
 } satisfies Partial<Record<RuleId, string>>;
 
 // This table pins the location contract independently of the rule producers.
@@ -347,6 +348,7 @@ const EXPECTED_SCOPE = {
   'text-narrow-wrap': 'band',
   'slide-canvas-overflow': 'diagram',
   'deck-fill-width': 'diagram',
+  'deck-full-width': 'diagram',
   'ref-in-figure': 'diagram',
   'aspect-tall': 'diagram',
   'doc-width': 'diagram',

@@ -53,7 +53,7 @@ const blockSvg = (b: Block, box: TextBoxFn): string => b.kind === 'text' ? textS
  * The figure's SVG as the content of a nested <svg> at `place`: no XML declaration, no <metadata>, and (ADR 0056 D2) the light side of an
  * `auto` figure, so a viewer's dark mode does not recolour the slide. A dark figure gets its page colour as a panel behind it, as on the .pptx.
  */
-export function placedFigure(svg: string, place: {x: number; y: number; w: number; h: number}): string {
+export function placedFigure(svg: string, place: {x: number; y: number; w: number; h: number; inset?: number}): string {
   const body = stripAutoBlock(svg.replace(/^\s*<\?xml[^>]*\?>\s*/, '')).replace(/<metadata\b[\s\S]*?<\/metadata>\s*/g, '');
   const open = /^<svg\b([^>]*)>/.exec(body);
   if (!open) throw new Error('slide: the figure is not an <svg>');
@@ -61,8 +61,18 @@ export function placedFigure(svg: string, place: {x: number; y: number; w: numbe
   const bg = /\sdata-appearance="dark"/.test(attrs) ? /\sdata-assumed-bg="(#[0-9a-fA-F]{6})"/.exec(attrs)?.[1] : undefined;
   // the figure keeps its viewBox; its own size, role and labels go (the slide is the image)
   const kept = attrs.replace(/\s(?:x|y|width|height|role|aria-labelledby|aria-label|data-[a-z-]+)="[^"]*"/g, '').replace(/\sxmlns="[^"]*"/, '');
-  const panel = bg ? `<rect x="${n(place.x)}" y="${n(place.y)}" width="${n(place.w)}" height="${n(place.h)}" fill="${bg}"/>` : '';
-  return `${panel}<svg${kept} x="${n(place.x)}" y="${n(place.y)}" width="${n(place.w)}" height="${n(place.h)}">${body.slice(open[0].length)}`;
+  // ADR 0147 D2: the panel covers the figure's lines, not the margin it puts into the slide's
+  const inset = place.inset ?? 0;
+  const panel = bg ? `<rect x="${n(place.x + inset)}" y="${n(place.y)}" width="${n(place.w - 2 * inset)}" height="${n(place.h)}" fill="${bg}"/>` : '';
+  return `${panel}<svg${kept} x="${n(place.x)}" y="${n(place.y)}" width="${n(place.w)}" height="${n(place.h)}">${insetPage(body.slice(open[0].length), attrs, place.w, inset)}`;
+}
+
+/** ADR 0147 D2: the figure's own page (its first rectangle, as wide as its viewBox) kept off the `inset` (slide px) it puts into the slide's margin. */
+function insetPage(inner: string, attrs: string, w: number, inset: number): string {
+  const vb = /\sviewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(attrs);
+  if (!inset || !vb) return inner;
+  const vw = Number(vb[1]), u = inset * vw / w;
+  return inner.replace(`<rect x="0" y="0" width="${vb[1]}" height="${vb[2]}" fill=`, `<rect x="${n(u)}" y="0" width="${n(vw - 2 * u)}" height="${vb[2]}" fill=`);
 }
 
 /**

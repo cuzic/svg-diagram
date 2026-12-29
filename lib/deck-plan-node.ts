@@ -3,7 +3,7 @@
 // Shared by pptx-deck-diagram.ts and slides-diagram.ts. Node only: reads the deck's figure files and measures with the project's fonts.
 import path from 'node:path';
 import {loadConfig} from './config.ts';
-import {chooseColumns, columnWidths, figureRooms, maxScale, type FigureFit} from './deck-layout.ts';
+import {chooseColumns, columnWidths, figureRooms, maxScale, searchesWidth, type FigureFit} from './deck-layout.ts';
 import {configureMeasure, measureAll, splitAtoms, textWidth} from './measure.ts';
 import {autoColumns, cellPaths, columnKind, listOf, columnFigurePath, figurePath, figureProblemErrors, fitOf, sharedColumns, withAreaColumns} from './deck-spec-core.ts';
 import {figureKey} from './deck-file.ts';
@@ -50,12 +50,14 @@ export async function planDeckFile(deckFile: string, opts: DeckPlanOptions): Pro
   const drawFigure = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number): Promise<DeckFigure | undefined> => {
     const source = sources.get(figureKey(i, j));
     if (spec === undefined && !source) return undefined;
-    const r = await renderDeckFigure(i, spec, source, cfg, {column: j, loaded: read, ...(fit === 'fill' && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {})});
+    // ADR 0147 D1, D8: 'full' widens the slide's one figure (U1: a column's is drawn as under 'fill'); warned of only where the slide says it
+    const full = fit === 'full' && j === undefined ? {full: {warn: deck.slides[i]?.fit === 'full'}} : {};
+    const r = await renderDeckFigure(i, spec, source, cfg, {column: j, loaded: read, ...(searchesWidth(fit) && room ? {fill: {box: room, cap: maxScale(fit)}} : {columnPx}), ...(room ? {grow: {box: room, cap: maxScale(fit)}} : {}), ...full});
     if (!r.ok) { errors.push(...r.errors); return undefined; }
     const place = j === undefined ? figurePath(i, '') : columnFigurePath(i, j, '');
     if (r.result.verdict.problems.length) { errors.push(...figureProblemErrors(j === undefined ? figurePath(i, null) : columnFigurePath(i, j, null), r.result.verdict.problems)); return undefined; }
-    for (const warning of [...(r.fallback ? [r.fallback] : []), ...(r.fillWidth ? [r.fillWidth] : []), ...r.result.verdict.warnings, ...iconPictureWarnings(r.result.svg)]) opts.warn(placed(`${place}: ${warning}`));
-    return {plan: opts.plan(r.result.laidOut, fonts), w: Math.max(96, r.result.laidOut.width), h: Math.max(96, r.result.laidOut.canvasHeight)};
+    for (const warning of [...(r.fallback ? [r.fallback] : []), ...(r.fillWidth ? [r.fillWidth] : []), ...(r.fullWidth ? [r.fullWidth] : []), ...r.result.verdict.warnings, ...iconPictureWarnings(r.result.svg)]) opts.warn(placed(`${place}: ${warning}`));
+    return {plan: opts.plan(r.result.laidOut, fonts), w: Math.max(96, r.result.laidOut.width), h: Math.max(96, r.result.laidOut.canvasHeight), ...(r.inset ? {inset: r.inset} : {})};
   };
   const figures: (DeckFigure | undefined)[] = [], columnFigures: (DeckFigure | undefined)[][] = [], shares: (number[] | undefined)[] = [];
   const asDeckFigure = (r: RenderResult): DeckFigure => ({plan: opts.plan(r.laidOut, fonts), w: Math.max(96, r.laidOut.width), h: Math.max(96, r.laidOut.canvasHeight)});

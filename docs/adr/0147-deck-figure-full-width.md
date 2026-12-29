@@ -1,6 +1,6 @@
 # ADR 0147: デッキの表をページの幅いっぱいにする(`fit: 'full'`)
 
-- 状態: 決定（2026-12-29、オーナーが「オーナーの決めること」の勧めをすべて採った: Q1 `fit: 'full'`、Q2 見出しと強調の枠の端にそろえる、Q3 width を書いた図にも効かせる、Q4 U1 の後に U2、Q5 MCP は別に起票）
+- 状態: 一部実装済み（U1: 1 枚の図のスライド。U2 の段とマスはまだ）。決定（2026-12-29、オーナーが「オーナーの決めること」の勧めをすべて採った: Q1 `fit: 'full'`、Q2 見出しと強調の枠の端にそろえる、Q3 width を書いた図にも効かせる、Q4 U1 の後に U2、Q5 MCP は別に起票）
 - 日付: 2026-12-29
 - 基点: `origin/main`(3d6a9b7b)
 - レビュー: Opus 1 回目(`docs/reviews/pr759-round1.md`。Blocker 0・Major 2・Minor 7)、2 回目(`docs/reviews/pr759-round2.md`。Blocker 0・Major 1・Minor 2)、3 回目(`docs/reviews/pr759-round3.md`。Blocker 0・Major 0・Minor 4。収束)。下の「レビューで直したこと」

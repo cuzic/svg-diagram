@@ -566,6 +566,11 @@
           "minLength": 1,
           "description": "デッキの fill のスライドで、幅を書いた図がマスを埋めていない。幅を外すと大きく描ける(ADR 0106 D5。描く幅は変えない)（許容する理由を書く）"
         },
+        "deck-full-width": {
+          "type": "string",
+          "minLength": 1,
+          "description": "デッキの fit: \"full\" のスライドで、図を空きの幅いっぱいに広げると高さが空きに入らない・新しい指摘が出る・配置できないので、広げずに描いた(ADR 0147 D8。スライドに full を書いたときだけ)（許容する理由を書く）"
+        },
         "aspect-tall": {
           "type": "string",
           "minLength": 1,
