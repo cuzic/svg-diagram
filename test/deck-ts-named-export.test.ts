@@ -14,7 +14,8 @@ import {loadDeck} from '../lib/deck-load.ts';
 import {renderDeck} from '../lib/present/render-deck.ts';
 import {planDeckFile} from '../lib/deck-plan-node.ts';
 import {planSlide} from '../lib/pptx/slide.ts';
-import {renderDeckFigure} from '../lib/deck-render-figure.ts';
+import {drawColumnFigure, renderDeckFigure} from '../lib/deck-render-figure.ts';
+import {sourceLabel} from '../lib/deck-spec-core.ts';
 import {loadDiagram} from '../lib/load-source.ts';
 import {failedSlides, figureHeads, placeholderReason} from '../lib/site.ts';
 import type {Config} from '../lib/types/project.ts';
@@ -92,10 +93,13 @@ test('D2, D3: two named exports of one file on two slides and in a cell are each
     assert.deepEqual(r.slides.map(s => s?.text.match(/図 \w+/g)), [['図 overview'], ['図 detail'], ['図 detail'], ['図 overview', '図 detail']]);
     assert.equal(count('c2') - before, fresh ? 1 : before === 0 ? 1 : 0, `fresh ${fresh}: the module's top ran once in the render`);
   }
-  const before = count('c2'), warnings: string[] = [];
+  // pptx-deck: each slide's figure as PowerPoint shapes, with the text of its own export
+  const warnings: string[] = [];
   const planned = await planDeckFile(deck, {plan: planSlide, warn: w => warnings.push(w)});
   assert.ok(planned.ok, planned.ok ? '' : planned.errors.join('\n'));
-  assert.equal(count('c2') - before, 0, 'planDeckFile imports without a fresh read: Node keeps the module');
+  if (!planned.ok) return;
+  assert.deepEqual(warnings, []);
+  assert.deepEqual(planned.planned.map(p => [...new Set(p.xml.match(/図 \w+/g))]), [['図 overview'], ['図 detail'], ['図 detail'], ['図 overview', '図 detail']]);
 });
 
 test('D2: a missing name, a value that is not a function, and a function that does not return a diagram are said on their slide', async () => {
@@ -122,7 +126,7 @@ test('D2: a missing name, a value that is not a function, and a function that do
     `✗ ${path.join(dir, 'empty.ts')}#x: "x" という export が無い。関数の export が無い（綴りを直すか、export function x() を足す）`,
   ]);
   // D6: build and check read the default export as before (the deck's check is the deck's only)
-  await assert.rejects(loadDiagram(path.join(dir, 'bad-default.ts'), cfg), (e: Error) => !e.message.includes('既定の export'));
+  await assert.rejects(loadDiagram(path.join(dir, 'bad-default.ts'), cfg), {message: "Cannot create property 'measure' on string 'not a diagram'"});
 });
 
 test("D3: 'fill' searches the width of a named export that gives none, in a file without a default export", async () => {
@@ -132,6 +136,24 @@ test("D3: 'fill' searches the width of a named export that gives none, in a file
   const r = await renderDeckFigure(0, undefined, path.join(dir, 'wide.ts'), cfg, {name: 'wide', fill: {box: {w: 1168, h: 430}, cap: 1.5}});
   assert.ok(r.ok, r.ok ? '' : r.errors.join('\n'));
   assert.notEqual(r.result.laidOut.width, 940, 'laid out at a searched width, not the document\'s');
+});
+
+test("D3: a named export's name reaches the column search and the 'fill' width warning (both would swallow a load error)", async () => {
+  const cell = (r: number, c: number) => ['項目の説明', 'ここには少し長めの説明の文が入り、折り返します', '短い文'][(r + c) % 3];
+  const rows = JSON.stringify(Array.from({length: 6}, (_, r) => Array.from({length: 5}, (_, c) => cell(r, c))));
+  const table = (opts: string) => `diagram({theme: 'blue', title: '仮の表'${opts}}).add(table([{label: 'A'}, {label: 'B', flex: 2}, {label: 'C', flex: 2}, {label: 'D', flex: 2}, {label: 'E', flex: 2}], ${rows}))`;
+  const dir = project({'t.ts': `import {diagram, table} from 'svg-diagram';\nexport function free() { return ${table('')}; }\nexport function fixed() { return ${table(', width: 600')}; }\n`});
+  const file = path.join(dir, 't.ts');
+  const col = await drawColumnFigure(0, 0, undefined, file, cfg, 640, () => null, false, new Map(), 'free');
+  assert.ok(col.ok, col.ok ? '' : col.why);
+  const r = await renderDeckFigure(0, undefined, file, cfg, {name: 'fixed', fill: {box: {w: 1168, h: 430}, cap: 1.5}});
+  assert.ok(r.ok, r.ok ? '' : r.errors.join('\n'));
+  assert.match(r.fillWidth ?? '', /width/);
+});
+
+test('D3: sourceLabel names a figure by its path, and a named export by <path>#<name>', () => {
+  assert.equal(sourceLabel('/w/plan.ts'), '/w/plan.ts');
+  assert.equal(sourceLabel('/w/plan.ts', 'a'), '/w/plan.ts#a');
 });
 
 test('D3: with fresh, an edited named export and an edited helper are read again in the next render', async () => {

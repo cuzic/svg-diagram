@@ -61,7 +61,7 @@ export function deckExport(mod: Record<string, unknown>, src: string, name: stri
     if (!isDiagram(d)) throw new Error(`既定の export が diagram() を返さなかった（${kindOf(d, true)}）。引数なしで図を返す関数を export default にする`);
     return d;
   }
-  if (!Object.prototype.hasOwnProperty.call(mod, name)) {
+  if (!Object.hasOwn(mod, name)) {
     const fns = Object.keys(mod).filter(k => k !== 'default' && typeof mod[k] === 'function').sort().slice(0, 8);
     const markdown = name === 'svg' || name === 'html' ? '（Markdown の #svg / #html はデッキでは使えない）' : '';
     throw new Error(`"${name}" という export が無い。${fns.length ? `関数の export: ${fns.join(', ')}` : '関数の export が無い'}（綴りを直すか、export function ${name}() を足す）${markdown}`);

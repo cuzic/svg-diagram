@@ -161,15 +161,15 @@ export const PLACEHOLDER_TITLE = 'このスライドは描けませんでした'
 /** The fields a placeholder keeps from the slide it stands for: the deck's references, sections and agenda still find it. */
 const KEPT = ['id', 'section', 'item', 'breadcrumb'] as const;
 
+/** ADR 0148 D3: each .ts figure's head in an error (figureKey → `<path>` or `<path>#<name>`), from a deck's `sources` and `exports`, for failedSlides. */
+export const figureHeads = (sources: ReadonlyMap<string, string>, exports?: ReadonlyMap<string, string>): Map<string, string> =>
+  new Map([...sources].map(([k, f]) => [k, sourceLabel(f, exports?.get(k))]));
+
 /**
  * The slide each problem is about (its index), from its place (`slides[3]…`) or from the .ts figure it names (`heads`: figureKey → the head
  * drawing gives the figure's problem, `sourceLabel(path, name)`: ADR 0148 D3);
  * null when one is about no single slide (the deck as a whole), so the deck cannot be drawn even with placeholders.
  */
-/** ADR 0148 D3: each .ts figure's head in an error (figureKey → `<path>` or `<path>#<name>`), from a deck's `sources` and `exports`, for failedSlides. */
-export const figureHeads = (sources: ReadonlyMap<string, string>, exports?: ReadonlyMap<string, string>): Map<string, string> =>
-  new Map([...sources].map(([k, f]) => [k, sourceLabel(f, exports?.get(k))]));
-
 export function failedSlides(errors: readonly string[], heads: ReadonlyMap<string, string>): Map<number, string> | null {
   const got = new Map<number, string>();
   for (const e of errors) {
