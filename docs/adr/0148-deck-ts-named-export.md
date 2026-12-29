@@ -3,7 +3,7 @@
 - 状態: 提案（オーナーが決める。作ることはオーナー承認済み 2026-12-29。形と範囲は下の「オーナーに決めてもらうこと」）
 - 日付: 2026-12-29
 - 基点: `origin/main`（3d6a9b7b）
-- レビュー: Opus 1 回目(`docs/reviews/pr758-round1.md`。Blocker 1・Major 3)、2 回目(`docs/reviews/pr758-round2.md`。Blocker 0・Major 2)
+- レビュー: Opus 1 回目(`docs/reviews/pr758-round1.md`。Blocker 1・Major 3)、2 回目(`docs/reviews/pr758-round2.md`。Blocker 0・Major 2)、3 回目(`docs/reviews/pr758-round3.md`。Blocker 0・Major 0・Minor 1。直して収束)
 - 関連: `lib/deck-file.ts`（`readDeckFile`・`sources`）、`lib/load-source.ts`（`importDefine`・`loadDiagram`）、
   `lib/deck-render-figure.ts`（`renderDeckFigure`・`loadOnce`）、`lib/present/render-deck.ts`、`lib/deck-plan-node.ts`、
   `lib/present/render-thread.ts`（`serve` の監視）、`site-diagram.ts`・`site-cache-io.ts`・`lib/site-cache.ts`（ADR 0140 のスライドの cache）、
@@ -107,7 +107,7 @@
 - 既定の export が無いファイルも、名前付き export を名指しすれば描ける（`#` の無い `plan.ts` と `plan.ts#default` を書いたときだけ、今の `no default export function` が出る）。
 - デッキの既定の export が図を返さないとき: `✗ <パス>: 既定の export が diagram() を返さなかった（string）。引数なしで図を返す関数を export default にする`。
 - 添え書き: 値が図そのもの（`add` と `bands` を持つ）なら「関数でない」の文に「（図そのもの。export function X() { return … } で包む）」、呼んだ結果が
-  Promise なら「図を返さなかった」の文に「（Promise。async にしない）」を足す。
+  Promise なら「図を返さなかった」の文に「（Promise。async にしない）」、`undefined` なら「（return を書き忘れていないか）」を足す。
 
 ### D3: 名前の持ち方と、1 回の import
 
@@ -130,7 +130,9 @@
   （`configureMeasure` が import の前なのは今と同じ）。
 - 1 回の import の置き場: `deck-render-figure.ts` に `WeakMap<read, Map<ファイル, Promise<モジュール>>>` を置く。`read` は `render-deck.ts` と
   `deck-plan-node.ts` が 1 回の描画に 1 つ作る図の Map（`seedVideos` が返すもの。`renderDeckFigure` などの引数では `loaded`）で、`renderDeckFigure`・
-  `drawColumnFigure`・`fillWidthWarning`・`sourceFills` に渡っている。`loadOnce` はこの WeakMap から `importModule` の Promise を取って export を選ぶ。
+  `drawColumnFigure`・`fillWidthWarning` に渡っている。`loadOnce` は `(path, name?)` を受ける形にし、図の Map（動画が先に入っている）を見て、無いときだけ
+  この WeakMap から `importModule` の Promise を取って export を選ぶ。パスだけで図を読む所（`sourceSearchable` の 2 か所の呼び出しと、`fillWidthWarning` の中の
+  `loadOnce(...)(source)`）にも名前を渡す（渡し忘れると既定の export を読み、既定の無いファイルでは例外が握りつぶされて、`'fill'` の幅を探さない図になる）。
   図の Map の鍵は `<パス>` か `<パス>#<名前>`（`sourceLabel`）。`fresh`（監視）でも、1 回の描画で同じファイルを 2 回読み直さない
   （モジュールの中の値が 2 つの図で食い違わない。Node は読んだモジュールを解放しないので、数も増やさない）。次の描画は新しい `read` なので、新しく読み直す。
 
@@ -174,6 +176,7 @@
   そのスライドの誤りになる。デッキの既定の export が文字列を返すファイルも D2 の文になり、`build` / `check` の同じファイルの文は今のまま。
 - 1 回の import: 同じファイルの 2 つの export を、スライドの図と `columns` の図（`drawColumnFigure`・`fillWidthWarning` を通る）に置いても、
   モジュールの最上位が 1 回だけ動く（最上位で数を数える `.ts` で確かめる）。`renderDeck`（`fresh` あり・なし）と `planDeckFile` の両方で。
+- `'fill'`: 既定の export の無いファイルの名前付き export を `'fill'` のスライドに置くと、幅を探して描かれる（`sourceSearchable` に名前が届く）。
 - 読み直し: `renderDeck`（`fresh`）で描き、名前付き export の `.ts` と、それが import する helper を書き換えて、もう 1 度描くと図が変わる。
 - 誤りの場所: 同じファイルの既定の export と `#b`（`#b` だけが投げる）を別のスライドに置いたデッキを `renderDeck` で描き、その `errors` をそのまま
   `failedSlides` に渡すと `#b` のスライドだけを返す（手で書いた文でなく、描いた側の頭で確かめる）。
@@ -225,3 +228,5 @@
 | 2 回目 m3 | D3: WeakMap の鍵を図の Map（`read`）と書き分けた |
 | 2 回目 m4 | 確かめ方: `renderDeck` の `errors` をそのまま `failedSlides` に渡す |
 | 2 回目 n1〜n5 | D2: `#default` の文、既定の export の文、図そのもの・Promise の添え書き。変異の落ちる所。D1: 名前の形を先に見る |
+| 3 回目 m1 | D3: `sourceFills` を実在の `sourceSearchable` に直し、`loadOnce(path, name?)` と、名前を渡す所を書いた。確かめ方に `'fill'` を足した |
+| 3 回目 n1・n2 | D3: `loadOnce` が図の Map を先に見る順。D2: `undefined` の添え書き |
