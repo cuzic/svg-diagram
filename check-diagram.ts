@@ -458,7 +458,7 @@ try {
         const cache = await driftCacheOf(), key = await rebuildKeyOf(src);
         if (cache && key && cache.hit(abs, key)) { say(`✓ ${src}: ${svg} は最新（ツール ${meta.toolVersion}）`); return; }
         const record = cache ? (await import('./drift-cache-io.ts')).recordReads : <T,>(f: () => Promise<T>) => f();
-        const d = await record(() => loadDiagram(abs, config));
+        const d = await record(() => loadDiagram(abs, config, {preset: true}));
         if (meta.noSourceLine) d.sourceLine = undefined; // ADR 0023 D13: rebuild the way the SVG was built
         d.source = meta; // same provenance → byte-comparable
         if (meta.today !== undefined) d.today = meta.today; // a today: 'auto' figure is drawn again with the day it was drawn with
@@ -507,7 +507,7 @@ try {
       say(`✓ ${src}: ${svg} は最新（ツール ${meta.toolVersion}）`);
       return;
     }
-    const d = await loadDiagram(abs, config);
+    const d = await loadDiagram(abs, config, {preset: true});
     const {verdict} = await checkDiagram(d);
     const resolveSource = (ref: Parameters<typeof locateSource>[0]) => locateSource(ref, src);
     if (!verdict.ok) {

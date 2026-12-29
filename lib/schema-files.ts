@@ -186,6 +186,7 @@ const CONFIG_FIELDS = {
   frameStyles: {type: 'object', additionalProperties: FRAME_STYLE, description: 'Named group frames for every diagram, such as {"private-subnet": {"stroke": "#00a4a6"}} (a diagram\'s own frameStyles win per name).'},
   wrap: {enum: WRAPS, description: 'The default for every diagram\'s wrap (a diagram\'s own wins).'},
   keepWords: {type: 'boolean', description: 'The default for every diagram\'s keepWords: never break a katakana word across lines.'},
+  preset: {enum: ['ebook'], description: 'The preset of every document figure that writes none: "ebook" = width 640 and textScale 1.25 (a value the figure writes wins; diagram({preset: false}) leaves it out). build, check, show, pptx and renderSource read it; decks and canvas / slide / fill figures do not.'},
   measure: {enum: MEASURES, description: 'How text is measured: "font" (default) from the font files, no browser (see fonts); "chromium" in a headless browser. SVG_DIAGRAM_MEASURE wins.'},
   fonts: keyed(FONT_FAMILIES, () => FONT, 'Font files to measure with when measure is "font": per family, the regular and the bold (weight 600 or more) one. Unset: found with fontconfig.'),
   fontFloor: {type: 'number', minimum: MIN_TEXT_ABSOLUTE, maximum: MIN_FONT_SIZE, description: `The lowest canvas.minText a diagram may declare (${MIN_TEXT_ABSOLUTE} to ${MIN_FONT_SIZE}, default ${MIN_FONT_SIZE}).`},

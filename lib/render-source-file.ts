@@ -52,7 +52,7 @@ export async function renderSource(file: string, opts: RenderSourceOptions = {})
   ensureResolveHook();
   const abs = path.resolve(file);
   const config = loadConfig(opts.configFrom ?? path.dirname(abs));
-  const d = await loadDiagram(abs, config, {fresh: opts.fresh});
+  const d = await loadDiagram(abs, config, {fresh: opts.fresh, preset: true});
   if (opts.noSourceLine) d.sourceLine = undefined; // d is this call's own Diagram (define() ran just now)
   const r = await renderDiagram(d, {name: path.basename(abs, path.extname(abs)) + '.svg', budget: opts.budget ?? 'cacheOnly', html: opts.html, idPrefix: opts.idPrefix, inline: opts.inline});
   const problems = [...r.verdict.problems, ...r.xml];

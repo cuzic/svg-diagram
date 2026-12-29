@@ -1850,6 +1850,30 @@ Edge では、原因ツリー・なぜなぜ分析の探索が要求ごとの作
 - **まだ倍率に従わない部品**（14〜15px のまま）: ワイヤーフレーム（`wireframe` / `screens`）、チャットの名前、コミックの枠の文字、原因の木（`causeTree`）の「中核」の印、折れ線（`lines`）の DSL が求めるラベルの持ち上げ。これらの文字が `14 × textScale`（丸め）より小さいと、`check` が info の `doc-small-text` に部品の名前と大きさを挙げる。
 - `canvas`・`slide`・`fill` の図、`day: 1 | 2` の図とは一緒に書けない（throw。`canvas` の文字は `minText` で決める）。
 - 文書の検査（`aspect-tall`・`doc-width`・はみ出し）はそのまま効く。SVG・HTML・PowerPoint で同じ大きさの文字になる。
+- **JSON の spec**: 文書の直下に `"textScale": 1.25`（1〜1.5 の数）。`canvas` とは一緒に書けない。
+
+### 電子書籍向けのまとめ設定（`preset: 'ebook'`）
+
+`preset` は、ほかの値の既定をまとめて決める名前（ADR 0144 D2）。`diagram({preset: 'ebook'})`、JSON の spec の `"preset": "ebook"`、`.svg-diagram.json` の `"preset": "ebook"`（案件の文書の図すべて）に書ける。
+
+| 値 | 決めるもの |
+| --- | --- |
+| `'ebook'` | `width: 640`、`textScale: 1.25` |
+
+- **値の理由**: 幅 640 は、6 インチ級の端末で幅いっぱいに表示したときの縮小が小さい幅。倍率 1.25 で本文の 14px が 18px になる。題名（`showTitle`）は入れない（本は Markdown 側で図の題名を付けることが多く、図の中にも描くと二重になる）。
+- **図に書いた値が勝つ**: `width` を書いた図はその幅（`'fit'` も今どおり）、`textScale` を書いた図はその倍率。preset が決めた幅は「書いた幅」に数えないので、デッキの `fit: "fill"` は幅を探す。
+- **外す**: `diagram({preset: false})`（spec は `"preset": false`）で、案件の `preset` を外して今の図に戻す。
+- **効かない図**: `canvas`・`slide`・`fill`・`day` の図（throw もしない）。知らない名前はエラー（設定ファイルはファイル名つき）。
+- **案件の `preset` を読む所**: 文書の図を描く `build`、`check`（検査と `--drift --rebuild` の再生成）、`show`、`pptx`、`renderSource`（markdown・remark・図の一覧ページ `svg-diagram deck`）。デッキ（`pptx-deck`・`serve`・`site`・`slides`）は読まない。JSON の spec は、spec に書いた `"preset"` だけを見る。図に書いた `preset` は、どこで描いても効く（デッキでも）。
+- PowerPoint は、図の大きさ（幅 640 × 高さ）のスライドになる（今の文書の図と同じ）。
+
+**preset で作れなくなる図**（例の 248 図のうち 37。`test/ebook-preset.test.ts` に一覧がある）:
+
+| 種類 | 例 | 直し方 |
+| --- | --- | --- |
+| 幅に入らない | 4 列以上の `swimlane`、`bowtie`、`bpmn`、`mindmap`・`tree`・`causeTree`・`faultTree` の広い図、列の多い表、アイコンのある 5 段の `steps` | 図を分ける、`preset: false`、`width: 940` |
+| 固定の間隔の中のラベルがぶつかる | 縦に積んだ箱の間の矢印のラベル、`plane`・グラフ・ネットワークのラベル、`timeline` の目盛り | `gap` を広げる、`textScale` を下げる |
+| px で書いた大きさが足りない | 表の `headerH`、`stat` の箱、`hist2d` の大きさ | 書いた値を大きくする |
 
 ### クリックごとの段階表示
 
@@ -2012,6 +2036,8 @@ svg-diagram check --covers words.csv --svg-dir svg diagrams/formula.ts
 - `check --drift --rebuild` のキャッシュ（`.svg-diagram-cache/`）は共有してよい（書き込みは rename で原子的）。
 - `pkill -f svg-diagram` のような名前での強制終了は、他の人のビルドも止める。止めるなら自分の PID だけ。
 - **TOC の `toc-ude-count` / `toc-no-desired-result` は既定で info**（`diagram({tocCheck: 'strict'})` の図だけ警告）なので、章単位の部分図でも `accept` は要らない。出したくなければ、図のディレクトリの `.svg-diagram.json` に `{"accept": {"toc-ude-count": "章単位の部分図"}}` を 1 つ置く。`gray-tone-collision` や `density` を帳票の図でまとめて許容するのも同じ（案件の `.svg-diagram.json` の `accept`）。
+
+**電子書籍向けのまとめ設定（`preset`）**: `"preset": "ebook"` は、`preset` を書いていない文書の図すべての既定になる（幅 640・`textScale: 1.25`。図の `width` / `textScale` が勝ち、`diagram({preset: false})` で外す）。`build`・`check`・`show`・`pptx`・`renderSource` だけが読み、デッキは読まない。上の「電子書籍向けのまとめ設定」の節。
 
 **出力先（`outDir`）**: `"outDir": "images"` は、`build` の既定の出力先（`./svg` の代わり。`.svg-diagram.json` のあるフォルダからの相対）で、`lint`（引数なし）と `check --drift` が SVG を探す先でもある。`--out` / `--out-dir` が優先される。
 

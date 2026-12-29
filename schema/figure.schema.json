@@ -78,6 +78,19 @@
       "maximum": 940,
       "description": "Layout width in px (320 to 940, default 940): narrower widths (e.g. a slide column) wrap box and table text instead of shrinking the figure later. Text sizes stay the same."
     },
+    "textScale": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 1.5,
+      "description": "The text scale of a document figure (1 to 1.5, default 1): the text, icons and marks grow; the width, margins, gaps and lines do not. Not with canvas."
+    },
+    "preset": {
+      "enum": [
+        "ebook",
+        false
+      ],
+      "description": "Defaults by name: 'ebook' = width 640 and textScale 1.25 (width or textScale written here win; no effect with canvas). false: as today."
+    },
     "pad": {
       "type": "object",
       "properties": {

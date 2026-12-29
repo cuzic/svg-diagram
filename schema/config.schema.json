@@ -1999,6 +1999,12 @@
       "type": "boolean",
       "description": "The default for every diagram's keepWords: never break a katakana word across lines."
     },
+    "preset": {
+      "enum": [
+        "ebook"
+      ],
+      "description": "The preset of every document figure that writes none: \"ebook\" = width 640 and textScale 1.25 (a value the figure writes wins; diagram({preset: false}) leaves it out). build, check, show, pptx and renderSource read it; decks and canvas / slide / fill figures do not."
+    },
     "measure": {
       "enum": [
         "font",
