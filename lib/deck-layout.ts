@@ -55,7 +55,7 @@ export interface DeckTextIn {title?: string; lead?: string; callouts?: readonly 
 /** What a slide shows of where it is in the deck (ADR 0097): the sections' names, outermost first, and its place in its outermost section. */
 export interface TrailIn {crumb: readonly string[]; progress?: {at: number; of: number}}
 /** A column to place (ADR 0058): a figure (its laid-out size) or text, under an optional caption; `width` its share of the row. */
-export interface ColumnIn {caption?: string; figure?: {w: number; h: number}; text?: string; /** ADR 0127: drawn in place of the text. */ list?: readonly ListItem[]; numbered?: boolean; width?: number; /** ADR 0096 D1: a cell of the slide's areas. */ cell?: CellPlace}
+export interface ColumnIn {caption?: string; figure?: FigureIn; text?: string; /** ADR 0127: drawn in place of the text. */ list?: readonly ListItem[]; numbered?: boolean; width?: number; /** ADR 0096 D1: a cell of the slide's areas. */ cell?: CellPlace}
 /** Where a column's parts go: its caption, and its figure or its text (one block per paragraph, or a list's blocks); `noRoom` when its content does not fit. */
 export interface ColumnPlace {x: number; width: number; caption: TextBlock | null; figure: FigurePlace | null; text: Block[]; noRoom: boolean; /** ADR 0127 D5: the first item of its list that does not fit. */ noRoomItem?: number; /** The room for the column's content (under the captions). */ box: {w: number; h: number}}
 
@@ -331,6 +331,23 @@ export const COLUMN_FIGURE_SCALE = 0.86;
 /** The width a spec figure with no `width` of its own is laid out at in a column `px` wide (ADR 0059), within the spec's range. */
 export const columnLayoutWidth = (px: number, range: {min: number; max: number}): number => Math.max(range.min, Math.min(range.max, Math.round(px / COLUMN_FIGURE_SCALE)));
 
+/**
+ * The scale of each column's (or cell's) figure in its room (`rooms[j]`): as large as it fits up to `cap`, its inset (ADR 0147 D2) left out
+ * of its width; with `same` (columnScale 'same'), every figure at the least of them. Undefined where there is no figure or room. ADR 0147 D7
+ * widens a 'full' slide's column figures at these scales, so they are placed at them again.
+ */
+export function columnScales(figures: readonly (FigureIn | undefined)[], rooms: readonly ({w: number; h: number} | null | undefined)[], cap: number, same: boolean): (number | undefined)[] {
+  const ks = figures.map((f, j) => { const r = rooms[j]; return f && r ? Math.min(r.w / contentWidth(f.w, f.inset ?? 0), r.h / f.h, cap) : undefined; });
+  const least = Math.min(...ks.filter((k): k is number => k !== undefined));
+  return same ? ks.map(k => k === undefined ? k : least) : ks;
+}
+
+/** A column's figure at scale `k`, at the top of its content and centred across it (its lines centred too, the inset being on both sides). */
+const columnFigure = (f: FigureIn, x: number, width: number, top: number, k: number): FigurePlace => {
+  const fw = f.w * k, inset = f.inset ?? 0;
+  return {x: x + (width - fw) / 2, y: top, w: fw, h: f.h * k, k, ...(inset ? {inset: inset * k} : {})};
+};
+
 /** The columns side by side in the room (top, height) the slide's text leaves. */
 function planColumns(columns: readonly ColumnIn[], top: number, height: number, w: TextWidth, scale: 'each' | 'same', cap: number): ColumnPlace[] {
   const widths = columnWidths(columns);
@@ -344,14 +361,12 @@ function planColumns(columns: readonly ColumnIn[], top: number, height: number, 
   // the contents start on one line across the columns (under the tallest caption), so a figure is compared with its neighbour from the top
   const captionH = Math.max(0, ...cols.map(k => k.caption ? k.caption.lines.length * k.caption.pitch + 6 : 0));
   const contentTop = top + captionH, contentH = height - captionH;
-  const fits = cols.map(k => k.c.figure ? Math.min(k.width / k.c.figure.w, contentH / k.c.figure.h, cap) : 0);
-  const common = Math.min(...fits.filter((_, j) => cols[j]?.c.figure));
+  const ks = columnScales(cols.map(k => k.c.figure), cols.map(k => ({w: k.width, h: contentH})), cap, scale === 'same');
   return cols.map((k, j): ColumnPlace => {
     if (k.c.figure) {
-      const kk = scale === 'same' ? common : fits[j] ?? 0;
+      const kk = ks[j] ?? 0;
       if (!(kk > 0) || contentH < 48) return {x: k.x, width: k.width, caption: k.caption, figure: null, text: [], noRoom: true, box: {w: k.width, h: contentH}};
-      const fw = k.c.figure.w * kk, fh = k.c.figure.h * kk;
-      return {x: k.x, width: k.width, caption: k.caption, figure: {x: k.x + (k.width - fw) / 2, y: contentTop, w: fw, h: fh, k: kk}, text: [], noRoom: false, box: {w: k.width, h: contentH}};
+      return {x: k.x, width: k.width, caption: k.caption, figure: columnFigure(k.c.figure, k.x, k.width, contentTop, kk), text: [], noRoom: false, box: {w: k.width, h: contentH}};
     }
     const body = columnBody(k.c, k.x, contentTop, k.width, w);
     return {x: k.x, width: k.width, caption: k.caption, figure: null, text: body.blocks, ...roomOf(body, contentTop + contentH), box: {w: k.width, h: contentH}};
@@ -587,14 +602,12 @@ function planCells(columns: readonly ColumnIn[], grid: GridIn, top: number, heig
     const width = span(colW, p.col, p.cs).size, h = span(rowH, p.row, p.rs).size, cap0 = captionBlock(c.caption, x, y, width, w);
     return {c, x, y, width, h, caption: cap0.block, contentTop: y + cap0.h, contentH: h - cap0.h};
   });
-  const fits = cells.map(k => k.c.figure ? Math.min(k.width / k.c.figure.w, k.contentH / k.c.figure.h, cap) : 0);
-  const common = Math.min(...fits.filter((_, j) => cells[j]?.c.figure));
+  const ks = columnScales(cells.map(k => k.c.figure), cells.map(k => ({w: k.width, h: k.contentH})), cap, scale === 'same');
   const places = cells.map((k, j): ColumnPlace => {
     if (k.c.figure) {
-      const kk = scale === 'same' ? common : fits[j] ?? 0;
+      const kk = ks[j] ?? 0;
       if (!(kk > 0) || k.contentH < 48) return {x: k.x, width: k.width, caption: k.caption, figure: null, text: [], noRoom: true, box: {w: k.width, h: Math.max(0, k.contentH)}};
-      const fw = k.c.figure.w * kk, fh = k.c.figure.h * kk;
-      return {x: k.x, width: k.width, caption: k.caption, figure: {x: k.x + (k.width - fw) / 2, y: k.contentTop, w: fw, h: fh, k: kk}, text: [], noRoom: false, box: {w: k.width, h: k.contentH}};
+      return {x: k.x, width: k.width, caption: k.caption, figure: columnFigure(k.c.figure, k.x, k.width, k.contentTop, kk), text: [], noRoom: false, box: {w: k.width, h: k.contentH}};
     }
     const body = columnBody(k.c, k.x, k.contentTop, k.width, w);
     return {x: k.x, width: k.width, caption: k.caption, figure: null, text: body.blocks, ...roomOf(body, k.contentTop + k.contentH + 0.5), box: {w: k.width, h: Math.max(0, k.contentH)}};
@@ -838,6 +851,22 @@ export async function stretchToRoom<T>(box: {w: number; h: number}, k: number, f
   const flags = d.flags.filter(f => !from.flags.includes(f));
   if (flags.length) return {value: from.value, miss: {why: 'flags', flags}};
   return {value: d.value, miss: null};
+}
+
+/**
+ * ADR 0147 D7: a 'full' slide's column (or cell) figures laid out again as wide as their rooms (`rooms[j]`), each at the scale it is placed
+ * at (columnScales: its own, or with `same` the least of them), as stretchToRoom does with one figure. `from[j]`: column j's figure (its
+ * width without its `inset`); one with no inset (its width is not the deck's to choose) is kept, but counts towards `same`. One at a time,
+ * in column order; `draw(j, width)` as stretchToRoom's.
+ */
+export async function stretchColumns<T>(rooms: readonly ({w: number; h: number} | null | undefined)[], cap: number, same: boolean, from: readonly ((DrawnOk<T> & {inset: number}) | undefined)[], draw: (j: number, width: number) => Promise<Drawn<T>>): Promise<({value: T; miss: StretchMiss | null} | undefined)[]> {
+  const ks = columnScales(from.map(f => f && {w: f.w + 2 * f.inset, h: f.h, inset: f.inset}), rooms, cap, same);
+  const out: ({value: T; miss: StretchMiss | null} | undefined)[] = [];
+  for (const [j, f] of from.entries()) {
+    const room = rooms[j], k = ks[j];
+    out.push(!f ? undefined : !f.inset || !room || k === undefined ? {value: f.value, miss: null} : await stretchToRoom(room, k, f, width => draw(j, width), f.inset));
+  }
+  return out;
 }
 
 /** The room each figure of a slide is fitted into (ADR 0060): the slide's figure's, and each figure column's (null for a text column). */

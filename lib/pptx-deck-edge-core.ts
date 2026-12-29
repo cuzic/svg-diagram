@@ -6,7 +6,7 @@ import {deckAcceptFor, deckFindings, deckOutline, figureAccept, type DeckFinding
 import {capped} from './spec-validation.ts';
 import type {SpecIssue} from './spec-kit.ts';
 import {autoColumns, cellPaths, columnKind, listOf, columnFallbackWarning, columnFigurePath, columnSpec, figurePath, figureProblemMessages, fitOf, padless, sharedColumns, withAreaColumns, withCalloutObjects, type DeckSpec} from './deck-spec-core.ts';
-import {DOC_LAYOUT_WIDTH, chooseColumns, columnWidths, contentWidth, figureRooms, fillSearch, maxScale, ruleIds, searchesWidth, stretchToRoom, type FigureFit} from './deck-layout.ts';
+import {DOC_LAYOUT_WIDTH, chooseColumns, columnWidths, contentWidth, figureRooms, fillSearch, maxScale, ruleIds, searchesWidth, stretchColumns, stretchToRoom, type FigureFit} from './deck-layout.ts';
 import {FULL_WIDTH_RULE, fillWidthMessage, fillWidthNote, fullWidthMessage} from './deck-fill-width.ts';
 import {PAD_FLOOR} from './tokens.ts';
 import {growFigure, growsText} from './deck-grow.ts';
@@ -46,6 +46,8 @@ export interface DeckEdgeResult {
 const deckFigure = ({plan, width: w, height: h, native}: FigurePlan, inset = 0) => ({plan, w, h, native, ...(inset ? {inset} : {})});
 const isSpecObject = (spec: unknown) => typeof spec === 'object' && spec !== null && !Array.isArray(spec);
 const searchable = (spec: unknown) => isSpecObject(spec) && (spec as {width?: unknown}).width === undefined;
+/** A figure planned (ADR 0147 D7): the plan, the spec it was planned from, its inset, and the larger labels it was planned with. */
+interface Planned {f: FigurePlan; spec: unknown; inset: number; textSize?: number}
 /** A plan as fillSearch takes it: its width without its `inset` on either side (ADR 0147 D2). */
 const drawn = (f: FigurePlan, inset = 0) => ({ok: true as const, w: contentWidth(f.width, inset), h: f.height, value: f, flags: ruleIds(f.findings)});
 
@@ -125,11 +127,13 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
     }, false, inset);
     if (note) fallbacks.push({path, message: fillWidthMessage(note, false, DOC_LAYOUT_WIDTH)});
   };
-  const plan = async (i: number, spec: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number, warnFull = false): Promise<DeckFigure & {native: number} | undefined> => {
-    if (spec === undefined) return undefined;
-    // ADR 0147 D1, D2: under 'full' the slide's one figure loses its margin left and right once, here (U1: a column's is drawn as under 'fill')
-    const inset = fit === 'full' && j === undefined && room && isSpecObject(spec) ? PAD_FLOOR : 0;
-    if (inset) spec = padless(spec);
+  /** ADR 0147 D1, D2: under 'full' a figure loses its margin left and right once, where it is first planned: the spec planned, and its inset. */
+  const bareOf = (spec: unknown, fit: FigureFit): {spec: unknown; inset: number} => fit === 'full' && isSpecObject(spec) ? {spec: padless(spec), inset: PAD_FLOOR} : {spec, inset: 0};
+  /** Slide i's figure, or its column j's, planned (a column's not widened yet: widenColumns, ADR 0147 D7), with the spec it was planned from, its inset and the larger labels it was planned with. */
+  const plan = async (i: number, spec0: unknown, fit: FigureFit, room: {w: number; h: number} | null, j?: number, columnPx?: number, warnFull = false): Promise<Planned | undefined> => {
+    if (spec0 === undefined) return undefined;
+    const {spec, inset} = room ? bareOf(spec0, fit) : {spec: spec0, inset: 0};
+    let textSize: number | undefined;
     const place = (p: string | null) => j === undefined ? figurePath(i, p) : columnFigurePath(i, j, p);
     let f: FigurePlan | {issues: SpecIssue[]};
     // 'fill' (ADR 0060): a spec that gives no width of its own is laid out at the width that draws it largest in its room
@@ -143,7 +147,8 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
       if (!found.ok) { report(firstIssues, place); return undefined; }
       if (j !== undefined && found.width === null && found.narrower) fallbacks.push({path: place(''), message: columnFallbackWarning(found.narrower.width, found.narrower.why)});
       const g = await grownPlan(spec, found.value, room, maxScale(fit), found.width ?? undefined, inset);
-      f = await widenedPlan(spec, g.plan, room, maxScale(fit), inset, g.textSize, warnFull, place(''));
+      textSize = g.textSize;
+      f = j === undefined ? await widenedPlan(spec, g.plan, room, maxScale(fit), inset, g.textSize, warnFull, place('')) : g.plan;
     } else {
       // A column's figure without its own width is tried at the column's width (ADR 0059).
       const narrow = columnPx === undefined ? {spec, auto: null} : columnSpec(spec, columnPx);
@@ -156,21 +161,39 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
         if (searchesWidth(fit) && room && narrow.auto === null) await fillWidth(spec, f, room, maxScale(fit), place(''), inset);
         const g = await grownPlan(narrow.spec, f, room, maxScale(fit), undefined, inset);
         // ADR 0147 D4: a figure that gives its own width is widened as one the deck searched
-        f = room ? await widenedPlan(narrow.spec, g.plan, room, maxScale(fit), inset, g.textSize, warnFull, place('')) : g.plan;
+        textSize = g.textSize;
+        f = room && j === undefined ? await widenedPlan(narrow.spec, g.plan, room, maxScale(fit), inset, g.textSize, warnFull, place('')) : g.plan;
       }
     }
     if ('issues' in f) { report(f.issues, place); return undefined; }
     if (f.problems.length) { issues.push(...figureProblemMessages(f.problems).map(message => ({path: place(''), message}))); return undefined; }
-    return deckFigure(f, inset);
+    return {f, spec, inset, ...(textSize ? {textSize} : {})};
+  };
+  /**
+   * ADR 0147 D7: slide i's column (or cell) figures under 'full' planned again as wide as their rooms, each at the scale it is placed at
+   * (columnScale 'same': the least of them); `deck-full-width` where one is kept as it was and the slide says 'full'. Not once the layouts are simplified.
+   */
+  const widenColumns = async (i: number, s: DeckSpec['slides'][number], fit: FigureFit, rooms: readonly ({w: number; h: number} | null | undefined)[], cols: readonly (Planned | undefined)[]): Promise<(DeckFigure & {native: number} | undefined)[]> => {
+    if (fit !== 'full' || work?.simplified) return cols.map(c => c && deckFigure(c.f, c.inset));
+    const out = await stretchColumns(rooms, maxScale(fit), s.columnScale === 'same', cols.map(c => c && {...drawn(c.f, c.inset), inset: c.inset}), async (j, w) => {
+      const c = cols[j] as Planned, g = await drawAt(c.spec, w, c.textSize);
+      return 'issues' in g ? {ok: false, why: g.issues[0]?.message ?? ''} : drawn(g, c.inset);
+    });
+    return out.map((o, j) => {
+      const c = cols[j];
+      if (!o || !c) return undefined;
+      if (o.miss && s.fit === 'full' && !accepted[FULL_WIDTH_RULE]) fallbacks.push({path: columnFigurePath(i, j, ''), message: fullWidthMessage(o.miss)});
+      return deckFigure(o.value, c.inset);
+    });
   };
   const figures: (DeckFigure & {native: number} | undefined)[] = [], columnFigures: (DeckFigure & {native: number} | undefined)[][] = [], shares: (number[] | undefined)[] = [];
   const drawSlide = async (i: number, s: DeckSpec['slides'][number]): Promise<void> => {
     const fit = fitOf(deck, s);
     if (s.columns && autoColumns(deck, s)) {
       // the columns' shares chosen from what they hold (ADR 0061)
-      const columns = s.columns;
+      const columns = s.columns, bare = columns.map(c => bareOf(c.figure, fit));
       const chosen = await chooseColumns({...s, columns}, width, maxScale(fit), async (j, w) => {
-        const spec = columns[j]?.figure;
+        const spec = bare[j]?.spec;
         if (w !== null && !searchable(spec)) return {ok: false, why: 'the figure has a width of its own'};
         const f = await draw(w === null ? spec : {...spec as object, width: w});
         if ('issues' in f) { if (w === null) report(f.issues, p => columnFigurePath(i, j, p)); return {ok: false, why: f.issues[0]?.message ?? ''}; }
@@ -182,9 +205,11 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
       if (bad.length) { issues.push(...bad); return; }
       // ADR 0085 D2: each column's figure planned again with larger labels where its room (now the shares are chosen) makes that worthwhile
       const room = figureRooms({...s, columns: sharedColumns(columns, chosen.shares)}, width);
-      const grow = async (f: typeof chosen.figures[number], j: number) => f
-        ? deckFigure((await grownPlan(columns[j]?.figure, f.value, room.columns[j] ?? null, maxScale(fit), f.value.width)).plan)
-        : undefined;
+      const grow = async (f: typeof chosen.figures[number], j: number): Promise<Planned | undefined> => {
+        if (!f) return undefined;
+        const b = bare[j] ?? {spec: undefined, inset: 0}, g = await grownPlan(b.spec, f.value, room.columns[j] ?? null, maxScale(fit), f.value.width, b.inset);
+        return {f: g.plan, ...b, ...(g.textSize ? {textSize: g.textSize} : {})};
+      };
       if (work) {
         // Keep figure state in column order. As before, an engine error takes precedence over a budget signal.
         const grown = [];
@@ -197,19 +222,20 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
           }
         }
         if (signal) throw signal;
-        columnFigures[i] = grown;
-      } else columnFigures[i] = await Promise.all(chosen.figures.map(grow));
+        columnFigures[i] = await widenColumns(i, s, fit, room.columns, grown);
+      } else columnFigures[i] = await widenColumns(i, s, fit, room.columns, await Promise.all(chosen.figures.map(grow)));
       // ADR 0106 D5: a column figure that keeps the width it gives, in the room its chosen share leaves
-      for (const [j, f] of chosen.figures.entries()) { const box = room.columns[j]; if (f && box) await fillWidth(columns[j]?.figure, f.value, box, maxScale(fit), columnFigurePath(i, j, '')); }
+      for (const [j, f] of chosen.figures.entries()) { const box = room.columns[j]; if (f && box) await fillWidth(bare[j]?.spec, f.value, box, maxScale(fit), columnFigurePath(i, j, ''), bare[j]?.inset); }
       shares[i] = chosen.shares;
       return;
     }
     const cols0 = s.columns ? sharedColumns(s.columns) : undefined, rooms = figureRooms({...s, columns: cols0}, width);
-    figures[i] = await plan(i, s.figure, fit, rooms.figure, undefined, undefined, s.fit === 'full');
-    const cols: (DeckFigure & {native: number} | undefined)[] = [];
+    const one = await plan(i, s.figure, fit, rooms.figure, undefined, undefined, s.fit === 'full');
+    figures[i] = one && deckFigure(one.f, one.inset);
+    const cols: (Planned | undefined)[] = [];
     const px = columnWidths(cols0 ?? [], s.grid);
     for (const [j, c] of (s.columns ?? []).entries()) cols.push(await plan(i, c.figure, fit, rooms.columns[j] ?? null, j, px[j]));
-    columnFigures[i] = cols;
+    columnFigures[i] = await widenColumns(i, s, fit, rooms.columns, cols);
   };
   const future = work && !work.simplified ? futureSlideWork(deck.slides, slide => {
     const fit = fitOf(deck, slide), rooms = slide.columns ?? [slide];

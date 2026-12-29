@@ -113,6 +113,10 @@ export function checkAnchors(parts: readonly Json[], issues: SpecIssue[], partOf
 }
 
 export const capped = (issues: SpecIssue[]): SpecIssue[] => issues.length <= MAX_ISSUES ? issues : [...issues.slice(0, MAX_ISSUES), {path: '', message: `and ${issues.length - MAX_ISSUES} more of the same kind: fix these first`}];
+/** Issue #767: a figure's `"width": "full"` is a slide's `fit: "full"` (ADR 0147): its issue says where to write that. */
+export const withWidthFullHint = (issues: SpecIssue[], input: unknown): SpecIssue[] =>
+  (input as {width?: unknown} | null)?.width !== 'full' ? issues : issues.map(x => x.path === 'width' ? {...x, message: `${x.message}: a figure's width is a number of px; to draw it as wide as a deck slide, write "fit": "full" on the slide (or the deck) and leave width out`} : x);
+
 /** The schema check alone (no part rules), for inputs that hold specs, such as a deck (lib/deck-spec.ts). */
 export function validateAgainst(schema: JsonSchema, value: unknown, at = ''): SpecIssue[] {
   const out: SpecIssue[] = [];

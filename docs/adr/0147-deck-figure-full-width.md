@@ -1,6 +1,6 @@
 # ADR 0147: デッキの表をページの幅いっぱいにする(`fit: 'full'`)
 
-- 状態: 一部実装済み（U1: 1 枚の図のスライド。U2 の段とマスはまだ）。決定（2026-12-29、オーナーが「オーナーの決めること」の勧めをすべて採った: Q1 `fit: 'full'`、Q2 見出しと強調の枠の端にそろえる、Q3 width を書いた図にも効かせる、Q4 U1 の後に U2、Q5 MCP は別に起票）
+- 状態: 実装済み（U1: 1 枚の図のスライド、PR #763。U2: 段とマス）。決定（2026-12-29、オーナーが「オーナーの決めること」の勧めをすべて採った: Q1 `fit: 'full'`、Q2 見出しと強調の枠の端にそろえる、Q3 width を書いた図にも効かせる、Q4 U1 の後に U2、Q5 MCP は別に起票）
 - 日付: 2026-12-29
 - 基点: `origin/main`(3d6a9b7b)
 - レビュー: Opus 1 回目(`docs/reviews/pr759-round1.md`。Blocker 0・Major 2・Minor 7)、2 回目(`docs/reviews/pr759-round2.md`。Blocker 0・Major 1・Minor 2)、3 回目(`docs/reviews/pr759-round3.md`。Blocker 0・Major 0・Minor 4。収束)。下の「レビューで直したこと」
@@ -152,7 +152,7 @@ spec に `pad: {x: 0}` を書くと 1 つ目はほぼ直る(試しで、幅を�
 ### D7: 段とマス(U2)
 
 - `columns` と `areas` の図は、段・マスの空きの幅で D3 と同じことをする。段の幅の比の選び方(`chooseColumns`、ADR 0061)は変えず、選んだ後に図ごとに 2. と 3. を行う。
-- 段の k は 1 より小さいことがあり、W' が 940 を越えうる。段の図の描き直し(`drawColumnFigure`・`growColumnFigure`)にも、940 を越える幅を `widenDiagram` で渡す道を足す。
+- 段の k は 1 より小さいことがあり、W' が 940 を越えうる。段・マスの図は全段を描いた後に `widenColumnFigures`(Node)・`widenColumns`(エッジ)で広げ(どちらも `lib/deck-layout.ts` の `stretchColumns`)、940 を越える幅は `widenDiagram` で渡す(実装で決めた形、PR #770)。
 - `columnScale: 'same'` では、そろえた k が `planDeckLayout`(`planColumns`)で初めて決まる。全段を描いて k を求めた後に、その k で各段を広げる 2 巡目を描く。
 
 ### D8: 広げられなかったとき(`deck-full-width`)
@@ -160,7 +160,7 @@ spec に `pad: {x: 0}` を書くと 1 つ目はほぼ直る(試しで、幅を�
 - 警告 `deck-full-width` を出す:
   「幅いっぱいに広げると<高さが空きに入らない | 新しい指摘(規則 id)が出る | 配置できない>ので、広げずに描いた」。
   広げられたかは描いた後にしか分からないので、`deckFindings`(描く前のデッキを見る)ではなく、図を描く所(D6 の 3 か所)でスライドの警告として出す
-  (`slides[i].figure` の場所つき)。`deck-fill-width` と同じく、`lib/rules.ts` の図の規則(scope `'diagram'`)にする
+  (`slides[i].figure` の場所つき。U2 の段は `slides[i].columns[j].figure`、マスは `slides[i].cells[k].figure`)。`deck-fill-width` と同じく、`lib/rules.ts` の図の規則(scope `'diagram'`)にする
   (デッキの規則 `DECK_RULE_DOCS` にすると、`figureAccept` が図の `accept` から外し、描く所で見えなくなる)。
 - 出すのは、スライドに `fit: 'full'` を書いたときだけ。描く所は、受け継いだ後の `fitOf` の値とは別に、スライドに書いた値(`slide.fit === 'full'`)を受け取って決める。デッキの `fit` から受け継いだときは出さない(`treemap`・`cycle`・`venn` など、広く組むと高くなる図は多く、デッキ全体に書いた人に毎回言わない)。
 - デッキの `accept`(`deck.accept`)で許容できる。Node は今の `cfg.accept`(デッキと案件の `accept` が入っている)を見るだけでよい。
@@ -198,7 +198,7 @@ spec に `pad: {x: 0}` を書くと 1 つ目はほぼ直る(試しで、幅を�
     理由 1 は inset の分だけ k が上がる(1168 ÷ 940 = 1.2426 から 1168 ÷ 932 = 1.2532)ので、高さは比べる相手の 1.2532 ÷ 1.2426 倍。
   - 見出し・リード・強調の枠・出典・ページ番号の位置と大きさが、`'fill'` のときと同じ。
   - `.ts` の表(`diagram({width: 940})`)も同じ位置になる。`.ts` の `canvas` の図は `'fill'` と同じ位置と大きさ。
-  - `deck.fit: 'full'` の 2 段のスライド(U1)で、段の幅と図の倍率が `'fill'` と同じ。
+  - `deck.fit: 'full'` の 2 段のスライド(U1)で、段の幅と図の倍率が `'fill'` と同じ。(U2 で置き換えた: `'full'` でも段の比を選ぶ(`autoColumns`)ことと、下の U2 の行)
 - 経路の一致: Node(`pptx-deck`)とエッジ(`export_deck_pptx`)、`serve` の SVG で、図の位置と倍率が同じ(既存の `test/deck-figure-text-parity.test.ts` の形)。
   エッジで作業量を減らした後は広げない。
 - `test/deck-rules.test.ts`: 広く組むと高くなる図(`treemap`)のスライドに `fit: 'full'` を書くと `deck-full-width` が出る、`accept` で消える、
@@ -208,7 +208,7 @@ spec に `pad: {x: 0}` を書くと 1 つ目はほぼ直る(試しで、幅を�
 - `test/schema-files.test.ts`: `pnpm schema` の後で通る。
 - U2: 2 段と `areas` の表の段・マスが、それぞれの空きの幅になる。段の k が 1 より小さい表(W' > 940)。`columnScale: 'same'` で k がそろったまま。
 - 変異: 2. の k を元に戻さない(広げた図で k を求め直す)と 1 つ目のテストが落ちる。3. の高さの確かめを外すと `treemap` のテストが落ちる。
-  `searchesWidth` を `fit === 'fill'` に戻すと、2 段のスライドのテストが落ちる。
+  `searchesWidth` を `fit === 'fill'` に戻すと、2 段のスライドのテストが落ちる(U2 では `autoColumns` のテスト)。
 
 ## オーナーの決めること（2026-12-29 決定: すべて勧めどおり）
 

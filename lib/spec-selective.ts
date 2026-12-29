@@ -19,7 +19,7 @@ import {prepareBands, renderBands, type BatchMeasurement} from './core.ts';
 import type {LayoutWork} from './layout-work-budget.ts';
 import {LEGEND_EN, MAX_EMOJI, MAX_TOTAL_TEXT, PART_EN, SpecError, TEXT_SCALE_WITH_CANVAS, withoutSchemaField} from './spec-kit.ts';
 import type {Json, JsonSchema, PartDef, SpecIssue} from './spec-kit.ts';
-import {capped, checkAnchors, countEmoji, totalText, validateAgainst} from './spec-validation.ts';
+import {capped, checkAnchors, countEmoji, totalText, validateAgainst, withWidthFullHint} from './spec-validation.ts';
 import {schemaForParts} from './spec-schema.ts';
 
 type SelectedBand = Parameters<typeof renderBands>[0][number];
@@ -79,7 +79,7 @@ type SpecDocument = Pick<RenderOptions, 'theme' | 'width' | 'appearance' | 'dens
 function assemble(written: unknown, options: PartOptions) {
   const parts = registry(options.parts);
   const input = withoutSchemaField(written);
-  const issues = validateAgainst(schemaForParts([...parts.values()], options.autoLegend !== undefined), input);
+  const issues = withWidthFullHint(validateAgainst(schemaForParts([...parts.values()], options.autoLegend !== undefined), input), input);
   const bands: SelectedBand[] = [];
   const doc = input as SpecDocument;
   if (issues.length) return {doc, bands, issues: capped(issues)};
