@@ -3,7 +3,7 @@
 - 状態: 提案（オーナーが決める。作ることはオーナー承認済み 2026-12-29。形と範囲は下の「オーナーに決めてもらうこと」）
 - 日付: 2026-12-29
 - 基点: `origin/main`（3d6a9b7b）
-- レビュー: Opus 1 回目(`docs/reviews/pr758-round1.md`。Blocker 1・Major 3)
+- レビュー: Opus 1 回目(`docs/reviews/pr758-round1.md`。Blocker 1・Major 3)、2 回目(`docs/reviews/pr758-round2.md`。Blocker 0・Major 2)
 - 関連: `lib/deck-file.ts`（`readDeckFile`・`sources`）、`lib/load-source.ts`（`importDefine`・`loadDiagram`）、
   `lib/deck-render-figure.ts`（`renderDeckFigure`・`loadOnce`）、`lib/present/render-deck.ts`、`lib/deck-plan-node.ts`、
   `lib/present/render-thread.ts`（`serve` の監視）、`site-diagram.ts`・`site-cache-io.ts`・`lib/site-cache.ts`（ADR 0140 のスライドの cache）、
@@ -87,7 +87,7 @@
   3. どちらでもなければ今と同じ誤り（`.json#x` もここ。`.json` の図に名前を付ける形は無い）。
 - 名前は JavaScript の識別子の形（`^[\p{ID_Start}$_][\p{ID_Continue}$\u200C\u200D]*$`、`u` フラグ。日本語の名前も書ける）。予約語（`class` など。
   `export {x as class}` で書ける）は断らない（モジュールから名前で引くだけなので）。形に合わないとき（`plan.ts#`、`plan.ts#a-b`、`plan.ts#a#b`、`plan.ts#1st`）は、
-  読む前に `readDeckFile` が誤りにする: `slides[2].figure: "plan.ts#a-b" の # の後ろは export の名前（関数の名前）を書く`。
+  読む前に（ファイルの有無より先に。ファイルを見ずに直せるため）`readDeckFile` が誤りにする: `slides[2].figure: "plan.ts#a-b" の # の後ろは export の名前（関数の名前）を書く`。
 - ファイルの有無は切った後のパスで見て、誤りの文にも名前は付けない: `slides[2].figure: figs/plan.ts does not exist`（今の文のまま）。
 - `#default` は `readDeckFile` が消す（D3 の `exports` に入れない）。`#` を書かないのと同じ図・同じ誤りの文・同じ cache の鍵になる。
 
@@ -104,7 +104,10 @@
 - 「図でない」の確かめは、**デッキの経路だけ**に置き（`loadOnce` の中）、デッキの既定の export にも当てる（文の頭は `<パス>`、名前は付けない）。
   `loadDiagram` / `importDefine` は変えないので、`build`・`check`・`show`・`pptx`・`notes`・`slides <source.ts>` の誤りの文は今のまま（D6）。
   既定の export が図を返す今のデッキは何も変わらない。
-- 既定の export が無いファイルも、名前付き export を名指しすれば描ける（`#` の無い `plan.ts` を書いたときだけ、今の `no default export function` が出る）。
+- 既定の export が無いファイルも、名前付き export を名指しすれば描ける（`#` の無い `plan.ts` と `plan.ts#default` を書いたときだけ、今の `no default export function` が出る）。
+- デッキの既定の export が図を返さないとき: `✗ <パス>: 既定の export が diagram() を返さなかった（string）。引数なしで図を返す関数を export default にする`。
+- 添え書き: 値が図そのもの（`add` と `bands` を持つ）なら「関数でない」の文に「（図そのもの。export function X() { return … } で包む）」、呼んだ結果が
+  Promise なら「図を返さなかった」の文に「（Promise。async にしない）」を足す。
 
 ### D3: 名前の持ち方と、1 回の import
 
@@ -112,17 +115,24 @@
   ファイルとして `sources` を使う所（`serve` の監視・`site` の reads・cache の `hashOf` / `depsSha256` / `moduleFiles`）は何も変えない。
   `sources` の値に `#name` を混ぜる形は採らない（ファイルとして使う所ごとに切り分けを通す要があり、型は `string` のままなので漏れても tsc が教えない）。
 - 名前を使う所は 3 つだけ:
-  - 描く: `render-deck.ts`・`deck-plan-node.ts` が `renderDeckFigure` / `drawColumnFigure` / `growColumnFigure` / `fillWidthWarning` に、パスと一緒に名前を渡す。
-  - 誤りの頭: `deck-file.ts` に `sourceLabel(loaded, key)`（`<パス>` か `<パス>#<名前>`）を置き、`formatBuildError` に渡す。`failedSlides` は
-    `sources` の値でなく、この頭で前方一致を見る（`site-diagram.ts` から `loaded` を渡す）。
+  - 描く: `render-deck.ts`・`deck-plan-node.ts` が `renderDeckFigure` / `drawColumnFigure` / `fillWidthWarning` に、パスと一緒に名前を渡す。
+    `growColumnFigure` と `renderDeckFigure` の中の `grown` は `.ts` の図をそのまま返す（`if (source) return drawn`）ので変えない。
+  - 誤りの頭: `sourceLabel(path: string, name?: string): string`（`<パス>` か `<パス>#<名前>`）を純粋な core（`lib/deck-spec-core.ts`）に 1 つ置き、
+    頭を作る所（`renderDeckFigure` の `formatBuildError`）と比べる所の両方がこれを使う。`failedSlides(errors, heads)` の 2 つ目の引数は
+    「`figureKey` → 頭」の `ReadonlyMap<string, string>` にし、`site-diagram.ts` が `sources` と `exports` から `sourceLabel` で作って渡す
+    （読めなかったときは今と同じ空の Map）。`lib/site.ts` は core のまま、shell の `deck-file.ts` を import しない。
   - cache の鍵（D4）。
 - `placeholderReason`（`lib/site.ts`）の正規表現を `^(.*?\.[cm]?[jt]sx?(?:#[^:\s]+)?):` にし、`plan.ts#overview を実行できませんでした(…)` と出す
   （名前は作者がデッキに書いたものなので見せてよい。誤りの全文は出さない）。
-- 1 回の import の置き場: `deck-render-figure.ts` に `WeakMap<loaded, Map<ファイル, Promise<モジュール>>>` を置き、`loadOnce` はそこからモジュールを取って
-  export を選ぶ。`loaded` は `render-deck.ts` と `deck-plan-node.ts` が 1 回の描画に 1 つ作り、ほとんどの関数に渡っている（`growColumnFigure` には `render-deck.ts` でも `deck-plan-node.ts` でも
-  今は渡っていないので、渡す）。`loaded` の鍵は `<パス>` か `<パス>#<名前>`。`fresh`（監視）でも、1 回の描画で同じファイルを 2 回読み直さない
-  （モジュールの中の値が 2 つの図で食い違わない。Node は読んだモジュールを解放しないので、数も増やさない）。
-- `load-source.ts` は、読み込みの後半（`applyConfig`・`configureMeasure`・`sourceDir`）を、関数を受け取る形で切り出す（`loadDiagram` の振る舞いは同じ）。
+- 読み込みの順（`load-source.ts`）: `importDefine` を、`importModule(abs, {fresh})`（`fresh` のとき `?${FRESH_PARAM}=…` を付けて import する。
+  `resolve-hook.ts` がそれを helper へ渡す）と、既定の export を選ぶ部分に分ける。`importDefine` と `loadDiagram` の振る舞いは今と同じ。
+  デッキの経路は `configureMeasure` → `importModule` → export を選ぶ → 呼ぶ → 図かを確かめる（D2）→ `applyConfig`・`sourceDir` の順にする
+  （`configureMeasure` が import の前なのは今と同じ）。
+- 1 回の import の置き場: `deck-render-figure.ts` に `WeakMap<read, Map<ファイル, Promise<モジュール>>>` を置く。`read` は `render-deck.ts` と
+  `deck-plan-node.ts` が 1 回の描画に 1 つ作る図の Map（`seedVideos` が返すもの。`renderDeckFigure` などの引数では `loaded`）で、`renderDeckFigure`・
+  `drawColumnFigure`・`fillWidthWarning`・`sourceFills` に渡っている。`loadOnce` はこの WeakMap から `importModule` の Promise を取って export を選ぶ。
+  図の Map の鍵は `<パス>` か `<パス>#<名前>`（`sourceLabel`）。`fresh`（監視）でも、1 回の描画で同じファイルを 2 回読み直さない
+  （モジュールの中の値が 2 つの図で食い違わない。Node は読んだモジュールを解放しないので、数も増やさない）。次の描画は新しい `read` なので、新しく読み直す。
 
 ### D4: スライドの cache（ADR 0140）
 
@@ -150,7 +160,7 @@
 
 ## 実装の順
 
-- U1: D1〜D4。触るファイル: `lib/deck-file.ts`・`lib/load-source.ts`・`lib/deck-render-figure.ts`・`lib/present/render-deck.ts`・`lib/deck-plan-node.ts`・
+- U1: D1〜D4。触るファイル: `lib/deck-file.ts`・`lib/deck-spec-core.ts`（`sourceLabel`）・`lib/load-source.ts`・`lib/deck-render-figure.ts`・`lib/present/render-deck.ts`・`lib/deck-plan-node.ts`・
   `lib/site.ts`（`failedSlides`・`placeholderReason`）・`site-diagram.ts`・`site-cache-io.ts`・`lib/site-cache.ts`。
 - U2: D5（schema・`references/slides.md`・README・新しい例と golden）。U1 の後。
 
@@ -162,9 +172,11 @@
 - 選び方: 1 つの `.ts` の 2 つの名前付き export を 2 枚のスライドと 1 つの `cells[k]` に置くと、それぞれの図が描かれる（`renderDeck` と、`pptx-deck` の
   `planDeckFile` の両方）。既定の export の無いファイルを名指しで描ける。名前が無い（`svg` のときの添え書きも）・関数でない・図を返さないの 3 つが D2 の文で、
   そのスライドの誤りになる。デッキの既定の export が文字列を返すファイルも D2 の文になり、`build` / `check` の同じファイルの文は今のまま。
-- 1 回の import: 同じファイルの 2 つの export を、スライドの図と `columns` の図（`drawColumnFigure`・`fillWidthWarning`・`growColumnFigure` を通る）に置いても、
+- 1 回の import: 同じファイルの 2 つの export を、スライドの図と `columns` の図（`drawColumnFigure`・`fillWidthWarning` を通る）に置いても、
   モジュールの最上位が 1 回だけ動く（最上位で数を数える `.ts` で確かめる）。`renderDeck`（`fresh` あり・なし）と `planDeckFile` の両方で。
-- 誤りの場所: 同じファイルの既定の export と `#b` を別のスライドに置き、`#b` だけが落ちるデッキで、`failedSlides` が `#b` のスライドだけを返す。
+- 読み直し: `renderDeck`（`fresh`）で描き、名前付き export の `.ts` と、それが import する helper を書き換えて、もう 1 度描くと図が変わる。
+- 誤りの場所: 同じファイルの既定の export と `#b`（`#b` だけが投げる）を別のスライドに置いたデッキを `renderDeck` で描き、その `errors` をそのまま
+  `failedSlides` に渡すと `#b` のスライドだけを返す（手で書いた文でなく、描いた側の頭で確かめる）。
   `placeholderReason('✗ /w/plan.ts#a: token=SECRET')` が `plan.ts#a を実行できませんでした(…)` になり、`SECRET` を出さない。
 - cache（`test/site-cache.test.ts`）: `#a` を `#b` に書き換えると cache に当たらない。既定の export だけのデッキの鍵が今と変わらない（今の鍵の値を固定して比べる）。
   名前付きのスライドで、`.ts` 自身と、それが import する helper を書き換えると描き直す。
@@ -173,8 +185,8 @@
   これが名前付きの図の検査になる）。
 - schema: `plan.ts#overview` が `deck.schema.json` に合い、`plan.ts#`・`plan.ts#a#b` は合わない（`test/schema-files.test.ts`）。
 - 既存: 今の golden（SVG・PPTX）が変わらない。
-- 変異: `placeholderReason` の `#` の部分を消す・cache の鍵から `export` を抜く・ファイルごとの import の WeakMap をやめる・`failedSlides` を `sources` の値で
-  比べる、の 4 つで、それぞれ上のテストが落ちること。
+- 変異: `placeholderReason` の `#` の部分を消す・cache の鍵から `export` を抜く・ファイルごとの import の WeakMap をやめる（`renderDeck` の `fresh` ありの数え方で落ちる）・
+  WeakMap の import から `fresh` を外す（読み直しで落ちる）・`failedSlides` を `sources` の値で比べる、の 5 つで、それぞれ上のテストが落ちること。
 
 ## オーナーに決めてもらうこと
 
@@ -198,7 +210,7 @@
 | --- | --- |
 | 1 回目 B1 | 背景の表に `placeholderReason` を足し、D3 で正規表現に `#名前` を足す。確かめ方と変異に足した |
 | 1 回目 M1 | D3: `sources` はパスのまま、名前は `LoadedDeck.exports` に持つ形に変えた |
-| 1 回目 M2 | D3: ファイルごとの import の置き場を `loaded` を鍵にした WeakMap とし、`growColumnFigure` にも `loaded` を渡す。U1 に `render-deck.ts`・`deck-plan-node.ts` を足した |
+| 1 回目 M2 | D3: ファイルごとの import の置き場を、1 回の描画の図の Map（`read`）を鍵にした WeakMap とした。U1 に `render-deck.ts`・`deck-plan-node.ts` を足した |
 | 1 回目 M3 | D2: 「図でない」の確かめはデッキの経路だけに置く。単独の CLI は変えない。オーナーへの問い 4 は取り下げ、見送りに書いた |
 | 1 回目 m1 | D1: `.ts` / `.json` で終わる文字列は今と同じパスとし、そうでないときだけ切る |
 | 1 回目 m2 | M1 の形で、cache の `hashOf` / `depsSha256` は変わらない。確かめ方に helper の書き換えを足した |
@@ -206,3 +218,10 @@
 | 1 回目 m4 | D1: `#default` は `readDeckFile` が消す |
 | 1 回目 m5 | 確かめ方に `cells`・`planDeckFile`・既定と名前付きの混在・新しい例のデッキを足した |
 | 1 回目 n1〜n5 | zsh の引用、一覧の中身と順、共有データの書き換えの注意、無いファイルの文、`#svg` / `#html` の添え書きを書いた |
+| 2 回目 M1 | D3: `sourceLabel(path, name?)` を core（`deck-spec-core.ts`）に置き、頭を作る所と比べる所が同じものを使う。`failedSlides` は「`figureKey` → 頭」の Map を受ける |
+| 2 回目 M2 | D3: `importModule(abs, {fresh})` を切り出し、WeakMap もそれを使う。確かめ方に読み直し、変異に `fresh` を外すものを足した |
+| 2 回目 m1 | D3・確かめ方から `growColumnFigure` を外した（`.ts` の図をそのまま返す） |
+| 2 回目 m2 | D3: 読み込みの順を書いた（`configureMeasure` は import の前のまま） |
+| 2 回目 m3 | D3: WeakMap の鍵を図の Map（`read`）と書き分けた |
+| 2 回目 m4 | 確かめ方: `renderDeck` の `errors` をそのまま `failedSlides` に渡す |
+| 2 回目 n1〜n5 | D2: `#default` の文、既定の export の文、図そのもの・Promise の添え書き。変異の落ちる所。D1: 名前の形を先に見る |
