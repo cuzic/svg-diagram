@@ -172,6 +172,26 @@ test('justify center / start: the fit box is capped at what the gaps and the fix
   }
 });
 
+test('justify center: the cap is shared by the fit boxes, counts an unsized child at the row\'s width, and is not applied when nothing is left (owner\'s decision)', async () => {
+  const long = () => box({title: '受付', body: 'とても長い説明が続く。申し込みを受け付けて、内容を確かめ、担当者に回して、結果を知らせる。そのあと記録を残して、月末にまとめて報告する', fit: 'content'});
+  // two fit boxes: each takes half of 900 − 2 gaps − 200, on the grid
+  const [a, b, c] = await boxesOf(doc().add(row([long(), long(), box({title: '甲', width: 200})], {justify: 'center'})));
+  assert.deepEqual([a!.w, b!.w], [332, 332]);
+  assert.ok(a!.x >= LEFT && c!.x + c!.w <= RIGHT);
+  // a child without width is row({width}) wide (itemWidth), and the cap leaves it its room
+  const [d, e] = await boxesOf(doc().add(row([long(), box({title: '甲'})], {justify: 'center', width: 300})));
+  assert.equal(d!.w, 900 - 16 - 300);
+  assert.ok(d!.x >= LEFT && e!.x + e!.w <= RIGHT);
+  // no row width either: the unsized child counts as 160
+  const [g, h] = await boxesOf(doc().add(row([long(), box({title: '甲'})], {justify: 'center'})));
+  assert.equal(g!.w, 900 - 16 - 160);
+  assert.equal(h!.w, 160);
+  // the fixed child alone is wider than the row: no cap (verify reports the overflow); the fit box keeps its own width
+  const own = (await boxesOf(doc().add(fitted())))[0]!.w;
+  const [f] = (await check(doc().add(row([fitted(), box({title: '甲', width: 950})], {justify: 'center'})))).laidOut.laidOut.flatMap(l => l.type === 'row' ? l.children as LaidOutBox[] : []);
+  assert.equal(f!.w, own);
+});
+
 test('fit boxes one grid step apart are not reported by layout-sibling-size (owner\'s decision)', async () => {
   // padX 20 and 22: the same text is exactly one grid step wider, whatever the font
   const fig = diagram({theme: 'blue', title: 't', legend: false, layoutCheck: 'strict'} as never).add(row([box({title: 'Web', fit: 'content'}), box({title: 'Web', padX: 22, fit: 'content'})]));
