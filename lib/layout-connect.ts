@@ -58,7 +58,7 @@ function levelSides(band: ConnectBand, fromSide: string, toSide: string, fromRec
   // the coordinate to level and the box's extent along it: y and height for a sideways line, x and width for an up-down one
   const [k, len] = sideways ? ['y', 'h'] as const : ['x', 'w'] as const;
   if (from[k] === to[k]) return;
-  // an end on a chevron's point (or notch) meets the shape only at the side's middle: moved along it, the arrow would stop short of the edge
+  // a side that is not one straight edge (a chevron's point, notch): an end slid along it stops off the shape (short of the point, in the V). It stays at the middle
   const pointed = (r: Rect, side: string): boolean => !!(r as Anchor).pointed?.includes(side as never);
   const fromFixed = pointed(fromRect, fromSide), toFixed = pointed(toRect, toSide);
   const within = (v: number, r: Rect): boolean => v >= r[k] + LEVEL_CLEAR && v <= r[k] + r[len] - LEVEL_CLEAR;

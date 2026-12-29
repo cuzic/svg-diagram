@@ -71,3 +71,20 @@ test('an end on the point of a horizontal chevron step stays at its middle; the 
   assert.equal(c.from.y, v.y + v.h / 2, 'the point');
   assert.equal(c.to.y, c.from.y, 'still level: the box end moved');
 });
+
+test('the ends that cannot move: a point keeps its middle whichever end it is, a notch too, and a valueChain step like a chevron\'s (PR #766 round 1)', async () => {
+  const short = () => group([box({title: '短', id: 'b'}), box({title: 'x'})], {frame: false});
+  const tall = () => chevron([{label: '受付', id: 'c1'}, {label: '審査', sub: '一次\n二次\n三次\n四次', id: 'c2'}]);
+  const mid = (l: Awaited<ReturnType<typeof render>>, id: string) => { const v = chevronStep(l, id); return v.y + v.h / 2; };
+  const point = await render(row([tall(), short()], {gap: 48}), connect('c2:right', 'b:left'));
+  assert.equal(point.connects[0]!.from.y, mid(point, 'c2'), 'the point, as the start');
+  const notch = await render(row([short(), tall()], {gap: 48}), connect('b:right', 'c2:left'));
+  assert.equal(notch.connects[0]!.to.y, mid(notch, 'c2'), 'the notch, as the end');
+  const low = await render(row([short(), chevron([{label: '受付', id: 'c1'}, {label: '審査', id: 'c2'}])], {gap: 48}), connect('b:right', 'c2:left'));
+  assert.equal(low.connects[0]!.to.y, mid(low, 'c2'), 'a low chevron\'s notch');
+  const vside = await render(row([chevron([{label: '受付', id: 'c1'}, {label: '審査', id: 'c2'}], {direction: 'vertical'}), group([box({title: '上上'}), box({title: 'a', id: 'b'})], {frame: false})], {gap: 48}), connect('c2:right', 'b:left'));
+  assert.equal(vside.connects[0]!.from.y, mid(vside, 'c2'), 'a vertical step\'s side, whose foot is the V');
+  const {valueChain} = await import('../lib/dsl.ts');
+  const vc = await render(row([valueChain({primary: [{label: '購買', id: 'p1'}, {label: '製造', sub: '一次\n二次\n三次', id: 'p2'}]}), short()], {gap: 48}), connect('p2:right', 'b:left'));
+  assert.equal(vc.connects[0]!.from.y, mid(vc, 'p2'), 'a valueChain step\'s point');
+});

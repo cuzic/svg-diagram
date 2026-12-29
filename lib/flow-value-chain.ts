@@ -68,7 +68,7 @@ export function layoutValueChain(b: ValueChainBand, out: LaidOutFlowShape, t: Te
     const xx = out.x + i * (cellW + gap), yy = y;
     const notch: Pt[] = i ? [[xx + tip, yy + cellH / 2]] : [];
     out.primitives.push({k: 'polygon', points: [[xx, yy], [xx + cellW - tip, yy], [xx + cellW, yy + cellH / 2], [xx + cellW - tip, yy + cellH], [xx, yy + cellH], ...notch], tone: s.tone ?? 'plain', ...nodeOf(s), part: primary});
-    anchor(s.id, {x: xx, y: yy, w: cellW, h: cellH}, primary);
+    anchor(s.id, {x: xx, y: yy, w: cellW, h: cellH, pointed: i ? ['left', 'right'] : ['right']}, primary);
     const k = must(blocks[i]), textTop = yy + (cellH - textH(k)) / 2, mid = yy + cellH / 2;
     // the room at height y: from the notch's side (none on the first, a pentagon) to the point's side, r = 0 at the middle, 1 at the top and bottom
     const xAt = (ly: number) => { const r = Math.min(1, Math.abs(ly - mid) / (cellH / 2)), left = xx + (i ? tip * (1 - r) : 0), right = xx + cellW - tip * r; return (left + right) / 2; };
