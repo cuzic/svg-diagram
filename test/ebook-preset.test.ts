@@ -81,9 +81,20 @@ test('checkPreset / presetDefaults: the names, false only where the figure can w
   assert.throws(() => checkPreset(false, '"preset"', false), /"preset" は 'ebook'\(false は使えない\)/);
   assert.throws(() => checkPreset('toString', 'x'), /'ebook' か false/);
   assert.deepEqual(presetDefaults('ebook', {}), {width: 640, textScale: 1.25});
-  for (const figure of [{canvas: {}}, {slide: {}}, {fill: true}, {day: 1}]) assert.deepEqual(presetDefaults('ebook', figure), {}, JSON.stringify(figure));
-  assert.deepEqual(presetDefaults('ebook', {day: 'blue'}), {width: 640, textScale: 1.25});
+  for (const figure of [{canvas: {}}, {slide: {}}, {fill: true}, {medium: 'slide'}]) assert.deepEqual(presetDefaults('ebook', figure), {}, JSON.stringify(figure));
+  assert.deepEqual(presetDefaults('ebook', {medium: 'doc'}), {width: 640, textScale: 1.25});
   assert.deepEqual(presetDefaults(false, {}), {});
+});
+
+test('theme: 1 is a document figure: the preset and textScale apply on both paths; medium: slide is not (decided by medium)', () => {
+  const own = doc({theme: 1, preset: 'ebook'});
+  const project = resolvePreset(doc({theme: 1}), 'ebook');
+  assert.deepEqual([own.width, own.textScale], [640, 1.25]);
+  assert.deepEqual([project.width, project.textScale], [640, 1.25]);
+  assert.doesNotThrow(() => doc({theme: 1, textScale: 1.25}));
+  const slideOwn = doc({medium: 'slide', preset: 'ebook'}), slideProject = resolvePreset(doc({medium: 'slide'}), 'ebook');
+  assert.deepEqual([slideOwn.width, slideOwn.textScale, slideProject.width, slideProject.textScale], [940, undefined, 940, undefined]);
+  assert.throws(() => doc({medium: 'slide', textScale: 1.25}), /textScale/);
 });
 
 // ---- the project's preset ---------------------------------------------------------------------------------------------------

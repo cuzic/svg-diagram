@@ -11,14 +11,15 @@ export function checkPreset(value: unknown, where: string, allowFalse = true): P
   throw new Error(`${where} は ${Object.keys(PRESETS).map(n => `'${n}'`).join('・')}${allowFalse ? ' か false' : ''}(${JSON.stringify(value)} は使えない)`);
 }
 
-/** The defaults a preset gives a figure: none for a canvas / slide / fill / day figure, or without a preset. */
-export function presetDefaults(name: PresetName | false | undefined, figure: {canvas?: unknown; slide?: unknown; fill?: unknown; day?: unknown}): {width?: number; textScale?: number} {
-  if (!name || figure.canvas !== undefined || figure.slide || figure.fill || typeof figure.day === 'number') return {};
+/** The defaults a preset gives a figure: none for a canvas / slide / fill figure or one whose medium is not 'doc' (a day figure; theme: 1 is a
+ *  document figure: ADR 0144 D2), or without a preset. A figure without a medium (a JSON spec) is a document figure. */
+export function presetDefaults(name: PresetName | false | undefined, figure: {canvas?: unknown; slide?: unknown; fill?: unknown; medium?: string}): {width?: number; textScale?: number} {
+  if (!name || figure.canvas !== undefined || figure.slide || figure.fill || (figure.medium !== undefined && figure.medium !== 'doc')) return {};
   return PRESETS[name];
 }
 
 /** The project's preset (.svg-diagram.json) on a figure that wrote none: a width and a textScale it left out. A figure that wrote a preset (its own, or false) keeps it. */
-export function resolvePreset<D extends Pick<DiagramData, 'preset' | 'width' | 'widthSet' | 'textScale' | 'canvas' | 'slide' | 'fill' | 'day'>>(d: D, project: PresetName | undefined): D {
+export function resolvePreset<D extends Pick<DiagramData, 'preset' | 'width' | 'widthSet' | 'textScale' | 'canvas' | 'slide' | 'fill' | 'medium'>>(d: D, project: PresetName | undefined): D {
   if (d.preset !== undefined) return d;
   const p = presetDefaults(project, d);
   if (p.width !== undefined && !d.widthSet) d.width = p.width;

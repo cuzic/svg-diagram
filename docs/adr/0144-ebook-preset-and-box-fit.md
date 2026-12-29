@@ -59,6 +59,7 @@ JSON spec の `canvas` の範囲(幅 1280〜3840)に入らないことが分か�
   - JSON spec は、spec に書いた `"preset"` だけを見る(`spec-render.ts` には案件の設定が届かないため)。
 - `showTitle` は preset に入れない(本は Markdown 側で図の題名を付けることが多く、図の中にも描くと二重になり、`title-duplicated` の手がかりも消えるため)。
 - `canvas`・`slide`・`fill`・`day` の図には効かない。知らない名前はエラー(設定ファイルは場所つき、図は throw)。
+- 「`day` の図」は medium で見分ける(medium が `doc` でない図)。`diagram({theme: 1})` は文書の図なので、図の preset・案件の preset・`textScale` のどれも効く(PR #754 round 1 m5、owner の決定)。
 - 値の理由: 幅 640 は、6 インチ級の端末で幅いっぱいに表示したとき縮小が小さく、倍率 1.25 で本文 14px が 18px になる。README に理由を書く。
 - preset で作れなくなる図がある(試した 248 例で、幅 640 だけで 27、preset で 37。幅 940 のまま倍率 1.25 でも 11)。README に種類と直し方を書く:
   - 幅に入らない: 4 列以上の `swimlane`、`bowtie`、`bpmn`、列の多い表 → 図を分ける、`preset: false`、`width: 940`。

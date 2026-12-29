@@ -63,11 +63,11 @@ export function diagram(opts: DiagramOpts = {}): Diagram {
   if (opts.canvas !== undefined && opts.canvas !== 'slide' && opts.canvas.minText !== undefined) checkMinText(opts.canvas.minText, 'diagram({canvas: {minText}})');
   if (opts.canvas !== undefined && opts.canvas !== 'slide' && opts.canvas.fit !== undefined && opts.canvas.fit !== 'content') throw new Error(`diagram({canvas: {fit}}) must be 'content' (the canvas shrinks to its content, up to height) or left out (got ${JSON.stringify(opts.canvas.fit)})`);
   const preset = checkPreset(opts.preset, 'diagram({preset})');
-  const given = presetDefaults(preset, opts); // the figure's own preset, under what it wrote (ADR 0144 D2)
+  const given = presetDefaults(preset, {...opts, medium}); // the figure's own preset, under what it wrote (ADR 0144 D2)
   const textScale = opts.textScale ?? given.textScale;
   if (opts.textScale !== undefined) {
     if (typeof opts.textScale !== 'number' || !Number.isFinite(opts.textScale) || opts.textScale < 1 || opts.textScale > 1.5) throw new Error(`diagram({textScale}) は 1 以上 1.5 以下の数にする(${JSON.stringify(opts.textScale)} は使えない)`);
-    if (opts.canvas !== undefined || opts.slide || opts.fill || opts.day !== undefined) throw new Error('diagram({textScale}) は文書の図(theme)の文字の倍率。canvas・slide・fill・day とは一緒に書けない(canvas の文字は minText で決める)');
+    if (opts.canvas !== undefined || opts.slide || opts.fill || medium !== 'doc') throw new Error('diagram({textScale}) は文書の図(theme)の文字の倍率。canvas・slide・fill・day とは一緒に書けない(canvas の文字は minText で決める)');
   }
   const canvas = opts.canvas === undefined ? undefined : {...SLIDE_CANVAS, ...(opts.canvas === 'slide' ? {} : opts.canvas)};
   const d: DiagramData = {
