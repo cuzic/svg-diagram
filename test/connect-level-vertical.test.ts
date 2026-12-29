@@ -1,7 +1,7 @@
 // node --test test/   — levelSides across x (ADR 0146 U2): a bottom → top line between boxes whose widths overlap is vertical.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {box, chevron, closeMeasurer, connect, diagram, renderDiagram, row} from '../lib/dsl.ts';
+import {box, chevron, closeMeasurer, connect, diagram, group, renderDiagram, row} from '../lib/dsl.ts';
 import type {Band} from '../lib/types/index.ts';
 
 test.after(() => closeMeasurer());
@@ -29,4 +29,76 @@ test('only a straight line a few px off: an elbow, a far diagonal, a fan of conn
   const lopsided = await render(box({title: '全体', id: 'p'}), row([box({title: 'a', id: 'a', flex: 1.06}), box({title: 'b', id: 'b'}), box({title: 'c', id: 'c'})]),
     connect('p:bottom', 'a:top'), connect('p:bottom', 'b:top'), connect('p:bottom', 'c:top'));
   assert.equal(new Set(lopsided.connects.map(c => c.from.x)).size, 1, 'a lopsided fan keeps one start too');
+});
+
+type Step = {id: string; x: number; w: number; y: number; h: number};
+/** A chevron step's anchor, wherever the chevron sits in the laid-out tree (the first placed band that names it). */
+const chevronStep = (l: unknown, id: string): Step => {
+  const find = (o: unknown): Step | undefined => !o || typeof o !== 'object' ? undefined
+    : (o as {anchors?: Step[]}).anchors?.find(a => a.id === id) ?? Object.values(o).reduce<Step | undefined>((hit, v) => hit ?? find(v), undefined);
+  return find(l)!;
+};
+
+// #760: the ends levelSides moves stay glued in PowerPoint, and an end on a chevron's point or notch is never slid off its middle
+test('PowerPoint: a levelled vertical line is a straight connector of no width, glued at both ends to the sides it names', async () => {
+  const {fontsOf, planSlide} = await import('../lib/pptx/slide.ts');
+  const glued = (l: Awaited<ReturnType<typeof render>>) => {
+    const xml = planSlide(l, fontsOf()).xml, names = new Map([...xml.matchAll(/<p:cNvPr id="(\d+)" name="([^"]*)"/g)].map(m => [m[1], m[2]]));
+    return [...xml.matchAll(/<p:cxnSp>[\s\S]*?<\/p:cxnSp>/g)].map(([x]) => {
+      const st = /<a:stCxn id="(\d+)" idx="(\d+)"/.exec(x), end = /<a:endCxn id="(\d+)" idx="(\d+)"/.exec(x);
+      return {st: st && `${names.get(st[1]!)}#${st[2]}`, end: end && `${names.get(end[1]!)}#${end[2]}`, cx: /<a:ext cx="(\d+)"/.exec(x)?.[1]};
+    });
+  };
+  const chev = await render(up(), chevron(['A', 'B', 'C', 'D', 'E', 'F'].map((label, i) => ({label, id: `c${i + 1}`}))), connect('c3:top', 'u:bottom', {label: '却下'}));
+  assert.deepEqual(glued(chev), [{st: 'anchor-c3#0', end: 'box: 上 [u]#2', cx: '0'}]);
+  const boxes = await render(row([box({title: '上', id: 'a', col: 1})], {cols: 6}), row([box({title: '下', id: 'b', col: 1})], {cols: 7}), connect('a:bottom', 'b:top'));
+  const c = boxes.connects[0]!;
+  assert.equal(c.from.x, c.to.x, 'levelled: b\'s middle is 11px off a\'s');
+  assert.deepEqual(glued(boxes), [{st: 'box: 上 [a]#2', end: 'box: 下 [b]#0', cx: '0'}]);
+});
+
+test('an end on the point of a vertical chevron step (its bottom) stays on the point: the line is left slanted, not stopped short of the V', async () => {
+  const fill = ['z1', 'z2', 'z3', 'z4', 'z5', 'z6'].map(title => box({title}));
+  const l = await render(row([chevron([{label: '受付', id: 'c1'}, {label: '審査', id: 'c2'}], {direction: 'vertical'}), ...fill]), row([box({title: '下', id: 'b', col: 1})], {cols: 6}), connect('b:top', 'c2:bottom'));
+  const c = l.connects[0]!, v = chevronStep(l, 'c2');
+  assert.deepEqual(c.to, {x: v.x + v.w / 2, y: v.y + v.h}, 'the point of the V');
+  assert.notEqual(c.from.x, c.to.x);
+});
+
+test('an end on the point of a horizontal chevron step stays at its middle; the box at the other end moves instead', async () => {
+  const l = await render(row([chevron([{label: '受付', id: 'c1'}, {label: '審査', id: 'c2'}]), group([box({title: '短', id: 'b'}), box({title: '下'})], {frame: false})], {gap: 48}), connect('c2:right', 'b:left'));
+  const c = l.connects[0]!, v = chevronStep(l, 'c2');
+  assert.equal(c.from.y, v.y + v.h / 2, 'the point');
+  assert.equal(c.to.y, c.from.y, 'still level: the box end moved');
+});
+
+test('the ends that cannot move: a point keeps its middle whichever end it is, a notch too, and a valueChain step like a chevron\'s (PR #766 round 1)', async () => {
+  const short = () => group([box({title: '短', id: 'b'}), box({title: 'x'})], {frame: false});
+  const tall = () => chevron([{label: '受付', id: 'c1'}, {label: '審査', sub: '一次\n二次\n三次\n四次', id: 'c2'}]);
+  const mid = (l: Awaited<ReturnType<typeof render>>, id: string) => { const v = chevronStep(l, id); return v.y + v.h / 2; };
+  const point = await render(row([tall(), short()], {gap: 48}), connect('c2:right', 'b:left'));
+  assert.equal(point.connects[0]!.from.y, mid(point, 'c2'), 'the point, as the start');
+  const notch = await render(row([short(), tall()], {gap: 48}), connect('b:right', 'c2:left'));
+  assert.equal(notch.connects[0]!.to.y, mid(notch, 'c2'), 'the notch, as the end');
+  const low = await render(row([short(), chevron([{label: '受付', id: 'c1'}, {label: '審査', id: 'c2'}])], {gap: 48}), connect('b:right', 'c2:left'));
+  assert.equal(low.connects[0]!.to.y, mid(low, 'c2'), 'a low chevron\'s notch');
+  const vside = await render(row([chevron([{label: '受付', id: 'c1'}, {label: '審査', id: 'c2'}], {direction: 'vertical'}), group([box({title: '上上'}), box({title: 'a', id: 'b'})], {frame: false})], {gap: 48}), connect('c2:right', 'b:left'));
+  const vs = vside.connects[0]!, v2 = chevronStep(vside, 'c2');
+  assert.ok(vs.from.y <= v2.y + v2.h - 16, 'a vertical step\'s side: the end stays off its foot, the V');
+  const tallV = await render(row([chevron([{label: '受付', sub: '一\n二\n三\n四\n五', id: 'c1'}, {label: '審査', id: 'c2'}], {direction: 'vertical'}), short()], {gap: 48}), connect('c1:right', 'b:left'));
+  const tv = tallV.connects[0]!;
+  assert.equal(tv.from.y, tv.to.y, 'a tall vertical step: levelled on the straight part of its side (PR #766 round 2)');
+  assert.notEqual(tv.from.y, mid(tallV, 'c1'));
+  const {valueChain} = await import('../lib/dsl.ts');
+  const vc = await render(row([valueChain({primary: [{label: '購買', id: 'p1'}, {label: '製造', sub: '一次\n二次\n三次', id: 'p2'}]}), short()], {gap: 48}), connect('p2:right', 'b:left'));
+  assert.equal(vc.connects[0]!.from.y, mid(vc, 'p2'), 'a valueChain step\'s point');
+});
+
+test('a vertical step\'s side: an end moved onto the box\'s middle stops above the foot (within reads the straight part, PR #766 round 3)', async () => {
+  const d = diagram({theme: 'blue', title: 't', gap: 48, canvas: 'slide'}).add(
+    row([chevron([{label: '受付', id: 'c1', sub: '一\n二\n三\n四\n五'}, {label: '審査', id: 'c2'}], {direction: 'vertical'}), group([box({title: 'a\nb'}), box({title: '短', id: 'b'})], {frame: false})], {gap: 48}),
+    connect('c1:right', 'b:left'));
+  const l = (await renderDiagram(d, {name: 'x.svg', budget: 'cacheOnly'})).laidOut, c = l.connects[0]!, v = chevronStep(l, 'c1');
+  assert.ok(c.from.y <= v.y + v.h - 16, `the start ${c.from.y} is on the straight part (above ${v.y + v.h - 16})`);
+  assert.equal(c.from.y, c.to.y);
 });
