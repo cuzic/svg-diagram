@@ -9,7 +9,7 @@ import {resolveAnchor, unknownHint} from './scope-table.ts';
 import type {ScopeTable} from './scope-table.ts';
 import {CONNECT_LABEL_SIZE} from './tokens.ts';
 import type {ConnectBand, LaidOutConnect} from './types/containers.ts';
-import type {Bend, ConnectRef, Point, Rect, Roles, WidthOf} from './types/core.ts';
+import type {Anchor, Bend, ConnectRef, Point, Rect, Roles, WidthOf} from './types/core.ts';
 
 import {must} from './must.ts';
 /**
@@ -58,13 +58,17 @@ function levelSides(band: ConnectBand, fromSide: string, toSide: string, fromRec
   // the coordinate to level and the box's extent along it: y and height for a sideways line, x and width for an up-down one
   const [k, len] = sideways ? ['y', 'h'] as const : ['x', 'w'] as const;
   if (from[k] === to[k]) return;
+  // an end on a chevron's point (or notch) meets the shape only at the side's middle: moved along it, the arrow would stop short of the edge
+  const pointed = (r: Rect, side: string): boolean => !!(r as Anchor).pointed?.includes(side as never);
+  const fromFixed = pointed(fromRect, fromSide), toFixed = pointed(toRect, toSide);
   const within = (v: number, r: Rect): boolean => v >= r[k] + LEVEL_CLEAR && v <= r[k] + r[len] - LEVEL_CLEAR;
   // the end on the larger box moves, so the line runs at the smaller box's middle (a fan keeps its start, whatever the sizes)
-  const moveFrom = !keepFrom && toRect[len] < fromRect[len] && within(to[k], fromRect);
+  const moveFrom = !keepFrom && !fromFixed && toRect[len] < fromRect[len] && within(to[k], fromRect);
   if (moveFrom) { from[k] = to[k]; return; }
-  if (within(from[k], toRect)) { to[k] = from[k]; return; }
-  if (keepFrom) return;
+  if (!toFixed && within(from[k], toRect)) { to[k] = from[k]; return; }
+  if (keepFrom || fromFixed) return;
   if (within(to[k], fromRect)) { from[k] = to[k]; return; }
+  if (toFixed) return;
   const lo = Math.max(fromRect[k], toRect[k]) + LEVEL_CLEAR, hi = Math.min(fromRect[k] + fromRect[len], toRect[k] + toRect[len]) - LEVEL_CLEAR;
   if (hi >= lo) from[k] = to[k] = (lo + hi) / 2;
 }

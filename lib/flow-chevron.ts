@@ -92,7 +92,7 @@ export function layoutChevron(b: ChevronBand, out: LaidOutFlowShape, t: Texts, a
       ? [[xx, yy], [xx + cellW, yy], [xx + cellW, yy + cellH - tip], [xx + cellW / 2, yy + cellH], [xx, yy + cellH - tip]]
       : [[xx, yy], [xx + cellW - tip, yy], [xx + cellW, yy + cellH / 2], [xx + cellW - tip, yy + cellH], [xx, yy + cellH], ...notch];
     out.primitives.push({k: 'polygon', points, tone: current === i ? 'accent' : s.tone ?? 'plain', ...(current === i ? {strong: true} : {}), ...nodeOf(s)});
-    anchor(s.id, {x: xx, y: yy, w: cellW, h: cellH});
+    anchor(s.id, {x: xx, y: yy, w: cellW, h: cellH, pointed: vertical ? ['bottom'] : notch.length ? ['left', 'right'] : ['right']});
     const k = must(blocks[i]), top = yy + (cellH - (vertical ? tip : 0) - textH(k)) / 2;
     t.place(k.label, xx + cellW / 2, top, onItem(s.tone, 'text'));
     if (k.sub) t.place(k.sub, xx + cellW / 2, top + k.label.h, onItem(s.tone, 'muted'));
