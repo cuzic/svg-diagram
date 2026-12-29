@@ -210,24 +210,25 @@ export default () => diagram({theme: 'blue', title: '画面', legend: false}).ad
   assert.match(fs.readFileSync(path.join(root, 'slides/project/slides/figure.html'), 'utf8'), /font-size:24\.8px/);
 });
 
-// ---- every example under the preset (D2: the figures it cannot make, kept as the expectation) ------------------------------------
-// Too wide for 640 (swimlane with 4+ columns, bowtie, bpmn, mindmap, wide trees), labels in fixed gaps that now collide (plane, network,
-// connector labels between stacked boxes), and sizes written in px that are too small for the larger text (table headerH).
-const PRESET_FAILURES = [
-  'approval-swimlane', 'bowtie', 'bpmn-shrink', 'bpmn', 'bracket-callout', 'bundled-icons', 'chart-burndown', 'chart-kde2d', 'chart-lines',
-  'chart-multi', 'chart-waterfall', 'column-grid', 'coordinate-plane', 'dots-lane', 'drama-triangle', 'facet', 'flowchart', 'fta',
-  'inventory-wireframe', 'mindmap-focus', 'mindmap-timeline', 'mindmap', 'plane-reveal', 'qc-fishbone', 'qc-scatter', 'qc-systematic',
-  'quadrant-impact-effort', 'semnet-causal-intervene', 'semnet-pert', 'stat', 'steps', 'swimlane-auto', 'swimlane-kind-explicit',
-  'table-row-h', 'timeline-line-on-tick', 'toc-hop-all', 'wardley-map',
-];
+// ---- every example under the preset (D2: the figures it cannot make) -----------------------------------------------------------------
+// The exact list depends on the fonts (text widths), so it is not pinned. What holds on any font: every example either draws or stops with
+// an ordinary layout / verify error (never a crash), the kinds the README names still fail (too wide for 640: a 4-column swimlane, bowtie,
+// bpmn, the auto swimlane; a px size too small for the larger text: table headerH), and the count stays near what was seen (37 here, 40 on CI).
+const CERTAIN_FAILURES = ['approval-swimlane', 'bowtie', 'bpmn', 'swimlane-auto', 'table-row-h'];
+const CRASHES = [TypeError, RangeError, ReferenceError, SyntaxError];
 
-test("every example drawn with the project's preset 'ebook': the ones it cannot make are the list above", async () => {
+test("every example drawn with the project's preset 'ebook': it draws or stops with a layout / verify error; the certain kinds fail", async () => {
   const ex = path.join(ROOT, 'examples'), cfg: Config = {...loadConfig(ex), preset: 'ebook'};
-  const failing: string[] = [];
+  const failing: string[] = [], crashed: string[] = [];
   for (const f of fs.readdirSync(ex).filter(f => f.endsWith('.ts') && !f.startsWith('_')).sort()) {
     try {
       if ((await checkDiagram(await loadDiagram(path.join(ex, f), cfg, {preset: true}))).verdict.problems.length) failing.push(f.slice(0, -3));
-    } catch { failing.push(f.slice(0, -3)); }
+    } catch (e) {
+      if (!(e instanceof Error) || CRASHES.some(C => e instanceof C)) crashed.push(`${f}: ${String(e)}`);
+      failing.push(f.slice(0, -3));
+    }
   }
-  assert.deepEqual(failing, PRESET_FAILURES);
+  assert.deepEqual(crashed, []);
+  assert.deepEqual(CERTAIN_FAILURES.filter(n => !failing.includes(n)), [], 'these cannot fit 640 on any font');
+  assert.ok(failing.length >= 25 && failing.length <= 60, `${failing.length} examples fail with the preset (about 40 expected): ${failing.join(', ')}`);
 });
