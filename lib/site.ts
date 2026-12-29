@@ -3,6 +3,7 @@
 // absolute (site-diagram.ts makes them so); site-diagram.ts reads, draws and writes.
 import path from 'node:path';
 import {SVG_CSP} from './present/ui.ts';
+import {sourceLabel} from './deck-spec-core.ts';
 
 export const MANIFEST_VERSION = 1, GENERATOR = 'svg-diagram site';
 /** Names a slug may not take: the site's own folder, Cloudflare's, and the Worker's (ADR 0056) should both ever share one domain (D7, D15). */
@@ -165,6 +166,10 @@ const KEPT = ['id', 'section', 'item', 'breadcrumb'] as const;
  * drawing gives the figure's problem, `sourceLabel(path, name)`: ADR 0148 D3);
  * null when one is about no single slide (the deck as a whole), so the deck cannot be drawn even with placeholders.
  */
+/** ADR 0148 D3: each .ts figure's head in an error (figureKey → `<path>` or `<path>#<name>`), from a deck's `sources` and `exports`, for failedSlides. */
+export const figureHeads = (sources: ReadonlyMap<string, string>, exports?: ReadonlyMap<string, string>): Map<string, string> =>
+  new Map([...sources].map(([k, f]) => [k, sourceLabel(f, exports?.get(k))]));
+
 export function failedSlides(errors: readonly string[], heads: ReadonlyMap<string, string>): Map<number, string> | null {
   const got = new Map<number, string>();
   for (const e of errors) {

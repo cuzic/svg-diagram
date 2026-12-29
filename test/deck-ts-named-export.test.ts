@@ -16,8 +16,7 @@ import {planDeckFile} from '../lib/deck-plan-node.ts';
 import {planSlide} from '../lib/pptx/slide.ts';
 import {renderDeckFigure} from '../lib/deck-render-figure.ts';
 import {loadDiagram} from '../lib/load-source.ts';
-import {sourceLabel} from '../lib/deck-spec-core.ts';
-import {failedSlides, placeholderReason} from '../lib/site.ts';
+import {failedSlides, figureHeads, placeholderReason} from '../lib/site.ts';
 import type {Config} from '../lib/types/project.ts';
 import {JA_FONTS} from './helpers/text-engine.ts';
 
@@ -40,7 +39,7 @@ const plan = (counter: string, names: string[], extra = '') => `import {diagram,
 (globalThis as Record<string, number>)['${counter}'] = ((globalThis as Record<string, number>)['${counter}'] ?? 0) + 1;
 ${names.map(x => `export function ${x}() { return ${box(`図 ${x}`)}; }`).join('\n')}
 ${extra}`;
-const count = (counter: string): number => (globalThis as Record<string, number>)[counter] ?? 0;
+const count = (counter: string): number => (globalThis as unknown as Record<string, number>)[counter] ?? 0;
 const deckOf = (dir: string, slides: unknown[], extra: object = {}): string => { const f = path.join(dir, 'deck.json'); fs.writeFileSync(f, JSON.stringify({slides, ...extra})); return f; };
 
 test('D1: the figure is parted at the last .ts# into a path and an export name; a path that ends in .ts or .json stays a path', () => {
@@ -158,8 +157,7 @@ test('D3: site --keep-going places a named export\'s problem on its slide, not o
   if (!got.ok) return;
   const r = await renderDeck(got.loaded, cfg);
   assert.equal(r.errors.length, 1, r.errors.join('\n'));
-  const heads = new Map([...got.loaded.sources].map(([k, f]) => [k, sourceLabel(f, got.loaded.exports?.get(k))]));
-  assert.deepEqual([...failedSlides(r.errors, heads)?.keys() ?? []], [1]);
+  assert.deepEqual([...failedSlides(r.errors, figureHeads(got.loaded.sources, got.loaded.exports))?.keys() ?? []], [1]);
   assert.equal(placeholderReason('✗ /w/plan.ts#a: token=SECRET'), 'plan.ts#a を実行できませんでした(誤りの全文は site の標準エラーに出ています)');
   assert.doesNotMatch(placeholderReason(r.errors[0] ?? '', [dir]), /SECRET/);
 });
