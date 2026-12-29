@@ -1,7 +1,7 @@
 # ADR 0148: 縦に積んだ段の間に、段の色の太い矢羽根を置く(`blockArrow()`)
 
 - 状態: 提案
-- レビュー: Opus 1 回目(`0148-opus-review-round1.md`。Blocker 0・Major 1・Minor 5・nit 2)。下の「レビューで直したこと」
+- レビュー: Opus 1 回目(`0148-opus-review-round1.md`。Blocker 0・Major 1・Minor 5・nit 2)、2 回目(`0148-opus-review-round2.md`。収束。Minor 2・nit 3)。下の「レビューで直したこと」
 - 日付: 2026-12-29
 - 基点: `origin/main`(15fcc34b。ADR 0144 U3 の PR #755 のマージの後)
 - 関連: `lib/band-def.ts`(`BandDef`・`PublicEnv`。ADR 0080 の帯の定義)、`lib/bands/spacer.ts`(いちばん小さい帯の定義)、`lib/full-definitions.ts`、`lib/dsl-pure.ts`、
@@ -72,13 +72,18 @@
 
 - 形(既定。下の 2 で決める): 上の辺に切り欠きのある、下向きの矢羽根。高さ `h` 32px、先の深さ 16px、切り欠きの深さ 16px。点は
   `(x, y) (x + w/2, y + 16) (x + w, y) (x + w, y + 16) (x + w/2, y + 32) (x, y + 16)`。`chevron({direction: 'vertical'})` の先の深さ 16px と同じ。
-- 並びの中央に置く。`x`・`w` は 4 の倍数。`y` は、受け取った `env.y`(前の箱の `h` が 4 の倍数とは限らないので、4 の倍数とは限らない)を `snapGrid(env.y)` で丸める。
-  返す `h` は「丸めで動いた分 + 32」にして、次の帯の位置が今の `ctx.y + 32 + gap` と同じになるようにする。帯の上下には、ほかの帯と同じ `gap` が付く
-  (既定なら段と段の間はおよそ 16 + 32 + 16 = 64px。描いた座標では、上の段の枠の下端から矢羽根の上端まで 16 ± 4px。箱も自分の `y` を丸めるため)。
-- `canvas`・`slide` の図では、高さ 32・先 16・切り欠き 16 と、既定の幅の範囲(96〜240)に `env.geometryScale` を掛ける(段の間の `gap` と釣り合いを保つ)。
+- 並びの中央に置く。`x`・`w` は 4 の倍数。受け取る `env.y` は、前の箱の `h` が 4 の倍数とは限らないので、4 の倍数とは限らない。
+  そこで `laid` は `{y: snapGrid(env.y), h: 32}`(描く矩形と検査の矩形は 4 の倍数)とし、返す `h` は 32 にする(次の帯の位置は今どおり `ctx.y + 32 + gap`)。
+  帯の上下には、ほかの帯と同じ `gap` が付く(既定なら段と段の間はおよそ 16 + 32 + 16 = 64px。`snapGrid` は最も近い 4 の倍数への丸めで、箱も自分の `y` を丸めるので、
+  描いた座標では上の段の枠の下端から矢羽根の上端まで 16 ± 4px)。
+- `canvas`・`slide` の図では、高さ 32・先 16・切り欠き 16 と、既定の幅の範囲(96〜240)に `env.geometryScale` を掛け、掛けた後に 4 の倍数に丸める
+  (高さ・先・切り欠きは `snap4`、幅の範囲は切り下げ)。段の間の `gap` と釣り合いを保つため。
 - 塗り: トーンの**枠の色**(`resolveBoxStyle(...).stroke`)。ADR 0143 の見出しの帯と同じ色になり、上の試しのとおり `c1`〜`c6` で 4.8:1 以上。線は描かない。
-  暗い配色は、ほかの部品と同じく描いた後の色の置き換えに任せる。薄くした帯(`spotlight` の `dim`)は、`selfDimming` を持たない帯として `dimBandSvg`(`lib/emit-spotlight.ts`)が
-  塗りを `PALETTE.muted` に置き換えるので、帯の側では `dim` を読まない。
+  暗い配色は、ほかの部品と同じく描いた後の色の置き換えに任せる。
+- 薄くした帯(`spotlight` の `dim`): 帯を `selfDimming: true` にし、`emit` が `laid.dim` のとき塗りを `PALETTE.border`(`#e0d6c5`。箱を薄くしたときの淡さと同じ)にする。
+  `dimBandSvg`(`lib/emit-spotlight.ts`)に任せると、塗りが `PALETTE.muted`(5.64:1)になり、点いた `c1`(4.84)より濃く、既定の `muted` の矢羽根とは同じ色になって、
+  点いているか薄いかが見分けられない。分岐は帯の定義の中の 1 つで、ラチェットに触れない。
+  spotlight は、`dim` の hook の無い帯を「focus の矩形の中に無ければ薄くする」ので、段 1 と段 2 を focus にしても、その間の矢羽根は薄くなる。点けたいときは、矢羽根に `id` を付けて spotlight に入れる(README に書く)。
 - 文字は持たない。読み上げでは装飾として扱い(`aria-hidden`)、段の順は段の文字で伝える。
 
 ### D3: 描画の 3 経路
@@ -94,9 +99,11 @@
   帯の定義の `verify.contrast` は問題(build を止める)として扱われる(`lib/verify-core.ts`)。そのうえ、試しのとおり文書のテーマでは組み込みのどのトーンの枠の色も 4.84:1 以上で、
   3:1 を割るのは `day: 1`・`2` の `muted` だけだが、`day` の図は `medium` の既定が `'slide'` で、`verifyWith` が所見を決まった規則にしぼるので、足しても出ない。
   代わりに README に「組み込みのトーンは文書の図で 4.8:1 以上。`day` の図では `muted` は 1.44:1 と淡いので、`muted` 以外を使う。`tones` で枠の色を変えたときは 3:1 以上に」と書く。
-- `block-arrow-alone`(警告。新しい規則): 並び(図の最上位、`group` の子)で、高さ 0 の帯(`connect`・高さ 0 の `spacer` / `raw`)を飛ばした前か後ろに、
-  箱・group・ほかの高さのある帯が無いとき(並びの最初・最後に書いた、矢羽根が続く)。`group` の最初・最後の子の矢羽根は、その並びの端として数える(group の外の段とはつながない)。
-  `legend` や `reveal` で後から出る帯も、高さのある帯として数える。帯の定義の `verify.diagramFindings` で見て、帯の定義の `rules` に説明(`doc`・`scope: 'band'`)を足す。
+- `block-arrow-alone`(警告。新しい規則): 入力の木(`LaidOutDiagram` の `bands`)を、帯の定義の `children` の hook で降りながら、図の最上位の並びと、
+  どこにある `group` の子の並び(`row`・`grid`・`areas` の中の group も)も見る(配置済みの `laidOut` は group の枠の後に中の帯が続く平らな列で、並びの前後を持たないので読まない)。
+  各矢羽根の前と後ろで、高さ 0 の帯(`connect`・高さ 0 の `spacer` / `raw`)を飛ばした最初の帯を見て、それが無いか、別の `blockArrow` なら出す。
+  したがって `[box, blockArrow, blockArrow, box]` では 2 つとも出る(矢羽根が続くのは書き間違い)。`group` の最初・最後の子の矢羽根は、その並びの端として数える(group の外の段とはつながない)。
+  `legend` や `reveal` で後から出る帯も、高さのある帯として数える。前後の帯の種類を見る比較は `lib/bands/block-arrow.ts` の中に置く(ラチェットに触れない)。帯の定義の `verify.diagramFindings` で見て、帯の定義の `rules` に説明(`doc`・`scope: 'band'`)を足す。
   `day` の図(slide)では `verifyWith` が所見をしぼるので出ない(README に書く)。
 - 重なり: 帯は自分の高さを取るので、ほかの帯とは重ならない(配置の作りで保証する)。U1 で、矢羽根の矩形と前後の段の矩形が交わらないことを直接確かめる。
 - `gray-tone-collision` の sample には入れない(矢羽根の色は段の色の繰り返しで、意味を足さない)。
@@ -115,9 +122,11 @@
   - 形の点と大きさ(`h` 32、先 16、切り欠き 16、4 の倍数、中央)。既定の幅が、中身の幅 900・600・288 でオーナーの決めた値になる。`width` を書いた値が勝つ。
   - 描いた座標で、上の段の枠の下端から矢羽根の上端まで 16 ± 4px、矢羽根の下端から次の段の上端まで 16 ± 4px(高さが 4 の倍数でない箱の後でも)。`group` の子の並びでも同じ。
   - `canvas` の図で、高さと既定の幅の範囲に `geometryScale` が掛かる。
-  - 塗りが `c1` の箱の枠の色、`group({tone: 'c1', header: 'band'})` の帯の色と同じ。既定のトーンがオーナーの決めた色。`spotlight` の `dim` で muted(帯の側に分岐なし)。
-  - `width` が 4 の倍数でない・48 未満・中身の幅を越えるときに throw。`row`・`grid` の子にすると型の誤りと今の文の throw、`areas` のマスにすると `NOT_IN_AREA` の文の throw。
-  - 最初・最後・続けて書いたときに `block-arrow-alone`。`[box, connect, blockArrow, box]` では出ない(`connect` を飛ばす)。`group` の最後の子のときに出る。
+  - 塗りが `c1` の箱の枠の色、`group({tone: 'c1', header: 'band'})` の帯の色と同じ。既定のトーンがオーナーの決めた色。`spotlight` の `dim` で塗りが `PALETTE.border` で、点いた `c1` より淡い。
+  - `canvas` の図で、点がすべて 4 の倍数。
+  - `width` が 4 の倍数でない・48 未満・中身の幅を越えるときに throw。`row`・`grid` の子にすると型の誤りと今の文の throw(文の全体ではなく頭の「`row(): child N is a blockArrow()`」で確かめる。row に group が混ざるかで後ろが 2 通りあるため)、`areas` のマスにすると `NOT_IN_AREA` の文の throw。
+  - 最初・最後に書いたときに `block-arrow-alone`。`[box, blockArrow, blockArrow, box]` で 2 つとも出る。`[box, connect, blockArrow, box]` では出ない(`connect` を飛ばす)。
+    `group` の最後の子のときと、row の中の group の最後の子のときに出る。
   - SVG・HTML(SVG の重ね)・PPTX(フリーフォーム。絵ではない)で同じ点。`reveal` の段で出る時が段と同じに書ける。
   - 既存の golden が変わらない。
 - U2: JSON spec(オーナーが決定 6 で (a) を選んだとき)。
@@ -157,8 +166,13 @@
 | M1 | D4: 色のコントラストの規則を足さないことにした(`legacy-core.ts` に置くとラチェットを越え、`verify.contrast` は問題になり、出る唯一の場合の `day` の図では `verifyWith` がしぼって出ない)。README で、`day` の図では `muted` 以外を勧める。U1 から該当のテストを外した。見送りに、要るときの足し方を書いた |
 | m1 | 試しの表に `plain` の行を足した。D1 の既定を決定 5(新しい問い: `plain` か `muted`。推奨 `muted`)にした |
 | m2 | D1: `UNWRAPPED` に足して `row()`・`grid()` の今の文で断る。`Exclude` にも足す。`areas()` は `NOT_IN_AREA`。U1 に `grid` |
-| m3 | D2: `y` を `snapGrid(env.y)` で丸め、`h` に丸めの分を足して次の帯の位置を今と同じにする。U1 は描いた座標で 16 ± 4px |
+| m3 | D2: `y` を `snapGrid(env.y)` で丸める。U1 は描いた座標で 16 ± 4px(2 回目 n1 で書き方を 1 つにした) |
 | m4 | D4: `block-arrow-alone` の前後は高さ 0 の帯を飛ばして数え、`group` の端は並びの端。`rules` に説明を足す。`day` の図では出ない。U1 に `connect` を挟む場合と `group` の最後の子 |
 | m5 | D2: `canvas`・`slide` では大きさに `geometryScale` を掛ける。U1 に `canvas` の図 |
-| n1 | D2: `dim` は `dimBandSvg` に任せ、帯の側で読まない |
+| n1 | D2: `dim` を `dimBandSvg` に任せた(2 回目 m1 で `selfDimming` に直した) |
 | n2 | D1: 足す所(`Band` の union、`lib/dsl.ts`、`dsl-exports.json`、`docs`)を一覧にした |
+| 2 回目 m1 | D2: 帯を `selfDimming` にし、薄くしたときの塗りを `PALETTE.border` にした(`dimBandSvg` の `muted` は点いた `c1` より濃い)。focus の段の間の矢羽根も薄くなることと、点け方を書いた。U1 を直した |
+| 2 回目 m2 | D4: `block-arrow-alone` は入力の木を `children` の hook で降りて読み、row 等の中の group の並びも見る。前後の最初の帯が無いか別の矢羽根なら出す(続けて 2 つなら両方)。U1 に 2 つの場合 |
+| 2 回目 n1 | D2: `laid` は `{y: snapGrid(env.y), h: 32}`、返す `h` は 32 に一本化した |
+| 2 回目 n2 | D2: `geometryScale` を掛けた後に 4 の倍数に丸める。U1 に `canvas` の点が 4 の倍数 |
+| 2 回目 n3 | U1: row で断られる文は頭だけで確かめる |

@@ -1,7 +1,7 @@
 # ADR 0147: 箱の本文の下に、人の声を小さな吹き出しで並べる(`box({quotes})`)
 
 - 状態: 提案
-- レビュー: Opus 1 回目(`0147-opus-review-round1.md`。Blocker 0・Major 3・Minor 6・nit 2)。下の「レビューで直したこと」
+- レビュー: Opus 1 回目(`0147-opus-review-round1.md`。Blocker 0・Major 3・Minor 6・nit 2)、2 回目(`0147-opus-review-round2.md`。Blocker 0・Major 1・Minor 4・nit 2)。下の「レビューで直したこと」
 - 日付: 2026-12-29
 - 基点: `origin/main`(15fcc34b。ADR 0144 U3 の PR #755 のマージの後)
 - 関連: `lib/dsl/box.ts`(`box`・`BOX_KEYS`)、`lib/types/text-bands.ts`(`BoxStyleOpts`・`BoxOpts`・`BoxBand`)、`lib/layout-box-like.ts`(`layoutBoxLike`・`fitContentWidth`)、
@@ -24,7 +24,7 @@
 | `box({lines})` / `box({note})` | `lib/types/text-bands.ts` の `BoxLineIn`(行ごとに `role`・`tone`・`bold`)、`lib/layout-text.ts` の `textRuns` | **今すぐ使える代わり**。`lines: [{text: '「声の例 1」', tone: 'muted'}]` で、声を「」付きの行として本文の下に書ける。吹き出しの形は無く、本文との区別は「」と色だけ |
 | `callout(target, {text, side})` | `lib/dsl/callout.ts`、`lib/layout-connect.ts` の `resolveAnnotation` | 箱の**外**に、引き出し線と 1 行の札を置く注釈。札は 1 行(`CalloutOpts.text` の注)。同じ箱に声を 2 つ以上付けると、置き場所を `side` で分けるしかない |
 | `balloon()`(ADR 0077・0078。状態は承認) | 実装済みは 0077 の U1 だけ: `lib/shapes/balloon.ts` の `balloonOutline`(角丸・四角・楕円・雲の輪郭としっぽ)、`officeAdj`、`cloudTextRect`。使っているのは `lib/comic/balloon-path.ts` | 部品の `balloon()` そのもの(0077 の U2 以降、0078 の U0b 以降)は**まだ無い**。輪郭の関数はこの ADR が使う |
-| `balloon({place: 'flow'})`(ADR 0077 D2。承認、未実装) | 0077 D2: `BoxBand` に内部の欄 `balloon` を足した箱。`balloon()` だけが設定し、`BOX_KEYS` には**入れない**。`row`・grid・areas・`board` の子になり、`to: 'id.side'` でしっぽを目標の箱に向ける。PPTX は、はじめ絵(`rectPicture`)、後でプリセットの `wedge*`(0077 D7) | 作れば、`group([box({title: '段 1'}), row([balloon({place: 'flow', title: '声の例 1', to: '…'}), …])])` で依頼に近い形が書ける。比べた結果はオーナーの決定 2 |
+| `balloon({place: 'flow'})`(ADR 0077 D2。承認、未実装) | 0077 D2: `BoxBand` に内部の欄 `balloon` を足した箱。`balloon()` だけが設定し、`BOX_KEYS` には**入れない**。`row`・grid・areas・`board` の子になり、`to: 'id.side'` でしっぽを目標の箱に向ける。PPTX は絵(`rectPicture`。0077 D2)。ネイティブの図形(`wedge*`)は後の ADR に送られ、0077 D7 は材料だけ | 作れば、`group([box({title: '段 1'}), row([balloon({place: 'flow', title: '声の例 1', to: '…'}), …])])` で依頼に近い形が書ける。比べた結果はオーナーの決定 2 |
 | `comic()` / `speechBubble()` | `lib/comic/` | マンガのコマの中のふきだし。箱の中には置けない |
 | `chat()` | `lib/chat/emit.ts` の `bubblePath` | チャット画面の帯。台詞の吹き出しは帯の中だけ |
 | 箱の `stamp` | `layoutBoxLike`(`fitStamp` で幅と折り返しを決め、本文の下に `fit.h + STAMP_GAP` の帯を取る)、`stampGeometry`(枠の下端から位置を出す)、`renderStamp`、`inventory-boxes.ts` の `badge`、`lib/pptx/box-decoration.ts` の `stampBadge` | 「箱の本文の下に帯を取り、小さな札を置く」仕組みがすでにある。声の吹き出しはこれに倣う |
@@ -68,6 +68,9 @@
 - 文字の欄なので、`title`・`note` と同じく `BoxOpts` と `BoxBand` に足し(`BoxStyleOpts` ではない)、`BOX_KEYS` にも足す(`satisfies` が型と一覧の食い違いを落とす)。`BoxBand` は文字列の配列をそのまま持つ。
 - 置けるのは `box()` だけ。`frame: false` の箱(`node()`)には throw(枠が無く、吹き出しがどの箱の声か分からない)。`stat()`・`banner()`・`steps()` の項目・swimlane の箱には足さない。
 - ADR 0077 D2 の `balloon` の欄とは別の欄である(あちらは `BOX_KEYS` に入れない内部の欄で、箱そのものを吹き出しにする。こちらは箱の中の飾り)。輪郭の生成は同じ `balloonOutline` を使う。
+- **ADR 0077 への注**: `quotes` は `BOX_KEYS` に入るので、0077 の U2 で `balloon()` を作るとき、`balloon()` が受けない欄(0077 D2 の `tag`・`stamp`・`icon`・`step`・`frame` …)に `quotes` を足す。
+  理由は `stamp` と同じ(楕円・雲の本体では、声の帯が文字の矩形 `cloudTextRect` の外に出る。吹き出しの中の吹き出しにもなる)。エラーの文は 0077 D2 の受けない欄と同じ形。
+  0077 は未実装なので、0077 の文は変えず、この注を 0077 の U2 のタスク仕様に写す。
 
 ### D2: レイアウト(声の帯)
 
@@ -91,7 +94,7 @@
   箱の本文の字の色はトーンで変わる(`solid`・`solid-danger` は白、`c1`〜`c6` は塗りから選ぶ。`isSolidTone`・`ownsFillText`)が、声の字は箱の本文の色を**使わない**。
   `solid` の箱では、線の色が箱の塗りと同じ色(`#1d5fa8`)になり、白い吹き出しが塗りの上に浮く。暗い配色は、ほかの部品と同じく描いた後の色の置き換えで決まる。
   薄くした箱(`dim`)は線と字を `PALETTE.muted` にする。
-- SVG: `renderBox` が、文字の後に、吹き出しごとに輪郭の `path` と文字を描く。
+- SVG: `renderBox` が、文字の後に、吹き出しごとに輪郭の `path`(`stroke-linejoin="round"`。しっぽの鋭い先がはみ出さないよう、ADR 0077 D3 と同じ)と文字を描く。
 - HTML: `lib/html-box-band.ts` の `accepts` に「`quotes` が無い」を足す(`stamp`・`icon`・`tag`・`step` のある箱と同じく、SVG の重ねで描く)。HTML の部品は足さない。
 - PPTX: `boxPptx`(`lib/pptx/box-band.ts`)で、
   - 早く返す条件(`tag`・`stamp`・`step`・`icon` が無ければ `main` だけを返す)に `quotes` を足す(足さないと声が落ちる)。
@@ -106,19 +109,23 @@
 - 重なり: 吹き出しどうし、吹き出しと本文・`stamp` が重ならないことは、レイアウトの作りで保証する(今の検査に inventory の `badge` と `text` を読むものは無く、
   箱の重なりは `verify.rects = ownRect` で箱 1 つの矩形を見るだけ)。U1 で、`quoteGeometry` の矩形どうし、本文の行、`stampGeometry` との交わりを直接比べる。
 - inventory: `boxItems` が、吹き出しごとに `{kind: 'badge', what: 'quote', rect}`(`lib/types/inventory.ts` の `what` の型に `'quote'` を足す)と、
-  吹き出しの枠を `frame` にした `framed-text`(ADR 0120 D5)を出す。`framed-text` の検査が、描いた字が吹き出しの中に収まるかを見る。
+  `framed-text`(ADR 0120 D5)を出す。`framed-text` の `frame` は、吹き出しの本体(しっぽを含まない)から線の太さの半分(0.75px)を引いた矩形で、4 辺とも `ruled`
+  (箱の `framedBoxText` が `BOX_STROKE_HALF` を引くのと同じ。しっぽを含む外接矩形を渡すと、字が上の線を越えても見逃す)。`framed-text` の検査が、描いた字が吹き出しの中に収まるかを見る。
 - 空きの検査 `layout-unused-space`: 今の `judgeBox`(`lib/layout-metrics.ts`)は、枠の下端から本文の最後の行(`textBottom`)までを空きと数え、`stamp` の帯だけを差し引く。
   このままでは、題名と本文 1 行の箱に声を 1 行足しただけで「下に 61px(49%)の空き」が出る(レビューの試し)。直す:
-  - 声のある箱は、声の帯を中身として数える。帯が本文のすぐ下なら、中身の下端は帯の下端。
-  - 帯を枠の下端に寄せる(決定 4 の (a))なら、空きは本文の下端と帯の上端の間として数える(下に寄せた `stamp` の帯を中身とみなすのと同じ)。
+  - 声のある箱の中身の下端は、帯の置き場所によらず、声の帯の下端(`quoteGeometry` の帯の下端)とする。`judgeBox` が渡す `contentBottom` を 1 つ広げるだけの変更になる。
+  - 帯を枠の下端に寄せた(決定 4 の (a))ときの本文と帯の間は、`stamp` と同じく空きに数えない。`stamp` の箱は、本文と札の間がどれだけ空いても出ない
+    (`judge` の `free = 枠の下端 − max(本文の下端, 枠の下端 − STAMP_STRIP)`。`test/layout-metrics.test.ts` の「a stamp strip under the content is not free room」が固定している)。
+    下に寄せるのは、並べた段の声の高さをそろえるための作者の選択で、`group({valign: 'top'})` の空きを数えないのと同じ扱い(#746)。
 - 入らない 1 語: 吹き出しに 1 字も入らないときは、`stamp-too-wide` と同じ作りの `quote-too-wide`(問題)。`boxDefinition.verify.check` に足す。
-  `stamp-too-wide` と同じく `lib/rules.ts` の警告の表には載らない問題なので、README の問題の一覧に足す。
+  `stamp-too-wide` と同じく `lib/rules.ts` の警告の表には載らない問題なので、README の box の節の `quotes` の項の中で、`stamp` の項が `stamp-too-wide` を説明しているのと同じ書き方で説明する。
   起きるのは内側の幅が 1 字 + 20px(14px で 34px)より狭いときだけで、`canvas()` の最小の領域の箱でも内側は 56px ある。U1 は `padX` を大きくした狭い箱で作る。
 - 字の測り方: `boxDefinition.measure` に、`stamp` と同じく、声の文字列全体と 1 字ずつの原子の両方を足す(1 字ずつ折るときの幅のため)。
 - 字の大きさ: `boxDefinition.textSizes`(`ownRunSizes`)に声の字を足す(`doc-small-text`・`slide-min-text` が見る)。
 - 字のコントラスト: 声の字は、トーンによらず `PALETTE.bg` の上の `PALETTE.text`(D3)なので、検査は要らない。`boxLikeContrastProblems` には入れない。
   吹き出しの線の色は箱の枠と同じなので、`a11y-nontext-contrast` も今のまま。
-- 言葉の揺れ: `lib/term-rules.ts` の `TEXT_KEYS` に `quotes` を足す(図の `term-variant`)。デッキの `deck-term-variant`(D30)も声を見る(`specTexts` からは外さない)。
+- 言葉の揺れ: `lib/term-rules.ts` の `TEXT_KEYS` に `quotes` を足す(図の `term-variant`。`locatedTexts` は配列の中も同じ欄名で読むので、足すだけで拾う)。
+  デッキの `deck-term-variant`(D30)も声を見る(`specTexts` からは外さない)。デッキの図に声を書けるのは JSON の `board` に入る U2 からなので、デッキの 2 つの検査の変更とテストは U2。
 - 2 文の検査: 人の声は 2 文になりうるので、デッキの `text-two-sentences`(D9)は声を見ない。`specTexts` では外さず、D9 の呼び出し(`lib/deck-rules.ts` の `figureTexts` を回す所)で、
   `at` が `.quotes[` を含むものだけを外す(マンガの吹き出しを外しているのと同じ考え)。
 
@@ -136,13 +143,16 @@
   - 内側より広い声が折り返し、吹き出しが内側の幅になる。`padX` を大きくした狭い箱で `quote-too-wide`。
   - しっぽの先が吹き出しの上 6px、左端から 16px。輪郭が閉じた 1 本の path。2 行目のしっぽの先と上の吹き出しの間が 6px。
   - 字の色: `plain`・`solid`・`c5`・`c6` の箱で、声の字が `PALETTE.text`(明暗の両方)。`dim` で `muted`。
-  - `layout-unused-space`: 題名と本文 1 行に声 1 行の箱で出ない。row で引き伸ばされた声の箱(隣の箱の本文が長い)で、空きの数え方が D4 のとおり、帯がオーナーの決めた位置にある。
+  - `layout-unused-space`: 題名と本文 1 行に声 1 行の箱で出ない。row で 200px に引き伸ばされた声の箱(帯はオーナーの決めた位置)で出ない。同じ箱から `quotes` を外すと出る。
+  - inventory: `boxItems` が吹き出しごとに `badge`(`what: 'quote'`)と `framed-text` を出す。`framed-text` の `frame` が本体から 0.75px 内側。字を 1 つ吹き出しの外にずらす変異で `text-crosses-rule` が出る。
+  - `textSizes` が声の字の大きさ(`roles.note`)を返す。
   - `fit: 'content'` の箱の幅が、最も広い吹き出しを含む。
   - `quotes: []`・空白だけの声・`node()` で throw。
   - SVG・HTML・PPTX で吹き出しの数・位置・文字・字の大きさが同じ。HTML の箱が SVG の重ねに回る。PPTX で、ほかの飾りの無い箱でも声が出る。
-  - `term-variant` と `deck-term-variant` が声の文の揺れを拾う。`text-two-sentences` は声を見ない。`textScale: 1.25` で吹き出しの字が 18px。
+  - 図の `term-variant` が声の文の揺れを拾う。`textScale: 1.25` で吹き出しの字が 18px。
   - 既存の golden が変わらない。
-- U2: D5(JSON の `board`・schema・README・例・golden)。
+- U2: D5(JSON の `board`・schema・README・例・golden)と、デッキの検査(D4 の D9・D30)。テストで見ること: JSON の `board` の箱の `quotes` が描ける、schema の上限、
+  デッキの図の声の揺れを `deck-term-variant` が拾う、`text-two-sentences` は `.quotes[` を見ない(同じ箱の `body` の 2 文は今どおり出る)。
 
 ## 見送ったこと
 
@@ -168,12 +178,12 @@
    3 列の箱ではどちらも 1 行に 1 つになり、同じ高さになる。
 4. **row で箱が引き伸ばされたときの帯の位置** — 案: (a) 枠の下端に寄せる(`stamp` と同じ。並んだ箱の声の行が横にそろう)、(b) 本文のすぐ下(読む順のまま。下に余白が残る)。
    推奨: (a)。`stampGeometry` と同じく、描く側が枠の下端から位置を出す作りで、並べた段どうしで声の高さがそろう。
-   ただし (a) では、本文と声の帯の間が空き、1 行目のしっぽはその空いた所を指す。`layout-unused-space` は、その間を空きとして数える(D4)。
+   ただし (a) では、本文と声の帯の間が空き、1 行目のしっぽはその空いた所を指す。`layout-unused-space` は、`stamp` と同じく、その間を空きに数えない(D4)。
 5. **PPTX の吹き出しの形** — 案: (a) SVG と同じ形のフリーフォーム(D3)、(b) プリセットの `wedgeRoundRectCallout`(黄色いハンドルでしっぽを動かせる)。
    推奨: (a)。(b) は付け根が Office の固定(辺の 1/4 の幅。ADR 0077 D7)で、幅 176px の吹き出しなら付け根が約 44px と太くなり、SVG の小さなしっぽと形が変わる。
    (b) にするなら、SVG も `base: 'office'` で描いて形を合わせる。
-   なお ADR 0077 は `balloon()` の PPTX を、はじめ絵、後でプリセット(D7)と決めている。(a) を選ぶと、同じ「吹き出し」が PPTX で別の作りになる。
-   そろえるなら、後で 0077 の D7 を「フリーフォーム」に寄せる(箱の中の小さな声は編集の手がかりより形の一致が大事、という理由)か、この ADR を (b) にする。推奨は前者(0077 の D7 は未実装)。
+   (a) は `quotes` の吹き出しだけの決定で、ADR 0077 の PPTX は変えない(0077 は `balloon()` の PPTX を絵とし、ネイティブの図形は後の ADR に送った。D7 は材料だけ)。
+   後で 0077 の PPTX の ADR を書くとき、この ADR のフリーフォームの道を案の 1 つとして比べる。
 6. **しっぽ** — 案: (a) 上へ 6px の小さなしっぽ(D2)、(b) しっぽ無し(角丸の札だけ。区別は形と「」に頼る)。推奨: (a)。吹き出しと分かる手がかりがしっぽで、`stamp` や `tag` の札と見分けられる。
 7. **JSON spec に入れる時期** — 案: (a) U2 で `board` の箱に入れる(D5)、(b) DSL だけにして後で。推奨: (a)。中身(文字)の欄で、配置の細かい指定ではなく、MCP で図を書く人にも要る。
 
@@ -182,7 +192,7 @@
 | 指摘 | 直したこと |
 | --- | --- |
 | M1 | D2・D3: 声の字の色をトーンによらず `PALETTE.text`(`dim` は `muted`)に固定した。`solid` の線の色を書いた。D4: 検査が要らない理由を「`PALETTE.text` と `PALETTE.bg` の組」に変えた。U1 に `solid`・`c5`・`c6` の字の色 |
-| M2 | D4: `judgeBox` が声の帯を中身として数える。帯を下に寄せたときは本文と帯の間を空きとして数える。U1 に 2 つの場合 |
+| M2 | D4: `judgeBox` が声の帯を中身として数える。U1 に場合を足した(2 回目 M1 で数え方を直した) |
 | M3 | 背景に ADR 0077 D2 の `balloon({place: 'flow'})` の行を足した。D1 で欄の違いを書いた。決定 2 に (c) を足し、比べる材料と、(a) のときに 0077 とそろえる所を書いた。決定 5 に 0077 D7 との食い違いと寄せ方を書いた |
 | m1 | D4: 重ならないことはレイアウトで保証し、U1 で矩形を直接比べる。inventory の `what` に `'quote'` を足し、`framed-text` の検査が見る |
 | m2 | D4: `specTexts` では外さず、D9 の呼び出しで `.quotes[` だけを外す。`deck-term-variant` は声も見る |
@@ -192,3 +202,10 @@
 | m6 | D4: `measure` に全体と 1 字ずつの原子を足す。`quote-too-wide` は `stamp-too-wide` と同じく `lib/rules.ts` に載らない問題なので、README に足す(コードで確かめた)。U1 は `padX` の大きい狭い箱で |
 | n1 | D3: 「同じ点」を「直線の点は同じ、角は 3 次ベジェ」に直した |
 | n2 | D2: `fitStamp` そのものではなく、同じ折り返しの順(`wrapText` → `wrapAtoms`)を使う |
+| 2 回目 M1 | D4・決定 4・U1: 中身の下端は帯の置き場所によらず声の帯の下端。下に寄せたときの本文と帯の間は、`stamp` と同じく空きに数えない(`test/layout-metrics.test.ts` の「a stamp strip under the content is not free room」)。U1 は 3 つの場合 |
+| 2 回目 m1 | D4・U1・U2: デッキの検査(D9・D30)の変更とテストを U2 に移した。U1 は図の `term-variant` だけ |
+| 2 回目 m2 | D4: `framed-text` の `frame` を、しっぽを含まない本体から 0.75px 内側、4 辺 `ruled` と決めた。U1 に inventory(`badge`・`framed-text`・変異で `text-crosses-rule`)と `textSizes` |
+| 2 回目 m3 | 背景・決定 5: 0077 は PPTX を絵とし、ネイティブは後の ADR(D7 は材料だけ)と読み直した。決定 5 は (a) のままで `quotes` だけの決定とし、0077 の PPTX は変えない |
+| 2 回目 m4 | D1: 0077 の `balloon()` が受けない欄に `quotes` を足す注を書いた(0077 の文は変えず、0077 U2 のタスク仕様に写す) |
+| 2 回目 n1 | D3: しっぽの線を `stroke-linejoin="round"` |
+| 2 回目 n2 | D4: `quote-too-wide` は README の `quotes` の項の中で説明する |
