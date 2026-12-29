@@ -196,12 +196,16 @@ test('a column\'s labels drawn larger (ADR 0085) stay that size when widened; de
   // three callouts leave a low room: the cycle's labels are drawn larger, and the venn laid out as wide as its column comes out too tall
   const callouts = Array.from({length: 3}, (_, i) => ({label: '要点', text: `仮の要点の文がここに入り、少し長めに書いて二行に折り返すようにする、その ${i} 番目の文です。さらに長くして三行目まで届くようにしておく。`}));
   const grow = (fit: string, figure: object) => ({title: '大きな文字', fit, callouts, columns: [{figure, width: 1}, {text: '仮の文。', width: 1}]});
-  const deck = {slides: [grow('full', ex('cycle')), grow('fill', {...ex('cycle'), pad: {x: 0}}), {title: '選ぶ比', fit: 'full', callouts, columns: [{figure: venn}, {text: '仮の文。'}]}]};
+  // also with the shares chosen (no width on the columns): another path to the widening
+  const chosen = (fit: string, figure: object) => ({title: '大きな文字', fit, callouts, columns: [{figure}, {text: '仮の文。'}]});
+  const deck = {slides: [grow('full', ex('cycle')), grow('fill', {...ex('cycle'), pad: {x: 0}}), {title: '選ぶ比', fit: 'full', callouts, columns: [{figure: venn}, {text: '仮の文。'}]},
+    chosen('full', ex('cycle')), chosen('fill', {...ex('cycle'), pad: {x: 0}})]};
   const sz = (pptx: Uint8Array | null, n: number) => [...slideXml(pptx, n).matchAll(/<a:rPr\b[^>]*?\bsz="(\d+)"/g)].map(m => Number(m[1])).sort((a, b) => a - b);
   const message = 'slides[2].columns[0].figure: [deck-full-width] 幅いっぱいに広げると高さが空きに入らないので、広げずに描いた';
   const e = await edge(deck);
   assert.deepEqual(e.issues, []);
   assert.deepEqual(sz(e.pptx, 1), sz(e.pptx, 2), 'edge: the labels as large as fill draws them');
+  assert.deepEqual(sz(e.pptx, 4), sz(e.pptx, 5), 'edge, shares chosen: the labels as large');
   assert.deepEqual(e.warnings.filter(w => w.message.includes('deck-full-width')).map(w => `${w.path}: ${w.message}`), [message]);
   const f = path.join(tmp, 'column-grow.json'), out = path.join(tmp, 'column-grow.pptx');
   fs.writeFileSync(f, JSON.stringify(deck));
@@ -209,6 +213,7 @@ test('a column\'s labels drawn larger (ADR 0085) stay that size when widened; de
   assert.equal(r.status, 0, r.stderr);
   const cli = new Uint8Array(fs.readFileSync(out));
   assert.deepEqual(sz(cli, 1), sz(cli, 2), 'CLI: the labels as large as fill draws them');
+  assert.deepEqual(sz(cli, 4), sz(cli, 5), 'CLI, shares chosen: the labels as large');
   assert.deepEqual(r.stderr.split('\n').filter(l => l.includes('deck-full-width')), [`⚠ ${message}`]);
   const loaded = loadDeck(f);
   assert.ok(loaded.ok);
