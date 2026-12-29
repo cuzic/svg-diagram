@@ -65,6 +65,8 @@ export function placeFlowShape<B extends FlowShapeBand>(b: B, x: number, y: numb
 export type FlowLayout<B> = (b: B, out: LaidOutFlowShape, t: Texts, anchor: AnchorFn, roles: Roles) => void;
 
 /** `part`: the part the anchor is grouped in (ADR 0054), so a connector glued to it follows the item's group. */
+/** A circle meets its bounding box only at the middle of each side: connect() keeps an end there (Anchor.pointed). */
+export const ROUND: Pick<Anchor, 'pointed'> = {pointed: ['top', 'bottom', 'left', 'right']};
 export type AnchorFn = (id: string | undefined, r: Rect & Pick<Anchor, 'pointed' | 'foot'>, part?: string) => void;
 
 /** A wrapped text block: measure it first (lines, height), then place it. */

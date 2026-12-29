@@ -102,3 +102,17 @@ test('a vertical step\'s side: an end moved onto the box\'s middle stops above t
   assert.ok(c.from.y <= v.y + v.h - 16, `the start ${c.from.y} is on the straight part (above ${v.y + v.h - 16})`);
   assert.equal(c.from.y, c.to.y);
 });
+
+test('a round node (cycle, venn) keeps an end at the middle of its side: a circle meets its box only there', async () => {
+  const {cycle, venn} = await import('../lib/dsl.ts');
+  const short = (pad: number) => group([...Array.from({length: pad}, (_, i) => box({title: `x${i}`})), box({title: '短', id: 'b'})], {frame: false});
+  const cyc = () => cycle([{label: '計画', id: 'p'}, {label: '実行', id: 'd'}, {label: '評価', id: 'c'}, {label: '改善', id: 'a'}]);
+  for (const [pad, id] of [[0, 'p'], [2, 'd'], [3, 'c']] as const) {
+    const l = await render(row([cyc(), short(pad)], {gap: 48}), connect(`${id}:right`, 'b:left'));
+    const v = chevronStep(l, id);
+    assert.equal(l.connects[0]!.from.y, v.y + v.h / 2, `cycle ${id}: was moved ${pad ? 'up to 17' : '21'}px off the middle, 3-6px off the circle`);
+  }
+  const vn = await render(row([venn([{name: 'A', id: 'va'}, {name: 'B', id: 'vb'}]), short(0)], {gap: 48}), connect('vb:right', 'b:left'));
+  const v = chevronStep(vn, 'vb');
+  assert.equal(vn.connects[0]!.from.y, v.y + v.h / 2, 'venn');
+});

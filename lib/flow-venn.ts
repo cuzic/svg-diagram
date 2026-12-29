@@ -2,7 +2,7 @@ import {assertScope} from './scope-name.ts';
 import type {FontFamily, Roles, TextTone} from './types/core.ts';
 import {must} from './must.ts';
 import type {VennSet, VennOpts, VennBand, LaidOutFlowShape} from './flow-types.ts';
-import {TEXT_TONES, common, checkTones, nodeOf, g4} from './flow-layout-core.ts';
+import {TEXT_TONES, common, checkTones, nodeOf, g4, ROUND} from './flow-layout-core.ts';
 import type {TextSpec, Pt, AnchorFn, Texts} from './flow-layout-core.ts';
 
 export function vennBand(sets: readonly VennSet[], opts: VennOpts = {}): VennBand {
@@ -58,7 +58,7 @@ export function layoutVenn(b: VennBand, out: LaidOutFlowShape, t: Texts, anchor:
   b.sets.forEach((s, i) => {
     const [px, py] = must(pos[i]), dx = px - mid[0], dy = py - mid[1], d = Math.hypot(dx, dy) || 1, k = three ? .5 : .42;
     out.primitives.push({k: 'circle', cx: px, cy: py, r, tone: s.tone ?? must(TONES[i]), opacity: .22, ...(DASH[i] ? {dash: DASH[i]} : {}), ...nodeOf(s)});
-    anchor(s.id, {x: px - r, y: py - r, w: 2 * r, h: 2 * r});
+    anchor(s.id, {x: px - r, y: py - r, w: 2 * r, h: 2 * r, ...ROUND});
     const at: Pt = [px + dx / d * k * r, py + dy / d * k * r]; // in the part only this set covers
     if (!s.items?.length) { centred(s.label ?? s.name, at, .8 * r); return; }
     // title (bold) above a short bullet list (left-aligned, wrapped lines hang under the text, not the bullet), the block centred on that spot

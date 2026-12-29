@@ -3,7 +3,7 @@ import {assertScope} from './scope-name.ts';
 import type {FontFamily, Rect, Roles, TextTone} from './types/core.ts';
 import {must} from './must.ts';
 import type {ConcentricRing, ConcentricOpts, ConcentricSector, ConcentricRef, ConcentricMark, MarkAt, ConcentricPlaced, ConcentricBand, FlowText, LaidOutFlowShape} from './flow-types.ts';
-import {TEXT_TONES, common, checkTones, WIDEN, refIndex, nodeOf, LINE, g4} from './flow-layout-core.ts';
+import {TEXT_TONES, common, checkTones, WIDEN, refIndex, nodeOf, LINE, g4, ROUND} from './flow-layout-core.ts';
 import type {TextSpec, Pt, AnchorFn, Texts} from './flow-layout-core.ts';
 
 export function concentricBand(rings: readonly ConcentricRing[] | number, opts: ConcentricOpts = {}): ConcentricBand {
@@ -95,7 +95,7 @@ function layoutConcentric(b: ConcentricBand, out: LaidOutFlowShape, t: Texts, an
   ordered.forEach((ring, i) => {
     const rr = radius(i);
     out.primitives.push({k: 'circle', cx, cy, r: rr, tone: ring.tone ?? must(TONES[i % 4]), opacity: .10 + (i % 2) * .05, ...(i % 2 ? {dash: '7,5'} : {}), ...nodeOf(ring)});
-    anchor(ring.id, {x: cx - rr, y: cy - rr, w: 2 * rr, h: 2 * rr});
+    anchor(ring.id, {x: cx - rr, y: cy - rr, w: 2 * rr, h: 2 * rr, ...ROUND});
   });
   if (side) {
     // the key, top to bottom from the outermost ring; each entry has a leader to a dot in its ring (on the ray to the upper right)
@@ -176,7 +176,7 @@ function layoutSectors(b: ConcentricBand, out: LaidOutFlowShape, t: Texts, ancho
   for (let i = n - 1; i >= 0; i--) {
     const ring = must(inner1st[i]), part = partStep('ring', ring.id ?? i, ring.label);
     out.primitives.push({k: 'circle', cx, cy, r: edge(i), tone: 'accent', opacity: .07, ...nodeOf(ring), part});
-    anchor(ring.id, {x: cx - edge(i), y: cy - edge(i), w: 2 * edge(i), h: 2 * edge(i)}, part);
+    anchor(ring.id, {x: cx - edge(i), y: cy - edge(i), w: 2 * edge(i), h: 2 * edge(i), ...ROUND}, part);
   }
   // the cuts between the sectors; with a centre word they start at the innermost ring (the word stands for the whole, and stays clear of them),
   // or, when there is only one ring, just outside the word

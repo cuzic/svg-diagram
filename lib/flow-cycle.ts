@@ -5,7 +5,7 @@ import {katakanaWidth} from './tree.ts';
 import type {FontFamily, Rect, Roles, TextTone} from './types/core.ts';
 import {must} from './must.ts';
 import type {FlowStep, CycleLink, CycleOpts, CycleBand, LaidOutFlowShape} from './flow-types.ts';
-import {BOX_TONES, common, focusItems, onItem, checkTones, WIDEN, refIndex, nodeOf, g4} from './flow-layout-core.ts';
+import {BOX_TONES, common, focusItems, onItem, checkTones, WIDEN, refIndex, nodeOf, g4, ROUND} from './flow-layout-core.ts';
 import type {TextSpec, Pt, AnchorFn, Texts} from './flow-layout-core.ts';
 import type {FlowTextTone} from './flow-types.ts';
 
@@ -83,7 +83,7 @@ function layoutCycle(b: CycleBand, out: LaidOutFlowShape, t: Texts, anchor: Anch
     const tone: TextTone = s.tone === 'danger' || s.tone === 'removed' ? 'danger' : s.tone === 'muted' ? 'muted' : 'accent';
     // a solid step is a filled circle (white text); the others keep the tinted ring (c1..c6: in the tone's own outline colour)
     out.primitives.push({k: 'circle', cx: nx, cy: ny, r: nr, tone, ...(isSolidTone(s.tone) ? {fill: s.tone} : isColourTone(s.tone) ? {ring: s.tone} : {}), ...nodeOf(s), part: stepPart(i)});
-    anchor(s.id, {x: nx - nr, y: ny - nr, w: 2 * nr, h: 2 * nr}, stepPart(i));
+    anchor(s.id, {x: nx - nr, y: ny - nr, w: 2 * nr, h: 2 * nr, ...ROUND}, stepPart(i));
     const label = t.wrap(s.label, nr * 1.5), sub = s.sub ? t.wrap(s.sub, nr * 1.5, 400) : undefined, top = ny - (label.h + (sub?.h ?? 0)) / 2;
     t.place(label, nx, top, onRing(s.tone, 'text'), 'middle', stepPart(i));
     if (sub) t.place(sub, nx, top + label.h, onRing(s.tone, 'muted'), 'middle', stepPart(i));
@@ -151,7 +151,7 @@ function layoutLinked(b: CycleBand, out: LaidOutFlowShape, t: Texts, anchor: Anc
     const [px, py] = must(pos[i]), k = must(blocks[i]), part = stepPart(i);
     const tone: TextTone = x.tone === 'danger' || x.tone === 'removed' ? 'danger' : x.tone === 'muted' ? 'muted' : 'accent';
     out.primitives.push({k: 'circle', cx: px, cy: py, r: nr, tone, ...(isSolidTone(x.tone) ? {fill: x.tone} : isColourTone(x.tone) ? {ring: x.tone} : {}), ...nodeOf(x), part});
-    anchor(x.id, {x: px - nr, y: py - nr, w: 2 * nr, h: 2 * nr}, part);
+    anchor(x.id, {x: px - nr, y: py - nr, w: 2 * nr, h: 2 * nr, ...ROUND}, part);
     const top = py - (k.label.h + (k.sub?.h ?? 0)) / 2;
     t.place(k.label, px, top, onRing(x.tone, 'text'), 'middle', part);
     if (k.sub) t.place(k.sub, px, top + k.label.h, onRing(x.tone, 'muted'), 'middle', part);
