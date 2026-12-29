@@ -54,11 +54,11 @@ export function grayToneFindings(d: Pick<DiagramData, 'day' | 'appearance'>, ton
   return hits.size ? [{...fromSources([...parts].map(b => sourceOf(b))), rule: 'gray-tone-collision', severity: 'warn', message: `白黒にすると塗りの明度が近く、見分けにくいトーンの組: ${[...hits.values()].join('、')}。直し方は 2 つ: (1) トーンの塗りの明度差を L* 10 以上にする（diagram({tones: {accent: {fill: '#…'}}}) か .svg-diagram.json の "tones" で色を変える。または片方を solid / muted にする）、(2) 破線・太字・ラベルなど色以外の手がかりを足し、accept: {'gray-tone-collision': '理由'} で許容する（確認は preview --gray）`}] : [];
 }
 
-/** The header bands of a laid-out figure (ADR 0143): the group, its label (`帯 c1`, or `帯 #rrggbb` for a written stroke) and its fill. */
+/** The header bands a laid-out figure draws (ADR 0143; a dimmed group draws none): the group, its label (`帯 c1`, or `帯 #rrggbb` for a written stroke) and its fill. */
 export function headerBandSamples(laidOut: readonly object[]): [object, string, string][] {
   return laidOut.flatMap(l => {
-    const g = l as {band?: {fill: string}; tone?: string; stroke?: string};
-    return g.band ? [[l, `帯 ${g.stroke ?? g.tone ?? 'muted'}`, g.band.fill] as [object, string, string]] : [];
+    const g = l as {band?: {fill: string}; tone?: string; stroke?: string; dim?: boolean};
+    return g.band && !g.dim ? [[l, `帯 ${g.stroke ?? g.tone ?? 'muted'}`, g.band.fill] as [object, string, string]] : [];
   });
 }
 

@@ -18,6 +18,9 @@ export function stampProblems(b: {stamp?: string; stampOver?: {width: number; av
   return b.stamp && b.stampOver ? [stampTooWideMessage(b.stamp, b.w - 16, b.stampOver)] : [];
 }
 
+/** How to fix a band title that neither ink reads on (ADR 0143): the band is the frame colour, painted on each side. */
+const BAND_FIX = ". fix: give the group's stroke a dark side ({light, dark}) so the band reads on both sides, or write titleTone";
+
 export function boxLikeContrastProblems(band: LaidOutBox | LaidOutBanner | LaidOutCaption, boxTone: EmphasisTone | null, theme: Theme, tones: ToneEnv, appearance?: Appearance): string[] {
   const problems: string[] = [];
   const paint = paintOf(tones, appearance);
@@ -30,7 +33,7 @@ export function boxLikeContrastProblems(band: LaidOutBox | LaidOutBanner | LaidO
     const fg = band.dim ? PALETTE.muted : ink ?? runColorOf(tones, run.tone, boxTone ?? undefined, theme); // dim first: a dimmed solid box is white
     const delta = Math.abs(luminance(fg) - luminance(boxFill));
     if (delta < CONTRAST_THRESHOLD) {
-      problems.push(`"${run.text.slice(0, 20)}" (${fg} on ${boxFill}, in "${labelOf(band)}") has low contrast (delta=${delta.toFixed(0)}, want >= ${CONTRAST_THRESHOLD})`);
+      problems.push(`"${run.text.slice(0, 20)}" (${fg} on ${boxFill}, in "${labelOf(band)}") has low contrast (delta=${delta.toFixed(0)}, want >= ${CONTRAST_THRESHOLD})${ink ? BAND_FIX : ''}`);
     }
     // a coloured piece of the run is its own text colour on the same fill (a dimmed box paints every piece muted: the run's check covers it)
     if (!band.dim && !ink && !isColourTone(boxTone ?? undefined)) for (const sp of run.spans ?? []) { // on c1..c6 a coloured piece is drawn in the fill's text colour

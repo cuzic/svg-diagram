@@ -104,6 +104,24 @@ test('a c1 band title builds with no issue; an unreadable written titleTone warn
   assert.ok(w.some(f => f.message.includes('グループの見出し帯')), JSON.stringify(w));
 });
 
+test('a {light, dark} stroke band whose dark side reads builds in dark and auto: the build check paints the band with the stroke\'s dark side', async () => {
+  for (const appearance of ['dark', 'auto']) {
+    const {verdict} = await render(doc({appearance}).add(banded('段 1', {stroke: {light: '#a0d8ff', dark: '#1e3a5f'}})));
+    assert.deepEqual(verdict.problems, [], appearance);
+  }
+});
+
+test('an auto band unreadable on one side whatever the ink stops the build, saying how to fix it', async () => {
+  const {verdict} = await render(doc({appearance: 'auto'}).add(banded('段 1', {stroke: '#ffe08a'})));
+  assert.ok(verdict.problems.length > 0);
+  for (const p of verdict.problems) assert.match(p, /stroke.*\{light, dark\}.*titleTone/, p);
+});
+
+test('a group title icon on a band is drawn in the ink', async () => {
+  const {svg} = await render(doc().add(banded('段 1', {tone: 'c1', icon: 'monitor'})));
+  assert.match(svg, /<g [^>]*fill="#ffffff"[^>]*data-icon="monitor">/);
+});
+
 test('a title with an emphasised span is drawn wholly in the ink (SVG, HTML, PPTX)', async () => {
   const d = doc().add(banded(['段 1 ', em.accent('実行')], {tone: 'c1'}));
   const {svg, html} = await render(d, true);
@@ -113,6 +131,9 @@ test('a title with an emphasised span is drawn wholly in the ink (SVG, HTML, PPT
   const slide = await slideOf(d);
   assert.doesNotMatch(slide, new RegExp(ACCENT_BLUE.slice(1).toUpperCase()));
   assert.match(slide, /<a:srgbClr val="FFFFFF"\/><\/a:solidFill><a:latin[^>]*\/><a:ea[^>]*\/><\/a:rPr><a:t>実行<\/a:t>/);
+  // the piece is not told apart by colour on the band, so no a11y-color-only-emphasis; the same title without a band has one
+  assert.deepEqual(await findings(d, 'a11y-color-only-emphasis'), []);
+  assert.equal((await findings(doc().add(group([box({title: '計画'})], {title: ['段 1 ', em.accent('実行')], tone: 'c1'})), 'a11y-color-only-emphasis')).length, 1);
 });
 
 test('gray-tone-collision: c1 and c2 bands collide, c1 and c3 do not; a c1 box and a c1 band are not compared; a muted band and a c2 band collide', async () => {
@@ -123,6 +144,9 @@ test('gray-tone-collision: c1 and c2 bands collide, c1 and c3 do not; a c1 box a
   assert.match(c12[0]!.message, /stroke/);
   assert.deepEqual(await pair({tone: 'c1'}, {tone: 'c3'}), []);
   assert.deepEqual(await findings(doc().add(row([box({title: '計画', tone: 'c1'}), banded('段 1', {tone: 'c1'})])), 'gray-tone-collision'), []);
+  // a dimmed group draws no band, so its band is no sample
+  const dimmed = doc({spotlight: ['x']}).add(row([banded('段 1', {tone: 'c1'}), banded('段 2', {tone: 'c2'})]), box({id: 'x', title: '実行'}));
+  assert.deepEqual(await findings(dimmed, 'gray-tone-collision'), []);
   const mc = await pair({}, {tone: 'c2'});
   assert.equal(mc.length, 1);
   assert.match(mc[0]!.message, /帯 muted・帯 c2/);
@@ -165,6 +189,17 @@ test('a row of two banded groups, one title wrapping: the bands are as tall as t
   assert.equal(a!.y, b!.y, 'the content starts at the same height');
 });
 
+test('areas(): bands line up per row; an area spanning rows counts in the row it starts in', async () => {
+  const two = framesOf(await laidOf(doc({width: 480}).add(areas(['a b', 'c d'], {a: banded('段 1', {tone: 'c1'}), b: banded(LONG, {tone: 'c3'}), c: banded('段 3', {tone: 'c1'}), d: banded('段 4', {tone: 'c3'})}))));
+  const hs = two.map(f => f.band!.h);
+  assert.equal(hs[0], hs[1]);
+  assert.equal(hs[2], hs[3]);
+  assert.ok(hs[2]! < hs[0]!, `the second row keeps its own height: ${hs}`);
+  const span = framesOf(await laidOf(doc({width: 480}).add(areas(['a b', 'a c'], {a: banded('段 1', {tone: 'c1'}), b: banded(LONG, {tone: 'c3'}), c: banded('段 3', {tone: 'c1'})}))));
+  assert.equal(span[0]!.band!.h, span[1]!.band!.h, 'a starts in the first row');
+  assert.ok(span[2]!.band!.h < span[0]!.band!.h);
+});
+
 test('areas(): bands of groups starting in the same row are as tall as the tallest', async () => {
   sameBands(await laidOf(doc({width: 480}).add(areas(['a b'], {a: banded('段 1', {tone: 'c1'}), b: banded(LONG, {tone: 'c3'})}))));
 });
@@ -188,7 +223,15 @@ test('SVG, HTML and PPTX draw the same band colour and ink; the PPTX band is a r
   assert.match(html!, /color:#ffffff">段 1</);
   const slide = await slideOf(d);
   assert.match(slide, /<a:prstGeom prst="round2SameRect">[^]*?<\/a:prstGeom><a:solidFill><a:srgbClr val="817201"\/><\/a:solidFill><a:ln><a:noFill\/><\/a:ln>/);
-  assert.match(slide, /<a:srgbClr val="FFFFFF"\/><\/a:solidFill><a:latin[^>]*\/><a:ea[^>]*\/><\/a:rPr><a:t>段 1<\/a:t>/);
+  assert.match(slide, /<a:srgbClr val="FFFFFF"\/><\/a:solidFill><a:latin[^>]*\/><a:ea[^>]*\/><\/a:rPr><a:t>段 1<\/a:t>/);  // the band reaches the outer edge of the (dashed) frame's stroke at the top and the sides, so the top edge reads solid
+  const div = (re: RegExp) => { const m = re.exec(html!); assert.ok(m, String(re)); return m!.slice(1, 4).map(Number); };
+  const [fl, ft, fw] = div(/<div class="sd-b" style="left:([\d.]+)px;top:([\d.]+)px;width:([\d.]+)px;[^"]*border:2\.5px dashed/);
+  const [bl, bt, bw] = div(/<div class="sd-b" style="left:([\d.]+)px;top:([\d.]+)px;width:([\d.]+)px;[^"]*background:#817201;border-radius/);
+  assert.deepEqual([bl, bt, bw], [fl, ft, fw]);
+  const xf = (name: string) => { const m = new RegExp(`name="${name}[^"]*"[^]*?<a:off x="(\\d+)" y="(\\d+)"/><a:ext cx="(\\d+)"`).exec(slide); assert.ok(m, name); return m!.slice(1, 4).map(Number); };
+  const [px0, py0, pw] = xf('frame'), [qx, qy, qw] = xf('band');
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) <= 1, `${a} vs ${b}`);
+  near(qx!, px0! - 11906); near(qy!, py0! - 11906); near(qw!, pw! + 23813);
 });
 
 test('a dimmed banded group: no coloured band, the title muted', async () => {
