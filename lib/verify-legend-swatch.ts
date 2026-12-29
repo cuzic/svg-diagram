@@ -39,7 +39,7 @@ function collisions(laid: LaidOutLegend, tones: ToneEnv, day: Theme, paint: (hex
     if (a.label === b.label || !ca || !cb || ca.key !== cb.key) continue;
     const fix = ca.tone === cb.tone
       ? '別の role かトーンにするか、見分けが要らないなら accept する'
-      : '片方のトーンを替えるか、tones（diagram({tones}) か .svg-diagram.json の "tones"）で色を替える';
+      : '片方のトーンを替える（または diagram({tones}) か .svg-diagram.json の "tones" で色を替える）';
     out.push({...at(laid), rule: 'legend-swatch-identical', severity: 'warn', message: `凡例の『${a.label}』と『${b.label}』の見本が同じに見える。${fix}`});
   }
   return out;
