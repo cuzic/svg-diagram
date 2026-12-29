@@ -15,11 +15,12 @@ export const rowPptx: PptxAdapter<LaidOutOf<'row'>> = (band, ctx) => {
   const shown = band.children.filter(c => visibleAt(c, ctx.stage));
   if (!shown.every(c => boxIconDrawable(c, ctx)) || !(band.approvals ?? []).every(a => approvalDrawable(a))) return undefined; // a picture (ADR 0096 D2)
   const gid = ctx.next();
-  // a row({id}) names its slots (`id#2`, `id#2-3`, layout-row.ts): its box answers to that name too (the boxes of a row fill its height, so an end on the slot's edge is on the box's)
+  // a row({id}) names its slots (`id#2`, `id#2-3`, layout-row.ts): its box answers to that name too (slide-core.ts glues a connect to it only where the end is on the box's edge)
   const slots = colSlots(band.children); // a child with no `col` takes the next column: the n-th child on a row without `cols`
+  // a row with no id still keys its boxes for its own arrows, under a name no connect can write (it starts with a NUL)
   const slotOf = (c: (typeof band.children)[number]): string | undefined => {
     const s = slots[band.children.indexOf(c)];
-    return band.id && s ? `${band.id}#${s.span > 1 ? `${s.col}-${s.col + s.span - 1}` : s.col}` : undefined;
+    return s ? `${band.id ?? `\0row${gid}`}#${s.span > 1 ? `${s.col}-${s.col + s.span - 1}` : s.col}` : undefined;
   };
   const inner = shown.map(c => boxPptxIn(c, ctx, slotOf(c))).join('');
   const group = groupXml(gid, namedAs('row', '', band.id), band, inner);

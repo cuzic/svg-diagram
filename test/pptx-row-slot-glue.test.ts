@@ -52,3 +52,29 @@ test('boxPptxIn: the box is registered under its own id and under the slot name,
   assert.deepEqual([...glued.keys()], ['a', 'r#2']);
   assert.equal(glued.get('a')!.id, glued.get('r#2')!.id);
 });
+
+test('a row with no id: its own arrows are glued all the same (PR #768 round 1 M1)', async () => {
+  assert.deepEqual(await glue(steps([{title: '受付'}, {title: '審査'}])), [{st: 'box: 受付#3', end: 'box: 審査#1'}]);
+});
+
+test('a slot wider than its box (fit: content): a line from the slot\'s side is not glued to the box\'s side; up and down it is (PR #768 round 1 m1)', async () => {
+  const r = () => row([box({title: 'A', col: 1, span: 3, fit: 'content'}), box({title: 'Z', id: 'z', col: 5})], {cols: 6, id: 'r'});
+  assert.deepEqual(await glue(r(), connect('r#1-3:right', 'z:left')), [{st: null, end: 'box: Z [z]#1'}]);
+  assert.equal((await glue(r(), connect('r#1-3', 'z')))[0]!.st, null, 'no side: the end is the slot\'s centre');
+  assert.deepEqual(await glue(r(), box({title: '下', id: 'b'}), connect('r#1-3:bottom', 'b:top')), [{st: 'box: A#2', end: 'box: 下 [b]#0'}]);
+});
+
+test('a child hidden at a stage: the shown ones keep their own slots (PR #768 round 1 n1)', async () => {
+  const {laidOut} = await renderDiagram(diagram({theme: 'blue', title: 't', width: 900}).add(
+    row([box({title: 'A', reveal: 2}), box({title: 'B'}), box({title: 'C'})], {cols: 3, id: 'r'}), box({title: '下', id: 'b'}), connect('r#3:bottom', 'b:top')), {name: 'x.svg', budget: 'cacheOnly'});
+  const {planSlideWith} = await import('../lib/pptx/slide-core.ts');
+  const {bandXml} = await import('../lib/pptx/bands.ts');
+  const xml = planSlideWith(laidOut, fontsOf(), bandXml, {stage: 2}).xml;
+  assert.match(xml, />A<\/a:t>/, 'stage 2 shows A');
+  const early = planSlideWith(laidOut, fontsOf(), bandXml, {stage: 1}).xml;
+  assert.doesNotMatch(early, />A<\/a:t>/);
+  const earlyName = new Map([...early.matchAll(/<p:cNvPr id="(\d+)" name="([^"]*)"/g)].map(m => [m[1], m[2]])).get(/<a:stCxn id="(\d+)"/.exec(early)?.[1] ?? '');
+  assert.equal(earlyName, 'box: C', 'A hidden: r#3 is still C');
+  const name = new Map([...xml.matchAll(/<p:cNvPr id="(\d+)" name="([^"]*)"/g)].map(m => [m[1], m[2]])).get(/<a:stCxn id="(\d+)"/.exec(xml)?.[1] ?? '');
+  assert.equal(name, 'box: C');
+});

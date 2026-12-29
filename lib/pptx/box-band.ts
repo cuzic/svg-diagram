@@ -25,7 +25,7 @@ export const boxIconDrawable = (b: BoxLike, ctx: Ctx): boolean => {
   return iconPaths(b.iconGlyph as IconGlyph, at.x, at.y, at.size) !== null;
 };
 
-/** `slot`: the row's name for this box (`row#2`, `row#2-3`), so a connect to that slot is glued to the box. */
+/** `slot`: the row's name for this box (`row#2`, `row#2-3`), so a connect to that slot is glued to the box. Apart from boxPptx, the band adapter, whose third argument is the band's index. */
 export const boxPptxIn = (b: BoxLike, ctx: Ctx, slot?: string): string | undefined => {
   if (!boxIconDrawable(b, ctx)) return undefined;
   const id = ctx.next();
