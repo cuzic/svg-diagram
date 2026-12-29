@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="196" viewBox="0 0 940 196" role="img" aria-labelledby="svg-title">
+  <title id="svg-title">問い合わせの多い 3 拠点（件）</title>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.12.0","source":"examples/highlight-table.ts","sourceSha256":"df999820aaf267ee363114aa0169189196f2e1d5b0e4f6a2fe057e033807d1fc","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="940" height="196" fill="#ffffff"/>
+
+  <path d="M72,20 L72,146" fill="none" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M235,20 L235,146" fill="none" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M397,20 L397,146" fill="none" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M559,20 L559,146" fill="none" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M721,20 L721,146" fill="none" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M883,20 L883,146" fill="none" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M72,140 L883,140" fill="none" stroke="#e0d6c5" stroke-width="2"/>
+  <path d="M72.33,20 H740.5 V48 H72.33 Z" fill="#1d5fa8"/>
+  <path d="M72.33,66 H669.15 V94 H72.33 Z" fill="#6f6659"/>
+  <path d="M72.33,112 H550.76 V140 H72.33 Z" fill="#6f6659"/>
+  <text x="72" y="162" text-anchor="middle" font-size="14" fill="#6f6659">0</text>
+  <text x="235" y="162" text-anchor="middle" font-size="14" fill="#6f6659">100</text>
+  <text x="397" y="162" text-anchor="middle" font-size="14" fill="#6f6659">200</text>
+  <text x="559" y="162" text-anchor="middle" font-size="14" fill="#6f6659">300</text>
+  <text x="721" y="162" text-anchor="middle" font-size="14" fill="#6f6659">400</text>
+  <text x="883" y="162" text-anchor="middle" font-size="14" fill="#6f6659">500</text>
+  <text x="64" y="39" text-anchor="end" font-size="14" fill="#22201b">拠点 A</text>
+  <text x="735" y="39" text-anchor="end" font-size="14" font-weight="700" fill="#ffffff">412</text>
+  <text x="64" y="85" text-anchor="end" font-size="14" fill="#22201b">拠点 B</text>
+  <text x="663" y="85" text-anchor="end" font-size="14" font-weight="700" fill="#ffffff">368</text>
+  <text x="64" y="131" text-anchor="end" font-size="14" fill="#22201b">拠点 C</text>
+  <text x="545" y="131" text-anchor="end" font-size="14" font-weight="700" fill="#ffffff">295</text>
+</svg>

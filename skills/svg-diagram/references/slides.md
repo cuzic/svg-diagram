@@ -55,10 +55,12 @@
 ### 要点の図と表の全体（表の多いデッキ）
 
 - 表をそのまま本編に並べると、どこを見ればよいか分からない（`deck-table-heavy` の警告。ADR 0095 D33）。本編には言いたいことの要点の図（上位 3 つの `bars` など）を置き、表の全体は付録に回して `{ref:}` でつなぐ。タイトルで言う数字（「半分あまり」なら合計と割合）は、要点のスライドの `callouts` か表に書く（デッキの JSON に手で書いた数字は、データを変えたら書き直す）。
-- データは 1 つの `.ts` に 1 度だけ書く。要点の図の `.ts` がデータを `export const` し、表の全体の `.ts` はそれを `import` する（数字が 2 か所でずれない）。データだけの `.ts` を別に置き、両方の図から `import` してもよい。デッキの `figure` に書いた `.ts` は既定の export（`export default function define()`）だけを描くので、図ごとに 1 つの `.ts` にする。
+- データは 1 つの `.ts` に 1 度だけ書き、要点の図と表の全体をその `.ts` の 2 つの名前付き export（`export function top()`・`export function all()`）にする。デッキは `"figure": "highlight-table.ts#top"` と `"figure": "highlight-table.ts#all"` で名指しする（ADR 0148。`#` の後ろは関数の名前。引数なしで `diagram()` を返す関数だけを受ける。`columns` / `cells` の `figure` も同じ）。`#` を書かなければ既定の export を描く。図ごとに `.ts` を分け、データを `export const` して `import` する形も、今までどおり描ける。
+- export の間で共有するデータは書き換えない（`sort()` などは `[...SITES].sort()` のように写しに。同じ描画の中でモジュールは 1 回だけ読まれるので、書き換えると描く順で図が変わる）。
+- `check plan.ts`・`build` は既定の export だけを見る。名前付き export の図の誤りと警告は、デッキを描く `pptx-deck`・`slides <deck.json>`・`serve`・`site` がスライドごとに出す。`examples/` に置く `.ts` には既定の export も書く（CI の `check --strict examples/*.ts` が既定の export を読む）。
 - 参照は**デッキの JSON**に書く: 要点のスライドの `callouts` に「10 拠点すべての数字は{ref:all}の表に載せた」、表のスライドの `lead` に「要点は{ref:summary}。」。`.ts` の図の中の `{ref:}` は置き換わらない（`ref-in-figure`）。
 - 表のスライドは `"appendix": true` の節に入れる（`deck-table-heavy` で数えない）。ただし `deck-table-heavy` が読むのは JSON の図だけで、`.ts` の表のスライドは節にかかわらず数えない（警告が出ないので、本編に表が続いていないかは自分で読み直す）。付録でもタイトルは結論の文にする（「付録:」で始めると `deck-title-label`）。
-- 例: `examples/highlight-table-deck.json`（`examples/highlight-table-top.ts` と `examples/highlight-table-all.ts`）。
+- 例: `examples/highlight-table-named-deck.json`（1 つの `examples/highlight-table.ts` の `#top` と `#all`）。2 つの `.ts` に分けた形は `examples/highlight-table-deck.json`（`examples/highlight-table-top.ts` と `examples/highlight-table-all.ts`）。
 
 ### 表を図に替える（ADR 0146）
 
@@ -74,7 +76,7 @@
 - 本線と枝の書き方: 枝の箱は本線の段の真上・真下の列に置き（`col`。間の段は `span` で埋める）、上下の線は `connect('c2:bottom', 'b1:top', {label: '既存の顧客'})` のように辺を書いた直線にする（`elbow` にしない。両端の x の違いが 12px 以内なら垂直にそろい、ラベルは線の横に出る）。枝の箱どうしは `b1:right` → `b2:left` と辺を書く（中心どうしだと線が箱の文字を横切る）。ラベル付きの上下の線には、`diagram({gap})` で検査が示す間（「32px or more」など）まで広げる（既定の間ではラベルが端の箱に重なって止まる。chevron の段への線では間は自動で広がらない。例は 48）。
 - 本線の段の間はつながっているとみなされる（`graph-disconnected` の `accept` は要らない）。
 - 列の番号は手で合わせる: 本線に段を足したら、枝の `col` と `cols` も直す（書き間違えても検査は気づかず、枝が別の段の下に出るだけ）。枝に置ける箱の数は、分かれる段から戻る段までの列の数まで。`steps` の段の間に札（`approvals`）を置くと列がずれるので、枝を付けるときは使わない。
-- `.ts` でしか書けない（JSON spec・MCP には `row` / `box` / `connect` が無い）。CLI のデッキには `"figure": "x.ts"` で置ける。MCP の `render_deck` には置けない。
+- `.ts` でしか書けない（JSON spec・MCP には `row` / `box` / `connect` が無い）。CLI のデッキには `"figure": "x.ts"`（名前付き export は `"x.ts#name"`）で置ける。MCP の `render_deck` には置けない。
 
 ### 動画（deck.json のファイルだけ。ADR 0124）
 
