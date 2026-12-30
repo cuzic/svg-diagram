@@ -152,7 +152,8 @@ test('stretchColumns, amendment 2026-12-29: each column\'s scale picked again; u
   assert.deepEqual(await stretchColumns(rooms, 1.5, true, from, draw), [{value: 'c0 at 508', miss: null}, {value: 'c1 at 508', miss: null}]);
   // same: column 1 as found at 200 (500 tall, k 1) with a check (a wrapped command, say), picked again alone to the cap at 381 without it;
   // the check back at 500, the width of the least scale: not a new one against the figure as found, so laid out there
-  const flagged = [from[0], {...from[1], w: 200, h: 500, flags: ['x']}] as const, back = async (j: number, width: number): Promise<Drawn<string>> => ({...await draw(j, width), flags: j === 1 && width === 508 ? ['x'] : []});
+  const flagged = [from[0]!, {...from[1]!, w: 200, h: 500, flags: ['x']}];
+  const back = async (j: number, width: number): Promise<Drawn<string>> => { const d = await draw(j, width); return d.ok ? {...d, flags: j === 1 && width === 508 ? ['x'] : []} : d; };
   assert.deepEqual(await stretchColumns(rooms, 1.5, true, flagged, back), [{value: 'c0 at 508', miss: null}, {value: 'c1 at 508', miss: null}]);
 });
 
@@ -428,7 +429,7 @@ test('deck-fill-width on a full slide (amendment 2026-12-29): not said, as the s
   assert.match(said(fill)[0] ?? '', /^slides\[0\]\.figure: /);
   assert.deepEqual(said(full), []);
   // the narrow table with its width and without it: one scale once widened, so leaving the width out gains nothing
-  const free = await edge({slides: [{title: '幅を書かない表', figure: (({width: _w, ...rest}) => rest)(long(6, {width: 480})), fit: 'full'}]});
+  const free = await edge({slides: [{title: '幅を書かない表', figure: long(6, {}), fit: 'full'}]});
   near(full.slides[0]?.scale ?? 0, free.slides[0]?.scale ?? 1, 2e-3, 'with its width and without it');
   const f = path.join(tmp, 'fill-width-full.json');
   fs.writeFileSync(f, JSON.stringify({slides: slides('full', false)}));
