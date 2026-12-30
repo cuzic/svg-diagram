@@ -118,7 +118,9 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
   /** ADR 0106 D5: the `deck-fill-width` warning for a spec that gives its own width, planned as `f` in `room` on a 'fill' slide (no `accept` here: the project's is not read). */
   const fillWidth = async (spec: unknown, f: FigurePlan, room: {w: number; h: number}, cap: number, path: string, inset = 0): Promise<void> => {
     // ADR 0094 A3-2: until simplification, drawAt charges the same trials (including bisection) as the main search.
-    // ADR 0147 amendment 2026-12-29: a 'full' figure (inset) comes to the same scale with its width or without it, so there is nothing to say
+    // ADR 0147 amendment 2026-12-29: a 'full' figure (inset) is not told: widened, it comes to the same scale with its width or without it;
+    // one that could not be widened is told by deck-full-width where the slide says 'full'.
+    // shortcut: a figure under a deck-level 'full' kept as it was gets neither warning; tell it from the stretch's miss if one turns up
     if (work?.simplified || inset) return;
     if (typeof spec !== 'object' || spec === null || Array.isArray(spec) || (spec as {width?: unknown}).width === undefined) return;
     const {width: _own, ...rest} = spec as Record<string, unknown>;

@@ -155,6 +155,11 @@ test('stretchColumns, amendment 2026-12-29: each column\'s scale picked again; u
   const flagged = [from[0]!, {...from[1]!, w: 200, h: 500, flags: ['x']}];
   const back = async (j: number, width: number): Promise<Drawn<string>> => { const d = await draw(j, width); return d.ok ? {...d, flags: j === 1 && width === 508 ? ['x'] : []} : d; };
   assert.deepEqual(await stretchColumns(rooms, 1.5, true, flagged, back), [{value: 'c0 at 508', miss: null}, {value: 'c1 at 508', miss: null}]);
+  // same: column 1 as found at 200 (150 tall, at the cap 1.5) cannot be laid out at 381, its own width (a miss), but can at 500, the least
+  // scale's: laid out there, no miss; when it cannot be there either, kept as found with the miss
+  const small = [from[0]!, {...from[1]!, w: 200, h: 150}], failing = (bad: number[]) => async (j: number, width: number): Promise<Drawn<string>> => j === 1 && bad.includes(width) ? {ok: false, why: 'x'} : draw(j, width);
+  assert.deepEqual(await stretchColumns(rooms, 1.5, true, small, failing([389])), [{value: 'c0 at 508', miss: null}, {value: 'c1 at 508', miss: null}]);
+  assert.deepEqual(await stretchColumns(rooms, 1.5, true, small, failing([389, 508])), [{value: 'c0 at 508', miss: null}, {value: 'c1 as found', miss: {why: 'place'}}]);
 });
 
 const frames = (pptx: Uint8Array | null, n: number) => [...slideXml(pptx, n).matchAll(new RegExp(FRAME.source, 'g'))].map(m => ({x: Number(m[1]), y: Number(m[2]), w: Number(m[3]), h: Number(m[4])}));

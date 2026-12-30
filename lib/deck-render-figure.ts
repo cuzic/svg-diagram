@@ -182,7 +182,9 @@ export async function fillWidthWarning(i: number, spec: unknown, source: string 
     own = rest;
   }
   if (opts.full) inset = await insetOf(spec, source, loadOnce(loaded, cfg, opts.fresh), opts.name);
-  // ADR 0147 amendment 2026-12-29: a 'full' figure (inset) has its scale picked again once widened, to the same with its width or without it
+  // ADR 0147 amendment 2026-12-29: a 'full' figure (inset) is not told: widened, its scale is picked again to the same with its width or
+  // without it; one that could not be widened is told by deck-full-width where the slide says 'full'.
+  // shortcut: a figure under a deck-level 'full' kept as it was gets neither warning; tell it from the stretch's miss if one turns up
   if (inset) return undefined;
   const note = await fillWidthNote(room.box, room.cap, measured(written, inset), async width => {
     const r = source ? await renderDeckFigure(i, spec, source, cfg, {...base, sourceWidth: width ?? DOC_LAYOUT_WIDTH})
