@@ -135,9 +135,18 @@ test('stretchToRoom, amendment 2026-12-29: the scale picked again, the narrowest
   // a figure that gets lower as it narrows (a venn beside the table, say): its height 0.5 × w + 100, so as drawn at 1168 / w it is
   // 584 + 116800 / w, within 800 from w 541. Found there, not stopped at the width at which the widened figure's height would fit (1212)
   {
-    const lower = async (width: number): Promise<Drawn<string>> => { const w = width - 8; return {ok: true, w, h: 0.5 * w + 100, value: `at ${width}`, flags: []}; };
+    let drawn = 0;
+    const lower = async (width: number): Promise<Drawn<string>> => { drawn++; const w = width - 8; return {ok: true, w, h: 0.5 * w + 100, value: `at ${width}`, flags: []}; };
     const got = await stretchToRoom({w: 1168, h: 800}, 0.8, {ok: true, w: 600, h: 1000, value: 'as found', flags: []}, lower, 4, 3);
     assert.deepEqual(got, {value: 'at 549', miss: null});
+    assert.ok(drawn <= 14, `${drawn} drawings: two guesses, then halving`);
+  }
+  // a table that comes to the cap: its height (300 from 700 px) fits at the cap's width, floor(1168 / 1.5) = 778: drawn there at once
+  {
+    widths.length = 0;
+    const flat = async (width: number): Promise<Drawn<string>> => { widths.push(width); const w = width - 8; return {ok: true, w, h: w < 700 ? 1000 : 300, value: `at ${width}`, flags: []}; };
+    assert.deepEqual(await stretchToRoom(box, k, {...from, w: 600}, flat, 4, 1.5), {value: 'at 786', miss: null});
+    assert.deepEqual(widths, [2344, 786]);
   }
   // a width that cannot be laid out, or that raises a check the figure as found does not, is passed over: the narrowest past them that fits
   for (const [what, bad] of [['cannot be laid out', {ok: false as const, why: 'x'}], ['a new check', null]] as const) {

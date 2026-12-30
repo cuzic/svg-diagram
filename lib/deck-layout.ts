@@ -859,14 +859,14 @@ async function stretch<T>(box: {w: number; h: number}, k: number, from: DrawnOk<
   if (flags.length) return {d: from, miss: {why: 'flags', flags}};
   // the narrowest width that fits is searched between the cap's width (lo + 1) and the one just drawn (hi), by halving: narrower is drawn
   // larger, and (as drawn at that scale) taller, so past a width that does not fit none does
-  let lo = Math.floor(box.w / cap + 1e-9) - 1, hi = target, best = d, guessing = true;
+  let lo = Math.floor(box.w / cap + 1e-9) - 1, hi = target, best = d, guesses = 2;
   while (hi - lo > 1) {
-    // until a width does not fit, guessed first: the width at which `best`'s height would just fit, then one narrower. A table, whose height
-    // does not fall as it narrows, is done there in two drawings; a figure whose height does (a venn beside it) goes on by halving
-    const guess = Math.min(Math.ceil(box.w * best.h / box.h - 1e-9), hi - 1);
-    const width = guessing && guess > lo ? guess : Math.floor((lo + hi) / 2), x = await draw(width + 2 * inset);
+    // at most two guesses, until a width does not fit: the width at which `best`'s height would just fit (the cap's, if that is narrower),
+    // then one narrower. A table whose height does not change there is done in them; anything else goes on by halving
+    const guess = Math.max(lo + 1, Math.min(Math.ceil(box.w * best.h / box.h - 1e-9), hi - 1));
+    const width = guesses-- > 0 ? guess : Math.floor((lo + hi) / 2), x = await draw(width + 2 * inset);
     if (x.ok && x.h * Math.min(box.w / width, cap) <= box.h + 1e-9 && x.flags.every(f => from.flags.includes(f))) { hi = width; best = x; }
-    else { lo = width; guessing = false; }
+    else { lo = width; guesses = 0; }
   }
   return {d: best, miss: null};
 }
