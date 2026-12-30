@@ -87,7 +87,7 @@ export async function renderDeckFigure(i: number, spec: unknown, source: string 
     const out = await stretchToRoom(box, k, from, async width => {
       const r = await (source ? draw(s, undefined, textSize, width) : width > DOC_LAYOUT_WIDTH ? draw(s, width, textSize) : draw({...s as object, width}, undefined, textSize));
       return r.ok ? measured(r.result, inset) : {ok: false, why: r.why};
-    }, inset);
+    }, inset, cap);
     const said = out.miss && opts.full?.warn && !cfg.accept?.[FULL_WIDTH_RULE] ? fullWidthMessage(out.miss) : undefined;
     return {result: out.value, ...(said ? {fullWidth: said} : {})};
   };
@@ -182,6 +182,10 @@ export async function fillWidthWarning(i: number, spec: unknown, source: string 
     own = rest;
   }
   if (opts.full) inset = await insetOf(spec, source, loadOnce(loaded, cfg, opts.fresh), opts.name);
+  // ADR 0147 amendment 2026-12-29: a 'full' figure (inset) is not told: widened, its scale is picked again to the same with its width or
+  // without it; one that could not be widened is told by deck-full-width where the slide says 'full'.
+  // shortcut: a figure under a deck-level 'full' kept as it was gets neither warning; tell it from the stretch's miss if one turns up
+  if (inset) return undefined;
   const note = await fillWidthNote(room.box, room.cap, measured(written, inset), async width => {
     const r = source ? await renderDeckFigure(i, spec, source, cfg, {...base, sourceWidth: width ?? DOC_LAYOUT_WIDTH})
       : await renderDeckFigure(i, width === null || width > DOC_LAYOUT_WIDTH ? own : {...own, width}, undefined, cfg, {...base, ...(width !== null && width > DOC_LAYOUT_WIDTH ? {wide: width} : {})});
@@ -236,8 +240,8 @@ export async function growColumnFigure(i: number, j: number, spec: unknown, sour
 export interface ColumnDrawing {spec: unknown; source?: string; name?: string; result: RenderResult; textSize?: number; inset: number}
 
 /**
- * ADR 0147 D7: a 'full' slide's column (or cell) figures laid out again as wide as their rooms (`rooms[j]`), each at the scale it is placed
- * at (with `same`, columnScale 'same', the least of them), with the larger labels it was drawn with. Each comes back with the
+ * ADR 0147 D7: a 'full' slide's column (or cell) figures laid out again as wide as their rooms (`rooms[j]`), each at its own scale picked
+ * again up to `cap` (with `same`, columnScale 'same', then at the least any came to: stretchColumns), with the larger labels it was drawn with. Each comes back with the
  * `deck-full-width` warning when it was kept as it was and `warn` (the slide says 'full' itself), unless the deck accepts it.
  */
 export async function widenColumnFigures(i: number, cols: readonly (ColumnDrawing | undefined)[], rooms: readonly ({w: number; h: number} | null | undefined)[], cap: number, same: boolean, cfg: Config, opts: {fresh?: boolean; loaded?: Map<string, Promise<Diagram>>; warn: boolean}): Promise<({result: RenderResult; fullWidth?: string} | undefined)[]> {

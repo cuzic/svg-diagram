@@ -334,7 +334,7 @@ export const columnLayoutWidth = (px: number, range: {min: number; max: number})
 /**
  * The scale of each column's (or cell's) figure in its room (`rooms[j]`): as large as it fits up to `cap`, its inset (ADR 0147 D2) left out
  * of its width; with `same` (columnScale 'same'), every figure at the least of them. Undefined where there is no figure or room. ADR 0147 D7
- * widens a 'full' slide's column figures at these scales, so they are placed at them again.
+ * (stretchColumns) picks a 'full' slide's column figures' scales again from their own, and lays them out so these come out as picked.
  */
 export function columnScales(figures: readonly (FigureIn | undefined)[], rooms: readonly ({w: number; h: number} | null | undefined)[], cap: number, same: boolean): (number | undefined)[] {
   const ks = figures.map((f, j) => { const r = rooms[j]; return f && r ? Math.min(r.w / contentWidth(f.w, f.inset ?? 0), r.h / f.h, cap) : undefined; });
@@ -840,33 +840,62 @@ export type StretchMiss = {why: 'height'} | {why: 'flags'; flags: string[]} | {w
  * ADR 0147 D3 (2., 3.): a figure (`from`, its width without its inset, drawn at scale `k` in `box`) laid out again at the width that brings
  * its lines to the room's edges at the same scale: floor(box.w / k) plus the inset on each side, drawn only when that is wider than it is.
  * Taken when it still fits the room's height (0.5px to spare), raises no check `from` does not and can be laid out; else `from` and why.
- * `draw` gives the width without the inset (as fillSearch's does). The scale is not changed, so the text stays as large as it was.
+ * `draw` gives the width without the inset (as fillSearch's does). Then (amendment 2026-12-29), when `cap` is above `k`, the scale is picked
+ * again: the narrowest width (so the largest scale, box.w / width, up to `cap`) at which the figure, laid out again, still fits the room's
+ * height and raises no new check, so a figure that came out lower fills the height too and its text grows.
  */
-export async function stretchToRoom<T>(box: {w: number; h: number}, k: number, from: DrawnOk<T>, draw: (width: number) => Promise<Drawn<T>>, inset: number): Promise<{value: T; miss: StretchMiss | null}> {
+export async function stretchToRoom<T>(box: {w: number; h: number}, k: number, from: DrawnOk<T>, draw: (width: number) => Promise<Drawn<T>>, inset: number, cap = k): Promise<{value: T; miss: StretchMiss | null}> {
+  const {d, miss} = await stretch(box, k, from, draw, inset, cap);
+  return {value: d.value, miss};
+}
+
+async function stretch<T>(box: {w: number; h: number}, k: number, from: DrawnOk<T>, draw: (width: number) => Promise<Drawn<T>>, inset: number, cap: number): Promise<{d: DrawnOk<T>; miss: StretchMiss | null}> {
   const target = Math.floor(box.w / k + 1e-9);
-  if (!(k > 0) || target <= from.w) return {value: from.value, miss: null};
+  if (!(k > 0) || target <= from.w) return {d: from, miss: null};
   const d = await draw(target + 2 * inset);
-  if (!d.ok) return {value: from.value, miss: {why: 'place'}};
-  if (d.h * k > box.h + 0.5) return {value: from.value, miss: {why: 'height'}};
+  if (!d.ok) return {d: from, miss: {why: 'place'}};
+  if (d.h * k > box.h + 0.5) return {d: from, miss: {why: 'height'}};
   const flags = d.flags.filter(f => !from.flags.includes(f));
-  if (flags.length) return {value: from.value, miss: {why: 'flags', flags}};
-  return {value: d.value, miss: null};
+  if (flags.length) return {d: from, miss: {why: 'flags', flags}};
+  // the narrowest width that fits is searched between the cap's width (lo + 1) and the one just drawn (hi), by halving: narrower is drawn
+  // larger, and (as drawn at that scale) taller, so past a width that does not fit none does
+  let lo = Math.floor(box.w / cap + 1e-9) - 1, hi = target, best = d, guesses = 2;
+  while (hi - lo > 1) {
+    // at most two guesses, until a width does not fit: the width at which `best`'s height would just fit (the cap's, if that is narrower),
+    // then one narrower. A table whose height does not change there is done in them; anything else goes on by halving
+    const guess = Math.max(lo + 1, Math.min(Math.ceil(box.w * best.h / box.h - 1e-9), hi - 1));
+    const width = guesses-- > 0 ? guess : Math.floor((lo + hi) / 2), x = await draw(width + 2 * inset);
+    if (x.ok && x.h * Math.min(box.w / width, cap) <= box.h + 1e-9 && x.flags.every(f => from.flags.includes(f))) { hi = width; best = x; }
+    else { lo = width; guesses = 0; }
+  }
+  return {d: best, miss: null};
 }
 
 /**
- * ADR 0147 D7: a 'full' slide's column (or cell) figures laid out again as wide as their rooms (`rooms[j]`), each at the scale it is placed
- * at (columnScales: its own, or with `same` the least of them), as stretchToRoom does with one figure. `from[j]`: column j's figure (its
- * width without its `inset`); one with no inset (its width is not the deck's to choose) is kept, but counts towards `same`. One at a time,
- * in column order; `draw(j, width)` as stretchToRoom's.
+ * ADR 0147 D7: a 'full' slide's column (or cell) figures laid out again as wide as their rooms (`rooms[j]`), as stretchToRoom does with one
+ * figure, each at its own scale picked again up to `cap`. With `same` (columnScale 'same'), every figure is then placed at the least scale
+ * any came to, so the others are laid out again as wide as their rooms at it. `from[j]`: column j's figure (its width without its `inset`);
+ * one with no inset (its width is not the deck's to choose) is kept, but counts towards `same`. One at a time, in column order; `draw(j, width)` as stretchToRoom's.
  */
 export async function stretchColumns<T>(rooms: readonly ({w: number; h: number} | null | undefined)[], cap: number, same: boolean, from: readonly ((DrawnOk<T> & {inset: number}) | undefined)[], draw: (j: number, width: number) => Promise<Drawn<T>>): Promise<({value: T; miss: StretchMiss | null} | undefined)[]> {
-  const ks = columnScales(from.map(f => f && {w: f.w + 2 * f.inset, h: f.h, inset: f.inset}), rooms, cap, same);
-  const out: ({value: T; miss: StretchMiss | null} | undefined)[] = [];
+  const ks = columnScales(from.map(f => f && {w: f.w + 2 * f.inset, h: f.h, inset: f.inset}), rooms, cap, false);
+  const out: ({d: DrawnOk<T>; miss: StretchMiss | null} | undefined)[] = [];
   for (const [j, f] of from.entries()) {
     const room = rooms[j], k = ks[j];
-    out.push(!f ? undefined : !f.inset || !room || k === undefined ? {value: f.value, miss: null} : await stretchToRoom(room, k, f, width => draw(j, width), f.inset));
+    out.push(!f ? undefined : !f.inset || !room || k === undefined ? {d: f, miss: null} : await stretch(room, k, f, width => draw(j, width), f.inset, cap));
   }
-  return out;
+  if (same) {
+    const scaled = out.map((o, j) => { const r = rooms[j]; return o && r ? Math.min(r.w / o.d.w, r.h / o.d.h, cap) : undefined; });
+    const least = Math.min(...scaled.filter((k): k is number => k !== undefined));
+    for (const [j, f] of from.entries()) {
+      const o = out[j], room = rooms[j], k = scaled[j];
+      if (!f?.inset || !o || !room || k === undefined || !(k > least)) continue;
+      // from the figure as picked (it fits at least), its new checks still told against the figure as found
+      const again = await stretch(room, least, {...o.d, flags: f.flags}, width => draw(j, width), f.inset, least);
+      out[j] = {d: again.d, miss: again.miss ?? (again.d.value === o.d.value ? o.miss : null)};
+    }
+  }
+  return out.map(o => o && {value: o.d.value, miss: o.miss});
 }
 
 /** The room each figure of a slide is fitted into (ADR 0060): the slide's figure's, and each figure column's (null for a text column). */

@@ -111,14 +111,17 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
     const out = await stretchToRoom(room, k, from, async w => {
       const g = await drawAt(spec, w, textSize);
       return 'issues' in g ? {ok: false, why: g.issues[0]?.message ?? ''} : drawn(g, inset);
-    }, inset);
+    }, inset, cap);
     if (out.miss && warn && !accepted[FULL_WIDTH_RULE]) fallbacks.push({path, message: fullWidthMessage(out.miss)});
     return out.value;
   };
   /** ADR 0106 D5: the `deck-fill-width` warning for a spec that gives its own width, planned as `f` in `room` on a 'fill' slide (no `accept` here: the project's is not read). */
   const fillWidth = async (spec: unknown, f: FigurePlan, room: {w: number; h: number}, cap: number, path: string, inset = 0): Promise<void> => {
     // ADR 0094 A3-2: until simplification, drawAt charges the same trials (including bisection) as the main search.
-    if (work?.simplified) return;
+    // ADR 0147 amendment 2026-12-29: a 'full' figure (inset) is not told: widened, it comes to the same scale with its width or without it;
+    // one that could not be widened is told by deck-full-width where the slide says 'full'.
+    // shortcut: a figure under a deck-level 'full' kept as it was gets neither warning; tell it from the stretch's miss if one turns up
+    if (work?.simplified || inset) return;
     if (typeof spec !== 'object' || spec === null || Array.isArray(spec) || (spec as {width?: unknown}).width === undefined) return;
     const {width: _own, ...rest} = spec as Record<string, unknown>;
     const note = await fillWidthNote(room, cap, drawn(f, inset), async w => {
@@ -170,8 +173,8 @@ export async function renderDeckPptxEdgeWith(input: unknown, givenEngine: TextEn
     return {f, spec, inset, ...(textSize ? {textSize} : {})};
   };
   /**
-   * ADR 0147 D7: slide i's column (or cell) figures under 'full' planned again as wide as their rooms, each at the scale it is placed at
-   * (columnScale 'same': the least of them); `deck-full-width` where one is kept as it was and the slide says 'full'. Not once the layouts are simplified.
+   * ADR 0147 D7: slide i's column (or cell) figures under 'full' planned again as wide as their rooms, each at its own scale picked again
+   * up to the cap (columnScale 'same': then at the least any came to); `deck-full-width` where one is kept as it was and the slide says 'full'. Not once the layouts are simplified.
    */
   const widenColumns = async (i: number, s: DeckSpec['slides'][number], fit: FigureFit, rooms: readonly ({w: number; h: number} | null | undefined)[], cols: readonly (Planned | undefined)[]): Promise<(DeckFigure & {native: number} | undefined)[]> => {
     if (fit !== 'full' || work?.simplified) return cols.map(c => c && deckFigure(c.f, c.inset));
