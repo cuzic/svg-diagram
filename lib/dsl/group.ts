@@ -1,5 +1,5 @@
 import {resolveIcon} from '../icon-registry.ts';
-import {richField} from '../rich.ts';
+import {assertNoMarkOnBand, richField} from '../rich.ts';
 import type {Declares, HandleOf, IdsOf, Refers, RefsOf} from '../strict.ts';
 import {LIGHT_COLORS} from '../tokens.ts';
 import type {GroupBand, GroupOpts, GroupStroke} from '../types/containers.ts';
@@ -51,6 +51,7 @@ function buildGroup(children: BandInput, opts: GroupOpts, onIcon?: (band: GroupB
   if (opts.header !== undefined && opts.header !== 'text' && opts.header !== 'band') throw new Error(`group({header}) must be 'text' or 'band' (got ${JSON.stringify(opts.header)})`);
   if (opts.header === 'band' && opts.frame === false) throw new Error("group({frame: false}) draws no frame, so it takes no header: 'band'");
   if (opts.header === 'band' && !title.text) throw new Error("group({header: 'band'}) needs a title — the band is the title's strip");
+  assertNoMarkOnBand(opts.header, title.spans, 'group() title');
   if (opts.icon !== undefined && !title.text) throw new Error(`group({icon}) needs a title — the icon sits left of the title's first line`);
   const stroke: {stroke?: string; strokeDark?: string} = opts.stroke === undefined ? {} : checkStroke(opts.stroke);
   const band: GroupBand = {type: 'group', children: [children].flat(), title: title.text, ...(title.spans ? {spans: {title: title.spans}} : {}), titleTone: opts.titleTone, titleAlign: opts.titleAlign, ...(opts.header ? {header: opts.header} : {}), tone: opts.tone ?? 'muted', dashed: opts.dashed ?? (opts.tone === 'plain' ? true : undefined), pad: opts.pad ?? (opts.frame === false ? 0 : undefined), frame: opts.frame, stamp: opts.stamp, ...(opts.valign ? {valign: opts.valign} : {}), id: opts.id, flex: opts.flex, width: opts.width, span: opts.span, col: opts.col, ...revealOf(opts)};

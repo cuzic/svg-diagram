@@ -53,13 +53,15 @@ export const COLOUR_TONE_COLORS = (
 /** The colour tones' light→dark pairs (part of DARK_OF and of a brand palette's dark table). */
 const COLOUR_TONE_DARK: Record<string, string> = {};
 COLOUR_TONE_COLORS.forEach((c, j) => { if (j % 4 < 2) COLOUR_TONE_DARK[c] = COLOUR_TONE_COLORS[j + 2] as string; });
+/** em.mark()'s highlighter ground (ADR 0151 D2): a fixed pair, as c1..c6, that no theme, brand palette or appearance: {dark} changes. */
+export const MARK = {light: '#fde68a', dark: '#4a4114'} as const;
 const DARK_OF: Record<string, string> = {
   [PALETTE.bg]: DARK_PALETTE.bg, [PALETTE.text]: DARK_PALETTE.text, [PALETTE.muted]: DARK_PALETTE.muted,
   [PALETTE.border]: DARK_PALETTE.border, [PALETTE.code]: DARK_PALETTE.code, [PALETTE.danger]: DARK_PALETTE.danger,
   [PALETTE.amber.accent]: DARK_PALETTE.amber.accent, [PALETTE.amber.soft]: DARK_PALETTE.amber.soft,
   [PALETTE.teal.accent]: DARK_PALETTE.teal.accent, [PALETTE.teal.soft]: DARK_PALETTE.teal.soft,
   [PALETTE.blue.accent]: DARK_PALETTE.blue.accent, [PALETTE.blue.soft]: DARK_PALETTE.blue.soft,
-  ...COLOUR_TONE_DARK,
+  ...COLOUR_TONE_DARK, [MARK.light]: MARK.dark,
 };
 /** Every light token hex (the keys of the light→dark map). */
 export const LIGHT_COLORS: ReadonlySet<string> = new Set(Object.keys(DARK_OF));
@@ -92,7 +94,7 @@ function paletteMapOf(env: ToneEnv, {light, dark}: ResolvedPalette, isDark: bool
   }
   out = l;
   if (isDark) {
-    const t: Record<string, string> = {...COLOUR_TONE_DARK, ...env.pairs}; // the colour tones keep their own dark pair under a brand palette
+    const t: Record<string, string> = {...COLOUR_TONE_DARK, [MARK.light]: MARK.dark, ...env.pairs}; // the colour tones and the ground keep their own dark pair under a brand palette
     for (const k of PALETTE_TOKEN_KEYS) t[light[k]] = dark[k];
     // T also handles authored literals. For built-in keys, compose T(L(hex)) even if the key occurs in T.
     out = {...t};
@@ -328,7 +330,7 @@ const THEME_KEYS = THEMES as unknown as Theme[];
 export const ALLOWED_COLORS: ReadonlySet<string> = new Set([
   PALETTE.bg, PALETTE.text, PALETTE.muted, PALETTE.border, PALETTE.code, PALETTE.danger,
   ...THEME_KEYS.flatMap(k => [PALETTE[k].accent, PALETTE[k].soft]),
-  ...Object.keys(COLOUR_TONE_DARK),
+  ...Object.keys(COLOUR_TONE_DARK), MARK.light,
 ]);
 /** The built-in dark set's colours: allowed in a diagram that says it is dark (root data-appearance="dark"), not in a light one. */
 export const DARK_COLORS: ReadonlySet<string> = new Set(Object.values(DARK_OF));

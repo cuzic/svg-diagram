@@ -7,12 +7,13 @@ import type {Align, Dimmed, EmphasisTone, FontWeight, HeadlineRole, Rect, Reveal
 /** Box fill/stroke tone (emit.ts resolveBoxStyle). 'plain' = white with a dark border (default for box). c1..c6: colours with no meaning (ADR 0109). */
 export type BoxTone = 'plain' | 'accent' | 'new' | 'changed' | 'removed' | 'muted' | 'danger' | 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6';
 /** One piece of a line in one style. Consecutive spans of a text concatenate to its plain text. */
-export interface Span {text: string; bold?: boolean; tone?: TextTone; /** Inline code (ADR 0138): monospace on a `code` ground. Table cells only. */ code?: true}
+export interface Span {text: string; bold?: boolean; tone?: TextTone; /** Inline code (ADR 0138): monospace on a `code` ground. Table cells only. */ code?: true; /** em.mark() (ADR 0151): on a highlighter ground, in the body colour. */ mark?: true}
 /** A bold / coloured piece, made by em.b() / em.danger() / ... (the brand keeps a BoxLine or any other object from passing for one). */
 export interface Styled {
   readonly [RICH]: true;
   readonly bold?: boolean;
   readonly tone?: TextTone;
+  readonly mark?: true;
   readonly of: string | Styled;
 }
 export type RichPart = string | Styled;
@@ -185,8 +186,10 @@ export interface TextRun {
 export interface WrappedRun extends TextRun {
   lines: string[];
   lineYs: number[];
-  /** Per line, the pieces of `lines[i]` (only when the run has spans). */
-  lineSpans?: Span[][];
+  /** Per line, the pieces of `lines[i]` (only when the run has spans); in a run with a marked piece (ADR 0151), each with its x from the line's start and its width. */
+  lineSpans?: (Span & {x?: number; w?: number})[][];
+  /** In a run with a marked piece (ADR 0151): the width of each line. */
+  lineWs?: number[];
   /** Set only when a `fit` run was drawn smaller than asked: the size it was asked for (`size` is what it is drawn at). */
   shrunkFrom?: number;
 }
