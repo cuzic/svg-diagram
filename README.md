@@ -204,7 +204,7 @@ if (verdict.ok && !xml.length) document.body.innerHTML = svg;
 
 ### 使う帯だけをバンドルする
 
-`svg-diagram/core` の `renderBands` は、配列に渡した帯を縦に並べて SVG に描きます。帯ごとの入口は現在 `svg-diagram/bands/box`、`bands/gantt`、`bands/row`、`bands/grid`、`bands/connect`、`bands/caption`、`bands/spacer`、`bands/group`、`bands/group-row`、`bands/areas`、`bands/banner`、`bands/raw`、`bands/curve`、`bands/pyramid`、`bands/chevron`、`bands/funnel`、`bands/cycle`、`bands/venn`、`bands/concentric`、`bands/emblem`、`bands/value-chain`、`bands/people`、`bands/dots`、`bands/timeline`、`bands/status`、`bands/wordart`、`bands/legend`、`bands/quadrant`、`bands/plane`、`bands/bars`、`bands/sequence`、`bands/table`、`bands/wireframe`、`bands/screens`、`bands/fta`、`bands/bowtie`、`bands/cloud`、`bands/classes`、`bands/bpmn`、`bands/states`、`bands/tree`、`bands/cause`、`bands/swimlane`、`bands/radar`、`bands/waterfall`、`bands/sankey`、`bands/heatmap`、`bands/stacked`（`stackedBars` と `mekko`）、`bands/treemap`、`bands/tornado`、`bands/forest`、`bands/butterfly`、`bands/bubble`、`bands/harvey`、`bands/catplot`、`bands/distplot`、`bands/multiplot`、`bands/regplot`、`bands/clustermap`、`bands/combo`、`bands/compare`、`bands/pert`、`bands/causal`、`bands/dependency`、`bands/image`、`bands/comic`、`bands/chat`、`bands/route-strip`、`bands/geo-map`、`bands/calendar` にあります。使う帯だけを import すると、esbuild や Vite は使わない帯の実装をバンドルから除外できます。
+`svg-diagram/core` の `renderBands` は、配列に渡した帯を縦に並べて SVG に描きます。帯ごとの入口は現在 `svg-diagram/bands/box`、`bands/gantt`、`bands/row`、`bands/grid`、`bands/connect`、`bands/caption`、`bands/spacer`、`bands/block-arrow`、`bands/group`、`bands/group-row`、`bands/areas`、`bands/banner`、`bands/raw`、`bands/curve`、`bands/pyramid`、`bands/chevron`、`bands/funnel`、`bands/cycle`、`bands/venn`、`bands/concentric`、`bands/emblem`、`bands/value-chain`、`bands/people`、`bands/dots`、`bands/timeline`、`bands/status`、`bands/wordart`、`bands/legend`、`bands/quadrant`、`bands/plane`、`bands/bars`、`bands/sequence`、`bands/table`、`bands/wireframe`、`bands/screens`、`bands/fta`、`bands/bowtie`、`bands/cloud`、`bands/classes`、`bands/bpmn`、`bands/states`、`bands/tree`、`bands/cause`、`bands/swimlane`、`bands/radar`、`bands/waterfall`、`bands/sankey`、`bands/heatmap`、`bands/stacked`（`stackedBars` と `mekko`）、`bands/treemap`、`bands/tornado`、`bands/forest`、`bands/butterfly`、`bands/bubble`、`bands/harvey`、`bands/catplot`、`bands/distplot`、`bands/multiplot`、`bands/regplot`、`bands/clustermap`、`bands/combo`、`bands/compare`、`bands/pert`、`bands/causal`、`bands/dependency`、`bands/image`、`bands/comic`、`bands/chat`、`bands/route-strip`、`bands/geo-map`、`bands/calendar` にあります。使う帯だけを import すると、esbuild や Vite は使わない帯の実装をバンドルから除外できます。
 
 本文の表示幅、縦長の図、文節折り返し、表示できない可能性がある絵記号、文字量や箱の数を選択描画で検査するには、`svg-diagram/verify/document` の `documentFindings` と `documentAcceptHint` を `renderBands(bands, {measure, maxWidth, diagramFindings: documentFindings, diagramAcceptHint: documentAcceptHint})` に渡します。デッキ用の `prepareSpecLayout` では自動で検査し、プロジェクトの `terms` に基づく用語の検査も行います。
 
@@ -436,6 +436,7 @@ export default function define() {
 |---|---|
 | image(src, {alt, marks, labels}) | 絵（PNG / JPEG / GIF / WebP）を部品として置き、上に印（`marks`）と文字（`labels`）を重ねる。画面写真には、枠から線を引いた説明（`marks[].note`）・番号の置き場所（`badge`）・切り抜きとピクセル座標（`crop`・`units: 'px'`）・拡大（`zooms`）も付けられる。ファイルは data URI で SVG に埋め込まれる（下の「絵を置く」） |
 | caption / box / banner / spacer / raw | 基本。box は tag・tagAt・tone(new/changed/removed/accent/muted/danger/plain、box / banner / stat は solid / solid-danger も) |
+| blockArrow({tone, width, id}) | 縦に積んだ段（箱・group）の間に置く、段の色の太い矢羽根。図の最上位か group の子の並びに書く（row / grid / areas には置けない）。詳細は下の「段の間の太い矢羽根（`blockArrow`）」 |
 | row / grid | 横並び（row は cols:N の共有列グリッド、span/col。`cols: [6, 6]` と span を並べて書ける。`id` を付けると、`r.col(5).top` で N 列目を接続点にできる） |
 | areas(template, cells, {cols, gap, rowGap, id}) | 名前の領域で置く（CSS の `grid-template-areas` と同じ書き方。ADR 0069 D3）。テンプレートは 1 行 1 段、セルは半角の空白で区切り、`.` 1 文字が空きのセル。同じ名前のセルは長方形にまとまり、行をまたげる。`cells` は名前 → 中身（`box`（`stat` も箱）/ `group`、または `caption`・`table` など。後者は枠なしの `group` に包まれる）。名前がそのまま中身の id になる（`connect('memo:right', …)`）。列の幅は `cols` の比（既定は等分）、行の高さは中身から決まり、box と group の枠はセルの高さに伸びる（group の中身の寄せ方は row と同じ）。中身に `span` / `col` / `flex` / `width` や名前と違う `id` を書くと throw。`row` / `grid` / `areas` はセルに直接置けない（`group` で包む）。`row([areas(…)])` も不可。領域の幅が 96px 未満なら throw（`.` だけの列は細くてよい）。全角の空白は行と桁つきで throw |
 | node({icon, label, sub, size, frame}) | 構成図の 1 点: アイコンを大きく（既定 48px）中央に置き、名前を下に付ける。枠は付けない（`frame: true` で付く）。`row()` / `grid()` に並べ、`group()` でネットワーク・VPC・ゾーンの境界を作り、`connect()` で結ぶ。線は枠の無い点ではアイコンに、`frame: true` の点（と `box({iconAt: 'top'})`）では枠の辺に付く（下の「構成図（クラウド・ネットワーク）」） |
@@ -1792,6 +1793,30 @@ connect('rope:bottom', 'note:top'),
 
 `legend: 'auto'` は使った weight を「強い流れ」として凡例に足す（`legend([{line: 'solid', weight: 'strong', label: '強い流れ'}])` と手で書くこともできる）。凡例がないと `legend-missing` / `legend-incomplete` で警告する。`check` の矢印の重なり判定は、太い線ほど広い間隔まで重なりとみなす。`diagram({connectDefaults})` には weight を入れられない（個々の矢印に書く）。例: `examples/arrow-weight.ts`。
 
+### 段の間の太い矢羽根（`blockArrow`）
+
+縦に積んだ段（箱や group）の間に、段の区切りとして太い下向きの矢羽根を置く（ADR 0150）。並び（図の最上位の帯の並びか、`group` の子の並び）の中に、段と段の間に書く。上下の段は並びの前後の帯で、`connect` のような参照は持たない。
+
+```ts
+diagram({theme: 'blue'}).add(
+  group([box({title: '集める'}), box({title: '整える'})], {title: '段 1', tone: 'c1', header: 'band'}),
+  blockArrow({tone: 'c1'}),
+  group([box({title: '比べる'})], {title: '段 2', tone: 'c2', header: 'band'}),
+)
+```
+
+- 形: 上の辺に切り欠きのある下向きの矢羽根。高さ 32px、先と切り欠きの深さは 16px。並びの中央に置く。上下には、ほかの帯と同じ `gap` が付く（既定なら段と段の間はおよそ 64px）。
+- `width`: 4 の倍数で 48 以上。既定は並びの中身の幅の 1/4 を 4 の倍数に切り下げ、96〜240px に収める（中身 900px で 224、600px で 148）。並びの中身の幅を越えると例外になる。`canvas` の図では、高さ・深さと既定の幅の範囲が文字と一緒に大きくなる。
+- `tone`: 段と同じトーン（`c1`〜`c6`・`accent` など）を書くと、そのトーンの**枠の色**で塗る（`group({header: 'band'})` の見出しの帯と同じ色）。既定は `muted`（`group()` の既定と同じ）。線は描かない。文字は持たず、読み上げでは飾りとして扱う（段の順は段の文字で伝える）。
+- 色の見やすさ: 組み込みのトーンの枠の色は、文書の図（白地）ではどれも 4.8:1 以上で、図の部品の目安 3:1 を超える。`day: 1`・`2` の図では `muted` の枠は 1.44:1 と淡いので、`muted` 以外の `tone` を書く。`tones` で枠の色を変えたときは、白地に 3:1 以上の色にする。矢羽根の色は検査しない（`a11y-nontext-contrast` の対象外）。
+- `spotlight`: 矢羽根は focus の矩形の中に無ければ薄くなる（塗りが枠の線の淡い色になる）。段 1 と段 2 を focus にしても、その間の矢羽根は薄くなるので、点けたいときは矢羽根に `id` を付けて spotlight に入れる（`spotlight: ['s1', 'arrow', 's2']`）。
+- 検査 `block-arrow-alone`（警告）: 矢羽根の前か後ろに段が無い（並びの最初・最後、`group` の最初・最後の子、矢羽根が 2 つ続く）。高さの無い帯（`connect`、高さ 0 の `spacer` / `raw`）と、`showTitle` / `sourceLine` の行は飛ばして数える。`group` の端の矢羽根は、group の外の段とはつながない。`day` の図（slide）では出ない。
+- 図が縦に長くなるので、文書の図では `aspect-tall` に当たりやすい（段を横に並べるなら `chevron` か `row({arrows: 'between'})`）。
+- 近い書き方との使い分け: 段そのものを矢羽根にしたい（段の中は見出しと一言だけ）なら `chevron(steps, {direction: 'vertical'})`。箱と箱を線でつなぐなら `connect(a.bottom, b.top, {weight: 'strong'})`（色は `tone` の 4 つだけ）。段の中に箱・group を置き、段の色の区切りを入れたいときが `blockArrow`。
+- HTML では SVG の重ねで、PowerPoint では編集できるフリーフォームで描く。JSON spec にはまだ無い。例: `examples/block-arrow.ts`。
+
+![3 つの段を色の矢羽根でつないだ図（例）](examples/out/block-arrow.svg)
+
 ### 章の頭の 1 枚
 
 `hero()` は、章の頭に置く「大きな数字 + それを生む流れ + 一言」を 1 回で書く糖衣構文。新しいレイアウト規則は持たない（`banner()`、`row({arrows: 'between'})`、`stat()`、`caption()` を並べるだけ）。
@@ -1934,6 +1959,7 @@ Edge では、原因ツリー・なぜなぜ分析の探索が要求ごとの作
 | `wordart` の band | opts の `reveal` / `until`（`id` は図と同じ段階で `connect` に出る） |
 | `plane` の `points` / `lines` / `paths` / `dims` / `labels` | 要素の `reveal`（点のラベルは点と一緒）。未指定は plane 自身と、`id` で指した点の大きい方（座標で指した端点は 0）。端点より早い明示は警告 |
 | `connect` / `branch` | `reveal`（未指定は両端の大きい方） |
+| `blockArrow` | opts の `reveal` / `until`（下の段と同じ値を書けば、段と一緒に出る） |
 | **受けない** | `legend` / `spacer` / `raw` / `pyramid` / `curve` / `wireframe` / `screens` / `stateMatrix` / `row` / `grid` / `iconRow` の opts。`reveal` を渡すと構築時に throw する |
 
 
