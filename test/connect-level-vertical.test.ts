@@ -117,6 +117,7 @@ test('a round node keeps a left / right end at the middle of its side: a circle 
     ['emblem diamond', emblem([{label: '形', id: 'e'}], {shape: 'diamond'}), 'e'],
     ['emblem hexagon', emblem([{label: '形', id: 'e'}], {shape: 'hexagon'}), 'e'],
     ['emblem pill', emblem([{label: '形', id: 'e', sub: '一\n二\n三'}], {shape: 'pill'}), 'e'], // taller than the box beside it, so its end is the one to hold
+    ...(['triangle', 'trapezoid', 'inverted-trapezoid', 'parallelogram'] as const).map((s): [string, Band, string] => [`emblem ${s}`, emblem([{label: '形', id: 'e'}], {shape: s}), 'e']),
   ];
   for (const [what, shape, id] of cases) {
     const l = await render(row([shape, short()] as never, {gap: 48}), connect(`${id}:right`, 'b:left'));
@@ -130,4 +131,16 @@ test('a round node\'s top and bottom are not held: an up-down line a few px off 
   const l = await render(row([box({title: '上', id: 'b', col: 3})], {cols: 8}), cycle([{label: '計画', id: 'p'}, {label: '実行', id: 'd'}, {label: '評価', id: 'c'}, {label: '改善', id: 'a'}]), connect('b:bottom', 'a:top'));
   const c = l.connects[0]!;
   assert.equal(c.from.x, c.to.x);
+});
+
+test('an emblem\'s point or wave keeps an up-down end at its middle: a triangle\'s top, a pentagon-down\'s and a document\'s bottom', async () => {
+  const {emblem} = await import('../lib/dsl.ts');
+  const other = () => row([box({title: '他', id: 'b', col: 4})], {cols: 7}); // 2px off the emblem's middle: the line is levelled
+  for (const [shape, top] of [['triangle', true], ['pentagon-down', false], ['document', false]] as const) {
+    const e = emblem([{label: '形', id: 'e'}], {shape});
+    // the emblem is the `to` end: an up-down line keeps its start and moves its end
+    const l = await render(...(top ? [other(), e, connect('b:bottom', 'e:top')] : [e, other(), connect('b:top', 'e:bottom')]) as [Band, Band, Band]);
+    const v = chevronStep(l, 'e');
+    assert.equal(l.connects[0]!.to.x, v.x + v.w / 2, shape);
+  }
 });
