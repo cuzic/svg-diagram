@@ -9,7 +9,7 @@ import {estimatedWidth} from './prims.ts';
 import {paragraphsOf, pitchOf} from './text.ts';
 
 /** What `boxXml` reads of a box: a layout box passes as is, a badge or label is built by `plainBox`. */
-export type TextBox = Rect & Pick<LaidOutBox, 'tone' | 'dashed' | 'frame' | 'padX' | 'padY' | 'align' | 'wrappedRuns'> & {noWrap?: true; /** a banded group title's colour (ADR 0143) */ ink?: string};
+export type TextBox = Rect & Pick<LaidOutBox, 'tone' | 'dashed' | 'frame' | 'padX' | 'padY' | 'align' | 'wrappedRuns' | 'dim'> & {noWrap?: true; /** a banded group title's colour (ADR 0143) */ ink?: string};
 
 /** The text-only box of a badge or label the layout does not carry as a box: one centred run on one line, never wrapped. */
 export function plainBox(rect: Rect, text: string, o: {size: number; weight: FontWeight; tone: LaidOutBox['tone']; frame: boolean; padX: number; padY: number}, lines: readonly string[] = [text]): TextBox {
@@ -26,7 +26,7 @@ export function boxXml(id: number, name: string, b: TextBox, day: LaidOutDiagram
   const frame = b.frame !== false;
   const al = b.align ?? 'left';
   const align = al === 'center' ? 'ctr' : al === 'right' ? 'r' : 'l';
-  const paras = paragraphsOf(b.wrappedRuns, b.tone, day, tones, align, fonts, b.ink);
+  const paras = paragraphsOf(b.wrappedRuns, b.tone, day, tones, align, fonts, b.ink, b.dim);
   // the first baseline is lineYs[0] below the content top (the svg puts text at band.y + padY + lineYs[i]); with exact line spacing the
   // baseline sits ~0.8 of the pitch below the line's top -- that factor is what S2 measures on a real PowerPoint
   const first = b.wrappedRuns[0];

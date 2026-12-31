@@ -10,7 +10,7 @@ function spans(sp: Span[], run: WrappedRun, color: string, day: Theme, tones: To
   return sp.map(s => {
     const fill = dim ? color : s.mark ? PALETTE.text : s.tone ? runColorOf(tones, s.tone, undefined, day) : color;
     // a ground (ADR 0151 D3) as a table cell's code: the background, 2px past the glyphs without moving them
-    const ground = s.mark && !dim ? `background:${MARK.light};box-shadow:0 0 0 ${CODE_PAD}px ${MARK.light}` : '';
+    const ground = s.mark && !dim ? `background:${MARK.light};box-shadow:0 0 0 ${CODE_PAD}px ${MARK.light};border-radius:3px` : '';
     const style = `${s.bold && run.weight !== 700 ? 'font-weight:700;' : ''}${fill !== color ? `color:${fill};` : ''}${ground}`;
     return style ? `<span style="${style}">${esc(s.text)}</span>` : esc(s.text);
   }).join('');

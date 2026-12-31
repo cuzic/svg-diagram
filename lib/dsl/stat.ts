@@ -1,4 +1,4 @@
-import {assertSolidText, richField} from '../rich.ts';
+import {assertNoMarkOnFill, richField} from '../rich.ts';
 import {isColourTone} from '../tokens.ts';
 import type {TextTone} from '../types/core.ts';
 import type {BoxBand, RichText, StatConfidence, StatOpts} from '../types/text-bands.ts';
@@ -35,6 +35,6 @@ export function stat(value: string | number, label: RichText, opts: StatOpts = {
       ...(opts.source !== undefined ? [{text: `出典: ${opts.source}${opts.confidence ? `  ${confidenceText(opts.confidence, opts)}` : ''}`, role: 'note' as const, ...(solid || accent ? {} : {tone: 'muted' as const})}] : []),
     ], statValue: text, ...(opts.tone === undefined ? {} : {statTone: String(opts.tone)}), ...(opts.source !== undefined ? {evidence: {source: opts.source, ...(opts.confidence ? {confidence: opts.confidence} : {})}} : {}),
   };
-  assertSolidText(band, 'stat()');
+  assertNoMarkOnFill(band, 'stat()');
   return withHandle(band, opts.id);
 }

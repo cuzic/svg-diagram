@@ -37,8 +37,8 @@ export function runXml(text: string, size: number, bold: boolean, mono: boolean,
   return `<a:r>${rpr}<a:t>${escapeXml(text)}</a:t></a:r>`;
 }
 
-/** `ink`: a banded group title's colour, for every run and span (ADR 0143). */
-export function paragraphsOf(runs: Run[], boxTone: string | undefined, day: LaidOutDiagram['day'], tones: ToneEnv, align: string, fonts: Fonts, ink?: string): string {
+/** `ink`: a banded group title's colour, for every run and span (ADR 0143). `dim`: a dimmed box draws no ground (ADR 0151 D2). */
+export function paragraphsOf(runs: Run[], boxTone: string | undefined, day: LaidOutDiagram['day'], tones: ToneEnv, align: string, fonts: Fonts, ink?: string, dim?: boolean): string {
   return runs.map((r, i) => {
     const pitch = pitchOf(r);
     const prev = i > 0 ? runs[i - 1] : undefined;
@@ -50,7 +50,7 @@ export function paragraphsOf(runs: Run[], boxTone: string | undefined, day: Laid
       // a ground (ADR 0151 D3): the words in the body colour on a highlight; the space put back at the line's end is a run of its own, off the ground
       const body = spans ? spans.map((sp, j) => {
         const end = j === spans.length - 1 ? tail : '', bold = sp.bold === true || r.weight === 700;
-        if (sp.mark) return runXml(sp.text, r.size, bold, r.mono, hex(PALETTE.text), fonts, {highlight: MARK.light}) + (end ? runXml(end, r.size, bold, r.mono, base, fonts) : '');
+        if (sp.mark && !dim) return runXml(sp.text, r.size, bold, r.mono, hex(PALETTE.text), fonts, {highlight: MARK.light}) + (end ? runXml(end, r.size, bold, r.mono, base, fonts) : '');
         return runXml(sp.text + end, r.size, bold, r.mono, sp.tone && !isColourTone(boxTone) && ink === undefined ? hex(textColorOf(tones, sp.tone, day)) : base, fonts);
       }).join('') : runXml(ln, r.size, r.weight === 700, r.mono, base, fonts);
       return (k ? `<a:br><a:rPr lang="ja-JP" sz="${Math.round(r.size * 75)}"/></a:br>` : '') + body;

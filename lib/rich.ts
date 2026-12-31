@@ -61,7 +61,7 @@ export function cellTextOf(input: CellText, what: string, mono = false): {text: 
   const spans: Span[] = [];
   for (const part of input as readonly unknown[]) {
     if (typeof part === 'string') { if (!part) continue; const last = spans[spans.length - 1]; if (last && !last.code) last.text += part; else spans.push({text: part}); continue; }
-    if (!isCode(part)) throw new Error(`${what}: a table cell takes strings and em.code() parts only${isStyled(part) ? ' (em.b() and the colours are not supported in table cells yet: give the whole cell bold / tone)' : ''}`);
+    if (!isCode(part)) throw new Error(`${what}: a table cell takes strings and em.code() parts only${isStyled(part) ? (part.mark ? ' (em.mark() is not supported in table cells yet, ADR 0151 U2)' : ' (em.b() and the colours are not supported in table cells yet: give the whole cell bold / tone)') : ''}`);
     if (mono) throw new Error(`${what}: the cell is monospace already (mono), so em.code() would not show — drop mono or the em.code()`);
     spans.push({text: part.code, code: true});
   }
@@ -112,13 +112,7 @@ export function richOf(input: RichText, ctx: RichContext): {text: string; spans?
  * would be the fill's own colour or a dark one on it. em.b() is fine. `what` names the caller for the message.
  */
 export function assertSolidText(band: {tone?: string; titleTone?: string; bodyTone?: string; noteTone?: string; iconTone?: string; headlineTone?: string; subTone?: string; lines?: readonly unknown[]; spans?: RichSpans}, what: string): void {
-  // a ground (ADR 0151 D1) is lost on a fill with its own text colour: the same yellow on c1, a dark island in white text on c5 / solid
-  if (ownsFillText(band.tone)) {
-    const lines = (band.lines ?? []).map((l, i) => [`lines[${i}]`, typeof l === 'string' ? undefined : (l as {spans?: readonly Span[]}).spans] as const);
-    for (const [field, spans] of [...Object.entries(band.spans ?? {}), ...lines] as [string, readonly Span[] | undefined][]) if (spans?.some(sp => sp.mark)) {
-      throw new Error(`${what}: em.mark() in ${field} would be lost in the fill of tone '${band.tone}' — use em.b(), or leave the box's tone out`);
-    }
-  }
+  assertNoMarkOnFill(band, what);
   if (!isSolidTone(band.tone)) return;
   const bad = (field: string, tone: string): never => { throw new Error(`${what}: tone '${band.tone}' draws white text, so ${field} '${tone}' would not show — leave the colour out (em.b() is fine)`); };
   for (const k of ['titleTone', 'bodyTone', 'noteTone', 'iconTone', 'headlineTone', 'subTone'] as const) if (band[k]) bad(k, band[k]);
@@ -129,6 +123,18 @@ export function assertSolidText(band: {tone?: string; titleTone?: string; bodyTo
     for (const sp of line.spans ?? []) if (sp.tone) bad(`em.${sp.tone}() in lines[${i}]`, sp.tone);
   }
   for (const [field, spans] of Object.entries(band.spans ?? {}) as [string, readonly Span[] | undefined][]) for (const sp of spans ?? []) if (sp.tone) bad(`em.${sp.tone}() in ${field}`, sp.tone);
+}
+
+/**
+ * A ground (ADR 0151 D1) is lost on a fill with its own text colour: the same yellow on c1, a dark island in white text on c5 / solid.
+ * stat() calls only this (its label's colours on a solid fill draw and are warned about, as before: the owner's decision on PR #777).
+ */
+export function assertNoMarkOnFill(band: {tone?: string; lines?: readonly unknown[]; spans?: RichSpans}, what: string): void {
+  if (!ownsFillText(band.tone)) return;
+  const lines = (band.lines ?? []).map((l, i) => [`lines[${i}]`, typeof l === 'string' ? undefined : (l as {spans?: readonly Span[]}).spans] as const);
+  for (const [field, spans] of [...Object.entries(band.spans ?? {}), ...lines] as [string, readonly Span[] | undefined][]) if (spans?.some(sp => sp.mark)) {
+    throw new Error(`${what}: em.mark() in ${field} would be lost in the fill of tone '${band.tone}' — use em.b(), or leave the box's tone out`);
+  }
 }
 
 /** A group's title band (ADR 0143) is a fill of its own: no ground on it (ADR 0151 D1). `header`: the group's, once known. */
