@@ -5,8 +5,9 @@ import {textWidth} from './atoms.ts';
 import {INK_MID} from './badge.ts';
 import {wrapAtoms, wrapText} from './wrap.ts';
 import type {GroupBand, RowBand, GridBand} from './types/containers.ts';
-import type {Roles, TextTone, WidthOf, Rect} from './types/core.ts';
-import type {CaptionBand} from './types/text-bands.ts';
+import type {Align, Roles, TextTone, WidthOf, Rect} from './types/core.ts';
+import type {CaptionBand, QuoteBox} from './types/text-bands.ts';
+import {must} from './must.ts';
 
 /** The chip that names a swimlane boundary: one line of `note` text, 3px above and below. */
 export const boundaryChipH = (note: number): number => Math.ceil(note * 1.4) + 6;
@@ -94,6 +95,67 @@ export const stampTooWideMessage = (text: string, avail: number, over: {width: n
   over.width > over.avail
     ? `stamp「${text}」の 1 文字が ${Math.ceil(over.width)}px あり、枠(幅 ${Math.round(avail + 16)}px)のチップ(${Math.floor(over.avail)}px)に入らない。stamp を短くするか、枠を広げる(span / flex / width)`
     : `stamp「${text}」が 2 行に収まらない(折り返すと ${over.lines} 行になる。枠の幅は ${Math.round(avail + 16)}px)。stamp を短くするか、枠を広げる(span / flex / width)`;
+
+// box({quotes}) (ADR 0149 D2): balloons of `note` text, 10px / 6px inside, 8px apart, flowed left to right under the box's text.
+// Each row has 12px over it: the 6px tail and 6px clear of what is above (the text, or the row above), so a tip never touches a balloon.
+export const QUOTE_PAD_X = 10, QUOTE_PAD_Y = 6, QUOTE_TAIL = 6;
+const QUOTE_GAP_X = 8, QUOTE_ROW_LEAD = 12;
+const floor4 = (v: number): number => Math.floor(v / 4) * 4, ceil4 = (v: number): number => Math.ceil(v / 4 - 1e-9) * 4;
+/** Where the strip starts from the frame's left edge: padX up to the grid, so the balloons sit on the grid of the drawn frame. */
+export const quoteLeft = (padX: number): number => ceil4(padX);
+/** From the strip's bottom to the frame's bottom: padY (at least 4px, clear of the frame's line) and the stamp's strip, up to the grid. */
+export const quoteFoot = (padY: number, stampStrip: number): number => ceil4(Math.max(padY, 4) + stampStrip);
+/** A quote's lines as drawn: split at \n, each without the white space SVG would collapse, and no empty line before a leading or after a trailing \n. */
+const quoteLines = (text: string): string[] => text.trim().split('\n').map(l => l.trim());
+/** The width of a quote's balloon drawn unwrapped (the widest of its \n lines, plus the padding), on the grid. */
+export const quoteBalloonW = (widthOf: WidthOf, text: string, roles: Roles): number =>
+  ceil4(Math.max(...quoteLines(text).map(l => textWidth(widthOf, l, roles.note, 400))) + 2 * QUOTE_PAD_X);
+export interface QuoteFit {boxes: QuoteBox[]; h: number; over?: {text: string; width: number; inner: number}[]}
+/**
+ * The balloons for `quotes` in `inner` px (the box less its padding): each as wide as its text, or wrapped at the inside (by phrase,
+ * a word too wide broken per character); placed on the grid, top-aligned in rows that `align` moves. `over`: a character wider than its
+ * balloon (that balloon is marked `over`).
+ */
+export function fitQuotes(widthOf: WidthOf, quotes: readonly string[], roles: Roles, inner: number, align: Align): QuoteFit {
+  const room = Math.max(4, floor4(inner)), maxWidth = room - 2 * QUOTE_PAD_X, lineH = stampLineH(roles);
+  const atomWidth = (a: string) => widthOf(a, roles.note, 400, 'sans');
+  const over: NonNullable<QuoteFit['over']> = [];
+  const sized = quotes.map(text => {
+    const w = quoteBalloonW(widthOf, text, roles);
+    if (w <= room) return {w, lines: quoteLines(text)};
+    // by phrase; the wrapper itself breaks a word wider than the balloon per character, so what is still too wide is one character
+    const lines = wrapText(quoteLines(text).join('\n'), {maxWidth, atomWidth, mode: 'phrase'});
+    const widest = Math.max(...lines.map(l => textWidth(widthOf, l, roles.note, 400)));
+    if (widest <= maxWidth) return {w: room, lines};
+    over.push({text, width: widest, inner});
+    return {w: room, lines, over: true as const};
+  });
+  const rows: (typeof sized)[] = [];
+  let x = Infinity;
+  for (const q of sized) {
+    if (x + q.w > room) { rows.push([]); x = 0; }
+    must(rows.at(-1)).push(q);
+    x += q.w + QUOTE_GAP_X;
+  }
+  const boxes: QuoteBox[] = [];
+  let y = 0;
+  for (const r of rows) {
+    y += QUOTE_ROW_LEAD;
+    const rowW = r.reduce((s, q) => s + q.w, 0) + QUOTE_GAP_X * (r.length - 1);
+    let left = align === 'center' ? floor4((room - rowW) / 2) : align === 'right' ? room - rowW : 0, tallest = 0;
+    for (const q of r) {
+      const h = ceil4(q.lines.length * lineH + 2 * QUOTE_PAD_Y);
+      boxes.push({x: left, y, w: q.w, h, lines: q.lines, ...('over' in q ? {over: true} : {})});
+      left += q.w + QUOTE_GAP_X;
+      tallest = Math.max(tallest, h);
+    }
+    y += tallest;
+  }
+  return {boxes, h: y, ...(over.length ? {over} : {})};
+}
+/** The verify message for a quote with a character wider than its balloon. */
+export const quoteTooWideMessage = (o: {text: string; width: number; inner: number}): string =>
+  `quotes「${o.text}」の 1 文字(${Math.ceil(o.width)}px)が、箱の内側(${Math.max(0, Math.floor(o.inner))}px)に左右 ${QUOTE_PAD_X}px の余白を取った吹き出しに入らない。箱を広げる(span / flex / width)か、padX を小さくする`;
 export const LEGEND_SWATCH_W = 36, LEGEND_ITEM_GAP = 28, LEGEND_ROW_H = 24;
 
 /** The ink a group title (and its icon) is drawn in: the written titleTone, else accent for an accent frame, else the text colour. */

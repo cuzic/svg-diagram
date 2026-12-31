@@ -114,6 +114,8 @@ export interface BoxOpts extends BoxStyleOpts {
   body?: RichText;
   lines?: BoxLineIn[];
   note?: RichText;
+  /** People's voices, each in a small speech balloon under the text (ADR 0149). Plain text; `\n` breaks a line. Not with `frame: false`. */
+  quotes?: readonly string[];
 }
 /** A box band holds plain text only; the pieces of a rich text are in `spans`. */
 export interface BoxBand extends BoxStyleOpts {
@@ -126,6 +128,7 @@ export interface BoxBand extends BoxStyleOpts {
   body?: string;
   lines?: BoxLine[];
   note?: string;
+  quotes?: readonly string[];
   /** Internal: set by box() / swimlane(); `title` / `body` / `note` are the plain text of these. */
   spans?: RichSpans;
   /** Internal: stat() keeps its first line on one line and verify reports overflow. */
@@ -203,5 +206,7 @@ export interface LaidOutCaption extends CaptionBand, Rect, Dimmed {
   /** A banded group title whose ink is the written titleTone: an unreadable one warns, it does not stop the build. */
   inkWritten?: true;
 }
-export interface LaidOutBox extends BoxBand, Rect, Dimmed {/** ADR 0034: the name `data-node` carries on the frame (set by withNodeIds, only when asked for) */ dataNode?: string; wrappedRuns: WrappedRun[]; tagBox?: Rect; stampW?: number; /** A stamp that did not fit on one line: its lines, the chip's height, and (when even two lines do not fit) the width it needs. */ stampLines?: string[]; stampH?: number; stampOver?: {width: number; avail: number; lines: number}; nowrapOverflow?: {value: string; width: number; avail: number; min: number}[]; /** stat() values drawn smaller than their role's size so they fit (ADR 0024). */ statShrunk?: {value: string; from: number; to: number}[]; /** With `step` and a centred / right-aligned title: its first line's width (the badge sits just before it). */ titleW?: number; /** With `step`: the title does not fit its line beside the badge but would alone, so the badge sits on a line of its own above the title (no indent). */ stepAbove?: boolean}
+/** One quote balloon's body (without its tail) and its lines. */
+export interface QuoteBox extends Rect {lines: string[]; /** a character wider than the balloon: drawn spilling out, reported once as quote-too-wide */ over?: true}
+export interface LaidOutBox extends BoxBand, Rect, Dimmed {/** ADR 0034: the name `data-node` carries on the frame (set by withNodeIds, only when asked for) */ dataNode?: string; wrappedRuns: WrappedRun[]; tagBox?: Rect; stampW?: number; /** A stamp that did not fit on one line: its lines, the chip's height, and (when even two lines do not fit) the width it needs. */ stampLines?: string[]; stampH?: number; stampOver?: {width: number; avail: number; lines: number}; /** ADR 0149: the quote balloons, placed in their strip (x from the inside's left, y from the strip's top), the strip's height, their text size, and each quote with a character wider than its balloon. */ quoteBoxes?: QuoteBox[]; quotesH?: number; quoteSize?: number; quoteOver?: {text: string; width: number; inner: number}[]; nowrapOverflow?: {value: string; width: number; avail: number; min: number}[]; /** stat() values drawn smaller than their role's size so they fit (ADR 0024). */ statShrunk?: {value: string; from: number; to: number}[]; /** With `step` and a centred / right-aligned title: its first line's width (the badge sits just before it). */ titleW?: number; /** With `step`: the title does not fit its line beside the badge but would alone, so the badge sits on a line of its own above the title (no indent). */ stepAbove?: boolean}
 export interface LaidOutBanner extends BannerBand, Rect, Dimmed {wrappedRuns: WrappedRun[]; tagBox?: Rect; stampW?: number; /** A stamp that did not fit on one line: its lines, the chip's height, and (when even two lines do not fit) the width it needs. */ stampLines?: string[]; stampH?: number; stampOver?: {width: number; avail: number; lines: number}}

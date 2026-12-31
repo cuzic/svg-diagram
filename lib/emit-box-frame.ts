@@ -26,7 +26,6 @@ export function stampGeometry(band: Rect, stampW: number, stampH = 24): Rect {
   return {x: snap4(band.x + band.w - 8 - stampW), y: snap4(band.y + band.h - 6 - stampH), w: snap4(stampW), h: stampH};
 }
 
-
 export function renderStamp(band: Rect & {stamp?: string; stampW?: number; stampLines?: string[]; stampH?: number}, roles: Roles): string {
   if (!band.stamp || band.stampW === undefined) return '';
   const {x, y, w, h} = stampGeometry(band, band.stampW, band.stampH);
