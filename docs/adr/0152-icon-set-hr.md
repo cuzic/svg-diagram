@@ -1,6 +1,6 @@
 # ADR 0152: 人・気持ち・働き方の絵記号を、用途別のセット `hr` として入れられるようにする(`icons add-set hr`)
 
-- 状態: 提案
+- 状態: 決定(2026-12-31。オーナーが「オーナーに決めてほしいこと」の 1〜5 をすべて推奨どおりに決定。疲れの記号は (e) `sleep`)
 - レビュー: Opus 1 回目(`0152-opus-review-round1.md`。収束。Blocker 0・Major 0・Minor 4・nit 2)、2 回目(`0152-opus-review-round2.md`。収束。Minor 1・nit 3)。下の「レビューで直したこと」
 - 日付: 2026-12-31
 - 基点: `origin/main`(eaac76f9。ADR 0150 U1 の PR #773 のマージの後)
