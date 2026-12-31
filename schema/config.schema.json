@@ -711,6 +711,11 @@
           "minLength": 1,
           "description": "terminal(): コマンドが続きの記号で折れた。見たとおりに打っても 1 つのコマンドとして動く。width を広げるか、短いオプションにする(折れたままでよければこのまま)（許容する理由を書く）"
         },
+        "block-arrow-alone": {
+          "type": "string",
+          "minLength": 1,
+          "description": "blockArrow(): 矢羽根の前か後ろに段が無い(並びの最初・最後、group の最初・最後の子、矢羽根が続く)。矢羽根は上の段から下の段を指すので、段と段の間に 1 つ書く（許容する理由を書く）"
+        },
         "auto-fit-applied": {
           "type": "string",
           "minLength": 1,

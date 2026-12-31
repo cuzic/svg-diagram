@@ -1,6 +1,6 @@
 
 import {parseAreaTemplate} from '../areas.ts';
-import type {AreasBand, AreasOpts, ConnectBand, GridBand, GroupBand, RowBand, SpacerBand, GroupRowBand} from '../types/containers.ts';
+import type {AreasBand, AreasOpts, BlockArrowBand, ConnectBand, GridBand, GroupBand, RowBand, SpacerBand, GroupRowBand} from '../types/containers.ts';
 import type {Band} from '../types/index.ts';
 import type {BoxBand} from '../types/text-bands.ts';
 import type {Declares, IdsOf, HandleOf, Refers, RefsOf} from '../strict.ts';
@@ -8,11 +8,13 @@ import {assertNoReveal, cloneBand, withHandle} from './shared.ts';
 import {wrappable, wrap} from './container-children.ts';
 
 /** What an areas() cell holds: a box, a group, or one band that a row would wrap (caption, table ...; a stat() is a box). */
-export type AreaContent = BoxBand | GroupBand | Exclude<Band, ConnectBand | SpacerBand | RowBand | GroupRowBand | GridBand | AreasBand>;
+export type AreaContent = BoxBand | GroupBand | Exclude<Band, ConnectBand | SpacerBand | BlockArrowBand | RowBand | GroupRowBand | GridBand | AreasBand>;
 const AREAS_OPTS: readonly string[] = ['cols', 'gap', 'rowGap', 'id', 'reveal', 'until'];
 const NOT_IN_AREA: Record<string, string> = {
   row: 'put the row in a group', grouprow: 'put the row in a group', grid: 'put the grid in a group', areas: 'put the inner areas() in a group',
   connect: 'write connect() after the areas(), not in a cell', spacer: 'leave the cell empty with . instead',
+  // ADR 0150 D1: arrows side by side join no tiers
+  blockArrow: 'a blockArrow() joins tiers stacked in a group or at the top level; write it between them there',
 };
 const ceil4 = (v: number): number => Math.ceil(v / 4 - 1e-9) * 4;
 const gapOpt = (v: unknown, what: string): number | undefined => {

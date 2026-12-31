@@ -57,6 +57,7 @@ import {sankeyDefinition} from './bands/sankey.ts';
 import {screenGridDefinition, stateMatrixDefinition} from './bands/screens.ts';
 import {sequenceDefinition} from './bands/sequence.ts';
 import {spacerDefinition} from './bands/spacer.ts';
+import {blockArrowDefinition} from './bands/block-arrow.ts';
 import {stackedDefinition} from './bands/stacked.ts';
 import {statesDefinition} from './bands/states.ts';
 import {statusDefinition} from './bands/status.ts';
@@ -154,6 +155,7 @@ export const FULL_DEFINITIONS: FullDefinitions = {
   screens: data => data.matrix || ('layoutKind' in data && data.layoutKind === 'matrix') ? stateMatrixDefinition : screenGridDefinition, // a placed band keeps its layout kind
   sequence: sequenceDefinition,
   spacer: spacerDefinition,
+  blockArrow: blockArrowDefinition,
   states: statesDefinition,
   status: statusDefinition,
   swimlane: swimlaneDefinition,

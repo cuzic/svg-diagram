@@ -43,7 +43,7 @@ import type {FlowShapeBand, LaidOutFlowShape} from '../flow-shapes.ts';
 import type {LaidOutWordArt, WordArtBand} from '../wordart.ts';
 import type {LaidOutQuadrant, QuadrantBand} from '../quadrant.ts';
 import type {BarsBand, LaidOutBars} from './bars.ts';
-import type {AreasBand, ConnectBand, GridBand, GroupBand, GroupRowBand, LaidOutConnect, LaidOutGrid, LaidOutGroup, LaidOutLegend, LaidOutRaw, LaidOutRow, LegendBand, RawBand, RowBand, SpacerBand, StatusBand, LaidOutStatus} from './containers.ts';
+import type {AreasBand, ConnectBand, GridBand, GroupBand, GroupRowBand, LaidOutConnect, LaidOutGrid, LaidOutGroup, LaidOutLegend, LaidOutRaw, LaidOutRow, LegendBand, RawBand, RowBand, SpacerBand, StatusBand, LaidOutStatus, BlockArrowBand, LaidOutBlockArrow} from './containers.ts';
 import type {DiagramData, Dimmed, Roles} from './core.ts';
 import type {ComicBand, LaidOutComic} from './comic.ts';
 import type {ChatBand, LaidOutChat} from './chat.ts';
@@ -66,13 +66,13 @@ import type {LaidOutScreens, LaidOutWireframe, ScreensBand, WireframeBand} from 
 /** Every band the DSL constructors return. */
 export type Band =
   | ChartBand
-  | CaptionBand | BoxBand | BannerBand | GroupBand | LegendBand | SpacerBand | RawBand | StatusBand
+  | CaptionBand | BoxBand | BannerBand | GroupBand | LegendBand | SpacerBand | BlockArrowBand | RawBand | StatusBand
   | RowBand | GroupRowBand | GridBand | AreasBand | ConnectBand | PyramidBand | CurveBand | PlaneBand | BarsBand | PeopleBand | DotsBand | MathBand | TimelineBand | NumericTimelineBand | TreeBand | StatesBand | CauseBand | CloudBand | GanttBand | ClassesBand | BpmnBand | FtaBand | BowtieBand | ComicBand | ChatBand | RouteStripBand | GeoMapBand | CalendarBand | TerminalBand | ImageBand | QuadrantBand | FlowShapeBand | WordArtBand
   | SequenceBand | TableBand | SwimlaneBand | WireframeBand | ScreensBand | DiscussionBand;
 export type LaidOutBand = (
   | LaidOutChart
   | LaidOutCaption | LaidOutBox | LaidOutBanner | LaidOutGroup | LaidOutLegend | LaidOutRow | LaidOutGrid
-  | LaidOutRaw | LaidOutStatus | LaidOutPyramid | LaidOutCurve | LaidOutPlane | LaidOutBars | LaidOutImage | LaidOutPeople | LaidOutDots | LaidOutMath | LaidOutQuadrant | LaidOutFlowShape | LaidOutWordArt | LaidOutTimeline | LaidOutTree | LaidOutStates | LaidOutCause | LaidOutCloud | LaidOutGantt | LaidOutClasses | LaidOutBpmn | LaidOutFta | LaidOutBowtie | LaidOutComic | LaidOutChat | LaidOutRouteStrip | LaidOutGeoMap | LaidOutCalendar | LaidOutTerminal | LaidOutSwimlane | LaidOutSequence | LaidOutTable
+  | LaidOutRaw | LaidOutBlockArrow | LaidOutStatus | LaidOutPyramid | LaidOutCurve | LaidOutPlane | LaidOutBars | LaidOutImage | LaidOutPeople | LaidOutDots | LaidOutMath | LaidOutQuadrant | LaidOutFlowShape | LaidOutWordArt | LaidOutTimeline | LaidOutTree | LaidOutStates | LaidOutCause | LaidOutCloud | LaidOutGantt | LaidOutClasses | LaidOutBpmn | LaidOutFta | LaidOutBowtie | LaidOutComic | LaidOutChat | LaidOutRouteStrip | LaidOutGeoMap | LaidOutCalendar | LaidOutTerminal | LaidOutSwimlane | LaidOutSequence | LaidOutTable
   | LaidOutWireframe | LaidOutScreens) & Dimmed;
 /** layoutDiagram() output: the diagram data plus everything layout computed. */
 export interface LaidOutDiagram extends DiagramData {

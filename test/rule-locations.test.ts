@@ -359,6 +359,7 @@ const EXPECTED_SCOPE = {
   'forest-weight-partial': 'band',
   'route-strip-padded': 'band',
   'terminal-wrapped': 'band',
+  'block-arrow-alone': 'band',
   'terminal-long-command': 'band',
   'terminal-too-many-lines': 'band',
   'terminal-slot-like': 'band',

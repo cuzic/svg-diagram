@@ -2,7 +2,7 @@
 // an unknown id in accept) without bringing the descriptions into a bundle. test/rule-ids.test.ts keeps it equal to RULE_DOCS.
 export const RULE_IDS: ReadonlySet<string> = new Set([
   'a11y-color-only-emphasis', 'a11y-no-title', 'a11y-nontext-contrast', 'a11y-text-contrast', 'accept-unknown-rule', 'arrow-labels', 'aspect-tall',
-  'auto-fit-applied', 'bars-thin-bar', 'bars-values-hidden', 'bowtie-barrier-missing', 'box-size-ignored', 'bpmn-deprecated', 'canvas-region-empty',
+  'auto-fit-applied', 'bars-thin-bar', 'bars-values-hidden', 'block-arrow-alone', 'bowtie-barrier-missing', 'box-size-ignored', 'bpmn-deprecated', 'canvas-region-empty',
   'cause-line-scale-dropped', 'chart-axis-mismatch', 'chat-name-wide', 'chat-self-missing', 'chat-speaker-unknown', 'cjk-line-long',
   'comic-bubble-wide', 'comic-cast-similar', 'comic-follower-split', 'comic-orphan-line', 'comic-value-invalid', 'comic-values-unknown',
   'concentric-label-crossing', 'connect-label-covers-arrow', 'curve-plot-size', 'deck-fill-width', 'deck-full-width', 'density', 'density-compact-restored', 'doc-alt-empty', 'doc-alt-long',

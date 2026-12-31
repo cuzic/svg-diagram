@@ -7,6 +7,7 @@ import * as textBands from './dsl/text-bands.ts';
 import * as sequenceTableSwimlane from './dsl/sequence-table-swimlane.ts';
 import * as wireframes from './dsl/wireframe.ts';
 import * as containers from './dsl/containers.ts';
+import * as blockArrows from './dsl/block-arrow.ts';
 import * as connections from './dsl/connect.ts';
 import * as figures from './dsl/figures.ts';
 import * as peopleDots from './dsl/people-dots.ts';
@@ -54,6 +55,8 @@ export const screens = located(wireframes.screens);
 
 export type * from './dsl/containers.ts';
 export const spacer = located(containers.spacer);
+export type {BlockArrowBand, BlockArrowOpts} from './types/containers.ts';
+export const blockArrow = located(blockArrows.blockArrow);
 export const row = located(containers.row);
 export const node = located(containers.node);
 export type {IconRowItem} from './compose/icon-row.ts';
