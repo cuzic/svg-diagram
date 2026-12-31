@@ -50,6 +50,18 @@ export const ICON_SETS: Record<string, IconSet> = {
       'chart': 'mdi:chart-line', 'settings': 'mdi:cog-outline', 'deploy': 'mdi:rocket-launch-outline', 'package': 'mdi:package-variant-closed',
     },
   },
+  hr: {
+    description: '人・気持ち・働き方（気持ちの顔、成長、キャリア、電池、対話、評価、報酬、扉、チーム、感謝など）',
+    icons: {
+      joy: 'mdi:emoticon-happy-outline', excited: 'mdi:emoticon-excited-outline', neutral: 'mdi:emoticon-neutral-outline', worry: 'mdi:emoticon-confused-outline',
+      sad: 'mdi:emoticon-sad-outline', sleep: 'mdi:sleep', growth: 'mdi:sprout-outline', 'trend-up': 'mdi:trending-up', career: 'mdi:stairs-up', ladder: 'mdi:ladder',
+      briefcase: 'mdi:briefcase-outline', burnout: 'mdi:battery-10', 'battery-empty': 'mdi:battery-outline', recharge: 'mdi:battery-charging-outline',
+      energy: 'mdi:battery-high', dialogue: 'mdi:forum-outline', 'one-on-one': 'mdi:comment-account-outline', voice: 'mdi:account-voice', chat: 'mdi:chat-outline',
+      evaluation: 'mdi:clipboard-check-outline', review: 'mdi:clipboard-account-outline', star: 'mdi:star-outline', reward: 'mdi:trophy-outline',
+      medal: 'mdi:medal-outline', gift: 'mdi:gift-outline', 'hand-coin': 'mdi:hand-coin-outline', door: 'mdi:door-open', exit: 'mdi:exit-run',
+      team: 'mdi:account-group-outline', person: 'mdi:account-outline', handshake: 'mdi:handshake-outline', thanks: 'mdi:hand-heart-outline', heart: 'mdi:heart-outline',
+    },
+  },
 };
 
 /** The `set:icon=name` arguments `icons add` takes. */

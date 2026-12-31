@@ -368,6 +368,56 @@ test('add-set keeps an icon the project already has under the same name', async 
   } finally { fs.rmSync(dir, {recursive: true}); }
 });
 
+test('icons sets: hr has a name for each of the ten topics (ADR 0152 U1)', () => {
+  const hr = ICON_SETS['hr'];
+  assert.ok(hr, 'ICON_SETS.hr');
+  for (const n of ['joy', 'sleep', 'growth', 'career', 'burnout', 'dialogue', 'one-on-one', 'evaluation', 'reward', 'door', 'team', 'thanks']) assert.ok(hr.icons[n], n);
+  assert.equal(hr.icons['tired'], undefined); // the Zzz sign is named after its shape (ADR 0152 decision 2)
+});
+
+// Binds only name -> id: a short name means the same icon in every set. The reverse is allowed on purpose: one id may have several names
+// (hr's evaluation and accounting's audit, person/team and infra's user/users), so do not tighten this into "ids are unique".
+test('icons sets: a short name points at the same id in every set', () => {
+  const seen = new Map<string, string>();
+  for (const [n, s] of Object.entries(ICON_SETS)) for (const [name, id] of Object.entries(s.icons)) {
+    const before = seen.get(name);
+    if (before) assert.equal(id, before.split(' ')[0], `${n}/${name} vs ${before.split(' ')[1]}`);
+    else seen.set(name, `${id} ${n}`);
+  }
+});
+
+test('add-set hr: installs every icon, warns only that person hides the bundled one, and keeps names office already put in', async () => {
+  const fetchFake: Fetch = async url => {
+    const u = new URL(url);
+    if (u.pathname === '/collections') return {ok: true, status: 200, json: async () => ({mdi: {author: {name: 'P'}, license: {spdx: 'Apache-2.0', url: 'https://l'}}})};
+    const icons = Object.fromEntries(decodeURIComponent(u.searchParams.get('icons')!).split(',').map(i => [i, {body: '<path fill="currentColor" d="M1 1h4v4z"/>'}]));
+    return {ok: true, status: 200, json: async () => ({prefix: 'mdi', width: 24, height: 24, icons})};
+  };
+  const hr = Object.keys(ICON_SETS['hr']?.icons ?? {});
+  const bundledWarning = /^person は svg-diagram が同梱するアイコンの名前/;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'icons-sethr-'));
+  try {
+    const r = await addSet('hr', {fetch: fetchFake, cwd: dir});
+    assert.deepEqual([r.added.length, r.kept, r.skipped], [hr.length, [], []]);
+    assert.equal(r.warnings.length, 1);
+    assert.match(r.warnings[0]!, bundledWarning);
+    const m = readManifest(path.join(dir, 'svg-diagram.icons.json'));
+    assert.equal(m.icons['sleep']!.from, 'mdi:sleep');
+    assert.equal(m.mainSet, 'mdi');
+    assert.match(noticeText(m), /mdi — P, Apache-2\.0/);
+  } finally { fs.rmSync(dir, {recursive: true}); }
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'icons-sethr2-'));
+  try {
+    await addSet('office', {fetch: fetchFake, cwd: dir2});
+    const r = await addSet('hr', {fetch: fetchFake, cwd: dir2});
+    const shared = hr.filter(n => n in ICON_SETS['office']!.icons);
+    assert.deepEqual(r.kept.sort(), shared.sort());
+    assert.ok(r.kept.includes('team') && r.kept.includes('person'));
+    assert.equal(r.added.length, hr.length - shared.length);
+    assert.deepEqual(r.warnings, []);
+  } finally { fs.rmSync(dir2, {recursive: true}); }
+});
+
 test('parallel runs that all find a stale lock take it over one at a time and lose no update', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'icons-stale-'));
   try {
