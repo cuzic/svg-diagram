@@ -51,6 +51,7 @@ const definition = {
     const h = snapGrid(32 * s), notch = snapGrid(16 * s), tip = snapGrid(16 * s);
     // the default never overflows a narrow column (the owner's decision); only a written width that is too wide throws
     const w = data.width ?? Math.min(floor4(env.w), floor4(240 * s), Math.max(floor4(96 * s), floor4(env.w / 4)));
+    if (data.width === undefined && w < 48) throw new Error(`blockArrow(): 並びの中身の幅 ${env.w} が矢羽根の最小の幅 48 より狭い。矢羽根を group の外に出すか、列を広げる`);
     if (w > env.w) throw new Error(`blockArrow(): width ${w} が並びの中身の幅 ${env.w} を越える。width を中身の幅以下にする`);
     const x = snapGrid(env.x + (env.w - w) / 2), y = snapGrid(env.y);
     const points = [[x, y], [x + w / 2, y + notch], [x + w, y], [x + w, y + h - tip], [x + w / 2, y + h], [x, y + h - tip]] as const;

@@ -138,7 +138,7 @@ export interface SpacerBand {type: 'spacer'; h: number}
 export interface BlockArrowOpts extends RevealOpts {
   /** Filled with this tone's frame colour, so it matches a tier of the same tone. Default 'muted'. */
   tone?: EmphasisTone;
-  /** A multiple of 4, at least 48, at most the stack's content width. Default 1/4 of the content width, held to 96..240px. */
+  /** A multiple of 4, at least 48, at most the stack's content width. Default 1/4 of the content width, held to 96..240px and capped at the content width (only a written width that is too wide throws; a column under 48px throws). */
   width?: number;
   /** For the spotlight: an arrow between two lit tiers is dimmed unless its id is named too. */
   id?: string;

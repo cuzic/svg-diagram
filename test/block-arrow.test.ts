@@ -45,7 +45,9 @@ test('default width: 1/4 of the content width cut to 4px, held to 96..240; a wri
   assert.equal((lay(900, {width: 160}).laid).w, 160);
   assert.equal((lay(288, {width: 288}).laid).w, 288);
   // a column narrower than the lower bound: the default is the column's width, not a throw (the owner's decision)
-  assert.deepEqual([80, 52].map(w => lay(w).laid.w), [80, 52]);
+  assert.deepEqual([80, 52, 48, 50].map(w => lay(w).laid.w), [80, 52, 48, 48], 'cut to 4px');
+  // under the 48px minimum the default cannot fit: say the column is too narrow (the owner's decision 10)
+  assert.throws(() => lay(44), /blockArrow\(\): 並びの中身の幅 44 が矢羽根の最小の幅 48 より狭い。矢羽根を group の外に出すか、列を広げる/);
 });
 
 test('a width that is no multiple of 4, under 48, or wider than the stack throws', () => {
@@ -125,6 +127,7 @@ test('block-arrow-alone: first or last in a stack, two in a row, the end of a gr
   assert.equal(await count([connect('a', 'b'), blockArrow(), t('段 1', 'a'), t('段 2', 'b')]), 1, 'a connect is no tier');
   assert.equal(await count([t('段 1', 'a'), t('段 2', 'b'), blockArrow(), connect('a', 'b')]), 1, 'nor after the arrow');
   assert.equal(await count([spacer(0), blockArrow(), t('段 1')]), 1, 'a spacer of height 0 is no tier');
+  assert.equal(await count([spacer(8), blockArrow(), t('段 1')]), 0, 'a spacer with a height is a tier (D4)');
   assert.equal(await count([t('段 1'), raw({h: 0, draw: () => ''}), blockArrow(), raw({h: 0, draw: () => ''}), t('段 2')]), 0, 'nor a raw of height 0');
   assert.equal(await count([raw({h: 0, draw: () => ''}), blockArrow(), t('段 1')]), 1, 'a raw of height 0 before the first arrow is no tier');
   assert.equal(await count([group([t('段 1'), blockArrow()], {title: '組'}), t('段 2')]), 1);
