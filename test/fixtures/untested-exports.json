@@ -570,7 +570,6 @@
   "status:statusText",
   "status:statusTexts",
   "status:withStatus",
-  "svg-dom:colourGroups",
   "svg-geom:placeRuns",
   "swimlane-rules:swimlaneFindings",
   "table-rules:rowHeaderFindings",
