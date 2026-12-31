@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="582" viewBox="0 0 940 582" role="img" aria-labelledby="svg-title svg-desc">
   <title id="svg-title">ブラウザ操作を任せるときの分担</title>
   <desc id="svg-desc">要素: 許可、実行、確認</desc>
-  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.5.0","source":"examples/emphasis.ts","sourceSha256":"7ae101e1af2e37313af9bed032767386f12fc289b8253d4597903b8fc4874c1c"}</metadata>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.12.0","source":"examples/emphasis.ts","sourceSha256":"68e0f29e54f31366e1fa1a2ed1844c9c3f18c4ebac0d0257cd30a1175e3eb837","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
   <style>
     text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
     .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
@@ -26,8 +26,9 @@
   <text x="36" y="231" font-size="15" font-weight="700" fill="#22201b">記録と責任</text>
 
   <rect x="36" y="244" width="868" height="80" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <path d="M102,289 H268 A3,3 0 0 1 271,292 V304 A3,3 0 0 1 268,307 H102 A3,3 0 0 1 99,304 V292 A3,3 0 0 1 102,289 Z" fill="#fde68a"/>
   <text x="56" y="275" font-size="15" font-weight="700" fill="#22201b">確認</text>
-  <text x="56" y="303" font-size="14" font-weight="400" fill="#22201b">結果は <tspan font-weight="700">画面のスクリーンショット</tspan> で残す。</text>
+  <text x="56" y="303" font-size="14" font-weight="400" fill="#22201b"><tspan x="56">結果は </tspan><tspan x="101.14" font-weight="700">画面のスクリーンショット</tspan><tspan x="269.14"> で残す。</tspan></text>
 
   <rect x="20" y="356" width="440" height="108" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
   <text x="240" y="406" text-anchor="middle" font-size="34" font-weight="700" fill="#22201b">3</text>
