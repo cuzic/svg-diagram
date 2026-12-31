@@ -19,7 +19,7 @@ export const EMBLEM_SHAPES: readonly EmblemShape[] = [
 ];
 
 type Pt = [number, number];
-/** a slanted left and right side: an end slid along it leaves the outline by a third to a half of the slide */
+/** a slanted left and right side: an end slid along it leaves the outline */
 const SLANT: Pick<Anchor, 'pointed'> = {pointed: ['left', 'right']};
 const g4 = (v: number): number => Math.round(v / 4) * 4;
 
@@ -49,7 +49,7 @@ const MAX_HEIGHT: Partial<Record<EmblemShape, number>> = {pill: .75, parallelogr
 export const emblemMaxHeight = (shape: EmblemShape, d: number): number => EMBLEM_FLEX.has(shape) ? (MAX_HEIGHT[shape] ?? 1.6) * d : emblemOutline(shape, 0, 0, d).h;
 
 export interface EmblemOutline {
-  h: number; textCy: number; anchor: Rect & Pick<Anchor, 'pointed' | 'foot'>;
+  h: number; textCy: number; anchor: Rect & Pick<Anchor, 'pointed' | 'foot' | 'head'>;
   /** A polygon outline, or ... */ points?: Pt[];
   /** ... an SVG path (pill / rounded / document / cylinder), or neither: a circle. */ path?: string;
   /** The bounding box of what is drawn (a path's extent, which the layout's measure of a figure needs). */ box: Rect;
@@ -99,7 +99,7 @@ export function emblemOutline(shape: EmblemShape, left: number, top: number, d: 
     }
     case 'cylinder': { // storage / a database
       const h = height ?? g4(.85 * d), ry = Math.max(4, g4(.1 * d)), rx = d / 2;
-      return {h, textCy: (h + ry) / 2, anchor: bbox(h), box: bbox(h),
+      return {h, textCy: (h + ry) / 2, anchor: {...bbox(h), head: ry, foot: ry}, box: bbox(h),
         path: `M${left},${top + ry} A${rx},${ry} 0 0 1 ${right},${top + ry} V${top + h - ry} A${rx},${ry} 0 0 1 ${left},${top + h - ry} Z M${right},${top + ry} A${rx},${ry} 0 0 1 ${left},${top + ry}`}; // the rim runs the same way round as the body, so the two do not cancel (a hole) under the nonzero fill rule
     }
     case 'document': { // a sheet with a wavy bottom
