@@ -14,7 +14,7 @@
 3. **目で選ぶ**: `sheet.png` を見る（枠が色つきのものが主セット）。図の中のアイコンは見た目を揃える（塗りと線画を混ぜない・太さが違うセットを混ぜない）。迷ったら主セットのものを選ぶ。主セットに無い時だけ他のセットから選び、揃わないことを伝える。
 4. **入れる**: 候補の下に出る行をそのまま実行する（`svg-diagram icons add mdi:key-variant=key`）。1 回で複数入れられる。名前は図のソースで使う短い名前。
    セットに無い名前が混じるときは `--skip-missing`（あるものだけ入れて、無い名前を一覧する）。無いまま既定で実行すると、無い名前を全部まとめて報告して何も入れない。
-   経理・業務の図なら、まず `svg-diagram icons add-set accounting`（`icons sets` で `office` / `infra` も）で用途別のセットを一括で入れられる。個別の `find` はその後の不足分だけ。
+   経理・業務の図なら、まず `svg-diagram icons add-set accounting`（`icons sets` で `office` / `infra` も）で用途別のセットを一括で入れられる。人・気持ち・働き方の図なら `svg-diagram icons add-set hr`。個別の `find` はその後の不足分だけ。
 5. **使う**: `box({icon: 'key', title: '鍵の管理'})`。`icon` は box のほか、swimlane の step、`cell('鍵', {icon: 'key'})`（table のセル）、stateDiagram の状態 `{id, label, icon}`、sankey のノード `{id, icon}`、bpmn のタスク `{id, lane, label, icon, iconTone?}`（イベント・ゲートウェイは不可）、sequence の参加者 `{id, label, icon, iconTone?}` にも付く（bpmn / sequence はラベルの上に 20px。`canvas` の図では、bpmn と swimlane `cols: 'auto'` のタスク・sequence・stateDiagram のアイコンと、swimlane / bpmn のイベント・ゲートウェイの記号が、文字と同じ倍率で大きくなる。明示の列の swimlane の step・box のアイコンは固定）。`step`（丸番号）とも併用できる（アイコン→番号→タイトルの順）。入っていない名前は、入れ方つきのエラーで教えてくれる。
 
 注意:
