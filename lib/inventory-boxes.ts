@@ -1,4 +1,5 @@
-import {frameGeometry, stampGeometry, tagGeometry} from './emit-box-frame.ts';
+import {frameGeometry, quoteGeometry, stampGeometry, tagGeometry} from './emit-box-frame.ts';
+import {QUOTE_PAD_X, QUOTE_TAIL} from './layout-util.ts';
 import {boxTextPlacement} from './emit-box-text.ts';
 import {captionTextPlacement} from './emit-caption.ts';
 import {runLineOrigin} from './emit-common.ts';
@@ -44,11 +45,23 @@ function boxChrome(band: LaidOutBox | LaidOutBanner | LaidOutGroup, owner: strin
   }
   if (band.type === 'box' && band.tagBox) items.push({kind: 'badge', owner, what: 'tag', rect: tagGeometry(band.tagBox)});
   if (band.stampW !== undefined) items.push({kind: 'badge', owner, what: 'stamp', rect: stampGeometry(band, band.stampW, band.stampH)});
+  if ('quoteBoxes' in band && band.quoteBoxes) for (const q of quoteGeometry(band).boxes) items.push({kind: 'badge', owner, what: 'quote', rect: {x: q.x, y: q.y - QUOTE_TAIL, w: q.w, h: q.h + QUOTE_TAIL}});
   return items;
 }
 
 export function boxItems(band: LaidOutBox | LaidOutBanner, ctx: InventoryContext): InventoryItem[] {
-  return [...boxChrome(band, ctx.owner), ...wrappedText(band.wrappedRuns, boxTextPlacement(band), ctx), ...framedBoxText(band, ctx.owner)];
+  return [...boxChrome(band, ctx.owner), ...wrappedText(band.wrappedRuns, boxTextPlacement(band), ctx), ...framedBoxText(band, ctx.owner), ...framedQuotes(band, ctx.owner)];
+}
+
+/** The quote balloon's 1.5px line (renderQuotes): its ink reaches this far inside the body. */
+const QUOTE_STROKE_HALF = 0.75;
+
+/** ADR 0149 D4: each quote's lines inside its balloon's body (not the tail, so a line over the top edge is still caught). */
+function framedQuotes(band: LaidOutBox | LaidOutBanner, owner: string): InventoryItem[] {
+  if (!('quoteBoxes' in band) || !band.quoteBoxes) return [];
+  const k = QUOTE_STROKE_HALF, size = band.quoteSize ?? 14;
+  return quoteGeometry(band).boxes.map(q => ({kind: 'framed-text', owner, size, frame: {x: q.x + k, y: q.y + k, w: q.w - 2 * k, h: q.h - 2 * k}, ruled: {left: true, right: true, top: true, bottom: true},
+    lines: q.lines.map((text, i): FramedLine => ({x: q.x + QUOTE_PAD_X, y: must(q.baselines[i]), anchor: 'start', size, runs: [{text, weight: 400, font: 'sans'}]}))}));
 }
 
 /** The frame's stroke (renderBoxRect): its ink reaches this far inside the drawn rectangle. */

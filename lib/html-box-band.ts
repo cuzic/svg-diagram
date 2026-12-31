@@ -13,6 +13,6 @@ function box(b: LaidOutBox, day: Theme, tones: ToneEnv, fb: FontBox): string {
 
 export const boxHtml: HtmlBandAdapter<'box'> = {
   type: 'box',
-  accepts: b => b.step == null && !b.icon && !b.tagBox && !b.stamp,
+  accepts: b => b.step == null && !b.icon && !b.tagBox && !b.stamp && !b.quotes,
   render: box,
 };

@@ -8,6 +8,7 @@
 
 import {at} from './finding-rules.ts';
 import {snap4} from './emit-common.ts';
+import {quoteGeometry} from './emit-box-frame.ts';
 import {extentOf, figureLayoutMetrics, layoutFinding} from './figure-metrics.ts';
 import {gridColumns} from './layout-util.ts';
 import {must} from './must.ts';
@@ -179,7 +180,9 @@ function unusedSpace(laidOut: LaidOutBand[], out: LayoutMetric[]): void {
   const judgeBox = (b: LaidOutBox): void => {
     // no frame drawn, no text (an icon only) or a picture's annotation: there is no content to measure the room against
     if (b.frame === false || !hasText(b) || pics.some(p => inside(b, p))) return;
-    judge(`「${boxName(b)}」`, b, textBottom(b), !!b.stampW);
+    // a quote strip is content wherever it sits; hung at the bottom edge (a stretched row), the room over it is not free, as over a stamp
+    const quotes = b.quoteBoxes ? quoteGeometry(b).strip : undefined;
+    judge(`「${boxName(b)}」`, b, quotes ? Math.max(textBottom(b), quotes.y + quotes.h) : textBottom(b), !!b.stampW);
   };
   laidOut.forEach((b, i) => {
     if (b.type === 'box') judgeBox(b);

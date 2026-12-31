@@ -14,7 +14,7 @@ import {ALIGNS, assertFontSize, assertOneOf, EMPHASIS_TONES, TEXT_TONES, withHan
 const BOX_KEYS = {
   id: 1, tone: 1, dashed: 1, align: 1, tag: 1, tagTone: 1, tagAt: 1, stamp: 1, padX: 1, padY: 1, flex: 1, width: 1, col: 1, span: 1, reveal: 1, until: 1,
   titleTone: 1, titleMono: 1, bodyTone: 1, bodyMono: 1, noteTone: 1, step: 1, stepWord: 1, icon: 1, iconTone: 1, iconAt: 1, iconSize: 1, iconGlyph: 1, frame: 1, fit: 1, size: 1,
-  title: 1, body: 1, lines: 1, note: 1,
+  title: 1, body: 1, lines: 1, note: 1, quotes: 1,
 } as const satisfies Record<keyof BoxOpts | 'id', 1>;
 export function box<const Id extends string = never>(opts: BoxInput<Id>): BoxBand & Declares<Id> & HandleOf<Id>;
 export function box(opts: BoxOpts): BoxBand {
@@ -28,6 +28,10 @@ export function box(opts: BoxOpts): BoxBand {
     if (opts.fit !== 'content') throw new Error(`box({fit}) is 'content' (got ${JSON.stringify(opts.fit)})`);
     const both = (['width', 'flex'] as const).filter(k => opts[k] !== undefined);
     if (both.length) throw new Error(`box({fit: 'content'}) cannot take ${both.join(' / ')}: the box is as wide as its text. Drop fit, or drop ${both.join(' / ')}`);
+  }
+  if (opts.quotes !== undefined) {
+    if (!Array.isArray(opts.quotes) || !opts.quotes.length || opts.quotes.some(q => typeof q !== 'string' || !q.trim())) throw new Error('box({quotes}): 声の文を書く(空の配列・空白だけの文字列は使えない)。要らないなら quotes を外す');
+    if (opts.frame === false) throw new Error('box({quotes}) は枠のある箱だけ: 枠が無いと、吹き出しがどの箱の声か分からない。frame: false を外すか、quotes を外す');
   }
   if (opts.size !== undefined) {
     assertFontSize(opts.size); // the px check stays; lint says the value has no effect (rule box-size-ignored)

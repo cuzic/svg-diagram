@@ -12,7 +12,7 @@ export type InventoryItem =
   | {kind: 'text'; owner: string; rect: Rect; size: number}
   /** A box's fill and border, as a clockwise polygon. */
   | {kind: 'frame'; owner: string; poly: Point[]}
-  | {kind: 'badge'; owner: string; rect: Rect; what: 'tag' | 'stamp'}
+  | {kind: 'badge'; owner: string; rect: Rect; what: 'tag' | 'stamp' | 'quote'}
   | {kind: 'connector'; owner: string; points: Point[]}
   | {kind: 'arrowhead'; owner: string; rect: Rect}
   /**

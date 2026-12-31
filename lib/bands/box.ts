@@ -13,6 +13,7 @@ import {box as buildBox} from '../dsl/box.ts';
 import {textSvgDefs} from '../emit-box-defs.ts';
 import {boxSpotlight, renderBox} from '../emit-box.ts';
 import {layoutBoxLike, layoutBoxLikeBand} from '../layout-box-like.ts';
+import {quoteTooWideMessage} from '../layout-util.ts';
 import {styledAtoms, textRuns} from '../layout-text.ts';
 import type {BoxInput} from '../strict.ts';
 import {TAG_SIZE} from '../tokens.ts';
@@ -28,13 +29,14 @@ export const boxDefinition: BandDef<BoxBand, LaidOutBox> = {
   type: 'box',
   selfDimming: true,
   spotlight: boxSpotlight,
-  textSizes: ownRunSizes,
+  textSizes: laid => [...ownRunSizes(laid), ...(laid.quoteSize === undefined ? [] : [laid.quoteSize])],
   inventory: boxItems,
   svgDefs: textSvgDefs,
   describe: data => data.title ? ['box', oneLine(data.title)] : undefined,
   measure(data, {atoms, roles}) {
     if (data.tag) atoms(data.tag, roles.tag ?? TAG_SIZE, 700);
     if (data.stamp) { atoms(data.stamp, roles.note, 400); atoms([...data.stamp].join(' '), roles.note, 400); } // and each character: a word wider than the chip is broken per character
+    for (const q of data.quotes ?? []) { atoms(q, roles.note, 400); atoms([...q].join(' '), roles.note, 400); } // as the stamp: a balloon may break a word per character
     for (const run of textRuns(data, roles)) {
       const font = run.mono ? 'mono' : 'sans';
       for (let size = run.fit && run.nowrap ? run.fit.min : run.size; size <= run.size; size++) {
@@ -57,7 +59,8 @@ export const boxDefinition: BandDef<BoxBand, LaidOutBox> = {
     legendNotation: data => data,
     diagramFindings: boxDiagramFindings,
     rects: ownRect,
-    check: laid => [...nowrapProblems(laid).map(message => ({rule: 'nowrap', severity: 'problem' as const, message})), ...stampProblems(laid).map(message => ({rule: 'stamp-too-wide', severity: 'problem' as const, message}))],
+    check: laid => [...nowrapProblems(laid).map(message => ({rule: 'nowrap', severity: 'problem' as const, message})), ...stampProblems(laid).map(message => ({rule: 'stamp-too-wide', severity: 'problem' as const, message})),
+      ...(laid.quoteOver ?? []).map(o => ({rule: 'quote-too-wide', severity: 'problem' as const, message: quoteTooWideMessage(o)}))],
     contrast: (laid, {theme, tones, appearance}) => boxLikeContrastProblems(laid, laid.tone ?? 'plain', theme, tones, appearance),
   },
 };
