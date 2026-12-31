@@ -7,9 +7,9 @@ import {spawnSync} from 'node:child_process';
 import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {box, banner, caption, checkDiagram, closeMeasurer, diagram, em, group, renderDiagram, row, stat, swimlane} from '../lib/dsl.ts';
+import {box, banner, caption, checkDiagram, closeMeasurer, diagram, em, group, renderDiagram, row, stat, swimlane, table} from '../lib/dsl.ts';
 import {rewrite} from '../lib/dsl/rewrite.ts';
-import {assertNoMarkOnBand, richOf} from '../lib/rich.ts';
+import {assertNoMarkOnBand, assertNoMarkOnFill, richOf} from '../lib/rich.ts';
 import {layoutBoxContent} from '../lib/layout-text.ts';
 import {ALLOWED_COLORS, DARK_COLORS, MARK, NO_TONES, ROLES} from '../lib/tokens.ts';
 import {paragraphsOf} from '../lib/pptx/text.ts';
@@ -49,22 +49,41 @@ test('richOf: a marked part is a span of its own; em.mark(em.b()) and em.b(em.ma
 });
 
 test('a ground is refused where it would be lost in a fill: c1 / solid boxes, stat, rewrite to c1, a banded group title (own or from frameStyles)', async () => {
-  const lost = /em\.mark\(\) in .* would be lost in the fill/;
-  assert.throws(() => box({tone: 'c1', body: ['a ', em.mark('b')]}), lost);
-  assert.throws(() => box({tone: 'solid', title: ['a ', em.mark('b')]}), lost);
-  assert.throws(() => box({tone: 'c5', lines: [{text: ['a ', em.mark('b')]}]}), lost);
-  assert.throws(() => banner({headline: ['a ', em.mark('b')], tone: 'solid'}), lost);
-  assert.throws(() => swimlane([{id: 'l', label: 'L'}], [{lane: 'l', title: ['a ', em.mark('b')], tone: 'c2'}]), lost);
-  assert.throws(() => stat('42', ['a ', em.mark('b')], {tone: 'c1'}), lost);
-  assert.throws(() => rewrite([box({body: ['a ', em.mark('b')]})], () => ({tone: 'c1'})), lost);
+  const lost = (head: string, tone: string) => new RegExp(`^Error: ${head.replace(/[()[\]]/g, '\\$&')}: em\\.mark\\(\\) in .* would be lost in the fill of tone '${tone}'`);
+  assert.throws(() => box({tone: 'c1', body: ['a ', em.mark('b')]}), lost('box()', 'c1'));
+  assert.throws(() => box({tone: 'solid', title: ['a ', em.mark('b')]}), lost('box()', 'solid'));
+  assert.throws(() => box({tone: 'c5', lines: [{text: ['a ', em.mark('b')]}]}), lost('box()', 'c5'));
+  assert.throws(() => banner({headline: ['a ', em.mark('b')], tone: 'solid'}), lost('banner()', 'solid'));
+  assert.throws(() => swimlane([{id: 'l', label: 'L'}], [{lane: 'l', title: ['a ', em.mark('b')], tone: 'c2'}]), lost('swimlane() step', 'c2'));
+  assert.throws(() => stat('42', ['a ', em.mark('b')], {tone: 'c1'}), lost('stat()', 'c1'));
+  assert.throws(() => rewrite([box({body: ['a ', em.mark('b')]})], () => ({tone: 'c1'})), lost('rewrite(box)', 'c1'));
+  // a table cell takes no ground yet (U2), and says so
+  assert.throws(() => table([{label: 'a'}], [[{text: ['a ', em.mark('b')] as never}]]), /em\.mark\(\) is not supported in table cells yet/);
   assert.throws(() => group([box({title: 'x'})], {title: ['a ', em.mark('b')], header: 'band'}), /^Error: group\(\) title: em\.mark\(\) on a title band/);
   const styled = diagram({theme: 'blue', frameStyles: {s: {header: 'band'}}}).add(group([box({title: 'x'})], {title: ['a ', em.mark('b')], frameStyle: 's'}));
   await assert.rejects(checkDiagram(styled), /em\.mark\(\) on a title band/);
   assert.doesNotThrow(() => assertNoMarkOnBand('text', [{text: 'b', mark: true}], 'g'));
   assert.doesNotThrow(() => assertNoMarkOnBand('band', [{text: 'b', bold: true}], 'g'));
+  assert.doesNotThrow(() => assertNoMarkOnFill({tone: 'accent', lines: [{spans: [{text: 'b', mark: true}]}]}, 'g'));
+  assert.throws(() => assertNoMarkOnFill({tone: 'c3', lines: ['a', {spans: [{text: 'b', mark: true}]}]}, 'g'), /^Error: g: em\.mark\(\) in lines\[1\]/);
   // where the ground shows, it is taken
   box({body: ['a ', em.mark('b')]}); box({tone: 'accent', body: [em.mark('b')]}); stat('42', ['a ', em.mark('b')]);
   caption(['a ', em.mark('b')]); group([box({title: 'x'})], {title: ['a ', em.mark('b')]});
+});
+
+test('stat() refuses only the ground on a solid fill: a coloured label draws and is warned about, as before (owner\'s decision, PR #777 M1)', async () => {
+  const d = diagram({theme: 'blue'}).add(stat('42', ['件数 ', em.danger('急増')], {tone: 'solid-danger'}));
+  const {svg, verdict} = await render(d);
+  assert.match(svg, /急増/);
+  assert.equal(verdict.findings.filter(f => f.rule === 'a11y-text-contrast').length, 1, JSON.stringify(verdict.findings));
+  assert.throws(() => stat('42', ['件数 ', em.mark('急増')], {tone: 'solid'}), /^Error: stat\(\): em\.mark\(\) in lines\[1\]/);
+});
+
+test('#fde68a is a built-in colour now: a tone of the user in it turns #4a4114 when dark, and giving it a dark colour throws', async () => {
+  assert.throws(() => diagram({theme: 'blue', appearance: 'dark', tones: {accent: {fill: '#fde68a', dark: {fill: '#333300'}}}} as never), /#fde68a is a built-in colour/);
+  const {svg} = await render(diagram({theme: 'blue', appearance: 'dark', tones: {accent: {fill: '#fde68a'}}} as never).add(box({title: 'a', tone: 'accent'})));
+  assert.match(svg, /fill="#4a4114"/);
+  assert.doesNotMatch(svg, /fill="#fde68a"/);
 });
 
 // ---- layout (D3) ----
@@ -129,6 +148,14 @@ test('SVG: a phrase marked over two lines draws both grounds before the first li
   assert.doesNotMatch(dim.svg, new RegExp(MARK.light));
 });
 
+test('SVG and HTML: the words on the ground are the body colour, also inside a muted note; HTML draws no ground in a dimmed box', async () => {
+  const {svg, html} = await render(diagram({theme: 'blue'}).add(box({title: 't', note: ['n ', em.mark('印')]})), true);
+  assert.match(svg, /<text [^>]*fill="#6f6659"><tspan x="[\d.]+">n <\/tspan><tspan x="[\d.]+" fill="#22201b">印<\/tspan><\/text>/);
+  assert.match(html!, /<span style="color:#22201b;background:#fde68a;[^"]*">印<\/span>/);
+  const dim = await render(diagram({theme: 'blue', spotlight: 'b'}).add(box({body: ['a ', em.mark('印')]}), box({id: 'b', title: 'b'})), true);
+  assert.doesNotMatch(dim.html!, /#fde68a/);
+});
+
 test('SVG: a figure with no mark draws the same bytes as before (no x on its tspans)', async () => {
   const {svg} = await render(diagram({theme: 'blue'}).add(box({body: ['ab ', em.b('cd'), ' ef'], align: 'center'})));
   assert.match(svg, /<text x="[\d.]+" y="[\d.]+" text-anchor="middle" font-size="\d+" font-weight="400" fill="#22201b">ab <tspan font-weight="700">cd<\/tspan> ef<\/text>/);
@@ -138,7 +165,7 @@ test('SVG: a figure with no mark draws the same bytes as before (no x on its tsp
 
 test('HTML: a marked span has the ground as background and a 2px box-shadow; dark recolours it', async () => {
   const {html} = await render(diagram({theme: 'blue'}).add(box({body: ['a ', em.mark('印')]})), true);
-  assert.match(html!, /<span style="background:#fde68a;box-shadow:0 0 0 2px #fde68a">印<\/span>/);
+  assert.match(html!, /<span style="background:#fde68a;box-shadow:0 0 0 2px #fde68a;border-radius:3px">印<\/span>/);
   const dark = await render(diagram({theme: 'blue', appearance: 'dark'}).add(box({body: ['a ', em.mark('印')]})), true);
   assert.match(dark.html!, /background:#4a4114;box-shadow:0 0 0 2px #4a4114/);
   assert.doesNotMatch(dark.html!, /#fde68a/);
@@ -160,6 +187,11 @@ test('PPTX: a box with a mark writes the highlight in the slide (and the body co
   const {laidOut} = await render(diagram({theme: 'blue'}).add(box({title: 't', note: ['n ', em.mark('印')]})));
   const slide = unzipEntry(emitPptx(laidOut, {rasterFonts: []}), 'ppt/slides/slide1.xml').toString();
   assert.match(slide, /<a:srgbClr val="22201B"\/><\/a:solidFill><a:highlight><a:srgbClr val="FDE68A"\/><\/a:highlight><a:latin[^>]*\/><a:ea[^>]*\/><\/a:rPr><a:t>印<\/a:t>/);
+  // a dimmed box draws no ground (D2), in PPTX too
+  const dim = await render(diagram({theme: 'blue', spotlight: 'b'}).add(box({body: ['a ', em.mark('印')]}), box({id: 'b', title: 'b'})));
+  const dimSlide = unzipEntry(emitPptx(dim.laidOut, {rasterFonts: []}), 'ppt/slides/slide1.xml').toString();
+  assert.match(dimSlide, /<a:t>印<\/a:t>/);
+  assert.doesNotMatch(dimSlide, /FDE68A|a:highlight/);
 });
 
 // ---- colours (D2) ----
@@ -231,6 +263,10 @@ test('a11y-text-contrast: the body colour on the ground, painted dark too', asyn
   assert.equal(f.length, 1, JSON.stringify(f));
   assert.match(f[0]!.message, /「強調した語」 の文字 #9a9a9a と背景 #4a4114/);
   assert.deepEqual(await findings(fig(['a ', '強調した語']), 'a11y-text-contrast'), []);
+  // a caption's ground is checked too
+  const cap = await findings(diagram({theme: 'blue', appearance: {dark: {text: '#9a9a9a'}}}).add(caption(['a ', em.mark('強調した語')])), 'a11y-text-contrast');
+  assert.equal(cap.length, 1, JSON.stringify(cap));
+  assert.match(cap[0]!.message, /「強調した語」 の文字 #9a9a9a と背景 #4a4114/);
 });
 
 test('a11y-color-only-emphasis: a ground alone counts in a doc, not with em.b(), not in a bold run, not on a slide; one warning for both kinds', async () => {
