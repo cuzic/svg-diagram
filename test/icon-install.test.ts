@@ -368,11 +368,26 @@ test('add-set keeps an icon the project already has under the same name', async 
   } finally { fs.rmSync(dir, {recursive: true}); }
 });
 
-test('icons sets: hr has a name for each of the ten topics (ADR 0152 U1)', () => {
+test('icons sets: hr has a name for each of the ten topics and is exactly D1 of ADR 0152 (33 names and their ids)', () => {
   const hr = ICON_SETS['hr'];
   assert.ok(hr, 'ICON_SETS.hr');
   for (const n of ['joy', 'sleep', 'growth', 'career', 'burnout', 'dialogue', 'one-on-one', 'evaluation', 'reward', 'door', 'team', 'thanks']) assert.ok(hr.icons[n], n);
-  assert.equal(hr.icons['tired'], undefined); // the Zzz sign is named after its shape (ADR 0152 decision 2)
+  // Pinned to ADR 0152 D1's table: the count (README says 33) and every name -> id, so a dropped row or a look-alike id (door vs door-open,
+  // battery-10 vs battery-high) fails here.
+  assert.equal(Object.keys(hr.icons).length, 33);
+  assert.deepEqual(hr.icons, {
+    joy: 'mdi:emoticon-happy-outline', excited: 'mdi:emoticon-excited-outline', neutral: 'mdi:emoticon-neutral-outline', worry: 'mdi:emoticon-confused-outline',
+    sad: 'mdi:emoticon-sad-outline', sleep: 'mdi:sleep',
+    growth: 'mdi:sprout-outline', 'trend-up': 'mdi:trending-up',
+    career: 'mdi:stairs-up', ladder: 'mdi:ladder', briefcase: 'mdi:briefcase-outline',
+    burnout: 'mdi:battery-10', 'battery-empty': 'mdi:battery-outline', recharge: 'mdi:battery-charging-outline', energy: 'mdi:battery-high',
+    dialogue: 'mdi:forum-outline', 'one-on-one': 'mdi:comment-account-outline', voice: 'mdi:account-voice', chat: 'mdi:chat-outline',
+    evaluation: 'mdi:clipboard-check-outline', review: 'mdi:clipboard-account-outline', star: 'mdi:star-outline',
+    reward: 'mdi:trophy-outline', medal: 'mdi:medal-outline', gift: 'mdi:gift-outline', 'hand-coin': 'mdi:hand-coin-outline',
+    door: 'mdi:door-open', exit: 'mdi:exit-run',
+    team: 'mdi:account-group-outline', person: 'mdi:account-outline', handshake: 'mdi:handshake-outline',
+    thanks: 'mdi:hand-heart-outline', heart: 'mdi:heart-outline',
+  });
 });
 
 // Binds only name -> id: a short name means the same icon in every set. The reverse is allowed on purpose: one id may have several names
