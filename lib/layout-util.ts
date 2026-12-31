@@ -105,8 +105,8 @@ const floor4 = (v: number): number => Math.floor(v / 4) * 4, ceil4 = (v: number)
 export const quoteLeft = (padX: number): number => ceil4(padX);
 /** From the strip's bottom to the frame's bottom: padY (at least 4px, clear of the frame's line) and the stamp's strip, up to the grid. */
 export const quoteFoot = (padY: number, stampStrip: number): number => ceil4(Math.max(padY, 4) + stampStrip);
-/** A quote's lines as drawn: split at \n, each without the white space SVG would collapse, and no empty line after a trailing \n. */
-const quoteLines = (text: string): string[] => text.trimEnd().split('\n').map(l => l.trim());
+/** A quote's lines as drawn: split at \n, each without the white space SVG would collapse, and no empty line before a leading or after a trailing \n. */
+const quoteLines = (text: string): string[] => text.trim().split('\n').map(l => l.trim());
 /** The width of a quote's balloon drawn unwrapped (the widest of its \n lines, plus the padding), on the grid. */
 export const quoteBalloonW = (widthOf: WidthOf, text: string, roles: Roles): number =>
   ceil4(Math.max(...quoteLines(text).map(l => textWidth(widthOf, l, roles.note, 400))) + 2 * QUOTE_PAD_X);
@@ -155,7 +155,7 @@ export function fitQuotes(widthOf: WidthOf, quotes: readonly string[], roles: Ro
 }
 /** The verify message for a quote with a character wider than its balloon. */
 export const quoteTooWideMessage = (o: {text: string; width: number; inner: number}): string =>
-  `quotes「${o.text}」の 1 文字(${Math.ceil(o.width)}px)が、箱の内側(${Math.floor(o.inner)}px)に左右 ${QUOTE_PAD_X}px の余白を取った吹き出しに入らない。箱を広げる(span / flex / width)か、padX を小さくする`;
+  `quotes「${o.text}」の 1 文字(${Math.ceil(o.width)}px)が、箱の内側(${Math.max(0, Math.floor(o.inner))}px)に左右 ${QUOTE_PAD_X}px の余白を取った吹き出しに入らない。箱を広げる(span / flex / width)か、padX を小さくする`;
 export const LEGEND_SWATCH_W = 36, LEGEND_ITEM_GAP = 28, LEGEND_ROW_H = 24;
 
 /** The ink a group title (and its icon) is drawn in: the written titleTone, else accent for an accent frame, else the text colour. */

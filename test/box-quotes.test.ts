@@ -43,6 +43,7 @@ test('the strip: 12px over each row (6px for the tail, 6px clear) plus its talle
   const one = lay({title: '段 1', body: '本文', quotes: ['声の例 1']});
   assert.equal(one.quotesH, 12 + bodyH);
   assert.equal(one.h % 4, 0, 'a box with quotes is on the grid');
+  for (const extra of [{stamp: '架空の例'}, {tag: '注'}, {padY: 10}, {padY: 10.5}]) assert.equal(lay({title: '段 1', body: '本文', quotes: ['声'], ...extra}).h % 4, 0, `on the grid with ${JSON.stringify(extra)}`);
   assert.ok(one.h - plain.h - one.quotesH! >= 0 && one.h - plain.h - one.quotesH! < 4, 'the box grows by the strip, up to the grid');
   const three = lay({title: '段 1', body: '本文', quotes: ELEVEN});
   assert.equal(three.quoteBoxes?.length, 3);
@@ -69,7 +70,8 @@ test('fitQuotes, quoteBalloonW and quoteTooWideMessage on their own', () => {
   assert.match(message, /quotes「声」の 1 文字\(14px\)が、箱の内側\(20px\)/);
   assert.doesNotMatch(message, /\(0px\)/);
   // a trailing \n adds no empty line; the ends of each line are trimmed (SVG would collapse them)
-  assert.deepEqual(fitQuotes(square, ['声の例\n', ' a \n b '], ROLES, 860, 'left').boxes.map(b => b.lines), [['声の例'], ['a', 'b']]);
+  assert.deepEqual(fitQuotes(square, ['声の例\n', ' a \n b ', '\n声'], ROLES, 860, 'left').boxes.map(b => b.lines), [['声の例'], ['a', 'b'], ['声']]);
+  assert.match(quoteTooWideMessage({text: '声', width: 14, inner: -20}), /箱の内側\(0px\)/, 'never a negative width');
   assert.equal(quoteBalloonW(square, '声の例\n', ROLES), ceil4(3 * ROLES.note + 20));
 });
 
@@ -98,6 +100,9 @@ test('rows: top-aligned, flowed left to right; align centre / right moves each r
   for (const r of rowsOf(lay({title: 't', quotes: ELEVEN, align: 'center'}))) assert.ok(Math.abs(r.left - (inner - r.right)) <= 4, `centred ${JSON.stringify(r)}`);
   for (const r of rowsOf(lay({title: 't', quotes: ELEVEN, align: 'right'}))) assert.ok(inner - r.right < 4, `right ${JSON.stringify(r)}`);
   for (const r of rowsOf(lay({title: 't', quotes: ELEVEN}))) assert.equal(r.left, 0, 'left');
+  // padX off the grid: right-aligned rows still end inside the strip
+  const odd = lay({title: 't', quotes: ELEVEN, padX: 22, align: 'right'}), strip = quoteGeometry(odd).strip;
+  for (const q of quoteGeometry(odd).boxes) assert.ok(q.x + q.w <= strip.x + strip.w, `${q.x + q.w} <= ${strip.x + strip.w}`);
   const two = quoteGeometry(lay({title: 't', quotes: ELEVEN}, 288)).boxes;
   const tip = (r: Rect) => r.y - 6;
   assert.equal(tip(two[1]!) - (two[0]!.y + two[0]!.h), 6, 'the second row\'s tip clears the balloon above by 6px');
