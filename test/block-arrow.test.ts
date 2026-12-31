@@ -3,7 +3,7 @@
 import test from 'node:test';
 import './helpers/strict-width.ts';
 import assert from 'node:assert/strict';
-import {areas, blockArrow, box, caption, checkDiagram, closeMeasurer, connect, diagram, grid, group, renderDiagram, row} from '../lib/dsl.ts';
+import {areas, blockArrow, box, caption, checkDiagram, closeMeasurer, connect, diagram, grid, group, raw, renderDiagram, row, spacer} from '../lib/dsl.ts';
 import {blockArrowDefinition} from '../lib/bands/block-arrow.ts';
 import {resolveBoxStyle} from '../lib/box-style.ts';
 import {emitSvg} from '../lib/emit.ts';
@@ -22,9 +22,9 @@ const env = (w: number, extra = {}) => ({x: 20, y: 30, w, widthOf: () => 0, role
 const lay = (w: number, opts: Parameters<typeof blockArrow>[0] = {}, extra = {}) => blockArrowDefinition.layout(blockArrow(opts) as never, env(w, extra) as never) as {h: number; laid: Placed};
 const fillOf = (svg: string) => [...svg.matchAll(/<polygon [^>]*points="[^"]*"[^>]*fill="(#[0-9a-f]{6})"/gi)].map(m => m[1]);
 const pointsOf = (svg: string) => [...svg.matchAll(/<polygon [^>]*points="([^"]*)"/g)].map(m => m[1]);
-const rules = (v: {findings: {rule: string}[]}) => v.findings.filter(f => f.rule === 'block-arrow-alone');
+const rules = <F extends {rule: string}>(v: {findings: F[]}) => v.findings.filter(f => f.rule === 'block-arrow-alone');
 
-test('shape: 32 tall, a 16px tip and a 16px notch, centred on the stack, every point on the 4px grid', () => {
+test('shape: 32 tall, a 16px tip and a 16px notch, centred on the stack; the corners on the 4px grid, the tip at the centre', () => {
   const {h, laid} = lay(900);
   assert.equal(h, 32);
   const {x, y, w} = laid;
@@ -32,12 +32,20 @@ test('shape: 32 tall, a 16px tip and a 16px notch, centred on the stack, every p
   assert.equal(x, Math.round((20 + (900 - 224) / 2) / 4) * 4, 'centred, on the 4px grid');
   assert.deepEqual((laid).points, [[x, y], [x + w / 2, y + 16], [x + w, y], [x + w, y + 16], [x + w / 2, y + 32], [x, y + 16]]);
   for (const [px, py] of (laid).points) assert.ok(px % 4 === 0 && py % 4 === 0, `${px},${py}`);
+  // content 600: width 148, no multiple of 8, so the centred tip is 2px off the grid (the owner's decision: kept centred)
+  const narrow = lay(600).laid;
+  assert.equal(narrow.w, 148);
+  assert.deepEqual(narrow.points.map(p => p[0]), [narrow.x, narrow.x + 74, narrow.x + 148, narrow.x + 148, narrow.x + 74, narrow.x]);
+  assert.equal((narrow.x + 74) % 4, 2);
+  for (const [px, py] of narrow.points) assert.ok(py % 4 === 0 && (px === narrow.x + 74 || px % 4 === 0), `${px},${py}`);
 });
 
 test('default width: 1/4 of the content width cut to 4px, held to 96..240; a written width wins', () => {
   assert.deepEqual([900, 600, 288, 2000].map(w => (lay(w).laid).w), [224, 148, 96, 240]);
   assert.equal((lay(900, {width: 160}).laid).w, 160);
   assert.equal((lay(288, {width: 288}).laid).w, 288);
+  // a column narrower than the lower bound: the default is the column's width, not a throw (the owner's decision)
+  assert.deepEqual([80, 52].map(w => lay(w).laid.w), [80, 52]);
 });
 
 test('a width that is no multiple of 4, under 48, or wider than the stack throws', () => {
@@ -112,11 +120,28 @@ test('block-arrow-alone: first or last in a stack, two in a row, the end of a gr
   assert.equal(await count([t('段 1'), t('段 2'), blockArrow()]), 1);
   assert.equal(await count([t('段 1'), blockArrow(), blockArrow(), t('段 2')]), 2);
   assert.equal(await count([t('段 1', 'a'), connect('a', 'b'), blockArrow(), t('段 2', 'b')]), 0);
+  // the zero-height bands are skipped: counting them as tiers would change each of these
+  // (each zero-height band stands alone on one side of the arrow, so counting it as a tier would hide the missing one)
+  assert.equal(await count([connect('a', 'b'), blockArrow(), t('段 1', 'a'), t('段 2', 'b')]), 1, 'a connect is no tier');
+  assert.equal(await count([t('段 1', 'a'), t('段 2', 'b'), blockArrow(), connect('a', 'b')]), 1, 'nor after the arrow');
+  assert.equal(await count([spacer(0), blockArrow(), t('段 1')]), 1, 'a spacer of height 0 is no tier');
+  assert.equal(await count([t('段 1'), raw({h: 0, draw: () => ''}), blockArrow(), raw({h: 0, draw: () => ''}), t('段 2')]), 0, 'nor a raw of height 0');
+  assert.equal(await count([raw({h: 0, draw: () => ''}), blockArrow(), t('段 1')]), 1, 'a raw of height 0 before the first arrow is no tier');
   assert.equal(await count([group([t('段 1'), blockArrow()], {title: '組'}), t('段 2')]), 1);
   assert.equal(await count([row([group([t('段 1'), blockArrow()], {title: '組'}), t('横')]), t('段 2')]), 1);
   assert.equal(await count([caption('見出し'), blockArrow(), t('段 1')]), 0, 'a caption is a tier too');
   const titled = await checkDiagram(diagram({theme: 'blue', title: '図', showTitle: true, sourceLine: '出典'}).add(blockArrow(), t('段 1'), blockArrow()));
   assert.equal(rules(titled.verdict).length, 2, 'the title and source lines diagram() adds are no tiers');
+  const drafted = await checkDiagram(diagram({theme: 'blue', status: 'draft'}).add(blockArrow(), t('段 1')));
+  assert.equal(rules(drafted.verdict).length, 1, 'nor is the status strip (only what the author wrote counts)');
+});
+
+test('block-arrow-alone says which side has no tier', async () => {
+  const t = (title: string) => box({title});
+  const [first] = rules((await check([blockArrow(), t('段 1')])).verdict);
+  const [last] = rules((await check([t('段 1'), blockArrow()])).verdict);
+  assert.match(first?.message ?? '', /前に段が無い/);
+  assert.match(last?.message ?? '', /後ろに段が無い/);
 });
 
 test('SVG, HTML and PowerPoint draw the same points; PowerPoint as a freeform, not a picture; it shows with its tier', async () => {

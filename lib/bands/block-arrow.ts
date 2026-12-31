@@ -12,9 +12,9 @@ import type {Finding} from '../types/verdicts.ts';
 
 const floor4 = (n: number): number => Math.floor(n / 4 + 1e-9) * 4;
 
-// A band that takes no height is not a tier: skip it when looking for the one before or after an arrow (ADR 0150 D4). Nor is the
-// title or source line diagram() adds: the arrow is first or last as written.
-const flat = (b: Band): boolean => b.type === 'connect' || ((b.type === 'spacer' || b.type === 'raw') && b.h === 0)
+// A band that takes no height is not a tier: skip it when looking for the one before or after an arrow (ADR 0150 D4). Nor is what
+// diagram() adds (the status strip, the title and source lines): only what the author wrote counts (the owner's decision).
+const flat = (b: Band): boolean => b.type === 'connect' || b.type === 'status' || ((b.type === 'spacer' || b.type === 'raw') && b.h === 0)
   || (b.type === 'caption' && (b.titleLine === true || b.sourceLine === true));
 // The written stacks: the diagram's bands and every group's children, found through the children hook (in a row, a grid or an areas too).
 function stacks(bands: readonly Band[], out: (readonly Band[])[] = []): (readonly Band[])[] {
@@ -46,10 +46,11 @@ const definition = {
   type: 'blockArrow',
   selfDimming: true,
   layout(data, env) {
-    // ADR 0150 D2: 32 tall, a 16px notch and tip; on a canvas scaled with the text, then put back on the 4px grid
+    // ADR 0150 D2: 32 tall, a 16px notch and tip (centred at x + w/2: 2px off the grid when w is no multiple of 8, the owner's decision); on a canvas scaled with the text, then put back on the 4px grid
     const s = env.canvas ? env.geometryScale ?? 1 : 1;
     const h = snapGrid(32 * s), notch = snapGrid(16 * s), tip = snapGrid(16 * s);
-    const w = data.width ?? Math.min(floor4(240 * s), Math.max(floor4(96 * s), floor4(env.w / 4)));
+    // the default never overflows a narrow column (the owner's decision); only a written width that is too wide throws
+    const w = data.width ?? Math.min(floor4(env.w), floor4(240 * s), Math.max(floor4(96 * s), floor4(env.w / 4)));
     if (w > env.w) throw new Error(`blockArrow(): width ${w} が並びの中身の幅 ${env.w} を越える。width を中身の幅以下にする`);
     const x = snapGrid(env.x + (env.w - w) / 2), y = snapGrid(env.y);
     const points = [[x, y], [x + w / 2, y + notch], [x + w, y], [x + w, y + h - tip], [x + w / 2, y + h], [x, y + h - tip]] as const;
