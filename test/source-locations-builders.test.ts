@@ -88,6 +88,7 @@ const internalExports = {
     cellTextOf: 'normalizes a table cell\'s inline code (table() and the spec use it)',
     codeProblem: 'validates inline code (em.code() and the spec)',
     assertSolidText: 'validates band text options',
+    assertNoMarkOnBand: 'validates a group title band (group() and frameStyles)',
     assertSpans: 'validates rich text spans',
     richBoxFields: 'normalizes rich text options for boxes',
     richField: 'normalizes a rich text field',
