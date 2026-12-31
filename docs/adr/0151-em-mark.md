@@ -89,6 +89,7 @@ JSON spec には、文の一部を強調する書き方(`em.*` にあたるも�
   `box`・`banner`・`caption`・`group`・`stat`・`swimlane`)。表のセル(`cellTextOf`)は今のまま `em.code()` だけ(見送り)。
 - 断る所(throw。検査は `assertSolidText`(`lib/rich.ts`)の中に置き、地は `isSolidTone` ではなく `ownsFillText` で見る。今 `assertSolidText` を呼ぶのは `box`・`banner`・`swimlane`・`lib/dsl/rewrite.ts` の `transform` の 4 か所で、
   `stat` は呼ばないので、`lib/dsl/stat.ts` からも呼ぶ):
+  - **オーナーの決定(PR #777 の M1)**: `stat` から呼ぶのは地の検査だけ(`assertSolidText` から切り出した `assertNoMarkOnFill`)。`solid` の `stat` のラベルの `em.danger()` などの色は、今までどおり描き、`a11y-text-contrast` の warn を出す(throw しない)。
   - 塗りが自分の文字の色を持つ箱(`ownsFillText`: `solid`・`solid-danger`・`c1`〜`c6`)。`c1` の箱では地と塗りが同じ黄で消え、`c5`・`c6` では白い文字の中に黒い文字の島ができる。
   - 見出しの帯の付いた group の題(ADR 0143。帯の塗りの上に地を重ねない)。`group({header: 'band'})` で書いたときは `group()` の中で、プロジェクトの `frameStyles` の `header: 'band'` が後から入るときは
     `lib/frame-styles.ts` の `header` を移す所(`data.header = style.header` の直後)で、題の span の `mark` を断る(`textContrast` は帯の題を `ink` と `bandFill` だけで見るので、検査では見つからない)。
@@ -107,6 +108,7 @@ JSON spec には、文の一部を強調する書き方(`em.*` にあたるも�
   対を `DARK_OF` に、明るい色を `ALLOWED_COLORS` に(暗い色は `DARK_OF` から `DARK_COLORS` に入る)、ブランドの palette の暗い表(`paletteMapOf` の `COLOUR_TONE_DARK` と同じ所)に足す。
   ブランドの palette の図は、`lint-svg.ts` で許す色が `data-palette-*` と `data-tone-colors` だけになる(`ALLOWED_COLORS` を見ない)。そこで `lib/emit-svg-core.ts` の `data-tone-colors` に、
   ブランドの palette の図で描いた地の色(明暗)を、`COLOUR_TONE_COLORS` と同じく描いたものだけ足す。`test/dark-theme.test.ts` に組を足す。
+  `#fde68a` は組み込みの色になる(`c1`〜`c6` と同じ): 利用者が自分の色に `#fde68a` を書くと、暗い見た目では `#4a4114` に置き換わり、`dark` を付けると「組み込みの色」として throw する。自分の色に `dark` を付けるときは別の値にする。
 - 文字の色: 地の上の文字は本文の色(`PALETTE.text`)で描く(オーナーの決定 2)。`note` のように `muted` の run の中でも、地の語句は本文の色になる。
 - 形: 行の文字の高さに合わせた帯(オーナーの決定 3 の (a))。表のセルのコード(ADR 0138)と同じく、上端は基線から文字の大きさだけ上、下端は基線の 4px 下、左右は字の外へ 2px。
   `LINE_HEIGHT_EM` は 1.4 なので、地の高さ(文字の大きさ + 4)は、`canvas` の `minText` の下限 10px(`MIN_TEXT_ABSOLUTE`)で行の間 14px と接し、それより大きい文字では重ならない(既定の 14px で 19.6px の間に 18px)。
@@ -116,9 +118,9 @@ JSON spec には、文の一部を強調する書き方(`em.*` にあたるも�
 
 - 配置: `layoutBoxContent`(`lib/layout-text.ts`)が、地のある run の各行に、span ごとの行頭からの `x`・`w` と、行の幅(`lineWs`)を持たせる(`wrapCode` と同じ形。測るのは今の `widthOf`)。
   地の無い run は今のまま(型にも値にも何も足さない)。
-- SVG(`renderTextRuns`): 地のある行だけ、`codeLines` と同じく、行頭の `x0` を揃え(`middle` は `lx - lw/2`、`end` は `lx - lw`)、span ごとに `<tspan x>` を書く。その行の `<text>` には `text-anchor` を書かない(`codeLines` と同じ。残すと `x` を持つ `tspan` ごとに中央・右へ寄せ直され、地と字がずれる)。
+- SVG(`renderTextRuns`): 地のある run の行は(地の無い行も)、`codeLines` と同じく、行頭の `x0` を揃え(`middle` は `lx - lw/2`、`end` は `lx - lw`)、span ごとに `<tspan x>` を書く。その行の `<text>` には `text-anchor` を書かない(`codeLines` と同じ。残すと `x` を持つ `tspan` ごとに中央・右へ寄せ直され、地と字がずれる)。
   地は `<path>`(4px の格子の検査に数えられない形。`codeLines` と同じ)で、その run(箱なら箱の文字すべて)の地をすべて、文字より先に描く(`codeLines` と同じ。行ごとに地 → 文字と並べると、
-  2 行目の地が 1 行目の文字より後に来て、小さい文字や下がりの大きいフォントで「文字の後の図形が文字を覆う」の検査に掛かりうる)。地の無い行は今のバイト列のまま(golden が変わらない)。
+  2 行目の地が 1 行目の文字より後に来て、小さい文字や下がりの大きいフォントで「文字の後の図形が文字を覆う」の検査に掛かりうる)。地の無い run は今のバイト列のまま(golden が変わらない)。
 - HTML(`lib/html-text-runs.ts` の `spans`): 地の span を `<span style="background:…;box-shadow:0 0 0 2px …">` にする(`lib/html-table.ts` のコードと同じ形。色は `recolor` が暗い見た目に直す)。
   HTML の文字はブラウザが並べるので、地は字に付いてくる。地の高さは `line-height` と `box-shadow` で決まり、SVG の「文字の大きさ + 4」と近いが同じではない(表のセルのコードと同じ)。
 - PPTX(`lib/pptx/text.ts` の `runXml`): 地の run に `<a:highlight>` を書く。今の `mark` 引数は下線(`u="sng"` と `<a:uFill>`)と地を必ず両方書くので、下線を省ける形にする(置き換え所の出力は変えない)。

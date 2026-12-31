@@ -1527,7 +1527,7 @@ caption(['ブラウザ操作を ', em.b('Claude in Chrome'), ' に任せる'])
 box({title: '許可', body: ['許可は ', em.danger(em.b('ユーザー')), ' が決める'], lines: ['手順 1', {text: ['戻せない操作は ', em.danger(em.b('止まる'))]}]})
 ```
 
-- 部品は `em.b(x)`（太字）、`em.accent(x)` / `em.danger(x)` / `em.muted(x)` / `em.text(x)`（色。`TextTone` だけ。任意の色は書けない）、`em.mark(x)`（蛍光ペンの地。下を見る）。入れ子は `em.danger(em.b('..'))` と `em.b(em.danger('..'))`（どちらも太字 + 色）だけ。引数は文字列か別の部品。
+- 部品は `em.b(x)`（太字）、`em.accent(x)` / `em.danger(x)` / `em.muted(x)` / `em.text(x)`（色。`TextTone` だけ。任意の色は書けない）、`em.mark(x)`（蛍光ペンの地。下を見る）。入れ子は `em.danger(em.b('..'))` と `em.b(em.danger('..'))`（どちらも太字 + 色）と、地との `em.mark(em.b('..'))` / `em.b(em.mark('..'))` だけ。引数は文字列か別の部品。
 - **文字列は、どのフィールドでも、書いたとおりの文字**。`'**API**'` や `'{frame: false}'`、`'lib/**/*.ts'` は記号を解釈しない（エスケープも要らない）。配列の中の文字列も同じで、`['API', 's']` は `'APIs'` と同じ出力。`<title>` / `<desc>` や `check` の文言には記号の無い平文が入る。
 - 強調を書ける範囲は、`box`（`title` / `body` / `note` / `lines` の `{text}`）、`banner`（`headline` / `sub`）、`caption` の第 1 引数、`group` の `title`、`stat` のラベル、`swimlane` の手順（box と同じ）。**tag / stamp / legend / connect のラベル / レーンの名前 / 表のセル / ワイヤーフレーム**は文字列のまま（`em.*` を渡すと型エラー）。
 - `lines` の要素は文字列か `{text: [...]}`。部品を `lines` に直接並べる（`lines: ['a', em.danger('b')]`）と、別々の行になるので型エラー。強調の入る 1 行は `lines: [{text: ['a ', em.danger('b')]}]` と書く。
@@ -1535,9 +1535,9 @@ box({title: '許可', body: ['許可は ', em.danger(em.b('ユーザー')), ' �
 - 折り返しは太字の幅で測る。`['API'を太字, 's を呼ぶ']` のように語の途中で強調が切れても、語は行の途中で割れない。`spotlight` で薄くした箱は、色の強調が muted に寄り、太字は残る。
 - 検査: 描画後の検査（`lint-svg`、`--engine browser` も）は、色の違う `tspan` ごとに、その片の中心の下の地（塗り）に対してコントラストを見る（行の一部に地のある行でも、地の上の片は地で、外の片はページや箱の塗りで判じる）。`verify` は部品の色も箱の塗りに対して見る。`em.danger()` / `em.accent()` / `em.mark()` だけで太字を伴わない強調は、文書向けの図で `a11y-color-only-emphasis`（warn。図ごとに 1 件で、文は「色だけ」「地だけ」「色や地だけ」で強調した語。`em.muted()` は対象外。太字の文字（`title`・`headline`・group の `title`・`bold: true` の caption / 行）の中の部品は、太字と併用したものとして数える）。
 - **蛍光ペンの地（`em.mark()`、ADR 0151）**: `em.mark('強調したい語句')` で、語句の下に黄色の地を敷く。書ける所は上の強調と同じ（表のセルは除く）。
-  - 地の上の文字は、run の色にかかわらず本文の色（`note` の中でも）。地の色はテーマ・ブランドの palette・`appearance: {dark}` で変わらない固定の 1 対（明るい `#fde68a`、暗い `#4a4114`）。地は行の文字の高さの帯で（基線から文字の大きさだけ上から、基線の 4px 下まで。左右は字の外へ 2px）、行をまたぐ語句は行ごとに敷く。薄くした箱では地を描かない。
+  - 地の上の文字は、run の色にかかわらず本文の色（`note` の中でも）。地の色はテーマ・ブランドの palette・`appearance: {dark}` で変わらない固定の 1 対（明るい `#fde68a`、暗い `#4a4114`）。地は行の文字の高さの帯で（基線から文字の大きさだけ上から、基線の 4px 下まで。左右は字の外へ 2px）、行をまたぐ語句は行ごとに敷く。薄くした箱では地を描かない（SVG・HTML・PPTX とも）。**`#fde68a` は組み込みの色になる**: 自分の色（`tones` など）に `#fde68a` を書くと、暗い見た目では `#4a4114` に置き換わり、`dark` を付けると throw する。自分の色に `dark` を付けるときは別の値にする。
   - 白黒の印刷や `accent` の箱（塗り `soft`）の上では地がほとんど見えないので、**太字と併用する**: `em.mark(em.b('..'))`（`em.b(em.mark('..'))` も同じ）。ただし太字の所（`title`・`headline`・group の `title`・`bold: true` の行）では `em.b()` を書かない（今までどおり throw する）。`em.mark('..')` だけで、太字と併用したものとして数える。
-  - エラー（throw）: 色との入れ子（`em.mark(em.accent(..))`・`em.accent(em.mark(..))`）、`em.mark(em.mark(..))`、塗りが自分の文字の色を持つ箱（`solid`・`solid-danger`・`c1`〜`c6`。`stat` と `rewrite` で変えたトーンも）の中の地、見出しの帯（`header: 'band'`。`frameStyles` から入るときも）の題の地。
+  - エラー（throw）: 色との入れ子（`em.mark(em.accent(..))`・`em.accent(em.mark(..))`）、`em.mark(em.mark(..))`、塗りが自分の文字の色を持つ箱（`solid`・`solid-danger`・`c1`〜`c6`。`stat` と `rewrite` で変えたトーンも）の中の地、見出しの帯（`header: 'band'`。`frameStyles` から入るときも）の題の地。`stat` で断るのは地だけで、`solid` の `stat` のラベルの色（`em.danger()` など）は今までどおり描いて `a11y-text-contrast` を warn する。
   - 検査: `a11y-text-contrast` は地の上の文字（本文の色）を地の色に対して 4.5:1 で見る（`appearance: {dark: {text}}` で本文の色を変えたときなど）。
   - HTML では `background` と `box-shadow` の `<span>`、PPTX では run の `highlight`（`<a:highlight>` を描かない古い PowerPoint では地が出ない。太字と併用していれば太字は残る）。JSON spec では書けない。例は `examples/emphasis.ts`。
 
