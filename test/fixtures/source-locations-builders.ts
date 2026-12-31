@@ -23,6 +23,7 @@ export const calls = {
   wireframe: () => dsl.wireframe(dsl.wf.col([dsl.wf.text('A')])),
   screens: () => dsl.screens([{title: 'A', root: dsl.wf.col([dsl.wf.text('A')])}]),
   spacer: () => dsl.spacer(16),
+  blockArrow: () => dsl.blockArrow(),
   row: () => dsl.row([card()]),
   node: () => dsl.node({label: 'A', icon: 'shield'}),
   iconRow: () => dsl.iconRow([{label: 'A', icon: 'shield'}]),

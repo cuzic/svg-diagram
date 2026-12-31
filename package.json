@@ -261,6 +261,7 @@
       "types": "./dist/lib/slide-fill.d.ts",
       "default": "./dist/lib/slide-fill.js"
     },
+    "./bands/block-arrow": {"types": "./dist/lib/bands/block-arrow.d.ts", "default": "./dist/lib/bands/block-arrow.js"},
     "./bands/spacer": {
       "types": "./dist/lib/bands/spacer.d.ts",
       "default": "./dist/lib/bands/spacer.js"

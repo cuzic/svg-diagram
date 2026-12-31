@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="625" viewBox="0 0 940 625" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">段の間の矢羽根</title>
+  <desc id="svg-desc">要素: 集める、整える、比べる、見つける、決める</desc>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.12.0","source":"examples/block-arrow.ts","sourceSha256":"79da844d852648120875461f7bfef6ca81d35e1e883934c55923f050d5149ee9","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="940" height="625" fill="#ffffff"/>
+
+  <rect x="20" y="20" width="900" height="152" rx="8" fill="#f7e18b" stroke="#817201" stroke-width="2.5"/>
+  <path d="M18.75 28 A9.25 9.25 0 0 1 28 18.75 H912 A9.25 9.25 0 0 1 921.25 28 V60 H18.75 Z" fill="#817201"/>
+
+  <text x="36" y="43" font-size="15" font-weight="700" fill="#ffffff">段 1</text>
+
+  <rect x="36" y="76" width="424" height="80" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="56" y="107" font-size="15" font-weight="700" fill="#22201b">集める</text>
+  <text x="56" y="135" font-size="14" font-weight="400" fill="#22201b">記録を集める</text>
+
+  <rect x="480" y="76" width="424" height="80" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="500" y="107" font-size="15" font-weight="700" fill="#22201b">整える</text>
+  <text x="500" y="135" font-size="14" font-weight="400" fill="#22201b">形をそろえる</text>
+
+  <polygon points="360,188 472,204 584,188 584,204 472,220 360,204" fill="#817201" aria-hidden="true"/>
+
+  <rect x="20" y="236" width="900" height="152" rx="8" fill="#99d393" stroke="#2d772f" stroke-width="2.5"/>
+  <path d="M18.75 244 A9.25 9.25 0 0 1 28 234.75 H912 A9.25 9.25 0 0 1 921.25 244 V276 H18.75 Z" fill="#2d772f"/>
+
+  <text x="36" y="259" font-size="15" font-weight="700" fill="#ffffff">段 2</text>
+
+  <rect x="36" y="292" width="424" height="80" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="56" y="323" font-size="15" font-weight="700" fill="#22201b">比べる</text>
+  <text x="56" y="351" font-size="14" font-weight="400" fill="#22201b">前の期と比べる</text>
+
+  <rect x="480" y="292" width="424" height="80" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="500" y="323" font-size="15" font-weight="700" fill="#22201b">見つける</text>
+  <text x="500" y="351" font-size="14" font-weight="400" fill="#22201b">違いを挙げる</text>
+
+  <polygon points="360,404 472,420 584,404 584,420 472,436 360,420" fill="#2d772f" aria-hidden="true"/>
+
+  <rect x="20" y="452" width="900" height="152" rx="8" fill="#5bb4d5" stroke="#015c74" stroke-width="2.5"/>
+  <path d="M18.75 460 A9.25 9.25 0 0 1 28 450.75 H912 A9.25 9.25 0 0 1 921.25 460 V492 H18.75 Z" fill="#015c74"/>
+
+  <text x="36" y="475" font-size="15" font-weight="700" fill="#ffffff">段 3</text>
+
+  <rect x="36" y="508" width="868" height="80" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="56" y="539" font-size="15" font-weight="700" fill="#22201b">決める</text>
+  <text x="56" y="567" font-size="14" font-weight="400" fill="#22201b">次の手を 1 つ選ぶ</text>
+</svg>

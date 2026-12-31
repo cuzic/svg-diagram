@@ -5,6 +5,7 @@ import {routeStripRules} from './route-strip-rules.ts';
 import {calendarRules} from './calendar-rules.ts';
 import {geoMapRules} from './geo-map-rules.ts';
 import {terminalRules} from './terminal-rules.ts';
+import {blockArrowRules} from './block-arrow-rules.ts';
 import {imageRules} from './verify-image.ts';
 import {swimlaneRules} from './swimlane-rules.ts';
 import {edgeBendRules} from './verify-edge-bends.ts';
@@ -176,6 +177,7 @@ export const RULE_DOCS = {
   'terminal-slot-space': terminalRules['terminal-slot-space'].doc,
   'terminal-too-many-lines': terminalRules['terminal-too-many-lines'].doc,
   'terminal-wrapped': terminalRules['terminal-wrapped'].doc,
+  'block-arrow-alone': blockArrowRules['block-arrow-alone'].doc,
   'auto-fit-applied': layoutFitRules['auto-fit-applied'].doc,
   'cause-line-scale-dropped': densityRules['cause-line-scale-dropped'].doc,
   'density-compact-restored': densityRules['density-compact-restored'].doc,
@@ -351,6 +353,7 @@ export const RULE_LOCATION = {
   'terminal-slot-space': terminalRules['terminal-slot-space'].scope,
   'terminal-too-many-lines': terminalRules['terminal-too-many-lines'].scope,
   'terminal-wrapped': terminalRules['terminal-wrapped'].scope,
+  'block-arrow-alone': blockArrowRules['block-arrow-alone'].scope,
   'auto-fit-applied': layoutFitRules['auto-fit-applied'].scope,
   'cause-line-scale-dropped': densityRules['cause-line-scale-dropped'].scope,
   'layout-budget-reached': 'diagram',

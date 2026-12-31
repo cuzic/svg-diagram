@@ -75,6 +75,7 @@ Web ページに貼る図は、DSL の `diagram({width: 440, ...})` か JSON spe
 | `bars(data, {unit, max, dir, stack})` | 棒グラフ。既定は横棒（`dir: 'v'` で縦棒、`stack: true` で積み上げ）。`data` は `{label, value}` の配列、`unit` は値の後ろに付く。色: 系列の区別は `series: 'a' \| 'b' \| 'c'`（accent / text / muted）、1 本を目立たせるなら `tone: 'accent' \| 'danger' \| 'muted'`（1 本の棒に `series` と `tone` を同時に付けない）、色の意味を凡例に出すなら option の `groups` と項目の `group`（ADR 0113、`examples/bars-groups.ts`、README の bars の節）。下の例。範囲・繰り返し・折れ線ほかは `references/charts.md` |
 | `stat(value, label, {source, confidence})` | 大きな数字。数字の出典は `source` / `confidence`。タイルの色分けは `tone: 'c1'`〜`'c6'` |
 | `spacer(h)` | 縦の余白 |
+| `blockArrow({tone, width})` | 縦に積んだ段（箱・group）の間に置く、段の色の太い下向きの矢羽根。段と同じ `tone` を書く（既定 `muted`）。図の最上位か group の子の並びに、段と段の間に書く（row / grid / areas には置けない）。`day` の図では `muted` 以外を書く |
 | `chevron(steps, {rows, perRow})` | 横の矢羽根が多いとき（16:9 のスライドに 7 つ以上など）の折り返し。`rows: 2`（段数）か `perRow: 4`（1 段の数）。`rows: 'auto'` は文字が折れない最少の段数。段の間に続きの矢印がつく。縦・`loopBack` とは併用不可。`rows` と `perRow` も同時に書けない |
 | `image(src, {alt, marks, notes, badge, crop, units, zooms})` | 画面写真に番号つきの枠と、枠から線を引いた説明（`marks[].note`）を付ける。説明は写真の空いた所か横の列（`notes: 'right'`）に自動で置く。`units: 'px'` で元の画像のピクセルで書ける。`zooms` で拡大の小窓。図ごとに番号の始まりを変えるなら `numbers: {start: 5}`（`label: false` で番号なし）（README「画面写真に説明を付ける」）。吹き出しを `callout()` で枠に向けると、写真が障害物になって止まるので、`note` を使う |
 | `diagram({spotlight: ['m1']})` | 図の option（import する関数ではない）。指した id（枠・箱・group）以外を薄くする。id 1 つ、id の配列、`{ids, edges, dim}` のどれでも書ける |

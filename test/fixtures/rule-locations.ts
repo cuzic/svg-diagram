@@ -4,7 +4,7 @@ import {
   faultTree, flowchart, funnel, isIsNot, isIsNotTests, legend, quadrant, raci, row, stat,
   stateDiagram, stateMatrix, steps, swimlane, table, wf, whyWhyTree, wireframe,
 } from '../../lib/dsl-pure.ts';
-import {calendar, curve, decisionLadder, forest, geoMap, image, node, routeStrip, slot, terminal} from '../../lib/dsl.ts';
+import {blockArrow, calendar, curve, decisionLadder, forest, geoMap, image, node, routeStrip, slot, terminal} from '../../lib/dsl.ts';
 import {canvasFindings, docSmallTextFindings} from '../../lib/canvas-findings.ts';
 import {wrapFallbackFindings} from '../../lib/document-findings.ts';
 import {analysisFindings} from '../../lib/finding-rules.ts';
@@ -177,6 +177,7 @@ export function ruleLocationFixtures(): Case[] {
     {cmd: ['acme login --user ', slot('Taro Yamada')]}, {cmd: 'acme config set name <your-name>'},
     ...Array.from({length: 12}, (_, i) => ({out: `line ${i}`})),
   ]})], {width: 480});
+  add(['block-arrow-alone'], [box({title: '段 1'}), blockArrow()], {});
   add(['flowchart-decision-edges'], [flowchart([{id: 'a', label: '確認', kind: 'decision'}, {id: 'b', label: '次'}],
     [{from: 'a', to: 'b'}])], {});
   add(['concentric-label-crossing'], [concentric(['Adopt', 'Trial', 'Assess', 'Hold'].map(label => ({label})), {

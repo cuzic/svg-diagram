@@ -134,6 +134,17 @@ export interface LegendBand {
   align: 'left' | 'center';
 }
 export interface SpacerBand {type: 'spacer'; h: number}
+/** blockArrow() (ADR 0150): a notched chevron pointing down, between two tiers of a stack. */
+export interface BlockArrowOpts extends RevealOpts {
+  /** Filled with this tone's frame colour, so it matches a tier of the same tone. Default 'muted'. */
+  tone?: EmphasisTone;
+  /** A multiple of 4, at least 48, at most the stack's content width. Default 1/4 of the content width, held to 96..240px and capped at the content width (only a written width that is too wide throws; a column under 48px throws). */
+  width?: number;
+  /** For the spotlight: an arrow between two lit tiers is dimmed unless its id is named too. */
+  id?: string;
+}
+export interface BlockArrowBand extends BlockArrowOpts {type: 'blockArrow'}
+export interface LaidOutBlockArrow extends Rect, Dimmed {type: 'blockArrow'; tone: EmphasisTone; points: readonly (readonly [number, number])[]; id?: string; reveal?: number; until?: number}
 /** The strip with the status badge. Automatically prepended by diagram({status}). */
 export interface StatusBand {type: 'status'; status: DiagramStatus; text: string}
 /** What draw(ctx) of raw() receives. */
