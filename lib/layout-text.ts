@@ -55,7 +55,7 @@ export function textRuns(band: Band, roles: Roles): TextRun[] {
 }
 
 /** An atom of a run's text with the weight (and tone) it is drawn in; `glue`: it continues the atom before it (see wrapStyledAtoms). */
-export interface StyledAtom {text: string; weight: FontWeight; tone?: TextTone; glue?: boolean}
+export interface StyledAtom {text: string; weight: FontWeight; tone?: TextTone; mark?: true; glue?: boolean}
 
 /**
  * The atoms of a run, each with its own weight: the ONE place a run is cut up for measuring, wrapping and the width of a line,
@@ -75,22 +75,32 @@ export function styledAtoms(run: TextRun): StyledAtom[] {
       const i = must(spanAt[at + from]);
       while (to < atom.length && spanAt[at + to] === i) to++;
       const sp = must(run.spans[i]);
-      out.push({text: atom.slice(from, to), weight: sp.bold ? 700 : run.weight, tone: sp.tone, ...(from > 0 ? {glue: true} : {})});
+      out.push({text: atom.slice(from, to), weight: sp.bold ? 700 : run.weight, tone: sp.tone, ...(sp.mark ? {mark: true} : {}), ...(from > 0 ? {glue: true} : {})});
     }
     at += atom.length;
   }
   return out;
 }
 
-/** The pieces of one wrapped line (neighbouring atoms of one weight and tone make one span). */
+/** The pieces of one wrapped line (neighbouring atoms of one weight, tone and ground make one span). */
 function lineSpans(run: TextRun, atoms: StyledAtom[]): Span[] {
   const out: Span[] = [];
   for (const a of atoms) {
     const bold = a.weight !== run.weight, last = out[out.length - 1];
-    if (last && !!last.bold === bold && last.tone === a.tone) last.text += a.text;
-    else out.push({text: a.text, ...(bold ? {bold: true} : {}), ...(a.tone ? {tone: a.tone} : {})});
+    if (last && !!last.bold === bold && last.tone === a.tone && last.mark === a.mark) last.text += a.text;
+    else out.push({text: a.text, ...(bold ? {bold: true} : {}), ...(a.tone ? {tone: a.tone} : {}), ...(a.mark ? {mark: true} : {})});
   }
   return out;
+}
+
+/** A line with a ground (ADR 0151 D3): each piece with its x from the line's start and its width, as table cells' code (wrapCode). */
+function placed(run: TextRun, spans: Span[], widthOf: WidthOf): (Span & {x: number; w: number})[] {
+  let x = 0;
+  return spans.map(sp => {
+    const w = textWidth(widthOf, sp.text, run.size, sp.bold ? 700 : run.weight, run.mono ? 'mono' : 'sans');
+    x += w;
+    return {...sp, x: x - w, w};
+  });
 }
 
 /** Width of line `i` of a wrapped run: its atoms' widths added (the pieces of a line with spans, each in its own weight). */
@@ -125,7 +135,9 @@ export function layoutBoxContent(band: Band, wrapWidth: number, widthOf: WidthOf
       return y;
     });
     relY += BOX_INNER_GAP;
-    return {...run, size, lines, lineYs, ...(size !== run.size ? {shrunkFrom: run.size} : {}), ...(run.spans && atomLines ? {lineSpans: atomLines.map(l => lineSpans(run, l))} : {})};
+    const spans = run.spans && atomLines ? atomLines.map(l => lineSpans(run, l)) : undefined;
+    const marked = spans && run.spans?.some(sp => sp.mark) ? spans.map(l => placed(run, l, widthOf)) : undefined;
+    return {...run, size, lines, lineYs, ...(size !== run.size ? {shrunkFrom: run.size} : {}), ...(marked ? {lineSpans: marked, lineWs: marked.map(l => l.reduce((n, sp) => n + sp.w, 0))} : spans ? {lineSpans: spans} : {})};
   });
   const textHeight = Math.max(0, relY - BOX_INNER_GAP);
   return {wrappedRuns, textHeight};
