@@ -70,20 +70,30 @@ export async function browserChecks(page: Page, src: string): Promise<RenderChec
         });
         if (!plated) { contrast.push({txt: txt.slice(0, 40), delta: 0, fg: getComputedStyle(t).fill, bg: 'image (no opaque plate behind the text)'}); continue; }
       }
-      let bg = {...page};
-      for (const s of shapes) {
-        const q = s.bb;
-        if (cx >= q.x && cx <= q.x + q.width && cy >= q.y && cy <= q.y + q.height) bg = compositeOver(s.c, bg);
-      }
-      // a tspan with a colour of its own is judged on its own (text nodes grouped by the colour they are drawn in)
-      const groups = new Map<string, string>();
+      const groundAt = (x: number, y: number) => {
+        let bg = {...page};
+        for (const s of shapes) {
+          const q = s.bb;
+          if (x >= q.x && x <= q.x + q.width && y >= q.y && y <= q.y + q.height) bg = compositeOver(s.c, bg);
+        }
+        return bg;
+      };
+      // each piece (a text node, as its characters are laid out) is judged on the ground behind its own centre (same rule as svg-lint.ts);
+      // the pieces of one colour on one ground are one group
+      const toText = t.getScreenCTM()?.inverse();
+      const groups = new Map<string, {fill: string; g: string; bg: RGBA}>();
       const walker = document.createTreeWalker(t, NodeFilter.SHOW_TEXT);
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-        const fill = getComputedStyle(n.parentElement as Element).fill;
-        groups.set(fill, (groups.get(fill) ?? '') + (n.textContent ?? ''));
+        if (!(n.textContent ?? '').trim()) continue;
+        const fill = getComputedStyle(n.parentElement as Element).fill, range = document.createRange();
+        range.selectNodeContents(n);
+        const q = range.getBoundingClientRect(), p = toText && q.width ? new DOMPoint(q.x + q.width / 2, q.y + q.height / 2).matrixTransform(toText) : {x: cx, y: cy};
+        const bg = groundAt(p.x, p.y), key = `${fill}|${bg.r},${bg.g},${bg.b}`, e = groups.get(key) ?? {fill, g: '', bg};
+        e.g += n.textContent ?? '';
+        groups.set(key, e);
       }
-      const parts = [...groups].filter(([, g]) => g.trim());
-      for (const [fill, g] of parts) {
+      const parts = [...groups.values()];
+      for (const {fill, g, bg} of parts) {
         const tc = parseColor(fill);
         if (!tc) continue;
         const d = Math.abs(luminance(tc) - luminance(bg));

@@ -1,5 +1,6 @@
 import {escapeXml} from './xml-escape.ts';
-import {PALETTE, EMOJI_RE, FILLED_ARROW_LENGTH, STRONG_TRIM, isColourTone, textColorOf, runColorOf} from './tokens.ts';
+import {MARK, PALETTE, EMOJI_RE, FILLED_ARROW_LENGTH, STRONG_TRIM, isColourTone, textColorOf, runColorOf} from './tokens.ts';
+import {CODE_PAD} from './layout-table.ts';
 import type {ToneEnv} from './tokens.ts';
 import type {Point, Theme, EmphasisTone, LineStyle, Arrow, Align} from './types/core.ts';
 import type {WrappedRun, Span} from './types/text-bands.ts';
@@ -43,10 +44,12 @@ export const resolveLineColor = textColorOf;
 // One line made of bold / coloured pieces: what has the line's own look stays plain text of the <text>, every other piece is a
 // <tspan>. No whitespace goes between the tags (it would be drawn); an emoji inside a piece nests in it, so it keeps the piece's weight.
 // A dimmed box keeps the bold but loses the colours (its text is all muted).
-export function spanTspans(spans: Span[], run: WrappedRun, color: string, day: Theme, tones: ToneEnv, dim?: boolean): string {
+// A line with a ground (ADR 0151 D3) places every piece at its own x (`x0`: the line's start), as a table cell's code does; the words on
+// the ground are in the body colour.
+export function spanTspans(spans: (Span & {x?: number})[], run: WrappedRun, color: string, day: Theme, tones: ToneEnv, dim?: boolean, x0?: number): string {
   return spans.map(sp => {
-    const fill = !dim && sp.tone ? resolveTextColor(tones, sp.tone, day) : color;
-    const attrs = `${sp.bold && run.weight !== 700 ? ' font-weight="700"' : ''}${fill !== color ? ` fill="${fill}"` : ''}`;
+    const fill = dim ? color : sp.mark ? PALETTE.text : sp.tone ? resolveTextColor(tones, sp.tone, day) : color;
+    const attrs = `${x0 !== undefined ? ` x="${Math.round((x0 + (sp.x ?? 0)) * 100) / 100}"` : ''}${sp.bold && run.weight !== 700 ? ' font-weight="700"' : ''}${fill !== color ? ` fill="${fill}"` : ''}`;
     return attrs ? `<tspan${attrs}>${emojiSpan(sp.text)}</tspan>` : emojiSpan(sp.text);
   }).join('');
 }
@@ -70,7 +73,7 @@ export function renderTextRuns(
   wrappedRuns: WrappedRun[],
   {originX, originY, w, align, day, tones, dim, boxTone, ink}: {originX: number; originY: number; w: number; align: Align; day: Theme; tones: ToneEnv; dim?: boolean; boxTone?: EmphasisTone; /** a banded group title's colour, for every run and span (ADR 0143) */ ink?: string},
 ): string {
-  const parts: string[] = [];
+  const parts: string[] = [], grounds: string[] = [];
   for (const run of wrappedRuns) {
     // the dimmed look comes first: a solid box that is dimmed is a white box, so its (white) text would vanish
     const color = dim ? PALETTE.muted : ink ?? runColorOf(tones, run.tone, boxTone, day);
@@ -79,11 +82,19 @@ export function renderTextRuns(
     const anchorAttr = anchor === 'start' ? '' : ` text-anchor="${anchor}"`;
     run.lines.forEach((line, i) => {
       const y = originY + must(run.lineYs[i]);
+      const lw = run.lineWs?.[i];
+      if (lw !== undefined) { // a line with a ground: its start found here, no anchor (it would move each placed piece); the grounds go before all the text
+        const x0 = anchor === 'middle' ? lx - lw / 2 : anchor === 'end' ? lx - lw : lx, spans = must(run.lineSpans?.[i]);
+        // the ground covers the glyphs' line box, as a table cell's code (from a text size above the baseline to 4px below it); not when dimmed
+        if (!dim) for (const sp of spans) if (sp.mark) grounds.push(`<path d="${rrPath(x0 + (sp.x ?? 0) - CODE_PAD, y - run.size, (sp.w ?? 0) + 2 * CODE_PAD, run.size + 4, {tl: 3, tr: 3, bl: 3, br: 3})}" fill="${MARK.light}"/>`);
+        parts.push(`<text x="${Math.round(x0 * 100) / 100}" y="${y}"${cls} font-size="${run.size}" font-weight="${run.weight}" fill="${color}">${spanTspans(spans, run, color, day, tones, dim || isColourTone(boxTone) || ink !== undefined, x0)}</text>`);
+        return;
+      }
       const content = run.lineSpans ? spanTspans(must(run.lineSpans[i]), run, color, day, tones, dim || isColourTone(boxTone) || ink !== undefined) : emojiSpan(line); // on c1..c6 an em.* colour takes the fill's text colour
       parts.push(`<text x="${lx}" y="${y}"${anchorAttr}${cls} font-size="${run.size}" font-weight="${run.weight}" fill="${color}">${content}</text>`);
     });
   }
-  return parts.join('\n  ');
+  return [...grounds, ...parts].join('\n  ');
 }
 
 

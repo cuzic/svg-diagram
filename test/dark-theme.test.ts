@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bars, banner, box, caption, checkDiagram, closeMeasurer, diagram, renderDiagram, row, stat, table} from '../lib/dsl.ts';
-import {LIGHT_COLORS, DARK_PALETTE, PALETTE, TONES, colorOf, darkOf, recolor, wcagRatio, NO_TONES} from '../lib/tokens.ts';
+import {bars, banner, box, caption, checkDiagram, closeMeasurer, diagram, em, renderDiagram, row, stat, table} from '../lib/dsl.ts';
+import {LIGHT_COLORS, DARK_PALETTE, MARK, PALETTE, TONES, colorOf, darkOf, recolor, wcagRatio, NO_TONES} from '../lib/tokens.ts';
 import type {ColorKey} from '../lib/types/core.ts';
 import {geometryChecks} from '../lib/geometry-checks.ts';
 
@@ -38,6 +38,10 @@ test('dark palette: text pairs reach 4.5:1 and outlines 3:1 for every tone of ev
   }
   // muted text also sits on the code fill, accent text on the soft fill
   assert.ok(wcagRatio(dark(PALETTE.muted), dark(PALETTE.code)) >= 4.5);
+  // em.mark()'s ground (ADR 0151 D2): a pair of its own; the body colour on it in both looks, and the dark ground stands off the dark page
+  assert.equal(dark(MARK.light), MARK.dark);
+  assert.ok(wcagRatio(PALETTE.text, MARK.light) >= 4.5 && wcagRatio(dark(PALETTE.text), MARK.dark) >= 4.5);
+  assert.ok(wcagRatio(MARK.dark, dark(PALETTE.bg)) >= 1.5);
 });
 
 const make = (extra: object = {}) => diagram({theme: 'teal', title: 'dark', legend: 'auto', ...extra}).add(
@@ -45,6 +49,7 @@ const make = (extra: object = {}) => diagram({theme: 'teal', title: 'dark', lege
   banner({headline: '強調', tone: 'solid'}),
   row([stat('76%', '導入前', {tone: 'danger'}), stat('31%', '導入後', {tone: 'accent'})]),
   box({title: '箱', body: '本文', tone: 'accent', id: 'a'}),
+  box({body: ['本文の ', em.mark(em.b('地'))]}),
   table([{label: '項目'}, {label: '値'}], [['a', 'b'], ['c', 'd']], {rowHeader: true}),
 );
 

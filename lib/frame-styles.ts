@@ -6,6 +6,7 @@
 // Only bands/group.ts reaches this from a selective bundle (through its resolveFrameStyles hook);
 // the shared paths ask the definition, so a bundle without groups leaves this whole module out.
 import {resolveIcon} from './icon-registry.ts';
+import {assertNoMarkOnBand} from './rich.ts';
 import {checkStroke} from './dsl/group.ts';
 import {assertFrameTone, assertOneOf, EMPHASIS_TONES, TEXT_TONES} from './dsl/shared.ts';
 import type {FrameStyle, FrameStyles, GroupBand, GroupStroke} from './types/containers.ts';
@@ -89,6 +90,7 @@ export function resolveGroupFrameStyle(data: GroupBand, styles: FrameStyles | un
   }
   if (data.titleTone === undefined && style.titleTone !== undefined) data.titleTone = style.titleTone;
   if (data.header === undefined && style.header !== undefined) data.header = style.header;
+  assertNoMarkOnBand(data.header, data.spans?.title, `group({frameStyle: '${name}'}) title`);
   if (data.header === 'band' && !data.title) throw new Error(`group({frameStyle: '${name}'}) needs a title — the style's header: 'band' is the title's strip`);
   if (data.icon !== undefined && !data.title) throw new Error(`group({frameStyle: '${name}'}) needs a title — the icon sits left of the title's first line`);
   delete data.frameStyle;

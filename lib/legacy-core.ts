@@ -35,7 +35,7 @@ import {termFindings} from './term-rules.ts';
 import {DECK_RULE_IDS, RULE_IDS} from './rule-ids.ts';
 import {markDefaultLegendLabels, stockPhraseFindings} from './stock-phrase-rules.ts';
 import {placeholderFindings} from './placeholder-rules.ts';
-import {colorOf, isColourTone, paintOf, PALETTE, rolesAt, runColorOf, toneEnv, toneStyle, wcagRatio} from './tokens.ts';
+import {colorOf, isColourTone, MARK, paintOf, PALETTE, rolesAt, runColorOf, toneEnv, toneStyle, wcagRatio} from './tokens.ts';
 import type {ToneEnv} from './tokens.ts';
 import {collectGroupStrokes, toneEnvWithStrokes} from './group-strokes.ts';
 import type {CollectedStroke} from './group-strokes.ts';
@@ -137,7 +137,10 @@ function textContrast(d: LaidOutDiagram, tones: ToneEnv, out: Finding[]): void {
       const boxTone = b.tone ?? 'plain';
       const bg = b.dim ? PALETTE.bg : resolveBoxStyle(tones, boxTone, d.day).fill;
       for (const run of b.wrappedRuns ?? []) check(b, b.dim ? PALETTE.muted : runColorOf(tones, run.tone, boxTone, d.day), bg, `「${String(run.text).slice(0, 14)}」`);
-      if (!b.dim && !isColourTone(boxTone)) for (const run of b.wrappedRuns ?? []) for (const sp of run.spans ?? []) if (sp.tone) check(b, resolveTextColor(tones, sp.tone, d.day), bg, `「${sp.text.slice(0, 14)}」`);
+      if (!b.dim && !isColourTone(boxTone)) for (const run of b.wrappedRuns ?? []) for (const sp of run.spans ?? []) {
+        if (sp.tone) check(b, resolveTextColor(tones, sp.tone, d.day), bg, `「${sp.text.slice(0, 14)}」`);
+        if (sp.mark) check(b, PALETTE.text, MARK.light, `「${sp.text.slice(0, 14)}」`); // the body colour on the ground (ADR 0151 D4)
+      }
       if (b.tag) check(b, PALETTE.bg, colorOf(toneStyle(tones, b.tagTone === 'danger' || b.tagTone === 'muted' ? b.tagTone : 'accent').ink, d.day), `タグ「${b.tag}」`);
     } else if (b.type === 'caption') {
       if (b.ink && b.bandFill) { // a banded group title: every run and span is the ink, on the band (ADR 0143 D3)
@@ -145,7 +148,10 @@ function textContrast(d: LaidOutDiagram, tones: ToneEnv, out: Finding[]): void {
         continue;
       }
       for (const run of b.wrappedRuns ?? []) check(b, resolveTextColor(tones, run.tone, d.day), PALETTE.bg, `「${String(run.text).slice(0, 14)}」`);
-      for (const run of b.wrappedRuns ?? []) for (const sp of run.spans ?? []) if (sp.tone) check(b, resolveTextColor(tones, sp.tone, d.day), PALETTE.bg, `「${sp.text.slice(0, 14)}」`);
+      for (const run of b.wrappedRuns ?? []) for (const sp of run.spans ?? []) {
+        if (sp.tone) check(b, resolveTextColor(tones, sp.tone, d.day), PALETTE.bg, `「${sp.text.slice(0, 14)}」`);
+        if (sp.mark && !b.dim) check(b, PALETTE.text, MARK.light, `「${sp.text.slice(0, 14)}」`);
+      }
     } else if (b.type === 'table') {
       if (b.titleBar) check(b, PALETTE.bg, PALETTE[d.day].accent, 'テーブルの題名帯');
       for (const row of b.rows) for (const c of row.cells) {
@@ -162,19 +168,23 @@ function textContrast(d: LaidOutDiagram, tones: ToneEnv, out: Finding[]): void {
   for (const {finding, refs} of pairs.values()) out.push({...finding, ...fromSources(refs)});
 }
 
-// em.danger() / em.accent() without em.b(): the emphasis is the colour alone (WCAG 1.4.1). em.muted() softens, so it is not one.
+// em.danger() / em.accent() / em.mark() without em.b(): the emphasis is the colour (or the ground) alone (WCAG 1.4.1). em.muted() softens,
+// so it is not one. A piece in a bold run (a title, a headline, a bold line) is bold already (ADR 0151 D4).
 function colourOnlyEmphasis(d: LaidOutDiagram, out: Finding[]): void {
   if (d.medium !== 'doc') return;
-  const words: string[] = [], parts = new Set<LaidOutBand>();
+  const words: string[] = [], parts = new Set<LaidOutBand>(), kinds = new Set<string>();
   const boxes = placedLeaves(d);
   for (const b of boxes) {
     if (b.type !== 'box' && b.type !== 'banner' && b.type !== 'caption') continue;
     if (b.dim) continue;
     if (isColourTone(b.tone)) continue; // on c1..c6 an em.* colour is drawn in the fill's text colour: no colour emphasis
     if ('ink' in b && b.ink) continue; // a banded group title draws every em.* piece in its ink (ADR 0143)
-    for (const run of b.wrappedRuns ?? []) for (const sp of run.spans ?? []) if ((sp.tone === 'danger' || sp.tone === 'accent') && !sp.bold) { words.push(`「${sp.text.slice(0, 14)}」`); parts.add(b); }
+    for (const run of b.wrappedRuns ?? []) for (const sp of run.spans ?? []) {
+      const kind = sp.tone === 'danger' || sp.tone === 'accent' ? '色' : sp.mark ? '地' : undefined;
+      if (kind && !sp.bold && run.weight !== 700) { words.push(`「${sp.text.slice(0, 14)}」`); parts.add(b); kinds.add(kind); }
+    }
   }
-  if (words.length) out.push({...fromSources([...parts].map(b => sourceOf(b))), rule: 'a11y-color-only-emphasis', severity: 'warn', message: `色だけで強調した語: ${words.slice(0, 6).join('')}${words.length > 6 ? ` ほか ${words.length - 6} 件` : ''}。em.b() も併用する`});
+  if (words.length) out.push({...fromSources([...parts].map(b => sourceOf(b))), rule: 'a11y-color-only-emphasis', severity: 'warn', message: `${kinds.size > 1 ? '色や地' : [...kinds].join('')}だけで強調した語: ${words.slice(0, 6).join('')}${words.length > 6 ? ` ほか ${words.length - 6} 件` : ''}。em.b() も併用する`});
 }
 
 function nonTextContrast(d: LaidOutDiagram, tones: ToneEnv, strokes: CollectedStroke[], out: Finding[]): void {

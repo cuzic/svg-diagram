@@ -1,6 +1,6 @@
 import {banner, box, caption, diagram, em, group, row, stat} from 'svg-diagram';
 
-// 箱の文章の一部だけを太字・色にする。配列の中の文字列はそのままの文字で、強調は em.* の部品で書く。
+// 箱の文章の一部だけを太字・色・蛍光ペンの地にする。配列の中の文字列はそのままの文字で、強調は em.* の部品で書く。
 export default function define() {
   return diagram({theme: 'blue', title: 'ブラウザ操作を任せるときの分担', accept: {'legend-missing': '数値の色は意味でなく強調。値と見出しで読める', 'gray-tone-collision': '強調の枠線と太字の数値で、白黒でも読める'}}).add(
     caption(['ブラウザ操作を ', em.b('Claude in Chrome'), ' に任せる'], {tone: 'text', role: 'body'}),
@@ -17,7 +17,7 @@ export default function define() {
       }),
     ]),
     group([
-      box({title: '確認', body: ['結果は ', em.b('画面のスクリーンショット'), ' で残す。']}),
+      box({title: '確認', body: ['結果は ', em.mark(em.b('画面のスクリーンショット')), ' で残す。']}),
     ], {title: '記録と責任'}),
     row([
       stat('3', ['確認が要る操作の ', em.b('数')]),

@@ -13,7 +13,7 @@ export const RICH = Symbol('svg-diagram.rich');
 
 const isStyled = (x: unknown): x is Styled => typeof x === 'object' && x !== null && (x as {[RICH]?: unknown})[RICH] === true;
 
-function styled(fn: string, of: string | Styled, style: {bold?: true; tone?: TextTone}): Styled {
+function styled(fn: string, of: string | Styled, style: {bold?: true; tone?: TextTone; mark?: true}): Styled {
   if (typeof of !== 'string' && !isStyled(of)) throw new Error(`em.${fn}() takes a string or another em.* part (got ${Array.isArray(of) ? 'an array: write em.b(\'a\'), em.b(\'b\') as separate items' : typeof of})`);
   return {[RICH]: true, of, ...style};
 }
@@ -27,6 +27,8 @@ export const em = {
   muted: (of: string | Styled): Styled => styled('muted', of, {tone: 'muted'}),
   /** The normal text colour, inside a run that is in another tone. */
   text: (of: string | Styled): Styled => styled('text', of, {tone: 'text'}),
+  /** A highlighter ground under the words, which are drawn in the body colour (ADR 0151): em.mark(em.b('..')) where the text is not bold. */
+  mark: (of: string | Styled): Styled => styled('mark', of, {mark: true}),
   /** Inline code in a table cell (ADR 0138): `cell(['', em.code('acme --version'), ' を打つ'])`. Monospace on a light ground, never broken between lines. */
   code: (code: string): CodePart => {
     const bad = codeProblem(code);
@@ -59,7 +61,7 @@ export function cellTextOf(input: CellText, what: string, mono = false): {text: 
   const spans: Span[] = [];
   for (const part of input as readonly unknown[]) {
     if (typeof part === 'string') { if (!part) continue; const last = spans[spans.length - 1]; if (last && !last.code) last.text += part; else spans.push({text: part}); continue; }
-    if (!isCode(part)) throw new Error(`${what}: a table cell takes strings and em.code() parts only${isStyled(part) ? ' (em.b() and the colours are not supported in table cells yet: give the whole cell bold / tone)' : ''}`);
+    if (!isCode(part)) throw new Error(`${what}: a table cell takes strings and em.code() parts only${isStyled(part) ? (part.mark ? ' (em.mark() is not supported in table cells yet, ADR 0151 U2)' : ' (em.b() and the colours are not supported in table cells yet: give the whole cell bold / tone)') : ''}`);
     if (mono) throw new Error(`${what}: the cell is monospace already (mono), so em.code() would not show — drop mono or the em.code()`);
     spans.push({text: part.code, code: true});
   }
@@ -79,27 +81,30 @@ export function richOf(input: RichText, ctx: RichContext): {text: string; spans?
   if (typeof input === 'string') return {text: input};
   if (!Array.isArray(input)) throw new Error(`${ctx.field}: rich text is a string or an array of strings and em.* parts${isStyled(input) ? ' (wrap a single em.* part in an array)' : ''}`);
   const out: Span[] = [];
-  const push = (text: string, bold: boolean, tone: TextTone | undefined): void => {
+  const push = (text: string, bold: boolean, tone: TextTone | undefined, mark: boolean): void => {
     if (!text) return;
     const last = out[out.length - 1];
-    if (last && !!last.bold === bold && last.tone === tone) last.text += text;
-    else out.push({text, ...(bold ? {bold: true} : {}), ...(tone ? {tone} : {})});
+    if (last && !!last.bold === bold && last.tone === tone && !!last.mark === mark) last.text += text;
+    else out.push({text, ...(bold ? {bold: true} : {}), ...(tone ? {tone} : {}), ...(mark ? {mark: true} : {})});
   };
-  const walk = (part: unknown, bold: boolean, tone: TextTone | undefined): void => {
-    if (typeof part === 'string') { push(part, bold, tone); return; }
+  const walk = (part: unknown, bold: boolean, tone: TextTone | undefined, mark: boolean): void => {
+    if (typeof part === 'string') { push(part, bold, tone, mark); return; }
     if (!isStyled(part)) throw new Error(`${ctx.field}: an item of rich text must be a string or an em.* part (got ${Array.isArray(part) ? 'an array' : typeof part})`);
     if (isCode(part)) throw new Error(`${ctx.field}: em.code() is for table cells only (ADR 0138)`);
     if (part.bold && ctx.bold) throw new Error(`${ctx.field}: em.b() has no effect here, the text is already bold — put the words to stress in a body / note / line that is not bold`);
+    // the words on a ground are drawn in the body colour (ADR 0151 D1): no colour of their own, and one ground
+    if (part.mark && (mark || tone)) throw new Error(`${ctx.field}: em.mark() inside em.${mark ? 'mark' : tone}() — a part has one colour, and the words on a ground are in the body colour (em.b() may be combined with em.mark())`);
+    if (part.tone && mark) throw new Error(`${ctx.field}: em.${part.tone}() inside em.mark() — a part has one colour, and the words on a ground are in the body colour (em.b() may be combined with em.mark())`);
     if (part.tone) {
       if (tone) throw new Error(`${ctx.field}: em.${part.tone}() inside em.${tone}() — a part has one colour (em.b() may be combined with a colour)`);
       // the band is being built, before any diagram (and its tone overrides) exists: the built-in tones decide
       if (textKeyOf(NO_TONES, part.tone) === textKeyOf(NO_TONES, ctx.tone)) throw new Error(`${ctx.field}: em.${part.tone}() is the colour this text already has, so it would show nothing`);
     }
-    walk(part.of, bold || !!part.bold, part.tone ?? tone);
+    walk(part.of, bold || !!part.bold, part.tone ?? tone, mark || !!part.mark);
   };
-  for (const part of input) walk(part, false, undefined);
+  for (const part of input) walk(part, false, undefined, false);
   const text = out.map(sp => sp.text).join('');
-  return {text, spans: out.some(sp => sp.bold || sp.tone) ? out : undefined};
+  return {text, spans: out.some(sp => sp.bold || sp.tone || sp.mark) ? out : undefined};
 }
 
 /**
@@ -107,6 +112,7 @@ export function richOf(input: RichText, ctx: RichContext): {text: string; spans?
  * would be the fill's own colour or a dark one on it. em.b() is fine. `what` names the caller for the message.
  */
 export function assertSolidText(band: {tone?: string; titleTone?: string; bodyTone?: string; noteTone?: string; iconTone?: string; headlineTone?: string; subTone?: string; lines?: readonly unknown[]; spans?: RichSpans}, what: string): void {
+  assertNoMarkOnFill(band, what);
   if (!isSolidTone(band.tone)) return;
   const bad = (field: string, tone: string): never => { throw new Error(`${what}: tone '${band.tone}' draws white text, so ${field} '${tone}' would not show — leave the colour out (em.b() is fine)`); };
   for (const k of ['titleTone', 'bodyTone', 'noteTone', 'iconTone', 'headlineTone', 'subTone'] as const) if (band[k]) bad(k, band[k]);
@@ -117,6 +123,23 @@ export function assertSolidText(band: {tone?: string; titleTone?: string; bodyTo
     for (const sp of line.spans ?? []) if (sp.tone) bad(`em.${sp.tone}() in lines[${i}]`, sp.tone);
   }
   for (const [field, spans] of Object.entries(band.spans ?? {}) as [string, readonly Span[] | undefined][]) for (const sp of spans ?? []) if (sp.tone) bad(`em.${sp.tone}() in ${field}`, sp.tone);
+}
+
+/**
+ * A ground (ADR 0151 D1) is lost on a fill with its own text colour: the same yellow on c1, a dark island in white text on c5 / solid.
+ * stat() calls only this (its label's colours on a solid fill draw and are warned about, as before: the owner's decision on PR #777).
+ */
+export function assertNoMarkOnFill(band: {tone?: string; lines?: readonly unknown[]; spans?: RichSpans}, what: string): void {
+  if (!ownsFillText(band.tone)) return;
+  const lines = (band.lines ?? []).map((l, i) => [`lines[${i}]`, typeof l === 'string' ? undefined : (l as {spans?: readonly Span[]}).spans] as const);
+  for (const [field, spans] of [...Object.entries(band.spans ?? {}), ...lines] as [string, readonly Span[] | undefined][]) if (spans?.some(sp => sp.mark)) {
+    throw new Error(`${what}: em.mark() in ${field} would be lost in the fill of tone '${band.tone}' — use em.b(), or leave the box's tone out`);
+  }
+}
+
+/** A group's title band (ADR 0143) is a fill of its own: no ground on it (ADR 0151 D1). `header`: the group's, once known. */
+export function assertNoMarkOnBand(header: string | undefined, spans: readonly Span[] | undefined, what: string): void {
+  if (header === 'band' && spans?.some(sp => sp.mark)) throw new Error(`${what}: em.mark() on a title band would be lost in the band's fill — use em.b(), or header: 'text'`);
 }
 
 /** Throws when hand-made spans (add() takes a band as it is) do not concatenate to the text they claim to be the pieces of. */

@@ -2,7 +2,7 @@
 // on the SVG's own geometry instead of in a browser. The boxes are what a browser reports (lib/svg-geom.ts); the text boxes come from the
 // same font files the layout is measured with, so no browser is started. lib/lint-browser.ts is the same five checks in Chromium, kept as
 // `lint --engine browser` and as the reference this is tested against (test/svg-lint.test.ts).
-import {apply, closest, colourGroups, computeStyles, elements, IDENTITY, multiply, parseColor, parseTransform, parseXml, textOf, type El, type Matrix, type RGBA, type Style} from './svg-dom.ts';
+import {apply, closest, computeStyles, elements, IDENTITY, multiply, parseColor, parseTransform, parseXml, textOf, type El, type Matrix, type RGBA, type Style} from './svg-dom.ts';
 import {boxOf, isShape, outlineOf, placeRuns, sampleAlong, textBoxOf, transformBox, unionBox, type Box, type Outline, type TextBoxFn} from './svg-geom.ts';
 
 import {must} from './must.ts';
@@ -18,7 +18,7 @@ export interface RenderChecks {
 const NOT_DRAWN: ReadonlySet<string> = new Set(['defs', 'marker', 'clipPath', 'mask', 'pattern', 'symbol', 'linearGradient', 'radialGradient', 'filter', 'title', 'desc', 'metadata', 'style', 'script']);
 const SIZED: ReadonlySet<string> = new Set(['rect', 'circle', 'ellipse', 'path', 'line', 'polygon', 'polyline', 'text', 'image']);
 
-interface Item {el: El; tag: string; style: Style; outline: Outline | null; user: Box | null; screen: Box | null; toScreen: Matrix}
+interface Item {el: El; tag: string; style: Style; outline: Outline | null; user: Box | null; screen: Box | null; toScreen: Matrix; /** to the root's user space */ m: Matrix}
 
 const luminance = (c: RGBA) => 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
 const over = (fg: RGBA, bg: RGBA): RGBA => ({r: fg.r * fg.a + bg.r * (1 - fg.a), g: fg.g * fg.a + bg.g * (1 - fg.a), b: fg.b * fg.a + bg.b * (1 - fg.a), a: 1});
@@ -107,7 +107,7 @@ export function lintGeometry(src: string, measure: TextBoxFn): RenderChecks | nu
       else { outline = isShape(el) ? outlineOf(el, vp) : null; local = outline?.box ?? null; }
       // a transformed element's box is the box of its own box's corners (as a browser reports it), not of its outline's points
       const user = local && intersect(transformBox(local, m), clip);
-      items.push({el, tag: el.tag, style, outline, user, screen: user && transformBox(user, view), toScreen});
+      items.push({el, tag: el.tag, style, outline, user, screen: user && transformBox(user, view), toScreen, m});
     }
     for (const c of el.children) if (typeof c !== 'string') walk(c, m, !hidden, clip);
   };
@@ -140,12 +140,24 @@ export function lintGeometry(src: string, measure: TextBoxFn): RenderChecks | nu
       result.contrast.push({txt: txt.slice(0, 40), delta: 0, fg: css(parseColor(t.style.fill, t.style.color) ?? {r: 0, g: 0, b: 0, a: 1}), bg: 'image (no opaque plate behind the text)'});
       continue;
     }
-    let bg: RGBA = page;
-    for (const s of shapes) if (cx >= s.box.x && cx <= s.box.x + s.box.w && cy >= s.box.y && cy <= s.box.y + s.box.h) bg = over(s.c, bg);
-    // a tspan with a colour of its own is judged on its own (against the text's box, as the centre of a word is no nearer than that)
-    const groups = colourGroups(t.el, styles);
+    // each piece (a placed tspan, or a text node) is judged on the ground behind its own centre (ADR 0151 D4: a ground under part of a
+    // line); the pieces of one colour on one ground are one group, so a text of one colour on one ground is judged as one, as before
+    const groundAt = (x: number, y: number): RGBA => {
+      let bg: RGBA = page;
+      for (const s of shapes) if (x >= s.box.x && x <= s.box.x + s.box.w && y >= s.box.y && y <= s.box.y + s.box.h) bg = over(s.c, bg);
+      return bg;
+    };
+    const byGround = new Map<string, {style: Style; txt: string; bg: RGBA}>();
+    for (const r of placeRuns(t.el, styles, measure)) {
+      if (!r.s.trim()) continue;
+      const pb = transformBox({x: r.x, y: r.y - r.ascent, w: r.w, h: r.ascent + r.descent}, t.m), bg = groundAt(pb.x + pb.w / 2, pb.y + pb.h / 2);
+      const key = `${r.style.fill}|${bg.r},${bg.g},${bg.b}`, g = byGround.get(key) ?? {style: r.style, txt: '', bg};
+      g.txt += r.s;
+      byGround.set(key, g);
+    }
+    const groups = [...byGround.values()];
     for (const g of groups) {
-      const tc = parseColor(g.style.fill, g.style.color);
+      const bg = g.bg, tc = parseColor(g.style.fill, g.style.color);
       if (!tc) continue;
       const d = Math.abs(luminance(tc) - luminance(bg));
       // an outlined letter reads by its rim when its fill is too close to the ground (a white letter with a dark outline)

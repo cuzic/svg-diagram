@@ -131,9 +131,11 @@ test('a title with an emphasised span is drawn wholly in the ink (SVG, HTML, PPT
   const slide = await slideOf(d);
   assert.doesNotMatch(slide, new RegExp(ACCENT_BLUE.slice(1).toUpperCase()));
   assert.match(slide, /<a:srgbClr val="FFFFFF"\/><\/a:solidFill><a:latin[^>]*\/><a:ea[^>]*\/><\/a:rPr><a:t>実行<\/a:t>/);
-  // the piece is not told apart by colour on the band, so no a11y-color-only-emphasis; the same title without a band has one
+  // the piece is not told apart by colour on the band, so no a11y-color-only-emphasis; nor without a band, as a title is bold (ADR 0151 D4);
+  // the same words in a box's body (not bold) have one
   assert.deepEqual(await findings(d, 'a11y-color-only-emphasis'), []);
-  assert.equal((await findings(doc().add(group([box({title: '計画'})], {title: ['段 1 ', em.accent('実行')], tone: 'c1'})), 'a11y-color-only-emphasis')).length, 1);
+  assert.equal((await findings(doc().add(group([box({title: '計画'})], {title: ['段 1 ', em.accent('実行')], tone: 'c1'})), 'a11y-color-only-emphasis')).length, 0);
+  assert.equal((await findings(doc().add(box({body: ['段 1 ', em.accent('実行')]})), 'a11y-color-only-emphasis')).length, 1);
 });
 
 test('gray-tone-collision: c1 and c2 bands collide, c1 and c3 do not; a c1 box and a c1 band are not compared; a muted band and a c2 band collide', async () => {
