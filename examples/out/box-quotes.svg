@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="362" viewBox="0 0 940 362" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">段ごとの声</title>
+  <desc id="svg-desc">要素: 段 1、段 2、段 3、全体</desc>
+  <metadata id="svg-diagram">{"generator":"svg-diagram","toolVersion":"0.12.0","source":"examples/box-quotes.ts","sourceSha256":"a82971cb7db82e1b6ad925bb52d1582cdf1b77a48e7ffa411bf97554e8861bd9","configSha256":"4152aba494e47f600b147245670d3c65a48aa61f469a005934a924c66f6bedd3"}</metadata>
+  <style>
+    text { font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','YuGothic',Meiryo,'Noto Sans JP',sans-serif; }
+    .emoji { font-family: 'Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+  </style>
+  <rect x="0" y="0" width="940" height="362" fill="#ffffff"/>
+
+  <text x="20" y="35" font-size="15" font-weight="700" fill="#22201b">段ごとの声</text>
+
+  <rect x="20" y="56" width="288" height="144" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="40" y="87" font-size="15" font-weight="700" fill="#22201b">段 1</text>
+  <text x="40" y="115" font-size="14" font-weight="400" fill="#22201b">始めたばかりの段</text>
+  <path d="M48 152.2L52 152.2L56 146.2L60 152.2H108A8 8 0 0 1 116 160.2V176.2A8 8 0 0 1 108 184.2H48A8 8 0 0 1 40 176.2V160.2A8 8 0 0 1 48 152.2Z" fill="#ffffff" stroke="#22201b" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="50" y="173.5" font-size="14" fill="#22201b">声の例 1</text>
+  <path d="M132 152.2L136 152.2L140 146.2L144 152.2H192A8 8 0 0 1 200 160.2V176.2A8 8 0 0 1 192 184.2H132A8 8 0 0 1 124 176.2V160.2A8 8 0 0 1 132 152.2Z" fill="#ffffff" stroke="#22201b" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="134" y="173.5" font-size="14" fill="#22201b">声の例 2</text>
+
+  <rect x="324" y="56" width="292" height="144" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="344" y="87" font-size="15" font-weight="700" fill="#22201b">段 2</text>
+  <text x="344" y="115" font-size="14" font-weight="400" fill="#22201b">慣れてきた段</text>
+  <text x="344" y="134.6" font-size="14" font-weight="400" fill="#22201b">迷いが減る</text>
+  <path d="M352 152.2L356 152.2L360 146.2L364 152.2H412A8 8 0 0 1 420 160.2V176.2A8 8 0 0 1 412 184.2H352A8 8 0 0 1 344 176.2V160.2A8 8 0 0 1 352 152.2Z" fill="#ffffff" stroke="#22201b" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="354" y="173.5" font-size="14" fill="#22201b">声の例 3</text>
+
+  <rect x="632" y="56" width="288" height="144" rx="8" fill="#ffffff" stroke="#22201b" stroke-width="2.5"/>
+  <text x="652" y="87" font-size="15" font-weight="700" fill="#22201b">段 3</text>
+  <text x="652" y="115" font-size="14" font-weight="400" fill="#22201b">人に教える段</text>
+  <path d="M660 152.2L664 152.2L668 146.2L672 152.2H720A8 8 0 0 1 728 160.2V176.2A8 8 0 0 1 720 184.2H660A8 8 0 0 1 652 176.2V160.2A8 8 0 0 1 660 152.2Z" fill="#ffffff" stroke="#22201b" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="662" y="173.5" font-size="14" fill="#22201b">声の例 4</text>
+  <path d="M744 152.2L748 152.2L752 146.2L756 152.2H860A8 8 0 0 1 868 160.2V176.2A8 8 0 0 1 860 184.2H744A8 8 0 0 1 736 176.2V160.2A8 8 0 0 1 744 152.2Z" fill="#ffffff" stroke="#22201b" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="746" y="173.5" font-size="14" fill="#22201b">少し長い声の例 5</text>
+
+  <rect x="20" y="216" width="900" height="124" rx="8" fill="#f7e18b" stroke="#817201" stroke-width="2.5"/>
+  <text x="470" y="247" text-anchor="middle" font-size="15" font-weight="700" fill="#22201b">全体</text>
+  <text x="470" y="275" text-anchor="middle" font-size="14" font-weight="400" fill="#22201b">段をまたいで聞こえた声</text>
+  <path d="M356 292.6L360 292.6L364 286.6L368 292.6H416A8 8 0 0 1 424 300.6V316.6A8 8 0 0 1 416 324.6H356A8 8 0 0 1 348 316.6V300.6A8 8 0 0 1 356 292.6Z" fill="#ffffff" stroke="#817201" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="358" y="313.75" font-size="14" fill="#22201b">声の例 6</text>
+  <path d="M440 292.6L444 292.6L448 286.6L452 292.6H500A8 8 0 0 1 508 300.6V316.6A8 8 0 0 1 500 324.6H440A8 8 0 0 1 432 316.6V300.6A8 8 0 0 1 440 292.6Z" fill="#ffffff" stroke="#817201" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="442" y="313.75" font-size="14" fill="#22201b">声の例 7</text>
+  <path d="M524 292.6L528 292.6L532 286.6L536 292.6H584A8 8 0 0 1 592 300.6V316.6A8 8 0 0 1 584 324.6H524A8 8 0 0 1 516 316.6V300.6A8 8 0 0 1 524 292.6Z" fill="#ffffff" stroke="#817201" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="526" y="313.75" font-size="14" fill="#22201b">声の例 8</text>
+</svg>
