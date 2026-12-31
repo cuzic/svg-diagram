@@ -1,0 +1,162 @@
+# ADR 0151: 文の中の語句に、蛍光ペンのような地を敷く(`em.mark()`)
+
+- 状態: 提案
+- 日付: 2026-12-31
+- 基点: `origin/main`(eaac76f9。ADR 0150 U1 の PR #773 のマージの後)
+- 関連: `lib/rich.ts`(`em`・`richOf`・`assertSolidText`)、`lib/types/text-bands.ts`(`Span`・`Styled`・`WrappedRun`)、
+  `lib/layout-text.ts`(`styledAtoms`・`lineSpans`・`lineWidth`・`layoutBoxContent`)、`lib/emit-common.ts`(`spanTspans`・`renderTextRuns`)、
+  `lib/html-text-runs.ts`(`textRuns`)、`lib/pptx/text.ts`(`runXml` の `mark` 引数)、`lib/legacy-core.ts`(`textContrast`・`colourOnlyEmphasis`)、
+  `lib/tokens.ts`(`PALETTE`・`COLOUR_TONE_COLORS`・`DARK_OF`・`COLOUR_TONE_DARK`・`ALLOWED_COLORS`・`DARK_COLORS`・`paletteMapOf`・`wcagRatio`)、
+  `lib/svg-lint.ts`(描いた後のコントラストの検査)、`lib/emit-table.ts`(`codeLines`)・`lib/layout-table.ts`(`wrapCode`・`CODE_PAD`)・`lib/html-table.ts`・`lib/pptx/table.ts`(`codeRun`)、
+  `lib/emit-terminal.ts`(置き換え所の地と下線)、`test/dark-theme.test.ts`、ADR 0109(色分けのトーン `c1`〜`c6`)、ADR 0137 D5(置き換え所の地)、ADR 0138(表のセルのインラインのコード)、ADR 0143(見出しの帯)
+- 例の文はこの ADR のための中立な作り話(「強調したい語句」)
+
+## 背景
+
+文書の図を作る利用者から、文の中の語句を蛍光ペンで引いたように目立たせたい、という依頼があった。書きたい形は `em.mark('強調したい語句')`。
+あわせて、コントラストの検査が効くこと、今ある書き方で近いことができるなら知りたい、とのこと。
+
+### 今あるもの(コードで確かめた)
+
+| 部品 | 場所 | 依頼との関係 |
+| --- | --- | --- |
+| `em.b()`・`em.accent()`・`em.danger()`・`em.muted()`・`em.text()` | `lib/rich.ts` の `em`。`richOf` が `Span[]`(`{text, bold?, tone?}`)に平らにする | 太字と文字の色だけ。地(背景)は無い。色の入れ子(`em.danger(em.muted(..))`)と、文字と同じ色の部品は throw |
+| 色だけの強調の規則 `a11y-color-only-emphasis` | `lib/legacy-core.ts` の `colourOnlyEmphasis` | 文書の図(`medium: 'doc'`)で、`em.danger()` / `em.accent()` を `em.b()` なしで使うと warn。`c1`〜`c6` の箱、見出しの帯(ADR 0143)、薄くした箱は除く |
+| 文字のコントラスト `a11y-text-contrast` | `lib/legacy-core.ts` の `textContrast` | 箱・banner・caption の run と、色のある span を、箱の塗り(caption はページの色)に対して 4.5:1 で見る。色は `paintOf` で暗い見た目にも直して見る |
+| 描いた後の検査 | `lib/svg-lint.ts` | `<text>` の中心を含む塗りの図形を重ねた色を地とし、色の違う `tspan` ごとに輝度の差(70 未満で報告)を見る。地は `<text>` 全体の中心で 1 つに決まる |
+| SVG の span | `lib/emit-common.ts` の `spanTspans` | 1 行を 1 つの `<text>` にし、span を位置を書かない `<tspan>` でつなぐ。各 span の `x` は描くときに分からない |
+| 表のセルのインラインのコード(ADR 0138) | SVG は `lib/emit-table.ts` の `codeLines`(span ごとに `x` を書き、`<path>` の地 `PALETTE.code` を文字の前に描く。地は文字の高さ + 4px、左右に `CODE_PAD` 2px)、配置は `lib/layout-table.ts` の `wrapCode`(span ごとの `x`・`w`)、HTML は `lib/html-table.ts`(`background` と `box-shadow`)、PPTX は `lib/pptx/table.ts` の `codeRun`(`<a:highlight>`) | **地を敷く仕組みは、表のセルにはもうある**。箱・banner・caption の文には無い |
+| 置き換え所 `slot()`(ADR 0137 D5) | `lib/emit-terminal.ts`(`soft` の地と `accent` の下線を `<path>` で)、PPTX は `lib/pptx/text.ts` の `runXml(..., mark)`(`<a:highlight>` と `<a:uFill>`) | `terminal()` の中だけ。PPTX の run に地を付ける引数は、もう `runXml` にある |
+| 色分けのトーン `c1`(ADR 0109) | `lib/tokens.ts` の `COLOUR_TONE_COLORS`(黄。明るい塗り `#f7e18b`、暗い塗り `#241f06`) | 箱を黄色に塗れる。語句だけには塗れない |
+
+つまり、語句だけに地を敷く書き方は今は無い。近い代わりは、`em.b()` と色の併用か、語句を別の箱(`tone: 'c1'`)に出すこと。
+地を敷く描き方そのものは、表のセルのコード(ADR 0138)と置き換え所(ADR 0137)で 3 経路とも先例がある。
+
+JSON spec には、文の一部を強調する書き方(`em.*` にあたるもの)がそもそも無い(`lib/spec*.ts`・`lib/spec-parts/` に無い。`terminal` の `{"slot": …}` だけ)。
+
+### 試し(spike。リポジトリの外で、`lib/tokens.ts` の `wcagRatio`・`darkOf`・`luminance` で測った)
+
+地の色の候補に対する、文字の色のコントラスト比(文字は 4.5:1 が目安)。「対ページ」は地とページの色の比。暗い見た目は `darkOf` で直した色どうし。
+
+明るい見た目(テーマ `blue`。ほかのテーマで変わるのは `accent` の列だけ。下に別に書く):
+
+| 地 | 色 | 本文 `text` | `accent` | `danger` | `muted` | 対ページ | 灰色の L* |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `c1` の塗り(黄) | `#f7e18b` | 12.47 | 4.95 | 4.96 | 4.33 | 1.30 | 89.6 |
+| 新しい黄(案) | `#fde68a` | 13.07 | 5.18 | 5.20 | 4.53 | 1.25 | 91.4 |
+| `c2` の塗り(緑) | `#99d393` | 9.37 | 3.72 | 3.73 | 3.25 | 1.74 | 79.3 |
+| テーマの `soft` | `#dce9f7` | 13.21 | 5.24 | 5.25 | 4.58 | 1.23 | 91.8 |
+
+テーマごとの `accent` の文字(地が `c1` の塗り / 新しい黄 / `soft`): `blue` 4.95 / 5.18 / 5.24、`teal` と `day: 2` 4.55 / 4.77 / 4.94、
+`amber` と `day: 1` **3.59 / 3.76 / 3.72**。`day: 1`・`2` の `text`・`danger`・`muted` は上の表と同じ(地もテーマに依らない。`soft` だけはテーマの `soft`)。
+
+暗い見た目(ページ `#1b1a17`、本文 `#ece6da`):
+
+| 地 | 本文 `text` | `accent`(blue / teal / amber) | `danger` | `muted` | 対ページ |
+| --- | --- | --- | --- | --- | --- |
+| `#241f06`(`c1` の暗い塗り。`#f7e18b` の今の暗い色) | 13.27 | 7.40 / 7.80 / 7.37 | 4.74 | 6.22 | **1.06** |
+| `#3d3510` | 9.85 | 5.50 / 5.79 / 5.47 | 3.52 | 4.62 | 1.42 |
+| `#4a4114`(案) | 8.21 | 4.58 / 4.83 / 4.56 | 2.93 | 3.85 | 1.70 |
+| `#574c16` | 6.90 | 3.85 / 4.05 / 3.83 | 2.46 | 3.23 | 2.03 |
+| `#1f3350`(`blue` の `soft` の暗い色) | 10.26 | 5.72 / — / — | 3.66 | 4.81 | 1.37 |
+
+分かったこと:
+
+- 本文の色は、どの候補の地でも明暗とも 4.5:1 を大きく超える(最小は暗い `#574c16` の 6.90)。
+- 色の付いた文字は地の上で落ちる: `amber` / `day: 1` の `accent` は明るい黄で 3.59〜3.76、`muted` は `c1` の塗りで 4.33。暗い見た目で地を見えるほど明るくすると、`danger` が先に 4.5:1 を割る(`#4a4114` で 2.93)。
+- `c1` の塗りをそのまま使うと、暗い見た目では地 `#241f06` がページ `#1b1a17` に対して 1.06:1 で、**ほぼ消える**。`DARK_OF` は明るい色 1 つに暗い色 1 つなので、`#f7e18b` のまま別の暗い色にはできない。
+- 地とページの比は、明るい見た目でどの黄も 1.25〜1.30 で、灰色で刷ると L* 90 前後(白は 100)。`accent` の箱(塗り `soft`)の上では、新しい黄と `soft` の比は 1.01 で、灰色ではほぼ見分けられない。
+  地は色の手がかりとしては弱い。
+- 描いた後の検査(`lib/svg-lint.ts`)は、地を `<text>` 全体の中心で 1 つに決めるので、行の一部に敷いた地は、中心に掛からなければ見ない。地の上の文字の比は `verify` で見るしかない。
+
+## 決定
+
+### D1: `em.mark(x)` という部品
+
+- `em.mark(of: string | Styled): Styled`。`{mark: true}` を持つ部品を返す。`Styled` と `Span` に `mark?: true` を足す(`lib/types/text-bands.ts`)。
+- 入れ子: `em.mark(em.b('..'))` と `em.b(em.mark('..'))` は「地 + 太字」。`em.mark` と色(`em.accent` など)の入れ子は throw(既定はオーナーの決定 2 の (a)。地の上の文字は本文の色で描く)。
+  `em.mark(em.mark(..))` も throw(効果が無い)。文は今の `richOf` の文に合わせる(「a part has one colour」の並び)。
+- 書ける所: `em.*` を受ける所すべて(`box` の `title` / `body` / `note` / `lines`、`banner`、`caption`、`group` の題、`stat`、`swimlane` の手順。`richOf` を呼ぶのは `lib/dsl/` の
+  `box`・`banner`・`caption`・`group`・`stat`・`swimlane`)。表のセル(`cellTextOf`)は今のまま `em.code()` だけ(見送り)。
+- 断る所(throw。`assertSolidText` と同じ所で):
+  - 塗りが自分の文字の色を持つ箱(`ownsFillText`: `solid`・`solid-danger`・`c1`〜`c6`)。`c1` の箱では地と塗りが同じ黄で消え、`c5`・`c6` では白い文字の中に黒い文字の島ができる。
+  - 見出しの帯の付いた group の題(ADR 0143。帯の塗りの上に地を重ねない)。
+  文は「何が悪いか」と「どう直すか」(「地が箱の塗りに紛れる。`em.b()` にするか、箱のトーンを外す」)。
+- 平らにした後: `richOf` と `lineSpans`・`styledAtoms`(`lib/layout-text.ts`)の、隣どうしをまとめる条件に `mark` を足す(太字・色と同じ扱い)。
+  `styledAtoms` は span の境で語を切って `glue` でつなぐので、語の途中で地が始まっても、その語は行で割れない。地のある語句は行をまたいでよく、行ごとに地を敷く。
+
+### D2: 地の色と形
+
+- 色: 新しい固定の 1 対(明るい `#fde68a` / 暗い `#4a4114`。オーナーの決定 1)。`c1`〜`c6` と同じく、テーマ・ブランドの palette・`appearance: {dark}` の差し替えで変わらない。
+  足す所は `lib/tokens.ts`: 明るい色を `PALETTE`(か `MARK` という定数)に、対を `DARK_OF` に、明るい色を `ALLOWED_COLORS` に(暗い色は `DARK_OF` から `DARK_COLORS` に入る)、
+  ブランドの palette の暗い表(`paletteMapOf` の `COLOUR_TONE_DARK` と同じ所)に。`test/dark-theme.test.ts` に組を足す。
+- 文字の色: 地の上の文字は本文の色(`PALETTE.text`)で描く(オーナーの決定 2)。`note` のように `muted` の run の中でも、地の語句は本文の色になる。
+- 形: 行の文字の高さに合わせた帯(オーナーの決定 3 の (a))。表のセルのコード(ADR 0138)と同じく、上端は基線から文字の大きさだけ上、下端は基線の 4px 下、左右は字の外へ 2px。
+  `LINE_HEIGHT_EM` は 1.4 なので、文字が 14px 以上なら(`MIN_FONT_SIZE` は 14)次の行の地とは重ならない(19.6px の間に 18px)。
+- 薄くした箱(`spotlight` の `dim`)では地を描かない(色を落とす今の扱いと同じ。表のセルのコードも同じ)。
+
+### D3: 描画の 3 経路
+
+- 配置: `layoutBoxContent`(`lib/layout-text.ts`)が、地のある run の各行に、span ごとの行頭からの `x`・`w` と、行の幅(`lineWs`)を持たせる(`wrapCode` と同じ形。測るのは今の `widthOf`)。
+  地の無い run は今のまま(型にも値にも何も足さない)。
+- SVG(`renderTextRuns`): 地のある行だけ、`codeLines` と同じく、行頭の `x0` を揃え(`middle` は `lx - lw/2`、`end` は `lx - lw`)、span ごとに `<tspan x>` を書く。
+  地は `<path>`(4px の格子の検査に数えられない形。`codeLines` と同じ)で、その行の `<text>` の前に描く。地の無い行は今のバイト列のまま(golden が変わらない)。
+- HTML(`lib/html-text-runs.ts` の `spans`): 地の span を `<span style="background:…;box-shadow:0 0 0 2px …">` にする(`lib/html-table.ts` のコードと同じ形。色は `recolor` が暗い見た目に直す)。
+  HTML の文字はブラウザが並べるので、地は字に付いてくる。
+- PPTX(`lib/pptx/text.ts` の `runXml`): 地の run に `<a:highlight>` を書く。今の `mark` 引数は下線(`u="sng"` と `<a:uFill>`)と地を必ず両方書くので、下線を省ける形にする(置き換え所の出力は変えない)。
+  色は他の run と同じく `paint` を通す。`<a:highlight>` を描かない古い PowerPoint では地が出ない(ADR 0137 D5 と同じ。オーナーの決定 4 の理由の 1 つ)。
+
+### D4: 検査
+
+- `a11y-text-contrast`(`textContrast`): 箱・banner・caption の地のある span について、地の上の文字の色(本文の色)を地の色に対して 4.5:1 で見る。色は今の `paint` で、暗い見た目にも直して見る。
+  組み込みの色では明暗とも 8.21:1 以上で出ないが、`appearance: {dark: {text}}` で本文の色を変えた図や、ブランドの palette で出うる(例: 暗い本文を `#9a9a9a` にすると、ページには 6.18:1 だが暗い地には 3.63:1)。
+  `.type ===` の比較は増やさない(今の `box`・`banner`・`caption` の分岐の中に足す)。
+- `a11y-color-only-emphasis`(`colourOnlyEmphasis`): 地だけで `em.b()` の無い語句を、色だけの強調として数える(オーナーの決定 4 の (a))。文は「地だけで強調した語: 「…」。em.b() も併用する」。
+  除く所(`c1`〜`c6` の箱、見出しの帯、薄くした箱)は今のまま(D1 でそこには地が書けない)。
+- 描いた後の検査(`lib/svg-lint.ts`): 変えない。地の `<path>` はトークンの色なので `off-token-color` を通る。地の上の文字の比は上の `verify` が見る(背景のとおり、lint は行の一部の地を見ないことがある)。
+- `gray-tone-collision` には入れない(箱のトーンではない)。
+
+### D5: 文書・例
+
+- README の「文の一部だけを太字・色にする(`em`)」の節に `em.mark()` を足す: 書ける所、断る所、地の上は本文の色、`em.b()` との併用を勧めること、JSON spec では書けないこと、
+  古い PowerPoint では地が出ないこと。`a11y-color-only-emphasis` の説明に地を足す。`skills/svg-diagram/SKILL.md` の `box` の行に、文の一部に地を敷く `em.mark(em.b(..))` を 1 句足す(今は `em.*` の行が無く、`em.code` が `table` の行にあるだけ)。
+- `examples/emphasis.ts` に `em.mark(em.b('..'))` を 1 つ足し、golden を作り直す(固定したフォントの Docker。PPTX の golden も)。
+
+## 実装の順
+
+- U1: D1〜D5。テストで見ること(文字の幅は、`layoutBoxContent` に渡す固定の `widthOf`(1 字 = 文字の大きさ)か、配置の値どうしの関係で見て、マシンのフォントに頼らない):
+  - `richOf`: `['a ', em.mark('b'), ' c']` の span、`em.mark(em.b(..))` と `em.b(em.mark(..))` が同じ span、`em.mark(em.accent(..))`・`em.accent(em.mark(..))`・`em.mark(em.mark(..))` の throw。
+  - `box({tone: 'c1'})`・`solid` の箱・`group({header: 'band'})` の題で、地を書くと throw(文の頭で確かめる)。
+  - 配置(固定の `widthOf`): 地のある行の span の `x` が前の span の `x + w`、行の幅が span の `w` の和。地が語の途中で始まっても、その語が行で割れない。地のある語句が 2 行に割れると、地が 2 行に出る。
+  - SVG: 地のある行の `<path>` が `<text>` より前にあり、`x` が `tspan` の `x - 2`、幅が `w + 4`、上端が基線 − 文字の大きさ、高さが文字の大きさ + 4。中央揃えと右揃えでも行頭が合う。
+    地の無い図の SVG が変わらない(既存の golden)。薄くした箱で地を描かない。
+  - HTML: 地の span の `background` と `box-shadow`。暗い見た目で `#4a4114` に直る。
+  - PPTX: 地の run に `<a:highlight>` があり `<a:uFill>` が無い。置き換え所(`terminal`)の run は今のまま。
+  - 色: 地の明るい色が `ALLOWED_COLORS` に、暗い色が `DARK_COLORS` にある。`appearance: 'dark'`・`'auto'`(`@media` の表)・ブランドの palette で地が暗い色になる。
+  - 検査: `appearance: {dark: {text: '#9a9a9a'}}` の図で、地の語句に `a11y-text-contrast` が出て、地の無い同じ図では出ない。`em.mark('x')` だけの文書の図で `a11y-color-only-emphasis` が出て、
+    `em.mark(em.b('x'))` では出ない。`day` の図(slide)では出ない(今の規則と同じ)。
+- U2(要るとき): 表のセル(`cellTextOf`)に `em.mark()` を足す(`wrapCode` の span の `x`・`w` と `codeGround` の描き方に乗る)。
+
+## 見送ったこと
+
+- 地の色を選ぶ引数(`em.mark(x, {tone: 'c2'})` など): 依頼に無い。色ごとに暗い見た目の地を決め、コントラストを測り直すことになる。
+- JSON spec の強調: spec には `em.*` にあたる書き方がそもそも無い。足すなら `em.*` 全体を spec に出す別の ADR で。
+- 表のセル: U2。セルの文字は `cellTextOf` で `em.code()` だけを受け、`em.b()` も受けない(今の文が「not supported in table cells yet」と言う)。
+- `appearance: {dark}` で地の色を差し替えること: `c1`〜`c6` と同じく固定の対にした。要望が来たら `DarkTokens` に足す。
+- 描いた後の検査(`lib/svg-lint.ts`)で地を `tspan` ごとに見ること: 地の上の文字は本文の色に固定し、`verify` が見る。
+- 下線や波線などの別の印: 依頼は蛍光ペン。
+
+## オーナーに決めてほしいこと
+
+1. **地の色** — 案: (a) 新しい固定の 1 対(明るい `#fde68a` / 暗い `#4a4114`)、(b) `c1` の塗り `#f7e18b` をそのまま使う(新しい色は足さない)、(c) テーマの `soft`(テーマに従う)。
+   推奨: (a)。(b) は暗い見た目で地が `#241f06` になり、ページに対して 1.06:1 でほぼ消える(`DARK_OF` は明るい色 1 つに暗い色 1 つなので、`c1` の箱の暗い塗りを変えずに地だけ明るくはできない)。
+   (c) は `accent`・`new` の箱(塗りが `soft`)の上で地と塗りが同じ色になって消え、暗い見た目でも 1.34〜1.43 と淡い。
+   (a) の暗い色は、地がページから 1.70:1 で見え、本文の色が 8.21:1 を保つ所を選んだ(もっと明るい `#574c16` は 2.03:1 / 6.90:1)。明るい色は `c1` の塗りとほぼ同じ見た目(比 1.05)で、L* 91.4。
+2. **地の上の文字の色** — 案: (a) いつも本文の色(`em.mark` と色の入れ子は throw)、(b) run や部品の色のまま(`note` なら `muted`、`em.accent` を中に書ける)。
+   推奨: (a)。(b) では `note` の中の地の語句が `muted` で 4.33〜4.53:1(`c1` の塗りで 4.5 を割る)、`amber` と `day: 1` の `accent` が 3.59〜3.76:1、暗い見た目の `danger` が 2.93:1 になり、
+   書いたとおりに描くと検査の警告が出る組み合わせが多い。(a) なら組み込みの色ではどこでも明 13.07・暗 8.21:1。
+3. **形** — 案: (a) 行の文字の高さの帯(表のセルのコードと同じ。上端は基線 − 文字の大きさ、下端は基線 + 4)、(b) 字の下半分だけの帯(基線 − 0.45 × 文字の大きさから基線 + 3。紙に引く「下半分のマーカー」)。
+   推奨: (a)。ADR 0138 の地と同じ寸法で、SVG・HTML(`background`)・PPTX(`<a:highlight>`。地は run の文字の高さで、半分にはできない)で形がそろう。(b) は HTML では `linear-gradient`、PPTX では表せず(地は run 全体)、経路ごとに見た目が分かれる。
+4. **色だけの強調として数えるか** — 案: (a) `em.b()` の無い地を `a11y-color-only-emphasis` で数える(warn。文書の図だけ)、(b) 数えない(地は形の手がかりとみなす)。
+   推奨: (a)。地とページの比は明るい見た目で 1.25:1、灰色で刷ると L* 91 と白 100 の差しかなく、`accent` の箱の上では塗りと 1.01:1 で、灰色ではほぼ見えない。
+   古い PowerPoint は `<a:highlight>` を描かず、地だけの強調は消える。`em.mark(em.b('..'))` と書けば、どれでも太字が残る。
