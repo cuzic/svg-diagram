@@ -1,7 +1,7 @@
 # ADR 0151: 文の中の語句に、蛍光ペンのような地を敷く(`em.mark()`)
 
 - 状態: 提案
-- レビュー: Opus 1 回目(`0151-opus-review-round1.md`。Blocker 0・Major 3・Minor 5・nit 2)。下の「レビューで直したこと」
+- レビュー: Opus 1 回目(`0151-opus-review-round1.md`。Blocker 0・Major 3・Minor 5・nit 2)、2 回目(`0151-opus-review-round2.md`。収束。Minor 3・nit 3)。下の「レビューで直したこと」
 - 日付: 2026-12-31
 - 基点: `origin/main`(eaac76f9。ADR 0150 U1 の PR #773 のマージの後)
 - 関連: `lib/rich.ts`(`em`・`richOf`・`assertSolidText`)、`lib/types/text-bands.ts`(`Span`・`Styled`・`WrappedRun`)、
@@ -93,6 +93,8 @@ JSON spec には、文の一部を強調する書き方(`em.*` にあたるも�
   - 見出しの帯の付いた group の題(ADR 0143。帯の塗りの上に地を重ねない)。`group({header: 'band'})` で書いたときは `group()` の中で、プロジェクトの `frameStyles` の `header: 'band'` が後から入るときは
     `lib/frame-styles.ts` の `header` を移す所(`data.header = style.header` の直後)で、題の span の `mark` を断る(`textContrast` は帯の題を `ink` と `bandFill` だけで見るので、検査では見つからない)。
   文は「何が悪いか」と「どう直すか」(「地が箱の塗りに紛れる。`em.b()` にするか、箱のトーンを外す」)。
+- 太字の run の中の `em.b()` を断る今の文(「em.b() has no effect here … put the words to stress in a body / note / line that is not bold」)は U1 では変えない(公開のメッセージで、`test/rich.test.ts` が見ている)。
+  太字の所での書き方は README で伝える(D5)。
 - 平らにした後: `richOf` と `lineSpans`・`styledAtoms`(`lib/layout-text.ts`)の、隣どうしをまとめる条件に `mark` を足す(太字・色と同じ扱い)。
   `richOf` が `spans` を返す条件(今は `out.some(sp => sp.bold || sp.tone)`)にも `mark` を足す(足さないと `['a ', em.mark('b')]` が span を失い、地が出ない)。
   `nowrap` の run(`stat` の値)に span があると、今の `withSpans`(`lib/layout-text.ts`)が「a stat value is one unbroken string」で throw するので、地も同じく断られる(変えない)。
@@ -114,7 +116,7 @@ JSON spec には、文の一部を強調する書き方(`em.*` にあたるも�
 
 - 配置: `layoutBoxContent`(`lib/layout-text.ts`)が、地のある run の各行に、span ごとの行頭からの `x`・`w` と、行の幅(`lineWs`)を持たせる(`wrapCode` と同じ形。測るのは今の `widthOf`)。
   地の無い run は今のまま(型にも値にも何も足さない)。
-- SVG(`renderTextRuns`): 地のある行だけ、`codeLines` と同じく、行頭の `x0` を揃え(`middle` は `lx - lw/2`、`end` は `lx - lw`)、span ごとに `<tspan x>` を書く。
+- SVG(`renderTextRuns`): 地のある行だけ、`codeLines` と同じく、行頭の `x0` を揃え(`middle` は `lx - lw/2`、`end` は `lx - lw`)、span ごとに `<tspan x>` を書く。その行の `<text>` には `text-anchor` を書かない(`codeLines` と同じ。残すと `x` を持つ `tspan` ごとに中央・右へ寄せ直され、地と字がずれる)。
   地は `<path>`(4px の格子の検査に数えられない形。`codeLines` と同じ)で、その run(箱なら箱の文字すべて)の地をすべて、文字より先に描く(`codeLines` と同じ。行ごとに地 → 文字と並べると、
   2 行目の地が 1 行目の文字より後に来て、小さい文字や下がりの大きいフォントで「文字の後の図形が文字を覆う」の検査に掛かりうる)。地の無い行は今のバイト列のまま(golden が変わらない)。
 - HTML(`lib/html-text-runs.ts` の `spans`): 地の span を `<span style="background:…;box-shadow:0 0 0 2px …">` にする(`lib/html-table.ts` のコードと同じ形。色は `recolor` が暗い見た目に直す)。
@@ -128,18 +130,21 @@ JSON spec には、文の一部を強調する書き方(`em.*` にあたるも�
 - `a11y-text-contrast`(`textContrast`): 箱・banner・caption の地のある span について、地の上の文字の色(本文の色)を地の色に対して 4.5:1 で見る。色は今の `paint` で、暗い見た目にも直して見る。
   組み込みの色では明暗とも 8.21:1 以上で出ないが、`appearance: {dark: {text}}` で本文の色を変えた図や、ブランドの palette で出うる(例: 暗い本文を `#9a9a9a` にすると、ページには 6.18:1 だが暗い地には 3.63:1)。
   `.type ===` の比較は増やさない(今の `box`・`banner`・`caption` の分岐の中に足す)。
-- `a11y-color-only-emphasis`(`colourOnlyEmphasis`): 地だけで `em.b()` の無い語句を、色だけの強調として数える(オーナーの決定 4 の (a))。文は「地だけで強調した語: 「…」。em.b() も併用する」。
+- `a11y-color-only-emphasis`(`colourOnlyEmphasis`): 地だけで `em.b()` の無い語句を、色だけの強調として数える(オーナーの決定 4 の (a))。文は「地だけで強調した語: 「…」。em.b() も併用する」。同じ図に色だけの語句もあるときは、今の図ごとに 1 件の作りのまま 1 件にまとめ、語の一覧に両方を並べ、文の頭を「色や地だけで強調した語」にする
+  (場所の扱い `band-grouped` も今のまま。`test/rule-locations.test.ts` は変わらない)。
   **run が太字(`run.weight === 700`)の span は、`em.b()` を併用したものとして数える**(地も `em.danger` / `em.accent` も)。これで「今ある不具合」の `em.danger` の直しようのない警告も、同じ 1 行で U1 のうちに直る。
   除く所(`c1`〜`c6` の箱、見出しの帯、薄くした箱)は今のまま(D1 でそこには地が書けない)。
-- 描いた後の検査: コントラストの地を、`<text>` 全体の中心ではなく、**色の違う文字の塊(`tspan` か文字の節)ごとに、その塊の箱の中心で**決める。静的な `lib/svg-lint.ts` は `placeRuns`(`lib/svg-geom.ts`)が返す塊ごとの箱を、
-  ブラウザの `lib/lint-browser.ts` は塊ごとの `getBBox()`(か文字ごとの範囲)を使う。地の外の塊はページ(や箱の塗り)で、地の上の塊は地で判じる(行の一部の地の見落としも同時に直る)。
-  地のある行は塊ごとに `x` を持つ(D3)ので、塊の箱は描いた位置と合う。地の無い図は、塊の中心の地が行の中心の地と同じなので、結果は変わらない(既存の lint のテストで確かめる)。
+- 描いた後の検査: コントラストの地を、`<text>` 全体の中心ではなく、**`placeRuns`(`lib/svg-geom.ts`)が返す 1 片ずつ(位置の決まった `tspan` か文字の節)の箱の中心で**決める。
+  **同じ色の片を 1 つの箱にまとめない**(今の `colourGroups`(`lib/svg-dom.ts`)のように色でまとめてから中心を取ると、地の左右に同じ色の片が 1 つずつある行で、和の中心が地の上に来て誤りが残る)。
+  ブラウザの `lib/lint-browser.ts` も同じく 1 片ずつの箱(`tspan` の `getBBox()` か文字ごとの範囲)で決める。地の外の片はページ(や箱の塗り)で、地の上の片は地で判じる(行の一部の地の見落としも同時に直る)。
+  報告のまとめ方は今と同じく色ごとに 1 件で、同じ色で地の違う片は、地ごとに 1 件にする。地のある行は片ごとに `x` を持つ(D3)ので、片の箱は描いた位置と合う。
+  一色の `<text>` は 1 片なので結果は変わらない。色や太さの違う片を持つ行は、下の塗りが一様なら変わらない(既存の lint のテストと、`test/svg-lint-browser.test.ts` の `examples/out` の 2 つのエンジンの一致で確かめる)。
 - `off-token-color`: 地の色は `ALLOWED_COLORS` / `DARK_COLORS` に入り、ブランドの palette の図では `data-tone-colors` に入る(D2)ので通る。
 - `gray-tone-collision` には入れない(箱のトーンではない)。
 
 ### D5: 文書・例
 
-- README の「文の一部だけを太字・色にする(`em`)」の節に `em.mark()` を足す: 書ける所、断る所、地の上は本文の色、`em.b()` との併用を勧めること、JSON spec では書けないこと、
+- README の「文の一部だけを太字・色にする(`em`)」の節に `em.mark()` を足す: 書ける所、断る所、地の上は本文の色、`em.b()` との併用を勧めること(ただし、題・見出し・`{bold: true}` の行など太字の所では `em.b()` は書かない。`em.mark('..')` だけで、太字として数える。そこで `em.b()` を書くと今の文で throw する)、JSON spec では書けないこと、
   古い PowerPoint では地が出ないこと。`a11y-color-only-emphasis` の説明に地を足す。`skills/svg-diagram/SKILL.md` の `box` の行に、文の一部に地を敷く `em.mark(em.b(..))` を 1 句足す(今は `em.*` の行が無く、`em.code` が `table` の行にあるだけ)。
 - `examples/emphasis.ts` に `em.mark(em.b('..'))` を 1 つ足し、golden を作り直す(固定したフォントの Docker。PPTX の golden も)。
 
@@ -150,17 +155,23 @@ JSON spec には、文の一部を強調する書き方(`em.*` にあたるも�
   - `box({tone: 'c1'})`・`solid` の箱・`stat({tone: 'c1'})`・`transform` で `c1` にした箱・`group({header: 'band'})` の題・プロジェクトの `frameStyles` の `header: 'band'` が入る group の題で、地を書くと throw(文の頭で確かめる)。
   - `richOf`: `['a ', em.mark('b')]` が `spans` を返す。
   - 配置(固定の `widthOf`): 地のある行の span の `x` が前の span の `x + w`、行の幅が span の `w` の和。地が語の途中で始まっても、その語が行で割れない。地のある語句が 2 行に割れると、地が 2 行に出る。
-  - SVG: 地のある行の `<path>` が `<text>` より前にあり、`x` が `tspan` の `x - 2`、幅が `w + 4`、上端が基線 − 文字の大きさ、高さが文字の大きさ + 4。中央揃えと右揃えでも行頭が合う。
+  - SVG: 地のある行の `<path>` が `<text>` より前にあり、`x` が `tspan` の `x - 2`、幅が `w + 4`、上端が基線 − 文字の大きさ、高さが文字の大きさ + 4。中央揃えと右揃えでも行頭が合い、その `<text>` に `text-anchor` が無い。
     地の無い図の SVG が変わらない(既存の golden)。薄くした箱で地を描かない。
   - HTML: 地の span の `background` と `box-shadow`。暗い見た目で `#4a4114` に直る。
   - PPTX: 地の run に `<a:highlight>` があり `<a:uFill>` が無い。地で終わる左寄せの行の、行末に戻した空白が地の外の run にある。置き換え所(`terminal`)の run は今のまま。
   - SVG の並び: 2 行に割れた地の 2 つの `<path>` が、どちらも 1 行目の `<text>` より前にある。
   - 色: 地の明るい色が `ALLOWED_COLORS` に、暗い色が `DARK_COLORS` にある。`appearance: 'dark'`・`'auto'`(`@media` の表)・ブランドの palette で地が暗い色になる。
     ブランドの palette の図(明・暗)で地を描き、`data-tone-colors` に地の色が入り、`lint-svg.ts` に `off-token-color` が出ない(`test/colour-tones.test.ts` のブランドの palette の項目に倣う)。
-  - 描いた後の検査: `appearance: 'dark'` と `'auto'` で、地と `em.danger(em.b(..))` が同じ行にある図が `lint-svg` を通る(今の作りでは誤りになる)。地の上の塊は地で判じられる
-    (地の上に地と近い色の塊を手で置いた SVG で報告が出る)。地の無い既存の図の lint の結果が変わらない。
+  - 描いた後の検査: `appearance: 'dark'` と `'auto'` で、地と `em.danger(em.b(..))` が同じ行にある図が `lint-svg` を通る(今の作りでは誤りになる)。
+    **地の左右に `em.danger(em.b(..))` が 1 つずつある行**も、`appearance: 'dark'` で通る(色でまとめて中心を取る作りでは落ちる。片ごとに決めることをこれで見分ける)。
+    地の上の片は地で判じられる(地の上に地と近い色の片を手で置いた SVG で報告が出る)。`test/svg-lint-browser.test.ts` の手書きの例に地のある行を 1 つ足し、2 つのエンジンで結果が同じ。
+    地の無い既存の図の lint の結果が変わらない。
   - 検査: `appearance: {dark: {text: '#9a9a9a'}}` の図で、地の語句に `a11y-text-contrast` が出て、地の無い同じ図では出ない。`box({body: ['a ', em.mark('b')]})` の文書の図で `a11y-color-only-emphasis` が出て、
     `em.mark(em.b('b'))` では出ない。`box({title: ['a ', em.mark('b')]})` と `box({title: ['a ', em.danger('b')]})`(今ある不具合)では出ない。`day` の図(slide)では出ない(今の規則と同じ)。
+    同じ図に地だけの語句と色だけの語句があるとき、警告は 1 件(下の D4)。
+  - 今のテストの期待が 1 つ変わる: `test/group-header-band.test.ts:136` は帯の無い group の題の `em.accent('実行')` に `a11y-color-only-emphasis` が 1 件出ることを期待するが、group の題は太字の run なので
+    D4 の後は 0 件になる。期待を 0 件に変え、134 行のコメント(「the same title without a band has one」)も直す。帯の有無の対比が要るなら、太字でない所(`box` の本文)で見る。
+    これは今ある不具合が直った結果で、仕様として決めた変更(実装で決めない)。ほかのテスト・`examples`・golden は、この直しでは変わらない(レビューの試し)。
 - U2(要るとき): 表のセル(`cellTextOf`)に `em.mark()` を足す(`wrapCode` の span の `x`・`w` と `codeGround` の描き方に乗る)。
 
 ## 見送ったこと
@@ -175,7 +186,7 @@ JSON spec には、文の一部を強調する書き方(`em.*` にあたるも�
 
 1. **地の色** — 案: (a) 新しい固定の 1 対(明るい `#fde68a` / 暗い `#4a4114`)、(b) `c1` の塗り `#f7e18b` をそのまま使う(新しい色は足さない)、(c) テーマの `soft`(テーマに従う)。
    推奨: (a)。(b) は暗い見た目で地が `#241f06` になり、ページに対して 1.06:1 でほぼ消える(`DARK_OF` は明るい色 1 つに暗い色 1 つなので、`c1` の箱の暗い塗りを変えずに地だけ明るくはできない)。
-   (c) は `accent`・`new` の箱(塗りが `soft`)の上で地と塗りが同じ色になって消え、暗い見た目でも 1.34〜1.43 と淡い。
+   (c) は `accent`・`new` の箱(塗りが `soft`)の上で地と塗りが同じ色になって消え、暗い見た目でも 1.34〜1.43 と淡い。(a) も同じ箱の上では輝度の比が 1.01〜1.04 で、灰色では同じく消えるが、色相(黄と青緑)で見分けられる。
    (a) の暗い色は、地がページから 1.70:1 で見え、本文の色が 8.21:1 を保つ所を選んだ(もっと明るい `#574c16` は 2.03:1 / 6.90:1)。明るい色は `c1` の塗りとほぼ同じ見た目(比 1.05)で、L* 91.4。
 2. **地の上の文字の色** — 案: (a) いつも本文の色(`em.mark` と色の入れ子は throw)、(b) run や部品の色のまま(`note` なら `muted`、`em.accent` を中に書ける)。
    推奨: (a)。(b) では `note` の中の地の語句が `muted` で 4.33〜4.53:1(`c1` の塗りで 4.5 を割る)、`amber` と `day: 1` の `accent` が 3.59〜3.76:1、暗い見た目の `danger` が 2.93:1 になり、
@@ -202,3 +213,9 @@ JSON spec には、文の一部を強調する書き方(`em.*` にあたるも�
 | m5 | D2: `PALETTE` ではなく別の定数 `MARK` に置くと決めた |
 | n1 | 背景と決定 4: 地と `soft` の比を 1.01〜1.04 にした |
 | n2 | D3: HTML の地の高さは SVG と近似、と書いた |
+| 2 回目 m1 | D4: 地は `placeRuns` の 1 片ずつの箱の中心で決め、同じ色の片をまとめないと書いた。報告のまとめ方と「結果が変わらない」の条件を直した。U1 に地の左右の `em.danger` と、`test/svg-lint-browser.test.ts` の手書きの例 |
+| 2 回目 m2 | U1: `test/group-header-band.test.ts:136` の期待が 1 件から 0 件に変わること、コメントを直すこと、ほかは変わらないことを書いた |
+| 2 回目 m3 | D5: 太字の所では `em.b()` を書かず `em.mark('..')` だけ、と README に書く。D1: throw の文は U1 では変えない |
+| 2 回目 n1 | D3: 地のある行の `<text>` に `text-anchor` を書かない |
+| 2 回目 n2 | D4: 地と色が同じ図にあるときは 1 件にまとめる |
+| 2 回目 n3 | 決定 1: (a) も灰色では同じで、色相で見分ける、と書いた |

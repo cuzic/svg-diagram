@@ -1,7 +1,7 @@
 # ADR 0152: 人・気持ち・働き方の絵記号を、用途別のセット `hr` として入れられるようにする(`icons add-set hr`)
 
 - 状態: 提案
-- レビュー: Opus 1 回目(`0152-opus-review-round1.md`。収束。Blocker 0・Major 0・Minor 4・nit 2)。下の「レビューで直したこと」
+- レビュー: Opus 1 回目(`0152-opus-review-round1.md`。収束。Blocker 0・Major 0・Minor 4・nit 2)、2 回目(`0152-opus-review-round2.md`。収束。Minor 1・nit 3)。下の「レビューで直したこと」
 - 日付: 2026-12-31
 - 基点: `origin/main`(eaac76f9。ADR 0150 U1 の PR #773 のマージの後)
 - 関連: `lib/icon-sets.ts`(`ICON_SETS`・`setArgs`)、`lib/icon-install.ts`(`addIcons`・`addSet`・`resolveSpecs`・`noticeText`・`setMainSet`)、`lib/icon-store.ts`(`PERMISSIVE`・`glyphFromBody`)、
@@ -85,10 +85,11 @@
 - ライセンス: リポジトリに入るのは id と短い名前だけで、mdi の形は利用者が `icons add-set` のときに Iconify から取る(このリポジトリの MIT には影響しない)。
   関所(`resolveSpecs`)は Iconify が出すセット単位のライセンス(mdi は `Apache-2.0`、作者 Pictogrammers)で見て、アイコンごとには見ない。mdi の LICENSE(題は「Pictogrammers Free License」)は
   アイコンの大半を Apache 2.0 としつつ「ほかのアイコンはそれぞれのライセンス」と但し書きするが、今の 3 つのセットも同じ前提に立っており、D1 の人物・気持ち・電池などの一般の絵柄はこの但し書きに当たらないと見る。
-  図(SVG・PPTX)に入った形を配る利用者が要る表示(Apache-2.0 の写しと出典)は、今のセットと同じく `icons notice`(作者・ライセンス・URL)で出す。新しい義務は足さない。
+  `icons notice`(`noticeText`)が出すのは、セットごとの 1 行(作者・ライセンスの名前・URL と名前の一覧)で、ライセンスの写しそのものは出さない。
+  図(SVG・PPTX)に入った形を配る利用者が写しを添える扱いは、今のセットと同じで、新しい義務は足さない。
 - 同梱の名前との重なり: `person` は同梱のアイコン(線画)と同じ名前なので、まだ `person` の無いプロジェクトに `hr` を入れると、`addIcons` が今のとおり警告を 1 行出す
   (「person は svg-diagram が同梱するアイコンの名前。TS の図ではこのプロジェクトの person が同梱のものの代わりに描かれる(JSON spec の icon は同梱のまま)」)。
-  以後、TS の図の `person` は mdi の塗りの形になる。`office`・`accounting` も同じ(`person`・`mail`・`calendar` など)で、作りはそろっている。残すかはオーナーの決定 3。
+  以後、TS の図の `person` は mdi の形(同梱の線画とは絵柄が違う)になる。`office`・`accounting` も同じ(`person`・`mail`・`calendar` など)で、作りはそろっている。残すかはオーナーの決定 3。
 
 ### D2: 描画の 3 経路
 
@@ -112,8 +113,9 @@
 - U1: D1・D4。テスト(`test/icon-install.test.ts`。通信せず、今の `fetchFake` を使う。フォントに頼らない):
   - `ICON_SETS.hr` があり、10 の話題を表す 12 の名前(`joy`・`sleep`(決定 2 で (a) なら `tired`)・`growth`・`career`・`burnout`・`dialogue`・`one-on-one`・`evaluation`・`reward`・`door`・`team`・`thanks`)をすべて持つ。
   - 今のテスト(すべての id が `mdi:`、名前が `ICON_NAME_RE` に合う)が `hr` にも効く。
-  - 新しい約束: すべてのセットをまたいで、同じ短い名前は同じ id を指す(今は食い違い 0。`hr` を足しても 0)。逆向きの「同じ id を別の名前で持つ」は許す(今は `hr` の `evaluation` と `accounting` の `audit` が
-    同じ `mdi:clipboard-check-outline`)。テストの名前とコメントに、名前 → id の向きだけを縛ることを書く(後で「id も一意」と読み違えないため)。
+  - 新しい約束: すべてのセットをまたいで、同じ短い名前は同じ id を指す(今は食い違い 0。`hr` を足しても 0)。逆向きの「同じ id を別の名前で持つ」は許す(例: `hr` の `evaluation` と `accounting` の `audit` が同じ `mdi:clipboard-check-outline`。
+    `person`・`team` と `infra` の `user`・`users` なども)。テストの名前とコメントに、名前 → id の向きだけを縛ることを書く(後で「id も一意」と読み違えないため)。
+  - 同梱の名前の警告: 空のディレクトリに `addSet('hr', {fetch: fetchFake})` をかけると、戻り値の `warnings` の同梱の名前の警告が `person` の 1 行だけ。`office` を入れた後の `hr` では出ない(`person` が `kept`)。
   - `addSet('hr', {fetch: fetchFake})` がすべてを入れ、主セットが `mdi`、`noticeText` に mdi の行が出る。`office` を入れた後に `hr` を入れると、共通の名前(`team` など)は `kept` に入る。
   - id が Iconify に本当にあることは、通信するのでテストにしない。PR 本文に、`icons add-set hr` を本物の Iconify に向けて動かした出力(新しく入る 26〜33 個。今のセットを入れていれば共通の名前は `kept`。飛ばした名前 0、`person` を入れたときは同梱の名前を隠す警告が 1 行)を貼る。
 
@@ -154,3 +156,7 @@
 | m4 | U1: 名前 → id の向きだけを縛り、同じ id の別名(`evaluation` と `audit`)は許すことをテストの意図に書いた。D4 に README のコマンド例のコメントを足した |
 | n1 | 背景: `stairs-up`・`account-voice` も塗りの形と書いた。README に書く塗りの形にも足した |
 | n2 | 背景と D4: `exit` は非常口の形と書き、README にも書くことにした |
+| 2 回目 m1 | D1: `icons notice` が出すのはセットごとの 1 行(作者・ライセンスの名前・URL)で、写しは出さないこと、写しを添える扱いは今と同じことを書き分けた |
+| 2 回目 n1 | U1: 同じ id の別名は例として書き、`person`・`team` と `infra` の `user`・`users` も挙げた |
+| 2 回目 n2 | D1: `person` は「mdi の形(同梱の線画とは絵柄が違う)」にした |
+| 2 回目 n3 | U1: `person` の警告を `fetchFake` のテストで見る(空のディレクトリで 1 行、`office` の後では出ない) |
