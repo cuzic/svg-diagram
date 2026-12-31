@@ -1,7 +1,7 @@
 import {textWidth} from './atoms.ts';
 import type {LayoutCtx, Placed} from './layout-ctx.ts';
 import {layoutBoxContent, lineWidth} from './layout-text.ts';
-import {BOX_PAD_X, BOX_PAD_Y, GRID, ICON_H, STAMP_GAP, TAG_H, TAG_PAD_X, TOP_ICON_GAP, TOP_ICON_SIZE, fitQuotes, fitStamp, quoteBalloonW, snapGrid, stampChipW, topIcon} from './layout-util.ts';
+import {BOX_PAD_X, BOX_PAD_Y, GRID, ICON_H, STAMP_GAP, TAG_H, TAG_PAD_X, TOP_ICON_GAP, TOP_ICON_SIZE, fitQuotes, fitStamp, quoteBalloonW, quoteFoot, quoteLeft, snapGrid, stampChipW, topIcon} from './layout-util.ts';
 import {must} from './must.ts';
 import {TAG_SIZE} from './tokens.ts';
 import type {Roles, WidthOf, WrapMode} from './types/core.ts';
@@ -21,7 +21,8 @@ export function fitContentWidth(band: BoxBand, widthOf: WidthOf, roles: Roles): 
   const tag = !band.tag ? 0 : at !== undefined && at > 0 && at < 1 ? (tw / 2 + 12) / Math.min(at, 1 - at) : tw + 24;
   const stamp = band.stamp ? stampChipW(widthOf, band.stamp, roles) + 16 : 0; // fitStamp's room: the frame less 8px each side
   const icon = topIcon(band) ? (band.iconSize ?? TOP_ICON_SIZE) + padX : 0;
-  const quotes = Math.max(0, ...(band.quotes ?? []).map(q => quoteBalloonW(widthOf, q, roles) + padX));
+  const qPad = (band.padX ?? BOX_PAD_X) + quoteLeft(band.padX ?? BOX_PAD_X); // the strip starts on the grid (quoteLeft)
+  const quotes = Math.max(0, ...(band.quotes ?? []).map(q => quoteBalloonW(widthOf, q, roles) + qPad));
   return Math.ceil(Math.max(text + padX, tag, stamp, icon, quotes) / GRID - 1e-9) * GRID;
 }
 
@@ -55,8 +56,11 @@ export function layoutBoxLike<B extends CaptionBand | BoxBand | BannerBand>(
   const stampW = fit?.w;
   // ADR 0149: the quote strip goes under the text (emit hangs it from the bottom edge, as the stamp, so a stretched box keeps it there)
   const quoted = (band as BoxBand).quotes; // only box() takes quotes
-  const quotes = quoted ? fitQuotes(widthOf, quoted, roles, wrapWidth, band.align ?? (topIcon(band as BoxBand) ? 'center' : 'left')) : undefined;
-  const h = (isBoxLike ? textHeight + 2 * (chrome.padY ?? BOX_PAD_Y) : textHeight) + (quotes?.h ?? 0) + (fit ? fit.h + STAMP_GAP : 0);
+  const padX = chrome.padX ?? BOX_PAD_X, padY = chrome.padY ?? BOX_PAD_Y, stampStrip = fit ? fit.h + STAMP_GAP : 0;
+  const quotes = quoted ? fitQuotes(widthOf, quoted, roles, w - padX - quoteLeft(padX), band.align ?? (topIcon(band as BoxBand) ? 'center' : 'left')) : undefined;
+  // with quotes the box is on the grid, so the strip (quoteGeometry: the drawn frame's bottom less quoteFoot) is too, and clears the text
+  const h = quotes ? Math.ceil((padY + textHeight + quotes.h) / GRID - 1e-9) * GRID + quoteFoot(padY, stampStrip)
+    : (isBoxLike ? textHeight + 2 * padY : textHeight) + stampStrip;
   const placed = {...band, x, y, w, h, wrappedRuns} as unknown as Placed<B>; // spreading a generic loses the intersection
   if (stampW !== undefined) (placed as Placed<B> & {stampW?: number}).stampW = stampW;
   if (quotes) Object.assign(placed, {quoteBoxes: quotes.boxes, quotesH: quotes.h, quoteSize: roles.note}, quotes.over ? {quoteOver: quotes.over} : {});

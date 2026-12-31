@@ -60,7 +60,8 @@ const QUOTE_STROKE_HALF = 0.75;
 function framedQuotes(band: LaidOutBox | LaidOutBanner, owner: string): InventoryItem[] {
   if (!('quoteBoxes' in band) || !band.quoteBoxes) return [];
   const k = QUOTE_STROKE_HALF, size = band.quoteSize ?? 14;
-  return quoteGeometry(band).boxes.map(q => ({kind: 'framed-text', owner, size, frame: {x: q.x + k, y: q.y + k, w: q.w - 2 * k, h: q.h - 2 * k}, ruled: {left: true, right: true, top: true, bottom: true},
+  // a balloon a character does not fit is reported once, as quote-too-wide, not again as text crossing its line
+  return quoteGeometry(band).boxes.filter(q => !q.over).map(q => ({kind: 'framed-text', owner, size, frame: {x: q.x + k, y: q.y + k, w: q.w - 2 * k, h: q.h - 2 * k}, ruled: {left: true, right: true, top: true, bottom: true},
     lines: q.lines.map((text, i): FramedLine => ({x: q.x + QUOTE_PAD_X, y: must(q.baselines[i]), anchor: 'start', size, runs: [{text, weight: 400, font: 'sans'}]}))}));
 }
 
