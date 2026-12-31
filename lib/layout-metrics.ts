@@ -8,7 +8,7 @@
 
 import {at} from './finding-rules.ts';
 import {snap4} from './emit-common.ts';
-import {quoteGeometry} from './emit-box-frame.ts';
+import {quoteGeometry} from './quote-geometry.ts';
 import {extentOf, figureLayoutMetrics, layoutFinding} from './figure-metrics.ts';
 import {gridColumns} from './layout-util.ts';
 import {must} from './must.ts';

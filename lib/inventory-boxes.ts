@@ -1,4 +1,5 @@
-import {frameGeometry, quoteGeometry, stampGeometry, tagGeometry} from './emit-box-frame.ts';
+import {frameGeometry, stampGeometry, tagGeometry} from './emit-box-frame.ts';
+import {quoteGeometry} from './quote-geometry.ts';
 import {QUOTE_PAD_X, QUOTE_TAIL} from './layout-util.ts';
 import {boxTextPlacement} from './emit-box-text.ts';
 import {captionTextPlacement} from './emit-caption.ts';

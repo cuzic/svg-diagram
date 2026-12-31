@@ -4,7 +4,7 @@ import {boxIconAt, ringed, stepBadgeAt} from '../box-step-geometry.ts';
 import {badgeTextKey} from '../badge.ts';
 import {boxTextXml, geomShapeXml, namedAs, outlineGeomXml, roundGeomXml} from './prims.ts';
 import {svgPathSteps} from './svg-path.ts';
-import {quoteGeometry, quoteOutline} from '../emit-box-frame.ts';
+import {quoteGeometry, quoteOutline} from '../quote-geometry.ts';
 import {resolveBoxStyle} from '../box-style.ts';
 import {QUOTE_PAD_X, QUOTE_TAIL} from '../layout-util.ts';
 import {must} from '../must.ts';

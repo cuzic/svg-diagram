@@ -1,7 +1,8 @@
 import type {SpotlightHooks} from './band-def.ts';
 import {badgeSvg, pillSvg} from './badge.ts';
 import {boxIconAt, ringed, stepBadgeAt} from './box-step-geometry.ts';
-import {quoteGeometry, quoteOutline, renderBoxRect, renderStamp, tagGeometry} from './emit-box-frame.ts';
+import {renderBoxRect, renderStamp, tagGeometry} from './emit-box-frame.ts';
+import {quoteGeometry, quoteOutline} from './quote-geometry.ts';
 import {resolveBoxStyle} from './box-style.ts';
 import {QUOTE_PAD_X} from './layout-util.ts';
 import {renderBoxText} from './emit-box-text.ts';
