@@ -117,6 +117,7 @@ test('a round node keeps a left / right end at the middle of its side: a circle 
     ['emblem diamond', emblem([{label: '形', id: 'e'}], {shape: 'diamond'}), 'e'],
     ['emblem hexagon', emblem([{label: '形', id: 'e'}], {shape: 'hexagon'}), 'e'],
     ['emblem pill', emblem([{label: '形', id: 'e', sub: '一\n二\n三'}], {shape: 'pill'}), 'e'], // taller than the box beside it, so its end is the one to hold
+    ...(['triangle', 'trapezoid', 'inverted-trapezoid', 'parallelogram'] as const).map((s): [string, Band, string] => [`emblem ${s}`, emblem([{label: '形', id: 'e'}], {shape: s}), 'e']),
   ];
   for (const [what, shape, id] of cases) {
     const l = await render(row([shape, short()] as never, {gap: 48}), connect(`${id}:right`, 'b:left'));
@@ -130,4 +131,42 @@ test('a round node\'s top and bottom are not held: an up-down line a few px off 
   const l = await render(row([box({title: '上', id: 'b', col: 3})], {cols: 8}), cycle([{label: '計画', id: 'p'}, {label: '実行', id: 'd'}, {label: '評価', id: 'c'}, {label: '改善', id: 'a'}]), connect('b:bottom', 'a:top'));
   const c = l.connects[0]!;
   assert.equal(c.from.x, c.to.x);
+});
+
+test('an emblem\'s point or wave keeps an up-down end at its middle: a triangle\'s top, a pentagon-down\'s and a document\'s bottom', async () => {
+  const {emblem} = await import('../lib/dsl.ts');
+  const other = () => row([box({title: '他', id: 'b', col: 4})], {cols: 7}); // 2px off the emblem's middle: the line is levelled
+  for (const [shape, top] of [['triangle', true], ['pentagon-down', false], ['document', false]] as const) {
+    const e = emblem([{label: '形', id: 'e'}], {shape});
+    // the emblem is the `to` end: an up-down line keeps its start and moves its end
+    const l = await render(...(top ? [other(), e, connect('b:bottom', 'e:top')] : [e, other(), connect('b:top', 'e:bottom')]) as [Band, Band, Band]);
+    const c = l.connects[0]!, v = chevronStep(l, 'e'), mid = v.x + v.w / 2;
+    assert.ok(c.from.x !== mid && Math.abs(c.from.x - mid) <= 12, `${shape}: the start is a few px off, so the line would be levelled (round 1 n3)`);
+    assert.equal(c.to.x, mid, shape);
+  }
+});
+
+test('a sideways end stays on the straight part of an emblem\'s side: above a pentagon-down\'s point, between a cylinder\'s rims (head, foot)', async () => {
+  const {emblem} = await import('../lib/dsl.ts');
+  const g4 = (v: number) => Math.round(v / 4) * 4;
+  for (const shape of ['pentagon-down', 'cylinder'] as const) for (const size of [200, 300]) for (const pad of ['', 'a', 'a\nb', 'a\nb\nc', 'a\nb\nc\nd']) {
+    const b = box({title: '短', id: 'b'}), others = pad ? [box({title: pad}), b] : [b, box({title: 'a\nb\nc\nd\ne\nf'})]; // '' puts b's middle near the top
+    const l = await render(row([emblem([{label: '形', id: 'e', sub: '行0\n行1\n行2\n行3'}], {shape, minSize: size}), group(others, {frame: false})], {gap: 48}), connect('e:right', 'b:left'));
+    const c = l.connects[0]!, v = chevronStep(l, 'e'), d = v.w;
+    // the straight part, from the outline (emblem-shapes.ts): a pentagon-down's sides end at g4(.5d), a cylinder's rims are ry = g4(.1d) deep
+    const [lo, hi] = shape === 'cylinder' ? [v.y + g4(.1 * d), v.y + v.h - g4(.1 * d)] : [v.y, v.y + g4(.5 * d)];
+    assert.ok(c.from.y >= lo && c.from.y <= hi, `${shape} ${size} ${JSON.stringify(pad)}: ${c.from.y} on the straight part (${lo}–${hi})`);
+  }
+});
+
+test('the sides left unmarked are still levelled: a triangle\'s bottom, a trapezoid\'s top, a pentagon-down\'s and a document\'s top (round 1 m2)', async () => {
+  const {emblem} = await import('../lib/dsl.ts');
+  const other = () => row([box({title: '他', id: 'b', col: 4})], {cols: 7});
+  for (const [shape, top] of [['triangle', false], ['trapezoid', true], ['trapezoid', false], ['pentagon-down', true], ['document', true]] as const) {
+    const e = emblem([{label: '形', id: 'e'}], {shape});
+    const l = await render(...(top ? [other(), e, connect('b:bottom', 'e:top')] : [e, other(), connect('b:top', 'e:bottom')]) as [Band, Band, Band]);
+    const c = l.connects[0]!, v = chevronStep(l, 'e');
+    assert.notEqual(c.from.x, v.x + v.w / 2, `${shape}: the start is off the middle, so there is a line to level`);
+    assert.equal(c.to.x, c.from.x, `${shape} ${top ? 'top' : 'bottom'}`);
+  }
 });

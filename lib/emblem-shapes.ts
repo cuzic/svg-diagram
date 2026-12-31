@@ -19,6 +19,8 @@ export const EMBLEM_SHAPES: readonly EmblemShape[] = [
 ];
 
 type Pt = [number, number];
+/** a slanted left and right side: an end slid along it leaves the outline */
+const SLANT: Pick<Anchor, 'pointed'> = {pointed: ['left', 'right']};
 const g4 = (v: number): number => Math.round(v / 4) * 4;
 
 /** The text rectangle's width and height as fractions of D (its centre is `textCy`, below). Chosen so its corners stay inside the outline (see emblemClearance). */
@@ -47,7 +49,7 @@ const MAX_HEIGHT: Partial<Record<EmblemShape, number>> = {pill: .75, parallelogr
 export const emblemMaxHeight = (shape: EmblemShape, d: number): number => EMBLEM_FLEX.has(shape) ? (MAX_HEIGHT[shape] ?? 1.6) * d : emblemOutline(shape, 0, 0, d).h;
 
 export interface EmblemOutline {
-  h: number; textCy: number; anchor: Rect & Pick<Anchor, 'pointed'>;
+  h: number; textCy: number; anchor: Rect & Pick<Anchor, 'pointed' | 'foot' | 'head'>;
   /** A polygon outline, or ... */ points?: Pt[];
   /** ... an SVG path (pill / rounded / document / cylinder), or neither: a circle. */ path?: string;
   /** The bounding box of what is drawn (a path's extent, which the layout's measure of a figure needs). */ box: Rect;
@@ -67,23 +69,23 @@ export function emblemOutline(shape: EmblemShape, left: number, top: number, d: 
     }
     case 'triangle': {
       const h = g4(.9 * d);
-      return poly(h, h - .2 * d, [[cx, top], [right, top + h], [left, top + h]], {x: left + d / 4, y: top, w: d / 2, h});
+      return poly(h, h - .2 * d, [[cx, top], [right, top + h], [left, top + h]], {x: left + d / 4, y: top, w: d / 2, h, pointed: ['top', 'left', 'right']});
     }
     case 'trapezoid': { // narrow at the top
       const h = g4(.7 * d), t = g4(.2 * d);
-      return poly(h, .6 * h, [[left + t, top], [right - t, top], [right, top + h], [left, top + h]], {x: left + t / 2, y: top, w: d - t, h});
+      return poly(h, .6 * h, [[left + t, top], [right - t, top], [right, top + h], [left, top + h]], {x: left + t / 2, y: top, w: d - t, h, ...SLANT});
     }
     case 'inverted-trapezoid': { // wide at the top (a manual operation)
       const h = g4(.7 * d), t = g4(.2 * d);
-      return poly(h, .4 * h, [[left, top], [right, top], [right - t, top + h], [left + t, top + h]], {x: left + t / 2, y: top, w: d - t, h});
+      return poly(h, .4 * h, [[left, top], [right, top], [right - t, top + h], [left + t, top + h]], {x: left + t / 2, y: top, w: d - t, h, ...SLANT});
     }
     case 'parallelogram': { // data (input / output)
       const h = height ?? g4(.6 * d), s = g4(.2 * d);
-      return poly(h, h / 2, [[left + s, top], [right, top], [right - s, top + h], [left, top + h]], {x: left + s / 2, y: top, w: d - s, h});
+      return poly(h, h / 2, [[left + s, top], [right, top], [right - s, top + h], [left, top + h]], {x: left + s / 2, y: top, w: d - s, h, ...SLANT});
     }
     case 'pentagon-down': { // a rectangle with a pointed bottom (an off-page connector; not a regular pentagon, and the other way round from chevron()'s pentagon)
       const h = g4(.8 * d), b = g4(.5 * d);
-      return poly(h, .26 * d, [[left, top], [right, top], [right, top + b], [cx, top + h], [left, top + b]]);
+      return poly(h, .26 * d, [[left, top], [right, top], [right, top + b], [cx, top + h], [left, top + b]], {...bbox(h), pointed: ['bottom'], foot: h - b});
     }
     case 'pill': { // a terminator
       const h = height ?? d / 2, r = h / 2;
@@ -97,13 +99,13 @@ export function emblemOutline(shape: EmblemShape, left: number, top: number, d: 
     }
     case 'cylinder': { // storage / a database
       const h = height ?? g4(.85 * d), ry = Math.max(4, g4(.1 * d)), rx = d / 2;
-      return {h, textCy: (h + ry) / 2, anchor: bbox(h), box: bbox(h),
+      return {h, textCy: (h + ry) / 2, anchor: {...bbox(h), head: ry, foot: ry}, box: bbox(h),
         path: `M${left},${top + ry} A${rx},${ry} 0 0 1 ${right},${top + ry} V${top + h - ry} A${rx},${ry} 0 0 1 ${left},${top + h - ry} Z M${right},${top + ry} A${rx},${ry} 0 0 1 ${left},${top + ry}`}; // the rim runs the same way round as the body, so the two do not cancel (a hole) under the nonzero fill rule
     }
     case 'document': { // a sheet with a wavy bottom
       const h = height ?? g4(.8 * d), a = Math.max(4, g4(.07 * d)), b = top + h;
       // the wave: crest at b - 2a, trough at b (a quadratic reaches only halfway to its control point, so the controls are b - 3a and, reflected, b + a)
-      return {h, textCy: (h - a) / 2, anchor: bbox(h - a), box: bbox(h),
+      return {h, textCy: (h - a) / 2, anchor: {...bbox(h - a), pointed: ['bottom']}, box: bbox(h), // the wave crosses the anchor's bottom only at the middle
         path: `M${left},${top} H${right} V${b - a} Q${right - d / 4},${b - 3 * a} ${cx},${b - a} T${left},${b - a} Z`};
     }
   }

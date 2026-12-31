@@ -57,7 +57,7 @@ export function placeFlowShape<B extends FlowShapeBand>(b: B, x: number, y: numb
   const w = Math.min(cw, b.width ?? cw), ox = x + (cw - w) / 2;
   const out: LaidOutFlowShape = {type: b.type, id: b.id, reveal: b.reveal, until: b.until, x: ox, y, w, h: 0, primitives: [], texts: [], anchors: [], labelBoxes: []};
   const t = new Texts(out, widthOf, roles, mode);
-  const anchor = (id: string | undefined, r: Rect & Pick<Anchor, 'pointed' | 'foot'>, part?: string) => { if (id) out.anchors.push({id, ...r, ...(part ? {part} : {})}); };
+  const anchor = (id: string | undefined, r: Rect & Pick<Anchor, 'pointed' | 'foot' | 'head'>, part?: string) => { if (id) out.anchors.push({id, ...r, ...(part ? {part} : {})}); };
   draw(b, out, t, anchor, roles);
   return out;
 }
@@ -69,7 +69,7 @@ export type FlowLayout<B> = (b: B, out: LaidOutFlowShape, t: Texts, anchor: Anch
  *  (Anchor.pointed). Left and right only: an up-down line is levelled by at most 12px (NEAR_VERTICAL), about 2px off a circle of these
  *  sizes (r ≈ 39), and a vertical line reads better (PR #769 round 1 M2); a left-right one can be moved by most of the height. */
 export const ROUND: Pick<Anchor, 'pointed'> = {pointed: ['left', 'right']};
-export type AnchorFn = (id: string | undefined, r: Rect & Pick<Anchor, 'pointed' | 'foot'>, part?: string) => void;
+export type AnchorFn = (id: string | undefined, r: Rect & Pick<Anchor, 'pointed' | 'foot' | 'head'>, part?: string) => void;
 
 /** A wrapped text block: measure it first (lines, height), then place it. */
 export class Texts {
