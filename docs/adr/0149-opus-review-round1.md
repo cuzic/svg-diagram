@@ -1,8 +1,8 @@
-# ADR 0147 レビュー(Opus、1 回目)
+# ADR 0149 レビュー(Opus、1 回目)
 
 ## 対象
 
-`docs/adr/0147-box-quotes.md`(ブランチ `docs/adr-quotes-block-arrows`、4698cc26)。
+`docs/adr/0149-box-quotes.md`(ブランチ `docs/adr-quotes-block-arrows`、4698cc26)。
 
 読んだコード:
 

@@ -1,7 +1,7 @@
-# ADR 0147: 箱の本文の下に、人の声を小さな吹き出しで並べる(`box({quotes})`)
+# ADR 0149: 箱の本文の下に、人の声を小さな吹き出しで並べる(`box({quotes})`)
 
-- 状態: 提案
-- レビュー: Opus 1 回目(`0147-opus-review-round1.md`。Blocker 0・Major 3・Minor 6・nit 2)、2 回目(`0147-opus-review-round2.md`。Blocker 0・Major 1・Minor 4・nit 2)。下の「レビューで直したこと」
+- 状態: 決定(2026-12-31。オーナーが「オーナーに決めてほしいこと」の 1〜7 をすべて推奨どおりに決定。決定 4 は (a) なので、U1 の「row で引き伸ばされた声の箱で `layout-unused-space` が出ない」はそのまま成り立つ)
+- レビュー: Opus 1 回目(`0149-opus-review-round1.md`。Blocker 0・Major 3・Minor 6・nit 2)、2 回目(`0149-opus-review-round2.md`。Blocker 0・Major 1・Minor 4・nit 2)。下の「レビューで直したこと」
 - 日付: 2026-12-29
 - 基点: `origin/main`(15fcc34b。ADR 0144 U3 の PR #755 のマージの後)
 - 関連: `lib/dsl/box.ts`(`box`・`BOX_KEYS`)、`lib/types/text-bands.ts`(`BoxStyleOpts`・`BoxOpts`・`BoxBand`)、`lib/layout-box-like.ts`(`layoutBoxLike`・`fitContentWidth`)、

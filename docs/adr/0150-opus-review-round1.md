@@ -1,8 +1,8 @@
-# ADR 0148 レビュー(Opus、1 回目)
+# ADR 0150 レビュー(Opus、1 回目)
 
 ## 対象
 
-`docs/adr/0148-block-arrow.md`(ブランチ `docs/adr-quotes-block-arrows`、4698cc26)。
+`docs/adr/0150-block-arrow.md`(ブランチ `docs/adr-quotes-block-arrows`、4698cc26)。
 
 読んだコード:
 

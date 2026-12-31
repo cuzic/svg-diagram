@@ -1,9 +1,9 @@
-# ADR 0147 レビュー(Opus、3 回目)
+# ADR 0149 レビュー(Opus、3 回目)
 
 ## 対象
 
-`docs/adr/0147-box-quotes.md`(ブランチ `docs/adr-quotes-block-arrows`、7d4bd286。2 回目の指摘を直した版)。
-あわせて、同じコミットの `docs/adr/0148-block-arrow.md` の変更(2 回目で収束済み)に新しい Major が無いかだけを見た。
+`docs/adr/0149-box-quotes.md`(ブランチ `docs/adr-quotes-block-arrows`、7d4bd286。2 回目の指摘を直した版)。
+あわせて、同じコミットの `docs/adr/0150-block-arrow.md` の変更(2 回目で収束済み)に新しい Major が無いかだけを見た。
 
 読んだコード:
 
@@ -13,7 +13,7 @@
 - 字の大きさ: `lib/band-text-sizes.ts`(`ownRunSizes`・`childRuns`)、`lib/bands/*.ts` の `textSizes`、`lib/row-output.ts`、`lib/core.ts`(`textSizesOf` → `slide-min-text`・`doc-small-text`・`analyzeFit`)
 - 言葉: `lib/term-rules.ts`(`TEXT_KEYS`・`locatedTexts`)、`lib/deck-rules.ts`(`specTexts`・D9 の呼び出し)
 - PPTX: `lib/pptx/prims.ts`(`geomShapeXml`・`outlineGeomXml`・`boxTextXml`)、`lib/pptx/fill.ts`(`outlineHolder`)
-- 0148 の分: `lib/band-def.ts`(`selfDimming`・`diagramFindings`・`children`・`definedNestedBandsOf`)、`lib/emit-spotlight.ts`(`applySpotlightWith`・`dimBandSvg`)、`lib/spotlight-core.ts`、`lib/tokens.ts`(`PALETTE.border`)、`lib/types/index.ts`(`LaidOutDiagram`)
+- 0150 の分: `lib/band-def.ts`(`selfDimming`・`diagramFindings`・`children`・`definedNestedBandsOf`)、`lib/emit-spotlight.ts`(`applySpotlightWith`・`dimBandSvg`)、`lib/spotlight-core.ts`、`lib/tokens.ts`(`PALETTE.border`)、`lib/types/index.ts`(`LaidOutDiagram`)
 
 ## 2 回目の指摘の確かめ
 
@@ -23,7 +23,7 @@
 | m1(デッキの検査は U1 で試せない) | 直った | D4 と U2 に移った。`specTexts` は NOT_TEXT の否定の一覧で歩くので、`board` の箱が `quotes` を持てば足さずに拾い、`at` は `parts[i]….quotes[j]` の形になる。D9 の呼び出しで `.quotes[` を外す方法はそのまま作れる(今のリポジトリに `quotes` という欄を持つ spec の部品は無いので、誤って外すものも無い) |
 | m2(inventory と字の大きさ) | 直った(字の大きさに残り) | `framed-text` の `frame` は本体から 0.75px 内側・4 辺 `ruled` と決まり、`framedBoxText` の `BOX_STROKE_HALF` と同じ考え。`text-crosses-rule` は `lib/framed-text.ts` にあり、U1 の変異は作れる。左右 10px の余白は `text-near-rule`(2px 未満)にもかからない。`textSizes` は箱が図の最上位のときだけ効く(下の m2) |
 | m3(0077 D7 の読み方) | 直った | 背景の表と決定 5 が「0077 は PPTX を絵とし、ネイティブは後の ADR。D7 は材料だけ」になり、決定 5 は `quotes` だけの決定になった |
-| m4(`balloon({quotes})`) | 直った(置き場所に残り) | D1 に注がある。ただし注は 0147 の中だけにある(下の m3) |
+| m4(`balloon({quotes})`) | 直った(置き場所に残り) | D1 に注がある。ただし注は 0149 の中だけにある(下の m3) |
 | n1(`stroke-linejoin`) | 直った | D3 |
 | n2(README の一覧) | 直った | D4 |
 
@@ -32,7 +32,7 @@ PPTX は、`boxTextXml` が行を絶対の `y` で置き、上の余白を `top(
 ## 結論
 
 2 回目の Major(空きの数え方)は、コードの `judge` と照らして直った。新しい Blocker と Major は無い。
-残りは Minor 3 つ: U1 の空きのテストが、オーナーが決定 4 で (b) を選ぶと逆になる書き方であること、`row`・`grid` の中の箱の声の字の大きさが `slide-min-text` に届かないこと、0077 への注が 0147 の中にしか無いこと。どれも実装を止めない。
+残りは Minor 3 つ: U1 の空きのテストが、オーナーが決定 4 で (b) を選ぶと逆になる書き方であること、`row`・`grid` の中の箱の声の字の大きさが `slide-min-text` に届かないこと、0077 への注が 0149 の中にしか無いこと。どれも実装を止めない。
 
 ## 指摘
 
@@ -53,8 +53,8 @@ PPTX は、`boxTextXml` が行を絶対の `y` で置き、上の余白を `top(
 ### m3(Minor): 0077 への注が、0077 を実装する人の読む所に無い
 
 - 節: D1(ADR 0077 への注)
-- 問題: D1 は「0077 の文は変えず、この注を 0077 の U2 のタスク仕様に写す」と書く。AGENTS.md は、作業の前に「担当する ADR と、その `*-opus-review-round*.md`」を読む、と決めている。0077 U2 のタスク仕様を書く人も、実装する人も、0147 を読む決まりは無い。0147 の U1 が先に入れば、`quotes` は `BOX_KEYS` にあるので、0077 U2 が今の受けない欄の一覧のまま作られると `balloon({quotes})` を黙って受ける(2 回目 m4 の筋書きそのもの)。
-- 直し方: 0147 を決定にするとき、0077 の「状態」か「関連」の行に 1 行(「ADR 0147 の `quotes` を `balloon()` の受けない欄に足す」)を足す、と D1 に書く。0077 の決定の中身は変えないので、承認済みの ADR の文を書き換えることにはならない。
+- 問題: D1 は「0077 の文は変えず、この注を 0077 の U2 のタスク仕様に写す」と書く。AGENTS.md は、作業の前に「担当する ADR と、その `*-opus-review-round*.md`」を読む、と決めている。0077 U2 のタスク仕様を書く人も、実装する人も、0149 を読む決まりは無い。0149 の U1 が先に入れば、`quotes` は `BOX_KEYS` にあるので、0077 U2 が今の受けない欄の一覧のまま作られると `balloon({quotes})` を黙って受ける(2 回目 m4 の筋書きそのもの)。
+- 直し方: 0149 を決定にするとき、0077 の「状態」か「関連」の行に 1 行(「ADR 0149 の `quotes` を `balloon()` の受けない欄に足す」)を足す、と D1 に書く。0077 の決定の中身は変えないので、承認済みの ADR の文を書き換えることにはならない。
 
 ### n1(nit): (a) のときの帯の下端の位置
 
@@ -68,7 +68,7 @@ D1 の「`\n` は改行」、D3 の PPTX の `wrap="none"`、D3 の `stroke-line
 
 D1〜D4 の決定のうち、テストの項目が無いのは n2 の 3 点と m2 の row の場合だけで、ほかはすべて U1・U2 のどれかの項目に対応する。どの項目も、今のコードの道具(`layoutMetrics`、`boxItems`、`framedTextFindings`、`textSizes`、PPTX の XML、`deckFindings`)で作れる。m1 だけは、オーナーの決定 4 を待ってから期待値を決める必要がある。
 
-## ADR 0148 の 7d4bd286 の変更について
+## ADR 0150 の 7d4bd286 の変更について
 
 新しい Major は無い。コードと照らした結果:
 

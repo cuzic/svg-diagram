@@ -1,8 +1,8 @@
-# ADR 0148 レビュー(Opus、2 回目)
+# ADR 0150 レビュー(Opus、2 回目)
 
 ## 対象
 
-`docs/adr/0148-block-arrow.md`(ブランチ `docs/adr-quotes-block-arrows`、2818eeb1。1 回目の指摘を直した版)。
+`docs/adr/0150-block-arrow.md`(ブランチ `docs/adr-quotes-block-arrows`、2818eeb1。1 回目の指摘を直した版)。
 
 読んだコード:
 
