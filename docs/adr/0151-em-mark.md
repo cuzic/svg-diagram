@@ -1,13 +1,14 @@
 # ADR 0151: 文の中の語句に、蛍光ペンのような地を敷く(`em.mark()`)
 
 - 状態: 提案
+- レビュー: Opus 1 回目(`0151-opus-review-round1.md`。Blocker 0・Major 3・Minor 5・nit 2)。下の「レビューで直したこと」
 - 日付: 2026-12-31
 - 基点: `origin/main`(eaac76f9。ADR 0150 U1 の PR #773 のマージの後)
 - 関連: `lib/rich.ts`(`em`・`richOf`・`assertSolidText`)、`lib/types/text-bands.ts`(`Span`・`Styled`・`WrappedRun`)、
   `lib/layout-text.ts`(`styledAtoms`・`lineSpans`・`lineWidth`・`layoutBoxContent`)、`lib/emit-common.ts`(`spanTspans`・`renderTextRuns`)、
   `lib/html-text-runs.ts`(`textRuns`)、`lib/pptx/text.ts`(`runXml` の `mark` 引数)、`lib/legacy-core.ts`(`textContrast`・`colourOnlyEmphasis`)、
   `lib/tokens.ts`(`PALETTE`・`COLOUR_TONE_COLORS`・`DARK_OF`・`COLOUR_TONE_DARK`・`ALLOWED_COLORS`・`DARK_COLORS`・`paletteMapOf`・`wcagRatio`)、
-  `lib/svg-lint.ts`(描いた後のコントラストの検査)、`lib/emit-table.ts`(`codeLines`)・`lib/layout-table.ts`(`wrapCode`・`CODE_PAD`)・`lib/html-table.ts`・`lib/pptx/table.ts`(`codeRun`)、
+  `lib/svg-lint.ts`・`lib/lint-browser.ts`(描いた後のコントラストの検査)、`lib/svg-geom.ts`(`placeRuns`)、`lint-svg.ts`(`off-token-color`)、`lib/emit-svg-core.ts`(`data-tone-colors`)、`lib/frame-styles.ts`、`lib/dsl/stat.ts`、`lib/dsl/rewrite.ts`(`transform`)、`lib/emit-table.ts`(`codeLines`)・`lib/layout-table.ts`(`wrapCode`・`CODE_PAD`)・`lib/html-table.ts`・`lib/pptx/table.ts`(`codeRun`)、
   `lib/emit-terminal.ts`(置き換え所の地と下線)、`test/dark-theme.test.ts`、ADR 0109(色分けのトーン `c1`〜`c6`)、ADR 0137 D5(置き換え所の地)、ADR 0138(表のセルのインラインのコード)、ADR 0143(見出しの帯)
 - 例の文はこの ADR のための中立な作り話(「強調したい語句」)
 
@@ -21,7 +22,7 @@
 | 部品 | 場所 | 依頼との関係 |
 | --- | --- | --- |
 | `em.b()`・`em.accent()`・`em.danger()`・`em.muted()`・`em.text()` | `lib/rich.ts` の `em`。`richOf` が `Span[]`(`{text, bold?, tone?}`)に平らにする | 太字と文字の色だけ。地(背景)は無い。色の入れ子(`em.danger(em.muted(..))`)と、文字と同じ色の部品は throw |
-| 色だけの強調の規則 `a11y-color-only-emphasis` | `lib/legacy-core.ts` の `colourOnlyEmphasis` | 文書の図(`medium: 'doc'`)で、`em.danger()` / `em.accent()` を `em.b()` なしで使うと warn。`c1`〜`c6` の箱、見出しの帯(ADR 0143)、薄くした箱は除く |
+| 色だけの強調の規則 `a11y-color-only-emphasis` | `lib/legacy-core.ts` の `colourOnlyEmphasis` | 文書の図(`medium: 'doc'`)で、`em.danger()` / `em.accent()` を `em.b()` なしで使うと warn。`c1`〜`c6` の箱、見出しの帯(ADR 0143)、薄くした箱は除く。見るのは span の `bold` だけで、run が太字かは見ない(下の「今ある不具合」) |
 | 文字のコントラスト `a11y-text-contrast` | `lib/legacy-core.ts` の `textContrast` | 箱・banner・caption の run と、色のある span を、箱の塗り(caption はページの色)に対して 4.5:1 で見る。色は `paintOf` で暗い見た目にも直して見る |
 | 描いた後の検査 | `lib/svg-lint.ts` | `<text>` の中心を含む塗りの図形を重ねた色を地とし、色の違う `tspan` ごとに輝度の差(70 未満で報告)を見る。地は `<text>` 全体の中心で 1 つに決まる |
 | SVG の span | `lib/emit-common.ts` の `spanTspans` | 1 行を 1 つの `<text>` にし、span を位置を書かない `<tspan>` でつなぐ。各 span の `x` は描くときに分からない |
@@ -65,9 +66,17 @@ JSON spec には、文の一部を強調する書き方(`em.*` にあたるも�
 - 本文の色は、どの候補の地でも明暗とも 4.5:1 を大きく超える(最小は暗い `#574c16` の 6.90)。
 - 色の付いた文字は地の上で落ちる: `amber` / `day: 1` の `accent` は明るい黄で 3.59〜3.76、`muted` は `c1` の塗りで 4.33。暗い見た目で地を見えるほど明るくすると、`danger` が先に 4.5:1 を割る(`#4a4114` で 2.93)。
 - `c1` の塗りをそのまま使うと、暗い見た目では地 `#241f06` がページ `#1b1a17` に対して 1.06:1 で、**ほぼ消える**。`DARK_OF` は明るい色 1 つに暗い色 1 つなので、`#f7e18b` のまま別の暗い色にはできない。
-- 地とページの比は、明るい見た目でどの黄も 1.25〜1.30 で、灰色で刷ると L* 90 前後(白は 100)。`accent` の箱(塗り `soft`)の上では、新しい黄と `soft` の比は 1.01 で、灰色ではほぼ見分けられない。
+- 地とページの比は、明るい見た目でどの黄も 1.25〜1.30 で、灰色で刷ると L* 90 前後(白は 100)。`accent` の箱(塗り `soft`)の上では、新しい黄と `soft` の比は 1.01〜1.04(blue・amber 1.01、teal 1.04)で、灰色ではほぼ見分けられない。
   地は色の手がかりとしては弱い。
-- 描いた後の検査(`lib/svg-lint.ts`)は、地を `<text>` 全体の中心で 1 つに決めるので、行の一部に敷いた地は、中心に掛からなければ見ない。地の上の文字の比は `verify` で見るしかない。
+- 描いた後の検査(`lib/svg-lint.ts`。ブラウザの `lib/lint-browser.ts` も同じ作り)は、地を `<text>` 全体の箱の中心で 1 つに決め、色の違う `tspan` をすべてその地で判じる。
+  そのため、行の一部の地は中心に掛からなければ見落とし、**中心に掛かれば同じ行の地の外の文字も地の上として判じる**。レビューの試しで、暗い見た目で地の掛かった行の `em.danger`(`#f05252`)が
+  地 `#4a4114` との輝度の差 67(70 未満)で誤り(`build` を止める)になった。D4 で、地を `tspan` ごとに決めるよう直す。
+
+### 今ある不具合(レビューで見つかった)
+
+太字の run(箱の `title`、banner の `headline`、group の題、`{bold: true}` の行)の中の `em.danger('…')` は、今の main で `a11y-color-only-emphasis` が出る。
+`richOf` は run が太字でも span に `bold` を付けず、`colourOnlyEmphasis` は span の `bold` だけを見るため。勧める直し方の `em.danger(em.b('…'))` は「em.b() has no effect here」で throw するので、
+**直しようのない警告**になっている。`em.mark` は見出しに使いたくなる部品なので、そのままでは今より踏まれやすい。D4 で U1 のうちに直す。
 
 ## 決定
 
@@ -78,21 +87,27 @@ JSON spec には、文の一部を強調する書き方(`em.*` にあたるも�
   `em.mark(em.mark(..))` も throw(効果が無い)。文は今の `richOf` の文に合わせる(「a part has one colour」の並び)。
 - 書ける所: `em.*` を受ける所すべて(`box` の `title` / `body` / `note` / `lines`、`banner`、`caption`、`group` の題、`stat`、`swimlane` の手順。`richOf` を呼ぶのは `lib/dsl/` の
   `box`・`banner`・`caption`・`group`・`stat`・`swimlane`)。表のセル(`cellTextOf`)は今のまま `em.code()` だけ(見送り)。
-- 断る所(throw。`assertSolidText` と同じ所で):
+- 断る所(throw。検査は `assertSolidText`(`lib/rich.ts`)の中に置き、地は `isSolidTone` ではなく `ownsFillText` で見る。今 `assertSolidText` を呼ぶのは `box`・`banner`・`swimlane`・`lib/dsl/rewrite.ts` の `transform` の 4 か所で、
+  `stat` は呼ばないので、`lib/dsl/stat.ts` からも呼ぶ):
   - 塗りが自分の文字の色を持つ箱(`ownsFillText`: `solid`・`solid-danger`・`c1`〜`c6`)。`c1` の箱では地と塗りが同じ黄で消え、`c5`・`c6` では白い文字の中に黒い文字の島ができる。
-  - 見出しの帯の付いた group の題(ADR 0143。帯の塗りの上に地を重ねない)。
+  - 見出しの帯の付いた group の題(ADR 0143。帯の塗りの上に地を重ねない)。`group({header: 'band'})` で書いたときは `group()` の中で、プロジェクトの `frameStyles` の `header: 'band'` が後から入るときは
+    `lib/frame-styles.ts` の `header` を移す所(`data.header = style.header` の直後)で、題の span の `mark` を断る(`textContrast` は帯の題を `ink` と `bandFill` だけで見るので、検査では見つからない)。
   文は「何が悪いか」と「どう直すか」(「地が箱の塗りに紛れる。`em.b()` にするか、箱のトーンを外す」)。
 - 平らにした後: `richOf` と `lineSpans`・`styledAtoms`(`lib/layout-text.ts`)の、隣どうしをまとめる条件に `mark` を足す(太字・色と同じ扱い)。
+  `richOf` が `spans` を返す条件(今は `out.some(sp => sp.bold || sp.tone)`)にも `mark` を足す(足さないと `['a ', em.mark('b')]` が span を失い、地が出ない)。
+  `nowrap` の run(`stat` の値)に span があると、今の `withSpans`(`lib/layout-text.ts`)が「a stat value is one unbroken string」で throw するので、地も同じく断られる(変えない)。
   `styledAtoms` は span の境で語を切って `glue` でつなぐので、語の途中で地が始まっても、その語は行で割れない。地のある語句は行をまたいでよく、行ごとに地を敷く。
 
 ### D2: 地の色と形
 
 - 色: 新しい固定の 1 対(明るい `#fde68a` / 暗い `#4a4114`。オーナーの決定 1)。`c1`〜`c6` と同じく、テーマ・ブランドの palette・`appearance: {dark}` の差し替えで変わらない。
-  足す所は `lib/tokens.ts`: 明るい色を `PALETTE`(か `MARK` という定数)に、対を `DARK_OF` に、明るい色を `ALLOWED_COLORS` に(暗い色は `DARK_OF` から `DARK_COLORS` に入る)、
-  ブランドの palette の暗い表(`paletteMapOf` の `COLOUR_TONE_DARK` と同じ所)に。`test/dark-theme.test.ts` に組を足す。
+  `PALETTE` には入れない(`Palette` の型、`THEMES` の拾い方、ブランドの palette が差し替える `PALETTE_TOKEN_KEYS` に触れるため)。別の定数 `MARK = {light: '#fde68a', dark: '#4a4114'}` を `lib/tokens.ts` に置き、
+  対を `DARK_OF` に、明るい色を `ALLOWED_COLORS` に(暗い色は `DARK_OF` から `DARK_COLORS` に入る)、ブランドの palette の暗い表(`paletteMapOf` の `COLOUR_TONE_DARK` と同じ所)に足す。
+  ブランドの palette の図は、`lint-svg.ts` で許す色が `data-palette-*` と `data-tone-colors` だけになる(`ALLOWED_COLORS` を見ない)。そこで `lib/emit-svg-core.ts` の `data-tone-colors` に、
+  ブランドの palette の図で描いた地の色(明暗)を、`COLOUR_TONE_COLORS` と同じく描いたものだけ足す。`test/dark-theme.test.ts` に組を足す。
 - 文字の色: 地の上の文字は本文の色(`PALETTE.text`)で描く(オーナーの決定 2)。`note` のように `muted` の run の中でも、地の語句は本文の色になる。
 - 形: 行の文字の高さに合わせた帯(オーナーの決定 3 の (a))。表のセルのコード(ADR 0138)と同じく、上端は基線から文字の大きさだけ上、下端は基線の 4px 下、左右は字の外へ 2px。
-  `LINE_HEIGHT_EM` は 1.4 なので、文字が 14px 以上なら(`MIN_FONT_SIZE` は 14)次の行の地とは重ならない(19.6px の間に 18px)。
+  `LINE_HEIGHT_EM` は 1.4 なので、地の高さ(文字の大きさ + 4)は、`canvas` の `minText` の下限 10px(`MIN_TEXT_ABSOLUTE`)で行の間 14px と接し、それより大きい文字では重ならない(既定の 14px で 19.6px の間に 18px)。
 - 薄くした箱(`spotlight` の `dim`)では地を描かない(色を落とす今の扱いと同じ。表のセルのコードも同じ)。
 
 ### D3: 描画の 3 経路
@@ -100,11 +115,13 @@ JSON spec には、文の一部を強調する書き方(`em.*` にあたるも�
 - 配置: `layoutBoxContent`(`lib/layout-text.ts`)が、地のある run の各行に、span ごとの行頭からの `x`・`w` と、行の幅(`lineWs`)を持たせる(`wrapCode` と同じ形。測るのは今の `widthOf`)。
   地の無い run は今のまま(型にも値にも何も足さない)。
 - SVG(`renderTextRuns`): 地のある行だけ、`codeLines` と同じく、行頭の `x0` を揃え(`middle` は `lx - lw/2`、`end` は `lx - lw`)、span ごとに `<tspan x>` を書く。
-  地は `<path>`(4px の格子の検査に数えられない形。`codeLines` と同じ)で、その行の `<text>` の前に描く。地の無い行は今のバイト列のまま(golden が変わらない)。
+  地は `<path>`(4px の格子の検査に数えられない形。`codeLines` と同じ)で、その run(箱なら箱の文字すべて)の地をすべて、文字より先に描く(`codeLines` と同じ。行ごとに地 → 文字と並べると、
+  2 行目の地が 1 行目の文字より後に来て、小さい文字や下がりの大きいフォントで「文字の後の図形が文字を覆う」の検査に掛かりうる)。地の無い行は今のバイト列のまま(golden が変わらない)。
 - HTML(`lib/html-text-runs.ts` の `spans`): 地の span を `<span style="background:…;box-shadow:0 0 0 2px …">` にする(`lib/html-table.ts` のコードと同じ形。色は `recolor` が暗い見た目に直す)。
-  HTML の文字はブラウザが並べるので、地は字に付いてくる。
+  HTML の文字はブラウザが並べるので、地は字に付いてくる。地の高さは `line-height` と `box-shadow` で決まり、SVG の「文字の大きさ + 4」と近いが同じではない(表のセルのコードと同じ)。
 - PPTX(`lib/pptx/text.ts` の `runXml`): 地の run に `<a:highlight>` を書く。今の `mark` 引数は下線(`u="sng"` と `<a:uFill>`)と地を必ず両方書くので、下線を省ける形にする(置き換え所の出力は変えない)。
-  色は他の run と同じく `paint` を通す。`<a:highlight>` を描かない古い PowerPoint では地が出ない(ADR 0137 D5 と同じ。オーナーの決定 4 の理由の 1 つ)。
+  色は他の run と同じく `paint` を通す。左寄せの行末に `breakSpaces` で戻す空白(`paragraphsOf` が最後の span の run に付ける)は、最後の span が地なら、地の無い別の run にする
+  (`lib/pptx/table.ts` のコードと同じ。そうしないと地が 1 字ぶん右に伸びる)。`<a:highlight>` を描かない古い PowerPoint では地が出ない(ADR 0137 D5 と同じ。オーナーの決定 4 の理由の 1 つ)。
 
 ### D4: 検査
 
@@ -112,8 +129,12 @@ JSON spec には、文の一部を強調する書き方(`em.*` にあたるも�
   組み込みの色では明暗とも 8.21:1 以上で出ないが、`appearance: {dark: {text}}` で本文の色を変えた図や、ブランドの palette で出うる(例: 暗い本文を `#9a9a9a` にすると、ページには 6.18:1 だが暗い地には 3.63:1)。
   `.type ===` の比較は増やさない(今の `box`・`banner`・`caption` の分岐の中に足す)。
 - `a11y-color-only-emphasis`(`colourOnlyEmphasis`): 地だけで `em.b()` の無い語句を、色だけの強調として数える(オーナーの決定 4 の (a))。文は「地だけで強調した語: 「…」。em.b() も併用する」。
+  **run が太字(`run.weight === 700`)の span は、`em.b()` を併用したものとして数える**(地も `em.danger` / `em.accent` も)。これで「今ある不具合」の `em.danger` の直しようのない警告も、同じ 1 行で U1 のうちに直る。
   除く所(`c1`〜`c6` の箱、見出しの帯、薄くした箱)は今のまま(D1 でそこには地が書けない)。
-- 描いた後の検査(`lib/svg-lint.ts`): 変えない。地の `<path>` はトークンの色なので `off-token-color` を通る。地の上の文字の比は上の `verify` が見る(背景のとおり、lint は行の一部の地を見ないことがある)。
+- 描いた後の検査: コントラストの地を、`<text>` 全体の中心ではなく、**色の違う文字の塊(`tspan` か文字の節)ごとに、その塊の箱の中心で**決める。静的な `lib/svg-lint.ts` は `placeRuns`(`lib/svg-geom.ts`)が返す塊ごとの箱を、
+  ブラウザの `lib/lint-browser.ts` は塊ごとの `getBBox()`(か文字ごとの範囲)を使う。地の外の塊はページ(や箱の塗り)で、地の上の塊は地で判じる(行の一部の地の見落としも同時に直る)。
+  地のある行は塊ごとに `x` を持つ(D3)ので、塊の箱は描いた位置と合う。地の無い図は、塊の中心の地が行の中心の地と同じなので、結果は変わらない(既存の lint のテストで確かめる)。
+- `off-token-color`: 地の色は `ALLOWED_COLORS` / `DARK_COLORS` に入り、ブランドの palette の図では `data-tone-colors` に入る(D2)ので通る。
 - `gray-tone-collision` には入れない(箱のトーンではない)。
 
 ### D5: 文書・例
@@ -126,15 +147,20 @@ JSON spec には、文の一部を強調する書き方(`em.*` にあたるも�
 
 - U1: D1〜D5。テストで見ること(文字の幅は、`layoutBoxContent` に渡す固定の `widthOf`(1 字 = 文字の大きさ)か、配置の値どうしの関係で見て、マシンのフォントに頼らない):
   - `richOf`: `['a ', em.mark('b'), ' c']` の span、`em.mark(em.b(..))` と `em.b(em.mark(..))` が同じ span、`em.mark(em.accent(..))`・`em.accent(em.mark(..))`・`em.mark(em.mark(..))` の throw。
-  - `box({tone: 'c1'})`・`solid` の箱・`group({header: 'band'})` の題で、地を書くと throw(文の頭で確かめる)。
+  - `box({tone: 'c1'})`・`solid` の箱・`stat({tone: 'c1'})`・`transform` で `c1` にした箱・`group({header: 'band'})` の題・プロジェクトの `frameStyles` の `header: 'band'` が入る group の題で、地を書くと throw(文の頭で確かめる)。
+  - `richOf`: `['a ', em.mark('b')]` が `spans` を返す。
   - 配置(固定の `widthOf`): 地のある行の span の `x` が前の span の `x + w`、行の幅が span の `w` の和。地が語の途中で始まっても、その語が行で割れない。地のある語句が 2 行に割れると、地が 2 行に出る。
   - SVG: 地のある行の `<path>` が `<text>` より前にあり、`x` が `tspan` の `x - 2`、幅が `w + 4`、上端が基線 − 文字の大きさ、高さが文字の大きさ + 4。中央揃えと右揃えでも行頭が合う。
     地の無い図の SVG が変わらない(既存の golden)。薄くした箱で地を描かない。
   - HTML: 地の span の `background` と `box-shadow`。暗い見た目で `#4a4114` に直る。
-  - PPTX: 地の run に `<a:highlight>` があり `<a:uFill>` が無い。置き換え所(`terminal`)の run は今のまま。
+  - PPTX: 地の run に `<a:highlight>` があり `<a:uFill>` が無い。地で終わる左寄せの行の、行末に戻した空白が地の外の run にある。置き換え所(`terminal`)の run は今のまま。
+  - SVG の並び: 2 行に割れた地の 2 つの `<path>` が、どちらも 1 行目の `<text>` より前にある。
   - 色: 地の明るい色が `ALLOWED_COLORS` に、暗い色が `DARK_COLORS` にある。`appearance: 'dark'`・`'auto'`(`@media` の表)・ブランドの palette で地が暗い色になる。
-  - 検査: `appearance: {dark: {text: '#9a9a9a'}}` の図で、地の語句に `a11y-text-contrast` が出て、地の無い同じ図では出ない。`em.mark('x')` だけの文書の図で `a11y-color-only-emphasis` が出て、
-    `em.mark(em.b('x'))` では出ない。`day` の図(slide)では出ない(今の規則と同じ)。
+    ブランドの palette の図(明・暗)で地を描き、`data-tone-colors` に地の色が入り、`lint-svg.ts` に `off-token-color` が出ない(`test/colour-tones.test.ts` のブランドの palette の項目に倣う)。
+  - 描いた後の検査: `appearance: 'dark'` と `'auto'` で、地と `em.danger(em.b(..))` が同じ行にある図が `lint-svg` を通る(今の作りでは誤りになる)。地の上の塊は地で判じられる
+    (地の上に地と近い色の塊を手で置いた SVG で報告が出る)。地の無い既存の図の lint の結果が変わらない。
+  - 検査: `appearance: {dark: {text: '#9a9a9a'}}` の図で、地の語句に `a11y-text-contrast` が出て、地の無い同じ図では出ない。`box({body: ['a ', em.mark('b')]})` の文書の図で `a11y-color-only-emphasis` が出て、
+    `em.mark(em.b('b'))` では出ない。`box({title: ['a ', em.mark('b')]})` と `box({title: ['a ', em.danger('b')]})`(今ある不具合)では出ない。`day` の図(slide)では出ない(今の規則と同じ)。
 - U2(要るとき): 表のセル(`cellTextOf`)に `em.mark()` を足す(`wrapCode` の span の `x`・`w` と `codeGround` の描き方に乗る)。
 
 ## 見送ったこと
@@ -143,7 +169,6 @@ JSON spec には、文の一部を強調する書き方(`em.*` にあたるも�
 - JSON spec の強調: spec には `em.*` にあたる書き方がそもそも無い。足すなら `em.*` 全体を spec に出す別の ADR で。
 - 表のセル: U2。セルの文字は `cellTextOf` で `em.code()` だけを受け、`em.b()` も受けない(今の文が「not supported in table cells yet」と言う)。
 - `appearance: {dark}` で地の色を差し替えること: `c1`〜`c6` と同じく固定の対にした。要望が来たら `DarkTokens` に足す。
-- 描いた後の検査(`lib/svg-lint.ts`)で地を `tspan` ごとに見ること: 地の上の文字は本文の色に固定し、`verify` が見る。
 - 下線や波線などの別の印: 依頼は蛍光ペン。
 
 ## オーナーに決めてほしいこと
@@ -158,5 +183,22 @@ JSON spec には、文の一部を強調する書き方(`em.*` にあたるも�
 3. **形** — 案: (a) 行の文字の高さの帯(表のセルのコードと同じ。上端は基線 − 文字の大きさ、下端は基線 + 4)、(b) 字の下半分だけの帯(基線 − 0.45 × 文字の大きさから基線 + 3。紙に引く「下半分のマーカー」)。
    推奨: (a)。ADR 0138 の地と同じ寸法で、SVG・HTML(`background`)・PPTX(`<a:highlight>`。地は run の文字の高さで、半分にはできない)で形がそろう。(b) は HTML では `linear-gradient`、PPTX では表せず(地は run 全体)、経路ごとに見た目が分かれる。
 4. **色だけの強調として数えるか** — 案: (a) `em.b()` の無い地を `a11y-color-only-emphasis` で数える(warn。文書の図だけ)、(b) 数えない(地は形の手がかりとみなす)。
-   推奨: (a)。地とページの比は明るい見た目で 1.25:1、灰色で刷ると L* 91 と白 100 の差しかなく、`accent` の箱の上では塗りと 1.01:1 で、灰色ではほぼ見えない。
+   どちらでも、run が太字の所(題・見出し・`{bold: true}` の行)は数えない(D4。今の `em.danger` の不具合も同じく直す)。
+   推奨: (a)(太字の run を除くことが前提。除かないなら、題に書いた地が直しようのない警告になるので (b) のほうがよい)。地とページの比は明るい見た目で 1.25:1、
+   灰色で刷ると L* 91 と白 100 の差しかなく、`accent` の箱の上では塗りと 1.01〜1.04:1 で、灰色ではほぼ見えない。
    古い PowerPoint は `<a:highlight>` を描かず、地だけの強調は消える。`em.mark(em.b('..'))` と書けば、どれでも太字が残る。
+
+## レビューで直したこと
+
+| 指摘 | 直したこと |
+| --- | --- |
+| M1 | D4: run が太字の span は `em.b()` を併用したものとして数える。背景に「今ある不具合」(太字の題の `em.danger` の直しようのない警告)を書き、同じ直しで U1 のうちに直すことにした。U1 に題と本文の両方の場合を足した。決定 4 に、太字の run を除くことを書いた |
+| M2 | D4: 描いた後の検査(`lib/svg-lint.ts`・`lib/lint-browser.ts`)が、地を色の違う塊ごとに、その塊の箱の中心で決めるよう直す。背景の検査の行を直し、見送りから「`tspan` ごとに見ること」を外した。U1 に暗い見た目と `auto` の図 |
+| M3 | D2: ブランドの palette の図では、描いた地の色を `lib/emit-svg-core.ts` の `data-tone-colors` に足す。D4 の `off-token-color` の行を直した。U1 にブランドの palette の図(明・暗) |
+| m1 | D1: 断る検査を `assertSolidText` の中に `ownsFillText` で置き、`stat` からも呼ぶ。`frameStyles` の `header: 'band'` が入る所でも断る。U1 に `stat`・`transform`・`frameStyles` |
+| m2 | D1: `richOf` が `spans` を返す条件に `mark` を足す。`nowrap` の run は今の `withSpans` が断る(変えない)。U1 に `spans` を返すこと |
+| m3 | D3: PPTX の行末に戻す空白は、地の無い別の run にする。U1 に足した |
+| m4 | D3: 地は run(箱)の文字より先にすべて描く。D2 の重ならない条件を 10px(`MIN_TEXT_ABSOLUTE`)で接する、に直した。U1 に並びの項目 |
+| m5 | D2: `PALETTE` ではなく別の定数 `MARK` に置くと決めた |
+| n1 | 背景と決定 4: 地と `soft` の比を 1.01〜1.04 にした |
+| n2 | D3: HTML の地の高さは SVG と近似、と書いた |
